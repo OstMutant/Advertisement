@@ -22,6 +22,8 @@
 
 **Status:** Accepted
 
+**Verified:** 2026-11-15
+
 **Applied:** 2
 
 **Also affects:** marketplace-orchestrator, marketplace-app, marketplace-rest-api, marketplace-mcp, feedback-spring-boot-starter, provider-profile-spring-boot-starter, promotion-spring-boot-starter
@@ -33,8 +35,10 @@ with one writer per reason. The reason must be pluggable without touching the do
 promoted entry must be clearly marked and stay in the one list the caller filters and sorts.
 
 **Decision:** Mechanism m3. A new `promotion-spring-boot-starter` owns table `promotion_placement`
-(`entity_type`, `entity_id`, `reason`, `valid_from`, `valid_until`), keyed by `EntityRef` plus a
-`PromotionReason` value, with no FK, like `audit_log` and `contact_info`. It is reached only through
+(`entity_type`, `entity_id`, `reason`), keyed by `EntityRef` plus a
+`PromotionReason` value, with no FK, like `audit_log` and `contact_info`. A placement has no period: its
+reason's writer adds the row while the entry is promoted and removes it when it stops, as every other
+table reads a state from a fact and not from a comparison with the clock. It is reached only through
 `PromotionPlacementPort` in `platform-commons`. Each reason has exactly one writer. The first,
 `TOP_RATED`, is a rule in `marketplace-orchestrator` that reads the rating through `FeedbackPort`
 (average at least 4.8 from at least 5 visible reviews, both settings) and keeps only its own
@@ -61,10 +65,9 @@ own); interleaved slots in the list (annoys searchers, unstable paging); a colum
 **Consequences:** a purchase adds a `PromotionReason` value, a label, a single-grant port method (the
 payment module as its only writer, audited), ranked above the earned reason, with the badge wording
 settled against the advertising law; nothing else changes, since it uses the same filter, sort and
-badge. The starter is optional like every other: with it absent, nothing is promoted and the list is
-unchanged.
-
-**Update:** `promotion_placement` has no `valid_from` or `valid_until` columns and a placement has no period: a reason's writer adds the row while the entry is promoted and removes it when it stops, as every other table reads a state from a fact and not from a comparison with the clock. A purchase will end through its own expiry cleanup in the payment module, and the badge carries the reason alone, with no end date for any caller.
+badge. A purchase ends through its own expiry cleanup in the payment module, and the badge carries the
+reason alone, with no end date for any caller. The starter is optional like every other: with it absent,
+nothing is promoted and the list is unchanged.
 
 ---
 
@@ -621,12 +624,10 @@ this record's own fields).
 
 **Consequences:** `UserActivityFieldsHookImpl`/`UserSettingsActivityFieldsHookImpl` no longer need
 a `UserPort` dependency at all for this method — removed the now-unused field from both.
-
-**Amendment (same precedent, `core.model` this time):** `ChangeEntry` (`core.model`, not `*.dto`)
-gained the same shape of method twice — `replaceIfField()` then `mapField()` — both pure
-derivations over the record's own fields, no external dependencies. the
-"Narrow exception" note in `.claude/rules/platform-commons.md` was reworded to state the principle package-agnostically instead of
-literally scoped to `*.dto`, since this ADR's own reasoning already treated it that way.
+The same exception covers `ChangeEntry` (`core.model`, not `*.dto`), which carries `replaceIfField()`
+and `mapField()`, both pure derivations over the record's own fields with no external dependencies;
+the "Narrow exception" note in `.claude/rules/platform-commons.md` states the principle
+package-agnostically instead of scoped to `*.dto`.
 
 ---
 

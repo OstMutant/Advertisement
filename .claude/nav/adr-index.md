@@ -153,7 +153,7 @@ yet — not zero.
 | ADR-018 (marketplace-app) | marketplace-app | Accepted (done 2026-06-23) |  |  | Top-level Timeline tab |
 | ADR-019 (marketplace-app) | marketplace-app | Accepted (done 2026-06-26) |  |  | Taxon/Category domain extracted as standalone starter |
 | ADR-020 (marketplace-app) | marketplace-app | Accepted (done 2026-07-01) | 2026-11-15 |  | AbstractEntityOverlay<H> — currentFormHandler and save/cancel lifecycle in base class |
-| ADR-021 (marketplace-app) | marketplace-app | Accepted (done 2026-07-01) | 2026-11-15 |  | QuillEditor — custom Vaadin web component for rich-text editing |
+| ADR-021 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | QuillEditor — custom Vaadin web component for rich-text editing |
 | ADR-022 (marketplace-app) | marketplace-app | Accepted |  |  | isCurrentState — criteria for "Current state" badge vs Restore button |
 | ADR-023 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | TransactionTemplate orchestrator — preferred pattern for multi-step backend operations |
 | ADR-024 (marketplace-app) | marketplace-app | Accepted (done 2026-07-04) |  |  | Jsoup-based, defense-in-depth description length validation |
@@ -162,12 +162,12 @@ yet — not zero.
 | ADR-026 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 | 1 | Rate limiting counts only real failures, never successful attempts |
 | ADR-027 (marketplace-app) | marketplace-app | Accepted |  |  | forward-headers-strategy so registration rate limiting sees the real client IP |
 | ADR-028 (marketplace-app) | marketplace-app | Accepted |  |  | SettingsPaginationService — per-user ownership on bindings, detach-based cleanup |
-| ADR-029 (marketplace-app) | marketplace-app | Accepted |  |  | Optimistic locking via a stored version column — no auto-reload on conflict |
+| ADR-029 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | Optimistic locking via a stored version column — no auto-reload on conflict |
 | ADR-032 (marketplace-app) | marketplace-app | Accepted |  |  | Request correlation id via SLF4J MDC, plus closing silent-service logging gaps |
 | ADR-033 (marketplace-app) | marketplace-app | Accepted |  | 1 | Optional-port UI components use `ComponentFactory<Port>`, never `@ConditionalOnBean` on the component class |
 | ADR-034 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 | 2 | No raw cross-starter SQL joins — bulk-lookup port + service-level enrichment; actor-reference columns follow Taxon's naming convention |
 | ADR-034 (marketplace-app) | advertisement-spring-boot-starter | Accepted | 2026-11-15 | 2 | No raw cross-starter SQL joins — bulk-lookup port + service-level enrichment; actor-reference columns follow Taxon's naming convention |
-| ADR-035 (marketplace-app) | marketplace-app | Accepted |  |  | `advertisement` stores no denormalized attachment columns — media summary enriched at read time via a bulk `AttachmentPort` lookup |
+| ADR-035 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | `advertisement` stores no denormalized attachment columns — media summary enriched at read time via a bulk `AttachmentPort` lookup |
 | ADR-036 (marketplace-app) | marketplace-app | Superseded by ADR-006 (taxon-spring-boot-starter) | 2026-11-15 |  | `AdvertisementRepository.buildIdClause()` binds a plain array, not a `Set`, for the category-filter id list |
 | ADR-039 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | Maven Enforcer — dependency hygiene enforced at build time, starter-to-starter ban activated per-starter not at the root |
 | ADR-041 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | ArchUnit codifies cross-module architecture rules — lives in `marketplace-app/src/test`, not a new module |
@@ -186,7 +186,7 @@ yet — not zero.
 | ADR-064 (marketplace-app) | advertisement-spring-boot-starter | Accepted | 2026-11-15 |  | `advertisement` → `user_information` hard FK coupling removed — last one between starters |
 | ADR-065 (marketplace-app) | marketplace-app | Accepted — item 5's "no parameterized `Taxon*`" rejection still holds; see ADR-085 for a later, narrower change (shared base class behind two still-separate bean classes) that does not reopen it. | 2026-11-15 |  | F-02 city dictionary + geo filter — `TaxonType.CITY` reusing the existing taxon assignment mechanism, no schema change |
 | ADR-066 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | F-03 listing types (Offer/Request/Product) — new `ad_kind` column, `RadioButtonGroup` (first use in this codebase), multi-select filter |
-| ADR-067 (marketplace-app) | marketplace-app | Accepted, rolled out to all five domains (Settings, Advertisement, Taxon, City, User) |  |  | Activity/restore moved from an "Activity" tab to a stacked nested overlay |
+| ADR-067 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | Activity/restore moved from an "Activity" tab to a stacked nested overlay |
 | ADR-068 (marketplace-app) | marketplace-app | Accepted — two later changes moved past what's described below: `AdvertisementPort .findById()`'s `Locale` parameter was subsequently removed again (category/city enrichment moved to read-time display composition in `marketplace-orchestrator`, which resolves locale itself); and `AdvertisementEnrichmentService` was renamed/relocated to `marketplace-orchestrator`'s `AdvertisementDisplayEnrichmentService` (see ADR-073). This entry's own reasoning for extracting enrichment out of `AdvertisementService` still holds — only the exact signature/location changed. |  |  | `findById()` locale fix + `AdvertisementEnrichmentService` extraction |
 | ADR-070 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | F-04 — `locale`/`settings` split out of `user_information` into `user_preferences` |
 | ADR-071 (marketplace-app) | marketplace-app | Accepted |  |  | `UserDto.locale` removed, `UserProfileUpdate` renamed, `UserPort` split |
@@ -213,14 +213,14 @@ yet — not zero.
 | ADR-036 (platform-commons) | taxon-spring-boot-starter | Accepted |  | 1 | `TaxonPort` exposes a typed SQL predicate; the default-method allowance stays for calls to the interface's own methods |
 | ADR-036 (platform-commons) | advertisement-spring-boot-starter | Accepted |  | 1 | `TaxonPort` exposes a typed SQL predicate; the default-method allowance stays for calls to the interface's own methods |
 | ADR-036 (platform-commons) | provider-profile-spring-boot-starter | Accepted |  | 1 | `TaxonPort` exposes a typed SQL predicate; the default-method allowance stays for calls to the interface's own methods |
-| ADR-035 (platform-commons) | platform-commons | Accepted |  | 2 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
-| ADR-035 (platform-commons) | marketplace-orchestrator | Accepted |  | 2 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
-| ADR-035 (platform-commons) | marketplace-app | Accepted |  | 2 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
-| ADR-035 (platform-commons) | marketplace-rest-api | Accepted |  | 2 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
-| ADR-035 (platform-commons) | marketplace-mcp | Accepted |  | 2 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
-| ADR-035 (platform-commons) | feedback-spring-boot-starter | Accepted |  | 2 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
-| ADR-035 (platform-commons) | provider-profile-spring-boot-starter | Accepted |  | 2 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
-| ADR-035 (platform-commons) | promotion-spring-boot-starter | Accepted |  | 2 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
+| ADR-035 (platform-commons) | platform-commons | Accepted | 2026-11-15 | 2 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
+| ADR-035 (platform-commons) | marketplace-orchestrator | Accepted | 2026-11-15 | 2 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
+| ADR-035 (platform-commons) | marketplace-app | Accepted | 2026-11-15 | 2 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
+| ADR-035 (platform-commons) | marketplace-rest-api | Accepted | 2026-11-15 | 2 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
+| ADR-035 (platform-commons) | marketplace-mcp | Accepted | 2026-11-15 | 2 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
+| ADR-035 (platform-commons) | feedback-spring-boot-starter | Accepted | 2026-11-15 | 2 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
+| ADR-035 (platform-commons) | provider-profile-spring-boot-starter | Accepted | 2026-11-15 | 2 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
+| ADR-035 (platform-commons) | promotion-spring-boot-starter | Accepted | 2026-11-15 | 2 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
 | ADR-034 (platform-commons) | platform-commons | Accepted | 2026-11-15 | 1 | `feedback-spring-boot-starter` reuses `EntityRef` and stays self-contained — no Hook, no columns on `provider_profile`/`advertisement` |
 | ADR-033 (platform-commons) | platform-commons | Accepted |  |  | `AttachmentAllowedContentTypes` — single shared whitelist for attachment content types |
 | ADR-032 (platform-commons) | platform-commons | Superseded by ADR-036 | 2026-11-15 | 2 | `TaxonPort.resolveCategoryAndCityFilter` as a default method — a narrow, bounded exception to "no business logic in platform-commons" |
@@ -308,7 +308,7 @@ yet — not zero.
 | ADR-006 (taxon-spring-boot-starter) | platform-commons | Accepted |  | 1 | Category and city filter is a Taxon-built SQL predicate the owner splices into its own statement |
 | ADR-001 (taxon-spring-boot-starter) | taxon-spring-boot-starter | Superseded by ADR-006 |  | 2 | Filter resolves through `Set<Long>`, not SQL JOIN |
 | ADR-002 (taxon-spring-boot-starter) | taxon-spring-boot-starter | Accepted (done 2026-06-26) | 2026-11-15 |  | DefaultTaxonPort is a coordination layer, not pure delegation |
-| ADR-003 (taxon-spring-boot-starter) | taxon-spring-boot-starter | Accepted (done 2026-06-26) |  |  | TaxonType enum is a closed set in platform-commons |
+| ADR-003 (taxon-spring-boot-starter) | taxon-spring-boot-starter | Accepted |  |  | TaxonType enum is a closed set in platform-commons |
 | ADR-004 (taxon-spring-boot-starter) | taxon-spring-boot-starter | Superseded 2026-07-17 — `TaxonAuditHook` removed entirely |  |  | TaxonAuditHook fires per assignment change, not per batch |
 | ADR-005 (taxon-spring-boot-starter) | taxon-spring-boot-starter | Accepted (done 2026-07-21) |  |  | `TaxonRepository.findByIds()` now returns soft-deleted rows too |
 

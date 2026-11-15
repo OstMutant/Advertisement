@@ -290,24 +290,24 @@ commands as the canonical way to run it.
 ## ADR-002: scripts/ folder for all developer scripts
 **Status:** Accepted
 
+**Changed:** 2026-11-15
+
 **Context:** Root-level scripts cluttered the project root. Scripts are developer tooling,
 not project artifacts.
 
 **Decision:** All root-level developer scripts (`.bat`, `.sh`) except `mvn.bat` live in `scripts/`.
 Each script resolves the project root via `cd /d "%~dp0.."` (bat) or `$(dirname "$0")/..` (sh).
+The one named exception is the two tooling groups that generate and verify docs, which sit beside
+their own output: `docs/architecture/scripts/` (`architecture-model.json`/`architecture-map.html`)
+and `.claude/nav/scripts/` (`adr-index.md`). Every other script-group directory (`scripts/ci/`,
+`scripts/sonar/`, `scripts/build-and-test/`, etc.) lives under `scripts/`.
 
 **Consequences:** `mvn.bat` stays at the root — invoked too frequently during development
-to be ergonomic elsewhere.
+to be ergonomic elsewhere. The two doc-tooling groups sit beside the docs they generate or verify
+because navigation convenience outweighs one home for every script in this narrow case.
 
-**Update (exception carved out):** `scripts/architecture/` and `scripts/ai/` moved to
-`docs/architecture/scripts/` and `.claude/nav/scripts/` respectively — a deliberate exception to this
-ADR's "all developer scripts live in `scripts/`" rule, chosen for navigation convenience: both
-directories exist purely to generate/verify the docs they now sit next to
-(`architecture-model.json`/`architecture-map.html`, `adr-index.md`), so keeping them beside their
-own output outweighs strict adherence to the original one-home-for-all-scripts rule for this one
-case. Every other script-group directory (`scripts/ci/`, `scripts/sonar/`, `scripts/build-and-test/`,
-etc.) still lives under `scripts/` per the original decision — this is a narrow, named exception,
-not a reversal.
+**History:**
+- 2026-11-15: was all developer scripts under `scripts/`, including `scripts/architecture/` and `scripts/ai/`; now those two groups live in `docs/architecture/scripts/` and `.claude/nav/scripts/`; reason: both exist only to generate or verify the docs next to them
 
 ---
 

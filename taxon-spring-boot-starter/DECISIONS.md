@@ -69,29 +69,26 @@ in the repository and services.
 ---
 
 ## ADR-003: TaxonType enum is a closed set in platform-commons
-**Status:** Accepted (done 2026-06-26)
+**Status:** Accepted
 
-**Context:** Taxon types (`CATEGORY`, future: `TAG`) drive which taxon management tabs appear in
-the UI, which audit translation keys are used, and which seed data is loaded. If a new type were
-added without updating these three concerns, the app would behave incorrectly at runtime.
+**Changed:** 2026-07-25
 
-**Decision:** `TaxonType` enum lives in `platform-commons/taxon.model`. Currently contains only
-`CATEGORY`. Adding a new type is a release-level change requiring: (1) new UI tab in
-`ReferenceDataView`, (2) new i18n keys in `I18nKey`, (3) Liquibase seed entry, (4) audit
-translation coverage.
+**Context:** Taxon types (`CATEGORY`, `CITY`) drive which taxon management tabs appear in
+the UI and which audit translation keys are used. If a new type were added without updating these
+concerns, the app would behave incorrectly at runtime. Taxon entries of every type are created
+through the running admin UI (`TaxonPort.create()`); no Liquibase changeset seeds them.
+
+**Decision:** `TaxonType` enum lives in `platform-commons/taxon.model`. Currently contains
+`CATEGORY` and `CITY`. Adding a new type is a release-level change requiring: (1) a new management
+tab in `ReferenceDataView` with its own view and overlay class set on the shared abstract bases (the
+overlays are `@UIScope` singletons, so two simultaneous tabs need two distinct bean instances),
+(2) new i18n keys in `I18nKey`, (3) audit translation coverage.
 
 **Consequences:** `TaxonType` must never be added to as a "quick hack". Each addition must be
 tracked via an ADR entry here.
 
-**Update (2026-07-25):** Added `CITY` — second value in the enum. Point
-(3) above ("Liquibase seed entry") turned out not to be this project's actual convention once
-checked against the code: zero such seed changesets exist anywhere, including for `CATEGORY` —
-every taxon entry, of either type, is created exclusively through the running admin UI
-(`TaxonPort.create()`/now also `CityManagementView`'s equivalent). Point (1) was satisfied via a
-**new, separate** `City*` class set (`CityManagementView`/`CityOverlay`/
-`CityFormOverlayModeHandler`/`CityViewOverlayModeHandler`), not a `TaxonType`-parameterized
-`TaxonManagementView` — `TaxonOverlay` is a `@UIScope` singleton, so two simultaneous tabs need two
-distinct bean instances. Full implementation details: `marketplace-app/DECISIONS.md` ADR-065.
+**History:**
+- 2026-07-25: was `CATEGORY` as the only value, with a Liquibase seed entry required per new type; now `CATEGORY` and `CITY`, with no seed entry required and a separate view/overlay class set per type; reason: no seed changeset exists for any type, and a `@UIScope` overlay singleton cannot serve two simultaneous tabs
 
 ---
 

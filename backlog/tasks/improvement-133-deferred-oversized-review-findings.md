@@ -463,6 +463,40 @@ In full CI runs the first attempt of `adminEn signs up` (`playwright/e2e/global.
 - The comment of `idx_audit_created_at` in `audit-spring-boot-starter/src/main/resources/db/audit-changelog/changes/01-audit-schema.xml` credits the index with the timeline's newest-first order; the timeline query sorts the result of a window-function CTE and no plan was recorded. Measure with `EXPLAIN (ANALYZE, BUFFERS)` for `deleteOlderThan` and `findTimeline` on a few thousand seeded rows; then the comment names only the purge, or the index goes, or the comment stays.
 - Why deferred: neither changes behaviour; judged not critical.
 
+### 49. (done 2026-11-15) Fold the older dated `Update` notes of the `DECISIONS.md` files into their records (found during the last documentation sweep, 2026-11-15)
+
+Done 2026-11-15: every older layered note (written as `Update`, `Update (date)` or `Amendment`) in marketplace-app, platform-commons, scripts, taxon-spring-boot-starter, docs/architecture/scripts and query-lib DECISIONS.md is folded into its record per `.claude/rules/adr.md`; a final `git grep` for `^\*\*(Update|Correction|Amendment)` in `*DECISIONS.md` finds none. The count in this entry looked only for `Update`; two of the notes were written as `Amendment`.
+
+The decision-record policy in `.claude/rules/adr.md` says a record is edited in place to the current
+truth: drift of names, paths, versions or counts is fixed in the text and the `Verified` line is
+stamped; a change of the decision rewrites the text, sets `Changed` and appends a `History` line.
+Layered `Update`, `Correction` and `Amendment` notes are forbidden. The notes added during the last
+documentation sweep were folded in. Still open:
+
+(a) The older `**Update (date):**`-style notes that already existed before the sweep. Counted on
+2026-11-15 with `git grep -c -E '^\*\*Update' -- '*DECISIONS.md'`: `marketplace-app/DECISIONS.md` 12,
+`platform-commons/DECISIONS.md` 1, `scripts/DECISIONS.md` 1, `taxon-spring-boot-starter/DECISIONS.md` 1;
+total 15.
+
+(b) Notes in `marketplace-app/DECISIONS.md` that correct claims inside older dated notes and could not
+be migrated without touching those older notes. Two sit under the record "Activity/restore moved from
+an 'Activity' tab to a stacked nested overlay": the `**Update:**` stating that
+`ADVERTISEMENT_ACTIVITY_PARENT_LABEL` does not exist, and the `**Update (2026-07-29):**` replacing the
+"insert a View link" approach. A third, the undated `**Update:**` about the city flow helpers
+(`assertCardHasCity`, `assertViewOverlayHasCity`), sits under the record "F-03 listing types
+(Offer/Request/Product)".
+
+Approach: per file, classify each note as drift (fold it into the main text and stamp `Verified`) or
+changed decision (rewrite the main text, set `Changed`, append a `History` line, with a reason only when
+the record, the code or a commit states it), then delete the note. A record fully taken over by another
+gets `Superseded by ADR-NNN (module)`. Regenerate `.claude/nav/adr-index.md` in the same change. Do it per
+file when a record is next touched, or as one dedicated sweep.
+
+Why deferred: no behaviour risk; many files and records, and it does not fit the closed documentation
+task.
+
+Priority: lowest. Size: medium.
+
 ## Operational notes
 - token_cost_review: n/a
 - token_cost_research: n/a

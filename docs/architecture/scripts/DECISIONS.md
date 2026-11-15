@@ -1406,70 +1406,48 @@ issue, never renumbered) had no home either.
 
 **Status:** Accepted
 
+**Changed:** 2026-11-15
+
 **Context:** User request (revived here in a smaller shape than originally drafted): rather than
 each module's own page carrying a
 "Code Metrics" section (`renderModuleCodeMetricsHtml()`), gather all SonarQube + ArchUnit data
-into one System-level card/screen, with a clear breakdown of which numbers came from which source,
-and stop repeating it per module.
+into one System-level "Code Quality" screen, with a clear breakdown of which numbers came from
+which source, and stop repeating it per module.
 
 **Decision:**
-1. New 7th System card, "✅ Code Quality" → new `renderCodeQuality()` screen. Two separate
-   `<section>`s, one per source (never merged into one combined table) — "SonarQube" (module | Java
-   files | lines of code | complexity | cognitive complexity | code smells) and "ArchUnit" (module
-   | efferent coupling | afferent coupling | instability | abstractness), each with its own
-   `Source:` line (analysis date for Sonar, "from the last `bash scripts/unit-tests.sh` run" for
-   ArchUnit) and its own empty-state message naming the exact opt-in flag/prerequisite when that
-   source's data is `null`. Every module name in both tables is a `module-link` back to that
-   module's own page (verified data still round-trips through real module pages, just not
-   duplicated onto them anymore).
-2. `renderModuleCodeMetricsHtml()` (the old per-module inline table) and its one call site inside
-   `renderModule()` are both removed.
-3. Verified with real data: temporarily regenerated with `--with-sonar --with-archunit` (SonarQube
-   already running, `marketplace-app/target/architecture-metrics.json` already present from an
-   earlier `bash scripts/unit-tests.sh` run in this session) to confirm both tables actually
-   populate correctly, then regenerated again with no flags before committing — the committed
-   default stays `sonarMetrics`/`archUnitMetrics: null`, per ADR-021/Step 0's opt-in design; this
-   verification pass never changed that default.
+1. A System card "Code Quality" opens `renderCodeQuality()`, a landing screen of cards; the
+   "Sonar Metrics" and "ArchUnit" cards each open their own section — one per source, never merged
+   into one combined table. Sonar: module | Java files | lines of code | complexity |
+   complexity/file | cognitive complexity | cognitive/file | code smells | code smells/1k LOC.
+   ArchUnit: module | efferent coupling | afferent coupling | instability | abstractness |
+   distance from main sequence. Each section has its own `Source:` line (analysis date for Sonar,
+   "from the last `bash scripts/build-and-test.sh --archunit-metrics` run" for ArchUnit) and its
+   own empty-state message naming the exact opt-in flag/prerequisite when that source's data is
+   `null`. Every module name in both tables is a `module-link` back to that module's own page.
+2. `renderModuleCodeMetricsHtml()` (the old per-module inline table) and its call site inside
+   `renderModule()` do not exist; module pages carry no Sonar/ArchUnit data.
+3. Each section ends with an "Overview" block (`glossaryBlock()` over `SONAR_GLOSSARY` /
+   `ARCHUNIT_GLOSSARY`): one row per column explaining what it means, why it matters and how to
+   read a high or low value (e.g. Instability's "0 = safe to keep unchanged, risky to modify";
+   Distance from Main Sequence's Zone of Pain/Zone of Uselessness framing from Robert Martin's
+   stability/abstractness model) — one paragraph per field, not a multi-section essay.
+4. Green/yellow/red colors (`metricClass(value, green, yellow)` ->
+   `.metric-good`/`.metric-watch`/`.metric-critical`; `--critical`/`--critical-bg` follow the
+   `--active`/`--transitional` badge palette) apply to derived ratios only, never to raw counts
+   (Ce/Ca, code smells and complexity totals have no universal per-module threshold). Thresholds:
+   Complexity/file <10/10-20/>20; Cognitive/file <10/10-25/>25; Code smells/1k LOC <5/5-15/>15;
+   Distance from Main Sequence (`|A+I-1|`) <0.3/0.3-0.6/>0.6.
+5. The committed `architecture-model.json` keeps `sonarMetrics`/`archUnitMetrics` as `null`,
+   per ADR-021's opt-in design; the freshness gate regenerates with no flags for its comparison.
 
 **Consequences:**
-- Module pages get shorter (one less section); the "Code Quality" screen is now the single place
-  either metric source is ever displayed.
-- No diagram screen needed a change — confirmed by grep before starting that
-  `renderModuleCodeMetricsHtml`'s only real call site was `renderModule()`; no diagram ever
-  rendered Sonar/ArchUnit data directly.
+- Module pages are shorter; the "Code Quality" screen is the single place either metric source is
+  displayed.
+- No diagram screen needed a change — `renderModuleCodeMetricsHtml`'s only call site was
+  `renderModule()`; no diagram ever rendered Sonar/ArchUnit data directly.
 
-**Amendment (same session, immediate follow-up): per-column Overview + green/yellow/red
-thresholds added, and the committed baseline deliberately carries real Sonar/ArchUnit data (not
-`null`) — a one-off, explicit exception to ADR-021's default.**
-1. **Column descriptions.** New `<section class="block"><h3>Overview</h3>` at the bottom of the
-   Code Quality screen — one row per field (`CODE_QUALITY_GLOSSARY` array) explaining what it
-   means, reusing the exact tooltip text drafted (but never implemented) in the original,
-   larger version of this issue before it was trimmed down to just the companion-server plan.
-2. **Color thresholds** on derived ratios only, never on raw counts (Ce/Ca, code smells, complexity
-   totals have no universal per-module threshold — only ratios do): 3 new SonarQube table columns
-   (Complexity/file, Cognitive/file, Code smells/1k LOC) and 1 new ArchUnit table column (Distance
-   from Main Sequence = `|A+I-1|`, not previously shown at all). `metricClass(value, green, yellow)`
-   → `.metric-good`/`.metric-watch`/`.metric-critical`, new CSS custom properties (`--critical:
-   #c0392b; --critical-bg: #fdecea;`) matching the existing `--active`/`--transitional` badge
-   palette convention. Thresholds: Complexity/file <10/10-20/>20; Cognitive/file <10/10-25/>25;
-   Code smells/1k LOC <5/5-15/>15; Distance from Main Sequence <0.3/0.3-0.6/>0.6 — same numbers
-   originally drafted, verified against this repo's real current data (e.g. `marketplace-app`
-   Complexity/file 46.8 → red, `query-lib`/`platform-commons` Distance from Main Sequence 0.75/0.68
-   → red, most starters' Distance ~0.0-0.13 → green).
-3. **Committed baseline carries real data, on explicit user instruction** — the user asked to run
-   with `--with-sonar --with-archunit` and then, when told this makes
-   `check-architecture-model-freshness.sh` report the committed copy as stale (that gate always
-   regenerates with no flags for its comparison, per ADR-021's design), explicitly chose to keep
-   the real-data version anyway and accept the gate showing red until a future no-flags
-   regeneration. Not a silent contradiction of ADR-021's "default stays null" consequence — a
-   deliberate, disclosed, one-off exception; ADR-021's default-off behavior itself is unchanged.
-4. **Overview descriptions expanded** (immediate follow-up, same session) — the first pass's
-   `CODE_QUALITY_GLOSSARY` entries were one-line definitions only; the user asked for more depth.
-   Each entry now also explains *why* the field matters and how to read a high/low value (e.g.
-   Instability's "0 = safe to keep unchanged, risky to modify" / "1 = safe to change freely, since
-   nothing breaks downstream"; Distance from Main Sequence's Zone of Pain/Zone of Uselessness
-   framing from Robert Martin's original stability/abstractness model) — still one paragraph per
-   field, not a multi-section essay.
+**History:**
+- 2026-11-15: was a single Code Quality screen with Sonar and ArchUnit as two sections and one Overview block at its bottom, and a committed baseline that carried real Sonar/ArchUnit data as an explicit exception; now a landing screen with a separate section per source, each with its own Overview, and a committed baseline with `null` metrics per the opt-in default
 
 ## ADR-025: Bounded Contexts domain discovery is self-describing (pom.xml property), not a hardcoded module-name pattern
 

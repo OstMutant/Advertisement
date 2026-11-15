@@ -1174,7 +1174,9 @@ Concrete overlays implement abstract hooks: `saveConfig()`, `proceed()`, `afterD
 ---
 
 ## ADR-021: QuillEditor — custom Vaadin web component for rich-text editing
-**Status:** Accepted (done 2026-07-01)
+**Status:** Accepted
+
+**Changed:** 2026-07-04
 
 **Verified:** 2026-11-15
 
@@ -1192,37 +1194,14 @@ Quill initialization and bidirectional value sync.
 - HTML output is sanitized server-side in `AdvertisementService` through `HtmlSanitizer.sanitize(...)` (`html-sanitizer-lib`) using OWASP HTML Sanitizer
   (`Sanitizers.FORMATTING.and(LINKS).and(BLOCKS)`) — server never trusts raw HTML from the client.
 - Used in `AdvertisementFormOverlayModeHandler` and `ProviderProfileFormOverlayModeHandler` for description fields.
+- All programmatic content loads (`connectedCallback()` initial load, `set value()`) go through
+  `quill.setContents(delta, 'silent')`, so a stored value never dispatches a spurious `value-changed`
+  that `Binder` (which has no `fromClient`-aware guard) would take as an edit. The `text-change`
+  listener needs no source filter: anything reaching it is a genuine change, including an external
+  `quill.setContents(delta)` call, which Quill tags `'api'`, not `'user'`.
 
-**Update (2026-07-04) — false-dirty-state bug and its proper fix:** editing an advertisement
-whose description contained rich HTML made Save/Discard appear active immediately on opening
-the form, with no actual edit. Root cause: `quill-editor.js` loaded/restored content via direct
-`this.__quill.root.innerHTML = ...` assignment, bypassing Quill's API entirely. Quill's own
-MutationObserver-based change detection treats any DOM mutation it didn't originate through its
-own API as an external, `'user'`-sourced change — so loading a value re-triggered Quill's HTML
-serializer (`getSemanticHTML()`), which normalizes rich HTML (quotes/attributes/tag structure)
-differently byte-for-byte from what was stored, and dispatched a spurious `value-changed` event
-that Vaadin's `Binder` picked up as a real edit (`Binder` has no `fromClient`-aware guard against
-this — confirmed against decompiled `flow-data` bytecode).
-
-An earlier, undocumented attempt to fix this (`awaitingNormalization` flag + `setPresentationValue`/
-`setModelValue` overrides in `QuillEditor.java`, added 2026-07-03 in commit `94647d9e` under an
-unrelated "docs sync" commit message) did not work, because it assumed `Binder` inspects
-`fromClient` on the changed binding — it doesn't.
-
-**Proper fix:** use Quill's own native `source` parameter instead of custom bookkeeping. All
-programmatic content loads (`connectedCallback()` initial load, `set value()`) now go through
-`quill.setContents(delta, 'silent')` — Quill's `'silent'` source never fires `text-change` at
-all, so there is no echo to filter. The `text-change` listener needs no source check: since our
-own writes never reach it, anything that does fire there is a genuine change (real typing,
-toolbar clicks, or an external API call like `quill.setContents(delta)` without an explicit
-source — which Quill tags `'api'`, not `'user'`; an earlier draft of this fix filtered on
-`source === 'user'` and broke Playwright's rich-text test helper, which calls `setContents`
-directly without a source argument). The dead `awaitingNormalization` mechanism in
-`QuillEditor.java` was removed as part of this fix — see the corresponding commit for both files.
-Confirmed this is also how Vaadin's own (commercial, CVALv3-licensed) `RichTextEditor` add-on
-solves the identical problem internally (its Quill-wrapping mixin uses the same `source`
-tagging), validating the approach against a production-proven precedent without needing the
-paid component itself.
+**History:**
+- 2026-07-04: was content loaded by direct `this.__quill.root.innerHTML = ...` assignment, which Quill treats as a `'user'` change and re-serializes differently, firing a spurious `value-changed` that `Binder` took as an edit (Save/Discard active on open); now every programmatic load goes through `quill.setContents(delta, 'silent')`; reason: Quill's `'silent'` source never fires `text-change`, so there is no echo to filter
 
 ---
 
@@ -1506,6 +1485,10 @@ call.
 
 **Status:** Accepted
 
+**Changed:** 2026-07-14
+
+**Verified:** 2026-11-15
+
 **Context:** No entity carried a version field; two concurrent edits of the same advertisement,
 user, or taxon resulted in silent last-write-wins — the second save overwrote the first with no
 error, audit anomaly, or warning to either editor. With the planned community
@@ -1538,24 +1521,18 @@ forward the version from the incoming DTO / port parameter (the value the caller
 **not** a version re-fetched inside the same save method (which would just match itself and
 detect nothing).
 
-`User`'s real edit path (`UserService.save()` → `UserRepository.updateProfile()`) originally
-bypassed `CrudRepository` entirely via hand-written SQL, so `@Version` alone did nothing there.
-`updateProfile()` did the check by hand: `SET ..., version = version + 1 WHERE id = :id AND
-version = :version`, throwing `OptimisticLockingFailureException` manually when zero rows match.
-
-**Update (2026-07-14) — `User` moved onto native `CrudRepository.save()` too:** a second, narrower
-entity, `UserProfileUpdate` (later renamed `UserEditableFields`, and its repository
-`UserProfileCrudRepository` renamed `UserEditableFieldsCrudRepository` — see
-`.claude/rules/user-spring-boot-starter.md`; `id`, `name`, `role`, `updatedAt`, `version` — deliberately
-excludes `email`/`passwordHash`), mapped to the same `user_information` table via its own
-dedicated repository, replaces the hand-written SQL in `UserRepository.updateProfile()`.
-This was chosen over mirroring `AdvertisementService.buildEntity()`/`TaxonService.update()`
-(rebuild the full entity via `Builder`, forwarding every unedited field from `before`) precisely
-because that pattern's known failure mode — forgetting to forward a field — is far more dangerous
-for `User` than for `Advertisement`/`Taxon`: dropping `passwordHash` or `email` silently breaks
-login or notifications, not just a lock-check regression. Since `passwordHash`/`email` are not
-mapped properties on `UserProfileUpdate`, the generated `UPDATE` cannot reference them regardless
-of builder mistakes — the risk is closed at the type level, not by discipline. See
+`User`'s edit path (`UserService.save()` → `UserRepository.updateProfile()`) also goes through a
+native `CrudRepository.save()`, via a second, narrower entity, `UserEditableFields` (`id`, `name`,
+`role`, `updatedAt`, `version` — deliberately excludes `email`/`passwordHash`), mapped to the same
+`user_information` table through its own `UserEditableFieldsCrudRepository`; `updateProfile()`
+translates an `OptimisticLockingFailureException` into `StaleWriteException`. This was chosen over
+mirroring `AdvertisementService.buildEntity()`/`TaxonService.update()` (rebuild the full entity via
+`Builder`, forwarding every unedited field from `before`) precisely because that pattern's known
+failure mode — forgetting to forward a field — is far more dangerous for `User` than for
+`Advertisement`/`Taxon`: dropping `passwordHash` or `email` silently breaks login or notifications,
+not just a lock-check regression. Since `passwordHash`/`email` are not mapped properties on
+`UserEditableFields`, the generated `UPDATE` cannot reference them regardless of builder mistakes —
+the risk is closed at the type level, not by discipline. See
 `.claude/rules/user-spring-boot-starter.md`.
 
 `softDelete` on `Advertisement` and `Taxon` also got the same manual guard (an admin/owner
@@ -1585,6 +1562,9 @@ retry — safer than a clever auto-merge for a first version of this feature.
 - e2e coverage: new test in `05-marketplace-advertisement-flow.spec.js` — two browser contexts
   (`userEn`, `moderatorEn`) open the same advertisement for edit before either saves; the first
   save succeeds, the second (stale) save shows the conflict notification instead of overwriting.
+
+**History:**
+- 2026-07-14: was `User`'s `UserRepository.updateProfile()` a hand-written `UPDATE ... WHERE id = :id AND version = :version` throwing `OptimisticLockingFailureException` manually when zero rows match; now `updateProfile()` saves a narrower `UserEditableFields` entity through `CrudRepository.save()` and Spring Data JDBC's native `@Version` handling does the check; reason: a full-entity rebuild risks silently dropping `passwordHash`/`email`, which the narrower entity cannot reference
 
 ---
 
@@ -1788,6 +1768,10 @@ knowing the referenced table) that this ADR does not attempt to resolve.
 
 **Status:** Accepted
 
+**Changed:** 2026-07-22
+
+**Verified:** 2026-11-15
+
 **Context:** `advertisement` had three columns — `media_url`, `media_content_type`, `media_count`
 — caching a summary of the entity's attachments, written by
 `AdvertisementRepository.updateMedia()`, triggered by `MediaChangeHookImpl.onMediaChanged()`
@@ -1830,19 +1814,11 @@ lookup replaces the denormalized cache.
   (the only implementation of `AttachmentMediaChangeHook`), `AdvertisementService
   .onMediaChanged(Long)`, and `AdvertisementPort.onMediaChanged(Long)` (confirmed unused by any
   marketplace-app call site) are all gone — there is nothing left to update once no column caches
-  the data. `AttachmentService` still fires `AttachmentMediaChangeHook` on every media change (the
-  interface itself stays in `platform-commons` as a generic, still-meaningful extension point for
-  any future starter that wants to react to media changes) — it now simply has zero listeners,
-  which is the same valid, gracefully-degraded state every other optional SPI in this codebase
-  already tolerates.
-
-**Update (2026-07-22):** the "zero listeners is fine" call above did not hold up
-against `platform-commons/CLAUDE.md`'s own governance rule ("random abstractions without ≥2
-cross-module consumers are not allowed there") — carrying a permanently-unimplemented hook cost
-comprehension on every read of `AttachmentService` with no concrete future consumer named. Removed
-entirely: `AttachmentMediaChangeHook` (interface), the `ObjectProvider` field and all 7
-`notifyMediaChanged()` call sites in `AttachmentService`. Git history preserves the shape if a real
-consumer ever appears.
+  the data. `AttachmentMediaChangeHook` itself (the interface, the `ObjectProvider` field and all 7
+  `notifyMediaChanged()` call sites in `AttachmentService`) is removed too: a permanently
+  unimplemented hook with no named future consumer breaks `platform-commons`'s rule against
+  abstractions without at least two cross-module consumers and costs comprehension on every read
+  of `AttachmentService`. Git history preserves its shape if a real consumer ever appears.
 
 **Tradeoff accepted explicitly:** one more bulk `AttachmentPort` query per advertisement list
 render — the same cost class already accepted twice (Taxon categories, User author info) for the
@@ -1853,6 +1829,9 @@ same real decoupling benefit.
   (reads `ad.getMediaUrl()`/`getMediaContentType()`/`getMediaCount()`) is the concrete regression
   detector; behavior is unchanged since `AdvertisementInfoDto` still carries these fields, just
   populated by enrichment instead of a stored column.
+
+**History:**
+- 2026-07-22: was `AttachmentMediaChangeHook` kept in `platform-commons` and fired by `AttachmentService` with zero listeners; now the hook and its call sites are removed; reason: it broke `platform-commons`'s rule against abstractions without at least two cross-module consumers and had no concrete future consumer
 
 ---
 
@@ -2871,41 +2850,17 @@ either, only ever created through the running admin UI).
   `cityTaxonId` diff tests), Playwright `e2e --full --ux` 50/50 (after fixing the sub-tab-selection
   bug and one activity-version off-by-one caused by the new `cityToSet` step adding an extra save
   to an existing edit-lifecycle test).
-
-**Update (2026-07-25, post-implementation SOLID/DRY review):** A repo-wide review pass (11 parallel
-read-only agents, one per module) surfaced two more real bugs in this feature, both fixed and
-covered:
-1. `AdvertisementActivityFieldsHookImpl.labelFor()` had no `case` for `cityTaxonId` — the Activity
-   tab showed the raw field key `"cityTaxonId"` instead of a translated "City" label. Fixed by
-   adding the missing case (new `CHANGES_FIELD_CITY` key), with a Playwright assertion
-   (`toContainText('City')` on the diff row) that fails against the pre-fix code.
-2. `AdvertisementService.findById()` re-implemented its own inline category/city split instead of
-   calling the existing `enrichWithTaxons()` — and its inline version never set
-   `categoryNames`/`cityName` at all (only `categoryIds`/`cityTaxonId`). Since `findById()` is what
-   refreshes a card in place after an edit save (`AdvertisementFormOverlayModeHandler` →
-   `savedInfoDto` → `AdvertisementOverlay.proceed()` → `updateCardInPlace()`), every edit save was
-   silently dropping the category/city text from that one card until the next full list refresh —
-   a real, user-visible regression, not just a DRY nit. Fixed by having `findById()` call
-   `enrichWithTaxons(List.of(dto), Locale.ENGLISH)` directly, and added a Playwright assertion
-   (`assertCardHasCity` on the card right after an edit-save) that fails against the pre-fix code.
-3. Also applied, lower-risk: extracted `AdvertisementEnrichService.resolveField()` (shared by
-   `resolveCategories()`/`resolveCity()`, replacing ~30 duplicated lines), `AdvertisementService
-   .resolveTaxonIdFilter()` (shared by `resolveCategoryFilter()`/`resolveCityFilter()`),
-   `AdvertisementViewOverlayModeHandler.buildChipRow()` (shared category/city chip rendering),
-   `AdvertisementCardView.createInfoLine()` (shared category/city card-line rendering), and
-   `AdvertisementSnapshotDto.idToString()`/`AdvertisementEnrichService.idToName()` now delegate to
-   their list-based siblings instead of duplicating the same null-check-and-format ternary.
-4. The same review surfaced a substantial list of **pre-existing** findings across every other
-   module (attachment-starter, audit-starter, platform-commons, query-lib, taxon-starter,
-   user-starter, and other marketplace-app areas) unrelated to this feature — reported to the user
-   for separate triage, not fixed here to keep this change's blast radius scoped to what F-02
-   actually touched.
-- Re-verified after this update: unit-tests 75/75, integration-tests 128/128, Playwright
-  `e2e --full --ux` 50/50 (including the two new regression assertions above).
+- The city field has its own audit-timeline label (`CHANGES_FIELD_CITY`, resolved in
+  `AuditTimelineRowRenderer`'s `labelFor`), so the Activity diff never shows the raw `cityTaxonId`
+  key; `AdvertisementAuditEnrichService.resolveField()` is the one helper shared by
+  `resolveCategories()`/`resolveCity()`, and `AdvertisementViewOverlayModeHandler.buildChipRow()`
+  renders the category and city chip rows.
 
 ## ADR-066: F-03 listing types (Offer/Request/Product) — new `ad_kind` column, `RadioButtonGroup` (first use in this codebase), multi-select filter
 
 **Status:** Accepted
+
+**Changed:** 2026-07-27
 
 **Verified:** 2026-11-15
 
@@ -2926,7 +2881,10 @@ column instead.
    (same as `User.role`), no custom converter.
 3. `AdvertisementInfoDto`/`SaveDto`/`FilterDto`/`SnapshotDto` each gained a `adKind` /
    `adKinds` (filter, `Set<AdKind>`) field, mirroring the existing field shapes;
-   `SnapshotDto.diff()`/`allFields()` updated the same way as every other field.
+   `SnapshotDto.diff()`/`allFields()` updated the same way as every other field; `diff()` compares
+   `adKind` through the shared `field()`/`diffField()` helpers like `title`/`description`, and
+   the null case it guards is a historical snapshot recorded before this column existed. The
+   field displays after City on the card, the edit form and the view overlay.
 4. **UI: `RadioButtonGroup<AdKind>` — first use of this Vaadin component in the codebase**
    (confirmed via grep before use), chosen over `ComboBox`/`MultiSelectComboBox` because this field
    is mandatory, always-visible, and has exactly one value from a small fixed set — the "pick
@@ -2955,8 +2913,10 @@ column instead.
 7. Playwright: extended existing tests rather than adding new spec files, per established
    convention — `adKind`/`adKindToSet` params added to
    `runCreateAdvertisementFlow`/`runEditAdvertisementFlow` (spec 05), a listing-type filter folded
-   into spec 06's existing seed/filter test, `selectAdKind()`/`assertCardHasAdKind()`/
-   `assertViewOverlayHasAdKind()` added to `advertisement.flow.js`.
+   into spec 06's existing seed/filter test, `selectAdKind()` and the AdKind assertions added to
+   `advertisement.flow.js`; those assertions use the shared `assertCardHasText`/`assertOverlayHasText`
+   helpers in `playwright/e2e/_helpers.js`, while `assertCardHasCity`/`assertViewOverlayHasCity`
+   stay defined in `playwright/e2e/_flows/city.flow.js`.
 
 **Consequences:**
 - **Playwright selector collision, caught by reasoning about existing selector scope before
@@ -2990,333 +2950,104 @@ column instead.
   only — `AdvertisementRepositoryTest`'s shared `save()` fixture needed `.adKind(OFFER)` added
   to satisfy the new `NOT NULL` column), Playwright `e2e --full --ux` 50/50.
 
-**Update (2026-07-27, same-day rename):** renamed `ListingType`→`AdKind` end-to-end (enum, DTO
-fields, `listing_type`→`ad_kind` column/index, i18n keys, CSS classes, Playwright identifiers) —
-`ListingType listingType` read as an awkward stutter and the name didn't convey the concept well.
-Also moved the field to display after City on the card, edit form, and view overlay (was
-positioned right after Description). `AdvertisementSnapshotDto.diff()`'s `adKind` comparison now
-uses the shared `field()`/`diffField()` helpers (same as `title`/`description`) instead of a
-hand-rolled ternary + `Objects.equals` — the null case it still guards against is a historical
-snapshot recorded before this column existed, not a live/fresh save. Playwright's
-`assertCardHasCity`/`assertViewOverlayHasCity` (`city.flow.js`) and the `AdKind` equivalents
-(`advertisement.flow.js`) were unified into shared `assertCardHasText()`/`assertOverlayHasText()`
-helpers in `_helpers.js`. Re-verified after the rename: unit-tests 77/77, integration-tests
-130/130, Playwright `e2e --full --ux` 50/50.
-
-**Update:** `assertCardHasCity` and `assertViewOverlayHasCity` remain defined in `playwright/e2e/_flows/city.flow.js`; only the `AdKind` assertions use the shared `assertCardHasText`/`assertOverlayHasText` helpers in `playwright/e2e/_helpers.js`.
+**History:**
+- 2026-07-27: was `ListingType`/`listing_type` shown right after Description; now `AdKind`/`ad_kind` shown after City; reason: `ListingType listingType` read as an awkward stutter and the name did not convey the concept well
 
 ---
 
 ## ADR-067: Activity/restore moved from an "Activity" tab to a stacked nested overlay
 
-**Status:** Accepted, rolled out to all five domains (Settings, Advertisement, Taxon, City, User)
+**Status:** Accepted
 
-**Context:** Every existing overlay (Advertisement, Taxon, City, User, Settings) pairs its one
-content tab with an "Activity" tab (`AbstractFormOverlayModeHandler.buildContentWithActivity()` /
-`buildTabbedContent()`) showing snapshot history with per-row Restore. While planning a
-unified "My Account" overlay (3 content tabs spanning 2 backing entities) for provider profiles,
-this 1-tab-content + 1-tab-activity pairing
+**Changed:** 2026-07-29
+
+**Verified:** 2026-11-15
+
+**Context:** Every entity overlay paired its one content tab with an "Activity" tab showing snapshot
+history with per-row Restore. While planning a unified "My Account" overlay (3 content tabs
+spanning 2 backing entities) for provider profiles, this 1-tab-content + 1-tab-activity pairing
 was found not to generalize — naively extending it would mean either 6 tabs or awkward asymmetric
-pairing. A redesign of this was filed, with Settings chosen as the smallest, self-contained pilot
-before rolling the pattern out to the other four overlays and the future Account overlay.
+pairing.
 
-**Decision:** History/restore no longer lives in a tab. It is a second, standard overlay
-(`SettingsActivityOverlay`, same `BaseOverlay`/`OverlayLayout`/breadcrumb shape as every other
-overlay in the app) that visually stacks on top of the already-open Settings overlay — Settings is
-never actually closed underneath, just covered. Consequence: since Activity was the *only* second
-tab, Settings' own content also stops being wrapped in a `Tabs` component — it renders directly.
+**Decision:** History/restore does not live in a tab. It is one shared, generic overlay,
+`EntityActivityOverlay` (`ui/views/components/audit/`, `@SpringComponent @UIScope`, registered once in
+`HeaderBar` since it must be reachable regardless of which routed View is showing), that visually
+stacks on top of the already-open form overlay — the form is never closed underneath, just covered.
+Every `*FormOverlayModeHandler` calls `layout.setContent(...)` unconditionally and adds a history
+icon button (`.{domain}-history-button`) to `headerActions`, guarded by the same
+`auditPortFactory.findIfAvailable()` + `canOperate`/`!isCreateMode` condition. `AbstractFormOverlayModeHandler`
+has no tab machinery. The overlay is parameterized through a `Parameters` builder (`entityRef`,
+`userId`, `canOperate`, `parentSteps`, `parentFormLabel`, `currentLabelKey`, `onRestoreRequested`).
 
-**X always means "go back to whatever screen opened this overlay" — not "exit to Home".** For
-every *existing* single-level overlay those two things are the same screen, which is why X there
-has always looked like it means "exit to Home" (e.g. `SettingsFormModeHandler`'s own close button
-tooltip was already `HEADER_HOME`). The nested history overlay is the first place in the codebase
-where the two meanings actually diverge — it was opened from Settings, not Home, so its X goes
-back to Settings. (An earlier draft of this ADR had this backwards — X was briefly wired to close
-all the way to Home — corrected after direct user testing; see "Update" below.)
+**X always means "go back to whatever screen opened this overlay" — not "exit to Home".** The
+nested history overlay's X (and ESC) closes only the nested overlay (`closeToParent()` →
+`closeNested()`), revealing the form overlay beneath. Restoring a snapshot closes back to that form
+too, since the point of restoring is to review and save it there.
 
-**Breadcrumb is a real, multi-segment chain — Home / Settings / Activity — not a single
-back-link.** Both "Home" and "Settings" are independently clickable; only "Activity" (the current
-page) is plain text. This is genuinely new: every existing overlay's `OverlayLayout` only ever had
-one back-link + one current-page label. `OverlayLayout.setBreadcrumbLinks(List<Component>)` (new,
-`setBreadcrumbButton(Component)` now delegates to it as the 1-link case) and a matching
-`EntityOverlaySupport.createLayout(List<Component>)` overload generalize this without touching any
-existing single-link overlay's behavior or call sites. Restoring a snapshot closes back to
-Settings (the "Settings" link's target), since the point of restoring is to review/save it there.
+**The breadcrumb is a growing stack, never a fixed back-link.** Going deeper never rewrites
+existing segments, only appends one:
+- List→View: `List(link) > View(current)`.
+- List→View→Edit: `List(link) > View(link) > Edit(current)`.
+- List→Edit (direct, no View): `List(link) > Edit(current)` — the View segment never appears.
+- ...→Edit→History: the form's own current-page label becomes a link too, and the history label
+  becomes the new current — extending the same chain, not recomputing it.
 
-**New, small, additive infrastructure — `BaseOverlay.openNested()` / `closeNested()`.** Every
-existing overlay assumes exactly one is ever open at a time, and `open()`/`closeToList()` couple
-CSS-class visibility toggling with **page-level** scroll-lock + focus-trap JS and a `ui`-level ESC
-`Shortcuts` registration. Stacking a second `BaseOverlay` on top and calling the existing
-`open()`/`closeToList()` unmodified would let the inner overlay's close release the *page* scroll
-lock the outer overlay still needs, and both overlays would independently react to Escape. Fix:
-`openNested()`/`closeNested()` toggle only the `overlay--visible` class + their own ESC listener,
-skip the `document.body` scroll/focus-trap JS entirely (owned solely by whichever overlay opened
-first via the original `open()`). Every existing single-level overlay keeps using `open()`/
-`closeToList()` unchanged. CSS: `.settings-activity-overlay.overlay--visible { z-index: 101; }` —
-one higher than the shared `.base-overlay`'s `z-index: 100` — so the nested overlay reliably paints
-above Settings rather than relying on DOM insertion order alone.
+`BreadcrumbStep(String label, Runnable onClick)` (`ui/views/components/overlay/`) carries an
+already-resolved label (so it also fits dynamic labels such as a user name).
+`AbstractEntityOverlay.buildBreadcrumbSteps()` returns the list-tab step (`closeToList`) plus, when
+`isEditMode() && enteredFromView()`, a "View" step (`OVERLAY_BREADCRUMB_VIEW`, action `handleCancel`);
+`buildBreadcrumbLinks(steps)` renders steps as links. Each overlay's `switchTo()` calls
+`layout.setBreadcrumbLinks(buildBreadcrumbLinks(steps))`; `launchSession()` creates the layout with an
+empty link list, so an overlay that skips this call loses its breadcrumb. View mode's
+breadcrumb-current text is `OVERLAY_BREADCRUMB_VIEW`, so every mode always has a non-empty label.
+`OverlayLayout.setBreadcrumbLinks(List<Component>)` renders the chain with the `›` separator only
+*between* links, and `.overlay__breadcrumb-back-slot` is a flex container with the same `gap: 4px`
+as its parent so every segment gap is uniform.
 
-**`SettingsActivityOverlay` is a plain `BaseOverlay`, not an `AbstractEntityOverlay`** — the latter
-carries Save/Discard/`OverlaySession`/form-handler machinery this read-only history panel doesn't
-need; it just needs the breadcrumb + layout + close-button shell every overlay already shares via
+The form handler's `Parameters.breadcrumbSteps` carries the calling overlay's own
+`buildBreadcrumbSteps()` output into `EntityActivityOverlay.Parameters.parentSteps`; `parentFormLabel`
+is the form's own current-page label. `openFor()` renders every parent step as a link
+(`.entity-activity-breadcrumb-step`) whose click runs `closeNested()` and then the step's own
+`onClick()` — so the list step closes all the way out in one click regardless of chain length, and
+the View step reverts the underlying Edit overlay to View — then appends one link for
+`parentFormLabel` (`.entity-activity-breadcrumb-parent`, action `closeNested()` alone). The current
+label is `currentLabelKey`, the domain's `*_ACTIVITY_BUTTON` key.
+
+**`BaseOverlay.openNested()` / `closeNested()`.** `open()`/`closeToList()` couple CSS-class
+visibility toggling with **page-level** scroll-lock + focus-trap JS and a `ui`-level ESC `Shortcuts`
+registration; stacking a second `BaseOverlay` and calling them would let the inner overlay's close
+release the page scroll lock the outer overlay still needs, and both overlays would react to
+Escape. `openNested()`/`closeNested()` toggle only the `overlay--visible` class and the overlay's
+own ESC listener, skipping the `document.body` scroll/focus-trap JS (owned solely by whichever
+overlay opened first via `open()`). CSS: `.entity-activity-overlay.overlay--visible { z-index: 101; }`
+— one higher than the shared `.base-overlay`'s `z-index: 100` — so the nested overlay reliably
+paints above the form rather than relying on DOM insertion order.
+
+**`EntityActivityOverlay` is a plain `BaseOverlay`, not an `AbstractEntityOverlay`** — the latter
+carries Save/Discard/`OverlaySession`/form-handler machinery this read-only history panel does not
+need; it needs only the breadcrumb + layout + close-button shell every overlay shares via
 `EntityOverlaySupport`.
 
-**Removed:** `SettingsFormModeHandler`'s `Tabs`/`Tab`/`buildTabbedContent()` usage, the
-`SETTINGS_ACTIVITY_TAB` i18n key (replaced with `SETTINGS_ACTIVITY_BUTTON`, since it now labels an
-icon button and the nested overlay's breadcrumb-current text, not a tab), and the now-orphaned
-`.user-view-tabs` CSS rule (verified zero other consumers before deleting).
+**Consequences:**
+- The `*_ACTIVITY_TAB`/`*_TAB_ACTIVITY` i18n keys became `*_ACTIVITY_BUTTON` (they label an icon
+  button and the nested overlay's breadcrumb-current text, not a tab); the `*_OVERLAY_TAB_EDIT`
+  keys and the tab-pane wrapper CSS rules are gone.
+- Playwright uses the shared `_flows/entity-activity.flow.js` helpers (`openEntityActivity`,
+  `closeEntityActivity(page, via)` with `'parent'`/`'x'`/`'outer'`, `restoreFromEntityActivity`);
+  `closeEntityActivity` is deliberately idempotent (no-op when the overlay is not open), since many
+  verification helpers must leave it closed regardless of what the calling test does next.
+- A rename of a shared CSS contract needs an explicit search for stale class references; a CSS
+  class typo does not fail a build.
+- The per-subclass `buildBreadcrumbSteps()` overrides collapsed into the two overridable
+  predicates `isEditMode()` / `enteredFromView()` plus the shared base method; a generic
+  `OverlaySession`/`Mode` type removing those overrides was considered and rejected.
 
-**Explicitly out of scope for this pass** (deferred to a later step once this
-experiment is validated): Advertisement/Taxon/City/User overlays still use the old tab pairing
-unchanged; `AbstractFormOverlayModeHandler`'s shared `buildTabbedContent()`/
-`buildContentWithActivity()` methods are untouched.
-
-**Playwright:** `settings.flow.js` gained `openHistory()`/`closeHistory(page, via)`, replacing the
-old tab-click helper; `restoreLatestFromActivity()` updated for the overlay-close (not tab-select)
-contract. `_helpers.js`'s shared `closeOverlay()` was scoped to `.base-overlay.overlay--visible
-.overlay__breadcrumb-back` (previously unscoped) — defensive fix, since a second always-present,
-occasionally-initialized overlay in the header now makes the old unscoped selector a latent
-multi-match risk for *any* spec that opens Settings' history at least once. `audit.flow.js`'s
-`runVerifySettingsAfterSignupFlow` repointed to the new overlay; its sibling
-`runVerifySettingsActivityFlow` was dead code (zero callers) and was deleted outright rather than
-fixed forward. Spec 05's "verify save from activity tab switches view back to settings form"
-sub-test — meaningless under the new design, since the history overlay now covers the Save button
-entirely — was replaced with an equivalent-purpose check: an unsaved field edit survives a trip
-into history and back out (via breadcrumb) before being saved.
-
-**Verified:** unit-tests 77/77, integration-tests 133/133 (no schema/repository changes — pure UI
-refactor), Playwright `e2e --full --ux` 50/50.
-
-**Update (2026-07-28, same day, after direct user review of the running app):** two real bugs
-found by manually exercising the feature, not by inspection:
-1. **X was wired to "exit to Home" instead of "back to the opening screen"** — corrected as
-   described above (`closeToHome()` renamed usage swapped for `closeToParent()` on the X button;
-   the breadcrumb's new "Home" link is the only path that actually exits to Home now).
-2. **Doubled-up "›" separator, then uneven spacing between segments.** First bug:
-   `OverlayLayout.setBreadcrumbLinks()` added a trailing separator after *every* link including
-   the last one, which collided with the outer, always-present separator before
-   `breadcrumbCurrent` — fixed by only inserting a separator *between* links, not after the last
-   one (`if (i < links.size() - 1)`). Second bug, found immediately after via visual review of the
-   rendered page: `.overlay__breadcrumb-back-slot` (the container holding the link chain) had no
-   `display: flex`, so its children had no consistent layout — the single-link case looked fine
-   only because it happened to be one element, but the fix's first pass (adding `display: flex;
-   align-items: center;` with no `gap`) still under-spaced the inner separator relative to the
-   outer one (which benefits from the parent `.overlay__breadcrumb`'s own `gap: 4px` in addition to
-   the separator's own `padding: 0 2px`). Fixed by giving `.overlay__breadcrumb-back-slot` the same
-   `gap: 4px` as its parent, so every segment gap in the chain is visually uniform regardless of
-   whether it's "inside" or "outside" the link-chain container. Both fixes covered by new Playwright
-   assertions on separator count (`toHaveCount(2)`) and absence of a doubled `››` substring, for
-   both the multi-link (history overlay) and single-link (Settings itself) cases. Re-verified:
-   unit-tests 77/77 (no Java logic changed by the CSS fix), Playwright `e2e --full --ux` 50/50.
-
-**Update (2026-07-28, same day): rolled out to Advertisement, Taxon, City, User — one shared,
-generic component, not five near-duplicate classes.** Per this ADR's own pilot-stage question
-("does this need a shared helper before rolling out further?") — yes. `SettingsActivityOverlay`
-(the Settings-only class from the pilot) was deleted; a single `EntityActivityOverlay`
-(`ui/views/components/audit/`, `@SpringComponent @UIScope`, registered once in `HeaderBar` since
-it must be reachable regardless of which routed View is currently showing) now backs all five
-domains, parameterized via a `Parameters` builder (`entityRef`, `userId`, `isPrivileged`,
-`canOperate`, `outerLabelKey`, `parentLabelKey`, `currentLabelKey`, `onCloseToOuter`,
-`onRestoreRequested`) instead of Settings-hardcoded values.
-
-**One correction to the pilot's own stated rule, caught by reading each domain's actual
-`*Overlay.getBreadcrumbLabelKey()` before generalizing:** the pilot's ADR text said "X always
-means exit to Home" — true only by coincidence for Settings, whose own outer breadcrumb link
-really is `HEADER_HOME`. Every other domain's own overlay breadcrumb says something else
-(`AdvertisementOverlay`/`TaxonOverlay`/`CityOverlay`/`UserOverlay.getBreadcrumbLabelKey()` return
-`MAIN_TAB_ADVERTISEMENTS`/`MAIN_TAB_REFERENCE_DATA`/`MAIN_TAB_REFERENCE_DATA`/`MAIN_TAB_USERS`).
-`EntityActivityOverlay`'s breadcrumb chain is genuinely two independently-labeled links —
-`outerLabelKey` (exits all the way, e.g. back to the Advertisements list) and `parentLabelKey`
-(one level up, back to the form overlay this was opened from) — supplied per call site, not a
-single hardcoded "Home" concept.
-
-**New, small, additive infrastructure for the multi-link breadcrumb —
-`OverlayLayout.setBreadcrumbLinks(List<Component>)`** (existing `setBreadcrumbButton(Component)`
-now delegates to it as the 1-link case) and a matching `EntityOverlaySupport.createLayout
-(List<Component>)` overload. No existing single-link overlay's call site or behavior changed.
-
-**`AbstractFormOverlayModeHandler` — dead tab machinery deleted once all five callers migrated:**
-`buildTabbedContent()`, `buildContentWithActivity()`, `ActivityTabParams`, and the
-`tabbedSecondaryContent`/`formTabs`/`editTab` protected fields are gone — verified zero remaining
-callers first. Every `*FormOverlayModeHandler` now does `layout.setContent(...)` unconditionally
-and adds a history icon button (`.advertisement-history-button` / `.taxon-history-button` /
-`.city-history-button` / `.user-history-button` / `.settings-history-button`) to `headerActions`,
-guarded by the same `auditPortFactory.findIfAvailable()` + `canOperate`/`!isCreateMode` condition
-`ActivityTabParams` used to gate on. Also deleted: the now-orphaned `*_ACTIVITY_TAB`/
-`*_TAB_ACTIVITY` i18n keys (renamed to `*_ACTIVITY_BUTTON`, same rename-not-reuse-in-place
-reasoning as the pilot), `*_OVERLAY_TAB_EDIT` keys (the "Edit" tab label, meaningless once there's
-no tab), and the `.activity-feed-content`/`.entity-activity-content` tab-pane wrapper CSS rules.
-
-**Playwright — extracted `_flows/entity-activity.flow.js`, the shared helper this ADR's pilot
-section deferred designing.** `openEntityActivity(page, buttonSelector)` /
-`closeEntityActivity(page, via)` (`'parent'`/`'x'`/`'outer'`) / `restoreFromEntityActivity(page,
-index)`. `closeEntityActivity` is deliberately idempotent (no-op if the overlay isn't open) —
-discovered necessary mid-rollout: several verification helpers (`assertSingleCurrentBadge`,
-`assertLatestActivityVersion` in `advertisement.flow.js`) needed to leave the overlay closed
-behind them regardless of what the calling test does next, and tracking "did the previous step
-already close it" by hand across ~30 call sites was too error-prone — an idempotent close made
-every call site correct regardless of ordering. `settings.flow.js` (the pilot's own helpers) was
-simplified to thin thin wrappers over the shared helper once Settings itself moved onto
-`EntityActivityOverlay` — it no longer duplicates the open/close/restore logic.
-`advertisement.flow.js`'s existing `openActivityTab(overlay)` kept its old name/signature
-(deriving `page` via `overlay.page()`) so its ~15 internal call sites and 3 external ones (spec 04)
-needed no changes beyond the function body itself.
-
-**A real, separate bug caught only by explicitly checking for stale references before running
-the suite (per direct user instruction mid-rollout):** `_flows/audit.flow.js` and the pilot's own
-`05-seed-filter-sort-pagination.spec.js` still referenced the deleted `.settings-activity-*` CSS
-classes (`.settings-activity-overlay`, `.settings-activity-close-button`,
-`.settings-activity-breadcrumb-home/-settings`) after Settings was retrofitted onto the generic
-`EntityActivityOverlay`'s `.entity-activity-*` classes — both fixed before running. A useful
-confirmation that a "check for duplicate/stale references" pass is worth doing explicitly on any
-change that renames a shared CSS contract, not just a compile-and-run pass (CSS class typos don't
-fail a build).
-
-**Verified (full rollout, all five domains):** unit-tests 77/77, integration-tests --sandbox
-133/133 (no schema/repository changes — pure UI refactor), Playwright `e2e --full --ux` 50/50.
-
-**Update (2026-07-28, same day): outer breadcrumb link fixed to close all the way to the list,
-not just cancel the edit — caught by direct user testing (List→View→Edit→History, then click the
-outer link).** `onCloseToOuter` had been wired to each `*FormOverlayModeHandler.Parameters
-.onCancel` — semantically wrong wherever a domain has a View mode with `enteredFromView` tracking
-(`AdvertisementOverlay`, `UserOverlay`, `TaxonOverlay`, `CityOverlay` all have this; only Settings,
-with no View mode at all, made `onCancel` and "close to list" coincide). `onCancel` triggers
-`afterDiscard()`, which reverts to VIEW (not the list) when the session was entered from View —
-so the outer link only worked on the second click, and only when it happened to already be back at
-VIEW. Fix: each affected `*FormOverlayModeHandler.Parameters` gained a distinct `@NonNull Runnable
-onCloseToList`, wired at each `*Overlay.switchTo()`'s EDIT/CREATE branch (and, for
-Taxon/City, also in `save()`'s post-save `Parameters` rebuild) to `this::closeToList` — a genuine,
-unconditional exit, never routed through `afterDiscard()`. `buildHistoryButton()` in all four
-handlers now passes `.onCloseToOuter(params.getOnCloseToList())` instead of `params.getOnCancel()`.
-Not caught by the rollout's own Playwright suite because no existing test exercised `via: 'outer'`
-for these four domains (only Settings' pilot tests did, where the bug happens not to exist) —
-new coverage added per domain for the List→View→Edit→History→outer-link path specifically.
-
-**Same pass: Advertisement's breadcrumb parent-label wording brought in line with the other
-domains.** Taxon/City/User/Settings all reuse their form card's own header text as the nested
-overlay's `parentLabelKey`, and that header text happens to read as "{Entity} details" in every
-one of them — except Advertisement, whose card header is `ADVERTISEMENT_OVERLAY_SECTION_BASIC`
-("Basic information", a field-section label, not an entity-name label), giving a
-`Advertisements › Basic information › Activity` breadcrumb that reads inconsistently with the
-other four domains' `{List} › {Entity} details › Activity` shape. Fixed with a new,
-breadcrumb-only key (`ADVERTISEMENT_ACTIVITY_PARENT_LABEL` = "Advertisement details" / "Деталі
-оголошення") used solely as `parentLabelKey` in `AdvertisementFormOverlayModeHandler
-.buildHistoryButton()` — the card header itself still reads "Basic information", unchanged, since
-that label is correct in its own context (a fields-section heading, not an entity name).
-
-**Update:** `ADVERTISEMENT_ACTIVITY_PARENT_LABEL` does not exist in the code (only `DECISIONS.md` mentions it), so the Advertisement history breadcrumb uses `ADVERTISEMENT_ACTIVITY_BUTTON`; `onCloseToList` no longer exists in `marketplace-app/src`, and the outer link takes `parentSteps` (see the 2026-07-29 update below).
-
-**Update (2026-07-28, same day): the Edit overlay's own breadcrumb (not the nested History
-overlay's) now reflects the real navigation path — a "View" link appears only when the session
-was actually entered via View.** Before this, `AdvertisementOverlay`/`UserOverlay`/`TaxonOverlay`/
-`CityOverlay` each built a single, fixed breadcrumb link (`breadcrumbButton`, always the list tab,
-e.g. "Advertisements") once in `AbstractEntityOverlay.buildContent()` — identical whether Edit was
-entered directly from the list or via View, even though the two paths behave differently on
-Cancel (`afterDiscard()` reverts to View only for the latter, per the `onCloseToList` fix above).
-Per direct user feedback after testing the running app: the breadcrumb should show that extra step
-when it was actually taken, not hide it. `AbstractEntityOverlay` gained an overridable
-`buildBreadcrumbLinks()` (default: `List.of(breadcrumbButton)`), called via `layout
-.setBreadcrumbLinks(buildBreadcrumbLinks())` as the first line of every concrete `switchTo()` —
-each of the four overlays overrides it to insert a second link, labeled with the new shared
-`OVERLAY_BREADCRUMB_VIEW` i18n key ("View" / "Перегляд"), whenever `session.mode() == EDIT &&
-session.enteredFromView()`. That link's action is `this::handleCancel` — the exact call the X
-button already makes for a View-entered session — so no new transition logic was needed, only a
-second visible entry point to it. Reuses the already-existing `OverlayLayout.setBreadcrumbLinks`/
-`EntityOverlaySupport.createBreadcrumbButton` infrastructure from the nested-History-overlay work
-above; no CSS changes needed (multi-link spacing/separators were already fixed there).
-
-**Caught two real regressions from this change before it shipped, both by running the full
-Playwright suite, not by inspection:** (1) `TaxonOverlay.buildBreadcrumbLinks()` was never actually
-added — only the `switchTo()` call site was wired — so Taxon silently kept the old single-link
-behavior; caught by a `toHaveCount(2)` assertion actually failing (`Received: 1`). (2)
-`closeOverlayToList()` in `advertisement.flow.js` (`overlay.locator('.overlay__breadcrumb-back')
-.click()`, used throughout the suite as a generic "close whatever's open, straight to list"
-helper) started throwing a Playwright strict-mode violation ("resolved to 2 elements") the moment
-any test called it from a View-entered Edit session — fixed with `.first()`, which is also
-semantically correct since the outer list link is always index 0 in `buildBreadcrumbLinks()`'s
-returned list. Both fixed, then the full suite re-run clean. New Playwright coverage: breadcrumb
-link-count assertions (`toHaveCount(1)` direct-entry / `toHaveCount(2)` via-View) added at the
-existing View/direct-edit entry helpers for all four domains
-(`runOpenUserEditViaViewFlow`/`runOpenUserEditViaListFlow`, `openTaxonEdit`/the new taxon
-View→Edit step, `openCityEdit`/the new city View→Edit step, and the Advertisement outer-link step).
-
-**Verified (both changes together):** unit-tests 77/77, integration-tests --sandbox 133/133,
-Playwright `e2e --full --ux` 50/50.
-
-**Update (2026-07-29): the fixed "insert a View link" approach above was itself replaced with a
-genuine, growing breadcrumb stack — by further direct user feedback the same day.** The previous
-update inserted a *second, hardcoded* link only for the Edit-overlay's own breadcrumb; it didn't
-touch the nested History overlay's breadcrumb at all, which still only ever showed a fixed
-2-segment chain (`outerLabelKey`/`parentLabelKey`) regardless of how deep the actual navigation
-went. The user's correction: going deeper should never rewrite existing segments, only append one
-— by the same mechanism already used for Settings (a pre-built link chain handed to the nested
-overlay), generalized so the chain's length reflects the real path:
-- List→View: `Ads(link) > Details(current)`.
-- List→View→Edit: `Ads(link) > Details(link) > Edit(current)`.
-- List→Edit (direct, no View): `Ads(link) > Edit(current)` — the Details segment never appears at
-  all, not just collapsed/hidden.
-- ...→Edit→History: the current level's own current-page label ("Edit") becomes a link too, and
-  "Activity" becomes the new current — extending the exact same chain, not recomputing it.
-
-**New shared type — `BreadcrumbStep(String label, Runnable onClick)`** (`ui/views/components/
-overlay/`), a label already resolved to a string (not an `I18nKey`) so it also fits `UserOverlay`'s
-existing dynamic-name current-label, not just the other three domains' static title keys.
-`AbstractEntityOverlay.buildBreadcrumbSteps()` (default: one step, the list tab) replaces the
-previous update's `buildBreadcrumbLinks()`; `buildBreadcrumbLinks()` is now a `final`-in-spirit
-derived method that turns steps into rendered `OverlayBreadcrumbBackButton`s via
-`EntityOverlaySupport.createBreadcrumbButton(String, Runnable)` (new overload; the existing
-`I18nKey` overload now delegates to it). Each of the four domains' `buildBreadcrumbSteps()`
-override just appends the "View" step (unchanged from the previous update) — the growth logic
-lives entirely in how that list gets *consumed* downstream, not in how it's built.
-
-**`EntityActivityOverlay.Parameters` no longer takes `outerLabelKey`/`parentLabelKey`/
-`onCloseToOuter`.** It now takes `parentSteps` (`List<BreadcrumbStep>` — literally
-`*Overlay.buildBreadcrumbSteps()`'s own output, passed through the `*FormOverlayModeHandler
-.Parameters.breadcrumbSteps` field added for this purpose) and `parentFormLabel` (`String` — the
-Edit form's own current-page label: `getValue(*_OVERLAY_TITLE_EDIT)` for Advertisement/Taxon/City,
-`params.getUser().name()` for User, matching `*Overlay.switchTo()`'s own current-text logic
-exactly). `openFor()` renders every `parentStep` as a link whose click handler is `closeNested()`
-then the step's own `onClick()` — so the "List" step's action (`this::closeToList`, inherited from
-the base `buildBreadcrumbSteps()`) still closes all the way out in one click regardless of chain
-length, and a "View" step's action (`this::handleCancel`) still reverts the underlying Edit
-overlay to View — then appends one more link for `parentFormLabel` itself (action: `closeNested()`
-alone, revealing the still-open Edit form beneath, unchanged from before). CSS classes:
-`.entity-activity-breadcrumb-step` on every rendered parent-step link, `.entity-activity-
-breadcrumb-parent` on the trailing form-label link (same class name as before, same semantics).
-
-**View mode's own breadcrumb-current text changed from empty to `OVERLAY_BREADCRUMB_VIEW`
-("View"/"Перегляд")** in all four domains, so `List→View` alone now reads `Ads(link) >
-Details(current)` instead of just `Ads(link)` with no current segment — the `layout
-.getBreadcrumbCurrent().setVisible(...)` toggle tied to that empty-string case was removed
-entirely (no longer needed once every mode always has a non-empty label).
-
-**Found the fifth `AbstractEntityOverlay` subclass only by running the full suite, not by
-grep-before-editing:** `SettingsOverlay` (not just `SettingsFormModeHandler`) also extends
-`AbstractEntityOverlay`, and its own `switchTo()` never called `layout.setBreadcrumbLinks
-(buildBreadcrumbLinks())` — a line every other override now has. Under the old design that was
-harmless (the base class populated the layout's breadcrumb directly at `buildContent()` time via
-the now-removed `breadcrumbButton` field); under the new design, `launchSession()` creates the
-layout with an *empty* initial link list precisely because every override is expected to populate
-it in its own `switchTo()`. `SettingsOverlay` was the one caller that didn't, so its own top-level
-overlay silently lost its "Home" breadcrumb link entirely — caught by a Playwright timeout on
-`.overlay__breadcrumb-back` in an unrelated pagination test, not by any test targeting Settings'
-breadcrumb directly. Fixed with the same one-line addition every other override already has.
-
-**A second Playwright failure in the same full run turned out to be a pre-existing flake, not a
-regression** — confirmed by a full `scripts/deploy.sh --reset` (clean DB/MinIO volumes) followed
-by a full re-run, which passed 50/50 including the specific test that had failed
-(`userEn — locale persists across logout and re-login`, a `.header-settings-button` visibility
-timeout unrelated to any overlay/breadcrumb code touched in this change).
-
-**Verified (final, after the `SettingsOverlay` fix and a clean-DB re-run):** unit-tests 77/77,
-Playwright `e2e --full --ux` 50/50.
-
-**Duplication pass:** the four domain overlays' `buildBreadcrumbSteps()` overrides were
-byte-identical, so they collapsed into two one-line overrides each (`isEditMode()`/
-`enteredFromView()`), with the shared "append a View step" logic moved into
-`AbstractEntityOverlay.buildBreadcrumbSteps()`. A shared generic `OverlaySession`/`Mode` type
-(removing the per-subclass overrides entirely) was considered and rejected, tracked in the
-backlog with the full cost/risk comparison.
+**History:**
+- 2026-07-28: was X on the history overlay closing all the way to Home, with a trailing `›` after every link and uneven segment spacing; now X returns to the opening screen, separators sit only between links and the link slot uses a uniform gap
+- 2026-07-28: was a Settings-only `SettingsActivityOverlay` with Home / Settings / Activity labels and tab machinery still in the other domains; now one shared `EntityActivityOverlay` for every domain, with the tab machinery deleted
+- 2026-07-28: was the outer breadcrumb link wired to the form handler's `onCancel` (which reverts to View, not the list); now an unconditional close to the list, itself replaced by `parentSteps` on 2026-07-29
+- 2026-07-28: was one fixed list link on the Edit overlay's breadcrumb; now a "View" link appears when the session was entered via View
+- 2026-07-29: was a fixed two-segment chain (`outerLabelKey`/`parentLabelKey`/`onCloseToOuter`) on the history overlay and a hardcoded View link on Edit; now a growing `BreadcrumbStep` stack passed as `parentSteps`, with the View step built in the shared base class
 
 ---
 
