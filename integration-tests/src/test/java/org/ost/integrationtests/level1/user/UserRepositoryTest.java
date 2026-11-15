@@ -30,7 +30,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Verifies {@code UserRepository.updateProfile} applies optimistic locking and cannot change email or password hash. */
+/** Verifies {@code UserRepository} optimistic locking, that {@code updateProfile} cannot change email or password hash, and that soft-deleted users are excluded from filters and from {@code findActiveById}. */
 @SpringBootTest(classes = {
         UserAutoConfiguration.class,
         RepositoryTestSupport.class
@@ -134,6 +134,26 @@ class UserRepositoryTest extends AbstractPostgresIntegrationTest {
         assertThat(userRepository.findByEmail(email)).isEmpty();
         assertThat(userRepository.findDeletedIds(new Long[] {saved.getId(), deleter.getId()}))
                 .containsExactly(saved.getId());
+    }
+
+    @Test
+    void findActiveById_resolvesAnActiveUserAndNotASoftDeletedOne() {
+        User active = save("Active", "active-" + UUID.randomUUID() + "@example.com", "hash", Role.USER);
+        User deleted = save("Deleted", "deleted-" + UUID.randomUUID() + "@example.com", "hash", Role.USER);
+        userRepository.softDelete(deleted.getId(), active.getId());
+
+        assertThat(userRepository.findActiveById(active.getId())).map(User::getId).contains(active.getId());
+        assertThat(userRepository.findActiveById(deleted.getId())).isEmpty();
+        assertThat(userRepository.findById(deleted.getId())).isPresent();
+    }
+
+    @Test
+    void softDelete_returnsTheUpdatedRowCount_oneThenZeroForASecondDelete() {
+        User user = save("To Delete", "user-" + UUID.randomUUID() + "@example.com", "hash", Role.USER);
+        User deleter = save("Deleter", "deleter-" + UUID.randomUUID() + "@example.com", "hash", Role.ADMIN);
+
+        assertThat(userRepository.softDelete(user.getId(), deleter.getId())).isEqualTo(1);
+        assertThat(userRepository.softDelete(user.getId(), deleter.getId())).isZero();
     }
 
     @Test

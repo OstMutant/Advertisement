@@ -44,9 +44,10 @@ public class AdvertisementMediaService {
         });
         return tx.execute(status -> {
             List<AttachmentItemDto> saved = items.stream()
-                    .map(item -> attachmentMediaService.upload(EntityType.ADVERTISEMENT, adId, item.filename(), item.content(),
+                    .map(item -> attachmentMediaService.uploadWithoutSnapshot(EntityType.ADVERTISEMENT, adId, item.filename(), item.content(),
                             item.contentLength(), item.contentType()))
                     .toList();
+            attachmentMediaService.captureSnapshot(EntityType.ADVERTISEMENT, adId);
             advertisementSaveService.recordMediaChange(adId, actingUserId);
             return saved;
         });

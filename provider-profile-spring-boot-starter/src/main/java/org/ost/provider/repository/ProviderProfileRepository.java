@@ -140,7 +140,7 @@ public class ProviderProfileRepository {
         }
         if (taxonPredicate != null) {
             params.addValues(taxonPredicate.params());
-            conditions.add("(" + taxonPredicate.sql() + ")");
+            conditions.add(taxonPredicate.asCondition());
         }
         String dynamic = FILTER.build(params, filter);
         if (!dynamic.isBlank()) conditions.add(dynamic);

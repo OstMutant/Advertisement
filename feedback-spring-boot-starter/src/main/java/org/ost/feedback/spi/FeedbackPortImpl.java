@@ -40,6 +40,11 @@ public class FeedbackPortImpl implements FeedbackPort {
     }
 
     @Override
+    public boolean existsByAuthor(@NonNull Long authorId, @NonNull EntityType entityType, @NonNull Long entityId) {
+        return service.existsByAuthor(authorId, entityType, entityId);
+    }
+
+    @Override
     @Transactional
     public FeedbackDto save(@NonNull FeedbackSaveDto dto) {
         return service.save(dto);

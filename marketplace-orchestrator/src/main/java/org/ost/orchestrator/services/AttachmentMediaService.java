@@ -62,6 +62,12 @@ public class AttachmentMediaService {
         return attachmentPortFactory.get().upload(entityType, entityId, filename, inputStream, contentLength, contentType);
     }
 
+    public AttachmentItemDto uploadWithoutSnapshot(@NonNull EntityType entityType, @NonNull Long entityId,
+                                                   @NonNull String filename, @NonNull InputStream inputStream,
+                                                   long contentLength, @NonNull String contentType) {
+        return attachmentPortFactory.get().uploadWithoutSnapshot(entityType, entityId, filename, inputStream, contentLength, contentType);
+    }
+
     public TempAttachmentDto addVideoTemp(@NonNull String url) {
         return attachmentPortFactory.get().addVideoTemp(url);
     }

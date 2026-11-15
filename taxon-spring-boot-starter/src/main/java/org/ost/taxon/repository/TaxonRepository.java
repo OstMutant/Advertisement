@@ -108,7 +108,7 @@ public class TaxonRepository {
     }
 
     public void restore(@NonNull Long id) {
-        jdbcClient.sql("UPDATE taxon SET deleted_at = NULL WHERE id = :id")
+        jdbcClient.sql("UPDATE taxon SET deleted_at = NULL, deleted_by = NULL, version = version + 1 WHERE id = :id")
                   .paramSource(new MapSqlParameterSource("id", id))
                   .update();
     }

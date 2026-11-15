@@ -35,6 +35,7 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -75,9 +76,9 @@ public class UserService {
     @Transactional
     public void save(@NonNull UserProfileDto dto, @NonNull Long actingUserId) {
         log.info("User profile update: id={}", dto.id());
-        repository.findById(dto.id()).orElseThrow();
+        repository.findActiveById(dto.id()).orElseThrow();
         repository.updateProfile(dto);
-        repository.findById(dto.id()).ifPresent(updated ->
+        repository.findActiveById(dto.id()).ifPresent(updated ->
                 auditPortFactory.ifAvailable(p -> p.captureUpdate(updated.getId(),
                         toSnapshot(updated),
                         actingUserId)));
@@ -86,8 +87,10 @@ public class UserService {
     @Transactional
     public void delete(@NonNull Long userId, @NonNull Long actingUserId) {
         log.info("User delete: id={}", userId);
-        User before = repository.findById(userId).orElseThrow();
-        repository.softDelete(userId, actingUserId);
+        User before = repository.findActiveById(userId).orElseThrow();
+        if (repository.softDelete(userId, actingUserId) == 0) {
+            throw new NoSuchElementException("User " + userId + " not found");
+        }
         auditPortFactory.ifAvailable(p -> p.captureDeletion(userId, toSnapshot(before), actingUserId));
     }
 

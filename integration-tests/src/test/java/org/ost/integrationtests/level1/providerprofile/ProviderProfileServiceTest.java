@@ -7,6 +7,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.ost.integrationtests.support.ProviderProfileServiceTestSupport;
 import org.ost.platform.core.ComponentFactory;
+import org.ost.platform.core.OptionalComponentUnavailableException;
 import org.ost.platform.core.model.EntityType;
 import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.providerprofile.dto.ProviderProfileFilterDto;
@@ -34,6 +35,7 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /** Mockito-based (no Spring context, no Testcontainers) tests for {@link ProviderProfileService} — SUPPORT-privilege auth, HTML sanitization, and TaxonPort filter resolution. */
@@ -139,7 +141,7 @@ class ProviderProfileServiceTest {
         ProviderProfileService service = newService();
         TaxonPort taxonPort = mock(TaxonPort.class);
         SqlPredicate predicate = new SqlPredicate("pp.id = ANY(:_ids)", Map.of("_ids", new Long[]{20L}));
-        when(taxonPortFactory.findIfAvailable()).thenReturn(Optional.of(taxonPort));
+        when(taxonPortFactory.get()).thenReturn(taxonPort);
         when(taxonPort.categoryAndCityPredicate(EntityType.PROVIDER_PROFILE, ProviderProfileRepository.ID, null, 7L))
                 .thenReturn(Optional.of(predicate));
         ProviderProfileFilterDto filter = ProviderProfileFilterDto.builder().cityTaxonId(7L).build();
@@ -152,23 +154,49 @@ class ProviderProfileServiceTest {
     }
 
     @Test
-    void getFiltered_taxonPortAbsent_passesTheScopeUnchangedAndNullPredicate() {
+    void getFiltered_taxonPortAbsentAndCityRequested_throwsUnavailableAndQueriesNothing() {
         ProviderProfileService service = newService();
-        when(taxonPortFactory.findIfAvailable()).thenReturn(Optional.empty());
+        when(taxonPortFactory.get()).thenThrow(new OptionalComponentUnavailableException(TaxonPort.class, new RuntimeException()));
         ProviderProfileFilterDto filter = ProviderProfileFilterDto.builder().cityTaxonId(7L).build();
+        ProviderProfileScope scope = new ProviderProfileScope(Set.of(10L, 20L), List.of(), false);
+
+        assertThatThrownBy(() -> service.getFiltered(filter, 0, 10, Sort.unsorted(), scope))
+                .isInstanceOf(OptionalComponentUnavailableException.class);
+
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void getFiltered_taxonPortAbsentAndCategoriesRequested_throwsUnavailableAndQueriesNothing() {
+        ProviderProfileService service = newService();
+        when(taxonPortFactory.get()).thenThrow(new OptionalComponentUnavailableException(TaxonPort.class, new RuntimeException()));
+        ProviderProfileFilterDto filter = ProviderProfileFilterDto.builder().categoryIds(Set.of()).build();
+        ProviderProfileScope scope = new ProviderProfileScope(Set.of(10L, 20L), List.of(), false);
+
+        assertThatThrownBy(() -> service.getFiltered(filter, 0, 10, Sort.unsorted(), scope))
+                .isInstanceOf(OptionalComponentUnavailableException.class);
+
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void getFiltered_noTaxonFilterRequested_passesNullPredicateWithoutTouchingTheTaxonPort() {
+        ProviderProfileService service = newService();
+        ProviderProfileFilterDto filter = ProviderProfileFilterDto.builder().build();
         PageRequest pageable = PageRequest.of(0, 10, Sort.unsorted());
         ProviderProfileScope scope = new ProviderProfileScope(Set.of(10L, 20L), List.of(), false);
 
         service.getFiltered(filter, 0, 10, Sort.unsorted(), scope);
 
         verify(repository).findByFilter(eq(filter), eq(pageable), same(scope), isNull());
+        verifyNoInteractions(taxonPortFactory);
     }
 
     @Test
     void getFiltered_portReturnsNoPredicate_passesTheScopeUnchangedAndNullPredicate() {
         ProviderProfileService service = newService();
         TaxonPort taxonPort = mock(TaxonPort.class);
-        when(taxonPortFactory.findIfAvailable()).thenReturn(Optional.of(taxonPort));
+        when(taxonPortFactory.get()).thenReturn(taxonPort);
         when(taxonPort.categoryAndCityPredicate(EntityType.PROVIDER_PROFILE, ProviderProfileRepository.ID, null, 7L))
                 .thenReturn(Optional.empty());
         ProviderProfileFilterDto filter = ProviderProfileFilterDto.builder().cityTaxonId(7L).build();
@@ -185,7 +213,7 @@ class ProviderProfileServiceTest {
         ProviderProfileService service = newService();
         TaxonPort taxonPort = mock(TaxonPort.class);
         SqlPredicate predicate = new SqlPredicate("pp.id = ANY(:_ids)", Map.of("_ids", new Long[]{20L}));
-        when(taxonPortFactory.findIfAvailable()).thenReturn(Optional.of(taxonPort));
+        when(taxonPortFactory.get()).thenReturn(taxonPort);
         when(taxonPort.categoryAndCityPredicate(EntityType.PROVIDER_PROFILE, ProviderProfileRepository.ID, null, 7L))
                 .thenReturn(Optional.of(predicate));
         ProviderProfileFilterDto filter = ProviderProfileFilterDto.builder().cityTaxonId(7L).build();
@@ -199,10 +227,22 @@ class ProviderProfileServiceTest {
     }
 
     @Test
-    void count_taxonPortAbsent_passesTheScopeUnchangedAndNullPredicate() {
+    void count_taxonPortAbsentAndCityRequested_throwsUnavailableAndQueriesNothing() {
         ProviderProfileService service = newService();
-        when(taxonPortFactory.findIfAvailable()).thenReturn(Optional.empty());
+        when(taxonPortFactory.get()).thenThrow(new OptionalComponentUnavailableException(TaxonPort.class, new RuntimeException()));
         ProviderProfileFilterDto filter = ProviderProfileFilterDto.builder().cityTaxonId(7L).build();
+        ProviderProfileScope scope = new ProviderProfileScope(Set.of(10L, 20L), List.of(), false);
+
+        assertThatThrownBy(() -> service.count(filter, scope))
+                .isInstanceOf(OptionalComponentUnavailableException.class);
+
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void count_noTaxonFilterRequested_passesNullPredicateWithoutTouchingTheTaxonPort() {
+        ProviderProfileService service = newService();
+        ProviderProfileFilterDto filter = ProviderProfileFilterDto.builder().build();
         ProviderProfileScope scope = new ProviderProfileScope(Set.of(10L, 20L), List.of(), false);
         when(repository.countByFilter(any(), any(), any())).thenReturn(1L);
 
@@ -210,13 +250,14 @@ class ProviderProfileServiceTest {
 
         assertThat(count).isEqualTo(1);
         verify(repository).countByFilter(eq(filter), same(scope), isNull());
+        verifyNoInteractions(taxonPortFactory);
     }
 
     @Test
     void count_portReturnsNoPredicate_passesTheScopeUnchangedAndNullPredicate() {
         ProviderProfileService service = newService();
         TaxonPort taxonPort = mock(TaxonPort.class);
-        when(taxonPortFactory.findIfAvailable()).thenReturn(Optional.of(taxonPort));
+        when(taxonPortFactory.get()).thenReturn(taxonPort);
         when(taxonPort.categoryAndCityPredicate(EntityType.PROVIDER_PROFILE, ProviderProfileRepository.ID, null, 7L))
                 .thenReturn(Optional.empty());
         ProviderProfileFilterDto filter = ProviderProfileFilterDto.builder().cityTaxonId(7L).build();

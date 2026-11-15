@@ -45,8 +45,11 @@ public class AdvertisementService {
     }
 
     private Optional<SqlPredicate> resolveTaxonPredicate(AdvertisementFilterDto filter) {
-        return taxonPortFactory.findIfAvailable()
-                .flatMap(p -> p.categoryAndCityPredicate(EntityType.ADVERTISEMENT, AdvertisementRepository.ID, filter.getCategoryIds(), filter.getCityTaxonId()));
+        if (filter.getCategoryIds() == null && filter.getCityTaxonId() == null) {
+            return Optional.empty();
+        }
+        return taxonPortFactory.get()
+                .categoryAndCityPredicate(EntityType.ADVERTISEMENT, AdvertisementRepository.ID, filter.getCategoryIds(), filter.getCityTaxonId());
     }
 
     // ── CRUD ─────────────────────────────────────────────────────────────────

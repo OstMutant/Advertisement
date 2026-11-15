@@ -28,6 +28,9 @@ public interface FeedbackPort {
 
     int count(@NonNull EntityType entityType, @NonNull Long entityId);
 
+    /** Whether the author already has a feedback entry on the entity, whatever its moderation status or page in the list. */
+    boolean existsByAuthor(@NonNull Long authorId, @NonNull EntityType entityType, @NonNull Long entityId);
+
     /** Creates a new feedback entry, or updates an existing one within its edit window. */
     FeedbackDto save(@NonNull FeedbackSaveDto dto);
 

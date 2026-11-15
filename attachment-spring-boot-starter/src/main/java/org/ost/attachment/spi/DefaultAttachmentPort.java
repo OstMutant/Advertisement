@@ -77,6 +77,13 @@ public class DefaultAttachmentPort implements AttachmentPort {
     }
 
     @Override
+    public AttachmentItemDto uploadWithoutSnapshot(@NonNull EntityType entityType, @NonNull Long entityId,
+                                                   @NonNull String filename, @NonNull InputStream inputStream,
+                                                   long contentLength, @NonNull String contentType) {
+        return attachmentService.uploadWithoutSnapshot(entityType, entityId, filename, inputStream, contentLength, contentType);
+    }
+
+    @Override
     public TempAttachmentDto addVideoTemp(@NonNull String url) {
         return attachmentService.addVideoTemp(url);
     }

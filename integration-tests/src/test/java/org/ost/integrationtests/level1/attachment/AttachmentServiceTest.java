@@ -33,7 +33,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Verifies {@code commitTempUploadsQuiet} cleans up already-moved files when a mid-batch storage move fails. */
+/** Verifies {@code AttachmentService} upload, temp-upload and snapshot behaviour, including cleanup of already-moved files when a mid-batch storage move fails and that {@code uploadWithoutSnapshot} captures no snapshot. */
 @ExtendWith(MockitoExtension.class)
 class AttachmentServiceTest {
 
@@ -146,6 +146,37 @@ class AttachmentServiceTest {
         service.upload(EntityType.ADVERTISEMENT, 1L, "photo.jpg", stream, JPEG_BYTES.length, "image/jpeg");
 
         assertThat(stream.closed).isTrue();
+    }
+
+    @Test
+    void uploadWithoutSnapshot_storesTheFileAndCapturesNoSnapshot() {
+        when(storageService.upload(anyString(), eq("photo.jpg"), any(InputStream.class), eq((long) JPEG_BYTES.length), eq("image/jpeg")))
+                .thenReturn("final/photo.jpg");
+        when(attachmentRepository.save(any())).thenReturn(Attachment.builder()
+                .id(1L).entityType(EntityType.ADVERTISEMENT).entityId(1L)
+                .url("final/photo.jpg").filename("photo.jpg").contentType("image/jpeg").size((long) JPEG_BYTES.length)
+                .build());
+
+        AttachmentItemDto saved = service.uploadWithoutSnapshot(EntityType.ADVERTISEMENT, 1L, "photo.jpg",
+                new TrackingInputStream(JPEG_BYTES), JPEG_BYTES.length, "image/jpeg");
+
+        assertThat(saved.url()).isEqualTo("final/photo.jpg");
+        verify(attachmentSnapshotService, never()).capture(any(), any(), any());
+    }
+
+    @Test
+    void upload_capturesOneSnapshotForTheFile() {
+        when(storageService.upload(anyString(), eq("photo.jpg"), any(InputStream.class), eq((long) JPEG_BYTES.length), eq("image/jpeg")))
+                .thenReturn("final/photo.jpg");
+        when(attachmentRepository.save(any())).thenReturn(Attachment.builder()
+                .id(1L).entityType(EntityType.ADVERTISEMENT).entityId(1L)
+                .url("final/photo.jpg").filename("photo.jpg").contentType("image/jpeg").size((long) JPEG_BYTES.length)
+                .build());
+        when(currentActorHook.getCurrentActorId()).thenReturn(Optional.of(7L));
+
+        service.upload(EntityType.ADVERTISEMENT, 1L, "photo.jpg", new TrackingInputStream(JPEG_BYTES), JPEG_BYTES.length, "image/jpeg");
+
+        verify(attachmentSnapshotService, times(1)).capture(EntityType.ADVERTISEMENT, 1L, 7L);
     }
 
     @Test

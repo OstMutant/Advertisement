@@ -37,7 +37,9 @@ business-logic classes (`AttachmentCleanupService` only runs the scheduled sweep
   `AttachmentSnapshotService.capture`, which diffs the entity's new active url set against
   `AttachmentSnapshotRepository`'s last-stored one and persists the result as a new
   `attachment_snapshot` row; a plain delete/restore does not — its own row-level history is
-  already the `deleted_at`/`deleted_by_actor_id` columns.
+  already the `deleted_at`/`deleted_by_actor_id` columns. `uploadWithoutSnapshot` stores a file
+  like `upload` but captures no snapshot, so a batch caller records one snapshot for the whole
+  batch through `captureSnapshot`.
 - **Delete/restore:** `AttachmentPort.delete`/`restoreToUrls` are delegated to `AttachmentService`, which resolves the current actor from `CurrentActorHook`; `softDeleteAll` instead takes an
   already-resolved actor id from its caller. Each updates `attachment` rows via
   `AttachmentRepository` (soft-delete sets `deleted_at`/`deleted_by_actor_id`; restore un-deletes

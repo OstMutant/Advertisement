@@ -199,7 +199,7 @@ public class FeedbackPanel extends Div
         List<FeedbackDto> entries = feedbackAccessService.findForEntity(entityRef.entityType(), entityRef.entityId(),
                 paginationBar.getCurrentPage(), paginationBar.getPageSize());
         hasOwnEntry = access.isLoggedIn()
-                && entries.stream().anyMatch(entry -> entry.authorId().equals(access.getCurrentUserId()));
+                && feedbackAccessService.hasFeedbackBy(access.getCurrentUserId(), entityRef.entityType(), entityRef.entityId());
         if (entries.isEmpty()) {
             Span empty = new Span(getValue(FEEDBACK_EMPTY));
             empty.addClassName("feedback-empty");
@@ -374,10 +374,12 @@ public class FeedbackPanel extends Div
         submit.addClassName("feedback-form-submit");
         submit.addClickListener(_ -> {
             if (ratingField.getValue() == null || textField.getValue() == null || textField.getValue().isBlank()) return;
-            feedbackWriteService.create(access.getCurrentUserId(), entityRef.entityId(), ratingField.getValue(), textField.getValue());
-            notificationService.success(FEEDBACK_NOTIFICATION_SAVED);
-            addFormOpen = false;
-            refresh(entityRef);
+            FeedbackErrorHandlingUtil.runCatchingFeedbackErrors(notificationService, () -> {
+                feedbackWriteService.create(access.getCurrentUserId(), entityRef.entityId(), ratingField.getValue(), textField.getValue());
+                notificationService.success(FEEDBACK_NOTIFICATION_SAVED);
+                addFormOpen = false;
+                refresh(entityRef);
+            });
         });
 
         UiIconButton close = new UiIconButton(getValue(FEEDBACK_FORM_BUTTON_CLOSE), VaadinIcon.CLOSE.create());

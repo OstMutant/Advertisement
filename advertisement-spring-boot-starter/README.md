@@ -10,8 +10,9 @@ sanitization, and scheduled retention cleanup for the `advertisement` table.
   than a full row rewrite.
 - Dynamic filter/sort/pagination over `advertisement` (title, created/updated date ranges, ad
   kind) via `query-lib`'s `SqlFilterBuilder`/`OrderByBuilder`; a category/city constraint is
-  resolved query-time through `TaxonPort`, optional and degrading gracefully if the taxon starter
-  is absent.
+  resolved query-time through `TaxonPort`; a list without that constraint works without the taxon
+  starter, a list that asks for it fails with `OptionalComponentUnavailableException` when the
+  starter is absent, never returning every advertisement.
 - HTML description sanitization and a visible-text-length cap via `html-sanitizer-lib`'s
   `HtmlSanitizer.sanitize()`.
 - Scheduled retention cleanup — a cron trigger (configurable via `CleanupProperties`) hard-deletes

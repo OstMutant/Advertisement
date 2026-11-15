@@ -175,6 +175,20 @@ class FeedbackAccessServiceTest extends AbstractPostgresIntegrationTest {
     }
 
     @Test
+    void hasFeedbackBy_isTrueOnlyForTheAuthorWhoReviewedThatEntity() {
+        Long authorId = newUser("Reviewer");
+        Long otherUserId = newUser("Bystander");
+        Long profileId = newProviderProfile(newUser("Owner"));
+        Long otherProfileId = newProviderProfile(newUser("OtherOwner"));
+        feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, newUser("First"), 3, "Fine", null));
+        feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 4, "Nice!", null));
+
+        assertThat(feedbackAccessService.hasFeedbackBy(authorId, EntityType.PROVIDER_PROFILE, profileId)).isTrue();
+        assertThat(feedbackAccessService.hasFeedbackBy(otherUserId, EntityType.PROVIDER_PROFILE, profileId)).isFalse();
+        assertThat(feedbackAccessService.hasFeedbackBy(authorId, EntityType.PROVIDER_PROFILE, otherProfileId)).isFalse();
+    }
+
+    @Test
     void getAggregate_noFeedback_returnsZeroDefault() {
         FeedbackAggregateDto agg = feedbackAccessService.getAggregate(EntityType.PROVIDER_PROFILE, 999999L);
         assertThat(agg.reviewCount()).isEqualTo(0);

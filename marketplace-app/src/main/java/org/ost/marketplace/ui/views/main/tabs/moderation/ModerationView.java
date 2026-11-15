@@ -18,6 +18,7 @@ import org.ost.orchestrator.services.ProviderProfileDisplayEnrichmentService;
 import org.ost.orchestrator.services.ProviderProfileReadService;
 import org.ost.marketplace.ui.query.QueryBlock;
 import org.ost.marketplace.ui.query.QueryStatusBar;
+import org.ost.marketplace.ui.query.utils.TimeZoneUtil;
 import org.ost.platform.feedback.dto.ModerationQueueFilterDto;
 import org.ost.platform.feedback.dto.ModerationQueueItemDto;
 import org.springframework.data.domain.Sort;
@@ -148,7 +149,7 @@ public class ModerationView extends VerticalLayout {
         card.add(buildFieldRow(i18n.get(MODERATION_FIELD_CONTENT), buildContentValue(item)));
         card.add(buildFieldRow(i18n.get(MODERATION_FIELD_AUTHOR), buildAuthorValue(item)));
         card.add(buildFieldRow(i18n.get(MODERATION_FIELD_REASON), new Span(item.getModerationReason())));
-        card.add(buildFieldRow(i18n.get(MODERATION_FIELD_REPORTED), new Span(String.valueOf(item.getCreatedAt()))));
+        card.add(buildFieldRow(i18n.get(MODERATION_FIELD_REPORTED), new Span(TimeZoneUtil.formatInstantHuman(item.getCreatedAt()))));
         card.add(buildActionRow(item));
         return card;
     }
@@ -162,11 +163,15 @@ public class ModerationView extends VerticalLayout {
         return row;
     }
 
-    private Span buildContentValue(ModerationQueueItemDto item) {
-        String text = item.getType() == ModerationQueueItemType.FEEDBACK && item.getRating() != null
-                ? "★".repeat(item.getRating()) + " " + item.getContentText()
-                : item.getContentText();
-        return new Span(text);
+    private Div buildContentValue(ModerationQueueItemDto item) {
+        Div value = new Div();
+        if (item.getType() == ModerationQueueItemType.FEEDBACK && item.getRating() != null) {
+            value.add(new Span("★".repeat(item.getRating())));
+        }
+        Div text = new Div();
+        text.getElement().setProperty("innerHTML", item.getContentText());
+        value.add(text);
+        return value;
     }
 
     private Span buildReportedProfileValue(ModerationQueueItemDto item) {

@@ -46,6 +46,11 @@ public interface AttachmentPort {
                              @NonNull String filename, @NonNull InputStream inputStream,
                              long contentLength, @NonNull String contentType);
 
+    /** Stores one file like {@link #upload} but records no gallery snapshot; a batch caller records one for the whole batch through {@link #captureSnapshot}. */
+    AttachmentItemDto uploadWithoutSnapshot(@NonNull EntityType entityType, @NonNull Long entityId,
+                                            @NonNull String filename, @NonNull InputStream inputStream,
+                                            long contentLength, @NonNull String contentType);
+
     TempAttachmentDto addVideoTemp(@NonNull String url);
 
     AttachmentItemDto addVideo(@NonNull EntityType entityType, @NonNull Long entityId,

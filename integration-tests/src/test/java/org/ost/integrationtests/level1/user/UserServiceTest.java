@@ -12,6 +12,7 @@ import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.core.TooManyAttemptsException;
 import org.ost.platform.user.dto.SignUpDto;
 import org.ost.platform.user.dto.UserFilterDto;
+import org.ost.platform.user.dto.UserProfileDto;
 import org.ost.platform.user.dto.UserSnapshotDto;
 import org.ost.platform.user.model.Role;
 import org.ost.user.entity.User;
@@ -24,6 +25,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -42,7 +44,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Verifies the registration rate-limit counter in {@code UserService.register} counts only DuplicateKeyException failures and throws TooManyAttemptsException at the threshold. */
+/** Verifies the registration rate-limit counter in {@code UserService.register} and that {@code delete} and {@code save} refuse a soft-deleted user without a second audit entry. */
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {
 
@@ -103,6 +105,40 @@ class UserServiceTest {
     }
 
     @Test
+    void delete_userAlreadySoftDeleted_throwsNotFoundAndWritesNothing() {
+        when(userRepository.findActiveById(5L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> userService.delete(5L, 9L)).isInstanceOf(NoSuchElementException.class);
+
+        verify(userRepository, never()).softDelete(any(), any());
+        verify(auditPort, never()).captureDeletion(any(), any(), any());
+    }
+
+    @Test
+    void delete_rowSoftDeletedByAnotherSessionMeanwhile_throwsNotFoundAndCapturesNoDeletion() {
+        when(userRepository.findActiveById(5L)).thenReturn(Optional.of(activeUser(5L)));
+        when(userRepository.softDelete(5L, 9L)).thenReturn(0);
+
+        assertThatThrownBy(() -> userService.delete(5L, 9L)).isInstanceOf(NoSuchElementException.class);
+
+        verify(auditPort, never()).captureDeletion(any(), any(), any());
+    }
+
+    @Test
+    void save_softDeletedUser_throwsNotFoundAndUpdatesNothing() {
+        when(userRepository.findActiveById(5L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> userService.save(new UserProfileDto(5L, "New Name", Role.USER, 0L), 9L))
+                .isInstanceOf(NoSuchElementException.class);
+
+        verify(userRepository, never()).updateProfile(any());
+    }
+
+    private static User activeUser(Long id) {
+        return User.builder().id(id).name("Name").email("name@example.com").role(Role.USER).build();
+    }
+
+    @Test
     void register_success_savesUser() {
         stubSaveSucceeds();
         userService.register(signUpDto("new@example.com"), CLIENT_IP);
@@ -141,9 +177,7 @@ class UserServiceTest {
         stubSaveSucceeds();
         userService.register(signUpDto("fresh@example.com"), CLIENT_IP);
 
-        // Unlike AuthService.login(), a successful registration does NOT reset the IP's counter —
-        // the 3 prior failures still count, so 2 more duplicate-key failures (total 5) must block
-        // the very next attempt.
+        // A successful registration does not reset the IP's counter, so 2 more failures (total 5) block the next attempt.
         stubSaveThrowsDuplicateKey();
         for (int i = 0; i < 2; i++) {
             assertThatThrownBy(() -> userService.register(signUpDto("taken@example.com"), CLIENT_IP))
@@ -175,7 +209,8 @@ class UserServiceTest {
         Long actorId = 10L;
         User before = User.builder().id(userId).name("Deleted User").email("gone@example.com")
                 .role(Role.USER).build();
-        when(userRepository.findById(userId)).thenReturn(Optional.of(before));
+        when(userRepository.findActiveById(userId)).thenReturn(Optional.of(before));
+        when(userRepository.softDelete(userId, actorId)).thenReturn(1);
         stubAuditPortAvailable();
 
         userService.delete(userId, actorId);
@@ -183,7 +218,7 @@ class UserServiceTest {
         verify(userRepository).softDelete(userId, actorId);
         verify(userRepository, never()).deleteById(any());
         ArgumentCaptor<AuditableSnapshot> snapshotCaptor = ArgumentCaptor.forClass(AuditableSnapshot.class);
-        verify(auditPort).captureDeletion(eq(userId), snapshotCaptor.capture(), eq(actorId));
+        verify(auditPort, times(1)).captureDeletion(eq(userId), snapshotCaptor.capture(), eq(actorId));
         assertThat(((UserSnapshotDto) snapshotCaptor.getValue()).name()).isEqualTo("Deleted User");
     }
 

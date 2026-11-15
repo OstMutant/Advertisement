@@ -36,7 +36,7 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
-/** Level 2: every REST operation answers without a server fault when each optional starter is left out, and its own operations answer 503. */
+/** Level 2: every REST operation answers without a server fault when each optional starter is left out, and its own operations answer 503; without the taxon starter a category or city filter answers 503 and an unfiltered list still works. */
 class OptionalStarterRestAbsenceTest extends AbstractPostgresIntegrationTest {
 
     /** One optional starter: its name (the test's display name), its base package and the operations that must answer 503 when it is the one left out. */
@@ -77,7 +77,7 @@ class OptionalStarterRestAbsenceTest extends AbstractPostgresIntegrationTest {
     }
 
     @Test
-    void withoutTheTaxonStarterTheCategoryAndCityFiltersAreIgnoredAndNoStatementNamesTheTaxonTable() {
+    void withoutTheTaxonStarterACategoryOrCityFilterAnswers503AndAnUnfilteredListStillWorksWithoutNamingTheTaxonTable() {
         runner("org.ost.taxon.").run(context -> {
             assertThat(context.getStartupFailure()).isNull();
             JdbcClient jdbcClient = context.getBean(JdbcClient.class);
@@ -93,12 +93,24 @@ class OptionalStarterRestAbsenceTest extends AbstractPostgresIntegrationTest {
                         .content("{\"title\":\"Unfiltered ad\",\"description\":\"Description\",\"adKind\":\"OFFER\"}")).andReturn().getResponse();
                 assertThat(created.getStatus()).isEqualTo(201);
 
-                var advertisements = mvc.perform(request(HttpMethod.GET, "/api/advertisements?categoryIds=999999&cityTaxonId=999999")
+                var filteredAdvertisements = mvc.perform(request(HttpMethod.GET, "/api/advertisements?categoryIds=999999&cityTaxonId=999999")
+                        .header(HttpHeaders.AUTHORIZATION, authorization)).andReturn().getResponse();
+                assertThat(filteredAdvertisements.getStatus()).isEqualTo(503);
+
+                var cityOnlyAdvertisements = mvc.perform(request(HttpMethod.GET, "/api/advertisements?cityTaxonId=999999")
+                        .header(HttpHeaders.AUTHORIZATION, authorization)).andReturn().getResponse();
+                assertThat(cityOnlyAdvertisements.getStatus()).isEqualTo(503);
+
+                var filteredProfiles = mvc.perform(request(HttpMethod.GET, "/api/provider-profiles?categoryIds=999999&cityTaxonId=999999")
+                        .header(HttpHeaders.AUTHORIZATION, authorization)).andReturn().getResponse();
+                assertThat(filteredProfiles.getStatus()).isEqualTo(503);
+
+                var advertisements = mvc.perform(request(HttpMethod.GET, "/api/advertisements")
                         .header(HttpHeaders.AUTHORIZATION, authorization)).andReturn().getResponse();
                 assertThat(advertisements.getStatus()).isEqualTo(200);
                 assertThat(advertisements.getContentAsString()).contains("Unfiltered ad");
 
-                var profiles = mvc.perform(request(HttpMethod.GET, "/api/provider-profiles?categoryIds=999999&cityTaxonId=999999")
+                var profiles = mvc.perform(request(HttpMethod.GET, "/api/provider-profiles")
                         .header(HttpHeaders.AUTHORIZATION, authorization)).andReturn().getResponse();
                 assertThat(profiles.getStatus()).isEqualTo(200);
             } finally {

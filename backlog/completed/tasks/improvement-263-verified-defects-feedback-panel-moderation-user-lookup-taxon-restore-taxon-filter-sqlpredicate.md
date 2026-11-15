@@ -128,18 +128,76 @@ Choice inside item 1: a typed error keeps a failing request visible to the calle
 - The decision record on `TaxonRepository.findByIds()` returning soft-deleted rows is the reason item 7 touches only `restore`.
 - [improvement-133](improvement-133-deferred-oversized-review-findings.md): the bucket for findings too large for a batch; nothing here is deferred to it.
 
+## Phase 1 findings (2026-11-15)
+
+- Item 3 CONFIRMED: `HtmlSanitizer.sanitize` (OWASP policy) stores HTML (entities such as `&#39;`, tags such as `<b>`); `FeedbackPanel` renders it through the element property `innerHTML`, `ModerationView.buildContentValue` puts it into `new Span(text)` as plain text, so entities and tags show raw. Fix: render the text part as HTML like `FeedbackPanel`, keep the star prefix a separate plain-text element.
+- Item 6 CONFIRMED: `UserRepository.findById` is `crud.findById` with no `deleted_at` filter. Callers of `repository.findById` in `UserService`: `save` (two calls), `delete`, `findById`, `refreshSecurityContext`. `softDelete` has `deleted_at IS NULL` in its WHERE, so a second delete updates 0 rows, yet `UserService.delete` still calls `captureDeletion` afterwards: the duplicate DELETED audit entry is real. Decision: add `UserRepository.findActiveById` (SQL with `deleted_at IS NULL`), used by `save`, `delete` and `findById`; `refreshSecurityContext` keeps `findById`; `softDelete` returns the updated row count and `delete` throws `NoSuchElementException` on 0 before the audit capture.
+- Item 9 CONFIRMED: every `AttachmentService.upload` captures its own snapshot whose stored diff covers only that file; `AdvertisementSaveService.recordMediaChange` points the audit entry at the latest snapshot id, and the timeline reads the diff of exactly that snapshot (`getChangesBySnapshotId`), so a batch of N files shows only the last file. Decision: a batch upload that captures one snapshot for the whole batch (new `AttachmentPort` batch method; the `AttachmentPort` contract change is recorded as an ADR in step 4c).
+
+## Decisions made while implementing (2026-11-15)
+
+- Item 1: a filter counts as requested when `categoryIds` or `cityTaxonId` is non-null (an empty category set stays "requested", matching the port contract); requested and no Taxon starter throws `OptionalComponentUnavailableException` (REST answers 503, the existing handler); nothing requested never touches the factory. The old REST test that expected ignored filters is rewritten to expect 503.
+- Item 6, deviation from the task's test line: GET of a soft-deleted user stays as it is. `UserPort.findById` is also what the advertisement and provider-profile display enrichment uses to name an author whose account was deleted while the listing remains (the purge is blocked while such a listing exists), so filtering it would blank author names. Only the mutation paths (`UserService.save`, `delete`) use `findActiveById`, so PUT and DELETE of a deleted user end in `NoSuchElementException` (404) and the deletion is audited once. GET of a deleted user is an open question for the owner.
+- Item 8: no collision guard in the repositories: predicate parameter names must start with an underscore and no statement of the consuming repositories uses that prefix, so a collision cannot happen; the contract is stated in the `SqlPredicate` Javadoc. Both repositories now join the predicate through `SqlPredicate.asCondition()`.
+- Item 9: new `AttachmentPort.uploadWithoutSnapshot`; the batch calls it per file and `captureSnapshot` once, so the history entry carries the whole batch. A boolean-flag private method in `AttachmentService` keeps the storage compensation (delete of the stored file when the save fails) in one place.
+- Item 4: `FeedbackPort.existsByAuthor` through `FeedbackPortImpl`, `FeedbackService` (reuses `FeedbackRepository.findByAuthorAndEntity`) and `FeedbackAccessService.hasFeedbackBy` (false without the feedback starter).
+
+## Autopilot plan (2026-11-15)
+
+**Plain-language:** Nine small bugs from a review: a category filter that silently shows everything when the taxonomy module is missing, a deleted user that can still be read and edited, a restored category that keeps traces of its deletion, a feedback form that offers "add" when the user already left feedback, and some wrong text and dates on the moderation screen. Three claims are not yet proven, so they are checked first and fixed only if real. Result: each bug fixed with a test, nothing committed.
+
+**Technical layer (order: phases 1 to 6, direct implementation in the main thread because items 1, 4, 6 and 8 still carry design choices; items 2, 5 and 7 are mechanical once Phase 1 reading is done and go to Haiku):**
+
+- **Summary, Phase 1 (read only):** item 3 read what `HtmlSanitizer` stores and how `FeedbackPanel` renders it; item 6 callers of `repository.findById` in `UserService` (lines 78, 80, 89, 138, 147 found so far) and `softDelete` (returns void, no row count) with `UserService.delete` (line 87); item 9 read `AttachmentService.upload` and the snapshot repository. Each verdict (confirmed or rejected, with evidence) is written into this file. A rejected item is dropped.
+- **Summary, Phase 2 (item 1):** in `AdvertisementService.resolveTaxonPredicate` and `ProviderProfileService.resolveTaxonPredicate`, when a category or city filter is requested and `taxonPortFactory.findIfAvailable()` is empty, throw `OptionalComponentUnavailableException` (the choice is confirmed against the REST error handler first); no filter requested: plain query. Unit tests in both services, one REST-level test, PostgreSQL integration cases from Verification.
+- **Summary, Phase 3 (item 8):** `SqlPredicate` compact constructor: reject blank `sql`, reject a `:name` placeholder in the text that has no parameter (skipping `::` casts and quoted literals; contract documented in the Javadoc if a parser would be needed), copy array values defensively. Unify how `AdvertisementRepository.buildTaxonClause` and `ProviderProfileRepository` apply the predicate (one way, `asAndClause`). Collision guard only if the reading shows a real risk. A unit test per point.
+- **Summary, Phase 4 (items 2, 3, 4, 5):** `ModerationView` shows the date with the helper the neighbouring views use; item 3 only if confirmed; `FeedbackPanel.buildForm` wraps `feedbackWriteService.create(...)` in `FeedbackErrorHandlingUtil.runCatchingFeedbackErrors`; own-entry check across pages exposed through starter service, `FeedbackPort`, port implementation and the app's access service (false when the starter is absent) and used in `refreshList`. Tests for each.
+- **Summary, Phase 5 (items 6, 7, 9 if confirmed):** `UserRepository` gets an active-only lookup used where an active user is meant (REST GET, PUT, DELETE paths), `softDelete` checks the updated row count before the audit event; `TaxonRepository.restore` clears `deleted_by` and bumps `version` (column names checked in the Liquibase changelog first). Integration tests for both.
+- **Summary, Phase 6:** `ArchitectureRulesTest`, then step 4 of autopilot (Sonar, sync-docs, full `scripts/ci.sh`; Playwright only if the UI tests need it). A performance note is recorded as "no EXPLAIN data, no claim".
+- **Haiku batch (exact diffs known, no open judgment, three independent files, three parallel Haiku calls):**
+  1. Item 5, `marketplace-app/src/main/java/org/ost/marketplace/ui/views/components/FeedbackPanel.java`, `buildForm` submit listener: replace the three lines `feedbackWriteService.create(access.getCurrentUserId(), entityRef.entityId(), ratingField.getValue(), textField.getValue());` / `notificationService.success(FEEDBACK_NOTIFICATION_SAVED);` / `addFormOpen = false;` / `refresh(entityRef);` (the four statements after the blank-check `return;`) by one `FeedbackErrorHandlingUtil.runCatchingFeedbackErrors(notificationService, () -> { ...the same four statements... });`, the same shape as the report path.
+  2. Item 2, `marketplace-app/src/main/java/org/ost/marketplace/ui/views/main/tabs/moderation/ModerationView.java` line 151: `new Span(String.valueOf(item.getCreatedAt()))` becomes `new Span(TimeZoneUtil.formatInstantHuman(item.getCreatedAt()))`, plus `import org.ost.marketplace.ui.query.utils.TimeZoneUtil;` (the static helper is what `EntityMetaPanel` and `ApiKeysViewModeHandler` use; no new field).
+  3. Item 7, `taxon-spring-boot-starter/src/main/java/org/ost/taxon/repository/TaxonRepository.java` `restore`: SQL `UPDATE taxon SET deleted_at = NULL WHERE id = :id` becomes `UPDATE taxon SET deleted_at = NULL, deleted_by = NULL, version = version + 1 WHERE id = :id` (columns checked in `001-taxon.xml`; `softDelete` writes only `deleted_at`, `deleted_by`, `version`, so nothing else is undone).
+  Tests for these three, all other items, the Phase 1 reading and the review stay with the main thread: they need judgment or the existing test shape is not yet known.
+- **Agent:** yes for the Haiku batch above; no for the rest. Plus the `deep-review-orchestrator` review of step 3.
+- **Model:** haiku for the batch; `—` for direct work.
+- **Input:** the files named per item above.
+- **Result:** items fixed or rejected with evidence, tests green, task moved to `backlog/completed/tasks/`, left staged and uncommitted.
+
 ## Operational notes
-- token_cost_review: n/a
-- token_cost_research: n/a
-- token_cost_verification: n/a
-- review_signal_ratio: n/a
-- context_loading_task_type: n/a
-- context_loading_consulted: n/a
-- context_loading_matched: n/a
-- flows_situation: n/a
-- flows_chosen: n/a
-- flows_matched: n/a
-- haiku_decomposition_used: n/a
-- haiku_decomposition_dispatch_count: n/a
-- haiku_decomposition_rework_needed: n/a
+- token_cost_review: 177053
+- token_cost_research: 70101
+- token_cost_verification: 876645
+- review_signal_ratio: 1 / 1
+- context_loading_task_type: Cross-module feature
+- context_loading_consulted: yes
+- context_loading_matched: no
+- flows_situation: a scoped, already-agreed multi-step task that just needs building
+- flows_chosen: /autopilot
+- flows_matched: yes
+- haiku_decomposition_used: yes
+- haiku_decomposition_dispatch_count: 13
+- haiku_decomposition_rework_needed: 0 / 13
 - adrs_referenced: none
+
+### Agent calls
+- Mechanical edits: feedback create wrapped in the error handler | subagent_type=general-purpose (haiku) | tokens=66436 | tool_uses=6 | duration_s=45 | mode=background | batch=haiku-edits
+- Mechanical edits: moderation reported date in the human format | subagent_type=general-purpose (haiku) | tokens=66717 | tool_uses=8 | duration_s=44 | mode=background | batch=haiku-edits
+- Mechanical edits: taxon restore clears deleted_by and bumps version | subagent_type=general-purpose (haiku) | tokens=61762 | tool_uses=5 | duration_s=38 | mode=background | batch=haiku-edits
+- Self-review of the uncommitted diff | subagent_type=deep-review-orchestrator | tokens=177053 | tool_uses=39 | duration_s=764 | mode=background | batch=solo
+- Javadoc audit, ten modules | subagent_type=general-purpose (haiku) | tokens=876645 | tool_uses=84 | duration_s=1580 | mode=background | batch=sync-docs-javadoc
+- Why the Sonar step failed | subagent_type=dagu-analyst | tokens=40980 | tool_uses=5 | duration_s=36 | mode=background | batch=solo
+- New violation and coverage gaps (no SonarQube tool was available, returned nothing) | subagent_type=sonar-analyst | tokens=29121 | tool_uses=1 | duration_s=46 | mode=background | batch=solo
+
+### Script/command runs
+- scripts/activity-monitor.sh -- build-and-test.sh --unit --integration --sandbox | duration_s=76 | mode=background | result=fail (compile error in a new test)
+- scripts/activity-monitor.sh -- build-and-test.sh --unit --integration --sandbox | duration_s=526 | mode=background | result=fail (one new unit test needed a Vaadin session)
+- scripts/activity-monitor.sh -- build-and-test.sh --unit-test ModerationViewTest --no-integration | duration_s=189 | mode=background | result=pass
+- scripts/activity-monitor.sh -- ci.sh --foreground --sonar | duration_s=805 | mode=background | result=fail (quality gate: one regex issue, new-code coverage 72.1)
+- scripts/activity-monitor.sh -- ci.sh --foreground --sonar | duration_s=997 | mode=background | result=pass
+- scripts/activity-monitor.sh -- ci.sh --foreground | duration_s=1582 | mode=background | result=pass
+- docs/architecture/scripts/generate-architecture-model.sh | duration_s=n/a | mode=background | result=pass
+
+### Commands used
+- /autopilot | uses=1 | failed=0 | note=six phases of nine small fixes planned once, built, reviewed, verified and documented in one run
+- /sync-docs | uses=1 | failed=0 | note=ten parallel Haiku Javadoc audits found one stale class comment of this change and several older ones left for a full audit

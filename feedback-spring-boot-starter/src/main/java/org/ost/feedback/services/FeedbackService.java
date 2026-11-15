@@ -79,6 +79,10 @@ public class FeedbackService {
         return repository.count(entityType, entityId);
     }
 
+    public boolean existsByAuthor(@NonNull Long authorId, @NonNull EntityType entityType, @NonNull Long entityId) {
+        return repository.findByAuthorAndEntity(authorId, entityType, entityId).isPresent();
+    }
+
     @Transactional
     public FeedbackDto save(@NonNull @Valid FeedbackSaveDto dto) {
         String sanitizedText = HtmlSanitizer.sanitize(dto.feedbackText(), FeedbackSaveDto.TEXT_MAX_LENGTH);

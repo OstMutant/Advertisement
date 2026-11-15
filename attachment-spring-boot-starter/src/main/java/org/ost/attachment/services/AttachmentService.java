@@ -24,7 +24,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** Uploads, deletes, restores and lists attachments; snapshots are captured on upload, video add, temp commit and explicit capture. */
+/** Uploads, deletes, restores and lists attachments; snapshots are captured on upload, video add, temp commit and explicit capture, not by `uploadWithoutSnapshot` or `commitTempUploadsQuiet`. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -62,6 +62,17 @@ public class AttachmentService {
     @Transactional
     public AttachmentItemDto upload(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull String filename,
                                     @NonNull InputStream inputStream, long contentLength, @NonNull String contentType) {
+        return store(entityType, entityId, filename, inputStream, contentLength, contentType, true);
+    }
+
+    @Transactional
+    public AttachmentItemDto uploadWithoutSnapshot(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull String filename,
+                                                   @NonNull InputStream inputStream, long contentLength, @NonNull String contentType) {
+        return store(entityType, entityId, filename, inputStream, contentLength, contentType, false);
+    }
+
+    private AttachmentItemDto store(EntityType entityType, Long entityId, String filename, InputStream inputStream,
+                                    long contentLength, String contentType, boolean captureSnapshot) {
         log.info("Attachment upload: entityType={}, entityId={}, filename={}, size={}",
                 entityType, entityId, filename, contentLength);
         InputStream validated = AttachmentContentTypeValidator.validate(inputStream, filename, contentType);
@@ -76,7 +87,9 @@ public class AttachmentService {
                     .contentType(contentType)
                     .size(contentLength)
                     .build());
-            captureMediaChanges(entityType, entityId);
+            if (captureSnapshot) {
+                captureMediaChanges(entityType, entityId);
+            }
             return saved.toDto();
         } catch (Exception e) {
             storageService.delete(url);

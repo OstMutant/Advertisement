@@ -58,6 +58,12 @@ public class FeedbackAccessService {
                 .orElse(0);
     }
 
+    public boolean hasFeedbackBy(@NonNull Long authorId, @NonNull EntityType entityType, @NonNull Long entityId) {
+        return feedbackPortFactory.findIfAvailable()
+                .map(port -> port.existsByAuthor(authorId, entityType, entityId))
+                .orElse(false);
+    }
+
     public FeedbackAggregateDto getAggregate(@NonNull EntityType entityType, @NonNull Long entityId) {
         return feedbackPortFactory.findIfAvailable()
                 .map(port -> port.getAggregate(entityType, entityId))

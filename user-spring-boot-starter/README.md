@@ -11,7 +11,9 @@ Spring Security principal construction, exposed to the rest of the reactor as na
   `USER` — protected by a Caffeine-backed rate limit on repeated failures.
 - Profile updates, scoped by construction to a narrower set of columns than registration writes
   (see Data flow below for how).
-- Soft-delete, plus `findIdsDeletedOlderThan`/`purge` as plain, single-domain retention-purge
+- Soft-delete (`UserService.save`/`delete` read the account through `UserRepository.findActiveById`,
+  so a soft-deleted account is neither updated nor deleted again), plus
+  `findIdsDeletedOlderThan`/`purge` as plain, single-domain retention-purge
   primitives — the cross-domain "is this candidate still referenced elsewhere" check and the
   scheduled job that calls these two methods both live in `marketplace-orchestrator`'s
   `UserCleanupService`/`UserPurgeEligibilityService`.

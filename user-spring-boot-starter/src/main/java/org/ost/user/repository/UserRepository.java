@@ -83,6 +83,13 @@ public class UserRepository {
     public Optional<User> findById(@NonNull Long id)    { return crud.findById(id); }
     public void deleteById(@NonNull Long id)            { crud.deleteById(id); }
 
+    public Optional<User> findActiveById(@NonNull Long id) {
+        return jdbcClient.sql("SELECT id, name, email, role, password_hash, created_at, updated_at, version FROM user_information WHERE id = :id AND deleted_at IS NULL")
+                .paramSource(new MapSqlParameterSource("id", id))
+                .query(ROW_MAPPER)
+                .optional();
+    }
+
     private static final List<SortField> SORT_FIELDS = List.of(
             SortField.of(UserDto.Fields.id,        "u.id"),
             SortField.of(UserDto.Fields.name,      "u.name"),
@@ -112,8 +119,8 @@ public class UserRepository {
         return jdbcClient.sql(sql).paramSource(params).query(ROW_MAPPER).optional();
     }
 
-    public void softDelete(@NonNull Long id, @NonNull Long deletedByUserId) {
-        jdbcClient.sql("UPDATE user_information SET deleted_at = NOW(), deleted_by = :deletedBy WHERE id = :id AND deleted_at IS NULL")
+    public int softDelete(@NonNull Long id, @NonNull Long deletedByUserId) {
+        return jdbcClient.sql("UPDATE user_information SET deleted_at = NOW(), deleted_by = :deletedBy WHERE id = :id AND deleted_at IS NULL")
                   .paramSource(new MapSqlParameterSource()
                           .addValue("id",        id)
                           .addValue("deletedBy", deletedByUserId))

@@ -47,8 +47,11 @@ public class ProviderProfileService {
     }
 
     private Optional<SqlPredicate> resolveTaxonPredicate(ProviderProfileFilterDto filter) {
-        return taxonPortFactory.findIfAvailable()
-                .flatMap(p -> p.categoryAndCityPredicate(EntityType.PROVIDER_PROFILE, ProviderProfileRepository.ID, filter.getCategoryIds(), filter.getCityTaxonId()));
+        if (filter.getCategoryIds() == null && filter.getCityTaxonId() == null) {
+            return Optional.empty();
+        }
+        return taxonPortFactory.get()
+                .categoryAndCityPredicate(EntityType.PROVIDER_PROFILE, ProviderProfileRepository.ID, filter.getCategoryIds(), filter.getCityTaxonId());
     }
 
     // ── CRUD ─────────────────────────────────────────────────────────────────
