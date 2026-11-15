@@ -2,7 +2,7 @@
 
 Auto-configures the API-key credential domain — issuance, resolution, listing, and revocation of
 per-user bearer API keys, the sole authentication mechanism for the external
-`marketplace-rest-api` module (see `marketplace-app/DECISIONS.md` for why a long-lived bearer key
+`marketplace-rest-api` module (see [`marketplace-app/DECISIONS.md`](../marketplace-app/DECISIONS.md) for why a long-lived bearer key
 was chosen over OAuth2 for this).
 
 ## What it provides

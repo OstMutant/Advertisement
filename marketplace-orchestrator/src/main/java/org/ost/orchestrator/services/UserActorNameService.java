@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 
+/** Resolves display names for actor ids, appending the UiLabelHook deleted-actor suffix to removed accounts. */
 @Service
 @RequiredArgsConstructor
 public class UserActorNameService {

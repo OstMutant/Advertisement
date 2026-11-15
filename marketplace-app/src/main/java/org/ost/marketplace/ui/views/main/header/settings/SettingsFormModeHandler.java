@@ -42,14 +42,14 @@ import java.util.List;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
-/** {@code AccountOverlay}'s Settings tab -- has no View mode, so re-checks
- *  {@code canEditUserAccount} itself. */
+/** Settings section in Edit mode, which has no View mode; re-checks canEditUserAccount itself. */
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor
 public class SettingsFormModeHandler extends AbstractFormOverlayModeHandler<SettingsEditDto>
         implements Configurable<SettingsFormModeHandler, SettingsFormModeHandler.Parameters>, I18nParams {
 
+    /** The form is keyed by userId alone; its edit DTO is built from that id and the loaded settings, so no other identity is passed in. */
     @Value
     @lombok.Builder
     public static class Parameters {

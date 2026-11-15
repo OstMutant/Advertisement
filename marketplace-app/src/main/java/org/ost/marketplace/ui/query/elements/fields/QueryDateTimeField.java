@@ -14,6 +14,7 @@ import java.time.ZoneId;
 
 import static org.ost.marketplace.ui.query.utils.HighlighterUtil.setDefaultBorder;
 
+/** Date and time pickers combined into one value; a missing time defaults to start or end of day. */
 public class QueryDateTimeField extends CustomField<LocalDateTime> {
 
     private final boolean isEnd;

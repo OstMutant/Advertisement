@@ -48,19 +48,7 @@ function buildDbErdMermaidSource() {
 // AuditActivityEnrichHook entityType() declarations, and other concrete signals -- see
 // bounded_contexts_json() for exactly what backs each fact).
 //
-// Rendered via Cytoscape (renderModuleDependencyGraph()'s own engine), not Mermaid -- ADR-016
-// documented a real, structural reason the original Cytoscape+dagre attempt was dropped for this
-// diagram: nesting each domain's entities/services/tables/ports as *compound-child* nodes created
-// cycles spanning compound boundaries (a domain's own child linking back to a sibling domain),
-// which dagre's compound-aware ranking cannot resolve -- it collapsed the whole graph onto one
-// column. This version sidesteps that failure mode at the root instead of retrying it: domains are
-// flat, non-compound nodes (matching Module Dependencies' own shape) with no item children on the
-// canvas at all -- entities/services/tables/ports live only in the "Domain Contents" table below
-// and each domain's own module page (one click away), never as canvas nodes. A same-shape 2-node
-// cycle still exists in the real relationships today (Orchestrator <-> Audit), but a cycle between
-// two flat siblings is the ordinary case dagre handles fine -- it was never the failure mode ADR-016
-// diagnosed. Gets the same native pan/zoom/click/drag interaction every other Cytoscape diagram
-// already has for free.
+// Cytoscape flat-node graph (domains without compound children, which dagre cannot rank across cross-domain cycles; DECISIONS.md ADR-016).
 // category: one of BC_CATEGORY_ORDER's keys ("orchestration"/"hooks"/"derived"), or
 // omitted/falsy for the full, unfiltered graph (used only by the Markdown export -- every live tab
 // always passes its own category). Node set is restricted to domains actually touched by the

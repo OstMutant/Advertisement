@@ -22,8 +22,10 @@ import static org.ost.marketplace.services.i18n.I18nKey.OVERLAY_BREADCRUMB_VIEW;
 public abstract class AbstractTaxonOverlay<H extends AbstractTaxonFormOverlayModeHandler<?>>
         extends AbstractEntityOverlay<H> implements TaxonManagementOverlay {
 
+    /** Overlay-level mode; toHandlerMode maps CREATE to the form's CREATE and folds VIEW and EDIT into the form's EDIT. */
     protected enum Mode { VIEW, CREATE, EDIT }
 
+    /** Immutable per-open state; the entity is null only in CREATE, and toEdit and toView keep the same entity and callbacks. */
     protected record OverlaySession(
             @NonNull Mode               mode,
             TaxonDto                    entity,
@@ -63,9 +65,9 @@ public abstract class AbstractTaxonOverlay<H extends AbstractTaxonFormOverlayMod
         Long savedId = currentFormHandler.getSavedEntityId();
         Optional<TaxonDto> fresh = savedId == null ? Optional.empty()
                 : getTaxonCatalogService().findById(savedId, Locale.ENGLISH);
-        applyFreshOrFallback(fresh,
+        fresh.ifPresentOrElse(
                 f -> { session = session.withEntity(f); session.onUpdated().accept(f); },
-                this::closeToList);
+                () -> onPostSaveRefetchMissing(this::closeToList));
     }
 
     @Override

@@ -4,6 +4,7 @@ import com.vaadin.flow.component.Component;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
+/** Shares via the Web Share API when available, else copies the URL; onCopied runs only after a clipboard copy. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class ShareUtil {
 

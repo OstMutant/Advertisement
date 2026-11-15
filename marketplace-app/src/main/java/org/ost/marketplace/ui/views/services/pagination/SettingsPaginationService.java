@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.ToIntFunction;
 
+/** Applies the current user's saved page size to registered pagination bars and re-applies it when settings change. */
 @Component
 @RequiredArgsConstructor
 public class SettingsPaginationService implements SettingsChangeHook {
@@ -22,6 +23,7 @@ public class SettingsPaginationService implements SettingsChangeHook {
 
     private final List<BindingEntry> entries = new CopyOnWriteArrayList<>();
 
+    /** Pairs a pagination bar with one user's settings extractor and refresh callback, so settings changes re-apply the page size. */
     record BindingEntry(Long userId, PaginationBar bar, ToIntFunction<UserSettingsDto> extractor, Runnable refresh) {}
 
     public void register(@NonNull PaginationBar bar, @NonNull ToIntFunction<UserSettingsDto> extractor, @NonNull Runnable refresh) {

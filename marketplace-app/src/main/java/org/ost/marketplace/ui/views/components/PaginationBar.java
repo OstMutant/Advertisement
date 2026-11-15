@@ -17,6 +17,7 @@ import org.ost.marketplace.ui.core.PaginationDefaults;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
+/** First/prev/next/last pagination control; currentPage is zero-based and every navigation fires the page-change listener. */
 @SpringComponent
 @Scope("prototype")
 public class PaginationBar extends HorizontalLayout implements I18nParams {
@@ -121,6 +122,7 @@ public class PaginationBar extends HorizontalLayout implements I18nParams {
         }
     }
 
+    /** Page-change payload (zero-based page, page size) delivered to the page-change listener on every navigation. */
     public record PaginationEvent(int page, int size) {
 
     }

@@ -40,6 +40,7 @@ import java.util.List;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
+/** Advertisement list tab; pressing N outside a text input opens the create overlay for logged-in users. */
 @Slf4j
 @SpringComponent
 @UIScope
@@ -95,9 +96,7 @@ public class AdvertisementsView extends VerticalLayout {
 
         paginationBar.setPageChangeListener(_ -> refresh());
 
-        // Vaadin's Shortcuts API uses event.target which is retargeted in shadow DOM —
-        // the host element replaces the inner <input>, bypassing the "don't fire in inputs" guard.
-        // composedPath() traverses into shadow roots and correctly detects focused input elements.
+        // event.target is retargeted in shadow DOM, so the input guard uses composedPath() instead.
         getElement().executeJs("""
                 this.addEventListener('keydown', (e) => {
                     if (e.key.toLowerCase() !== 'n' || e.ctrlKey || e.metaKey || e.altKey) return;

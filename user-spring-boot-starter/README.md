@@ -19,8 +19,7 @@ Spring Security principal construction, exposed to the rest of the reactor as na
   `AuthenticationManager`, and `UserPrincipal` (the `UserDetails` implementation loaded on login).
 - Per-actor settings (page sizes) and locale, stored separately from the account row, with
   change-event dispatch via `UserSettingsChangedHook`.
-- **SPI implementations:** `UserPort`, `UserAccountPort`, `UserAuthorizationPort`,
-  `UserPreferencesPort` (called by `marketplace-orchestrator`'s `UserProfileService`),
+- **SPI implementations:** `UserPort`, `UserAccountPort`, `UserPreferencesPort` (called by `marketplace-orchestrator`'s `UserProfileService`), `UserAuthorizationPort` (called by `marketplace-orchestrator`'s `AuthorizationService`),
   plus `AuthenticatedPrincipal` (called by `marketplace-app`'s `AuthContextService` and
   `marketplace-rest-api`'s `ApiKeyController`).
 

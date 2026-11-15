@@ -20,11 +20,10 @@ paths: ["<module-directory>/**"]
 
 ## What lives here today
 
-One file per module — the same guidance that used to live in that module's own `CLAUDE.md`, moved
-here so it stops loading eagerly. Root `CLAUDE.md` keeps a one-line, always-loaded pointer to each
-file; the full detail only loads once a file inside that module's own directory is actually
-touched.
+One file per module or topic. Guidance loads only once a file it covers is actually touched, so it
+does not load eagerly. Root `CLAUDE.md` keeps a one-line, always-loaded pointer to each file.
 
+- [`adr.md`](adr.md) — `**/DECISIONS.md`
 - [`advertisement-spring-boot-starter.md`](advertisement-spring-boot-starter.md) — `advertisement-spring-boot-starter/**`
 - [`apikey-spring-boot-starter.md`](apikey-spring-boot-starter.md) — `apikey-spring-boot-starter/**`
 - [`attachment-spring-boot-starter.md`](attachment-spring-boot-starter.md) — `attachment-spring-boot-starter/**`

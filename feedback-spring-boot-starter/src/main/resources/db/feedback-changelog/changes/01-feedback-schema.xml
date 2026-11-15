@@ -16,11 +16,11 @@
                 <constraints primaryKey="true" nullable="false"/>
             </column>
             <column name="content_text" type="VARCHAR(20000)" remarks="Sanitized HTML (OWASP HTML Sanitizer)."/>
-            <column name="moderation_status" type="VARCHAR(20)" defaultValue="NEW" remarks="FeedbackModerationStatus -- NEW is visible by default, HIDDEN is pending/rejected admin moderation">
+            <column name="moderation_status" type="VARCHAR(20)" defaultValue="NEW" remarks="FeedbackModerationStatus -- NEW is visible by default, HIDDEN is pending admin moderation review, CONFIRMED_HIDDEN is a moderator-confirmed violation">
                 <constraints nullable="false"/>
             </column>
             <column name="moderation_reason" type="TEXT" remarks="Moderator-facing reason text captured from the report popup when a user flags a feedback entry or its reply; null until the first report."/>
-            <column name="created_at" type="TIMESTAMP WITH TIME ZONE" defaultValueComputed="NOW()" remarks="Creation timestamp, also the start of the 48h edit/delete window shared by feedback and its reply">
+            <column name="created_at" type="TIMESTAMP WITH TIME ZONE" defaultValueComputed="NOW()" remarks="Creation timestamp, also the start of the 48h edit window for the entry and its reply, and of the 48h delete window for the reply">
                 <constraints nullable="false"/>
             </column>
             <column name="updated_at" type="TIMESTAMP WITH TIME ZONE" remarks="Last edit, if any"/>
@@ -106,10 +106,10 @@
             <column name="entity_id" type="BIGINT" remarks="ID of the owning entity. References provider_profile(id), no FK">
                 <constraints nullable="false"/>
             </column>
-            <column name="avg_rating" type="NUMERIC(2,1)" defaultValueNumeric="0" remarks="Mean of feedback_rating.rating across all entries for this entity">
+            <column name="avg_rating" type="NUMERIC(2,1)" defaultValueNumeric="0" remarks="Mean of feedback_rating.rating over the NEW (visible) feedback entries for this entity">
                 <constraints nullable="false"/>
             </column>
-            <column name="review_count" type="INTEGER" defaultValueNumeric="0" remarks="Count of feedback entries for this entity">
+            <column name="review_count" type="INTEGER" defaultValueNumeric="0" remarks="Count of NEW (visible) feedback entries for this entity">
                 <constraints nullable="false"/>
             </column>
             <column name="updated_at" type="TIMESTAMP WITH TIME ZONE" remarks="Last recompute timestamp"/>

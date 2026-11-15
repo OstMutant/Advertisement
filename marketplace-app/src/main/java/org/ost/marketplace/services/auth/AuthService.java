@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 
+/** Handles login with per-IP-and-email failure rate limiting and session-id rotation on success. */
 @Slf4j
 @Service
 @RequiredArgsConstructor

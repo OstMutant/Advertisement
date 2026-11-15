@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+/** Covers HtmlSanitizer.sanitize: tag stripping, the visible-text cap with tags excluded, and blank-input passthrough. */
 class HtmlSanitizerTest {
 
     @Test
@@ -16,8 +17,7 @@ class HtmlSanitizerTest {
     @Test
     void sanitize_formattingLinksBlocksAndPre_arePreserved() {
         String html = "<p><strong>bold</strong> <a href=\"https://example.com\">link</a></p><pre>code</pre>";
-        // Sanitizers.LINKS adds rel="nofollow" to every <a href> -- standard OWASP java-html-sanitizer
-        // behavior, not something this test should assert away.
+        // Sanitizers.LINKS adds rel="nofollow" to every <a href>, the standard OWASP behavior.
         String expected = "<p><strong>bold</strong> <a href=\"https://example.com\" rel=\"nofollow\">link</a></p><pre>code</pre>";
         assertThat(HtmlSanitizer.sanitize(html, 100)).isEqualTo(expected);
     }

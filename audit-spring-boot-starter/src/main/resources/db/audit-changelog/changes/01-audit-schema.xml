@@ -11,7 +11,7 @@
 
         <!-- ── audit_log ───────────────────────────────────────────────────── -->
         <createTable tableName="audit_log"
-                      remarks="Immutable write-only table (never updated, only inserted). snapshot_data format varies by action type: CREATED/RESTORED -> {snapshot: {...}}, UPDATED -> {before: {...}, after: {...}}, DELETED -> {snapshot: {...}}. JSONB allows flexible schema for different entity types. Point-in-time recovery via AuditPort.getSnapshotContent(snapshotId, entityType).">
+                      remarks="Immutable write-only table (never updated, only inserted). snapshot_data holds the serialized AuditableSnapshot of the entity for the action; UPDATED stores the after state only. JSONB allows flexible schema for different entity types. Point-in-time recovery via AuditPort.getSnapshotContent(snapshotId, entityType, targetClass).">
             <column name="id" type="BIGSERIAL" remarks="Auto-increment">
                 <constraints primaryKey="true" nullable="false"/>
             </column>
@@ -24,7 +24,7 @@
             <column name="action_type" type="VARCHAR(50)" remarks="Action (CREATED, UPDATED, DELETED, RESTORED)">
                 <constraints nullable="false"/>
             </column>
-            <column name="snapshot_data" type="JSONB" remarks="Before/after snapshot: {before: {...}, after: {...}} or {snapshot: {...}}"/>
+            <column name="snapshot_data" type="JSONB" remarks="Serialized AuditableSnapshot of the entity for the action (UPDATED keeps the after state only)"/>
             <column name="actor_id" type="BIGINT" remarks="User ID who made the change. References user_information(id), no FK">
                 <constraints nullable="false"/>
             </column>

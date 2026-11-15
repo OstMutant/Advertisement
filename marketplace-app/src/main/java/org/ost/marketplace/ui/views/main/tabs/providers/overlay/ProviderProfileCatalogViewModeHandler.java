@@ -37,12 +37,7 @@ import java.util.List;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
-/**
- * Read-only view of a provider profile inside the public Providers catalog -- {@code onEdit}
- * switches the owning {@code ProviderProfileCatalogOverlay} to its own Edit mode (same overlay,
- * no separate class to jump to), so this handler itself never renders a form of its own; no
- * history button either.
- */
+/** Read-only provider profile view in the public catalog; onEdit switches the owning overlay to Edit mode and renders no form itself. */
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor
@@ -51,6 +46,7 @@ public class ProviderProfileCatalogViewModeHandler extends AbstractViewOverlayMo
 
     private static final String OVERLAY_VIEW_CARD = "overlay__view-card";
 
+    /** All fields are @NonNull; the view carries an edit and a deleted callback and no save or cancel, since it never writes. */
     @Value
     @lombok.Builder
     public static class Parameters {

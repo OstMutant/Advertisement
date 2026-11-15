@@ -228,8 +228,4 @@ class AdvertisementMediaMatrixScenarioTest extends AbstractRestApiScenarioTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getHeader(HttpHeaders.ETAG);
     }
-
-    private static String bearer(RegisteredUser user) {
-        return "Bearer " + user.rawApiKey();
-    }
 }

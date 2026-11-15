@@ -340,8 +340,4 @@ class TaxonMatrixScenarioTest extends AbstractRestApiScenarioTest {
     private static String taxonUrl(long taxonId) {
         return TAXONS + "/" + taxonId;
     }
-
-    private static String bearer(RegisteredUser user) {
-        return "Bearer " + user.rawApiKey();
-    }
 }

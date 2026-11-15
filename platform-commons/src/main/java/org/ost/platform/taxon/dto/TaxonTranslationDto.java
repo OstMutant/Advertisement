@@ -4,6 +4,7 @@ import lombok.Builder;
 import lombok.NonNull;
 import lombok.Value;
 
+/** Name and description of one taxon entry in one locale. */
 @Value
 @Builder
 public class TaxonTranslationDto {

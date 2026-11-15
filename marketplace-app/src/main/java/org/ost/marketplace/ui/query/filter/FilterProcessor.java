@@ -14,6 +14,7 @@ import java.util.Objects;
 
 import static org.ost.marketplace.ui.query.utils.HighlighterUtil.highlight;
 
+/** Wires filter fields to a working filter copy, tracking dirty state against the applied and default filters. */
 public class FilterProcessor<F> {
 
     private final FilterMapper<F> filterMapper;

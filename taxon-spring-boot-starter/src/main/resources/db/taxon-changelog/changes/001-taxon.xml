@@ -71,7 +71,7 @@
         <!-- ── taxon_assignment ──────────────────────────────────────────── -->
         <createTable tableName="taxon_assignment"
                       remarks="Generic: any entity type can have taxons assigned (no FK to advertisement table). Idempotent assignment (replaceAssignments handles add/remove diff). Used for filtering advertisements by category without exposing the join table to marketplace UI.">
-            <column name="entity_type" type="VARCHAR(64)" remarks="Entity type ('ADVERTISEMENT', 'USER', etc.)">
+            <column name="entity_type" type="VARCHAR(64)" remarks="Entity type ('ADVERTISEMENT' or 'PROVIDER_PROFILE'; written by AdvertisementSaveService and ProviderProfileSaveService in marketplace-orchestrator)">
                 <constraints nullable="false"/>
             </column>
             <column name="entity_id" type="BIGINT" remarks="ID of the entity being classified. References advertisement(id) or provider_profile(id) depending on entity_type, no FK">

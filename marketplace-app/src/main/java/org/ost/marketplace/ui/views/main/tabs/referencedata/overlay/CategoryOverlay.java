@@ -19,6 +19,7 @@ import java.util.List;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
+/** Category variant of the taxon overlay: binds the CATEGORY i18n keys and the category view/form handler factories. */
 @SpringComponent
 @UIScope
 @RequiredArgsConstructor

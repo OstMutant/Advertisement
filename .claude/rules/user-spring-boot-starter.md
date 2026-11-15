@@ -80,6 +80,5 @@ codebase's actor-reference-column convention, e.g. `advertisement.created_by`)
   `OptimisticLockingFailureException`, rethrown as `StaleWriteException` at the repository
   boundary, same as `User.version`/`UserEditableFields` above.
   Deliberately does **not** reuse the row's shared `user_information.version` — that would couple
-  a settings save to an unrelated profile-name edit in another tab. The original design and its
-  later supersession — `settings`/`locale` now live in their own `user_preferences` table, not on
-  `user_information` — are both recorded in `.claude/nav/adr-index.md`.
+  a settings save to an unrelated profile-name edit in another tab. `settings`/`locale` live in
+  their own `user_preferences` table, not on `user_information` — see `.claude/nav/adr-index.md`.

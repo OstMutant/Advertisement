@@ -24,11 +24,7 @@ const PIPELINE_GROUPS = {
   "scripts-tree": { icon: "📜", label: "Scripts", category: "Scripts", desc: "Every developer script for building, deploying, testing, and running CI lives here: local deploy/infra setup, Docker/Maven builds, SonarQube analysis, and the isolated Dagu-based CI runner. Playwright's end-to-end test suite sits alongside as its own folder. Drill into any folder for its own README and per-file headers." }
 };
 const PIPELINE_GROUP_ORDER = ["ai-tooling", "build-architecture-page", "scripts-tree"];
-// Which top-level SCRIPT_GROUP tree root(s) each tree-shaped pipeline group drills into -- the
-// first root's own children render directly at the group's root view (no intermediate card to
-// click through); any further roots (only scripts-tree has one: "playwright") are inserted as one
-// more sibling folder-card at that same level, same shape scriptTreeNodeAt()/renderScriptTree()
-// already used to hardcode for "scripts"+"playwright" specifically.
+// Tree roots per pipeline group; the first root's children render at the group root, extra roots become sibling folder-cards.
 const TREE_ROOTS = { "scripts-tree": ["scripts", "playwright"], "ai-tooling": [".claude"] };
 const totalDiagramCount = MODEL.diagramGroups.reduce((sum, g) => sum + g.diagrams.length, 0);
 

@@ -9,13 +9,7 @@
 # Returns: 0 on source; each function returns the status of its last command.
 # ────────────────────────────────────────────────────────────────────────────
 
-# ── SonarQube: real code-quality metrics (ncloc/complexity/cognitive_complexity/code_smells,
-# project-level duplication) from a running SonarQube server, via its stable
-# /api/measures/component_tree endpoint (one call returns every real package-level DIR component's
-# metrics; grouped and summed here into a per-module rollup, since SonarQube has no aggregate
-# component for e.g. "advertisement-spring-boot-starter/src/main/java" itself -- only real leaf
-# package directories are indexed). Gracefully degrades to null if the server isn't reachable even
-# after ensure_sonar_fresh()'s attempt -- optional data, never blocks generation.
+# SonarQube per-module rollup of ncloc, complexity and smells; null when the server is unreachable.
 SONAR_URL="http://localhost:9099"
 SONAR_PROPS="$REPO_ROOT/scripts/sonar/sonar-project.properties"
 

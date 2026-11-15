@@ -9,6 +9,7 @@ import org.ost.platform.core.model.EntityRef;
 import java.time.Instant;
 import java.util.List;
 
+/** One timeline row for an entity change; expandedChanges() adds the unchanged fields from snapshotData. */
 @FieldNameConstants
 public record AuditTimelineItemDto<T extends AuditableSnapshot>(
         Long              snapshotId,

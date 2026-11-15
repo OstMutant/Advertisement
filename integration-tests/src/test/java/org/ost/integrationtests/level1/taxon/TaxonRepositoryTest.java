@@ -26,17 +26,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * {@link TaxonRepository#findByIds} returns soft-deleted rows too (reversed 2026-07-21,
- * improvement-008/101 — see {@code .claude/nav/adr-index.md}): its only
- * caller, {@code DefaultTaxonPort.indexById()}, needs deleted taxons visible so the advertisement
- * view overlay can render them struck-through and audit diffs can resolve their real name instead
- * of a bare id.
- *
- * <p>{@code findByTypeAndCode} (formerly covered by the same class) was removed entirely during
- * improvement-058, along with {@code TaxonPort.findByCode}/{@code TaxonService.findByCode} —
- * confirmed zero callers anywhere in the codebase.
- */
+/** Verifies {@code TaxonRepository.findByIds} returns soft-deleted rows alongside active ones. */
 @SpringBootTest(classes = {
         TaxonAutoConfiguration.class,
         RepositoryTestSupport.class

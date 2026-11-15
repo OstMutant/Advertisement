@@ -26,7 +26,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-/** CRUD for {@code provider_profile} -- does not write category/city assignments. */
+/** Query/filter and CRUD for {@code provider_profile}; resolves category/city filters via TaxonPort and never writes assignments. */
 @Slf4j
 @Service
 @RequiredArgsConstructor

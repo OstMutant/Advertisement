@@ -15,6 +15,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/** Builds one activity row per audit item, resolving actor names with a single batch lookup. */
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor

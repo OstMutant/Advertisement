@@ -19,14 +19,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-/**
- * Application-level use case: save/delete a provider profile in one transaction, including its
- * category/city assignment, contact-info upsert, audit capture, and owner-or-privileged
- * authorization; a delete also removes the profile's contact info and its reviews, replies and
- * rating summary. 2 direct domain ports (ProviderProfile + Audit) plus the shared
- * {@link TaxonAssignmentWriteService}/{@link ContactAccessService}/{@link FeedbackAccessService}
- * collaborators -- see .claude/rules/marketplace-orchestrator.md's "≤2 domain *Port types per class" constraint.
- */
+/** Saves or deletes a provider profile in one transaction: assignments, contact info, audit capture, owner-or-privileged authorization and the delete cascade. */
 @Slf4j
 @Service
 @RequiredArgsConstructor

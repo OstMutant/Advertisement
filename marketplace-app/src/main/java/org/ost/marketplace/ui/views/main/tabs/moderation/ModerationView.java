@@ -99,12 +99,12 @@ public class ModerationView extends VerticalLayout {
         refresh();
     }
 
-    /** Called once by {@code MainView} at wiring time -- fires with a provider-profile id whenever a card's profile link is clicked; the caller owns tab-switching and overlay-opening, this view only reports the click. */
+    /** Stores the callback that receives a provider-profile id when a card's profile link is clicked. */
     public void setOnOpenProviderProfile(Consumer<Long> onOpenProviderProfile) {
         this.onOpenProviderProfile = onOpenProviderProfile;
     }
 
-    // MainView calls this on every tab select -- tabs only toggle visibility, never re-fetch on their own.
+    // Re-fetches the queue on each call; the view does not refresh itself on tab toggles.
     public void refreshOnTabSelect() {
         refresh();
     }

@@ -17,17 +17,17 @@ automatically before each run — see "Database reset" below.
 ## Running
 
 ```bash
-bash /app/playwright/run.sh                                 # all e2e tests
-bash /app/playwright/run.sh e2e                              # e2e suite, skips the --full blocks
-bash /app/playwright/run.sh e2e --full                       # e2e suite including spec 06 seed (~2 min extra)
-bash /app/playwright/run.sh --ux                              # all tests with screenshots
-bash /app/playwright/run.sh e2e --full --ux                   # full e2e suite with screenshots
-bash /app/playwright/run.sh 01-marketplace-empty-flow --ux    # single spec file, with screenshots
-bash /app/playwright/run.sh e2e --grep "adminEn signs up"     # run only tests matching name
+bash playwright/run.sh                                 # all e2e tests
+bash playwright/run.sh e2e                              # e2e suite, skips the --full blocks
+bash playwright/run.sh e2e --full                       # e2e suite including spec 06 seed (~2 min extra)
+bash playwright/run.sh --ux                              # all tests with screenshots
+bash playwright/run.sh e2e --full --ux                   # full e2e suite with screenshots
+bash playwright/run.sh 01-marketplace-empty-flow --ux    # single spec file, with screenshots
+bash playwright/run.sh e2e --grep "adminEn signs up"     # run only tests matching name
 ```
 
 After run:
-- HTML report (with screenshots on failure): `/app/playwright/pw-report/index.html`
+- HTML report (with screenshots on failure): `playwright/pw-report/index.html`
 - Attached screenshots (`--ux` only) are embedded in the HTML report — use the `/screenshots` skill to extract named ones
 
 See [`run.sh`](run.sh)'s own header for what it does automatically (app readiness, DB reset,
@@ -36,8 +36,8 @@ See [`run.sh`](run.sh)'s own header for what it does automatically (app readines
 ## Screenshot of any page
 
 ```bash
-bash /app/playwright/run.sh --shot http://localhost:8082/ --shot-name dagu-home
-bash /app/playwright/run.sh --shot http://localhost:8082/dags/ci --shot-name dagu-start --shot-click Start
+bash playwright/run.sh --shot http://localhost:8082/ --shot-name dagu-home
+bash playwright/run.sh --shot http://localhost:8082/dags/ci --shot-name dagu-start --shot-click Start
 ```
 
 Saves a full-page PNG to `scripts/logs/playwright/shots/<name>.png` for a page outside the test
@@ -48,7 +48,7 @@ first, to capture the dialog it opens. It needs neither the application nor the 
 ## Linting
 
 ```bash
-bash /app/playwright/run.sh --lint
+bash playwright/run.sh --lint
 ```
 
 See [`run.sh`](run.sh)'s own header for what this mode does, and
@@ -68,7 +68,7 @@ in spec 03.
 
 ## Scenarios (`e2e/`)
 
-All scenarios live in `/app/playwright/e2e/01`–`08-*.spec.js`, run in order against a single
+All spec files live in [`e2e/`](e2e/) as `01`–`11-*.spec.js`, run in order against a single
 shared browser page per spec file (`test.describe.configure({ mode: 'serial' })`). Shared
 helpers live in [`e2e/_helpers.js`](e2e/_helpers.js) and `e2e/_flows/*.flow.js`. Each spec file's
 own header states what it covers — see [`e2e/README.md`](e2e/README.md) for the suite's
@@ -76,9 +76,9 @@ test-naming convention.
 
 ## Adding a new scenario
 
-1. Create `/app/playwright/e2e/my-scenario.spec.js`
+1. Create `playwright/e2e/my-scenario.spec.js`
 2. `const { test, expect, screenshot, TEST_USERS } = require('./_helpers');`
 3. Extract flow helpers to `e2e/_flows/*.flow.js` only if shared by 2+ spec files — otherwise
    keep helpers local to the spec file
-4. Run with `bash /app/playwright/run.sh my-scenario --ux`
+4. Run with `bash playwright/run.sh my-scenario --ux`
 5. Follow the test naming pattern documented in `e2e/README.md`

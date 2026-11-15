@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
 
 import java.util.function.UnaryOperator;
 
+/** One audit change, either a field from/to pair or a media before/after pair, serialized with a type discriminator. */
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 @JsonSubTypes({
         @JsonSubTypes.Type(value = ChangeEntry.FieldChange.class, name = "field"),
@@ -13,8 +14,10 @@ import java.util.function.UnaryOperator;
 public sealed interface ChangeEntry
         permits ChangeEntry.FieldChange, ChangeEntry.MediaChange {
 
+    /** Field-level variant whose from and to are pre-rendered strings, not typed values. */
     record FieldChange(String field, String from, String to) implements ChangeEntry {}
 
+    /** Media-level variant with string before and after values, built by the attachment starter's snapshot service. */
     record MediaChange(String before, String after) implements ChangeEntry {}
 
     /** Replaces {@code fieldName}'s value via {@code fromFn}/{@code toFn}; passes through unchanged otherwise. */

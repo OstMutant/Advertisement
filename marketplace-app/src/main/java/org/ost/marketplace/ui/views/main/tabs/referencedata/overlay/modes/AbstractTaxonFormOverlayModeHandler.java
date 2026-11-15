@@ -37,8 +37,10 @@ import static org.ost.marketplace.services.i18n.I18nKey.FORM_RESTORE_BANNER;
 /** Shared save/discard/restore/history lifecycle for a taxon-backed edit form, parameterized by the concrete City/Category subclass's DTO type, services, and labels. */
 public abstract class AbstractTaxonFormOverlayModeHandler<T extends EditDto> extends AbstractFormOverlayModeHandler<T> implements I18nParams {
 
+    /** CREATE or EDIT; the audit-history wiring is gated on mode not being CREATE and audit being available. */
     public enum Mode { CREATE, EDIT }
 
+    /** Immutable form inputs; withEntity swaps in a refreshed entity while keeping mode, callbacks and breadcrumb steps. */
     public record Parameters(
             TaxonDto              entity,
             @NonNull Mode         mode,

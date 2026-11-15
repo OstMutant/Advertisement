@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+/** Covers magic-byte matching per allowed content type and rejection of disallowed or mismatched uploads. */
 class AttachmentContentTypeValidatorTest {
 
     private static final byte[] JPEG_BYTES = {
@@ -101,6 +102,7 @@ class AttachmentContentTypeValidatorTest {
                 .hasMessageContaining("Unsupported attachment content type");
     }
 
+    /** Input stream whose read always throws an IOException, so the validator's read-failure path is exercised. */
     private static final class ThrowingInputStream extends InputStream {
         @Override
         public int read() throws IOException {
@@ -108,6 +110,7 @@ class AttachmentContentTypeValidatorTest {
         }
     }
 
+    /** Input stream whose close always throws, so the test checks the type error survives a failed close. */
     private static final class CloseFailingInputStream extends FilterInputStream {
         private CloseFailingInputStream(byte[] bytes) {
             super(new ByteArrayInputStream(bytes));
@@ -119,6 +122,7 @@ class AttachmentContentTypeValidatorTest {
         }
     }
 
+    /** Input stream that records whether close() was called. */
     private static final class TrackingInputStream extends FilterInputStream {
         private boolean closed = false;
 

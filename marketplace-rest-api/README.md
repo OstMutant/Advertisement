@@ -87,8 +87,7 @@ to keep in sync.
 ## Dependencies
 
 - `marketplace-orchestrator` — every controller composes results from this module's services only,
-  never a domain `*Port` directly (`AuthenticatedPrincipal` is the one allow-listed
-  `platform-commons` exception, same as `marketplace-app`).
+  never a domain `*Port` directly.
 - `springdoc-openapi-starter-webmvc-ui` — generates `/v3/api-docs`/`/swagger-ui/index.html` live
   from the controllers/DTOs already here; no hand-written endpoint descriptions to keep in sync.
 - No dependency on any starter's internal `util`/`services`/`repository` package — enforced by

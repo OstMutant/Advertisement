@@ -87,7 +87,7 @@ public class ProviderProfileTools {
     }
 
     @McpTool(name = "updateProviderProfile",
-            description = "Replaces all fields of one provider profile; the owner of the profile, an administrator or a moderator may call it, with their API key."
+            description = "Replaces all fields of one provider profile; the owner of the profile, an administrator or a moderator may call it, with their API key. "
                     + "It is a full replace: omitting phone, telegram or viber clears them, and kind is required. "
                     + "etag is the version returned by getProviderProfile for this item; a stale etag is refused with HTTP 412. "
                     + "The result has status and item; no etag is returned.",
@@ -108,7 +108,7 @@ public class ProviderProfileTools {
     }
 
     @McpTool(name = "patchProviderProfile",
-            description = "Changes only the fields given in patch of one provider profile, as a JSON merge patch; the owner of the profile, an administrator or a moderator may call it, with their API key."
+            description = "Changes only the fields given in patch of one provider profile, as a JSON merge patch; the owner of the profile, an administrator or a moderator may call it, with their API key. "
                     + "A null clears about, categoryIds, cityTaxonId, phone, telegram or viber; a null kind is refused, an unknown field is refused, and kind SUPPORT needs an administrator or moderator caller. "
                     + "etag is the version returned by getProviderProfile, sent as If-Match; a stale etag is refused with HTTP 412. "
                     + "The result has status and item; no etag is returned.",
@@ -123,7 +123,7 @@ public class ProviderProfileTools {
     }
 
     @McpTool(name = "deleteProviderProfile",
-            description = "Deletes one provider profile. The owner of the profile, an administrator or a moderator may call it, with their API key."
+            description = "Deletes one provider profile. The owner of the profile, an administrator or a moderator may call it, with their API key. "
                     + "etag is the version returned by getProviderProfile, sent as If-Match; a stale etag is refused with HTTP 412. "
                     + "The result has status (204); no etag is returned.",
             annotations = @McpTool.McpAnnotations(title = "Delete a provider profile", readOnlyHint = false,
@@ -160,7 +160,7 @@ public class ProviderProfileTools {
 
     @McpTool(name = "restoreProviderProfileFromSnapshot",
             description = "Restores a provider profile to a recorded state from its history, identified by id and snapshotId. "
-                    + "It has the same permissions and validation as an update: the owner of the profile, an administrator or a moderator may call it, with their API key."
+                    + "It has the same permissions and validation as an update: the owner of the profile, an administrator or a moderator may call it, with their API key. "
                     + "etag is the version returned by getProviderProfile, sent as If-Match; a stale etag is refused with HTTP 412. "
                     + "The result has status and item of the restored profile; no etag is returned.",
             annotations = @McpTool.McpAnnotations(title = "Restore a provider profile from a snapshot", readOnlyHint = false,

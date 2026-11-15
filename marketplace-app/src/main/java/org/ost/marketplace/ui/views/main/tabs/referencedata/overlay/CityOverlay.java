@@ -19,6 +19,7 @@ import java.util.List;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
+/** City variant of the taxon overlay: binds the CITY i18n keys and the city view/form handler factories. */
 @SpringComponent
 @UIScope
 @RequiredArgsConstructor

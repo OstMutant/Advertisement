@@ -9,18 +9,7 @@
 # Returns: 0 on source; each function returns the status of its last command.
 # ────────────────────────────────────────────────────────────────────────────
 
-# ── ADR intent-links per module (id + title), reusing adr-index.md (never reparsing DECISIONS.md,
-#    per §14) -- emitted as {"id":..,"title":..,"file":..} objects: the human layer shows the real
-#    title and a real link to the ADR's own real DECISIONS.md -- never a copy of the ADR text
-#    itself. DECISIONS.md is the one place that text lives; this tool always resolves to it, it
-#    never restates it (doc-standards/SKILL.md's own "reference by ADR number, never restate the
-#    reasoning inline" rule -- an earlier version of this feature embedded the full body text, and
-#    a version after that added a line number, both corrected -- see docs/architecture/scripts/DECISIONS.md
-#    ADR-006). No line number: a raw .md opened via file:// has no heading anchors for a fragment
-#    to jump to anyway (no markdown rendering happens), and a line number needs recalculating on
-#    every edit to any ADR above it in the same file for a benefit that was never real navigation,
-#    just a hint -- the ADR id itself, already the link's own visible text, is what a human
-#    actually searches for (Ctrl+F) once the file is open, and it never goes stale. ──
+# ADR id and title per module from adr-index.md; links to the home DECISIONS.md, never restates ADR text.
 adr_intent_for_module() {
   local module="$1"
   if [ -f "$ADR_INDEX" ]; then
@@ -50,11 +39,7 @@ all_adrs_json() {
   echo "[$items_json"$'\n'"  ]"
 }
 
-# Builds a JSON array of {"id":..,"title":..,"file":..} from "id\x1ftitle" lines; empty input ->
-# "[]". "file" is the ADR's real home DECISIONS.md path -- extracted from the "(home-module)"
-# parenthetical adr-index.md always carries on the id (e.g. "ADR-071 (marketplace-app)"), not from
-# the queried $module, since a "**Also affects:**" cross-listed entry lives in a DIFFERENT file
-# than the module it's being listed under (see generate-adr-index.sh).
+# "file" is the home module from the id's "(home-module)" suffix, not $module (cross-listed ADRs live elsewhere).
 json_adr_array() {
   local module="$1" items="$2" out="" first=true home
   while IFS=$'\x1f' read -r id title; do
@@ -68,25 +53,17 @@ json_adr_array() {
   echo "[$out]"
 }
 
-# ── Thin, generated DECISIONS.md for Maven modules that have no real file of their own -- a pure
-# pointer index (no ADR prose), listing whichever ADRs cross-reference this module via another
-# module's own "**Also affects:**" tag (see generate-adr-index.sh). Generated, never hand-edited --
-# adding a new cross-reference means tagging the real ADR in its home file, not this file.
+# Generated pointer-only DECISIONS.md for modules with no file of their own; never hand-edited.
 POINTER_DECISIONS_MODULES=()
 for m in "${MODULES[@]}"; do
   f="$REPO_ROOT/$m/DECISIONS.md"
-  # Regenerate when there's no file at all, OR the existing file is itself a previously-generated
-  # pointer (first-line marker below) -- a real, hand-authored DECISIONS.md never carries this
-  # marker, so it's never touched. Without this content check, a pointer file that already exists
-  # on disk from an earlier run would be skipped forever (mere -f existence looks identical to a
-  # real DECISIONS.md), leaving it to silently drift out of sync with real "Also affects" tags.
+  # Regenerate when the file is missing or is a previous generated pointer (marker on line 1).
   if [ ! -f "$f" ] || head -1 "$f" | grep -q '(generated index)$'; then
     POINTER_DECISIONS_MODULES+=("$m")
   fi
 done
 
-# ── FULL_DECISIONS_MODULES: every Maven module with real content (i.e. not in
-# POINTER_DECISIONS_MODULES, computed just above) plus the fixed non-Maven tooling dirs. ──────────
+# FULL_DECISIONS_MODULES: Maven modules not in POINTER_DECISIONS_MODULES, plus the non-Maven tooling dirs.
 for m in "${MODULES[@]}"; do
   is_pointer=false
   for p in "${POINTER_DECISIONS_MODULES[@]}"; do [ "$p" = "$m" ] && is_pointer=true; done
@@ -116,10 +93,7 @@ generate_pointer_decisions_md() {
       done <<< "$items"
     fi
   )"
-  # A write-permission failure here is an environment quirk (observed on a Windows/WSL checkout
-  # where one module directory silently rejects writes even from bash, with no NTFS attribute or
-  # ACL visibly explaining it) -- not worth hard-failing the entire model generation over one
-  # low-stakes, fully-regenerable pointer file. Warn and move on instead of letting `set -e` abort.
+  # A write failure warns and continues instead of aborting the whole model generation.
   if ! printf '%s\n' "$content" > "$REPO_ROOT/$module/DECISIONS.md" 2>/dev/null; then
     echo "WARNING: could not write $module/DECISIONS.md (write-permission issue in this" \
          "environment) -- leaving the existing file as-is, skipping this module's pointer refresh." >&2

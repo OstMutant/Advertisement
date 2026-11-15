@@ -12,7 +12,9 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import org.junit.jupiter.api.Test;
+import org.ost.marketplace.config.JacksonConfig;
 import org.ost.marketplace.services.i18n.LocaleProvider;
+import org.ost.platform.audit.api.AuditableSnapshot;
 import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.taxon.spi.TaxonPort;
@@ -141,25 +143,20 @@ class ArchitectureRulesTest {
                             + "the mandatory marketplace-orchestrator dependency, never a starter, so they live in "
                             + "org.ost.orchestrator.spi.");
 
-    // AuthenticatedPrincipal is the one allowed exception: see .claude/rules/marketplace-orchestrator.md "Forwarder SPI pattern".
-    private static final List<String> PLATFORM_SPI_ALLOWLIST = List.of("AuthenticatedPrincipal");
-
     @ArchTest
     static final ArchRule marketplace_app_must_not_depend_on_platform_commons_spi_directly =
             noClasses().that().resideInAnyPackage("org.ost.marketplace..", "org.ost.restapi..")
                     .should().dependOnClassesThat(new DescribedPredicate<JavaClass>(
-                            "reside in a platform-commons *.spi package and are not allow-listed") {
+                            "reside in a platform-commons *.spi package") {
                         @Override
                         public boolean test(JavaClass input) {
                             String pkg = input.getPackageName();
-                            return pkg.startsWith("org.ost.platform.") && pkg.endsWith(".spi")
-                                    && !PLATFORM_SPI_ALLOWLIST.contains(input.getSimpleName());
+                            return pkg.startsWith("org.ost.platform.") && pkg.endsWith(".spi");
                         }
                     })
                     .because("marketplace-app and marketplace-rest-api should have zero direct "
                             + "*Port/*Hook usage from platform-commons — cross-domain composition "
-                            + "routes through marketplace-orchestrator instead, see .claude/rules/marketplace-orchestrator.md \"Key constraints\". "
-                            + "AuthenticatedPrincipal is allow-listed above.");
+                            + "routes through marketplace-orchestrator instead, see .claude/rules/marketplace-orchestrator.md \"Key constraints\".");
 
     @ArchTest
     static final ArchRule no_class_level_preauthorize_on_services =
@@ -171,7 +168,7 @@ class ArchitectureRulesTest {
 
     @ArchTest
     static final ArchRule no_optional_method_parameters =
-            noClasses().should(new ArchCondition<>("not declare Optional method parameters") {
+            classes().should(new ArchCondition<>("not declare Optional method parameters") {
                 @Override
                 public void check(JavaClass javaClass, ConditionEvents events) {
                     for (JavaMethod method : javaClass.getMethods()) {
@@ -186,6 +183,26 @@ class ArchitectureRulesTest {
                     }
                 }
             });
+
+    @ArchTest
+    static final ArchRule audit_snapshot_types_are_registered_in_jackson_config =
+            snapshotTypesAreRegisteredIn(JacksonConfig.class.getName());
+
+    static ArchRule snapshotTypesAreRegisteredIn(String registrarClassName) {
+        return classes().that().implement(AuditableSnapshot.class).and().areNotInterfaces()
+                .should(new ArchCondition<>("be registered in " + registrarClassName) {
+                    @Override
+                    public void check(JavaClass javaClass, ConditionEvents events) {
+                        boolean registered = javaClass.getDirectDependenciesToSelf().stream()
+                                .anyMatch(dep -> dep.getOriginClass().getFullName().equals(registrarClassName));
+                        if (!registered) {
+                            events.add(SimpleConditionEvent.violated(javaClass,
+                                    javaClass.getFullName() + " implements AuditableSnapshot but is not registered in "
+                                            + "JacksonConfig — it must be registered there, otherwise stored snapshots read back as null"));
+                        }
+                    }
+                });
+    }
 
     @ArchTest
     static final ArchRule config_packages_not_configuration =
@@ -206,7 +223,7 @@ class ArchitectureRulesTest {
 
     @ArchTest
     static final ArchRule starters_must_not_import_sibling_starters =
-            noClasses().should(new ArchCondition<JavaClass>("not depend on a sibling starter's package") {
+            classes().should(new ArchCondition<JavaClass>("not depend on a sibling starter's package") {
                 @Override
                 public void check(JavaClass javaClass, ConditionEvents events) {
                     String ownStarter = STARTER_PACKAGES.stream()
@@ -316,7 +333,7 @@ class ArchitectureRulesTest {
 
     @ArchTest
     static final ArchRule starters_must_route_taxon_assignment_writes_through_orchestrator =
-            noClasses().should(new ArchCondition<JavaClass>("not call TaxonPort.replaceAssignments() directly") {
+            classes().should(new ArchCondition<JavaClass>("not call TaxonPort.replaceAssignments() directly") {
                 @Override
                 public void check(JavaClass javaClass, ConditionEvents events) {
                     boolean allowedCaller = javaClass.getPackageName().startsWith("org.ost.orchestrator")
@@ -365,7 +382,7 @@ class ArchitectureRulesTest {
 
     @ArchTest
     static final ArchRule orchestrator_classes_depend_on_at_most_two_domain_ports =
-            noClasses().that().resideInAPackage("org.ost.orchestrator..")
+            classes().that().resideInAPackage("org.ost.orchestrator..")
                     .should(new ArchCondition<JavaClass>("depend on at most two domain *Port interfaces via ComponentFactory") {
                         @Override
                         public void check(JavaClass javaClass, ConditionEvents events) {

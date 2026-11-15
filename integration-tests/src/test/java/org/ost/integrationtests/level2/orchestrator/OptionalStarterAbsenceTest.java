@@ -45,10 +45,7 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
-/**
- * Level 2: the orchestrator and the domain starters start against a real Postgres, once with every starter present and once for
- * each optional starter with its configuration left out; what that starter provided then reports itself unavailable instead of failing the start.
- */
+/** Verifies the orchestrator and domain starters start against real Postgres with each optional starter left out. */
 class OptionalStarterAbsenceTest extends AbstractPostgresIntegrationTest {
 
     /** One optional starter: its name (the test's display name), its base package (its configuration is the one left out), the ports it provides, and the checks that read availability from an orchestrator service (none for promotion). */

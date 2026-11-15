@@ -196,20 +196,4 @@ class PromotedProviderProfileScenarioTest extends AbstractRestApiScenarioTest {
         }
         return new ProfileWithReviews(owner, profileId, firstReviewId);
     }
-
-    private long createCategory(RegisteredUser admin, String name) throws Exception {
-        String body = """
-                {"type":"CATEGORY","translations":[{"locale":"en","name":"%s","description":"%s services"},{"locale":"uk","name":"%s","description":"%s послуги"}]}"""
-                .formatted(name, name, name, name);
-        String response = mockMvc.perform(post("/api/taxons")
-                        .header(HttpHeaders.AUTHORIZATION, bearer(admin))
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return JsonScenarioUtils.extractId(response);
-    }
-
-    private static String bearer(RegisteredUser user) {
-        return "Bearer " + user.rawApiKey();
-    }
 }

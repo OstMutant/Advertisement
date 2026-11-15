@@ -79,7 +79,7 @@ app, and waits for a real startup signal before returning.
 | App URL | [http://localhost:8081](http://localhost:8081) |
 | REST API docs (Swagger UI) | [http://localhost:8081/swagger-ui/index.html](http://localhost:8081/swagger-ui/index.html) — spec JSON at `/v3/api-docs` |
 
-An API key is issued once via `POST /api/api-keys` and cannot be shown again, because only its hash is stored. Swagger UI remembers the entered key in the browser, and unused keys are removed via `DELETE /api/api-keys/{id}`.
+An API key is issued once via `POST /api/api-keys` and cannot be shown again, because only its hash is stored. Swagger UI remembers the entered key in the browser, and a key is revoked via `DELETE /api/api-keys/{id}` (the row is kept, a revoked key no longer authenticates, and it is hidden from the list unless `includeRevoked=true`).
 
 ```bash
 bash scripts/deploy-and-run.sh                  # reuse the shared build, start everything
@@ -99,7 +99,7 @@ IDE with the `dev` Spring profile active — connects to `localhost:5432`/`local
 docker-compose -f scripts/deploy-and-run/docker-compose.db.yml -f scripts/deploy-and-run/docker-compose.seaweedfs.yml up -d
 ```
 
-See [`scripts/README.md`](scripts/README.md) and [`scripts/CLAUDE.md`](scripts/CLAUDE.md) for every
+See [`scripts/README.md`](scripts/README.md) for every
 flag and the raw
 [`docker-compose.app.yml`](scripts/deploy-and-run/docker-compose.app.yml) alternative (port 8080,
 no caching/pruning support).

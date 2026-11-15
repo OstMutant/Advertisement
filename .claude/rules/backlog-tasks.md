@@ -87,7 +87,7 @@ signal that ADR is a candidate for lower-priority upkeep (not automatic deletion
 are rarely touched specifically because they're settled), while a high count marks one worth
 keeping especially precise and current.
 
-**`Commands used`** feeds the **Uses** column of the command tables in [`.claude/commands/README.md`](.claude/commands/README.md): when a task is closed, whoever closes it adds each count of the task's `### Commands used` to the Uses cell of that command, the same way `Applied` is added for ADRs. The counts are real observations of this task's work, not estimates. `failed` is added to the **Failed** cell the same way, and a note that teaches something new about a command is merged into its Good for / Not so good for cells. The fixed key=value form keeps the lines aggregable by the audit step of `/sync-docs`.
+**`Commands used`** feeds the **Uses** column of the command tables in [`.claude/commands/README.md`](../commands/README.md): when a task is closed, whoever closes it adds each count of the task's `### Commands used` to the Uses cell of that command, the same way `Applied` is added for ADRs. The counts are real observations of this task's work, not estimates. `failed` is added to the **Failed** cell the same way, and a note that teaches something new about a command is merged into its Good for / Not so good for cells. The fixed key=value form keeps the lines aggregable by the audit step of `/sync-docs`.
 
 **Agent calls vs. Script/command runs — different metrics, don't conflate them.** Every Agent-tool
 task-notification carries real `<usage>` data (`subagent_tokens`/`tool_uses`/`duration_ms`) — use

@@ -10,6 +10,8 @@ import org.ost.orchestrator.spi.UiLabelHook;
 import org.ost.orchestrator.spi.UiLocaleHook;
 import org.ost.platform.advertisement.dto.AdvertisementSnapshotDto;
 import org.ost.platform.advertisement.model.AdKind;
+import org.ost.platform.feedback.dto.FeedbackCommentSnapshotDto;
+import org.ost.platform.feedback.dto.FeedbackSnapshotDto;
 import org.ost.platform.providerprofile.dto.ProviderProfileSnapshotDto;
 import org.ost.platform.taxon.dto.TaxonSnapshotDto;
 import org.ost.platform.user.dto.SettingsSnapshotDto;
@@ -35,7 +37,8 @@ public class RestApiTestSupport {
     @PostConstruct
     void registerAuditSnapshotSubtypes() {
         auditObjectMapper.registerSubtypes(AdvertisementSnapshotDto.class, ProviderProfileSnapshotDto.class,
-                TaxonSnapshotDto.class, UserSnapshotDto.class, SettingsSnapshotDto.class);
+                TaxonSnapshotDto.class, UserSnapshotDto.class, SettingsSnapshotDto.class,
+                FeedbackSnapshotDto.class, FeedbackCommentSnapshotDto.class);
     }
 
     // @CreatedBy/@LastModifiedBy read this per insert -- mirrors marketplace-app's JdbcAuditingConfig, off the resolved bearer-key principal instead of a Vaadin session.

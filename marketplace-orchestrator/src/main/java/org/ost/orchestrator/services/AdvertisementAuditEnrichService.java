@@ -152,7 +152,7 @@ public class AdvertisementAuditEnrichService {
                 idToName(currId, nameById), idToName(prevId, nameById));
     }
 
-    // Appends a resolved entry for the given field when it has a value -- expandWithChanges() falls back to allFields()'s raw ids otherwise.
+    // Relabels the field's change entry with resolved names, appending one when the field has a value but no entry.
     private static List<ChangeEntry> resolveField(List<ChangeEntry> changes, String field,
                                                    boolean hasValue, String currResolved, String prevResolved) {
         List<ChangeEntry> resolved = changes.stream()

@@ -710,9 +710,7 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
 
         assertThat(feedbackService.count(EntityType.PROVIDER_PROFILE, entityId)).isEqualTo(2);
 
-        // A concurrent pair of upsertAggregate calls can race on the *materialized* aggregate row,
-        // but the underlying feedback/feedback_rating rows themselves are never corrupted by
-        // concurrent inserts -- an explicit recompute afterward always converges to the true value.
+        // Concurrent upsertAggregate calls may race on the aggregate row; an explicit recompute converges to the true value.
         feedbackRepository.upsertAggregate(EntityType.PROVIDER_PROFILE, entityId);
         FeedbackAggregateDto finalAggregate = feedbackService.getAggregate(EntityType.PROVIDER_PROFILE, entityId);
         assertThat(finalAggregate.reviewCount()).isEqualTo(2);

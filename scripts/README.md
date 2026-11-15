@@ -16,6 +16,8 @@ it does, its flags, and its exact behavior; not restated here.
 
 | Entry point | Real logic lives in |
 |---|---|
+| [`activity-monitor.sh`](activity-monitor.sh) | [`scripts/activity-monitor/run.sh`](activity-monitor/run.sh) — wraps any other script's run and renders its live step tree |
+| [`opencode.bat`](opencode.bat) | self-contained (no delegation, no WSL) — starts or reuses the opencode dev container |
 | [`deploy-and-run.sh`](deploy-and-run.sh) / [`.bat`](deploy-and-run.bat) | [`scripts/deploy-and-run/run.sh`](deploy-and-run/run.sh) |
 | [`run-local.bat`](run-local.bat) | self-contained (no delegation) |
 | [`playwright.sh`](playwright.sh) / [`.bat`](playwright.bat) | [`playwright/run.sh`](../playwright/run.sh) |
@@ -39,6 +41,7 @@ it does, its flags, and its exact behavior; not restated here.
 scripts/
   deploy-and-run/  -- deploy pipeline logic, Docker Compose files for local infrastructure,
                        database reset script
+  activity-monitor/ -- wrapper that renders a live step tree for another script's run
   build-and-test/  -- Docker build environment used by build-and-test.sh
   sonar/           -- SonarQube configuration and scanner
   ci/              -- isolated local CI runner

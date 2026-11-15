@@ -36,6 +36,7 @@ import static org.ost.marketplace.services.i18n.I18nKey.USER_PICKER_OPEN_TOOLTIP
 import static org.ost.marketplace.services.i18n.I18nKey.USER_PICKER_REMOVE_TOOLTIP;
 import static org.ost.marketplace.services.i18n.I18nKey.USER_PICKER_SEARCH_TOOLTIP;
 
+/** Filter chip picker that selects users through a search dialog backed by UserProfileService. */
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor

@@ -29,6 +29,7 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+/** Injects Open Graph and JSON-LD metadata into index.html for advertisement and provider profile URLs, cached for five minutes. */
 @Component
 @RequiredArgsConstructor
 public class OgMetaRequestListener implements VaadinServiceInitListener, IndexHtmlRequestListener {

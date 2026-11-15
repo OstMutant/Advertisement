@@ -23,42 +23,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * Level 3 scenario: the full spectrum of {@code GET /api/provider-profiles} filter/sort/pagination
- * requests against real data -- every field {@link org.ost.marketplace.ui.views.main.tabs.providers.query.ProviderProfileFilterMeta}/
- * {@code ProviderProfileSortMeta} also exposes in the UI's own query bar. One profile per actor
- * (real unique index on {@code actor_id}), so each data point is its own registered user.
- */
+/** Level 3 scenario covering GET /api/provider-profiles filter, sort and pagination against real data, one profile per actor. */
 @Level3ScenarioTest
 class ProviderProfilePaginationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Autowired
     private JdbcClient jdbcClient;
 
-    private long createCategory(RegisteredUser admin, String name) throws Exception {
-        String body = """
-                {"type":"CATEGORY","translations":[{"locale":"en","name":"%s","description":"%s services"},{"locale":"uk","name":"%s","description":"%s послуги"}]}"""
-                .formatted(name, name, name, name);
-        String response = mockMvc.perform(post("/api/taxons")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin.rawApiKey())
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return JsonScenarioUtils.extractId(response);
-    }
-
-    private long createCity(RegisteredUser admin, String name) throws Exception {
-        String body = """
-                {"type":"CITY","translations":[{"locale":"en","name":"%s","description":"City of %s"},{"locale":"uk","name":"%s","description":"Місто %s"}]}"""
-                .formatted(name, name, name, name);
-        String response = mockMvc.perform(post("/api/taxons")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin.rawApiKey())
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return JsonScenarioUtils.extractId(response);
-    }
-
+    /** A provider profile created by a scenario: its id, the owner who created it, and the raw creation response. */
     private record CreatedProvider(long id, RegisteredUser owner, String responseJson) {
     }
 
@@ -230,10 +202,7 @@ class ProviderProfilePaginationScenarioTest extends AbstractRestApiScenarioTest 
             createProvider("Provider%02d".formatted(i), "MASTER", null, null);
         }
 
-        // createdAt has no unique tiebreaker for ProviderProfile (no unique sortable business field exists),
-        // so rows created within the same timestamp tick can land on either side of a page boundary --
-        // assert page sizes/total deterministically, and assert the full set is covered without gaps/dupes.
-        // "size=999" in the URL must have no effect -- the real page size (5) comes from the reader's saved setting above.
+        // No unique createdAt tiebreaker: assert page sizes and full coverage, not exact order.
         java.util.List<String> collected = new java.util.ArrayList<>();
         for (int page = 0; page <= 3; page++) {
             String response = mockMvc.perform(get("/api/provider-profiles")

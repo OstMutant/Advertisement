@@ -49,16 +49,6 @@ file directly — it installs both when not sourced:
 ```bash
 bash scripts/utils/ensure-docker-plugins.sh
 ```
-Or individually, mirroring what each function does:
-```bash
-mkdir -p ~/.docker/cli-plugins
-curl -Lo ~/.docker/cli-plugins/docker-buildx \
-  https://github.com/docker/buildx/releases/download/v0.21.0/buildx-v0.21.0.linux-amd64
-chmod +x ~/.docker/cli-plugins/docker-buildx
-curl -Lo ~/.docker/cli-plugins/docker-compose \
-  https://github.com/docker/compose/releases/download/v2.32.4/docker-compose-linux-x86_64
-chmod +x ~/.docker/cli-plugins/docker-compose
-```
 Verify: `docker buildx version` / `docker compose version`.
 
 **`--project-directory` is required whenever `-f` points outside the repo root.**
@@ -109,7 +99,7 @@ scripts\sonar.bat                  # Windows -- same
 bash scripts/sonar.sh --no-gate    # informational only, always exits 0
 ```
 
-The script starts SonarQube automatically if not running, builds all modules and runs the unit and integration tests via `scripts/build-and-test.sh` (no local Java needed) unless `SONAR_JACOCO_FROM` names finished test runs whose JaCoCo reports it imports instead (a report folder without XML, or without the `tests.passed` marker a fully passed test run writes, stops it with an error), copies source files into the scanner container via `docker cp`, mounts the Maven cache volume (`maven-cache`, or the one `MAVEN_CACHE_VOLUME` names) directly into the scanner container for compiled classes, and runs `sonar-scanner-cli`. Results: `http://localhost:9099/dashboard?id=advertisement`. The scanner always waits for server-side report processing (`-Dsonar.qualitygate.wait=true`, unconditional — needed so the HTML-report step below doesn't query the issues API before the server finishes indexing); `--no-gate` only changes whether a failed gate makes the script itself exit non-zero, not whether it waits. See `scripts/sonar/DECISIONS.md` for the quality-gate-blocking history (a `tee`d exit-code bug meant the flag alone wouldn't have blocked anything).
+The script starts SonarQube automatically if not running, builds all modules and runs the unit and integration tests via `scripts/build-and-test.sh` (no local Java needed) unless `SONAR_JACOCO_FROM` names finished test runs whose JaCoCo reports it imports instead (a report folder without XML, or without the `tests.passed` marker a fully passed test run writes, stops it with an error), copies source files into the scanner container via `docker cp`, mounts the Maven cache volume (`maven-cache`, or the one `MAVEN_CACHE_VOLUME` names) directly into the scanner container for compiled classes, and runs `sonar-scanner-cli`. Results: `http://localhost:9099/dashboard?id=advertisement`. The scanner always waits for server-side report processing (`-Dsonar.qualitygate.wait=true`, unconditional — needed so the HTML-report step below doesn't query the issues API before the server finishes indexing); `--no-gate` only changes whether a failed gate makes the script itself exit non-zero, not whether it waits. See `scripts/sonar/DECISIONS.md` for the quality-gate-blocking history.
 
 **IMPORTANT:** Same Docker socket constraint as Playwright for host-path bind mounts (`-v /host/path:/container/path`) — never use those, the script uses `docker cp` for host-to-container file transfer instead. This does NOT apply to named-volume mounts (`-v maven-cache:/root/.m2`), which the scanner container itself now uses directly — those aren't host paths and don't hit the same bug.
 
@@ -305,9 +295,8 @@ bash scripts/ci.sh --sync-artifacts                                      # pull 
 through a small `alpine/socat` proxy sidecar (`ci-runner-dagu-proxy`) rather than directly, since a
 `--network host` container's bound ports (needed so `ci-runner`'s own DAG steps reach sibling
 `ci-*` containers at plain `localhost:PORT`) aren't reachable from a real browser in this sandbox —
-see `.claude/nav/adr-index.md`. There is no `progress.txt` or
-`--report-dir`/`--keep-reports` flag anymore — Dagu's UI and run history (backed by the
-`ci-dagu-home` named volume) replace them. `scripts/ci/reports/` holds only
+see `.claude/nav/adr-index.md`. Run status and history live in Dagu's UI (backed by the
+`ci-dagu-home` named volume). `scripts/ci/reports/` holds only
 `pipeline-metrics.json` (synced after a run) and, after `/ci --metrics`, `dagu-metrics.md`. Once the container is running, a DAG run can also
 be triggered directly from that UI ("Start" on the `ci` DAG opens a dialog with a field per
 `scripts/ci/dagu/ci.yaml` param). `bash scripts/ci.sh` replaces `/app` in the

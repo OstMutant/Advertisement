@@ -31,9 +31,9 @@
  *   - "userEn opens a deep link -- ...": /ads/:id overlay, share button, own URL in sitemap.xml,
  *     crawler meta tags, history Back, Ukrainian category chip for a Ukrainian user.
  *   - boundary (PW_FULL): "maxEn/maxUk creates and edits max-content advertisement -- ...".
- * Usage: run via the Playwright test runner -- `bash /app/playwright/run.sh 05-marketplace-
+ * Usage: run via the Playwright test runner -- `bash playwright/run.sh 05-marketplace-
  *   advertisement-flow --ux` (runs alone or with any other spec), or as part of the full e2e suite
- *   (`bash /app/playwright/run.sh e2e --ux`). The boundary describe block additionally needs
+ *   (`bash playwright/run.sh e2e --ux`). The boundary describe block additionally needs
  *   `--full` (sets PW_FULL) to run.
  * Uses: @playwright/test, Node's fs module (temp PNG cleanup for uploaded images).
  * Env: PW_FULL -- when unset/falsy, the 'Max-content advertisement boundary' describe block is

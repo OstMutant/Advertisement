@@ -33,19 +33,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * Covers improvement-049 item 2: {@link AttachmentService#commitTempUploadsQuiet} used to run
- * {@code storageService.move()} inside the {@code .stream().map()} building {@code toSave}, i.e.
- * outside the {@code try} block whose {@code catch} exists specifically to delete whatever moved
- * successfully before a failure. A mid-batch {@code move()} failure meant files that had already
- * physically moved were orphaned: not in the DB, not cleaned up by this method's own error path.
- *
- * <p>No Spring context, no Testcontainers — {@link StorageService}/{@link AttachmentRepository}/
- * {@link AttachmentSnapshotService}/{@link CurrentActorHook} are mocked directly, same shape as
- * {@code UserServiceTest} in this module. Lives in {@code integration-tests} because {@link
- * AttachmentService} belongs to {@code attachment-spring-boot-starter}, a domain starter that
- * never carries its own test code (see {@code integration-tests/CLAUDE.md}).</p>
- */
+/** Verifies {@code commitTempUploadsQuiet} cleans up already-moved files when a mid-batch storage move fails. */
 @ExtendWith(MockitoExtension.class)
 class AttachmentServiceTest {
 
@@ -69,6 +57,7 @@ class AttachmentServiceTest {
             'i', 's', 'o', 'm', 'i', 's', 'o', '2', 'a', 'v', 'c', '1', 'm', 'p', '4', '1'
     };
 
+    /** Input stream that records whether close() was called. */
     private static final class TrackingInputStream extends FilterInputStream {
         private boolean closed = false;
 

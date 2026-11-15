@@ -45,19 +45,14 @@ import java.util.List;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
-/**
- * {@code AccountOverlay}'s Name section, Edit mode -- reached only via
- * {@link AccountNameViewModeHandler}'s Edit button, itself only visible when
- * {@link AccessEvaluator#canEditUserAccount} is true, so this handler can assume edit rights on
- * the name itself. The role field is gated separately and more narrowly by
- * {@link AccessEvaluator#canEditRole}, never by self, even an admin's own role.
- */
+/** Name section in Edit mode, entered from the View card's Edit button or directly via AccountOverlay.openForEdit; the role field is gated by canEditRole. */
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor
 public class AccountNameFormModeHandler extends AbstractFormOverlayModeHandler<UserEditDto>
         implements Configurable<AccountNameFormModeHandler, AccountNameFormModeHandler.Parameters>, I18nParams {
 
+    /** Name-edit form inputs; onSave and onCancel are required, so the overlay must wire both. */
     @Value
     @lombok.Builder
     public static class Parameters {

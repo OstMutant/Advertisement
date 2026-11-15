@@ -28,11 +28,7 @@
     </description>
 
     <properties>
-        <!-- Excluded by default so a plain `mvn test`/`mvn install` from the repo root never
-             requires a reachable Docker daemon (improvement-047). Every Docker-backed test class
-             inherits @Tag("testcontainers") from AbstractPostgresIntegrationTest. run.sh (the
-             sanctioned way to run these tests) overrides this back to empty via
-             -Dsurefire.excludedGroups=. -->
+        <!-- Excludes the testcontainers group by default; the build-and-test script passes an empty value to run it. -->
         <surefire.excludedGroups>testcontainers</surefire.excludedGroups>
     </properties>
 
@@ -92,9 +88,7 @@
             <artifactId>promotion-spring-boot-starter</artifactId>
         </dependency>
 
-        <!-- Level 2/3 scenario tests (org.ost.integrationtests.orchestrator/.restapi) compose
-             use cases and HTTP endpoints across multiple starters at once, unlike Level 1's
-             single-starter repository tests. See .claude/rules/integration-tests.md. -->
+        <!-- Level 2/3 scenario tests compose use cases and HTTP endpoints across several starters at once. -->
         <dependency>
             <groupId>org.ost</groupId>
             <artifactId>marketplace-orchestrator</artifactId>
@@ -151,10 +145,7 @@
             <artifactId>postgresql</artifactId>
         </dependency>
 
-        <!-- UserAutoConfiguration declares a securityContextRepository() bean
-             (HttpSessionSecurityContextRepository) whose constructor references
-             jakarta.servlet.http.HttpServletResponse. This module has no servlet container and
-             never needs one — the API jar alone satisfies class loading. -->
+        <!-- Servlet API jar only: UserAutoConfiguration's securityContextRepository bean needs HttpServletResponse at class load. -->
         <dependency>
             <groupId>jakarta.servlet</groupId>
             <artifactId>jakarta.servlet-api</artifactId>

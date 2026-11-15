@@ -4,6 +4,7 @@ import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import org.jsoup.Jsoup;
 
+/** Converts HTML to plain text with Jsoup; null or blank input yields an empty string. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class HtmlExcerptUtil {
 

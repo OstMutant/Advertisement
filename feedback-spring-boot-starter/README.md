@@ -3,7 +3,7 @@
 Auto-configures rating+text feedback on an owning entity (today a provider profile): one entry per
 author and entity, edits only inside a 48-hour window, a rating aggregate per entity, and
 moderation of entries and replies. It is its own starter, mirroring `contact-spring-boot-starter`,
-so no domain starter has to reach across the sibling-starter boundary (`.claude/rules.md`'s "no
+so no domain starter has to reach across the sibling-starter boundary ([`.claude/rules.md`](../.claude/rules.md)'s "no
 direct imports between sibling modules") to resolve it.
 
 ## What it provides

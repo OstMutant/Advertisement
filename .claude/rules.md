@@ -3,15 +3,15 @@ Before executing any tool call — re-read this entire file. No exceptions. This
 the start of every `/command` or Skill invocation (`/autopilot`, `/code-review`, `/new-task`, etc.)
 — re-`Read` this file fresh at that point, not just once at the top of a long session.
 
-Not rules.md alone: re-`Read` the root `/app/CLAUDE.md` plus every module `CLAUDE.md` the task
-actually touches (e.g. `marketplace-app/CLAUDE.md` for UI work, `platform-commons/CLAUDE.md` for
+Not rules.md alone: re-`Read` the root `/app/CLAUDE.md` plus every `.claude/rules/<module>.md` the task
+actually touches (e.g. the marketplace-app rules file for UI work, the platform-commons rules file for
 SPI work) at that same starting point, so the full picture — conventions and module-specific
 constraints together — is fresh before any implementation begins, not assembled piecemeal from
 memory partway through.
 
 Same discipline before **every individual script run**, not only once per command/skill
 invocation: before `deploy-and-run.sh`/`playwright.sh`/`build-and-test.sh` etc., re-Read
-the relevant `CLAUDE.md` (`scripts/CLAUDE.md`, `playwright/CLAUDE.md`) for that script's current
+the relevant `.claude/rules/<module>.md` (the scripts and playwright rules files) for that script's current
 documented behavior/flags/constraints rather than acting on what was true earlier in the same
 session — those files get updated mid-session precisely because a run just revealed a gap.
 
@@ -124,6 +124,7 @@ unconditional rather than triggered by first noticing a choice exists.
 > **Why:** a one-time exhaustive audit of every ADR against current code is expensive and goes
 > stale again the moment it finishes; a lazily-stamped date, accumulated for free across ordinary
 > work over time, gives the same staleness signal without the recurring cost.
+> The full record lifecycle and entry shape: `.claude/rules/adr.md`.
 
 > ## ⛔ A new project-local command/skill file adds its own navigation row in the same operation
 > Whenever a new `.claude/commands/*.md` or `.claude/skills/*/SKILL.md` file is added to this repo,
@@ -497,7 +498,7 @@ A feature or fix is not complete until all of the following hold:
   (unit → integration → e2e → Sonar) in one pass when a single command is preferred over running
   each stage separately.
 - `DECISIONS.md` (the relevant module's) is updated if the change is architectural — a new
-  decision, or an annotation to an existing one it supersedes — via `/record-decision`, not a
+  decision, or an in-place change of an existing one with its `History` line — via `/record-decision`, not a
   hand-written entry.
 - The task file is moved from `backlog/tasks/` to `backlog/completed/tasks/`, its `BACKLOG.md`
   row removed, and a `✅ Done` entry added to `BACKLOG-ARCHIVE.md` — see "Task Lifecycle" above.

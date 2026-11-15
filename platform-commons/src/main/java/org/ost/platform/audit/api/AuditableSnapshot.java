@@ -11,6 +11,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 
+/** Audited state of a marketplace entity; diff() yields the changes against the previous snapshot. */
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "@type")
 public interface AuditableSnapshot {
     EntityType entityType();

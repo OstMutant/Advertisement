@@ -6,6 +6,7 @@ import com.vaadin.flow.router.HasUrlParameter;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.server.VaadinSession;
 
+/** Route for /ads: stores the requested ad id in the session and forwards to the main page. */
 @Route("ads")
 public class AdvertisementDeepLinkView extends Div implements HasUrlParameter<Long> {
 

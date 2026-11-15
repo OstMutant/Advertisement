@@ -334,8 +334,4 @@ class ModerationMatrixScenarioTest extends AbstractRestApiScenarioTest {
     private ResultActions decide(String path, RegisteredUser moderator) throws Exception {
         return mockMvc.perform(post(path).header(HttpHeaders.AUTHORIZATION, bearer(moderator)));
     }
-
-    private static String bearer(RegisteredUser user) {
-        return "Bearer " + user.rawApiKey();
-    }
 }

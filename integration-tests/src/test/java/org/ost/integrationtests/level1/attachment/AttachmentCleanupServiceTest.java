@@ -29,17 +29,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * Covers improvement-049 item 4: {@link AttachmentCleanupService#cleanup} used to delete S3
- * objects before their DB rows — if the process crashed between the two, the DB rows survived
- * pointing at files that no longer existed. Verifies the DB delete now happens first and commits
- * independently (see {@code AttachmentCleanupService.cleanup()}'s own javadoc for why it carries
- * no {@code @Transactional}), so a storage-delete failure can never prevent or reorder the DB
- * delete that already happened.
- *
- * <p>No Spring context, no Testcontainers — {@link AttachmentRepository}/{@link StorageService}
- * are mocked directly, same shape as {@code AttachmentServiceTest} in this module.</p>
- */
+/** Verifies {@code AttachmentCleanupService.cleanup} deletes DB rows before storage objects and commits them independently of storage deletes. */
 @ExtendWith(MockitoExtension.class)
 class AttachmentCleanupServiceTest {
 

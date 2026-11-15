@@ -36,11 +36,7 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
-/**
- * Level 2: every operation of the REST API, called against a real Postgres once with every starter present and once for each
- * optional starter with its configuration left out, answers without a server fault and the operations listed for that starter answer 503;
- * with the taxon starter left out the list filters ignore the category and city and no statement names the taxon assignment table.
- */
+/** Level 2: every REST operation answers without a server fault when each optional starter is left out, and its own operations answer 503. */
 class OptionalStarterRestAbsenceTest extends AbstractPostgresIntegrationTest {
 
     /** One optional starter: its name (the test's display name), its base package and the operations that must answer 503 when it is the one left out. */

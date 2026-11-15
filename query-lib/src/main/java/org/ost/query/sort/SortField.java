@@ -4,7 +4,7 @@ import org.springframework.data.domain.Sort;
 
 import java.util.List;
 
-/** One sortable field for {@link OrderByBuilder#build(Sort, List)}: property, SQL expression, direction (read only when acting as a tiebreaker or empty-sort default), and its own tiebreakers. */
+/** One sortable field for {@link OrderByBuilder#build(Sort, List)}: property, SQL expression, optional direction applied as a default when the Sort does not claim the property, and its own tiebreakers. */
 public record SortField(String property, String expression, Sort.Direction direction, List<SortField> tiebreakers) {
 
     private static final Sort.Direction DEFAULT_TIEBREAKER_DIRECTION = Sort.Direction.DESC;

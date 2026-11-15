@@ -6,6 +6,7 @@ import lombok.NoArgsConstructor;
 
 import java.util.Objects;
 
+/** Applies CSS highlight classes (clean, dirty, changed, invalid) to Vaadin components. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class HighlighterUtil {
 

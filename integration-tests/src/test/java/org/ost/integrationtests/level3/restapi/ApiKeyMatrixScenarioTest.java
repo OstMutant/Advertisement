@@ -128,10 +128,6 @@ class ApiKeyMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     // ── helpers ──────────────────────────────────────────────────────────
 
-    private static String bearer(RegisteredUser user) {
-        return "Bearer " + user.rawApiKey();
-    }
-
     private static String basic(String email, String password) {
         return "Basic " + Base64.getEncoder().encodeToString((email + ":" + password).getBytes(StandardCharsets.UTF_8));
     }

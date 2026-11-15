@@ -21,10 +21,7 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 
-/**
- * Returns an entity to a recorded snapshot by saving the snapshot's values through the domain's normal save path,
- * so validation, authorization and audit capture are exactly those of an ordinary update.
- */
+/** Restores an entity to a recorded snapshot through the domain's normal save path, so validation, authorization and audit match an ordinary update. */
 @Service
 @RequiredArgsConstructor
 public class SnapshotRestoreService {

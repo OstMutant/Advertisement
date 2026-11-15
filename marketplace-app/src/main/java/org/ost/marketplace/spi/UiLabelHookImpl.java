@@ -8,6 +8,7 @@ import org.ost.orchestrator.spi.UiLabelHook;
 import org.ost.platform.advertisement.model.AdKind;
 import org.springframework.stereotype.Component;
 
+/** Supplies localized UI labels to orchestrator audit output; markDeleted wraps names in strikethrough markup. */
 @Component
 @RequiredArgsConstructor
 public class UiLabelHookImpl implements UiLabelHook {

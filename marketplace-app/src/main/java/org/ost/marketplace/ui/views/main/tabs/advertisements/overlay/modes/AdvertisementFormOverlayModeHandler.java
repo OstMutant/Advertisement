@@ -75,6 +75,7 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
 
     private static final String DATA_TESTID = "data-testid";
 
+    /** ad is nullable because a create form has no saved advertisement yet; the callbacks are all required. */
     @Value
     @lombok.Builder
     public static class Parameters {

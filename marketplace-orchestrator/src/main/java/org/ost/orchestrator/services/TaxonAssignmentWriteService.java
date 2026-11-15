@@ -26,7 +26,7 @@ public class TaxonAssignmentWriteService {
         replace(entityType, entityId, Set.of());
     }
 
-    /** {@link #replace} diff-replaces ALL taxon types for the entity at once -- a nullable single city id must be unioned into the category-id set before one {@link #replace} call, never written as a separate call. */
+    /** Returns ids with the nullable extraId added, or ids unchanged when extraId is null. */
     public static Set<Long> unionAssignmentIds(@NonNull Set<Long> ids, Long extraId) {
         return extraId != null
                 ? Stream.concat(ids.stream(), Stream.of(extraId)).collect(Collectors.toSet())

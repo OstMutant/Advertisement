@@ -25,13 +25,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 
-/**
- * Application-level use case: save/delete an advertisement in one transaction, including its
- * category/city assignments, attachment gallery commit, audit capture, and owner-or-privileged
- * authorization. 2 direct domain ports (Advertisement + Audit) plus shared collaborators for the
- * Taxon/Attachment steps — see {@code .claude/rules/marketplace-orchestrator.md}'s "≤2 domain *Port
- * types per class" constraint.
- */
+/** Saves or deletes an advertisement in one transaction: assignments, gallery commit, audit capture and owner-or-privileged authorization. */
 @Slf4j
 @Service
 @RequiredArgsConstructor

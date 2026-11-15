@@ -154,8 +154,7 @@ flowchart LR
     end
 ```
 
-An arrow points from a module to the module that uses it. `platform-commons`/`query-lib`/`html-sanitizer-lib` are the shared foundation every starter
-depends on; each domain starter owns one bounded context; `marketplace-orchestrator` composes
+An arrow points from a module to the module that uses it. `platform-commons` is the contract module every starter depends on, and `query-lib`/`html-sanitizer-lib` are shared libraries that only the starters using SQL filters or sanitized text pull in; each domain starter owns one bounded context; `marketplace-orchestrator` composes
 cross-domain use cases for two delivery channels — `marketplace-app` (Vaadin UI) and
 `marketplace-rest-api` (external REST API). `marketplace-mcp` is a third adapter: an MCP server that
 lets AI agents use the REST API over HTTP with the caller's own API key, so it depends on no other
@@ -172,7 +171,7 @@ These boundaries aren't just documented convention —
 [`ArchitectureRulesTest`](marketplace-app/src/test/java/org/ost/marketplace/architecture/ArchitectureRulesTest.java)
 enforces them with ArchUnit on every build: no UI class may touch a repository, no starter may
 import Vaadin or a sibling starter's package, every `*Port`/`*Hook` interface must live in
-`platform-commons`, and no `marketplace-orchestrator` class may depend on more than two domain
+`platform-commons` (except the forwarder SPIs in `marketplace-orchestrator`'s `spi` package), and no `marketplace-orchestrator` class may depend on more than two domain
 `*Port`s or touch `JdbcClient` directly. A boundary violation fails the build, not a code review.
 
 Per-module documentation:

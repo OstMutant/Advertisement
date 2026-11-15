@@ -109,8 +109,4 @@ class AuditTimelineMatrixScenarioTest extends AbstractRestApiScenarioTest {
                 .andExpect(status().isOk());
         return moderator;
     }
-
-    private static String bearer(RegisteredUser user) {
-        return "Bearer " + user.rawApiKey();
-    }
 }

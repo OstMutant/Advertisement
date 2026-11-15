@@ -102,9 +102,7 @@ A related document mentions what the change touched without being a target of St
      section and regenerating is the update of that content. The generator also reads line 5 of each
      `.claude/rules/<module>.md` as that module's one-line description.
    - Changelog: the `remarks=` and the `Description:` header are written in the changelog itself, never in a generated document.
-   - `DECISIONS.md`: mark a realized open goal done, with the date; update the Status of a superseded
-     entry; annotate an entry whose pattern no longer exists in code as superseded, never delete it; a
-     new architectural pattern or constraint gets a new ADR only through `/record-decision`.
+   - `DECISIONS.md`: apply `.claude/rules/adr.md` (changing, superseding, retiring, open goals); a record for a new pattern or constraint is added only through `/record-decision`.
    - `.claude/nav/adr-index.md`: run `bash .claude/nav/scripts/generate-adr-index.sh`.
    - `.claude/rules/<module>.md`, and root `CLAUDE.md` whenever the diff touches something it names
      (its module layout, its reference implementations): factual corrections only, such as "What it
@@ -147,7 +145,7 @@ Related documents:
 Related, not checked: <document -- reason>
 Updated:            <file> -- <corrected claim> -- confirmed by <file:line>
 Tasks:              created <ids>; closed <ids>; updated <ids>
-ADRs:               added <ids>; status changed <ids>
+ADRs:               added <ids>; rewritten in place <ids>; status changed <ids>; retired <ids>
 New violations:     <list>
 Not checked:        <list>
 ```
@@ -189,9 +187,8 @@ only with `--full-audit`.
 - Each `DECISIONS.md` entry: check every class, method, field, config value, CSS class or file path it
   names in current source; never assume it from the ADR text. Classify the entry VALID (matches), STALE
   (a named thing was renamed, moved or removed), SUPERSEDED (a later ADR replaces it and its Status does
-  not say so) or DONE-GOAL-NOT-MARKED (an open or future-work item that already shipped).
-- Each `DECISIONS.md` file: no numbering gaps or duplicates, every entry has a `Status:` line, the Status
-  vocabulary is consistent (`Accepted`, `Superseded`, `Deprecated`, with dates where useful).
+  not say so) or DONE-GOAL-NOT-MARKED (an open or future-work item that already shipped) or CHANGED (the code does something else than the Decision says: rewrite per `.claude/rules/adr.md`).
+- Each `DECISIONS.md` file: every entry has a `Status:` line in the shape `.claude/rules/adr.md` defines; a duplicate number is an error, a gap is not (it marks a record removed in a review).
 - Each `README.md`: check every concrete claim (class, package path, command, table, port, config value,
   dependency version) against code. When it and the module's `.claude/rules/<module>.md` disagree, code
   decides; report every case where the rules file is the stale one.
@@ -224,9 +221,9 @@ only with `--full-audit`.
 
 1. Ask once (hard limits), then apply Step 3 items 4 to 6: the corrections, the re-read after every
    edit, and the generator run last, once, when an edited file is one the generator reads (Step 3 item 6).
-2. When code does what an ADR rejected (a reversed decision, not a naming drift), annotate the ADR to
-   current reality and flag it in the report; reverting code is a separate decision for the owner of
-   that code.
+2. When code does what an ADR rejected (a reversed decision, not a naming drift), rewrite the record to
+   the current decision with a `History` line per `.claude/rules/adr.md` and flag it in the report;
+   reverting code is a separate decision for the owner of that code.
 
 ### Step A5 — Aggregate operational notes
 
@@ -262,6 +259,6 @@ Built-in skills:    <flows.md table complete | missing: <skills>>   (--full-audi
 - The hard limits at the top of this file apply to every documentation edit.
 - Diagrams use Mermaid.
 - Every conclusion references real class names or file paths.
-- ADR format: `.claude/commands/record-decision.md` step 4.
+- ADR format: `.claude/rules/adr.md` "Entry shape".
 - Task format: `.claude/commands/new-task.md` step 3.
 - Never duplicate a task; update the existing one.

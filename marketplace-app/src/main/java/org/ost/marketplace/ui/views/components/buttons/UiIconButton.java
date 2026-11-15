@@ -5,6 +5,7 @@ import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.icon.Icon;
 import lombok.NonNull;
 
+/** Icon-only tertiary button whose label serves as both tooltip and accessible name. */
 public class UiIconButton extends Button {
 
     public UiIconButton(@NonNull String label, @NonNull Icon icon) {

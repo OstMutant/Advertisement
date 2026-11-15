@@ -4,6 +4,7 @@ import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import lombok.NonNull;
 
+/** Share-icon action button; click propagation is stopped by BaseActionButton. */
 public class ShareActionButton extends BaseActionButton {
 
     public ShareActionButton(@NonNull String tooltip, @NonNull Runnable onClick) {

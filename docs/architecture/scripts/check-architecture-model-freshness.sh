@@ -32,9 +32,7 @@ BACKUP_HTML="$(mktemp)"
 cp "$JSON" "$BACKUP_JSON"
 cp "$HTML" "$BACKUP_HTML"
 
-# Arm the restore only after both backups are known-good, and guard each mv so a truncated or
-# empty backup can never clobber an intact committed file -- an interrupted freshness check must
-# never corrupt the tracked files.
+# Restores a committed file only from a non-empty backup, so an interrupted check never corrupts it.
 restore_committed() {
   if [ -s "$BACKUP_JSON" ]; then mv -f "$BACKUP_JSON" "$JSON"; else rm -f "$BACKUP_JSON"; fi
   if [ -s "$BACKUP_HTML" ]; then mv -f "$BACKUP_HTML" "$HTML"; else rm -f "$BACKUP_HTML"; fi
@@ -44,12 +42,7 @@ trap restore_committed EXIT
 
 bash "$REPO_ROOT/docs/architecture/scripts/generate-architecture-model.sh" > /dev/null
 
-# sonarMetrics.analysisDate is a live SonarQube scan timestamp -- it legitimately differs between
-# two runs even when nothing "architectural" changed (e.g. someone reran a Sonar scan for an
-# unrelated reason between two freshness checks). Normalize it out of both copies before diffing,
-# same way the ncloc/complexity/etc. values themselves are still compared normally (those only
-# change when code actually changes).
-# The testReports and runLogs sections hold this machine's own runs, so they are dropped before diffing.
+# Normalizes sonarMetrics.analysisDate and drops the per-machine testReports and runLogs sections before diffing.
 normalize() { sed -E -e 's/"analysisDate": ?"[^"]*"/"analysisDate": "NORMALIZED"/' -e '/^  "(testReports|runLogs)": /d' "$1"; }
 
 stale=0

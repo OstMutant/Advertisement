@@ -36,6 +36,8 @@ public class TaxonService {
     private final TaxonProperties            properties;
     private final ComponentFactory<AuditPort> auditPortFactory;
 
+    // ── Lifecycle & translations ─────────────────────────────────────────────
+
     @Transactional
     public Taxon create(@NonNull TaxonType type, String code,
                         @NonNull Map<Locale, TaxonTranslationData> translations,
@@ -111,6 +113,8 @@ public class TaxonService {
         }
     }
 
+    // ── Query ────────────────────────────────────────────────────────────────
+
     public List<Taxon> listByType(@NonNull TaxonType type, @NonNull TaxonFilter filter, @NonNull Pageable pageable) {
         return taxonRepository.findAllByType(type, filter, pageable);
     }
@@ -134,6 +138,8 @@ public class TaxonService {
     public Set<Long> findExistingIds(@NonNull Set<Long> ids) {
         return taxonRepository.findExistingIds(ids);
     }
+
+    // ── Helpers ──────────────────────────────────────────────────────────────
 
     private void validateTranslations(@NonNull Map<Locale, TaxonTranslationData> translations) {
         for (Locale locale : properties.supportedLocales()) {

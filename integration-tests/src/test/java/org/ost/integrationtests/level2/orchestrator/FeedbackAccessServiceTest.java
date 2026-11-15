@@ -337,6 +337,7 @@ class FeedbackAccessServiceTest extends AbstractPostgresIntegrationTest {
         assertThat(feedbackAccessService.findFeedbackById(feedback.id())).isEmpty();
     }
 
+    /** The six guarded moderation operations, each invoked by the parameterized test through FeedbackAccessService. */
     private enum GuardedModerationOperation {
         APPROVE_FEEDBACK, APPROVE_COMMENT, CONFIRM_FEEDBACK_VIOLATION, CONFIRM_COMMENT_VIOLATION, REJECT_FEEDBACK, REJECT_COMMENT
     }

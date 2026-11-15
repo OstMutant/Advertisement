@@ -29,7 +29,7 @@
                 <constraints nullable="false"/>
             </column>
             <column name="updated_at" type="TIMESTAMP WITH TIME ZONE" remarks="Last profile update"/>
-            <column name="version" type="BIGINT" defaultValueNumeric="0" remarks="Optimistic-lock counter (checked manually in UserRepository.updateProfile() -- User's edit path bypasses CrudRepository; see marketplace-app/DECISIONS.md ADR-029)">
+            <column name="version" type="BIGINT" defaultValueNumeric="0" remarks="Optimistic-lock counter, checked by Spring Data via @Version on UserEditableFields (profile edits save through editableFieldsCrud)">
                 <constraints nullable="false"/>
             </column>
             <column name="deleted_at" type="TIMESTAMP WITH TIME ZONE" remarks="Soft-delete timestamp"/>

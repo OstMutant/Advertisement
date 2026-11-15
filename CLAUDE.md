@@ -42,8 +42,7 @@ advertisement-parent (root pom)
 - `integration-tests` is the only home of Testcontainers-based repository tests and their fixtures; domain starters never carry test code for this purpose.
 - `integration-tests` may depend on whichever modules it tests only because it is never shipped or deployed. It needs a reachable Docker daemon and never runs inside the Docker build stage of `scripts/deploy-and-run.sh`.
 - `platform-commons` contracts: one package per domain under `platform-commons/src/main/java/org/ost/platform/`, shared ones under `core`.
-- Field-name-to-label mapping of the audit timeline lives in `marketplace-app`'s `AuditTimelineRowRenderer`, not in a per-domain hook; `AuditActivityFieldsHook` does not exist.
-- `AttachmentMediaChangeHook` does not exist.
+- Field-name-to-label mapping of the audit timeline lives in `marketplace-app`'s `AuditTimelineRowRenderer`, not in a per-domain hook.
 
 Module rules files in `.claude/rules/`, each loaded when a matching file is read (`.claude/rules/README.md`):
 - `platform-commons.md` (package semantics, SPI naming), `marketplace-orchestrator.md`, `marketplace-rest-api.md`, `marketplace-mcp.md`, `marketplace-app.md` (UI component patterns), `query-lib.md` (SQL API), `html-sanitizer-lib.md`, `integration-tests.md`.
@@ -138,5 +137,4 @@ Note: `user-spring-boot-starter`, `advertisement-spring-boot-starter`, `provider
 
 **Rules:**
 - Record any new substantial architectural or technical decision there immediately, before the conversation ends, via `/record-decision`; never hand-write a `DECISIONS.md` entry directly (its worthiness gate and format checks are the point).
-- When a decision contradicts or supersedes an existing entry, update or annotate the existing entry rather than only adding a new one.
-- Each `DECISIONS.md` also tracks open goals (work not yet done). When implementing something that realizes a stated goal, mark it done in the same PR.
+- How a record is written, changed, superseded and retired, including open goals: `.claude/rules/adr.md`.

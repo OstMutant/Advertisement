@@ -5,6 +5,7 @@
 ## ADR-011: Moderation queue implemented with SQL-level filter, sort, and pagination
 
 **Status:** Accepted
+**Verified:** 2026-11-15
 
 **Context:** `FeedbackAccessService.findModerationQueue` merges/filters/sorts/pages entirely in
 memory, with a `MAX_QUEUE_FETCH=1000` cap per source query and an N+1 per-comment lookup for
@@ -20,7 +21,7 @@ the current page. `FeedbackService` gained an optional `ComponentFactory<UserPor
 resolve the `authorName` filter into a `Set<Long>` before querying — `feedback-spring-boot-starter`'s
 first cross-domain Port dependency, legal because it depends on the Port **interface**
 (`platform-commons`), not the starter **module** (banned by this starter's own Maven enforcer
-rule), the same distinction `AdvertisementService.resolveTaxonFilter` already relies on.
+rule), the same distinction `AdvertisementService.resolveTaxonPredicate` already relies on.
 `authorName` is no longer a sort option, matching the existing convention that no `*SortMeta` in
 this app sorts by a cross-domain display field.
 
@@ -249,8 +250,8 @@ authorization gap above becomes real and needs its own fix.
 
 ## ADR-006: Stale-id-during-concurrent-delete guard in `AdvertisementSaveService`/`ProviderProfileSaveService`
 
-**Status:** Accepted — the exception type it throws is superseded by ADR-009 (`StaleWriteException`
-instead of `OptimisticLockingFailureException`); the guard placement/rationale itself stands
+**Status:** Accepted
+**Changed:** 2026-11-15
 
 **Context:** Both `SaveService`s already read a `before` snapshot ahead of calling the port's
 `save()`, purely to build the audit diff. When an edit's target row was deleted between read and
@@ -261,10 +262,11 @@ capture") and proceeded to call `save()` anyway, which hit a pre-existing bug in
 insert-shaped defaults, and Spring Data JDBC then attempts an update-path against a non-existent
 row instead of a clear error.
 
-**Decision:** Right after computing `before` in each `SaveService.save()`, before calling the
-port's own `save()`: `if (!isNew && before == null) throw new OptimisticLockingFailureException(...)`.
-This exception type was already the proven, correct shape — both `AdvertisementRepository`/
-`ProviderProfileRepository` already throw it for version conflicts, and `marketplace-app`'s
+**Decision:** Each `SaveService.save()` checks the target row before calling the port's own
+`save()`: `AdvertisementSaveService` has `if (!isNew && existing == null) throw new
+StaleWriteException(...)` right after loading `existing`, and `ProviderProfileSaveService` throws
+the same exception for the same missing-row case. `StaleWriteException` is the project's stale-write
+signal that the repositories already throw for version conflicts, and `marketplace-app`'s
 `AbstractEntityOverlay.handleSave()` already has a dedicated catch block showing
 `saveConfig().conflict()`, so this reaches correct UI handling for free. The guard makes
 `captureAudit()`'s old `before == null` branch unreachable, so it collapses to a plain
@@ -274,6 +276,9 @@ This exception type was already the proven, correct shape — both `Advertisemen
 location) — moved one layer up once `AdvertisementSaveService`/`ProviderProfileSaveService` were
 confirmed to already compute the exact state needed, making the fix smaller and requiring no
 `buildEntity()` change in either starter.
+
+**History:**
+- 2026-11-15: was a guard on `before == null` throwing `OptimisticLockingFailureException`; now a guard on a missing `existing` row throwing `StaleWriteException`; reason: a project-owned type replaces the persistence-framework type in the shared contracts.
 
 ---
 
@@ -314,7 +319,8 @@ the only reason either port needed it was the enrichment logic that now lives he
 **Trigger to revisit:** If a future REST adapter is actually built, confirm the orchestrator's
 existing application-facing services (e.g. `AdvertisementSaveService.save()`'s `commitGallery`
 callback parameter) are genuinely adapter-agnostic before reusing them as-is — flagged as an open
-question at extraction time, not verified against a real second caller yet.
+question at extraction time. Done 2026-11-15: the REST adapter (`marketplace-rest-api`) exists and its
+`AdvertisementApiController` calls `AdvertisementSaveService` as a second caller.
 
 ---
 
@@ -345,12 +351,13 @@ holds.
 
 **Consequences:** `AdvertisementService` (starter) no longer depends on `AttachmentPort` at all —
 its only remaining cross-domain dependency is `TaxonPort`, used solely for query-time category-filter
-resolution (a different, deliberately-not-moved concern — see `marketplace-orchestrator/CLAUDE.md`).
+resolution (a different, deliberately-not-moved concern — see [`.claude/rules/marketplace-orchestrator.md`](../.claude/rules/marketplace-orchestrator.md)).
 
 ---
 
-## ADR-003: `marketplace-app` becomes a true BFF client — zero direct domain `*Port` access, one named exception
+## ADR-003: `marketplace-app` becomes a true BFF client — zero direct domain `*Port` access
 **Status:** Accepted
+**Changed:** 2026-11-15
 
 **Context:** ADR-001 built this module as a composition layer, but its own guiding spec contained
 an internal contradiction never caught during that extraction: the target diagram showed
@@ -362,8 +369,7 @@ non-optional `user-spring-boot-starter`, a mandatory direct `*Port` field).
 
 **Decision:** Route every remaining direct domain-Port reference in `marketplace-app` through the
 orchestrator instead, including the 4 presence-only `ifAvailable()` gates that were previously
-carved out as "not orchestration" (that carve-out is now removed — see
-`marketplace-orchestrator/CLAUDE.md`'s history). Six services in the flattened
+carved out as "not orchestration" (that carve-out is now removed). Six services in the flattened
 `org.ost.orchestrator.services` package absorb this: `AdvertisementReadService`, `TaxonCatalogService`,
 `AttachmentMediaService`, `AuditQueryService` (new), `ActorLookupService` (extended), and
 `UserProfileService` (new, mandatory direct `UserPort`/`UserAccountPort`/`UserPreferencesPort`
@@ -375,13 +381,8 @@ in `ArchitectureRulesTest` rather than by loosening the threshold, since its `fi
 cross-port composition logic to extract into a shared collaborator — splitting it into four
 single-port classes plus a coordinator would be ceremony with no cohesion benefit.
 
-One deliberate residual exception remains: `AccessEvaluator` keeps a direct `UserAuthorizationPort`
-field. Role/ownership checks (`isAdmin`/`isModerator`/`isOwner`) are the security boundary itself,
-not a domain read-model this module composes — the same category as a `*Hook`, called on nearly
-every render across the whole UI, where an orchestrator round-trip would cost real latency for no
-architectural benefit. `user-spring-boot-starter` is non-optional, so this carries no decoupling
-risk either. → superseded by ADR-007 (`AccessEvaluator` now delegates rule composition to
-`AuthorizationService` instead of holding `UserAuthorizationPort` directly).
+No direct-port exception remains: `AccessEvaluator` holds no `*Port` field and delegates its rule
+composition (`isAdmin`/`isModerator`/`isOwner`) to the orchestrator's `AuthorizationService`.
 
 Alongside this, the module's 9 pre-existing service classes (scattered across 5 domain-scoped
 sub-packages: `shared/`, `advertisement/enrich/`, `advertisement/save/`, `providerprofile/enrich/`,
@@ -389,10 +390,10 @@ sub-packages: `shared/`, `advertisement/enrich/`, `advertisement/save/`, `provid
 old and new — lives in one place instead of forcing a reader to know which sub-package a given
 service happens to sit in.
 
-**Consequences:** `scripts/architecture/generate-architecture-model.sh`'s Bounded Contexts diagram
+**Consequences:** `docs/architecture/scripts/generate-architecture-model.sh`'s Bounded Contexts diagram
 now derives `UI → <starter>` edges from real evidence (grepping `marketplace-app` for actual
 `ComponentFactory<XPort>`/direct `*Port` fields) instead of drawing one unconditionally for every
-starter — after this migration, the only surviving edge is `UI → User` (via `AccessEvaluator`).
+starter — after this migration, no `UI → <starter>` edge survives.
 `Orchestrator → <starter>` and `UI → Orchestrator` edges are populated the same evidence-based way.
 Every marketplace-app class that used to gate a UI section on `ComponentFactory<XPort>.ifAvailable()`
 now gates on an orchestrator service's own `isAvailable()` method instead — behaviorally identical,
@@ -415,11 +416,15 @@ withdrawn, not a real design fork). The module's original single-caller-collabor
 (`TaxonAssignmentWriteService`/`AttachmentSnapshotReaderService`/`AttachmentSoftDeleteService`) moved
 to a later, unrelated provider-profile batch of work, not tracked further here.
 
+**History:**
+- 2026-11-15: was `AccessEvaluator` keeping a direct `UserAuthorizationPort` field as the one named exception; now `AccessEvaluator` delegates to `AuthorizationService` and no direct-port exception remains; reason: the service-boundary authorization decision moved rule composition into the orchestrator.
+
 ---
 
-## ADR-004: `*Hook` implementations that only need domain-port access move here; `pom.xml` gains all 6 starter dependencies directly, superseding ADR-001's "never depends on a starter jar"
+## ADR-004: `*Hook` implementations that only need domain-port access move here; `pom.xml` gains all starter dependencies directly, superseding ADR-001's "never depends on a starter jar"
 
 **Status:** Accepted
+**Changed:** 2026-11-15
 
 **Context:** `System › Diagrams › Module Dependencies` didn't visually converge with `Bounded
 Contexts` after ADR-003's true-BFF migration (`marketplace-app` repointed to call only
@@ -435,7 +440,7 @@ so Spring finds its `@AutoConfiguration`.
 **Decision, part 1 — Hook relocation:** `AuditDomainHookImpl` and `CurrentActorHookImpl` needed
 only domain-port access (`EntityExistenceService`, already here) plus small UI-shell dependencies
 (translation, current-actor-id) — solved via forwarder SPIs `UiLabelHook`/`SessionActorHook`
-(see the "Forwarder SPI pattern" section in `marketplace-orchestrator/CLAUDE.md`). Both Hooks now
+(see the "Forwarder SPI pattern" section in [`.claude/rules/marketplace-orchestrator.md`](../.claude/rules/marketplace-orchestrator.md)). Both Hooks now
 live in `org.ost.orchestrator.spi`, a sibling package to the existing flat `services/` package —
 mirroring `marketplace-app`'s own `services`/`spi` separation, so SPI implementations aren't mixed
 in with plain composition services in one folder. This **narrows, not reverses**, this module's
@@ -480,13 +485,10 @@ AuditActivityFieldsHook`.
 
 **Decision, part 2 — `pom.xml` dependency relocation, superseding ADR-001:** ADR-001's original
 "never depends on a starter jar directly" rule (enforced via a Maven Enforcer `bannedDependencies`
-rule) is **reversed**. All 6 starter `<dependency>` declarations moved from
-`marketplace-app/pom.xml` to `marketplace-orchestrator/pom.xml` (`compile` scope preserved for
-`audit`/`attachment`/`user`/`advertisement`, `runtime` scope preserved for `taxon`/
-`provider-profile` — Maven's scope propagation table means `marketplace-app --compile-->
-marketplace-orchestrator --compile--> <starter>` still resolves to `compile` transitively, and the
-`--runtime-->` chain still resolves to `runtime`, so the two optional starters' removability is
-unchanged). The Enforcer rule and its `enforce-no-starter-deps` execution block were deleted
+rule) is **reversed**. Every starter `<dependency>` declaration (currently 10) lives in
+`marketplace-orchestrator/pom.xml` at `runtime` scope instead of in `marketplace-app/pom.xml` —
+the starters' JARs reach the final `@SpringBootApplication` classpath so Spring finds their
+`@AutoConfiguration`, while no module compiles against a starter's classes. The Enforcer rule and its `enforce-no-starter-deps` execution block were deleted
 outright, not narrowed — ADR-001's reasoning ("orchestrator must depend only on platform-commons
 Port/DTO contracts") described a Maven-level restriction that no longer holds; the code-level
 restriction it was really protecting (never import a starter's concrete class) is enforced
@@ -509,10 +511,14 @@ classpath; fixed by adding the missing `@Bean` to `UserAutoConfiguration`, see
 a narrower "zero direct `*Port`/`*Hook` (SPI) usage" goal — `platform-commons` DTOs are still
 genuinely used for UI binding and remain a direct dependency.
 
+**History:**
+- 2026-11-15: was 6 starter dependencies in the orchestrator pom, 4 at `compile` scope and 2 at `runtime`; now every starter dependency (10) at `runtime` scope.
+
 ---
 
 ## ADR-005: `ActivityEnrichHookImpl` and `AdvertisementAuditEnrichService` move here too, behind the forwarder-SPI pattern
 **Status:** Accepted
+**Changed:** 2026-11-15
 **Applied:** 1
 
 **Context:** ADR-004 kept `ActivityEnrichHookImpl` in `marketplace-app/spi`, reasoning its
@@ -524,8 +530,8 @@ strikethrough markup, the no-media placeholder text) — is a single-value looku
 decision, exactly the shape the forwarder-SPI pattern already covers elsewhere; the HTML-diff/
 change-merging logic itself never depends on any of them directly.
 
-**Decision:** One new forwarder SPI, `org.ost.orchestrator.spi.CurrentLocaleHook`
-(`getCurrentLocale(): Locale`), joins `UiLabelHook`/`SessionActorHook`. `UiLabelHook` gains three
+**Decision:** One new forwarder SPI, `org.ost.orchestrator.spi.UiLocaleHook`
+(`currentUiLocale(): Optional<Locale>`, empty off a UI thread), joins `UiLabelHook`/`SessionActorHook`. `UiLabelHook` gains three
 more methods beyond `translateActorDeletedSuffix`: `labelFor(AdKind): String`,
 `markDeleted(String): String` (wraps a soft-deleted taxon's name in strikethrough markup), and
 `noMediaPlaceholder(): String` (backed by a real `I18nKey.AUDIT_CHANGES_NO_MEDIA` translation entry
@@ -538,20 +544,19 @@ splitting them would buy nothing but extra files. None of the three forwarder SP
 `UiLabelHook` carrying multiple methods costs nothing a single-method shape would have preserved.
 
 `AdvertisementAuditEnrichService` moves to `org.ost.orchestrator.services`, its constructor now
-taking `CurrentLocaleHook`/`UiLabelHook` instead of `LocaleProvider`/`I18nService`, and calling
+taking `CurrentLocaleService`/`UiLabelHook` instead of `LocaleProvider`/`I18nService`, and calling
 `uiLabelHook` for all four lookups above — it carries no string/markup literals of its own.
 `ActivityEnrichHookImpl` moves to `org.ost.orchestrator.spi` alongside
 `AuditDomainHookImpl`/`CurrentActorHookImpl`, unchanged otherwise. `marketplace-app` gains one thin
-`*Impl` class in its own `spi/` package — `CurrentLocaleHookImpl` (wraps `LocaleProvider`) —
-matching `UiLabelHookImpl`/`SessionActorHookImpl`'s existing shape; `UiLabelHookImpl` itself gains
-the four delegations.
+`*Impl` class for the locale, `UiLocaleHookImpl` (in `ui/views/services`, not `spi/`), while
+`UiLabelHookImpl` (in `spi/`) gains the four delegations.
 
 The forwarder implementations in `marketplace-app` serve both delivery channels. The REST API reaches
 them too (audit history labels, profile display data), so a forwarder never resolves a UI-scoped bean
 directly. The language is resolved by the orchestrator's own `CurrentLocaleService` (the UI session's
-language when the new `UiLocaleHook` forwarder answers inside a UI thread, otherwise the user's saved
-language, the request's `Accept-Language`, then English); `CurrentLocaleHook` was replaced by it, and the
-supported languages and the default come from `SupportedLocales` in `platform-commons`.
+language when the `UiLocaleHook` forwarder answers inside a UI thread, otherwise the user's saved
+language, the request's `Accept-Language`, then English); the supported languages and the default
+come from `SupportedLocales` in `platform-commons`.
 
 **Consequences:** `marketplace-app`'s `services/advertisement/` package is now empty and removed —
 `AdvertisementSaveService` (ADR-001) and `AdvertisementAuditEnrichService` (this ADR) were its only
@@ -559,4 +564,7 @@ two members, and both now live in `marketplace-orchestrator`. `AuditActivityEnri
 zero implementations left in `marketplace-app` — every `*Hook` interface's real implementation
 lives in this module, with only thin UI-shell forwarders remaining on the `marketplace-app` side.
 The moved unit test (`AdvertisementAuditEnrichServiceTest`) required no logic changes, only mock
-types swapped from `LocaleProvider`/`I18nService` to `CurrentLocaleHook`/`UiLabelHook`.
+types swapped from `LocaleProvider`/`I18nService` to `CurrentLocaleService`/`UiLabelHook`.
+
+**History:**
+- 2026-11-15: was a `CurrentLocaleHook` forwarder SPI (`getCurrentLocale()`) with a thin `CurrentLocaleHookImpl` in `marketplace-app`'s `spi/`; now `CurrentLocaleService` in the orchestrator fed by the `UiLocaleHook` forwarder (`UiLocaleHookImpl`); reason: one channel-neutral language resolution so the REST API no longer reaches a UI-scoped bean.

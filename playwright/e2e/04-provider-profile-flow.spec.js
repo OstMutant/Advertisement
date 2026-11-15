@@ -35,9 +35,9 @@
  *     link, approve restores both.
  *   - "moderator works a 7-item moderation queue": filters, pagination, confirm violation and the
  *     status filter.
- * Usage: run via the Playwright test runner -- `bash /app/playwright/run.sh 04-provider-profile-
+ * Usage: run via the Playwright test runner -- `bash playwright/run.sh 04-provider-profile-
  *   flow --ux` (runs alone or with any other spec), or as part of the full e2e suite
- *   (`bash /app/playwright/run.sh e2e --ux`).
+ *   (`bash playwright/run.sh e2e --ux`).
  * Uses: @playwright/test (via ./_fixtures and ./_helpers).
  * Env: None.
  * Input: ./_fixtures (test, expect, pageAs, adminAccount, moderatorAccount, adminKey, createUser,

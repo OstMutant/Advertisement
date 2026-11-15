@@ -25,9 +25,9 @@
  *     by scrolling the narrowed picker grid (23 rows) -> ADVERTISEMENT (21) and USER (1) type
  *     filters -> CREATED (22) and UPDATED (1) action filters -> second actor chip (25) -> chip
  *     removal (23) -> pagination of 23.
- * Usage: run via the Playwright test runner -- `bash /app/playwright/run.sh 06-seed-filter-sort-
+ * Usage: run via the Playwright test runner -- `bash playwright/run.sh 06-seed-filter-sort-
  *   pagination --full --ux` (runs alone or with any other spec), or as part of the full e2e suite
- *   with the --full flag (`bash /app/playwright/run.sh e2e --full --ux`); omitted from a plain
+ *   with the --full flag (`bash playwright/run.sh e2e --full --ux`); omitted from a plain
  *   `e2e --ux` run.
  * Uses: @playwright/test.
  * Env: PW_FULL -- when unset/falsy, this entire spec file's describe block is skipped. PW_SCREENSHOTS

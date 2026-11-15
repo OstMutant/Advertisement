@@ -256,30 +256,6 @@ class AdvertisementPaginationScenarioTest extends AbstractRestApiScenarioTest {
                 .andExpect(jsonPath("$.length()").value(0));
     }
 
-    private long createCategory(RegisteredUser admin, String name) throws Exception {
-        String body = """
-                {"type":"CATEGORY","translations":[{"locale":"en","name":"%s","description":"%s services"},{"locale":"uk","name":"%s","description":"%s послуги"}]}"""
-                .formatted(name, name, name, name);
-        String response = mockMvc.perform(post("/api/taxons")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin.rawApiKey())
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return JsonScenarioUtils.extractId(response);
-    }
-
-    private long createCity(RegisteredUser admin, String name) throws Exception {
-        String body = """
-                {"type":"CITY","translations":[{"locale":"en","name":"%s","description":"City of %s"},{"locale":"uk","name":"%s","description":"Місто %s"}]}"""
-                .formatted(name, name, name, name);
-        String response = mockMvc.perform(post("/api/taxons")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin.rawApiKey())
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return JsonScenarioUtils.extractId(response);
-    }
-
     private java.util.List<String> collectField(String url, String field, String apiKey, String sort, String extraParam, String extraValue, int pages) throws Exception {
         java.util.List<String> collected = new java.util.ArrayList<>();
         for (int page = 0; page < pages; page++) {

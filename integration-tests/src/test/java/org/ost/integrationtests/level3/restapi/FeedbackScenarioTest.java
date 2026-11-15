@@ -303,8 +303,4 @@ class FeedbackScenarioTest extends AbstractRestApiScenarioTest {
     private static String feedbackPath(long profileId) {
         return "/api/provider-profiles/" + profileId + "/feedback";
     }
-
-    private static String bearer(RegisteredUser user) {
-        return "Bearer " + user.rawApiKey();
-    }
 }

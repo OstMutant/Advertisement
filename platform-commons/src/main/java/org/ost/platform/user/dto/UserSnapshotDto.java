@@ -14,6 +14,7 @@ import static org.ost.platform.audit.api.AuditableSnapshot.diffField;
 import static org.ost.platform.audit.api.AuditableSnapshot.field;
 import static org.ost.platform.core.model.ChangeEntry.FieldChange;
 
+/** Audit snapshot of a user account's name, email and role. */
 @JsonTypeName("user")
 @FieldNameConstants
 public record UserSnapshotDto(

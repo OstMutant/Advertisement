@@ -43,6 +43,7 @@ public class ProviderProfileCardView extends HorizontalLayout
     private static final String CLICK_EVENT = "click";
     private static final String DATA_TESTID = "data-testid";
 
+    /** All three fields are @NonNull, so the card is never built without its profile or its list-change and close callbacks. */
     @Value @lombok.Builder
     public static class Parameters {
         @NonNull ProviderProfileDto profile;

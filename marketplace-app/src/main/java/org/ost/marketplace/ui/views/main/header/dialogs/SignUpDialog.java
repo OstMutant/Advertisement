@@ -24,6 +24,7 @@ import org.springframework.context.annotation.Scope;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
+/** Sign-up dialog with name, email and password fields bound to SignUpDto through a BeanValidationBinder. */
 @Slf4j
 @SpringComponent
 @Scope("prototype")

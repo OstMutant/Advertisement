@@ -13,9 +13,7 @@
 mapfile -t MODULES < <(sed -n '/<modules>/,/<\/modules>/p' "$REPO_ROOT/pom.xml" \
   | grep -o '<module>[^<]*</module>' | sed 's/<module>\(.*\)<\/module>/\1/')
 
-# ── DB_ERD_CHANGELOG_FILES: discover every changelog under each module's own db/*/changes/ that
-# holds a real createTable, instead of a hand-typed path per module -- see the comment near this
-# array's declaration further up for why. ──────────────────────────────────────────────────────
+# DB_ERD_CHANGELOG_FILES: every changelog under db/*/changes/ holding a createTable, discovered per module.
 DB_ERD_CHANGELOG_FILES=()
 for erd_mod in "${MODULES[@]}"; do
   while IFS= read -r erd_file; do
@@ -24,14 +22,7 @@ for erd_mod in "${MODULES[@]}"; do
   done < <(find "$REPO_ROOT/$erd_mod/src/main/resources/db" -mindepth 3 -maxdepth 3 -name "*.xml" 2>/dev/null | sort)
 done
 
-# ── Domain <-> module mapping, derived live from each module's own pom.xml
-# <properties><architecture.boundedContext> declaration -- self-describing, not a hardcoded list of
-# module names here. A module with no such property (query-lib, html-sanitizer-lib, integration-tests) is simply not a
-# bounded context and gets no box on the diagram; this is how a brand-new module type (e.g.
-# marketplace-orchestrator's "orchestrator" kind) becomes visible on this diagram automatically,
-# from the same commit that adds the module, with no separate edit to this script required.
-# See docs/architecture/scripts/DECISIONS.md ADR-019 "Open goals" (superseded by this ADR entry) and the
-# new ADR recorded alongside this change.
+# Domain-to-module mapping read from each pom.xml's architecture.boundedContext property; modules without it get no box.
 declare -A BC_DOMAIN_MODULE=() BC_DOMAIN_LABEL=() BC_DOMAIN_KIND=()
 BC_DOMAIN_ORDER=() BC_DOMAIN_ORDER_STARTERS=()
 bc_shared_mod="" bc_ui_mod="" bc_orch_mod="" bc_restapi_mod="" bc_mcp_mod=""
@@ -121,22 +112,9 @@ declare -A BC_HOOK_PAYLOAD=(
   [UserSettingsChangedHook]="UserSettingsDto (onSettingsChanged, after a settings save)"
 )
 
-# ── Bounded Contexts category split -- the same relationships render with the same arrow+label
-# visual regardless of how different their real nature is (a genuine BFF call vs. a reverse Hook
-# callback vs. a derived, not-a-call fact), which was the actual source of user confusion ("чому
-# стартери зі стартерами, аудіт з юай, а ми ж казали БФФ"). One diagram tab per category (mirrors
-# SPI_SUBSYSTEM_ORDER/SPI_SUBSYSTEM_LABEL's per-subsystem split above for SPI Map).
-# BC_LABEL_CATEGORY maps every existing BC_LABEL_PAYLOAD key except "decouples" (never drawn -- see
-# add_rel's Shared loop) to one of the 3 categories below. A 4th category, "exceptions" (Cross-
-# Starter Exceptions -- a starter-to-starter Port call bypassing the orchestrator, e.g.
-# TaxonPort.replaceAssignments() called from provider-profile/advertisement instead of
-# marketplace-orchestrator's TaxonAssignmentWriteService), existed here until it was superseded by a
-# real, build-enforced ArchUnit rule
-# (marketplace-app/.../architecture/ArchitectureRulesTest.java's
-# starters_must_route_taxon_assignment_writes_through_orchestrator) -- the diagram category always
-# rendered zero relationships once that specific bypass was fixed (see this file's own git history)
-# and now can never render any again, so removed rather than kept as permanently-empty documentation
-# for something a failing build already guarantees.
+# One diagram tab per relationship category, mirroring SPI_SUBSYSTEM_ORDER's per-subsystem split.
+# BC_LABEL_CATEGORY maps every BC_LABEL_PAYLOAD key except "decouples" (never drawn) to one of the 3 categories below.
+# Starter-to-starter Port bypasses are rejected at build time by ArchitectureRulesTest, so no category exists for them.
 declare -a BC_CATEGORY_ORDER=(orchestration hooks derived)
 declare -A BC_CATEGORY_LABEL=(
   [orchestration]="Service Calls (BFF)"

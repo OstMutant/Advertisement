@@ -11,6 +11,7 @@ import org.ost.marketplace.services.i18n.I18nService;
 
 import java.util.List;
 
+/** Renders audit change entries; values over 150 characters collapse behind a show-more toggle and are truncated at 600. */
 @SpringComponent
 @RequiredArgsConstructor
 public class AuditChangeFormatter {

@@ -4,6 +4,7 @@ import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import lombok.NonNull;
 
+/** Read-only label and value row; the label gets a colon appended and a null value renders as empty text. */
 public class UiLabeledField extends HorizontalLayout {
 
     private final Span valueSpan;

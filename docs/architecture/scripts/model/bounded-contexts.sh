@@ -9,12 +9,7 @@
 # Returns: 0 on source; each function returns the status of its last command.
 # ────────────────────────────────────────────────────────────────────────────
 
-# ── Bounded Contexts: live from real source wherever a real signal exists, reusing the existing
-# "confidence" field convention (see MODULE_DOMAIN's own extracted/inferred/manual tags above)
-# rather than inventing a new marker. "extracted" = a real grep/file match backs this fact.
-# BC_DOMAIN_MODULE/BC_DOMAIN_ORDER/BC_DOMAIN_LABEL/BC_ENTITY_TYPE_DOMAIN/BC_LABEL_PAYLOAD are
-# declared near the top of the file (before DB_ERD_CHANGELOG_FILES's module-detail computation),
-# since both that computation and this function need them.
+# Bounded-context facts from live source; "extracted" means a real grep or file match backs the fact.
 bounded_contexts_json() {
   local domains_json="" first_d=true d mod
   for d in "${BC_DOMAIN_ORDER[@]}"; do
@@ -47,10 +42,7 @@ bounded_contexts_json() {
       services_json="$(json_named_file_array "$(find "$REPO_ROOT/$mod/src/main/java" \( -name '*Service.java' -o -name '*HookImpl.java' \) 2>/dev/null | sort | while read -r f; do
         printf '%s\t%s\n' "$(basename "$f" .java)" "${f#"$REPO_ROOT"/}"
       done)")"
-      # Orchestrator calls *Port interfaces via ComponentFactory<XPort> (never implements them) but
-      # since the Hook relocation it does genuinely `implements` several *Hook interfaces too (the
-      # six *HookImpl classes above) -- both real signals belong in this one "what Orchestrator
-      # depends on/fulfills" ports list.
+      # Orchestrator both calls *Port interfaces and implements *Hook interfaces; both go in one ports list.
       ports_json="$(json_named_file_array "$(find "$REPO_ROOT/platform-commons/src/main/java" -path '*/spi/*.java' | sort | while read -r ifile; do
         iface="$(basename "$ifile" .java)"
         owns=2
@@ -162,11 +154,7 @@ bounded_contexts_json() {
   fi
 
   # "audited via" -- real signal: AuditTimelineRowRenderer.LABELED_ENTITY_TYPES, the single
-  # constant listing which EntityTypes have field-label support in the audit timeline UI (replaces
-  # the old "implements AuditActivityFieldsHook" grep -- that interface and its four per-domain
-  # implementations were removed entirely once every one of them converged to an identical
-  # one-line delegation with zero domain-specific logic, see platform-commons/DECISIONS.md ADR-029's
-  # third refinement).
+  # Audit field labels come from AuditTimelineRowRenderer's LABELED_ENTITY_TYPES constant.
   local audit_timeline_renderer="$REPO_ROOT/marketplace-app/src/main/java/org/ost/marketplace/ui/views/components/audit/AuditTimelineRowRenderer.java"
   local etype dom
   for etype in $(sed -n '/LABELED_ENTITY_TYPES/,/;/p' "$audit_timeline_renderer" 2>/dev/null | grep -oP 'EntityType\.\K\w+'); do
@@ -175,9 +163,7 @@ bounded_contexts_json() {
     add_rel "$dom" "Audit" "audited via" "extracted" "AuditTimelineRowRenderer.LABELED_ENTITY_TYPES includes EntityType.$etype" "false"
   done
 
-  # "can have" -- real signal: which *.java class implements AuditActivityEnrichHook (unaffected by
-  # the removal above -- ActivityEnrichHookImpl still does real HTML-diff formatting, not a
-  # mechanical delegation), and what EntityType its entityType() method declares.
+  # "can have": classes implementing AuditActivityEnrichHook and the EntityType their entityType() declares.
   local hf
   while IFS= read -r hf; do
     [ -z "$hf" ] && continue
@@ -190,17 +176,9 @@ bounded_contexts_json() {
       "$REPO_ROOT/marketplace-app/src/main/java/org/ost/marketplace/spi" \
       "$REPO_ROOT/marketplace-orchestrator/src/main/java/org/ost/orchestrator/spi" --include="*.java" 2>/dev/null)
 
-  # A starter-side direct TaxonPort.replaceAssignments() call (bypassing marketplace-orchestrator's
-  # own TaxonAssignmentWriteService) used to be detected here via a regex regression guard and drawn
-  # as a "category assignment via" / Cross-Starter Exceptions relationship. Removed once a real,
-  # build-enforced ArchUnit rule replaced it (marketplace-app/.../architecture/
-  # ArchitectureRulesTest.java's starters_must_route_taxon_assignment_writes_through_orchestrator) --
-  # a failing build is a stronger guarantee than a diagram category that could only ever report the
-  # violation after the fact, at the next documentation regeneration.
+  # Starter-side direct TaxonPort calls are rejected at build time by ArchitectureRulesTest, not drawn here.
 
-  # UI -> starter: real evidence per starter, same shape as the Orchestrator -> starter loop above --
-  # since the true-BFF migration, marketplace-app holds almost no direct *Port reference anymore
-  # (everything routes through marketplace-orchestrator instead), so this must not stay unconditional.
+  # UI -> starter edges, evidence-gated per starter since marketplace-app references few *Ports directly.
   local ui_pf ui_p_iface ui_p_evidence
   for ui_pf in "$REPO_ROOT/platform-commons/src/main/java"/org/ost/platform/*/spi/*Port.java; do
     [ -f "$ui_pf" ] || continue

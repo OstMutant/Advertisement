@@ -3,7 +3,7 @@
 Inspects the local Dagu CI runner's workflow state and run history via Dagu's own built-in MCP
 server — no separate package or wrapper process, Dagu exposes MCP directly as a Streamable HTTP
 endpoint on its existing web server. Replaces polling
-[`scripts/ci/watch-run.py`](../../../scripts/ci/watch-run.py) or reading the Dagu web UI
+[`scripts/ci/dagu-rest-run-monitor.py`](../../../scripts/ci/dagu-rest-run-monitor.py) or reading the Dagu web UI
 (`http://localhost:8082`) by hand for a one-off status check.
 
 ## Flow

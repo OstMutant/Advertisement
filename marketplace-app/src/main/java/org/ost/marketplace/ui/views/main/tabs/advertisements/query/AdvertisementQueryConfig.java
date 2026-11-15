@@ -17,6 +17,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Scope;
 import org.springframework.data.domain.Sort;
 
+/** Spring configuration for the advertisement query bar, wired from the filter mapper, validation service and i18n service. */
 @Configuration
 @RequiredArgsConstructor
 public class AdvertisementQueryConfig {

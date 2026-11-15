@@ -159,10 +159,7 @@ function parseImplementationRuleParagraphs() {
   }).filter(Boolean);
 }
 
-// Glossary content (SPI/Port/Hook) -- subsystem-independent, so rendered once at the bottom of
-// the top-level Diagrams listing screen (next to Implementation Rules), not once per SPI Map
-// subsystem tab -- renderSpiMapExtrasHtml() used to repeat the SPI paragraph on every tab before
-// this. All three paragraphs are live-read .claude/rules/platform-commons.md arch-embeds (MODEL.archEmbeds).
+// Glossary content (SPI/Port/Hook) is subsystem-independent, rendered once on the top-level Diagrams listing from MODEL.archEmbeds.
 // Parses one "**Heading** body text" glossary paragraph -- same bold-lead-in shape as
 // parseImplementationRuleParagraphs() but without the required ":" before the closing "**"
 // (a glossary heading is a short phrase/question, not a label).
@@ -189,12 +186,7 @@ function renderDiagramsOverviewHtml() {
     </section>`;
 }
 
-// Static, subsystem-independent content -- rendered once at the bottom of the top-level Diagrams
-// listing screen instead of once per SPI Map subsystem tab (renderSpiMapExtrasHtml used to repeat
-// this identical block on every tab). Text itself is read live from the
-// .claude/rules/platform-commons.md#spi-implementation-rules arch-embed (MODEL.archEmbeds), not
-// hand-copied here, so the two can't drift apart the way the old hardcoded version already had
-// once (a stale CurrentActorHookImpl package path, fixed earlier this session).
+// Subsystem-independent implementation rules, rendered once on the top-level Diagrams listing from MODEL.archEmbeds.
 function renderImplementationRulesHtml() {
   const toPathCode = t => esc(t).replace(/`([^`]+)`/g, '<code class="path">$1</code>');
   const items = parseImplementationRuleParagraphs()

@@ -43,7 +43,7 @@ as part of UI monolith consolidation (2026-06-13). The starter owns only domain 
 JdbcClient persistence — no Vaadin UI. Internal package is `org.ost.attachment.services`
 (plural), matching `audit-spring-boot-starter`'s convention. The starter carries no i18n
 infrastructure of its own — attachment i18n keys live in the single consolidated
-`org.ost.marketplace.services.i18n.I18nKey` enum, per `marketplace-app/CLAUDE.md`'s "single
+`org.ost.marketplace.services.i18n.I18nKey` enum, per the "single
 consolidated enum" rule. `DefaultAttachmentPort` is discovered via `@Component` ComponentScan,
 not an explicit `@Bean` in `AttachmentAutoConfiguration`. `AttachmentGalleryPort` does not
 exist — all UI logic lives in marketplace-app; do not re-introduce it.

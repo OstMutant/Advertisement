@@ -11,8 +11,7 @@
 
 # ── Pipeline nodes: .claude/commands/*.md + .claude/skills/*/SKILL.md ──────────────────────────
 command_first_line() {
-  # Prefer a YAML frontmatter "description:" field (skill files); fall back to the first
-  # non-empty line (command files, which start with a plain prose summary, no frontmatter).
+  # Prefers the frontmatter "description:" field, else the first line.
   local file="$1" desc
   if head -1 "$file" 2>/dev/null | grep -q '^---'; then
     desc="$(awk '/^description:/{sub(/^description: *>?/,""); getline nxt; if ($0=="") print nxt; else print; exit}' "$file")"
@@ -21,13 +20,7 @@ command_first_line() {
   head -1 "$file" 2>/dev/null | sed 's/^#* *//'
 }
 
-# Emits one COMMAND/SKILL/AGENT-shaped JSON node -- the identical field sequence all three of
-# .claude/commands/*.md, .claude/skills/*/SKILL.md, and .claude/agents/*.md map their own single
-# source file onto (id/type/provenance/lifecycle/disposition/confidence/evidence/description/
-# edges never differ between them, only how "$1"/"$2"/"$3" get computed per source, which stays in
-# each loop below since the name-derivation and find-glob genuinely differ per type). "$1" full
-# node id (e.g. "command:sync-docs"), "$2" node type ("COMMAND"/"SKILL"/"AGENT"), "$3" repo-relative
-# source file path, "$4" already-extracted one-line description.
+# Emits one COMMAND/SKILL/AGENT JSON node: "$1" node id, "$2" type, "$3" repo-relative source path, "$4" description.
 emit_pipeline_md_node() {
   local id="$1" type="$2" rel="$3" desc="$4"
   echo "    ,"

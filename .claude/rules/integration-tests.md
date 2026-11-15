@@ -17,8 +17,7 @@ Java package root: `org.ost.integrationtests`
   purpose. See "What it owns" below for the shared scaffolding every Level 1 test uses.
 - **Level 2** — `org.ost.integrationtests.level2.orchestrator` — `marketplace-orchestrator`-level
   integration tests, composing multiple domain starters through a real use-case service instead of
-  one starter's own repository. Scaffolded only once a concrete test needs it — not built ahead of
-  need.
+  one starter's own repository.
   `OptionalStarterAbsenceTest` is the level 2 test of the start-up itself: it starts the orchestrator and the starters
   once per optional starter with that starter's configuration left out (a filtered class loader is not used: it breaks
   the proxies of the Spring Data repositories) and asserts the context starts and the ports of the missing starter report unavailable.
@@ -187,10 +186,7 @@ class AdvertisementRepositoryTest extends AbstractPostgresIntegrationTest {
 - `PostgresContainerSmokeTest` proves only the container-starts +
   changelog-applies mechanics, using the plain `liquibase.Liquibase` API directly — not
   `@SpringBootTest`, since it only needs the container and Liquibase, not a Spring context.
-- `INTEGRATION_TESTS_POSTGRES_FIXED_PORT` / `TESTCONTAINERS_RYUK_DISABLED` env vars: sandbox-only
-  workarounds for this specific claude-dev environment's Docker networking limitations (dynamic
-  Testcontainers ports aren't reachable here, only statically-published ones). Unset on a normal
-  developer machine — Testcontainers' defaults just work there. See `.claude/rules/scripts.md`.
+- `INTEGRATION_TESTS_POSTGRES_FIXED_PORT` / `TESTCONTAINERS_RYUK_DISABLED` env vars: workarounds for Testcontainers running nested inside another container (the `build-and-test.sh` build container mounts the host's `docker.sock`), where dynamically published ports and Ryuk are unreachable. `build-and-test.sh` applies them by default (`--no-sandbox` turns them off); `integration-tests/run.sh` applies them only with `--sandbox`; a direct `mvn` run on a developer machine needs neither. See `.claude/rules/scripts.md`.
 - **`run.sh` auto-detects staleness for every real dependency — no manual flag needed.**
   `integration-tests` depends on every `org.ost` module listed in its own `pom.xml`
   `<dependency>` entries (`platform-commons`, every domain starter, `marketplace-orchestrator`,

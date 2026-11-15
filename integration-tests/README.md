@@ -3,17 +3,16 @@
 Testcontainers-based repository tests (real Postgres, real Liquibase schema, real SQL) and plain
 unit tests for pure logic (`diff()`, sanitizers, translation resolvers) that would otherwise have
 no home — the fast inner test loop for this project. All Testcontainers-based tests for **every**
-domain starter live here; domain starters themselves carry zero test code for this purpose. See
-`CLAUDE.md` for the full architecture rationale and `DECISIONS.md` for the ADRs behind it.
+domain starter live here; domain starters themselves carry zero test code for this purpose. See [`.claude/rules/integration-tests.md`](../.claude/rules/integration-tests.md) for the architecture rationale and [`DECISIONS.md`](DECISIONS.md) for the decisions behind it.
 
-This does **not** replace Playwright (`/app/playwright/`) — it's an addition to the safety net for
+This does **not** replace Playwright ([`playwright/`](../playwright/)) — it's an addition to the safety net for
 a different, cheaper-to-verify class of bug (SQL correctness, pure-logic regressions), not a
 substitute for the full e2e run before any deploy.
 
 ## Requirements
 
 - A reachable Docker daemon (Testcontainers starts a real ephemeral Postgres container per `mvn
-  test` reactor run — the singleton-container pattern, see `.claude/nav/adr-index.md`)
+  test` reactor run — the singleton-container pattern, see [`.claude/nav/adr-index.md`](../.claude/nav/adr-index.md))
 - Nothing else needs to be running first — unlike Playwright, this does not need the app itself,
   SeaweedFS, or the persistent dev Postgres container
 
@@ -29,13 +28,11 @@ bash integration-tests/run.sh --sandbox smoke             # + this sandbox's Doc
 bash integration-tests/run.sh --no-check TaxonRepositoryTest  # skip the staleness check below
 ```
 
-`run.sh` auto-detects whether `platform-commons`/`advertisement`/`user`/`taxon`/`audit`/
-`attachment`/`provider-profile-spring-boot-starter` changed since their last install
-and only rebuilds those
+`run.sh` auto-detects whether any module that `integration-tests/pom.xml` depends on (`platform-commons`, every domain starter, `marketplace-orchestrator`, `marketplace-rest-api`, `marketplace-mcp`) changed since its last install and only rebuilds those
 before testing (~1:47-3:35 vs. 3-7 min walking the full reactor every time) — no manual flag
 needed for the common case. `--no-check` skips that detection entirely, testing against whatever
 is already in `~/.m2` even if stale — only for deliberately reproducing behavior against an older
-build. See `CLAUDE.md` for the full rule.
+build. See [`.claude/rules/integration-tests.md`](../.claude/rules/integration-tests.md) for the full rule.
 
 ### Windows
 
@@ -44,8 +41,7 @@ wsl bash integration-tests/run.sh
 wsl bash integration-tests/run.sh AdvertisementRepositoryTest
 ```
 
-Or, without a local Java install at all: `scripts\build-and-test.bat --integration` (a different
-tool, container-based — no `--no-check`, single-class selection via `--integration-test` instead).
+The Windows entry point `scripts\build-and-test.bat` runs the unit and integration stages through `scripts\clean.bat --unit --integration`; it takes no single-class argument.
 
 ### Direct Maven (no script, no reports folder)
 
@@ -53,14 +49,13 @@ tool, container-based — no `--no-check`, single-class selection via `--integra
 mvn -pl integration-tests -am test
 ```
 
-`-am` also builds whichever starters `integration-tests` currently depends on — required, since
-they aren't otherwise built by a scoped `-pl integration-tests` alone.
+`-am` also builds the starters `integration-tests` depends on from source; without it, Maven uses the starter JARs already installed in `~/.m2`.
 
 ### From an IDE (IntelliJ)
 
 Run any `*Test` class directly via the gutter icon — no script needed. `SharedEnvConfig` resolves
 the repo-root `.env` correctly even when IntelliJ sets the module directory (not the reactor root)
-as the working directory (see `.claude/nav/adr-index.md`). On a normal developer machine, no env
+as the working directory (see [`.claude/nav/adr-index.md`](../.claude/nav/adr-index.md)). On a normal developer machine, no env
 vars are required — the sandbox-only `--sandbox` workarounds (also documented there) do not apply.
 
 ## What `run.sh` does
@@ -69,10 +64,10 @@ vars are required — the sandbox-only `--sandbox` workarounds (also documented 
    `INTEGRATION_TESTS_POSTGRES_FIXED_PORT=25432`) — omit on a normal developer machine. Since Ryuk
    is disabled, also removes any Testcontainers container leaked by a prior crashed `--sandbox` run
    (`docker ps -aq --filter "label=org.testcontainers=true" | xargs -r docker rm -f`).
-2. Runs `./mvnw -pl integration-tests -am test`, optionally scoped to one test class via
+2. Runs `./mvnw -pl integration-tests test` (starter JARs come from `~/.m2`, no `-am`), optionally scoped to one test class via
    `-Dtest=<ClassName> -Dsurefire.failIfNoSpecifiedTests=false`.
 3. Streams full Maven/Testcontainers output live.
-4. Writes `integration-tests/reports/run.log` (full output) and
+4. Writes `scripts/logs/integration-tests/run.log` (full output) and
    `integration-tests/reports/surefire/` (one `.txt`/`.xml` report per test class, copied from
    Maven's own `target/surefire-reports/`).
 
@@ -80,35 +75,92 @@ vars are required — the sandbox-only `--sandbox` workarounds (also documented 
 
 ## Test classes (`src/test/java/org/ost/integrationtests/`)
 
+Paths are relative to that package; the `levelN/` prefix is the test level. Classes without a `levelN/` prefix are scaffolding.
+
 | Class | Kind | What it covers |
 |---|---|---|
-| `PostgresContainerSmokeTest` | Testcontainers, no Spring context | Proves the scaffolding itself: container starts, Liquibase applies a trivial changelog, a verification query succeeds |
-| `advertisement/AdvertisementRepositoryTest` | Testcontainers + `@SpringBootTest` | Real SQL correctness for `AdvertisementRepository` — the highest-risk dynamic-SQL paths (filter, sort, pagination, optimistic locking), against real `advertisement-spring-boot-starter` + `user-spring-boot-starter` autoconfiguration |
-| `advertisement/AdvertisementSnapshotDtoTest` | Plain JUnit, no Spring, no DB | `AdvertisementSnapshotDto.diff()` — pure field-comparison logic, zero side effects |
-| `advertisement/AdvertisementServiceHtmlSanitizationTest` | Plain JUnit + Mockito, no Spring, no DB | `AdvertisementService`'s HTML sanitization policy (OWASP sanitizer + Jsoup visible-text-length cap), tested through the real public `save()` entry point, not the `private static sanitizeHtml()` directly |
-| `advertisement/AdvertisementServiceCategoryFilterTest` | Plain JUnit + Mockito, no Spring, no DB | `AdvertisementService.getFiltered()`/`count()` resolve a category-name filter to taxon ids before querying the repository, short-circuiting to empty/zero without a repository call when no taxon matches, and degrading to no restriction when the taxon starter is absent |
-| `taxon/TaxonRepositoryTest` | Testcontainers + `@SpringBootTest` | `TaxonRepository.findByIds()` — deliberately **includes** soft-deleted rows (not excludes; see `taxon-spring-boot-starter/CLAUDE.md` on why `DefaultTaxonPort.indexById()` needs deleted taxons visible) |
-| `taxon/TaxonPortTranslationFallbackTest` | Testcontainers + `@SpringBootTest` | `TaxonPort.findById()`'s translation-fallback chain (requested locale → configured default → first available → blank), tested through the public port, not the package-private `resolveTranslation()` — see `.claude/nav/adr-index.md` |
-| `taxon/TaxonServiceTest` | Testcontainers + `@SpringBootTest` | `TaxonService.update()` preserves `deletedBy` on an already soft-deleted taxon (Spring Data JDBC's full-row `UPDATE` was silently reverting it to `NULL`) |
-| `taxon/TaxonSnapshotDtoTest` | Plain JUnit, no Spring, no DB | `TaxonSnapshotDto.diff()` — pure field-comparison logic, direct analogy with `AdvertisementSnapshotDtoTest` |
-| `taxon/TaxonAssignmentRepositoryTest` | Testcontainers + `@SpringBootTest` | `TaxonAssignmentRepository`'s many-to-many join table: idempotent `assign()` (`ON CONFLICT DO NOTHING`), `unassign()`/`deleteAllByEntity()` scoping, both directions of bulk lookup, both count variants |
-| `user/UserRepositoryTest` | Testcontainers + `@SpringBootTest` | `UserRepository.save()`/`updateProfile()` — optimistic locking, and that the narrower `UserProfileUpdate` entity structurally cannot touch `email`/`passwordHash` |
-| `user/UserServiceTest` | Plain JUnit + Mockito, no Spring, no DB | `UserService.register()` rate-limiting: threshold blocks before save, duplicate-key failures count, successful registration does **not** reset the IP counter (asymmetry vs. login), different IPs tracked separately |
-| `user/SettingsSnapshotDtoTest` | Plain JUnit, no Spring, no DB | `SettingsSnapshotDto.diff()` — pure field-comparison logic, direct analogy with `AdvertisementSnapshotDtoTest` |
-| `user/UserSettingsDtoTest` | Plain JUnit, no Spring, no DB | Confirms Jackson's builder-based deserialization correctly applies `UserSettingsDto`'s `@Builder.Default timelinePageSize`/`providerProfilesPageSize` for a JSON payload missing that key |
-| `attachment/AttachmentServiceTest` | Plain JUnit + Mockito, no Spring, no DB | `AttachmentService.commitTempUploadsQuiet()` cleans up already-moved files on a mid-batch `storageService.move()` failure, instead of leaking them |
-| `attachment/AttachmentServiceTransactionTest` | Testcontainers + `@SpringBootTest` + `@MockitoBean` | `AttachmentService.upload()` rolls back its DB row (real transaction, real Postgres) when a post-save step throws |
-| `attachment/AttachmentCleanupServiceTest` | Plain JUnit + Mockito, no Spring, no DB | `AttachmentCleanupService.deleteAttachments()` deletes DB rows before S3 objects (`InOrder`-verified), and a storage failure never affects the already-completed DB delete |
-| `attachment/AttachmentRepositoryTest` | Testcontainers + `@SpringBootTest` + `@MockitoBean` | Soft-delete visibility, the two-step restore-to-urls flow, retention-based cleanup selection, and both `loadMediaStats()` overloads (including the bulk one's `ROW_NUMBER() OVER (PARTITION BY entity_id ...)` window function) |
-| `attachment/AttachmentSnapshotRepositoryTest` | Testcontainers + `@SpringBootTest` + `@MockitoBean` | `AttachmentSnapshotRepository`'s URL-history round-trip (insert + `getPrevUrls`/`getUrlsById`) and `deleteOlderThan()`'s retention-window cutoff |
-| `attachment/AttachmentSnapshotServiceTest` | Plain JUnit + Mockito, no Spring, no DB | `AttachmentSnapshotService`'s filename resolution (real filename vs. URL-segment fallback when no matching attachment row exists) and independent resolution of duplicate original filenames across URLs |
-| `audit/AuditLogRepositoryTest` | Testcontainers + `@SpringBootTest` | `AuditLogRepository.findTimeline()`/`getSnapshotContent()`'s `version`-numbering subqueries get an `id` tiebreaker for same-`created_at` rows |
-| `providerprofile/ProviderProfileRepositoryTest` | Testcontainers + `@SpringBootTest` | Real SQL correctness for `ProviderProfileRepository` — filter (kind, cityTaxonId), sort, pagination, `findOwnerIds()`, optimistic-locked `save()`/`delete()` — against real `provider-profile-spring-boot-starter` + `user-spring-boot-starter` autoconfiguration |
-| `providerprofile/ProviderProfileServiceTest` | Plain JUnit + Mockito, no Spring, no DB | `ProviderProfileService`'s HTML sanitization policy (mirrors `AdvertisementServiceHtmlSanitizationTest`), the `kind == SUPPORT` requires-privileged-actor authorization rule (accept/reject), and that a new profile's `actor_id` is taken from the `targetUserId` parameter, not the acting user, when an admin creates a profile on another user's behalf |
-| `providerprofile/ProviderProfileSnapshotDtoTest` | Plain JUnit, no Spring, no DB | `ProviderProfileSnapshotDto.diff()` — pure field-comparison logic — plus a Jackson polymorphic round-trip (de)serialization test, the first of any `AuditableSnapshot` subtype to have one |
-| `SharedEnvConfigTest` | Plain JUnit, no Spring, no DB | `SharedEnvConfig.require()` walking up directories to find the repo-root `.env`, and its failure modes (no `.env` in range, key missing from an `.env` that does exist) |
-| `user/UserPreferencesRepositoryTest` | Testcontainers + `@SpringBootTest` | `UserPreferencesRepository.save()`'s optimistic locking embedded in the `settings` JSONB column's own `version` field (fresh row starts at 0, stale version throws, correct version succeeds and increments) |
-| `level1/feedback/FeedbackRepositoryTest` | Testcontainers + `@SpringBootTest` | `FeedbackRepository`'s persistence, ordering and counts of feedback entries and replies, the rating aggregate, the moderation queue and the deletes by owning entity, and that one `feedback_content` row cannot be linked to two entries or two replies (`uq_feedback_content_id`, `uq_feedback_comment_content_id`) |
+| `PostgresContainerSmokeTest` | Testcontainers, no Spring context | The shared Postgres container starts and a Liquibase changelog applies to it |
+| `SharedEnvConfigTest` | Plain JUnit | `SharedEnvConfig` walks up from a start directory to find the repo-root `.env`, using isolated temp directories |
+| `level1/advertisement/AdvertisementRepositoryTest` | Testcontainers + Spring | `AdvertisementRepository`'s dynamic SQL (filter, sort, pagination, optimistic locking) against real production SQL |
+| `level1/advertisement/AdvertisementServiceCategoryFilterTest` | Plain JUnit + Mockito | `AdvertisementService`'s query and count pass the taxon predicate from `TaxonPort` to the repository, including the no-restriction cases |
+| `level1/advertisement/AdvertisementServiceHtmlSanitizationTest` | Plain JUnit + Mockito | The HTML sanitization policy and both description length limits of `AdvertisementService.save`, with a mocked repository |
+| `level1/advertisement/AdvertisementSnapshotDtoTest` | Plain JUnit | `AdvertisementSnapshotDto.diff`, with no Spring context and no database |
+| `level1/advertisement/AdvertisementTitleSearchIndexTest` | Testcontainers + Spring | The trigram index serves the advertisement title `ILIKE` search at 5000 rows |
+| `level1/apikey/ApiKeyHasherTest` | Plain JUnit | `ApiKeyHasher`, pure unit logic |
+| `level1/apikey/ApiKeyRepositoryTest` | Testcontainers + Spring | `ApiKeyRepository` lookups, per-owner scoping, revocation and bulk deletion against real Postgres |
+| `level1/apikey/ApiKeyServiceTest` | Testcontainers + Spring | `ApiKeyService` create, resolve, list, revoke (including the not-found and already-revoked cases) and delete-for-actor against real Postgres |
+| `level1/attachment/AttachmentCleanupServiceTest` | Plain JUnit + Mockito | `AttachmentCleanupService.cleanup` deletes DB rows before storage objects and commits them independently of storage deletes |
+| `level1/attachment/AttachmentRepositoryTest` | Testcontainers + Spring | `AttachmentRepository` dynamic SQL: soft-delete visibility, restore flow, retention cleanup selection and the `loadMediaStats` window query |
+| `level1/attachment/AttachmentServiceTest` | Plain JUnit + Mockito | `commitTempUploadsQuiet` cleans up already-moved files when a mid-batch storage move fails |
+| `level1/attachment/AttachmentServiceTransactionTest` | Testcontainers + Spring | A failing `captureMediaChanges` rolls back the `save` in `AttachmentService.upload` on a real Postgres transaction |
+| `level1/attachment/AttachmentSnapshotRepositoryTest` | Testcontainers + Spring | The snapshot URL-history round-trip, the `findChanges` schema-version envelope and `deleteOlderThan` retention cutoff |
+| `level1/attachment/AttachmentSnapshotServiceTest` | Plain JUnit + Mockito | `AttachmentSnapshotService` filename resolution: the real filename versus the URL-segment fallback, and duplicate original filenames resolved independently |
+| `level1/audit/AuditLogRepositoryTest` | Testcontainers + Spring | The `version`-numbering subqueries of `findTimeline()` and `getSnapshotContent()` break `created_at` ties by `id` |
+| `level1/contact/ContactInfoDtoTest` | Plain JUnit | `ContactInfoDto.presentChannels`, pure field inspection |
+| `level1/contact/ContactRepositoryTest` | Testcontainers + Spring | `ContactRepository` against real Postgres; entity ids are synthetic longs because the contact tables carry no FK |
+| `level1/contact/ContactServiceTest` | Testcontainers + Spring | The `ContactService.save` upsert, which looks up an existing row by `(entityType, entityId)` itself |
+| `level1/feedback/FeedbackCommentSnapshotDtoTest` | Plain JUnit | `FeedbackCommentSnapshotDto.diff`, pure field comparison |
+| `level1/feedback/FeedbackModerationStatusTest` | Plain JUnit | `FeedbackModerationStatus.isHidden`, a pure predicate over the enum constants |
+| `level1/feedback/FeedbackRepositoryTest` | Testcontainers + Spring | `FeedbackRepository` against real Postgres; entity ids are synthetic longs because the polymorphic `entity_id` columns carry no FK |
+| `level1/feedback/FeedbackServiceTest` | Testcontainers + Spring | Sanitization, edit-window enforcement and the aggregate recompute in `FeedbackService.save`, `saveComment` and `deleteComment` |
+| `level1/feedback/FeedbackSnapshotDtoTest` | Plain JUnit | `FeedbackSnapshotDto.diff`, pure field comparison |
+| `level1/promotion/PromotionPlacementRepositoryTest` | Testcontainers + Spring | `PromotionPlacementService` and `PromotionPlacementRepository` against real Postgres; ids are synthetic longs because `promotion_placement` has no FK |
+| `level1/promotion/PromotionReasonTest` | Plain JUnit | The ranks that order promoted entries, and the scope that restricts and pins nothing |
+| `level1/providerprofile/ProviderProfileRepositoryTest` | Testcontainers + Spring | `ProviderProfileRepository` against real Postgres, booting the user starter for `userLiquibase` ordering |
+| `level1/providerprofile/ProviderProfileServiceTest` | Plain JUnit + Mockito | SUPPORT-privilege authorization, HTML sanitization and `TaxonPort` filter resolution in `ProviderProfileService` |
+| `level1/providerprofile/ProviderProfileSnapshotDtoTest` | Plain JUnit | `ProviderProfileSnapshotDto.diff`, plus a Jackson polymorphic (de)serialization round-trip |
+| `level1/taxon/TaxonAssignmentRepositoryTest` | Testcontainers + Spring | `TaxonAssignmentRepository` on real PostgreSQL: idempotent `assign`, `unassign`, the entity lookups and `countByTaxonIds` |
+| `level1/taxon/TaxonCategoryAndCityPredicateTest` | Testcontainers + Spring | The predicate `Taxon` builds for a consumer's statement, run against a table the test owns, the way a consumer appends it |
+| `level1/taxon/TaxonPortTranslationFallbackTest` | Testcontainers + Spring | The translation fallback of `TaxonPort.findById` (requested locale, default locale, first available, blank), tested through the public port |
+| `level1/taxon/TaxonRepositoryTest` | Testcontainers + Spring | `TaxonRepository.findByIds` returns soft-deleted rows alongside active ones |
+| `level1/taxon/TaxonServiceTest` | Testcontainers + Spring | `TaxonService.update` keeps `deleted_by` on an already soft-deleted taxon |
+| `level1/taxon/TaxonSnapshotDtoTest` | Plain JUnit | `TaxonSnapshotDto.diff`, with no Spring context and no database |
+| `level1/user/SettingsSnapshotDtoTest` | Plain JUnit | `SettingsSnapshotDto.diff`, pure field comparison |
+| `level1/user/UserPreferencesRepositoryTest` | Testcontainers + Spring | `UserPreferencesRepository`: optimistic locking embedded in the `settings` JSONB `version` field, and locale persistence |
+| `level1/user/UserRepositoryTest` | Testcontainers + Spring | `UserRepository.updateProfile` applies optimistic locking and cannot change `email` or `passwordHash` |
+| `level1/user/UserServiceTest` | Plain JUnit + Mockito | The registration rate-limit counter in `UserService.register`: keyed on the client IP, counts only `DuplicateKeyException` failures, throws `TooManyAttemptsException` at the threshold |
+| `level1/user/UserSettingsDtoTest` | Plain JUnit | Builder-based deserialization applies the `@Builder.Default` page sizes when a JSON payload omits the key |
+| `level2/orchestrator/FeedbackAccessServiceTest` | Testcontainers + Spring | `FeedbackAccessService`'s merged moderation queue (filter, sort, status transitions) across real starters |
+| `level2/orchestrator/FeedbackCommentWriteServiceTest` | Testcontainers + Spring | The owner check of `FeedbackCommentWriteService`, composed through real domain starters |
+| `level2/orchestrator/OptionalStarterAbsenceTest` | Testcontainers + Spring | The orchestrator and domain starters start against real Postgres with each optional starter's configuration left out |
+| `level2/orchestrator/ProviderProfileDeleteTransactionTest` | Testcontainers + Spring | Deleting a provider profile is all-or-nothing: a rejected or failing delete leaves the profile, its contact, reviews, replies and rating summary in place |
+| `level2/restapi/DevToolsConfigTest` | Spring MockMvc (full stack) | The REST and MCP flow runner pages and their Postman collections are served only when `marketplace.dev-tools.enabled` is true |
+| `level2/restapi/OptionalStarterRestAbsenceTest` | Spring MockMvc (full stack) | Every REST operation answers without a server fault with each optional starter left out, and the operations that need it answer 503 |
+| `level3/mcp/McpEndToEndTest` | Testcontainers + Spring | The MCP endpoint over real HTTP with JSON-RPC: `tools/list` matches the live OpenAPI operation ids, and a subset of tools is invoked through the loopback REST call |
+| `level3/restapi/OperationCoverageTest` | Plain JUnit | Fails the build when an HTTP-mapped REST operation is neither reached by a scenario nor listed, with a reason, in the allow-list |
+| `level3/restapi/AdvertisementAuthorizationScenarioTest` | Spring MockMvc (full stack) | Cross-user ownership checks and an optimistic-locking conflict, against persisted rows |
+| `level3/restapi/AdvertisementMatrixScenarioTest` | Spring MockMvc (full stack) | Every advertisement operation across the anonymous, owner, stranger, moderator and administrator roles, with validation and precondition edges |
+| `level3/restapi/AdvertisementMediaMatrixScenarioTest` | Spring MockMvc (full stack) | Every advertisement media operation (gallery list, upload, video link, item delete) across four roles, with validation edges |
+| `level3/restapi/AdvertisementMediaScenarioTest` | Spring MockMvc (full stack) | An advertisement's photo and video gallery through its media endpoints, with the gallery's history and restore |
+| `level3/restapi/AdvertisementPaginationScenarioTest` | Spring MockMvc (full stack) | The filter, sort and pagination requests of `GET /api/advertisements` against real data, for every field the UI query bar exposes |
+| `level3/restapi/ApiAuthenticationChainScenarioTest` | Spring MockMvc (full stack) | Which credential each endpoint accepts on the real security chains, and the failed-login limit on API-key issuance |
+| `level3/restapi/ApiKeyMatrixScenarioTest` | Spring MockMvc (full stack) | API-key issuance, listing and revocation across the anonymous, bearer and basic credential shapes |
+| `level3/restapi/ApiWriteRateLimitScenarioTest` | Spring MockMvc (full stack) | The per-account write limit on the bearer chain: 429 on the 61st write in a minute, while reads and other accounts pass |
+| `level3/restapi/AuditHistoryScenarioTest` | Spring MockMvc (full stack) | Who may read per-entity history, the global timeline and a snapshot, and restoring a snapshot through a normal update |
+| `level3/restapi/AuditTimelineMatrixScenarioTest` | Spring MockMvc (full stack) | The global audit timeline across the anonymous, moderator and administrator roles, with its sort, filter and paging validation |
+| `level3/restapi/ContactMatrixScenarioTest` | Spring MockMvc (full stack) | Every contact operation (channel lists, reveals, view counts) across four roles, with validation and rate-limit edges |
+| `level3/restapi/ContactScenarioTest` | Spring MockMvc (full stack) | Public contact channels and rate-limited reveals, owner-only view counts, and an advertisement showing its owner's profile contact |
+| `level3/restapi/FeedbackMatrixScenarioTest` | Spring MockMvc (full stack) | Every feedback operation across the anonymous, owner, reviewer, moderator, stranger and administrator roles, with validation and precondition edges |
+| `level3/restapi/FeedbackScenarioTest` | Spring MockMvc (full stack) | Provider-profile reviews: public list and aggregate, one review per user, owner-only replies, author-only edits, flags and the daily review limit |
+| `level3/restapi/ModerationMatrixScenarioTest` | Spring MockMvc (full stack) | Every moderation operation across five roles, with filter validation and decision edges |
+| `level3/restapi/ModerationScenarioTest` | Spring MockMvc (full stack) | The moderation queue of flagged reviews and replies, approve and confirm-violation decisions, and the access rules around them |
+| `level3/restapi/MyAccountMatrixScenarioTest` | Spring MockMvc (full stack) | The caller's own account operations (language switch, page-size settings) with validation, precondition and authentication edges |
+| `level3/restapi/PromotedProviderProfileScenarioTest` | Spring MockMvc (full stack) | Promoted provider profiles inside the ordinary list: badge fields, default order, filter and sort, and the reaction to review changes and deletion |
+| `level3/restapi/ProviderProfileAuthorizationScenarioTest` | Spring MockMvc (full stack) | Provider-profile ownership rules: non-owners are forbidden from writes, the owner and an administrator may update, and a non-owner cannot restore a snapshot |
+| `level3/restapi/ProviderProfileMatrixScenarioTest` | Spring MockMvc (full stack) | Every provider-profile operation across the anonymous, owner, stranger, moderator and administrator roles |
+| `level3/restapi/ProviderProfilePaginationScenarioTest` | Spring MockMvc (full stack) | Filter, sort and pagination of `GET /api/provider-profiles` against real data, one profile per actor |
+| `level3/restapi/ProviderProfileScenarioTest` | Spring MockMvc (full stack) | Creating a provider profile with real taxon category and city ids, and the category and city names resolving from real taxon data |
+| `level3/restapi/PublicEndpointsScenarioTest` | Spring MockMvc (full stack) | Unauthenticated infrastructure endpoints: the health probe and the sitemap |
+| `level3/restapi/SnapshotRestoreScenarioTest` | Spring MockMvc (full stack) | Restoring advertisements, taxons and users to a recorded snapshot through their REST restore endpoints |
+| `level3/restapi/TaxonAdminScenarioTest` | Spring MockMvc (full stack) | Privilege checks on taxon writes, and locale fallback to English for an unrequested locale |
+| `level3/restapi/TaxonCatalogScenarioTest` | Spring MockMvc (full stack) | The taxon catalog over REST: public listing by type and locale, admin and moderator updates with optimistic locking, history and snapshot restore |
+| `level3/restapi/TaxonMatrixScenarioTest` | Spring MockMvc (full stack) | Every taxon operation across the anonymous, plain, moderator and administrator roles, with validation and precondition edges |
+| `level3/restapi/UserAdminScenarioTest` | Spring MockMvc (full stack) | Role rules on user management: who may change a role, delete an account, and switch language |
+| `level3/restapi/UserApiKeyAdvertisementScenarioTest` | Spring MockMvc (full stack) | Create user, issue an API key, create several advertisements, end to end |
+| `level3/restapi/UserMatrixScenarioTest` | Spring MockMvc (full stack) | Every user operation across five roles, with validation, precondition and rate-limit edges |
+| `level3/restapi/UserPaginationScenarioTest` | Spring MockMvc (full stack) | The full filter, sort and pagination spectrum of the users endpoint, for every field the UI query bar exposes |
+| `level3/restapi/UserRegistrationScenarioTest` | Spring MockMvc (full stack) | Registering the same email twice against a real unique index, and the `DuplicateKeyException` mapping end to end |
+| `level3/restapi/UserSettingsScenarioTest` | Spring MockMvc (full stack) | The caller's paginated-list settings over REST: ETag read, optimistic-locked save, per-user history and snapshot restore |
 
 ### `PostgresContainerSmokeTest`
 
@@ -116,13 +168,13 @@ vars are required — the sandbox-only `--sandbox` workarounds (also documented 
 |---|---|
 | container starts, changelog applies, verification query succeeds | Testcontainers container lifecycle + Liquibase mechanics work end-to-end — the load-bearing assumption every other test class in this module depends on |
 
-### `advertisement/AdvertisementRepositoryTest`
+### `level1/advertisement/AdvertisementRepositoryTest`
 
 Boots both `advertisement-spring-boot-starter` and `user-spring-boot-starter`'s real
 autoconfiguration in one Spring context (satisfying `AdvertisementAutoConfiguration`'s
 `@DependsOn("userLiquibase")`, needed for changelog ordering — not for an FK constraint, since
 `advertisement.created_by` → `user_information.id` has no SQL-level FK). Uses
-`RepositoryTestSupport` + `TestDataCleaner` (see `CLAUDE.md` "Reusable test support").
+`RepositoryTestSupport` + `TestDataCleaner` (see [`.claude/rules/integration-tests.md`](../.claude/rules/integration-tests.md) "Reusable test support (steps/blocks)").
 
 | Test | Verifies |
 |---|---|
@@ -130,12 +182,12 @@ autoconfiguration in one Spring context (satisfying `AdvertisementAutoConfigurat
 | `save_staleVersion_throwsStaleWriteException` | Optimistic locking rejects a `save()` update carrying a stale `version` (native Spring Data JDBC `@Version` check on `AdvertisementCrudRepository.save()`, caught and rethrown as `StaleWriteException`) |
 | `findByFilter_titleFilter_returnsOnlyMatchingRows` | `SqlFilterBuilder`'s title `ILIKE` filter matches only the intended rows |
 | `findByFilter_emptyFilter_returnsAllRows` | An empty filter returns every non-deleted row, no accidental narrowing |
-| `findByFilter_sortByTitle_ordersAscending` | `OrderByBuilder`'s sort-alias map produces a correct `ORDER BY` |
+| `findByFilter_sortByTitle_ordersAscending` | `OrderByBuilder` produces a correct `ORDER BY` for a title sort |
 | `findByFilter_pagination_respectsLimitAndOffset` | `PaginationSqlBuilder`'s `LIMIT`/`OFFSET` clause slices correctly across pages |
 | `softDelete_staleVersion_throwsStaleWriteException` | Optimistic locking rejects a `softDelete()` call with a stale `version` |
 | `softDelete_currentVersion_succeedsAndExcludesRowFromFilter` | A correct-version `softDelete()` succeeds and the row disappears from subsequent filtered queries |
 
-### `advertisement/AdvertisementSnapshotDtoTest`
+### `level1/advertisement/AdvertisementSnapshotDtoTest`
 
 No Spring context, no DB — `AdvertisementSnapshotDto.diff()` is pure `Objects.equals()` field
 comparison building `ChangeEntry.FieldChange` records.
@@ -152,15 +204,15 @@ comparison building `ChangeEntry.FieldChange` records.
 | `constructor_categoryIdsAlwaysSorted_regardlessOfInputOrder` | The record's compact constructor normalizes `categoryIds` ordering regardless of insertion order |
 | `constructor_nullCategoryIds_defaultsToEmptyList` | A `null` `categoryIds` argument never leaks a `null` into the record — defaults to `List.of()` |
 
-### `taxon/TaxonRepositoryTest`
+### `level1/taxon/TaxonRepositoryTest`
 
 | Test | Verifies |
 |---|---|
 | `save_staleVersion_throwsStaleWriteException` | Optimistic locking rejects a `save()` update carrying a stale `version` (native Spring Data JDBC `@Version` check on `TaxonCrudRepository.save()`, caught and rethrown as `StaleWriteException`) |
-| `findByIds_includesSoftDeletedRows` | A soft-deleted taxon id is deliberately still returned by the bulk lookup — `findByIds()` has no `deleted_at` filter, by design (its only caller, `DefaultTaxonPort.indexById()`, needs deleted taxons visible; see `taxon-spring-boot-starter/CLAUDE.md`) |
+| `findByIds_includesSoftDeletedRows` | A soft-deleted taxon id is deliberately still returned by the bulk lookup — `findByIds()` has no `deleted_at` filter, by design (its only caller, `DefaultTaxonPort.indexById()`, needs deleted taxons visible; see [`.claude/rules/taxon-spring-boot-starter.md`](../.claude/rules/taxon-spring-boot-starter.md)) |
 | `findByIds_returnsActiveRows` | Non-deleted rows come back correctly alongside the deleted ones |
 
-### `taxon/TaxonPortTranslationFallbackTest`
+### `level1/taxon/TaxonPortTranslationFallbackTest`
 
 Fixture setup uses `TaxonRepository`/`TaxonTranslationRepository` directly (bypassing
 `TaxonService.create()`'s validation) to reach incomplete-translation states the public API alone
@@ -173,26 +225,26 @@ can't produce.
 | `findById_requestedAndDefaultLocaleMissing_fallsBackToFirstAvailableTranslation` | Both missing falls back to whichever translation exists |
 | `findById_noTranslationsAtAll_returnsBlankNameNotError` | Zero translations is a blank name, not an exception |
 
-### `user/UserRepositoryTest`
+### `level1/user/UserRepositoryTest`
 
 | Test | Verifies |
 |---|---|
 | `save_staleVersion_throwsStaleWriteException` | Optimistic locking rejects a `save()` update carrying a stale `version` (native Spring Data JDBC `@Version` check on `UserCrudRepository.save()`, caught and rethrown as `StaleWriteException`) |
 | `updateProfile_staleVersion_throwsStaleWriteException` | Optimistic locking rejects a stale-`version` profile update |
 | `updateProfile_currentVersion_succeedsAndUpdatesNameAndRole` | Correct-version update succeeds |
-| `updateProfile_cannotAlterEmailOrPasswordHash` | `UserProfileUpdate`'s narrower entity (no `email`/`passwordHash` mapped properties) structurally cannot touch those columns, even if attempted — see `user-spring-boot-starter/CLAUDE.md` |
+| `updateProfile_cannotAlterEmailOrPasswordHash` | `UserProfileUpdate`'s narrower entity (no `email`/`passwordHash` mapped properties) structurally cannot touch those columns, even if attempted — see [`.claude/rules/user-spring-boot-starter.md`](../.claude/rules/user-spring-boot-starter.md) |
 
-### `user/UserServiceTest`
+### `level1/user/UserServiceTest`
 
 | Test | Verifies |
 |---|---|
 | `register_success_savesUser` | Baseline: a normal registration succeeds |
 | `register_duplicateEmail_incrementsAttemptsAndPropagatesException` | A duplicate-key failure counts toward the rate-limit bucket and still propagates |
-| `register_thresholdReached_throwsIllegalStateException_beforeAttemptingSave` | Once the threshold is hit, the save is never attempted — fails fast |
+| `register_thresholdReached_throwsTooManyAttemptsException_beforeAttemptingSave` | Once the threshold is hit, the save is never attempted — fails fast |
 | `register_successAfterDuplicateKeyFailures_doesNotResetAttempts` | The register/login rate-limit asymmetry: unlike login, a successful registration does **not** reset the IP's attempt counter |
 | `register_differentIpsTrackedSeparately` | Two different IPs never share a rate-limit bucket |
 
-### `user/SettingsSnapshotDtoTest`
+### `level1/user/SettingsSnapshotDtoTest`
 
 No Spring context, no DB — direct analogy with `AdvertisementSnapshotDtoTest`.
 
@@ -207,19 +259,20 @@ No Spring context, no DB — direct analogy with `AdvertisementSnapshotDtoTest`.
 | `diff_allFieldsChanged_returnsAllChangedFields` | All 4 fields changing surface in one `diff()` call |
 | `allFields_returnsEveryFieldWithNullOldValue` | `allFields()` lists every field with a `null` old value |
 
-### `advertisement/AdvertisementServiceCategoryFilterTest`
+### `level1/advertisement/AdvertisementServiceCategoryFilterTest`
 
 Plain JUnit + Mockito, no Spring, no DB.
 
 | Test | Verifies |
 |---|---|
-| `getFiltered_noCategoryFilterRequested_appliesNoRestriction` | No category filter in the request means no restriction applied |
-| `getFiltered_categoryFilterMatchesNothing_returnsEmptyWithoutQueryingRepository` | A category filter that resolves to zero taxon ids short-circuits to empty, never reaching the repository |
-| `getFiltered_categoryFilterMatchesSome_appliesResolvedIds` | Resolved taxon ids are passed through to the repository query |
-| `getFiltered_categoryFilterRequestedButTaxonStarterAbsent_appliesNoRestriction` | Graceful degradation when the taxon starter isn't on the classpath |
-| `count_categoryFilterMatchesNothing_returnsZeroWithoutQueryingRepository` | Same short-circuit behavior for `count()` |
+| `getFiltered_taxonPredicateResolved_passesPredicateToRepository` | A resolved taxon predicate is passed to the repository query |
+| `getFiltered_taxonStarterAbsent_passesNullPredicateToRepository` | No taxon predicate reaches the repository when the taxon starter is absent |
+| `getFiltered_noTaxonFilterRequested_passesNullPredicateToRepository` | No taxon predicate when the request has no category or city filter |
+| `count_taxonPredicateResolved_passesPredicateToRepository` | Same delegation for `count()` |
+| `count_taxonStarterAbsent_passesNullPredicateToRepository` | Same degradation for `count()` when the taxon starter is absent |
+| `count_noTaxonFilterRequested_passesNullPredicateToRepository` | Same no-restriction behavior for `count()` |
 
-### `attachment/AttachmentSnapshotRepositoryTest`
+### `level1/attachment/AttachmentSnapshotRepositoryTest`
 
 Testcontainers + `@SpringBootTest` + `@MockitoBean`.
 
@@ -230,7 +283,7 @@ Testcontainers + `@SpringBootTest` + `@MockitoBean`.
 | `getPrevUrls_noSnapshotExists_returnsEmpty` | No prior snapshot returns an empty result, not an exception |
 | `deleteOlderThan_removesOnlyRowsOlderThanTheGivenDays` | Retention cleanup only removes rows past the cutoff, leaves recent ones |
 
-### `attachment/AttachmentSnapshotServiceTest`
+### `level1/attachment/AttachmentSnapshotServiceTest`
 
 Plain JUnit + Mockito, no Spring, no DB.
 
@@ -252,15 +305,15 @@ Plain JUnit, no Spring, no DB.
 | `require_noEnvFileWithinSearchRange_throwsIllegalStateException` | No `.env` anywhere in range fails fast |
 | `require_envFilePresentButKeyMissing_throwsIllegalStateExceptionMentioningKey` | An `.env` that exists but lacks the requested key fails fast, naming the missing key |
 
-### `user/UserPreferencesRepositoryTest`
+### `level1/user/UserPreferencesRepositoryTest`
 
 Testcontainers + `@SpringBootTest`.
 
 | Test | Verifies |
 |---|---|
-| `save_freshUser_startsAtVersionZeroAndSucceeds` | A user with no prior settings row starts at `version` 0 |
-| `save_staleVersion_throwsStaleWriteException` | A stale `version` embedded in the `settings` JSONB column is rejected |
-| `save_currentVersion_succeedsAndIncrementsVersion` | A correct `version` succeeds and increments — same optimistic-locking shape as `User.version`, but scoped to the JSONB column, not a SQL column |
+| `saveSettings_freshActor_startsAtVersionZeroAndSucceeds` | A fresh actor's settings row starts at `version` 0 |
+| `saveSettings_staleVersion_throwsStaleWriteException` | A stale `version` embedded in the `settings` JSONB column is rejected |
+| `saveSettings_currentVersion_succeedsAndIncrementsVersion` | A correct `version` succeeds and increments — same optimistic-locking shape as `User.version`, but scoped to the JSONB column, not a SQL column |
 
 ---
 
@@ -271,10 +324,9 @@ Testcontainers + `@SpringBootTest`.
 2. Testcontainers: extend `AbstractPostgresIntegrationTest`, add the starter(s) you're testing as
    new `compile`-scope dependencies of `integration-tests/pom.xml` if not already present (never
    touch the starter's own pom), reuse `RepositoryTestSupport` + `TestDataCleaner` from
-   `support/` if your test needs actor-row auditing or optional-port stubbing (see `CLAUDE.md`
-   "Reusable test support" for the exact shape).
+   `support/` if your test needs actor-row auditing or optional-port stubbing (see [`.claude/rules/integration-tests.md`](../.claude/rules/integration-tests.md) "Reusable test support (steps/blocks)" for the exact shape).
 3. Plain unit test: just a normal JUnit 5 test class, no base class needed.
-4. Place it in `src/test/java/org/ost/integrationtests/<domain>/`.
+4. Place it in `src/test/java/org/ost/integrationtests/level<N>/<domain>/` (the level package says which layer it exercises).
 5. Run with `bash integration-tests/run.sh <ClassName> --sandbox` (drop `--sandbox` on a
    normal developer machine).
 6. Update the table above.

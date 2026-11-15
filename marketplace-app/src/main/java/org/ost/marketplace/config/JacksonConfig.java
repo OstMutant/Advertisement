@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import org.ost.platform.advertisement.dto.AdvertisementSnapshotDto;
+import org.ost.platform.feedback.dto.FeedbackCommentSnapshotDto;
+import org.ost.platform.feedback.dto.FeedbackSnapshotDto;
 import org.ost.platform.providerprofile.dto.ProviderProfileSnapshotDto;
 import org.ost.platform.taxon.dto.TaxonSnapshotDto;
 import org.ost.platform.user.dto.SettingsSnapshotDto;
@@ -14,6 +16,7 @@ import org.springframework.context.annotation.Configuration;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
+/** Defines the userSettingsObjectMapper bean and registers audit snapshot subtypes after construction. */
 @Configuration
 @RequiredArgsConstructor
 public class JacksonConfig {
@@ -36,7 +39,9 @@ public class JacksonConfig {
                 UserSnapshotDto.class,
                 SettingsSnapshotDto.class,
                 TaxonSnapshotDto.class,
-                ProviderProfileSnapshotDto.class
+                ProviderProfileSnapshotDto.class,
+                FeedbackSnapshotDto.class,
+                FeedbackCommentSnapshotDto.class
         );
     }
 }

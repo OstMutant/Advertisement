@@ -42,20 +42,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * Covers improvement-045 item 3: the registration-attempt rate-limiting counter in
- * {@link UserService#register}, keyed on {@code clientIp} alone (5 attempts / 15 min, counting
- * only {@link DuplicateKeyException} failures — see {@code user-spring-boot-starter/CLAUDE.md}).
- * Scoped to the threshold/key/reset logic that is actually ours to get wrong, not to Caffeine's
- * own time-based expiry (see {@code AuthServiceTest} in {@code marketplace-app} for the same
- * scoping rationale, and for the equivalent coverage of {@code AuthService.login()}'s counter —
- * keyed on {@code remoteAddr|email} and reset on success, unlike this one).
- *
- * <p>No Spring context, no Testcontainers — {@link UserRepository}/{@link PasswordEncoder}/
- * {@link ComponentFactory} are mocked directly. Lives in {@code integration-tests} because
- * {@link UserService} belongs to {@code user-spring-boot-starter}, a domain starter that never
- * carries its own test code (see {@code integration-tests/CLAUDE.md}).</p>
- */
+/** Verifies the registration rate-limit counter in {@code UserService.register} counts only DuplicateKeyException failures and throws TooManyAttemptsException at the threshold. */
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {
 
@@ -106,10 +93,7 @@ class UserServiceTest {
         return dto;
     }
 
-    // doReturn/doThrow, not when(...).thenReturn/thenThrow — these two helpers re-stub the same
-    // mock method back and forth within a single test; when(...) would invoke the mock to record
-    // the stub, which re-triggers whatever throwing behavior is already configured, before the
-    // new stub can be attached.
+    // doReturn/doThrow instead of when(...): when(...) would invoke the mock and re-trigger the previously stubbed throw.
     private void stubSaveSucceeds() {
         doReturn(User.builder().id(1L).build()).when(userRepository).save(any());
     }

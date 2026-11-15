@@ -24,13 +24,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * {@link UserProfileService#save} enforces service-boundary authorization: self-or-admin to edit
- * at all, and admin-editing-someone-else (never self, even an admin's own role) specifically to
- * change {@code role} -- the same single write path handles both name and role, so a missing
- * server-side role check would otherwise let the role field bypass the UI's read-only guard.
- * A self-edit reuses the one actor fetch instead of fetching the same row twice.
- */
+/** Pins {@link UserProfileService#save}'s server-side role guard, so the role field cannot bypass the UI's read-only check. */
 @ExtendWith(MockitoExtension.class)
 class UserProfileServiceTest {
 

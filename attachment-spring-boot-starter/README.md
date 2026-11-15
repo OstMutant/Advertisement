@@ -38,8 +38,7 @@ business-logic classes (`AttachmentCleanupService` only runs the scheduled sweep
   `AttachmentSnapshotRepository`'s last-stored one and persists the result as a new
   `attachment_snapshot` row; a plain delete/restore does not — its own row-level history is
   already the `deleted_at`/`deleted_by_actor_id` columns.
-- **Delete/restore:** `AttachmentPort.delete`/`restoreToUrls` resolve the current actor from
-  `CurrentActorHook` before calling `AttachmentService`; `softDeleteAll` instead takes an
+- **Delete/restore:** `AttachmentPort.delete`/`restoreToUrls` are delegated to `AttachmentService`, which resolves the current actor from `CurrentActorHook`; `softDeleteAll` instead takes an
   already-resolved actor id from its caller. Each updates `attachment` rows via
   `AttachmentRepository` (soft-delete sets `deleted_at`/`deleted_by_actor_id`; restore un-deletes
   the target urls and re-deletes the rest) — the S3 object itself is never touched here, only the

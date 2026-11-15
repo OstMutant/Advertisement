@@ -8,8 +8,7 @@ Plain Java library, no Spring Boot autoconfiguration, no domain knowledge — mi
 shape. Provides `HtmlSanitizer.sanitize(html, maxVisibleTextLength)`
 (`org.ost.sanitizer.HtmlSanitizer`), used by `advertisement-spring-boot-starter`'s
 `AdvertisementService` and `provider-profile-spring-boot-starter`'s `ProviderProfileService` to
-sanitize rich-text input and enforce a visible-text-length cap, replacing what used to be two
-near-identical private implementations.
+sanitize rich-text input and enforce a visible-text-length cap, as a single shared implementation.
 
 ---
 

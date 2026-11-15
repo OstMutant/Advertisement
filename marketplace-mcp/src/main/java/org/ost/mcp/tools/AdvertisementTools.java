@@ -112,7 +112,7 @@ public class AdvertisementTools {
     }
 
     @McpTool(name = "patchAdvertisement",
-            description = "Changes only the fields named in patch, sent as a JSON merge patch; null clears categoryIds or cityTaxonId, and null on title, description or adKind is refused with HTTP 400."
+            description = "Changes only the fields named in patch, sent as a JSON merge patch; null clears categoryIds or cityTaxonId, and null on title, description or adKind is refused with HTTP 400. "
                     + "Only its author, an administrator or a moderator may call it, with their API key. "
                     + "etag is the version returned by getAdvertisement, sent as If-Match; a stale etag is refused with HTTP 412. "
                     + "The result has status and item of the updated advertisement; no etag is returned.",

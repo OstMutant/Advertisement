@@ -116,6 +116,7 @@ class SqlConditionTest {
 
     // ── inSet ─────────────────────────────────────────────────────────────────
 
+    /** Test enum whose constant names are the input to inSet, so the condition's values are asserted as strings. */
     enum Role { ADMIN, USER }
 
     @Test

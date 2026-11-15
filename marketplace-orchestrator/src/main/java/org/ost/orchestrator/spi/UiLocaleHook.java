@@ -4,9 +4,8 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * Hook: marketplace-orchestrator -> marketplace-app.
- * Answers the language of the Vaadin UI session when the calling thread is a UI thread and is empty
- * everywhere else (the REST API). Same forwarder shape as {@code UiLabelHook}/{@code SessionActorHook}.
+ * Returns the language of the Vaadin UI session on a UI thread, and empty on any other thread such as REST API calls.
+ * Implemented by marketplace-app's UiLocaleHookImpl and called by CurrentLocaleService.
  */
 @FunctionalInterface
 public interface UiLocaleHook {

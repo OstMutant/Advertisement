@@ -21,6 +21,7 @@ import org.springframework.context.annotation.Scope;
 import java.util.List;
 import java.util.function.LongConsumer;
 
+/** Entity activity list that renders the audit history, or an empty-state label when there is none. */
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
@@ -28,6 +29,7 @@ public class AuditActivityPanel extends Div
         implements Configurable<AuditActivityPanel, AuditActivityPanel.Parameters>,
                    Initialization<AuditActivityPanel> {
 
+    /** Activity scope for one entity; canOperate gates restore, and onRestoreRequested receives the id of the snapshot to restore. */
     @lombok.Value
     @lombok.Builder
     public static class Parameters {

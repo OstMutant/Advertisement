@@ -46,7 +46,7 @@ shows how they chain together.
 
 ## MCP server — structured post-run data
 
-The `sonar-analyst` agent (`.claude/agents/sonar/sonar-analyst.md`) queries the official
+The `sonar-analyst` agent ([`.claude/agents/sonar/sonar-analyst.md`](../../.claude/agents/sonar/sonar-analyst.md)) queries the official
 `sonarsource/sonarqube-mcp` Docker image (stdio) against this project's own local SonarQube
 instance — quality-gate status, issues, and metrics via direct tool calls instead of parsing the
 HTML report or the dashboard URL by hand. It complements [`run.sh`](run.sh)'s own live-progress tracking (a log tail during the

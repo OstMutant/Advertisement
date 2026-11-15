@@ -20,10 +20,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/**
- * Captures a filename-diff snapshot of an entity's active attachment urls after every mutation,
- * and serves the resulting history back for restore and audit display.
- */
+/** Captures a filename-diff snapshot of an entity's active attachment urls and serves the history back for restore and audit display. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -111,10 +108,7 @@ public class AttachmentSnapshotService {
         return Objects.equals(prevNames, currNames) ? null : new AttachmentMediaChange(prevNames, currNames);
     }
 
-    // Keyed by url, not filename -- duplicate original filenames across attachments can't collide.
-    // findByEntityAndUrls() doesn't filter deleted_at, so a soft-deleted row and a newly re-added
-    // row can legitimately share the same url (e.g. a YouTube video removed then re-added) --
-    // merge function keeps either name rather than letting Collectors.toMap throw.
+    // Keyed by url; soft-deleted and re-added rows may share a url, so the merge function keeps either name.
     private Map<String, String> resolveFilenames(EntityType entityType, Long entityId, List<String> urls) {
         if (urls.isEmpty()) return Map.of();
         return attachmentRepository.findByEntityAndUrls(entityType, entityId, urls.toArray(new String[0])).stream()

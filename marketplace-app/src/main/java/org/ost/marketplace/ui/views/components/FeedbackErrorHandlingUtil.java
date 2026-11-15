@@ -9,11 +9,7 @@ import org.ost.platform.core.EditWindowClosedException;
 import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_NOTIFICATION_EDIT_WINDOW_CLOSED;
 import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_NOTIFICATION_SAVE_ERROR;
 
-/**
- * Shared error-handling wrapper for feedback/comment write actions triggered from a UI click
- * listener -- reused by {@link FeedbackPanel} and {@link FeedbackReplyPanel}, which offer the
- * same save/flag/delete actions from different entry points into the same feedback domain.
- */
+/** Maps feedback write failures to notifications for click-listener actions; shared by FeedbackPanel and FeedbackReplyPanel. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class FeedbackErrorHandlingUtil {
 

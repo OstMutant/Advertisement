@@ -36,12 +36,7 @@ public class ContactRevealService {
                 .orElse(List.of());
     }
 
-    /**
-     * Counts one reveal attempt against the limit of the client address (and the viewer, when signed in),
-     * then returns the channel's value and deep link and records the view; empty when the entity has no such channel.
-     *
-     * @throws org.ost.platform.core.TooManyAttemptsException once the limit is reached
-     */
+    /** Counts the attempt against the client-address and viewer limit (throws TooManyAttemptsException when reached), then records the view and returns the channel's value and deep link. */
     public Optional<RevealedContact> reveal(@NonNull EntityType entityType, @NonNull Long entityId,
             @NonNull ContactChannel channel, Long viewerId, @NonNull String clientAddress) {
         String key = viewerId != null ? clientAddress + "|" + viewerId : clientAddress;

@@ -10,12 +10,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Batch 1 plain-unit-test exemplar (no Spring context, no DB) — {@link AdvertisementSnapshotDto
- * #diff(org.ost.platform.audit.api.AuditableSnapshot)} is pure field comparison with zero side
- * effects, exactly the kind of logic {@code integration-tests} hosts even though it never touches
- * a database — see {@code integration-tests/CLAUDE.md}.
- */
+/** Plain unit test of {@code AdvertisementSnapshotDto.diff}, with no Spring context and no database. */
 class AdvertisementSnapshotDtoTest {
 
     @Test

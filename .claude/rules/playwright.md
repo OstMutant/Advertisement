@@ -27,20 +27,7 @@ bash /app/playwright/run.sh 05-marketplace-advertisement-flow --workers 4 --repe
 
 **Every spec runs alone, and the whole suite runs in parallel.** Each test creates the data it needs with unique names (`unique(...)`, `createUser(...)`, REST seeding through `_flows/seed.flow.js`) and checks only its own data, so a single spec, a single test (`--grep`) and the parallel full suite all work against any database state. The `setup` project signs up the first administrator when the database is empty and skips itself otherwise. The worker count is `PW_WORKERS` in the repo-root `.env` (a run with `--workers` overrides it); more than 2 workers did not shorten the run on a 4-core machine. `--repeat-each 2` on one spec proves it does not depend on a clean database.
 
-**Always deploy with a clean database (`bash scripts/deploy-and-run.sh --reset-only-db` — truncate,
-fast — or `--reset` — full DB/SeaweedFS volume wipe, only needed when the schema itself changed)
-immediately before running the full `e2e --ux` suite for verification purposes** — never reuse
-whatever state happens to be sitting in the dev DB from an earlier run this session. This is not
-optional/best-effort: rerunning the same full suite twice against a non-reset DB produces test
-failures from state pollution (e.g. leftover rows from the first run's category/city assignments)
-that look like real regressions but aren't — confirmed directly (a `category added and removed
-with diff` assertion failed on a reused DB, passed clean on a fresh one, no code difference between
-the two runs). Clear the data first, every time, rather than debugging a failure and only then
-guessing it might be stale state. `bash scripts/run-all-tests.sh` already enforces this
-automatically — its own `deploy-and-run.sh` call always clears data first (`--reset-only-db` by
-default, `--reset` when `--reset` is passed to `run-all-tests.sh` itself), never conditional — so
-this manual step is only needed when running `playwright.sh`/`playwright/run.sh` directly, outside
-that orchestrator.
+**A clean database is not required.** Every spec creates its own data, so a spec, a test or the full suite runs against any database state (see above). `bash scripts/run-all-tests.sh` still clears data before each run (`--reset-only-db` by default, `--reset` when passed), so full verification runs start from the same state; run `bash scripts/deploy-and-run.sh --reset-only-db` first when comparing timings or when a failure might depend on leftover rows.
 
 ### Workflow for UI changes
 1. Make code changes

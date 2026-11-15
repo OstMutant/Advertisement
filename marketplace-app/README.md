@@ -1,7 +1,6 @@
 # marketplace-app
 
-The main Vaadin application — all UI lives here. Depends only on `platform-commons` and
-`marketplace-orchestrator` — never directly on a domain starter; `marketplace-orchestrator` is the
+The main Vaadin application — all UI lives here. Depends on `platform-commons`, `marketplace-orchestrator`, `marketplace-rest-api` and `marketplace-mcp` — never directly on a domain starter; `marketplace-orchestrator` is the
 one module that pulls in every starter and composes cross-domain use cases.
 
 ## Responsibilities
@@ -13,8 +12,7 @@ one module that pulls in every starter and composes cross-domain use cases.
 - Attachment gallery and lightbox UI
 - I18n (English + Ukrainian) via `I18nKey` enum and `I18nService`
 - Security access evaluation (`AccessEvaluator`, in `marketplace-app`) plus role/ownership checks
-  (`RoleChecker`, `OwnershipChecker` — these live in `user-spring-boot-starter`, not here; corrected
-  2026-07-13, verified via direct file search)
+  (`RoleChecker`, `OwnershipChecker` — these live in `user-spring-boot-starter`, not here)
 
 ## Key packages
 
@@ -31,11 +29,13 @@ one module that pulls in every starter and composes cross-domain use cases.
 
 ## UI patterns
 
-Prototype beans use `Configurable<T, Parameters>` + `UiComponentFactory`. See [CLAUDE.md](CLAUDE.md) for full pattern rules.
+Prototype beans use `Configurable<T, Parameters>` + `UiComponentFactory`. See [`.claude/rules/marketplace-app.md`](../.claude/rules/marketplace-app.md) for full pattern rules.
 
 ## Dependencies
 
 - `marketplace-orchestrator` — the application/BFF layer; pulls in every domain starter and
   composes cross-domain use cases, so marketplace-app never depends on a starter directly
 - `platform-commons` — SPI contracts and DTOs
+- `marketplace-rest-api` — the external REST API adapter, bundled into the application
+- `marketplace-mcp` — the MCP server adapter, bundled together with the REST API
 - Vaadin 25, Spring Boot 4, Spring Security

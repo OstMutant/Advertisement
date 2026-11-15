@@ -60,7 +60,7 @@ public List<AdvertisementInfoDto> findByFilter(AdvertisementFilterDto filter, Pa
 
 ## SqlCondition factory methods
 
-All are null-safe: return `null` when the filter value is absent; `SqlFilterBuilder` skips null conditions automatically.
+Absent values return `null`, and `inSet`/`anyOf` also return `null` for an empty collection; `SqlFilterBuilder` skips null conditions automatically.
 
 | Method | SQL |
 |---|---|
@@ -91,7 +91,7 @@ Looks up each `Sort.Order`'s property directly in the `SortField` list — no ca
 The property must be the exact camelCase DTO field name (e.g. via `SomeDto.Fields.xyz`), not a
 hand-converted snake_case string. Unknown sort properties are silently skipped. A `SortField` can
 name tiebreakers (e.g. a row's own `id`) so paginated results stay deterministic when rows tie on the
-caller's sort field — see `.claude/rules/query-lib.md` for usage.
+caller's sort field — see [`.claude/rules/query-lib.md`](../.claude/rules/query-lib.md) for usage.
 
 ---
 
@@ -107,8 +107,8 @@ PaginationSqlBuilder.pageLimit(params, pageable)
 ## Dependencies
 
 - `spring-boot-starter-data-jdbc` / `spring-jdbc` — `Sort`, `Pageable`, `MapSqlParameterSource`;
-  every public method signature in this module is built directly on these Spring Data JDBC types.
+  `OrderByBuilder` and `PaginationSqlBuilder` take `Sort` and `Pageable`; `SqlCondition` factories also take `java.time.Instant` and `Set` values.
 - `lombok` (optional, compile time) — null checks and generated constructors.
 - No dependency on any domain module — nothing in `org.ost.platform.*` (`platform-commons`) is
   imported anywhere in this module's own source, matching this module's own "no domain knowledge"
-  goal (see `.claude/nav/adr-index.md`).
+  goal (see [`.claude/nav/adr-index.md`](../.claude/nav/adr-index.md)).

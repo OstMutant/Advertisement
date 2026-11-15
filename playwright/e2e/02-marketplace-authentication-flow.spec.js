@@ -22,9 +22,9 @@
  *   - "user reviews and revokes own API keys": open the account API keys tab (empty state) -> two
  *     REST-issued keys listed by label and prefix, never the key value -> cancel keeps the key ->
  *     confirm revokes it -> revoked key gets 401 on REST, other key still 200 -> show-revoked toggle.
- * Usage: run via the Playwright test runner -- bash /app/playwright/run.sh
+ * Usage: run via the Playwright test runner -- bash playwright/run.sh
  *   02-marketplace-authentication-flow --ux (runs alone or with any other spec), or as part of the
- *   full suite: bash /app/playwright/run.sh e2e --ux.
+ *   full suite: bash playwright/run.sh e2e --ux.
  * Uses: @playwright/test.
  * Env: None.
  * Input: ./_fixtures (test, expect, createUser, unique), ./_helpers (screenshot,

@@ -1,12 +1,7 @@
 #!/usr/bin/env bash
 # ── Header ──────────────────────────────────────────────────────────────────
-# Description: Regenerates .claude/nav/adr-index.md first (a generated file this script then reads),
-#   then generates architecture-model.json and architecture-map.html -- the live, browsable
-#   architecture control plane -- from real repo state, no hand-maintained markdown. Regenerating
-#   the ADR index here keeps a single "regenerate the architecture docs" run from leaving it stale.
-#   Generates architecture-model.json from repo files and Java source (no bytecode analysis; Sonar,
-#   ArchUnit and CI data only with the flags below) -- module/command/skill/agent graph nodes from
-#   pom.xml/config sources, with ADRs folded into each module's intent[] list.
+# Description: Regenerates the ADR index, then architecture-model.json and architecture-map.html -- the browsable
+#   architecture control plane -- from real repo state, with no hand-maintained markdown.
 # Usage: bash docs/architecture/scripts/generate-architecture-model.sh [--with-adr-details] [--with-sonar] [--no-sonar-rescan] [--with-archunit] [--with-ci-metrics]
 #   (no flags)         regenerate architecture-model.json and architecture-map.html from repo state, including JaCoCo coverage and Surefire results from the last local build-and-test.sh run
 #   --with-adr-details embed full ADR text in the architecture-map.html (slower, larger output)
@@ -17,7 +12,7 @@
 #   --no-sonar-rescan  use the stored Sonar analysis as is (the CI sonar stage already scanned); only meaningful with --with-sonar
 #   --with-archunit    include the ArchUnit module-coupling export that build-and-test.sh --archunit-metrics wrote (never runs it)
 #   --with-ci-metrics  include the per-step status and duration of the last CI run (scripts/ci/reports/pipeline-metrics.json)
-# Uses: bash, node (liquibase-schema-to-json.js, .claude/nav/scripts/generate-adr-index.sh, md-to-decisions-json.js),
+# Uses: bash (.claude/nav/scripts/generate-adr-index.sh), node (liquibase-schema-to-json.js, md-to-decisions-json.js),
 #   python3 (JaCoCo/Surefire parsing always; Sonar/ArchUnit only with --with-sonar/--with-archunit),
 #   curl and scripts/sonar.sh (only with --with-sonar), docker (a Node container when no local node).
 # Env: None.
@@ -50,8 +45,7 @@ export LC_COLLATE=C
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 
-# The ADR index is a generated file this script then reads -- regenerate it first so one
-# "regenerate the architecture docs" run refreshes it too and never leaves it stale behind the model/map.
+# Regenerate the ADR index first; the model and map read it.
 bash "$REPO_ROOT/.claude/nav/scripts/generate-adr-index.sh"
 
 OUTPUT="$REPO_ROOT/docs/architecture/data/architecture-model.json"

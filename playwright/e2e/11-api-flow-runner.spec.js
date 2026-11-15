@@ -29,9 +29,9 @@
  *   skipped, and the administrator note names the account and those flows. The whole file skips
  *   itself when the page answers 404 or does not contain the run button (a stack deployed without
  *   --dev-tools).
- * Usage: run via the Playwright test runner -- `bash /app/playwright/run.sh 11-api-flow-runner --ux`
+ * Usage: run via the Playwright test runner -- `bash playwright/run.sh 11-api-flow-runner --ux`
  *   after `bash scripts/deploy-and-run.sh --reset-only-db --dev-tools`, or as part of the full e2e
- *   suite (`bash /app/playwright/run.sh e2e --ux`).
+ *   suite (`bash playwright/run.sh e2e --ux`).
  * Uses: @playwright/test (via ./_fixtures and ./_helpers).
  * Env: None.
  * Input: ./_fixtures (test, expect), ./_helpers (screenshot); the pages at /dev-tools/api-flows/ and /dev-tools/api-flows/mcp.html and the

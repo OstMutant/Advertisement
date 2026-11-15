@@ -19,11 +19,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The advertisement title search clause ({@code a.title ILIKE '%text%' ESCAPE '\'}, as the title filter renders it) can be served by the
- * trigram index of the advertisement schema: with 5000 advertisements loaded and sequential scans switched off, the plan names the index;
- * a second test checks that a substring search ignores case and finds the title.
- */
+/** Verifies the trigram index serves the advertisement title ILIKE search at 5000 rows. */
 @SpringBootTest(classes = {
         AdvertisementAutoConfiguration.class,
         UserAutoConfiguration.class,

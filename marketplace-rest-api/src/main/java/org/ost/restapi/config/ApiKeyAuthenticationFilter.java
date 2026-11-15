@@ -16,12 +16,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.List;
 
-/**
- * Resolves an {@code Authorization: Bearer <key>} header into a plain {@code Long} user-id
- * principal on the security context, via {@link ApiKeyManagementService}. Never touches an
- * authentication already established by another mechanism (e.g. HTTP Basic on the key-issuance
- * endpoint).
- */
+/** Resolves a Bearer key into a {@code Long} user-id principal; leaves an existing authentication (e.g. HTTP Basic) untouched. */
 @Component
 @RequiredArgsConstructor
 public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {

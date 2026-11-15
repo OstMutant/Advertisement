@@ -2,6 +2,7 @@ package org.ost.marketplace.ui.views.components.attachment;
 
 import com.vaadin.flow.component.dialog.Dialog;
 
+/** Dialog that pauses any playing video and blanks the embed iframe when it closes. */
 class CardLightboxDialog extends Dialog {
 
     CardLightboxDialog() {

@@ -52,6 +52,7 @@ import static org.ost.marketplace.services.i18n.I18nKey.USER_VIEW_BUTTON_DELETE;
 public class FeedbackReplyPanel extends Div
         implements Configurable<FeedbackReplyPanel, FeedbackReplyPanel.Parameters>, Initialization<FeedbackReplyPanel>, I18nParams {
 
+    /** Feedback entry being replied to, with its owner's user id; both are required. */
     public record Parameters(@NonNull Long feedbackId, @NonNull Long ownerUserId) {
     }
 

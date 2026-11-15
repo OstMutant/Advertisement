@@ -24,11 +24,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/**
- * Uploads, deletes, restores, and lists attachments -- coordinates {@link StorageService} (the
- * file bytes) with {@link AttachmentRepository} (the row) and {@link AttachmentSnapshotService}
- * (the audit/restore trail) behind every mutating call.
- */
+/** Uploads, deletes, restores and lists attachments; snapshots are captured on upload, video add, temp commit and explicit capture. */
 @Slf4j
 @Service
 @RequiredArgsConstructor

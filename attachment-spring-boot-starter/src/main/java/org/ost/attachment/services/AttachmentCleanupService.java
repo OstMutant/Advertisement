@@ -97,8 +97,7 @@ public class AttachmentCleanupService {
         log.info("Deleted {} stale attachment snapshots", deleted);
     }
 
-    // Deletes entity-folder S3 files with no matching attachment row at all -- left behind when a
-    // save's DB transaction rolls back after storageService.move() already ran.
+    // Deletes entity-folder S3 files with no attachment row, left behind when a save rolls back after the storage move.
     private void sweepOrphanedEntityFiles() {
         Instant cutoff = Instant.now().minus(1, ChronoUnit.DAYS);
         int deleted = 0;

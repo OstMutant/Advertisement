@@ -9,11 +9,7 @@
 # Returns: 0 on source; each function returns the status of its last command.
 # ────────────────────────────────────────────────────────────────────────────
 
-# ── Node.js runner: host `node` if available, else a disposable node:22-alpine container --------
-# same "use it if the host has it, else containerize it" self-healing pattern this repo already
-# uses for Java/Playwright/SonarScanner (build-and-test/playwright/sonar all run their runtime
-# inside a container rather than requiring it on the host) -- a host with Docker Desktop + WSL but
-# no host-level node install is a real, confirmed case, not hypothetical.
+# Node runner: host node if present, else a disposable node:22-alpine container.
 source "$REPO_ROOT/scripts/utils/docker-pull-retry.sh"
 if command -v node >/dev/null 2>&1; then
   NODE_MODE=host
@@ -30,10 +26,7 @@ run_node() {
   fi
 }
 
-# Opt-in Sonar/ArchUnit/CI-metrics/ADR-details fetch -- all off by default so a plain run never
-# triggers a SonarQube rescan, depends on build-and-test.sh --archunit-metrics having run
-# recently, depends on a Dagu CI run having run recently, or bakes every module's full ADR text
-# into the output. See docs/architecture/scripts/DECISIONS.md.
+# Sonar, ArchUnit, CI-metrics and ADR-details inputs are opt-in flags, off by default.
 WITH_SONAR=""
 NO_SONAR_RESCAN=""
 WITH_ARCHUNIT=""
@@ -49,13 +42,7 @@ for arg in "$@"; do
   esac
 done
 
-# Every real Liquibase changelog holding an actual createTable, discovered dynamically per module
-# (db/*/changes/*.xml under each module in pom.xml's own <modules> list) rather than a hand-typed
-# path per module -- single source of truth for the live Database ERD (see root CLAUDE.md's
-# "Database Changes" guideline) that never goes stale when a new module adds its own schema.
-# Declared early so the module-table-ownership computation below can use it too, not just
-# db_erd_json() further down. MODULES itself is populated a few lines below via mapfile from
-# pom.xml -- this loop runs after that assignment.
+# Every Liquibase changelog holding a createTable, discovered per module from the MODULES list.
 
 json_escape() {
   # Escapes backslash and double-quote, strips newlines/carriage-returns and other C0 control

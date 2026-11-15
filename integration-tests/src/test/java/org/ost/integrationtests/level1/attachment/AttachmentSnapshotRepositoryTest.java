@@ -31,16 +31,14 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// Covers improvement-070: extractUrls() switched from an unsafe (String[]) cast + silent
-// catch-all to Array.getResultSet() (no cast at all) + a logged SQLException. Round-tripping
-// multiple urls through a real Postgres text[] column exercises the new extraction for real,
-// rather than mocking java.sql.Array/ResultSet.
+/** Round-trips multiple URLs through a real Postgres text[] column to exercise {@code extractUrls}. */
 @SpringBootTest(classes = {
         AttachmentAutoConfiguration.class,
         AttachmentSnapshotRepositoryTest.TestConfig.class
 })
 class AttachmentSnapshotRepositoryTest extends AbstractPostgresIntegrationTest {
 
+    /** Context with empty auditor and current-actor beans, so no signed-in user is present. */
     @TestConfiguration
     @RepositoryTestAutoConfig
     @EnableJdbcAuditing

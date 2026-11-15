@@ -10,16 +10,7 @@ import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * {@link SharedEnvConfig} resolves the repo-root {@code .env} by walking up from a starting
- * directory -- exercised here via the package-visible {@code require(String, File)} overload
- * against isolated {@code @TempDir} trees, since reassigning the {@code user.dir} system property
- * does not actually change how {@link java.io.File} resolves relative paths on this JDK (confirmed
- * directly: a {@code System.setProperty("user.dir", ...)}-based version of this test kept
- * resolving the real repo-root {@code .env} instead of the temp one). Deliberately untagged (no
- * {@code @Tag("testcontainers")}) -- pure file-walking logic, no Docker, runs under a plain
- * {@code mvn test} (improvement-047).
- */
+/** Verifies SharedEnvConfig walks up from a start directory to find .env, using isolated temp directories; untagged, so it runs without Docker. */
 class SharedEnvConfigTest {
 
     @Test

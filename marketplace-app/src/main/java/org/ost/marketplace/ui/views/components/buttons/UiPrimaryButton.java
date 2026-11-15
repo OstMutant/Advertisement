@@ -5,6 +5,7 @@ import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.icon.Icon;
 import lombok.NonNull;
 
+/** Primary-variant text button; a null icon leaves it text-only. */
 public class UiPrimaryButton extends Button {
 
     public UiPrimaryButton(@NonNull String label) {

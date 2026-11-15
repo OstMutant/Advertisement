@@ -2,8 +2,7 @@
 # ── Header ──────────────────────────────────────────────────────────────────
 # Description: Checks every .claude/rules/*.md file's own "paths:" frontmatter glob against the
 #   real repo file tree and reports any directory elsewhere in the tree sharing the same basename --
-#   Claude Code's path-scoped rule matcher is not anchored to the repo root (confirmed directly,
-#   see .claude/rules/README.md), so a bare "name/**" pattern also matches "name" appearing as a
+#   Claude Code's path-scoped rule matcher is not anchored to the repo root (see .claude/rules/README.md), so a bare "name/**" pattern also matches "name" appearing as a
 #   path segment anywhere, not only at the top level.
 # Usage: bash .claude/nav/scripts/check-rule-path-globs.sh
 # Uses: bash, find, grep, sed.
@@ -19,8 +18,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$REPO_ROOT"
 
-# One tree walk for every rule file, not one walk per rule file -- the naive per-file loop
-# (16 full-tree find calls) took long enough to time out a 120s foreground command.
+# One tree walk shared by all rule files.
 ALL_DIRS="$(find . \( -path ./.git -o -path ./.claude/worktrees -o -name target -o -name node_modules -o -name pw-report -o -name .m2 \) -prune -o -type d -print 2>/dev/null | sed 's|^\./||')"
 
 total_findings=0

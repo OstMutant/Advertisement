@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# ── Header ──────────────────────────────────────────────────────────────────
 # Description: Ensures a persistent "dev-shell" container is running -- a plain
 #   Docker-outside-of-Docker shell (docker.sock mounted, same tool image scripts/ci/Dockerfile
 #   already builds for ci-runner: Java/Maven/Docker CLI) for scripts/activity-monitor.sh's
@@ -29,6 +30,7 @@
 # Returns: (via ensure_dev_shell) 0 once the container is confirmed running; 1 on an image-build
 #   or container-start failure, printing the real docker error to stderr, or when the started
 #   container does not answer within 30 s.
+# ────────────────────────────────────────────────────────────────────────────
 
 source "$(dirname "${BASH_SOURCE[0]}")/project-label.sh"
 

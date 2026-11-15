@@ -72,7 +72,7 @@ componentFactory.build(MyPanel.Parameters.builder().entityId(id).onSave(onSave).
 ## Overlay Pattern
 
 ### OverlaySession — immutable state machine
-Every overlay uses a `record OverlaySession(Mode mode, EntityDto entity, Runnable onSaved, boolean enteredFromView)`.
+Every overlay uses a private `record OverlaySession` holding its `mode`, the domain DTO being shown, the save/close callbacks and an `enteredFromView` flag; the exact fields differ per overlay (see `AdvertisementOverlay`).
 Mode transitions return new instances — never mutate fields directly:
 ```java
 session = session.toEdit();          // correct
@@ -115,7 +115,7 @@ After saving in EDIT mode always update the entity in the session via `withEntit
 ```java
 if (session.mode() == Mode.EDIT) {
     currentFormHandler.afterSave(true);
-    EntityDto fresh = currentFormHandler.getSavedDto();
+    XxxDto fresh = currentFormHandler.getSavedXxxDto();   // e.g. getSavedInfoDto() in AdvertisementOverlay
     if (fresh != null) session = session.withEntity(fresh);
 } else {
     closeToList();
@@ -204,13 +204,12 @@ SortFieldMeta.of("updatedAt", ADVERTISEMENT_SORT_UPDATED)
 ## Form Handler Pattern
 
 ### buildBinder() — separate method
-Binder creation and field binding logic is always extracted into a separate `buildBinder(EntityDto dto)`
+Binder creation and field binding logic is always extracted into a separate `buildBinder(<Dto> dto)`
 method, never inlined into `activate()`.
 
 ### History access — an icon button opening EntityActivityOverlay, not a tab
-`AbstractFormOverlayModeHandler` has no tab machinery at all (`buildTabbedContent()`,
-`buildContentWithActivity()`, `ActivityTabParams` were removed once all five domains migrated —
-see `.claude/nav/adr-index.md`). `layout.setContent(...)` is called unconditionally;
+`AbstractFormOverlayModeHandler` has no tab machinery (see `.claude/nav/adr-index.md`).
+`layout.setContent(...)` is called unconditionally;
 history/restore is a header-action icon button (`.{domain}-history-button`) that opens the shared
 `EntityActivityOverlay` (`ui/views/components/audit/`) stacked on top via `BaseOverlay.openNested()`:
 
@@ -280,7 +279,7 @@ Translation keys — single consolidated enum:
 `@EnableMethodSecurity` is active. **Never put `@PreAuthorize` at class level on service beans.** Vaadin initializes view beans on the first HTTP request before the user authenticates; a class-level annotation causes an `AuthorizationDeniedException` during view wiring, preventing any view from loading.
 
 - Method-level `@PreAuthorize` is fine for REST controller endpoints.
-- Services (`AdvertisementService`, `ActivityService`, etc.) intentionally have no `@PreAuthorize`.
+- Services (e.g. `AuthService`) intentionally have no `@PreAuthorize`.
 - Non-Vaadin REST controllers live in the sibling `marketplace-rest-api` module, not here — see
   `.claude/rules/marketplace-rest-api.md`. `GET /health` and `GET /sitemap.xml` (both routed from
   that module) still need their own explicit `permitAll()` rule in *this* module's own
@@ -313,9 +312,9 @@ Translation keys — single consolidated enum:
 - `config/` — app-level Spring configuration (`config/db/`, `config/ui/`, `config/seo/` for sub-domains)
 - `services/auth/` — authentication (`AuthService` — login/logout + rate limiting, `AuthContextService` — current-user context)
 - `services/i18n/` — `I18nKey` enum, `I18nService`, `I18nServiceImpl`, `LocaleProvider`, `InstantFormatter`
-- `services/security/` — `AccessEvaluator` (role/ownership checks live in `user-spring-boot-starter` — see this module's own `README.md` "Responsibilities" section)
-- `spi/` — thin, dedicated forwarders over a UI-shell resource, implementing the `UiLabelHook`/`SessionActorHook` SPIs that `marketplace-orchestrator`'s own `AuditDomainHookImpl`/`CurrentActorHookImpl`/`ActivityEnrichHookImpl` call through — see `.claude/rules/marketplace-orchestrator.md`'s "Forwarder SPI pattern" for the full table. `UiLabelHookImpl` wraps `I18nService` (`translateActorDeletedSuffix`, `labelFor(AdKind)`, `markDeleted(String)` — wraps a name in strikethrough markup, `noMediaPlaceholder()` — one interface, since all four wrap the same resource or produce presentation output); `SessionActorHookImpl` wraps `AuthContextService`. Three more forwarder SPIs are implemented directly by an existing class in its own natural package instead of a dedicated `spi/` wrapper, since each already owns the wrapped resource: `UiLocaleHookImpl` (`ui/views/services/`) implements `UiLocaleHook` over the UI-scoped `LocaleProvider`, the only locale class importing Vaadin; `SettingsPaginationService` (`ui/views/services/pagination/`) implements `SettingsChangeHook`; `AuthContextService` (`services/auth/`) implements `CurrentUserHook` against `SecurityContextHolder`. `AuditActivityEnrichHook`'s only real implementation, `ActivityEnrichHookImpl`, now lives in `marketplace-orchestrator` (not here) — see `.claude/rules/marketplace-orchestrator.md`.
-- `ui/core/` — `Configurable<T,P>`, `Initialization<T>`, `UiComponentFactory<T>`, `PaginationDefaults`
+- `services/security/` — `AccessEvaluator` (delegates role/ownership checks to `marketplace-orchestrator`'s `AuthorizationService` — see `.claude/rules/marketplace-orchestrator.md`)
+- `spi/` — thin, dedicated forwarders over a UI-shell resource, implementing the `UiLabelHook`/`SessionActorHook` SPIs that `marketplace-orchestrator`'s own `AuditDomainHookImpl`/`CurrentActorHookImpl`/`ActivityEnrichHookImpl` call through — see `.claude/rules/marketplace-orchestrator.md`'s "Forwarder SPI pattern" for the full table. `UiLabelHookImpl` wraps `I18nService` (`translateActorDeletedSuffix`, `labelFor(AdKind)`, `markDeleted(String)` — wraps a name in strikethrough markup, `noMediaPlaceholder()` — one interface, since all four wrap the same resource or produce presentation output); `SessionActorHookImpl` wraps `AuthContextService`. Three more forwarder SPIs are implemented directly by an existing class in its own natural package instead of a dedicated `spi/` wrapper, since each already owns the wrapped resource: `UiLocaleHookImpl` (`ui/views/services/`) implements `UiLocaleHook` over the UI-scoped `LocaleProvider`, the only locale class importing Vaadin; `SettingsPaginationService` (`ui/views/services/pagination/`) implements `SettingsChangeHook`; `AuthContextService` (`services/auth/`) implements `CurrentUserHook` against `SecurityContextHolder`. `AuditActivityEnrichHook`'s implementation, `ActivityEnrichHookImpl`, lives in `marketplace-orchestrator` — see `.claude/rules/marketplace-orchestrator.md`.
+- `ui/core/` — `Configurable<T,P>`, `Initialization<T>`, `UiComponentFactory<T, P>`, `PaginationDefaults`
 - `ui/dto/` — `Identifiable` and other shared UI DTOs
 - `ui/mappers/` — UI-form ↔ DTO mappers (`AdvertisementMapper`, `UserMapper`, `*FilterMapper`)
 - `ui/query/` — query-bar infrastructure (`QueryBlock`, `QueryStatusBar`, `filter/`, `sort/`, `elements/`, `utils/`)

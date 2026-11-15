@@ -9,30 +9,11 @@
 # Returns: 0 on source; each function returns the status of its last command.
 # ────────────────────────────────────────────────────────────────────────────
 
-# ── ArchUnit: real Efferent/Afferent Coupling, Instability, Abstractness per module, computed by
-# ArchitectureMetricsExport (marketplace-app/src/test/java/org/ost/marketplace/architecture).
-# Its class name doesn't match Surefire's default *Test/Test*/*Tests/*TestCase include patterns,
-# so it never runs as part of a normal `mvn test` -- must be explicitly forced
-# (-Dtest=ArchitectureMetricsExport), and needs the full reactor already installed (it scans every
-# module's classes on one combined classpath). Two possible sources, checked in order: a direct
-# host-side forced run writes straight to marketplace-app/target/; `bash scripts/build-and-test.sh
-# --archunit-metrics` runs it inside a throwaway container instead and moves the result to
-# scripts/build-and-test/reports/architecture-metrics.json. Read here if present; null if neither
-# has run yet -- optional data, no auto-trigger (several minutes even on a warm build, a much
-# bigger cost than SonarQube's own staleness check, so this stays passively "as fresh as the last
-# run" instead). Declared here (ahead of the Entities/Key Services/Contract block below, which
-# needs it at top-level script scope, not deferred inside a later-called function) -- same ordering
-# constraint javadoc_purpose_for() already hit earlier this session.
+# Optional ArchUnit metrics from a prior run's output; never triggered here.
 ARCHUNIT_METRICS_FILE="$REPO_ROOT/marketplace-app/target/architecture-metrics.json"
 ARCHUNIT_METRICS_FILE_FALLBACK="$REPO_ROOT/scripts/build-and-test/reports/architecture-metrics.json"
 
-# Whether $1 (a module id) really owns (implements or calls) $2 (an SPI interface simple name),
-# per the real bytecode-derived spiEdges data -- replaces this generator's own
-# older implements-regex guessing (found producing the same class of false
-# positive/negative spi_map_json() already had before its own ArchUnit-based fix). Exit code is a
-# 3-way signal, not a boolean: 0 = real data confirms ownership, 1 = real data confirms no
-# ownership, 2 = no ArchUnit data available at all this session -- callers fall back to their own
-# existing regex only on 2, never silently lose coverage when --archunit-metrics hasn't run.
+# Exit 0 = ArchUnit spiEdges confirm module $1 owns SPI $2, 1 = confirm it does not, 2 = no data (callers fall back).
 spi_owns_iface() {
   local mod="$1" iface="$2" archunit_file=""
   [ -f "$ARCHUNIT_METRICS_FILE" ] && archunit_file="$ARCHUNIT_METRICS_FILE"
@@ -49,17 +30,7 @@ sys.exit(0 if owns else 1)
 " "$archunit_file" "$mod" "$iface"
 }
 
-# Live from the real Javadoc immediately above the class/interface/record/enum declaration --
-# single source of truth lives next to the code, not duplicated in this generator. Walks backward
-# from that declaration line past blank/annotation lines (handles @FunctionalInterface) to find a
-# preceding "*/", then further back to the matching "/**"; strips "*"/"{@code}"/"{@link}" markup.
-# Every *.spi interface is expected to carry one -- see .claude/rules/platform-commons.md. Also reused for
-# entity/service/contract classes on the Module screen -- not every
-# one of those is guaranteed a Javadoc comment, so an empty result there is expected, not an error.
-# Defined here (ahead of the Entities/Key Services/Contract block below, which calls it at
-# top-level script scope, not deferred inside a later-called function) -- bash has no function
-# hoisting, so a definition after its first call site fails with "command not found" (confirmed
-# directly).
+# Javadoc text above a type declaration, markup stripped; empty when the type has none.
 javadoc_purpose_for() {
   local file="$1"
   awk '

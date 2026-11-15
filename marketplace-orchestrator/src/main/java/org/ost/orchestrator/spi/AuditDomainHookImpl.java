@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+/** Implements AuditDomainHook: resolves actor names and entity existence, and logs and skips snapshot casts that fail. */
 @Slf4j
 @Component
 @RequiredArgsConstructor

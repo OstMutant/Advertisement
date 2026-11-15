@@ -3,7 +3,7 @@
 Auto-configures contact data and reveal analytics for an owning entity: one contact row per entity
 (only a provider profile owns one today) and an append-only log of reveals, counted per channel per
 month. It is its own starter, mirroring `audit-spring-boot-starter`, so no domain starter has to reach
-across the sibling-starter boundary (`.claude/rules.md`'s "no direct imports between sibling
+across the sibling-starter boundary ([`.claude/rules.md`](../.claude/rules.md)'s "no direct imports between sibling
 modules") to resolve it.
 
 ## What it provides

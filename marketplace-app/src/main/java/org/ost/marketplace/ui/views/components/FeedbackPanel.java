@@ -66,6 +66,7 @@ import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_SECTION_LABEL;
 public class FeedbackPanel extends Div
         implements Configurable<FeedbackPanel, FeedbackPanel.Parameters>, Initialization<FeedbackPanel>, I18nParams {
 
+    /** Feedback target and its owner's user id; the owner is not offered the add-feedback form for their own entity. */
     @Value
     @lombok.Builder
     public static class Parameters {

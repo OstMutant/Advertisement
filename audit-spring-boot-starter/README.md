@@ -12,8 +12,7 @@ per-entity activity, a cross-entity timeline feed, and snapshot lookups for rest
 - **Read side:** per-entity activity history, a filtered/sorted/paginated cross-entity timeline
   feed, and snapshot lookups (latest-only, or a specific point in time) for restore flows.
 - **Scheduled cleanup** keeps `audit_log` from growing unbounded, on a configurable cron schedule.
-- **SPI implementation:** `AuditPort` (called by `marketplace-orchestrator`'s domain services after
-  every write, and by `marketplace-app`'s activity/history UI for reads).
+- **SPI implementation:** `AuditPort` (called by `marketplace-orchestrator`'s domain services after every write).
 
 ## Data flow
 

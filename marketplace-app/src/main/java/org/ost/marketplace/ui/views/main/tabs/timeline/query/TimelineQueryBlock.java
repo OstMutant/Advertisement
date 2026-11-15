@@ -31,6 +31,7 @@ import static org.ost.marketplace.services.i18n.I18nKey.TIMELINE_FILTER_TIME_STA
 import static org.ost.marketplace.services.i18n.I18nKey.TIMELINE_SORT_ACTOR;
 import static org.ost.marketplace.services.i18n.I18nKey.TIMELINE_SORT_CREATED_AT;
 
+/** Timeline query bar; the actor picker row is added only when the current user can view the timeline. */
 @SpringComponent
 @UIScope
 @RequiredArgsConstructor

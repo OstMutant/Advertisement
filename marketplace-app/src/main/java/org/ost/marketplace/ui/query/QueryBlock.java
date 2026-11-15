@@ -11,6 +11,7 @@ import org.ost.marketplace.ui.query.filter.FilterProcessor;
 import org.ost.marketplace.ui.query.sort.SortFieldMeta;
 import org.ost.marketplace.ui.query.sort.SortProcessor;
 
+/** Base for a filter and sort query panel that wires its rows to the filter and sort processors. */
 public abstract class QueryBlock<T> extends VerticalLayout {
 
     public abstract FilterProcessor<T> getFilterProcessor();

@@ -73,13 +73,7 @@ function renderDiagrams() {
     document.getElementById("content").innerHTML = html;
     renderSpiMapGraph(d.subsystem);
   } else if (g.key === "bounded-contexts") {
-    // Rendered via Cytoscape (renderContextMapGraph(), same engine/interaction as Module
-    // Dependencies and SPI Map -- see that function's own comment for why the original 2026
-    // Cytoscape attempt was dropped (DECISIONS.md ADR-016) and why this flat-node version doesn't
-    // hit the same failure mode). Domain contents and relationships are generated live from
-    // MODEL.boundedContexts (real code signals -- see the Overview section below) -- no markdown
-    // source at all, same "live, not a second copy" pattern as 01/02/04 (see DECISIONS.md
-    // ADR-019/ADR-020).
+    // Cytoscape graph built live from MODEL.boundedContexts (see DECISIONS.md ADR-016, ADR-019/ADR-020).
     html += `<div class="diagram-note">${esc(g.label)} — ${esc(d.title || "")}. ${esc(d.description || "")} Click a domain to open its real module page, click an arrow to jump to its evidence row below. Drag to pan, or use the zoom controls below.</div>
       ${zoomControlsHtml}
       <div class="diagram-wrap" id="diagram-cy-wrap" style="padding:0"><div id="diagram-cy" style="width:100%;height:70vh"></div></div>

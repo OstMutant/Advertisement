@@ -9,13 +9,7 @@
 # Returns: 0 on source; each function returns the status of its last command.
 # ────────────────────────────────────────────────────────────────────────────
 
-# ── Self-documenting tooling: extracts each file's own "Description:"/"Usage:"/"Uses:"/"Env:"/
-# "Input:"/"Outputs:"/"Returns:" header comment fields (the header convention of the infra-doc-standards skill) -- single source of truth right next to the code, feeds each SCRIPT_GROUP node's own
-# Tooling & Pipelines card instead of hand-written prose that can silently drift from what the
-# files actually do. Takes the same file list already computed for that node (never re-globs
-# separately, so "files shown" and "headers parsed" can't drift from each other) -- a file whose
-# comment style this can't parse (#, // only) or that simply has no header yet yields no entry, not
-# an error, so a new file with the convention shows up with no generator edit needed.
+# Extracts each file's header fields for the Tooling & Pipelines cards; a file without a header yields no entry.
 script_headers_json() {
   local dir="$1" file_list="$2"
   python3 -c "

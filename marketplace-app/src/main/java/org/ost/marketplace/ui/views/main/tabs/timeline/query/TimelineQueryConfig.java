@@ -16,6 +16,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Scope;
 import org.springframework.data.domain.Sort;
 
+/** Wires the timeline filter, sort and status-bar beans; the default sort is newest first by createdAt. */
 @Configuration
 @RequiredArgsConstructor
 public class TimelineQueryConfig {

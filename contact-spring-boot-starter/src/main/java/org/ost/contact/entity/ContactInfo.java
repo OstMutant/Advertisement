@@ -31,7 +31,7 @@ public class ContactInfo {
     @CreatedDate
     Instant createdAt;
 
-    // write-only from Java's side -- Spring Data JDBC populates it on save; read back via raw SQL elsewhere, not via this field.
+    // Set by Spring Data JDBC on save and read back by ContactRepository's ROW_MAPPER.
     @LastModifiedDate
     Instant updatedAt;
 

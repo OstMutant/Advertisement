@@ -22,6 +22,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/** Verifies ApiKeyRepository key lookup, ownership filtering and revocation against real Postgres, with one seeded user per test. */
 @SpringBootTest(classes = {
         UserAutoConfiguration.class,
         ApiKeyAutoConfiguration.class,

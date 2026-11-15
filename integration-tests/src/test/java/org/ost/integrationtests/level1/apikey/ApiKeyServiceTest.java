@@ -25,6 +25,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+/** Verifies ApiKeyService issue, resolve, list, revoke and delete behavior against real Postgres, with one seeded user per test. */
 @SpringBootTest(classes = {
         UserAutoConfiguration.class,
         ApiKeyAutoConfiguration.class,

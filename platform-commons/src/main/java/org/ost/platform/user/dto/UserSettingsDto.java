@@ -56,6 +56,7 @@ public class UserSettingsDto {
                 .build();
     }
 
+    /** Jackson builder hook with an empty prefix, so builder methods are matched to field names without a with-prefix. */
     @tools.jackson.databind.annotation.JsonPOJOBuilder(withPrefix = "")
     public static class UserSettingsDtoBuilder {}
 }

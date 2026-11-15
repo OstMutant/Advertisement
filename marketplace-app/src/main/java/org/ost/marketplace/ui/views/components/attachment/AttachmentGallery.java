@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+/** Attachment thumbnail strip for an entity, configured per call for view, edit or create mode. */
 @Slf4j
 @SpringComponent
 @Scope("prototype")

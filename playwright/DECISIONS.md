@@ -75,20 +75,22 @@ already uses.
 ## ADR-001: data-testid convention for form field selectors
 **Status:** Accepted
 
+**Verified:** 2026-11-15
+
 **Applied:** 1
 
 **Context:** Vaadin's Shadow DOM makes CSS-class selectors fragile and theme-dependent.
 Stable, intent-expressing selectors are needed that survive theming changes.
 
 **Decision:** All `Ui*` field components (`UiTextField`, `UiPasswordField`, `UiEmailField`,
-`UiTextArea`, `UiComboBox`) set `data-testid` on their root element in `configure()`.
+`UiTextArea`, `UiComboBox`) set `data-testid` on their root element in their constructor.
 The value is the `I18nKey` name converted to kebab-case
 (e.g. `SIGNUP_EMAIL_LABEL` → `"signup-email-label"`).
 
 **Consequences:**
 - Playwright selects via `page.getByTestId('signup-email-label').locator('input')` —
   note the inner `input` selector due to Shadow DOM.
-- `data-testid` must be set in `configure()`, never in `init()`.
+- `data-testid` must be set in the constructor, never in `init()`.
 
 ---
 

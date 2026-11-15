@@ -1,14 +1,8 @@
 #!/usr/bin/env bash
 # ── Header ──────────────────────────────────────────────────────────
-# Description: Screenshots the screens of architecture-map.html through a headless Playwright browser
-#   in the reusable container arch-map-shot (stopped when the run ends, kept with its installed
-#   playwright package so the next run starts fast), since the generated file has no automated
-#   visual test of its own, and checks what a
-#   picture cannot show: every Database ERD table sits in a module frame, every ERD and Module
-#   Dependencies arrow has a target row, every ERD Links link has a target row and a click on it
-#   flashes that row, every README flowchart block is drawn with the edge count
-#   of its source, and the page raises no JavaScript error. Mirrors playwright/run.sh's container
-#   conventions but is a standalone tool, not part of the e2e suite.
+# Description: Screenshots each screen of architecture-map.html in a headless Playwright browser (reusable
+#   container arch-map-shot), and runs the structural checks a picture cannot show, such as ERD and module
+#   arrow targets, flowchart edge counts and JavaScript errors. Standalone tool, not part of the e2e suite.
 # Usage: None -- always run with no arguments.
 # Uses: bash, docker (Playwright version read from playwright/run.sh), node and
 #   playwright inside that container, scripts/utils/docker-pull-retry.sh's docker_pull_missing_retry.

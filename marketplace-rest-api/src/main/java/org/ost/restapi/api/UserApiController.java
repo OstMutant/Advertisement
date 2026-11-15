@@ -69,9 +69,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class UserApiController {
 
-    // Mirrors UserSortMeta's UI-sortable set -- marketplace-rest-api can't import that class
-    // (wrong dependency direction, see .claude/rules/marketplace-rest-api.md), so both sides
-    // independently reference the same UserDto.Fields.* constants instead.
+    // Mirrors the UI sort set in UserSortMeta; this module cannot import it.
     private static final Set<String> SORTABLE_FIELDS = Set.of(
             UserDto.Fields.id, UserDto.Fields.name, UserDto.Fields.email, UserDto.Fields.role,
             UserDto.Fields.createdAt, UserDto.Fields.updatedAt);

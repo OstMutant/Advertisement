@@ -33,35 +33,14 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Covers improvement-027 Batch 3: {@link AttachmentRepository}'s dynamic SQL — not exhaustive,
- * the highest-risk paths: soft-delete visibility, the two-step restore-to-urls flow ({@code
- * restoreUndelete} + {@code restoreMarkDeleted}), retention-based cleanup selection, and both
- * {@code loadMediaStats} overloads (the bulk one uses a {@code ROW_NUMBER() OVER (PARTITION BY
- * entity_id ...)} window function — the most complex query in this repository).
- *
- * <p>Own minimal {@code TestConfig} rather than {@code RepositoryTestSupport} — that class
- * declares its own {@code ComponentFactory<AttachmentPort>} bean (named {@code
- * attachmentPortFactory}), which collides by bean name with {@code AttachmentAutoConfiguration}'s
- * own real {@code attachmentPortFactory} bean when both are present (confirmed directly:
- * {@code BeanDefinitionOverrideException}), same shape {@code UserServiceRestoreTest}'s javadoc
- * already documents for {@code auditPortFactory}. Same {@link RepositoryTestAutoConfig} allow-list
- * as that class (see {@code .claude/nav/adr-index.md}).</p>
- *
- * <p>{@link AttachmentAutoConfiguration} unconditionally constructs a real {@link S3Client} (no
- * {@code @ConditionalOnMissingBean} guard tied to {@link StorageService}) from {@code storage.s3.*}
- * properties this module doesn't set — both are replaced with {@code @MockitoBean} (same
- * reasoning as {@code AttachmentServiceTransactionTest}), even though this test never calls
- * either; nothing here exercises storage, only the repository's own SQL. {@code
- * @ComponentScan}-picked-up {@code AttachmentService} also needs a {@link CurrentActorHook} bean
- * to construct at all, even though this test never calls it either.</p>
- */
+/** Covers {@code AttachmentRepository} dynamic SQL: soft-delete visibility, restore flow, retention cleanup selection and the loadMediaStats window query. */
 @SpringBootTest(classes = {
         AttachmentAutoConfiguration.class,
         AttachmentRepositoryTest.TestConfig.class
 })
 class AttachmentRepositoryTest extends AbstractPostgresIntegrationTest {
 
+    /** Context with empty auditor and current-actor beans, so no signed-in user is present; own config because RepositoryTestSupport's attachmentPortFactory clashes with AttachmentAutoConfiguration's. */
     @TestConfiguration
     @RepositoryTestAutoConfig
     @EnableJdbcAuditing

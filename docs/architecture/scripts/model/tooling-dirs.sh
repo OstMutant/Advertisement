@@ -9,17 +9,7 @@
 # Returns: 0 on source; each function returns the status of its last command.
 # ────────────────────────────────────────────────────────────────────────────
 
-# ── Full ADR content (Knowledge Pyramid L1 fact, "decisions" domain) for modules with a real,
-# hand-authored DECISIONS.md -- embedded directly into this module's node in
-# architecture-model.json (inlined into architecture-map.html's own <script> block at generation
-# time, same mechanism the rest of MODEL already uses) -- NOT a separate <module>/DECISIONS.json
-# loaded at runtime via <script src>. That design was tried and reverted: it depends on
-# browser-specific file:// security policy for cross-directory script loading, an unacceptable
-# dependency for a tool meant to just work when double-clicked -- see .claude/nav/adr-index.md.
-# Parsing lives in .claude/nav/scripts/md-to-decisions-json.js (Node) -- an earlier awk version hit
-# two real bugs on real content (label+list with no blank line merging into one paragraph,
-# multi-line list items losing their numbering) that JSON.stringify()'s correct-by-construction
-# escaping and normal regex/string methods avoid.
+# Embeds each hand-authored DECISIONS.md into its module node, parsed by .claude/nav/scripts/md-to-decisions-json.js.
 #
 # FULL_DECISIONS_MODULES itself is computed dynamically further down (right after
 # POINTER_DECISIONS_MODULES, which already detects "has real content" per Maven module) rather
@@ -29,17 +19,9 @@
 FULL_DECISIONS_NON_MODULE_DIRS=(scripts docs/architecture/scripts scripts/ci scripts/sonar playwright)
 FULL_DECISIONS_MODULES=()
 
-# ── Non-Maven tooling directories -- get a SCRIPT_GROUP node (same ADR-embedding/popup mechanism
-# as MODULE nodes) so their files/decisions are visible on the Tooling & Pipelines screen, not
-# invisible outside the interactive tool. "category" is the group heading each dir's card renders
-# under. Not every SCRIPT_GROUP dir has its own DECISIONS.md -- .claude/nav/scripts's own history moved
-# to docs/architecture/scripts/DECISIONS.md wholesale (see docs/architecture/scripts/DECISIONS.md
-# ADR-021), so .claude/nav/scripts now gets a files-only node, no ADR/decisions section
-# (decisions_json_for/adr_intent_for_module both degrade to empty for a module with no
-# DECISIONS.md, not a special case here). docs/architecture/scripts stays a single-level flat card
-# here -- scripts, playwright, and .claude are each the root of their own arbitrary-depth
-# SCRIPT_GROUP tree instead (SCRIPT_TREE_ROOTS below, .claude/nav/scripts reached as one of its
-# nested children), so they're deliberately not listed in SCRIPT_GROUP_DIRS/SCRIPT_GROUP_CATEGORY.
+# Non-Maven tooling directories rendered as SCRIPT_GROUP nodes; "category" is each card's group heading.
+# Directories without a DECISIONS.md degrade to a files-only node; scripts, playwright and .claude are
+# SCRIPT_TREE_ROOTS below, so they are not listed here.
 declare -A SCRIPT_GROUP_CATEGORY=(
   [docs/architecture]="Build architecture page"
   [docs/architecture/scripts]="Build architecture page"

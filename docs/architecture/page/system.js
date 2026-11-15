@@ -37,15 +37,11 @@ function renderSystem() {
   renderFlowBlocks();
 }
 
-// Domain-colored, click-to-navigate module dependency graph -- the one and only place this is
-// built (previously duplicated: a rich version on the old System page, a generic Mermaid-text
-// re-parse under Diagrams). Renders into #diagram-cy and assigns to the shared `diagramCy`
-// variable so Diagrams' existing zoom toolbar (zoomDiagram()/#zoom-label) works unmodified.
+// Domain-colored, click-to-navigate module dependency graph; renders into #diagram-cy and sets the shared diagramCy.
 // Shared node/edge-building + Cytoscape style for both Module Dependencies diagrams (Production
 // Modules, Integration Tests) -- same visual language, different node subset. Auto-sized nodes
 // ("width"/"height": "label") instead of a fixed box -- a fixed 92x34 box clipped longer labels
-// like "marketplace-orchestrator" (confirmed directly: rendered bounding box taller than the box
-// itself). Edges are only included when both ends are in this diagram's own node subset, so the
+// like "marketplace-orchestrator". Edges are only included when both ends are in this diagram's own node subset, so the
 // Integration Tests diagram doesn't reach out to production-only modules it has no edge to anyway.
 function moduleDependencyElements(nodes) {
   const ids = new Set(nodes.map(n => n.id));
@@ -122,12 +118,8 @@ function zoomDiagram2(delta) {
   diagramCy2.zoom({ level: diagramCy2.zoom() + delta, renderedPosition: { x: diagramCy2.width()/2, y: diagramCy2.height()/2 } });
 }
 
-// Scope-grouped dependency list for one module -- built from the same edges the graph/module
-// pages use, not a second hand-typed table (this replaces the old docs/architecture/
-// 01-module-dependencies.md "Dependency Table", see docs/architecture/scripts/DECISIONS.md ADR-005). Returns
-// [{label, deps}] groups; moduleDepsScopeText()/moduleDepsScopeHtml() below render this the same
-// shape two ways (plain text for the markdown export, linked HTML for the on-page table) instead
-// of each re-deriving compile/optional/runtime grouping independently.
+// Scope-grouped dependency list for one module from the shared graph edges; returns [{label, deps}] groups.
+// Shared by moduleDepsScopeText() (markdown export) and moduleDepsScopeHtml() (on-page table) below.
 function moduleDepsScopeGroups(n) {
   const compile = n.edges.DEPENDS_ON_COMPILE || [];
   const runtime = n.edges.DEPENDS_ON_RUNTIME || [];
@@ -397,11 +389,7 @@ function buildModuleDependencyMermaid() {
   return out;
 }
 
-// Client-side only -- triggers a browser download of generated text. Nothing is written back to
-// the repo; this is for pasting into a wiki/issue/chat, not a tracked file, so there is no
-// staleness risk to guard against (contrast the retired approach of committing a generated block
-// into docs/architecture/01-module-dependencies.md, which needed its own CI freshness gate --
-// see docs/architecture/scripts/DECISIONS.md ADR-005). Shared by every "Export as Markdown" button in this tool.
+// Client-side browser download of generated text, shared by every "Export as Markdown" button; writes no tracked file.
 function downloadMarkdown(filename, content) {
   const blob = new Blob([content], { type: "text/markdown" });
   const a = document.createElement("a");

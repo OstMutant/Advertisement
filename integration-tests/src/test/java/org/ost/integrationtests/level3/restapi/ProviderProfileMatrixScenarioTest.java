@@ -893,18 +893,6 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
                 .formatted(categoryId, cityTaxonId));
     }
 
-    /** Creates a taxon of the given type with one name as the administrator and returns its id. */
-    private long createTaxon(RegisteredUser admin, String type, String name) throws Exception {
-        String response = mockMvc.perform(post("/api/taxons")
-                        .header(HttpHeaders.AUTHORIZATION, bearer(admin))
-                        .contentType(MediaType.APPLICATION_JSON).content("""
-                                {"type":"%s","translations":[{"locale":"en","name":"%s","description":"%s"},{"locale":"uk","name":"%s","description":"%s"}]}"""
-                                .formatted(type, name, name, name, name)))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return JsonScenarioUtils.extractId(response);
-    }
-
     /** Sends a merge patch to the profile as the caller with the given If-Match value. */
     private ResultActions patchAs(RegisteredUser caller, String profileUrl, String ifMatch, String body) throws Exception {
         return mockMvc.perform(patch(profileUrl)
@@ -945,9 +933,5 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
         return mockMvc.perform(get(url).header(HttpHeaders.AUTHORIZATION, bearer(viewer)))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getHeader(HttpHeaders.ETAG);
-    }
-
-    private static String bearer(RegisteredUser user) {
-        return "Bearer " + user.rawApiKey();
     }
 }

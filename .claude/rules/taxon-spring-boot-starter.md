@@ -46,12 +46,9 @@ Partial unique index: `uidx_taxon_type_code ON taxon (type, code) WHERE code IS 
 - `TaxonType` enum lives in `platform-commons` (`org.ost.platform.taxon.model`). Adding a new type is a release-level change requiring UI, audit translations, and seed entries.
 - `@EnableJdbcRepositories(basePackages = "org.ost.taxon.repository")` declared in `TaxonAutoConfiguration`.
 - `DefaultTaxonPort` is a coordination layer, not pure delegation — it resolves translations, filters active records, and builds DTOs. Business logic stays in `TaxonService` and `TaxonAssignmentService`.
-- **`TaxonAuditHook` does not exist** — both of `TaxonAssignmentService.replaceAssignments()`'s
-  call sites (invoked only from an advertisement save or delete) already sit inside a flow that
-  produces its own audit snapshot. There is no standalone `TaxonAssignmentService.assign()`/
-  `unassign()` wrapper (distinct from the repository-level methods of the same name still used
-  internally by `replaceAssignments()`), and no `TaxonPort.findByCode()`. Category-name display in
-  audit diffs is handled by `AdvertisementAuditEnrichService` (`marketplace-app`) resolving raw
+- No audit hook: `TaxonAssignmentService.replaceAssignments()` is invoked only from an advertisement
+  save or delete, which already produce their own audit snapshot. Category-name display in audit
+  diffs is handled by `AdvertisementAuditEnrichService` (`marketplace-orchestrator`) resolving raw
   taxon ids via `TaxonPort.findByIds()` at read time — see `.claude/nav/adr-index.md`.
 - `Taxon.version` (`@Version`) enforces optimistic locking on `save()` and `softDelete()`.
   `TaxonService.update()` must always forward the caller-supplied `version` when rebuilding the

@@ -94,9 +94,11 @@ public class AdvertisementMediaApiController {
         return new MediaItemResponse(item.id(), item.url(), item.filename(), item.contentType());
     }
 
+    /** Advertisement media item as the API returns it: four fields projected from AttachmentItemDto. */
     public record MediaItemResponse(Long id, String url, String filename, String contentType) {
     }
 
+    /** Video link request body; these constraints check presence and length only, the YouTube/Vimeo host rule is enforced downstream. */
     public record VideoRequest(@NotBlank @Size(max = 2048) String url) {
     }
 }

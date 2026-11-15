@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Set;
 
-/** Reads promoted placements and replaces the set of entities of one reason in a single transaction. */
+/** Reads promoted placements and writes them per reason: replace the set, or add or remove one entity, each in one transaction. */
 @Service
 @RequiredArgsConstructor
 public class PromotionPlacementService {

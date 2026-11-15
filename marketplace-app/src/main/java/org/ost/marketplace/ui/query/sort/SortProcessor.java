@@ -10,6 +10,7 @@ import org.springframework.data.domain.Sort.Direction;
 import java.util.*;
 import java.util.function.BiFunction;
 
+/** Tracks sort icons against an original and a working CustomSort, and colours them by change state. */
 public class SortProcessor {
 
     protected final CustomSort defaultSort;

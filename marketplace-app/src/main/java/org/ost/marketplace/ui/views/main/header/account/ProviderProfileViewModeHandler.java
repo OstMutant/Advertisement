@@ -39,18 +39,14 @@ import java.util.stream.Collectors;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
-/**
- * {@code AccountOverlay}'s Provider Profile section, View mode -- the default entry point,
- * mirroring the Advertisement/Taxon/City domains' own View/Edit split. Shows an empty state with
- * a Create action when the actor has no profile yet; the Edit/Create button is visible only per
- * {@link AccessEvaluator#canEditUserAccount}.
- */
+/** Provider Profile section in View mode, the default entry point; shows an empty state with Create when no profile exists. */
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor
 public class ProviderProfileViewModeHandler extends AbstractViewOverlayModeHandler
         implements Configurable<ProviderProfileViewModeHandler, ProviderProfileViewModeHandler.Parameters>, I18nParams {
 
+    /** Carries an edit and a deleted callback instead of save and cancel, since this view mode never saves. */
     @Value
     @lombok.Builder
     public static class Parameters {

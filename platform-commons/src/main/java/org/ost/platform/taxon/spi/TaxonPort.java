@@ -36,7 +36,7 @@ public interface TaxonPort {
     /** All active entries of a given taxon type, localised. */
     List<TaxonDto> getAllByType(@NonNull TaxonType type, @NonNull Locale locale);
 
-    /** Resolves a specific entry by id (even if soft-deleted — used by audit rendering). */
+    /** Resolves a specific entry by id, soft-deleted entries included. */
     Optional<TaxonDto> findById(@NonNull Long taxonId, @NonNull Locale locale);
 
     /**

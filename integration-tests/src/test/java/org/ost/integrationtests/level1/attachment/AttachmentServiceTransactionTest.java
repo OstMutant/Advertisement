@@ -36,25 +36,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 
-/**
- * Covers improvement-049 item 3: {@link AttachmentService#upload} was not {@code @Transactional},
- * unlike its siblings ({@code delete()}/{@code restoreToUrls()}) in the same class. If {@code
- * captureMediaChanges()} threw after {@code attachmentRepository.save()}
- * had already committed, the {@code catch} block deleted the just-uploaded file from storage but
- * the DB row stayed committed — worse than doing nothing, since the row now points at a file that
- * no longer exists. Fixed by adding {@code @Transactional}, matching the sibling methods: an
- * exception thrown anywhere in {@code upload()} now rolls back the {@code save()} too, so there is
- * never a committed row with no corresponding file.
- *
- * <p>Uses its own minimal {@code TestConfig} rather than {@code RepositoryTestSupport} — needs a
- * {@link StorageService} stub (no real S3/SeaweedFS dependency) and a {@link CurrentActorHook} that
- * actually returns an actor id (so {@code captureMediaChanges()}'s {@code ifPresent()} branch runs
- * at all), neither of which {@code RepositoryTestSupport} provides, same shape of reasoning as
- * {@code UserServiceRestoreTest}. {@link AttachmentSnapshotService} is replaced with a
- * {@code @MockitoBean} so its {@code capture()} call can be forced to throw — everything else
- * (repository, transaction manager, real Postgres) stays real, so the rollback this test proves is
- * a genuine database transaction rollback, not a Mockito call-order assertion.</p>
- */
+/** Verifies a failing {@code captureMediaChanges} rolls back the {@code save} in {@code AttachmentService.upload} on a real Postgres transaction. */
 @SpringBootTest(classes = {
         AttachmentAutoConfiguration.class,
         AttachmentServiceTransactionTest.TestConfig.class
@@ -66,6 +48,7 @@ class AttachmentServiceTransactionTest extends AbstractPostgresIntegrationTest {
             (byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0x00, 0x10, 'J', 'F', 'I', 'F', 0x00
     };
 
+    /** Context whose current actor is the fixed id 1, so service calls inside a transaction have an actor; own config because RepositoryTestSupport's attachmentPortFactory clashes with AttachmentAutoConfiguration's. */
     @TestConfiguration
     @RepositoryTestAutoConfig
     @EnableJdbcAuditing
@@ -77,13 +60,7 @@ class AttachmentServiceTransactionTest extends AbstractPostgresIntegrationTest {
         }
     }
 
-    // AttachmentS3Config's s3Client/s3StorageService beans have no @ConditionalOnMissingBean
-    // ordering that a plain @Bean method in TestConfig above can reliably win (confirmed directly:
-    // a same-named @Bean throws BeanDefinitionOverrideException, and a differently-named
-    // type-matching @Bean still lost the race and the real s3Client construction ran anyway,
-    // failing on the unset storage.s3.endpoint property). @MockitoBean replaces the bean via
-    // Spring Test's dedicated override mechanism instead of competing through
-    // @ConditionalOnMissingBean at all, so both are overridden this way rather than via TestConfig.
+    // @MockitoBean replaces the S3 beans, which TestConfig @Bean methods cannot reliably override.
     @MockitoBean
     private S3Client s3Client;
 
@@ -111,6 +88,7 @@ class AttachmentServiceTransactionTest extends AbstractPostgresIntegrationTest {
 
     @Test
     void upload_captureMediaChangesThrows_rollsBackAttachmentRow() {
+        // upload is @Transactional so the saved row rolls back; its catch block only deletes the stored file
         doThrow(new RuntimeException("audit capture failed"))
                 .when(attachmentSnapshotService).capture(any(), any(), any());
 

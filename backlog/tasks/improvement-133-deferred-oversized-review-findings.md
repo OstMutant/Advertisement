@@ -99,7 +99,9 @@ Batch K (out of the approved item-31 scope) — needs a design decision (a secon
 `@TestConfiguration` bean bag alongside `RepositoryTestSupport`? a builder-style test fixture?)
 before it can be sized as a mechanical fix.
 
-### 9. `docs/architecture/scripts/DECISIONS.md`: ADR-003 and ADR-024 are UI/layout churn that shouldn't have been separate ADRs (found 2026-08-07)
+### 9. (done 2026-11-15) `docs/architecture/scripts/DECISIONS.md`: ADR-003 and ADR-024 are UI/layout churn that shouldn't have been separate ADRs (found 2026-08-07)
+
+Done 2026-11-15 (improvement-256).
 
 `docs/architecture/scripts/DECISIONS.md` (1556 lines / 21 ADRs) documents `architecture-map.html`'s own
 generator (`generate-architecture-model.sh`, 2955 lines) — already the direct motivation for
@@ -144,7 +146,9 @@ gap, not a documented one. Needs a decision: guard the button behind `isAvailabl
 make `TaxonCatalogService.create()`/`.update()` themselves degrade gracefully (larger, changes what
 "create with no taxon starter" means to callers) — not sized here.
 
-### 13. Repo-wide prose references to old per-module `<module>/CLAUDE.md` paths went stale after path-scoped migration (found during improvement-168 Phase 2.2, 2026-08-25)
+### 13. (done 2026-11-15) Repo-wide prose references to old per-module `<module>/CLAUDE.md` paths went stale after path-scoped migration (found during improvement-168 Phase 2.2, 2026-08-25)
+
+Done 2026-11-15 (improvement-256).
 
 All 13 module `CLAUDE.md` files moved to `.claude/rules/<module>.md` — root `CLAUDE.md`'s own
 pointers were updated in the same change, but prose references scattered across current-state
@@ -160,7 +164,9 @@ during improvement-168 since it wasn't part of that issue's approved plan (root 
 own pointers + the generator script only). Mechanical fix once picked up: grep+replace
 `<module>/CLAUDE.md` → `.claude/rules/<module>.md` across the ~8 listed files. Two more stale links, found 2026-10-22 and not listed above, sit in `.claude/rules/platform-commons.md` (`marketplace-orchestrator/CLAUDE.md`) and `.claude/rules/user-spring-boot-starter.md` (`marketplace-app/CLAUDE.md`). Re-measured 2026-11-11: the real scope is more than twenty current-state files, not about 8 -- also `.claude/rules.md` (`scripts/CLAUDE.md`, `playwright/CLAUDE.md`, neither exists), several `.claude/rules/*.md`, `INFRASTRUCTURE.md`, `scripts/*/run.sh`, `integration-tests` sources, `AuthorizationService.java`, and generated files (`adr-index.md`, `architecture-map.html`, `architecture-model.json`) that must be fixed at their source. Not a plain search-and-replace: each place needs the right replacement target decided, so it needs its own plan.
 
-### 15. Apply improvement-170's "always header" policy to real `pom.xml`/Liquibase/Java files, repo-wide (found during improvement-170, 2026-08-25)
+### 15. (partly done 2026-11-15) Apply improvement-170's "always header" policy to real `pom.xml`/Liquibase/Java files, repo-wide (found during improvement-170, 2026-08-25)
+
+Done 2026-11-15 (improvement-256) for the part covering the headers of `pom.xml` and the class-level Javadoc. Still open: the header shape of a single Liquibase change file stays undesigned.
 
 `module-doc-standards/SKILL.md` (per improvement-170's item 8) now requires every `pom.xml`, every
 Liquibase master changelog + change file, and every Java class to always carry a header/Javadoc —
@@ -214,7 +220,9 @@ fix — the narrow fix actually shipped for the immediate bug was `RadioButtonGr
 (keep `SUPPORT` in the item list — disabled, not hidden — when it's already the actor's current
 value, so the field stays representable without granting the actor a way to freshly select it).
 
-### 21. Trimmed rationale in `attachment-spring-boot-starter` has no `DECISIONS.md` entry to route to (found during improvement-183 item 11, 2026-09-09)
+### 21. (done 2026-11-15) Trimmed rationale in `attachment-spring-boot-starter` has no `DECISIONS.md` entry to route to (found during improvement-183 item 11, 2026-09-09)
+
+Done 2026-11-15 (improvement-256).
 
 Two inline comments were trimmed during item 11's Javadoc/comment pass per the repo's ticket-number
 ban (`AttachmentCleanupService.cleanup()`'s Javadoc cited `improvement-049 item 4`;
@@ -378,7 +386,9 @@ pointer-only `DECISIONS.md` of the modules without their own decisions lists `AD
 (they are generated, never hand-edited). Either the generator changes what it prints or the rule names
 an exception for generated pointer files; the owner has to decide which.
 
-### 36. A confirmed feedback violation is documented as permanent, but approve moves it back to visible (found during improvement-235, 2026-11-06)
+### 36. (done 2026-11-15) A confirmed feedback violation is documented as permanent, but approve moves it back to visible (found during improvement-235, 2026-11-06)
+
+Done 2026-11-15 (improvement-256).
 
 The `FeedbackPort` Javadoc for `confirmFeedbackViolation`/`confirmCommentViolation` and the feedback
 starter's rules file say a confirmed violation stays censored forever. `FeedbackService.approveFeedback`
@@ -387,7 +397,9 @@ moderation view always offers the approve button. Either the code is right and t
 the wording is right and `CONFIRMED_HIDDEN` leaves the approve source states (a behaviour change). It is
 a moderation rule, so the owner has to decide which.
 
-### 37. Multi-line comments in integration-tests need their rationale moved to a canonical home before trimming (found during improvement-235, 2026-11-06)
+### 37. (done 2026-11-15) Multi-line comments in integration-tests need their rationale moved to a canonical home before trimming (found during improvement-235, 2026-11-06)
+
+Done 2026-11-15 (improvement-256).
 
 `TestDataCleaner` (class, `cleanTables`, `cleanAll`), the level 2 tests `FeedbackAccessServiceTest` and
 `FeedbackCommentWriteServiceTest` (class and nested stub config Javadoc) and four comments in

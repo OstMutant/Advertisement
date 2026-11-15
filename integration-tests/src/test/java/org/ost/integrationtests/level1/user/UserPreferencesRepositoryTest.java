@@ -25,7 +25,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-// Settings optimistic locking lives inside the JSONB column itself, not a separate SQL column.
+/** Verifies UserPreferencesRepository, whose settings optimistic locking lives inside the JSONB column. */
 @SpringBootTest(classes = {
         UserAutoConfiguration.class,
         RepositoryTestSupport.class

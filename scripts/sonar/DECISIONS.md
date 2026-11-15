@@ -17,6 +17,8 @@
 ## ADR-010: JaCoCo coverage wired reactor-wide; `sonar.sh` now runs real tests, not `--no-unit --no-integration`
 **Status:** Accepted -- with `SONAR_JACOCO_FROM` set the tests are skipped and reports imported (see ADR-016 in `scripts/ci`)
 
+**Verified:** 2026-11-15
+
 **Context:** `new_coverage` always read `0.0%` on every quality-gate run regardless of real test
 quality — no JaCoCo agent was ever attached to any test JVM, so Sonar never received coverage data
 for any module. Two compounding causes: (1) no `jacoco-maven-plugin` anywhere in the reactor, and
@@ -28,7 +30,7 @@ coverage only exists via `integration-tests`' Testcontainers-based tests — so 
 `jacoco:report` would report `0%` for every starter regardless of real coverage, since `report`
 only attributes exec hits to classes present in the *same* module's own `target/classes`.
 
-**Decision:** `jacoco-maven-plugin` (0.8.14, the first version with official Java 25 support) added
+**Decision:** `jacoco-maven-plugin` (0.8.16; 0.8.14 was the first version with official Java 25 support) added
 to root `pom.xml`'s `<build><plugins>` (inherited reactor-wide, not `pluginManagement` — every
 module needs it applied, none opts in individually), `prepare-agent` + `report` bound to the `test`
 phase. `integration-tests/pom.xml` additionally runs `report-aggregate` instead of plain `report` —
@@ -232,15 +234,17 @@ output to the real file. Also ran a full end-to-end `bash scripts/sonar/run.sh -
 
 **Status:** Accepted
 
+**Verified:** 2026-11-15
+
 **Context:** SonarQube requires logging in (default `admin`/`admin`, which itself forces a
 password-change prompt on first UI login) before the dashboard is viewable at all, out of the box.
 For a purely local, single-user dev instance this is friction with no real security benefit.
 `sonar.forceAuthentication=false` is the setting that allows anonymous browsing — but it stopped
 being settable via `sonar.properties`/environment variable as of SonarQube 9.0 (confirmed via web
-search); on a current version (this instance runs 26.8.0) it's a database-persisted setting,
+search); on a current version (this instance runs 26.11.0) it's a database-persisted setting,
 changeable only through the web UI or the REST API (`POST /api/settings/set`).
 
-**Decision:** `run.sh` calls `POST /api/settings/set -d "key=sonar.forceAuthentication&value=false"`
+**Decision:** `run.sh` calls `ensure_sonar_token` (`scripts/utils/ensure-sonar-token.sh`), which calls `POST /api/settings/set -d "key=sonar.forceAuthentication&value=false"`
 (via `admin:admin` Basic Auth, same credentials the token-generation step already uses) once per
 run, right after the server is confirmed `UP`. Deliberately every run, not a one-time manual API
 call: this setting lives in the server's own database, which `docker-compose.sonar.yml down -v`

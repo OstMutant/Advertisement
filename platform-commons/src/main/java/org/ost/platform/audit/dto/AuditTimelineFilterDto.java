@@ -12,6 +12,7 @@ import org.ost.platform.core.validation.ValidRange;
 import java.time.Instant;
 import java.util.Set;
 
+/** Audit timeline filter; the fromDate/toDate window is validated so it is never inverted. */
 @FieldNameConstants
 @Data
 @AllArgsConstructor

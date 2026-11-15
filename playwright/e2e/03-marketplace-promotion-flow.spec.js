@@ -27,9 +27,9 @@
  *   - "adminEn deletes and restores a category -- ...": delete, struck-through chip in an
  *     advertisement's view and activity diff, restore, deleted and restored events in activity.
  *   - boundary (PW_FULL): "maxEn/maxUk signs up -- 100-char name accepted, ...".
- * Usage: run via the Playwright test runner -- `bash /app/playwright/run.sh 03-marketplace-
+ * Usage: run via the Playwright test runner -- `bash playwright/run.sh 03-marketplace-
  *   promotion-flow --ux` (runs alone or with any other spec), or as part of the full e2e suite
- *   (`bash /app/playwright/run.sh e2e --ux`). The boundary describe block additionally needs
+ *   (`bash playwright/run.sh e2e --ux`). The boundary describe block additionally needs
  *   `--full` (sets PW_FULL) to run.
  * Uses: @playwright/test.
  * Env: PW_FULL -- when unset/falsy, the 'Max-boundary users' describe block is skipped entirely.

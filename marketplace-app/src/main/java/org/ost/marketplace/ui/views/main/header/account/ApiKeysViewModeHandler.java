@@ -43,6 +43,7 @@ import static org.ost.marketplace.services.i18n.I18nKey.*;
 public class ApiKeysViewModeHandler extends AbstractViewOverlayModeHandler
         implements Configurable<ApiKeysViewModeHandler, ApiKeysViewModeHandler.Parameters>, I18nParams {
 
+    /** Both fields are @NonNull: the handler cannot be configured without a close action and a tab bar to display. */
     @Value
     @lombok.Builder
     public static class Parameters {

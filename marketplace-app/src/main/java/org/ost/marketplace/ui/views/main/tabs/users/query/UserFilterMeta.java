@@ -18,6 +18,7 @@ import static org.ost.marketplace.ui.views.utils.SupportUtil.nullIfBlank;
 import static org.ost.marketplace.ui.views.utils.SupportUtil.toLongOrNull;
 import static org.ost.marketplace.ui.query.utils.TimeZoneUtil.toInstant;
 
+/** Filter field metadata for the user list; the id and date fields are validated as range pairs. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class UserFilterMeta {
 

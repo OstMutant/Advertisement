@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/** Joins constraint violations into sorted, de-duplicated "path: message" lines. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class ValidationErrorUtil {
 

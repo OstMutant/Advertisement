@@ -31,8 +31,7 @@ Tables: `attachment`, `attachment_snapshot`
 ## Key constraints
 
 - UI components (`AttachmentGallery`, `CardMediaLightbox`) live in `marketplace-app`.
-- `AttachmentPort`, `AttachmentAuditPort` live in `platform-commons` (`AttachmentMediaChangeHook`
-  does not exist; `AttachmentAuditPort`'s call direction — see `.claude/nav/adr-index.md`).
+- `AttachmentPort`, `AttachmentAuditPort` live in `platform-commons` (`AttachmentAuditPort`'s call direction — see `.claude/nav/adr-index.md`).
 - UI components in marketplace-app MUST degrade gracefully via `ObjectProvider.ifAvailable()` when this starter is absent.
 - `@EnableJdbcRepositories(basePackages = "org.ost.attachment.repository")` declared in `AttachmentAutoConfiguration`.
 - Storage (`StorageService` and its S3 implementation) lives in `org.ost.attachment.services` — not in marketplace-app.
@@ -40,10 +39,8 @@ Tables: `attachment`, `attachment_snapshot`
   for each entity: the earliest-created (id as tiebreak on tied `created_at`), non-deleted
   attachment for the entity, via `AttachmentRepository.loadMediaStats(EntityType, Set<Long>)`
   (Postgres `ROW_NUMBER() OVER (PARTITION BY entity_id ORDER BY created_at ASC, id ASC)`). Exists
-  so consumers (e.g. `AdvertisementService.enrichWithMediaSummary()`) never cache media data on
+  so consumers (e.g. `AdvertisementDisplayEnrichmentService.enrichWithMediaSummary()` in `marketplace-orchestrator`) never cache media data on
   their own entity's row — one bulk query per list render instead of a stored, sync-triggered
-  column. See `.claude/nav/adr-index.md`. There is no single-entity
-  `AttachmentPort.getMediaSummary(EntityRef)` port method — every real caller uses the bulk
-  variant; `AttachmentRepository.loadMediaStats(EntityType, Long)`, the single-entity repository
-  method the removed port method used to delegate to, is kept because it has its own direct
-  repository-level test coverage.
+  column. See `.claude/nav/adr-index.md`. The port exposes only this bulk variant;
+  `AttachmentRepository.loadMediaStats(EntityType, Long)` is the single-entity repository method,
+  covered by its own repository-level test.

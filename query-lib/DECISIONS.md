@@ -102,6 +102,8 @@ express this) rather than generalizing speculatively.
 
 **Status:** Accepted
 
+**Changed:** 2026-11-15
+
 **Context:** `TimelineView` built a non-admin's "restrict to my own activity" filter as `actorIds(Set.of())`
 when the current user id wasn't resolvable yet. `SqlCondition.anyOf()` returns `null` on an empty
 set, `SqlFilterBuilder` drops `null` conditions, so the predicate vanished and the non-admin saw
@@ -113,8 +115,8 @@ their actual purpose: an optional, user-facing multi-select filter, where "nothi
 (`TimelineView`) never has a genuine optional-filter use for `actorIds` when narrowing for
 non-admins; it's a mandatory security parameter with a different, incompatible empty-input meaning
 overloaded onto the same field. Fixed at the call site instead: `TimelineView.refresh()` fails
-closed (empty feed, no query) when a non-admin's actor id isn't resolvable, so `anyOf()` is never
-invoked with an empty security-narrowing set at all.
+closed (empty feed, no query) unless `access.canView()` holds (a privileged user), so no query with
+an empty security-narrowing set is built for a non-privileged user at all.
 
 **Consequences:**
 - **Rule for all future callers:** `anyOf`/`inSet` must never be handed an empty set to express
@@ -124,6 +126,9 @@ invoked with an empty security-narrowing set at all.
 - If a genuine "must match nothing on empty" predicate is ever needed by more than one caller, add
   a dedicated method then (e.g. `= ANY('{}'::bigint[])`, always false) — not by changing `anyOf`'s
   existing semantics, which the admin/optional-filter path still correctly depends on.
+
+**History:**
+- 2026-11-15: was `TimelineView.refresh()` failing closed when a non-admin's actor id isn't resolvable; now it fails closed unless `access.canView()` holds (privileged user).
 
 ---
 

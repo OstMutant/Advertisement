@@ -9,9 +9,7 @@
 # Returns: 0 on source; each function returns the status of its last command.
 # ────────────────────────────────────────────────────────────────────────────
 
-# ── Per-module dependency extraction from each module's own pom.xml ────────────────────────────
-# State machine over one-line-per-tag <dependency>...</dependency> blocks (this repo's consistent
-# pom.xml formatting, confirmed by direct inspection) -- not a general XML parser.
+# Per-module reactor dependencies from pom.xml; parses one-line-per-tag blocks, not a general XML parser.
 module_deps() {
   local module="$1"
   local pom="$REPO_ROOT/$module/pom.xml"
@@ -39,15 +37,11 @@ module_deps() {
 }
 MODULES_JOINED="$(IFS=,; echo "${MODULES[*]}")"
 
-# ── Root pom.xml's own artifactId/version (not the Spring Boot parent's) -- the project's own
-# <artifactId>/<version> lines are the two immediately after </parent> closes. Feeds the Module
-# Dependencies diagram page's "Module Versions" line so it's mechanical, not hand-typed. ──────────
+# Root pom.xml artifactId and version (the lines after </parent>), feeding the Module Versions line.
 ROOT_ARTIFACT_ID="$(awk '/<\/parent>/{f=1;next} f && /<artifactId>/{gsub(/.*<artifactId>|<\/artifactId>.*/,""); print; exit}' "$REPO_ROOT/pom.xml")"
 ROOT_VERSION="$(awk '/<\/parent>/{f=1;next} f && /<version>/{gsub(/.*<version>|<\/version>.*/,""); print; exit}' "$REPO_ROOT/pom.xml")"
 
-# ── Reverse dependency lookup ("who depends on me") -- for the human drill-down view; the pom.xml
-#    dependency direction alone only tells a reader "what do I depend on," not "what would break if
-#    I changed" -- the latter is exactly the question the plan's own §4 "blast-radius" goal names. ──
+# Reverse dependency lookup: which modules depend on the given module.
 reverse_deps_for_module() {
   local target="$1"
   for m in "${MODULES[@]}"; do

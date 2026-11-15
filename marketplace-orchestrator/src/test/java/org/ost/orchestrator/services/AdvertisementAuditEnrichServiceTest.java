@@ -27,12 +27,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
-/**
- * {@link AdvertisementAuditEnrichService} merges attachment-port media changes into audit
- * timeline/activity entries and resolves raw category ids into names. Both optional ports
- * ({@link TaxonPort}, {@link AttachmentAuditPort}) must degrade gracefully when absent
- * (improvement-048).
- */
+/** Tests audit media merge and category name resolution, with {@link TaxonPort} or {@link AttachmentAuditPort} absent. */
 @ExtendWith(MockitoExtension.class)
 class AdvertisementAuditEnrichServiceTest {
 

@@ -9,12 +9,7 @@
 # Returns: 0 on source; each function returns the status of its last command.
 # ────────────────────────────────────────────────────────────────────────────
 
-# ── Marked excerpts embedded directly inside a module's own path-scoped rules file
-# (`.claude/rules/<module>.md`, `<!-- #arch-embed:KEY --> ... <!-- /#arch-embed -->` convention) --
-# lets a paragraph live once, in the doc a human reader already reads for that topic, and be pulled
-# onto this generated page verbatim instead of a hand-copied second version here that can drift out
-# of sync with it. Read raw via Node's JSON.stringify (not json_escape(), which strips newlines and
-# mishandles CRLF).
+# Marked excerpts pulled verbatim from `<!-- #arch-embed:KEY -->` blocks in rules files; read raw, not via json_escape().
 ARCH_EMBED_KEYS=(
   ".claude/rules/platform-commons.md:spi-glossary"
   ".claude/rules/platform-commons.md:port-glossary"
@@ -24,13 +19,7 @@ ARCH_EMBED_KEYS=(
 )
 arch_embed_raw() {
   local file="$1" key="$2"
-  # Depth-tracked, not a flat on/off flag: a nested `<!-- #arch-embed:OTHER -->` (any key) inside
-  # our target block increments depth instead of ending capture at its own closing tag -- a flat
-  # flag would truncate the outer block's remaining content at the *inner* block's
-  # `<!-- /#arch-embed -->`. Nested marker lines themselves are skipped (never printed); the real
-  # text between/around them is still captured. Multiple separate (non-nested) blocks sharing the
-  # same key still concatenate, same as before -- depth returns to 0 after each one, ready to
-  # re-enter on the next match.
+  # Depth-tracked so a nested arch-embed block inside the target does not end the capture early.
   awk -v key="$key" '
     depth == 0 && $0 ~ ("<!-- #arch-embed:" key " -->") { depth = 1; next }
     depth > 0 && $0 ~ /<!-- #arch-embed:[^ ]+ -->/ { depth++; next }
@@ -51,12 +40,7 @@ arch_embeds_json() {
   echo "{$out}"
 }
 
-# ── Arch-embed marker index: every #arch-embed:KEY marker across every CLAUDE.md in the repo,
-# with a one-line description derived from its own content -- discovery index for the convention
-# itself, same role .claude/nav/adr-index.md plays for ADRs. Regenerated as part of this script's own
-# run (not a separately-triggered script, unlike generate-adr-index.sh) so it can never go stale
-# relative to the markers that actually exist. Repo-wide scan, not scoped to platform-commons --
-# only one module uses the convention today, but nothing here assumes that stays true.
+# Arch-embed marker index: every #arch-embed:KEY marker in the repo, with a one-line description each.
 arch_embed_index_md() {
   echo "# Arch-embed marker index (generated)"
   echo

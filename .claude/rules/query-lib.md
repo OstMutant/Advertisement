@@ -61,7 +61,7 @@ private static final List<SortField> SORT_FIELDS = List.of(
                 SortField.of(AdvertisementInfoDto.Fields.id, "a.id")));
 ```
 
-An empty `Sort` falls back to the first `SortField` in the list, using that field's own explicit
-`direction`, only when one was set via the 3-arg `SortField.of(property, expression, direction,
-tiebreakers...)` factory — a plain `SortField.of(property, expression)` entry (no direction) yields
-no `ORDER BY` clause when nothing was requested.
+After the requested `Sort` fields, every `SortField` entry that carries an explicit direction (the
+factory overload taking a `Sort.Direction`) is applied in list order, skipping properties already
+claimed; a plain `SortField.of(property, expression)` entry (no direction) is never applied on its
+own. With no `Sort` and no direction-carrying entry, no `ORDER BY` clause is produced.

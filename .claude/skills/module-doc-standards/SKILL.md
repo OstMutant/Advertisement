@@ -208,7 +208,7 @@ home, per the same "reference, don't restate" pattern as everywhere else:
 
 | What got trimmed | Canonical home | What the comment keeps |
 |---|---|---|
-| Design rationale — why this logic exists or works this way | `DECISIONS.md` (per module), if it clears the worthiness gate in `.claude/commands/record-decision.md` | One line pointing at `.claude/nav/adr-index.md` — never a specific `ADR-NNN` |
+| Design rationale — why this logic exists or works this way | `DECISIONS.md` (per module), if it clears the worthiness gate in `.claude/rules/adr.md` | One line pointing at `.claude/nav/adr-index.md` — never a specific `ADR-NNN` |
 | Usage/how-to-run context that isn't about *this* method's own logic | The module's own `README.md` (`module-readme-standards`'s domain) | One line naming the fact, not the explanation |
 
 ## Pre-write checklist

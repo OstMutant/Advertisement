@@ -35,39 +35,20 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Covers improvement-050 item 4: {@code AuditLogRepository.findTimeline()}'s and {@code
- * getSnapshotContent()}'s {@code version}-numbering subqueries counted rows via {@code
- * b.created_at <= f.created_at} with no {@code id} tiebreaker — two rows for the same entity
- * sharing an identical {@code created_at} (plausible: two audit writes in the same transaction/
- * millisecond, e.g. a user snapshot plus its default-settings snapshot) got the <em>same</em>
- * computed version number, which the "current state" badge logic (see {@code .claude/nav/adr-index.md})
- * relies on to distinguish timeline entries. Fixed by comparing {@code (created_at,
- * id)} tuples instead of {@code created_at} alone.
- *
- * <p>Rows are inserted directly via {@code jdbcClient}, not {@link
- * org.ost.audit.repository.AuditLogRepository#save}, specifically to force an identical {@code
- * created_at} — {@code save()} always uses the column's {@code NOW()} default, which two calls in
- * a test can never reliably tie.</p>
- *
- * <p>Own minimal {@code TestConfig} rather than {@code RepositoryTestSupport} — needs the real
- * {@link AuditAutoConfiguration} wired (not stubbed absent), same shape and same
- * {@link RepositoryTestAutoConfig} allow-list as {@code UserServiceRestoreTest} (see
- * {@code .claude/nav/adr-index.md}) — no {@code UserAutoConfiguration} needed here,
- * {@code audit_log.actor_id} has no FK.</p>
- */
+/** Verifies the audit timeline version numbering breaks created_at ties by id, using directly inserted rows with identical timestamps. */
 @SpringBootTest(classes = {
         AuditAutoConfiguration.class,
         AuditLogRepositoryTest.TestConfig.class
 })
 class AuditLogRepositoryTest extends AbstractPostgresIntegrationTest {
 
+    /** Context that registers UserSnapshotDto as a Jackson subtype on the audit ObjectMapper before any test runs; own config because RepositoryTestSupport's auditPortFactory clashes with AuditAutoConfiguration's. */
     @TestConfiguration
     @RepositoryTestAutoConfig
     @EnableJdbcAuditing
     static class TestConfig {
 
-        // registers UserSnapshotDto -- same gap UserServiceRestoreTest's TestConfig documents
+        // registers UserSnapshotDto for the audit snapshot serialization
         @Autowired
         @Qualifier("auditObjectMapper")
         private ObjectMapper auditObjectMapper;
@@ -123,6 +104,7 @@ class AuditLogRepositoryTest extends AbstractPostgresIntegrationTest {
         return insertRow(entityType, entityId, createdAt, 1L);
     }
 
+    // inserts an explicit created_at, which save() cannot set because its column defaults to NOW()
     private Long insertRow(EntityType entityType, Long entityId, Instant createdAt, Long actorId) {
         return jdbcClient.sql("""
                         INSERT INTO audit_log (entity_type, entity_id, action_type, actor_id, created_at)
@@ -244,8 +226,7 @@ class AuditLogRepositoryTest extends AbstractPostgresIntegrationTest {
         assertThat(userSnapshot.role()).isEqualTo("USER");
     }
 
-    // A later insert (higher id) can still land an earlier created_at than an earlier insert --
-    // real, observed clock behavior, not just a tie -- version/prevId must follow id, not created_at.
+    // A later insert can carry an earlier created_at, so version/prevId must follow id, not created_at.
     @Test
     void findTimeline_createdAtReversed_versionAndPrevIdFollowInsertionOrder() {
         Instant t = Instant.parse("2026-01-01T00:00:00Z");
@@ -263,8 +244,7 @@ class AuditLogRepositoryTest extends AbstractPostgresIntegrationTest {
         assertThat(secondRow.prevId()).isEqualTo(firstId);
     }
 
-    // Covers improvement-075: actorIds filter matches any of the selected actors via = ANY(),
-    // not just a single one.
+    // The actorIds filter matches any selected actor (= ANY), not just one.
     @Test
     void findTimeline_actorIdsFilter_matchesAnyOfSelectedActors() {
         Instant t = Instant.parse("2026-01-01T00:00:00Z");

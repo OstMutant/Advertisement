@@ -56,10 +56,7 @@ Tables: `advertisement`
   dependency of its own. `AdvertisementPort.getFiltered()`/`findById()` return raw
   (unenriched) `AdvertisementInfoDto`s — category/city names, author name/email, and media summary
   are populated afterward by `marketplace-orchestrator`'s `AdvertisementDisplayEnrichmentService`,
-  never cached on the `advertisement` row. There is no write-triggered media sync path —
-  `AttachmentMediaChangeHook` does not exist, and no `MediaChangeHookImpl` →
-  `AdvertisementService.onMediaChanged()` → `AdvertisementRepository.updateMedia()` chain exists
-  either. See `.claude/nav/adr-index.md`.
+  never cached on the `advertisement` row; no media state is written to this row. See `.claude/nav/adr-index.md`.
 - HTML description is sanitized via the shared `html-sanitizer-lib` module's `HtmlSanitizer.sanitize()`,
   called from `AdvertisementService.buildEntity()`. Never trust raw HTML from UI.
 - `HtmlSanitizer.sanitize()` also enforces the visible-text-length cap server-side (Jsoup-based),

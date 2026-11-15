@@ -58,13 +58,7 @@ import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.Set;
 
-/**
- * Full CRUD over {@link AdvertisementSaveService}/{@link AdvertisementReadService} — reads are
- * public except the history, writes need bearer authentication. The photo and video gallery is served by
- * {@link AdvertisementMediaApiController}. Every returned {@link AdvertisementInfoDto} is enriched with
- * category/city names, author info, and media summary via {@link AdvertisementDisplayEnrichmentService},
- * the same pipeline the Vaadin UI uses.
- */
+/** Advertisement CRUD: reads are public except history, writes need a bearer key. */
 @RestController
 @RequestMapping("/api/advertisements")
 @RequiredArgsConstructor
@@ -72,9 +66,7 @@ public class AdvertisementApiController {
 
     private static final String WRITE_PERMISSION = "the owner of the advertisement, an administrator or a moderator may call it, with their API key.";
 
-    // Mirrors AdvertisementSortMeta's UI-sortable set -- marketplace-rest-api can't import that
-    // class (wrong dependency direction, see .claude/rules/marketplace-rest-api.md), so both sides
-    // independently reference the same AdvertisementInfoDto.Fields.* constants instead.
+    // Mirrors the UI sort set in AdvertisementSortMeta; this module cannot import it.
     private static final Set<String> SORTABLE_FIELDS = Set.of(
             AdvertisementInfoDto.Fields.title, AdvertisementInfoDto.Fields.createdAt, AdvertisementInfoDto.Fields.updatedAt);
 

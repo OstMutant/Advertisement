@@ -56,14 +56,14 @@ import java.util.stream.Collectors;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
-/** {@code AccountOverlay}'s Provider Profile section, Edit mode -- re-checks
- *  {@code canEditUserAccount} itself, same defensive shape as Name/Settings. */
+/** Provider Profile section in Edit mode; re-checks canEditUserAccount itself rather than relying on the View gate. */
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor
 public class ProviderProfileFormOverlayModeHandler extends AbstractFormOverlayModeHandler<ProviderProfileEditDto>
         implements Configurable<ProviderProfileFormOverlayModeHandler, ProviderProfileFormOverlayModeHandler.Parameters>, I18nParams {
 
+    /** All three inputs are @NonNull, so the form cannot be configured without a target user or its save and cancel callbacks. */
     @Value
     @lombok.Builder
     public static class Parameters {

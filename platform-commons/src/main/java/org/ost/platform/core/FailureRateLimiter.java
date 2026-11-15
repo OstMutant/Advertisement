@@ -7,11 +7,7 @@ import lombok.NonNull;
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/**
- * In-memory sliding-window failure counter, keyed by an arbitrary caller-supplied string (e.g. an
- * email, a client IP, or a composite of both), rejecting further attempts once a key's failure
- * count reaches a fixed threshold within a fixed time window.
- */
+/** In-memory failure counter per caller-supplied key; the window is fixed from a key's first failure, not sliding. */
 public class FailureRateLimiter {
 
     private final Cache<String, AtomicInteger> attempts;
@@ -43,7 +39,7 @@ public class FailureRateLimiter {
         recordFailure(key);
     }
 
-    /** Resets key's counter — only for a caller with a reset-on-success flow (e.g. login); not every caller needs it. */
+    /** Invalidates key's counter entry so the next attempt starts from zero. */
     public void clear(@NonNull String key) {
         attempts.invalidate(key);
     }

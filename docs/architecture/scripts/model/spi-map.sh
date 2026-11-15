@@ -9,16 +9,7 @@
 # Returns: 0 on source; each function returns the status of its last command.
 # ────────────────────────────────────────────────────────────────────────────
 
-# ── SPI Map subsystem order/labels -- declared before diagram_groups_json below since the SPI Map
-# group now has one diagram per subsystem (one tab per subsystem instead of one cluttered flat
-# canvas). Reused again inside spi_map_json() further down instead of a second, separately-
-# maintained local copy.
-# Discovered live from platform-commons' own spi/ package tree -- a new domain's spi/ package
-# (org/ost/platform/<x>/spi/*.java) gets its own tab automatically, no edit needed here. Previously
-# a fully hardcoded list that silently dropped any subsystem not manually added to it (confirmed:
-# both "contact" and "feedback" were missing before this fix, with real ContactPort/FeedbackPort
-# data already present in spiMap.details/nodes but unreachable from any tab or the markdown export
-# -- see docs/architecture/scripts/DECISIONS.md and this task's own verification notes).
+# SPI subsystems discovered from platform-commons' spi/ packages; one diagram tab per subsystem.
 mapfile -t SPI_SUBSYSTEM_DISCOVERED < <(
   for spi_f in "$REPO_ROOT"/platform-commons/src/main/java/org/ost/platform/*/spi/*.java; do
     [ -f "$spi_f" ] || continue
@@ -135,11 +126,7 @@ spi_map_json() {
     first_node=false
     nodes="$nodes    {\"id\": \"$(json_escape "$iface")\", \"label\": \"$(json_escape "$iface")\", \"parent\": \"platform-commons\", \"file\": \"$(json_escape "${iface_file#"$REPO_ROOT"/}")\"}"
 
-    # Real, bytecode-derived edges (ArchitectureMetricsExport.java's spiEdges)
-    # when available; falls back to the old grep-regex tree-walk otherwise (e.g. --archunit-metrics
-    # was never run this session). Checked per-interface, not once for the whole file, so a genuine
-    # zero-callers interface (valid data) is never confused with "no archunit data at all" (real
-    # fallback trigger) -- distinguished by python3's exit code, not by empty output alone.
+    # Uses ArchUnit spiEdges when available, else the grep-regex fallback, decided per interface by exit code.
     local impls_json="" first_impl=true
     local callers_json="" first_caller=true
     local candidate_file impl module caller module_c

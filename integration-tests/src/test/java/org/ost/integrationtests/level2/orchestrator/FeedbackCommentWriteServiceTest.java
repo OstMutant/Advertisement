@@ -42,15 +42,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Level 2: {@link FeedbackCommentWriteService}'s owner-check, composing real
- * {@code FeedbackPort}/{@code ProviderProfilePort}/{@code UserAuthorizationPort} through the real
- * orchestrator service -- this check lives in the orchestrator, not in {@code FeedbackService}
- * itself, so it needs a real multi-starter Spring context to exercise, not a Level 1 repository
- * test. Lists only the exact orchestrator service classes this test needs directly (not
- * {@code OrchestratorAutoConfiguration}, whose package-wide component scan would pull in every
- * other orchestrator service and their own unrelated bean requirements).
- */
+/** Verifies the owner check of FeedbackCommentWriteService, composed through real domain starters in a multi-starter Spring context. */
 @SpringBootTest(classes = {
         FeedbackAutoConfiguration.class,
         ProviderProfileAutoConfiguration.class,

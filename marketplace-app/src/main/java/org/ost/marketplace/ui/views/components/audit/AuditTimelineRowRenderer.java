@@ -57,6 +57,7 @@ public class AuditTimelineRowRenderer implements Initialization<AuditTimelineRow
         return this;
     }
 
+    /** Actor names plus the set of entity refs still existing, used to mark rows whose entity was deleted. */
     record RowContext(
             Map<Long, String> actorNames,
             Set<EntityRef>    existingRefs) {}

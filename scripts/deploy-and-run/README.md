@@ -9,16 +9,16 @@ app, usable independently of the deploy pipeline itself) and the database-trunca
 
 ## Administrator account for automation
 
-The repo-root `.env` holds `ADMIN_EMAIL` and `ADMIN_PASSWORD`: the account that automation (the Postman collection, the API flow runner, and in value the Playwright `adminEn` user) registers first after a database reset, which makes it `ADMIN`. They are development values read by tooling only; the application does not read them. Never use them on a real deployment.
+The repo-root [`.env`](../../.env) holds `ADMIN_EMAIL` and `ADMIN_PASSWORD`: the account that automation (the Postman collection, the API flow runner, and in value the Playwright `adminEn` user) registers first after a database reset, which makes it `ADMIN`. They are development values read by tooling only; the application does not read them. Never use them on a real deployment.
 
 ## Flow
 
 Two independent entry points: [`run.sh`](run.sh) (full deploy pipeline) and
-[`reset.sh`](reset.sh) (standalone DB truncate) — `reset.sh` is also invoked internally by
-`run.sh` itself (`--reset-only-db`) and by [`playwright/run.sh`](../../playwright/run.sh), but
+[`reset.sh`](reset.sh) (standalone DB truncate) — [`reset.sh`](reset.sh) is also invoked internally by
+[`run.sh`](run.sh) itself (`--reset-only-db`) and by [`playwright/run.sh`](../../playwright/run.sh), but
 it's a real, independently runnable entry point on its own too, not just an internal helper.
 
-### Deploy pipeline (`run.sh`)
+### Deploy pipeline ([`run.sh`](run.sh))
 
 ```mermaid
 flowchart TD
@@ -43,10 +43,10 @@ flowchart TD
     H2 -->|no| Z[exit 1]
 ```
 
-See `run.sh`'s own header for the default-vs-`--from-scratch` behavior and
+See [`run.sh`](run.sh)'s own header for the default-vs-`--from-scratch` behavior and
 [`DECISIONS.md`](../DECISIONS.md) for the design rationale.
 
-### Standalone DB reset (`reset.sh`)
+### Standalone DB reset ([`reset.sh`](reset.sh))
 
 ```mermaid
 flowchart TD

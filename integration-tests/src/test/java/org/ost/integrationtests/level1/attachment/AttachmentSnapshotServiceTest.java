@@ -22,6 +22,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/** Plain unit test of AttachmentSnapshotService with mocked repositories. */
 @ExtendWith(MockitoExtension.class)
 class AttachmentSnapshotServiceTest {
 

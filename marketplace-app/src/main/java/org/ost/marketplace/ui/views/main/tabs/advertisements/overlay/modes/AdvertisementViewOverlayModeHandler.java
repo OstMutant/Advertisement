@@ -47,6 +47,7 @@ public class AdvertisementViewOverlayModeHandler extends AbstractViewOverlayMode
         implements Configurable<AdvertisementViewOverlayModeHandler, AdvertisementViewOverlayModeHandler.Parameters>,
                    I18nParams {
 
+    /** Takes an edit and a close callback but no save callback, since view mode never writes. */
     @Value
     @lombok.Builder
     public static class Parameters {

@@ -54,9 +54,7 @@ coupling_checks_json() {
   echo "[$checks_json"$'\n'"  ]"
 }
 
-# ── Largest Java files by line count across the whole repo -- the same `find ... | sort -rn |
-# head` command 07-risk-report.md (now deleted) had written as text, re-run every generation
-# instead of showing a dated static snapshot.
+# Ten largest main-source Java files by line count, recomputed on every generation.
 largest_java_files_json() {
   local items_json="" first_i=true line file lines mod
   while IFS= read -r line; do
@@ -72,9 +70,7 @@ largest_java_files_json() {
   echo "[$items_json"$'\n'"  ]"
 }
 
-# ── Constructor Injection Complexity: every class with @RequiredArgsConstructor and 4+
-# constructor-injected (private final) fields -- the full list, not the 4 hand-picked examples
-# 07-risk-report.md (now deleted) used to show.
+# Every class with @RequiredArgsConstructor and 4+ private final fields.
 constructor_injection_json() {
   local items_json="" first_i=true f class_name field_count mod
 

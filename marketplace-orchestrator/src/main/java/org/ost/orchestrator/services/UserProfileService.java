@@ -17,12 +17,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * Profile/settings read+write; {@link #save} enforces self-or-admin authorization. Mandatory
- * direct {@link UserPort}/{@link UserAccountPort}/{@link UserPreferencesPort} fields —
- * {@code user-spring-boot-starter} is a compile-scope, non-optional dependency of the final app,
- * matching {@link UserDeleteService}'s existing {@code UserAccountPort} precedent.
- */
+/** Profile and settings read and write; {@link #save} enforces self-or-admin authorization. */
 @Service
 @RequiredArgsConstructor
 public class UserProfileService {

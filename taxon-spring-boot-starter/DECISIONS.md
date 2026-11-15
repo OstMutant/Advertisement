@@ -50,6 +50,8 @@ already firing).
 ## ADR-002: DefaultTaxonPort is a coordination layer, not pure delegation
 **Status:** Accepted (done 2026-06-26)
 
+**Verified:** 2026-11-15
+
 **Context:** `TaxonPort` methods return `TaxonDto` with translated names. The translation resolution
 requires: (1) loading taxon entries, (2) loading translations in the requested locale, (3) falling
 back to `TaxonProperties.defaultLocale` when no translation exists for the requested locale.
@@ -58,7 +60,7 @@ This three-step process cannot live in a single `*Service` call without exposing
 **Decision:** `DefaultTaxonPort` is permitted to contain coordination logic — locale fallback chain,
 DTO assembly from service results — while keeping all persistence logic in `TaxonService` and
 `TaxonAssignmentService`. This is explicitly documented as an exception to the "pure delegation"
-rule for `*PortImpl` classes (see `platform-commons/CLAUDE.md`).
+rule for `*PortImpl` classes (see [`taxon-spring-boot-starter.md`](../.claude/rules/taxon-spring-boot-starter.md)).
 
 **Consequences:** `DefaultTaxonPort` is annotated `@Service` (not `@Component`) because it holds
 business coordination logic. Logic that belongs only in persistence (SQL, sorting, filtering) stays

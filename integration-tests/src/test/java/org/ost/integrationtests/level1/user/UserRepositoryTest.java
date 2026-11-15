@@ -30,15 +30,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Covers improvement-045 item 2: {@code UserRepository.updateProfile()} goes through the narrower
- * {@code UserEditableFields} entity (no {@code email}/{@code passwordHash} mapped properties) so
- * Spring Data JDBC's generated {@code UPDATE} cannot touch those fields even if a caller populates
- * the wrong DTO — see {@code user-spring-boot-starter/CLAUDE.md} and
- * {@code .claude/nav/adr-index.md}. Unlike {@code Advertisement} (covered in
- * improvement-027 Batch 1), this optimistic-locking + entity-boundary behavior had zero test
- * coverage before this class.
- */
+/** Verifies {@code UserRepository.updateProfile} applies optimistic locking and cannot change email or password hash. */
 @SpringBootTest(classes = {
         UserAutoConfiguration.class,
         RepositoryTestSupport.class
@@ -51,12 +43,7 @@ class UserRepositoryTest extends AbstractPostgresIntegrationTest {
     @Autowired
     private JdbcClient jdbcClient;
 
-    /** {@link TestDataCleaner#cleanAll}, not a hand-picked table subset — the singleton
-     *  Testcontainers Postgres instance (see .claude/nav/adr-index.md) is shared across every test
-     *  class in one {@code mvn test} run, so a row left behind by another domain's test class
-     *  (e.g. {@code AdvertisementRepositoryTest}'s last test method, FK to
-     *  {@code user_information}) can break a narrower cleanup this class has no reason to know
-     *  about — confirmed directly by this exact failure before {@code cleanAll} existed. */
+    /** Cleans all tables via TestDataCleaner.cleanAll so foreign-key rows left by other domain test classes cannot break cleanup. */
     @BeforeEach
     void cleanDatabase() {
         TestDataCleaner.cleanAll(jdbcClient);

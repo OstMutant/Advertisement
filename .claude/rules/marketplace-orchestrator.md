@@ -215,9 +215,8 @@ dependency of `marketplace-app` — the *Port/*Hook-must-live-in-platform-common
 specifically for starter optionality, which doesn't apply here. Each `marketplace-app` `*Impl`
 lives in that module's own `spi/` package, a legal import since `marketplace-app` already depends
 on `marketplace-orchestrator`. Enforced by
-`ArchitectureRulesTest.marketplace_app_must_not_depend_on_platform_commons_spi_directly` (bans any
-other direct `platform-commons` `*.spi` import from `marketplace-app`; `AuthenticatedPrincipal` is
-the one allow-listed exception — it is the adapter-specific boundary where Spring Security's generic principal becomes a typed contract, and routing it through the orchestrator would stop a future adapter such as REST from resolving identity its own way).
+`ArchitectureRulesTest.marketplace_app_must_not_depend_on_platform_commons_spi_directly` (bans every
+direct `platform-commons` `*.spi` import from `marketplace-app`).
 Forwarder implementations are also called from the REST API, so they must not depend on a UI-scoped bean (they get the language from the orchestrator's `CurrentLocaleService`, see `.claude/nav/adr-index.md`'s matching decision).
 
 **Autoconfiguration entry point:** `OrchestratorAutoConfiguration` (`@ComponentScan` over
@@ -232,14 +231,13 @@ inventing a second wiring approach for one module).
 
 - **`pom.xml` declares all 10 starter `<dependency>` blocks** (all at `runtime` scope, so the
   compiler never offers a starter class) — this is the one module in the app that
-  pulls every starter JAR onto the runtime classpath, since `marketplace-app` no longer declares
+  pulls every starter JAR onto the runtime classpath, since `marketplace-app` does not declare
   them itself (`marketplace-app/pom.xml` depends only on `platform-commons` +
   `marketplace-orchestrator`, so `Module Dependencies`/`Bounded Contexts` show the same converged
   shape — see `.claude/nav/adr-index.md` for the dependency decision). This is a Maven-classpath-assembly
   concern only, not a license to touch starter internals — **no class in this module imports a
   starter's concrete class, ever.** Every domain access still goes through `ComponentFactory<XPort>`
-  against a `platform-commons` interface, exactly the mechanism `marketplace-app` itself used to
-  use directly — enforced at the code level (not the Maven level) by
+  against a `platform-commons` interface — enforced at the code level (not the Maven level) by
   `ArchitectureRulesTest.marketplace_must_not_import_starter_internals`, which bans importing any
   starter's `util`/`services`/`repository` package regardless of what's on the classpath.
 - **≤2 domain `*Port` types per class, via `ComponentFactory` only.** Enforced by
@@ -298,8 +296,7 @@ inventing a second wiring approach for one module).
   an orchestrator service's own `isAvailable()` method rather than a local `ComponentFactory<XPort>`
   field. `AdvertisementReadService`/`TaxonCatalogService`/`AttachmentMediaService`/`AuditQueryService`
   each expose `isAvailable()` for exactly this.
-- **Zero direct `*Port`/`*Hook` references remain in marketplace-app** (`AuthenticatedPrincipal`
-  is the one allow-listed exception — see the "Forwarder SPI pattern" section above). Authorization/
+- **Zero direct `*Port`/`*Hook` references remain in marketplace-app**. Authorization/
   ownership checks (`isAdmin`/`isModerator`/`isOwner`), called on nearly every render across the
   whole UI, live in the orchestrator because a REST caller has no `AccessEvaluator` to reach.
   `AccessEvaluator` (`services/security/`) depends on `AuthorizationService` (a thin wrapper over the same

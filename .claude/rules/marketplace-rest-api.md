@@ -104,8 +104,7 @@ Every authenticated endpoint carries `@SecurityRequirement(name = "bearerKey")` 
 ## Key constraints
 
 - Zero direct `*Port`/`*Hook` usage from `platform-commons` — cross-domain composition routes
-  through `marketplace-orchestrator` only, same rule `marketplace-app` follows (`AuthenticatedPrincipal`
-  is the one allow-listed exception, same as `marketplace-app`). Enforced by
+  through `marketplace-orchestrator` only, same rule `marketplace-app` follows. Enforced by
   `ArchitectureRulesTest.marketplace_app_must_not_depend_on_platform_commons_spi_directly`, scoped
   to also cover `org.ost.restapi..`.
 - Must not import a starter's internal `util`/`services`/`repository` package — only

@@ -15,12 +15,7 @@ import org.springframework.stereotype.Service;
 import java.io.InputStream;
 import java.util.List;
 
-/**
- * Full attachment gallery lifecycle ({@link AttachmentPort}) plus audit-diff media state
- * ({@link AttachmentAuditPort}), reused by every marketplace-app adapter. Reuses
- * {@link AttachmentSnapshotReaderService} internally for {@code getLatestSnapshotId} instead of
- * re-wrapping that port call again.
- */
+/** Full attachment gallery lifecycle ({@link AttachmentPort}) and audit-diff media state ({@link AttachmentAuditPort}), reused by every marketplace-app adapter. */
 @Service
 @RequiredArgsConstructor
 public class AttachmentMediaService {

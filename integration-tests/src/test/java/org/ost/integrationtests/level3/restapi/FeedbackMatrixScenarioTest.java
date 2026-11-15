@@ -865,8 +865,4 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
     private static String replyFlagPath(long feedbackId) {
         return "/api/feedback/" + feedbackId + "/reply/flags";
     }
-
-    private static String bearer(RegisteredUser user) {
-        return "Bearer " + user.rawApiKey();
-    }
 }
