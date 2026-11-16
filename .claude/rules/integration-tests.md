@@ -189,8 +189,7 @@ class AdvertisementRepositoryTest extends AbstractPostgresIntegrationTest {
 - `INTEGRATION_TESTS_POSTGRES_FIXED_PORT` / `TESTCONTAINERS_RYUK_DISABLED` env vars: workarounds for Testcontainers running nested inside another container (the `build-and-test.sh` build container mounts the host's `docker.sock`), where dynamically published ports and Ryuk are unreachable. `build-and-test.sh` applies them by default (`--no-sandbox` turns them off); `integration-tests/run.sh` applies them only with `--sandbox`; a direct `mvn` run on a developer machine needs neither. See `.claude/rules/scripts.md`.
 - **`run.sh` auto-detects staleness for every real dependency — no manual flag needed.**
   `integration-tests` depends on every `org.ost` module listed in its own `pom.xml`
-  `<dependency>` entries (`platform-commons`, every domain starter, `marketplace-orchestrator`,
-  `marketplace-rest-api`) as real compiled JARs from `~/.m2`, not source, so Maven's `-am`
+  `<dependency>` entries as real compiled JARs from `~/.m2`, not source, so Maven's `-am`
   ("also-make") reactor rebuild is only actually needed when one of those changed. By default
   `run.sh` derives that module list directly from `integration-tests/pom.xml`'s own dependencies
   (not a hand-maintained or heuristic-filtered list — self-maintaining as new dependencies are

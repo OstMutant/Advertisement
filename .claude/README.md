@@ -8,7 +8,7 @@ rules themselves live in [`rules.md`](rules.md); this file covers the loading *m
 - `commands/*.md` — slash-command definitions (`/new-task`, `/deploy-and-run`, etc.)
 - `skills/*/SKILL.md` — skill definitions, invoked via the Skill tool
 - [`rules.md`](rules.md) — the main standing behavioral rules file, `@`-imported by root [`CLAUDE.md`](../CLAUDE.md)
-- `rules/*.md` — path-scoped rule files, one per module; see [`rules/README.md`](rules/README.md) for their own
+- `rules/*.md` — path-scoped rule files, one per module; see [`nav/rules-loading.md`](nav/rules-loading.md) for their own
   format and a load-bearing nuance about how their `paths:` glob actually matches
 
 ## Two loading mechanisms
@@ -20,9 +20,9 @@ touches. Confirmed directly: a session's opening context contained the full text
 `@`-imported file before any file was read and before any module-specific task was stated.
 
 **Path-scoped (`.claude/rules/*.md` + `paths:` frontmatter):** a file here loads only when a tool
-call reads or edits a file matching its own `paths:` glob. Confirmed directly with a live test
+call reads, writes or edits a file matching its own `paths:` glob. Confirmed directly with a live test
 (a temporary probe rule + a matching dummy file) — the mechanism works exactly as documented, not
-merely assumed to. See [`rules/README.md`](rules/README.md) for the glob-matching nuance (not restated here).
+merely assumed to. See [`nav/rules-loading.md`](nav/rules-loading.md) for the glob-matching nuance (not restated here).
 
 **Subagents inherit the full eager-loaded set too.** A minimal `Agent`-tool call, given zero
 instructions about it, correctly reported back root `CLAUDE.md`'s content, `.claude/rules.md`'s

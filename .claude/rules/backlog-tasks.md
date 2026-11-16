@@ -1,6 +1,28 @@
 ---
-paths: ["backlog/tasks/**", "backlog/completed/tasks/**"]
+paths: ["backlog/tasks/**", "backlog/completed/tasks/**", "backlog/BACKLOG.md", "backlog/completed/BACKLOG-ARCHIVE.md"]
 ---
+
+## Task Lifecycle
+
+Before filing a new ADR (`/record-decision`) or a new backlog task (`/new-task`), consult
+`.claude/nav/adr-index.md` (if present) for an already-decided overlapping ADR — mandatory, not
+best-effort. See `.claude/nav/README.md` for what the file is and how it stays current.
+
+When filing a **new** task in `backlog/tasks/`:
+- Always assign a `**Priority:**` line in the task file itself — never leave it blank/TBD.
+- Always add it to `backlog/BACKLOG.md`'s Priority order table at a ranked position (not just the
+  "Still open" listing table) in the same operation — a new task is never left unranked pending
+  future triage. See `backlog/BACKLOG.md`'s "Maintenance rules".
+
+When a task in `backlog/tasks/` is resolved (fix is implemented and committed):
+- Move the file to `backlog/completed/tasks/` — **immediately, in the same operation as the fix**
+- Add 1 to `**Applied:**` in every ADR listed in its `adrs_referenced` that the task did not itself
+  create (see "Final reports record real operational data"), then regenerate `.claude/nav/adr-index.md`
+- Add each count of the task's `### Commands used` to the Uses and Failed cells of that command in `.claude/commands/README.md` (see `.claude/rules/backlog-tasks.md`)
+- Do not leave resolved tasks in `backlog/tasks/`
+- Remove its row from `backlog/BACKLOG.md` and add a one-line `✅ Done` entry to
+  `backlog/completed/BACKLOG-ARCHIVE.md` under the relevant wave — same operation, see
+  `backlog/BACKLOG.md`'s "Maintenance rules"
 
 ## Task file operational notes
 

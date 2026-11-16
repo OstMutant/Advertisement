@@ -62,8 +62,8 @@ Tables: `provider_profile`
   create), `actingUserId` is who is performing the save (audit purposes only) — they differ
   whenever an admin/moderator edits another user's profile via the account overlay's Users-grid
   entry path. `actingUserIsPrivileged` gates `kind == SUPPORT` — the one authorization-shaped rule
-  this starter enforces server-side, a deliberate exception to the "authorization lives only in
-  marketplace-app" convention. See `.claude/nav/adr-index.md`.
+  this starter enforces server-side, a deliberate exception to the "authorization lives in
+  `marketplace-orchestrator`'s `AuthorizationService`" convention. See `.claude/nav/adr-index.md`.
 - `findOwnerIds()` blocks user purge while a profile exists (mirrors `AdvertisementPort`'s
   `created_by` protection) — no `clearActorReferences()`, since there are no nullable
   actor-reference columns on this table to null.

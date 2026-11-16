@@ -196,9 +196,9 @@ running instance directly, without first opening the script to find out what it'
 ## Header fields follow the same "no real file as pointer" discipline as README/SKILL/rules/commands
 
 A header field (`Description`/`Usage`/`Env`/`Outputs`, etc.) never names a real file elsewhere in
-the repo as a pointer — the same discipline `.claude/rules.md`'s "name a real file only when
+the repo as a pointer — the same discipline `.claude/rules/ai-instructions.md`'s "name a real file only when
 unavoidable" rule already applies to `SKILL.md`/commands/`rules.md`/`README.md`. The one sanctioned
-exception, matching `.claude/rules.md`'s ADR-citation rule: a generic "see `.claude/nav/adr-index.md`"
+exception, matching `.claude/rules/comments-and-docs.md`'s ADR-citation rule: a generic "see `.claude/nav/adr-index.md`"
 (never a specific `ADR-NNN` number) — no other real file name belongs in a header field.
 
 ## `Env` field distinguishes "set automatically by a caller" from "set directly by you"

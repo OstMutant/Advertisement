@@ -9,9 +9,9 @@ What holds for the whole project in every session: the stack, the module map, th
 ## Core Stack
 - Java 25 (use modern features: Records, Pattern Matching, Switch expressions).
 - Spring Boot and Vaadin (versions in the root `pom.xml`).
-- Pure SQL via `JdbcClient` / `NamedParameterJdbcTemplate` (no JPA, no Hibernate).
+- Pure SQL via `JdbcClient` (no JPA, no Hibernate).
 - Liquibase for all schema changes (guideline 6).
-- **Lombok first:** if a Lombok annotation can replace manual boilerplate (constructors, getters, builders, etc.), it must be used; hand-written boilerplate is not acceptable when a Lombok equivalent exists. Field name constants: `.claude/rules.md` "DTO Field Name Constants".
+- **Lombok first:** if a Lombok annotation can replace manual boilerplate (constructors, getters, builders, etc.), it must be used; hand-written boilerplate is not acceptable when a Lombok equivalent exists. Field name constants: `.claude/rules/java-class-patterns.md` "DTO Field Name Constants".
 
 ---
 
@@ -44,7 +44,7 @@ advertisement-parent (root pom)
 - `platform-commons` contracts: one package per domain under `platform-commons/src/main/java/org/ost/platform/`, shared ones under `core`.
 - Field-name-to-label mapping of the audit timeline lives in `marketplace-app`'s `AuditTimelineRowRenderer`, not in a per-domain hook.
 
-Module rules files in `.claude/rules/`, each loaded when a matching file is read (`.claude/rules/README.md`):
+Module rules files in `.claude/rules/`, each loaded when a matching file is read, written or edited (`.claude/nav/rules-loading.md`):
 - `platform-commons.md` (package semantics, SPI naming), `marketplace-orchestrator.md`, `marketplace-rest-api.md`, `marketplace-mcp.md`, `marketplace-app.md` (UI component patterns), `query-lib.md` (SQL API), `html-sanitizer-lib.md`, `integration-tests.md`.
 - `audit-spring-boot-starter.md`, `attachment-spring-boot-starter.md`, `user-spring-boot-starter.md`, `advertisement-spring-boot-starter.md`, `taxon-spring-boot-starter.md`, `provider-profile-spring-boot-starter.md`, `apikey-spring-boot-starter.md`, `contact-spring-boot-starter.md`, `feedback-spring-boot-starter.md`, `promotion-spring-boot-starter.md`.
 - `playwright.md` (UI verification with Playwright), `scripts.md` (deployment, SonarQube, unit and integration test scripts, Playwright runs, the local CI runner).
@@ -90,19 +90,7 @@ Module rules files in `.claude/rules/`, each loaded when a matching file is read
 
 ### Repository pattern
 
-**Policy:** `*CrudRepository extends CrudRepository<T, Long>` for trivial save/find; plain `@Repository` class with `JdbcClient` for bespoke queries, SQL inlined as text blocks directly in methods.
-
-- Entity classes annotated with `@Table`, `@Id`, `@CreatedDate`, `@LastModifiedDate` where applicable. `@CreatedDate` / `@LastModifiedDate` rely on the project-wide `AuditorAware<Long>` bean in `marketplace-app`'s `JdbcAuditingConfig`.
-- Repository = `@Repository` class with `@RequiredArgsConstructor` + `@SuppressWarnings("java:S1192")`. Holds a `*CrudRepository` field for CRUD and a `JdbcClient` field for custom SQL.
-- `RowMapper<T>` declared as a `private static final` constant in the repository class.
-- Dynamic filtering: `SqlFilterBuilder<F>` declared as a `private static final` constant; built with `SqlBoundFilter.of(filterProperty, sqlExpression, conditionFn)` entries.
-- Sorting: `OrderByBuilder.build(sort, aliasMap)` returns the `ORDER BY` clause or an empty string.
-- Hand-rolled `INSERT` / `findById` SQL is removed whenever it duplicates what `CrudRepository.save` / `.findById` already provides.
-- Starters that ship their own repositories must declare `@EnableJdbcRepositories(basePackages = "...")` in their `@AutoConfiguration`, because the marketplace `@SpringBootApplication` scan only covers `org.ost.marketplace`.
-- No `TABLE`/`ALIAS`-style name constants; write the table name literally in the SQL.
-- A SQL fragment used in only one method stays inlined in that method, never hoisted into its own `private static final String`; only a fragment genuinely reused across 2+ methods becomes a constant.
-
-Reference implementation: `UserRepository` in `user-spring-boot-starter`.
+The repository pattern (CRUD repositories, bespoke `JdbcClient` SQL, filter and sort builders) is in `.claude/rules/java-class-patterns.md`, loaded when a repository, service or DTO file is read or written.
 
 ---
 

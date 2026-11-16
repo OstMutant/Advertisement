@@ -28,5 +28,27 @@ A record may track work not yet done. When a change realizes such a goal, mark i
 
 ### Fields maintained elsewhere
 - `Applied` is counted when a task closes: [`.claude/rules/backlog-tasks.md`](backlog-tasks.md).
-- Regenerating the index after any `DECISIONS.md` edit and stamping `Verified` when you happen to confirm an entry against the code: [`.claude/rules.md`](../rules.md).
-- Never cite a specific `ADR-NNN` in a comment or in markdown other than a `DECISIONS.md`: [`.claude/rules.md`](../rules.md).
+- Regenerating the index after any `DECISIONS.md` edit and stamping `Verified` when you happen to confirm an entry against the code: the two sections below.
+- Never cite a specific `ADR-NNN` in a comment or in markdown other than a `DECISIONS.md`: [`.claude/rules/comments-and-docs.md`](comments-and-docs.md).
+
+> ## ⛔ Any `DECISIONS.md` edit regenerates the ADR index in the same operation
+> Whenever any `DECISIONS.md` file is created, edited, or has an ADR added/changed — by any
+> workflow, command, or skill, not only `/record-decision` — run
+> `bash .claude/nav/scripts/generate-adr-index.sh` and include the resulting `.claude/nav/adr-index.md` diff in
+> the same change before considering it complete. This applies even to direct edits made outside
+> any specific skill's own steps; the index going stale is not a lesser concern just because the
+> edit didn't go through the one command that happens to mention it.
+
+> ## ⛔ Stamp an ADR's `Verified:` date whenever you happen to confirm it against real code
+> Every `DECISIONS.md` entry may carry an optional `**Verified:** YYYY-MM-DD` line right after
+> `**Status:**` — today's date, the last time anyone actually checked that entry's claim still
+> matches the real code. Whenever a task (any task, not an ADR-focused one) happens to touch code
+> an existing KEEP/REWRITE-shaped ADR describes, and its claim still holds, stamp it before moving
+> on. This is opportunistic, not a dedicated audit — never go looking for ADRs to verify as a task
+> of its own; only stamp ones you've already confirmed as a side effect of other work. A blank
+> `Verified` field is not itself a problem, just "not independently re-confirmed since written."
+>
+> **Why:** a one-time exhaustive audit of every ADR against current code is expensive and goes
+> stale again the moment it finishes; a lazily-stamped date, accumulated for free across ordinary
+> work over time, gives the same staleness signal without the recurring cost.
+> The full record lifecycle and entry shape: the sections above.

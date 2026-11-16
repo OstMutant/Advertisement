@@ -19,7 +19,7 @@ from a second terminal is for the narrower case of peeking at a run already star
 ## Usage
 
 Always through the thin top-level entry point, `scripts/activity-monitor.sh` (never `run.sh`
-directly — see [`.claude/rules.md`](../../.claude/rules.md)'s "Script-group directory structure"). Any script's own flags go
+directly — see [`.claude/rules/scripts.md`](../../.claude/rules/scripts.md)'s "Script-group directory structure"). Any script's own flags go
 after the wrapped command, unchanged:
 
 ```bash

@@ -27,7 +27,7 @@ Steps:
    directive-sounding reply that isn't a literal answer to the question asked.
 
 2. **On approval, go dark on routine questions.** For the rest of this run:
-   - `.claude/rules.md` itself says "re-read before every action" — a rule that's easy to drift
+   - `.claude/rules.md` itself asks for a re-read at the start of every command and before each major phase — a rule that's easy to drift
      from precisely in a long, unattended autopilot run where context fills with implementation
      detail. Re-`Read` `.claude/rules.md` fresh at the start of this step, and again before each
      later major phase (verification, documentation, final report) — not just once at the top of

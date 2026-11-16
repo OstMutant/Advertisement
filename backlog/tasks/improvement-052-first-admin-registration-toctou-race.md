@@ -4,6 +4,7 @@
 **Module:** `user-spring-boot-starter` (`UserService.register()`).
 **Priority:** ⚪ lowest — narrow trigger window, accepted risk for now; revisit only when the project
 is nearing production readiness.
+**Closes with:** [improvement-264](improvement-264-follow-up-review-fixes-audit-timeline-xss-hidden-feedback-moderation-n-plus-one-og-meta.md), item 7 (decided 2026-11-15: the race is fixed there, this task is closed together with it).
 **When:** trigger-based — see "Trigger to revisit" below. Do not implement any of the options
 listed here until that trigger fires.
 

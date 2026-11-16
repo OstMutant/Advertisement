@@ -45,7 +45,7 @@ public class MyPanel extends Div
 }
 ```
 
-Instantiation via `UiComponentFactory<MyPanel>` (declared as a bean in `ComponentFactoryConfig`):
+Instantiation via `UiComponentFactory<MyPanel, MyPanel.Parameters>` (declared as a bean in `ComponentFactoryConfig`):
 ```java
 componentFactory.build(MyPanel.Parameters.builder().entityId(id).onSave(onSave).build());
 ```
@@ -110,11 +110,11 @@ protected void switchTo() {
 }
 ```
 
-### afterSave() — update entity in session
-After saving in EDIT mode always update the entity in the session via `withEntity()`:
+### proceed() — update entity in session
+After a successful save `handleSave()` of `AbstractEntityOverlay` calls `afterSave(true)` and then `proceed()`.
+In EDIT mode `proceed()` always updates the entity in the session via `withEntity()`:
 ```java
 if (session.mode() == Mode.EDIT) {
-    currentFormHandler.afterSave(true);
     XxxDto fresh = currentFormHandler.getSavedXxxDto();   // e.g. getSavedInfoDto() in AdvertisementOverlay
     if (fresh != null) session = session.withEntity(fresh);
 } else {
@@ -235,7 +235,7 @@ private UiIconButton buildHistoryButton() {
 ### BreadcrumbStep — a growing stack, not a fixed back-link
 `record BreadcrumbStep(String label, Runnable onClick)` (`ui/views/components/overlay/`) — `label`
 is an already-resolved `String` (not an `I18nKey`), so it also fits dynamic labels (e.g.
-`UserOverlay`'s current user name). `AbstractEntityOverlay.buildBreadcrumbSteps()` returns the
+the user name passed as `parentFormLabel` to `EntityActivityOverlay`). `AbstractEntityOverlay.buildBreadcrumbSteps()` returns the
 list-tab step by default, plus a "View" step (`OVERLAY_BREADCRUMB_VIEW`) whenever
 `isEditMode() && enteredFromView()` — never rewrite existing segments when navigating deeper, only
 append. `OverlayLayout.setBreadcrumbLinks(List<Component>)` renders the chain with `›` separators
@@ -268,9 +268,8 @@ Translation keys — single consolidated enum:
 
 **Rules:**
 - Never use raw `MessageSource` directly in UI components — use `I18nService.get(I18nKey)`.
-- Never use `msg(String key, String fallback)` — missing keys must fail fast, not silently fall back.
 - Never build keys dynamically: `"changes.field." + fieldName` — use typed enum with explicit mapping. `AuditTimelineRowRenderer`'s `labelFor(EntityType, String rawFieldKey)` is the one place resolving a raw DTO field-name constant to its label — a `switch` on the already-compiler-checked `Fields.*` constant, not a dynamically-built key, so it already follows this rule rather than needing an exception.
-- `I18nParams` interface: implement `getI18nService()` to get `getValue(I18nKey, ...)` and `formatAction(ActionType)` as defaults.
+- `I18nParams` interface: implement `getI18nService()` to get `getValue(I18nKey, ...)` as a default.
 
 ---
 

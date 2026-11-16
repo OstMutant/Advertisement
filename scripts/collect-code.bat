@@ -3,12 +3,14 @@ REM ---------------------------------------------------------------------------
 REM Description: Collects source files into one text file with a table of contents and a
 REM   per-extension summary -- useful for AI analysis. By default it bundles only what the
 REM   running application is made of (every module's src\main tree plus every pom.xml,
-REM   Dockerfile and lombok.config) into core-code.txt. --all bundles every source file of the
+REM   Dockerfile and lombok.config, plus the root CLAUDE.md, .claude\rules.md and
+REM   .claude\rules\*.md) into core-code.txt. --all bundles every source file of the
 REM   whole project (by extension .java/.css/.yml/.properties/.xml/.sql/.imports/.bat/.json/.js/
 REM   .sh/.md/.html, plus fixed root files and the .claude/ operating-context files) into
 REM   all-code.txt. --claude-only bundles just the Claude-facing operating context instead.
 REM Usage: scripts\collect-code.bat [--all | --claude-only]
-REM   (no flags)      minimal bundle -> core-code.txt (src\main of every module + pom.xml files)
+REM   (no flags)      minimal bundle -> core-code.txt (src\main of every module + pom.xml files
+REM                   + CLAUDE.md + .claude rules)
 REM   --all           full project bundle -> all-code.txt (every extension above + root files)
 REM   --claude-only   .claude/ rules+commands+skills + every CLAUDE.md (root + per-module) +
 REM                   private/claude/memory/ only -> claude-context.txt
@@ -16,7 +18,8 @@ REM Uses: cmd.exe (dir/findstr/type/find only, no external tools).
 REM Env: None.
 REM Input: repo source -- recursive scan excluding the paths in the EXCLUDES variable below
 REM   (target, node_modules, generated output, report folders, completed backlog tasks, ...);
-REM   the default mode additionally keeps only paths under src\main (plus pom.xml files);
+REM   the default mode additionally keeps only paths under src\main (plus pom.xml files,
+REM   CLAUDE.md and the .claude rules files);
 REM   --claude-only reads only .claude/, every CLAUDE.md, and private/claude/memory/.
 REM Outputs: core-code.txt, all-code.txt or claude-context.txt in the current directory,
 REM   with a console summary (file counts per extension; --all also checks a fixed list of
@@ -36,7 +39,7 @@ for %%A in (%*) do (
 :: What each mode collects -- the one place to add an extension or a root file
 set "CORE_EXTS=java css yml properties xml sql imports js html"
 set "ALL_EXTS=java css yml properties xml sql imports bat json js sh md html"
-set "CORE_ROOT_FILES=Dockerfile lombok.config"
+set "CORE_ROOT_FILES=Dockerfile lombok.config CLAUDE.md"
 set "ALL_ROOT_FILES=Dockerfile Dockerfile.claude Dockerfile.opencode lombok.config mvnw mvnw.cmd .env"
 
 :: Paths :FindFiles and :FindFilesIn never list (findstr patterns, space separated)
@@ -120,20 +123,21 @@ if "%CLAUDE_ONLY%"=="0" (
     for %%F in (%ROOT_FILES%) do if exist "%%F" echo %%~dpnxF >> "%FILE_LIST%"
 )
 
-:: 3b. Add .claude/ rules, commands, skills, path-scoped rules, agents, and nav docs (all
-:: excluded from FindFiles by pattern) -- runs in both modes, since it's exactly what
-:: --claude-only mode needs too.
+:: 3b. Add the .claude/ files (all excluded from FindFiles by pattern): rules.md and
+:: rules\*.md in every mode; DECISIONS.md, commands, skills, agents and nav docs only in
+:: --all and --claude-only.
+for %%F in (.claude\rules.md) do if exist "%%F" echo %%~dpnxF >> "%FILE_LIST%"
+for /f "delims=" %%A in ('dir /S /B ".claude\rules\*.md" 2^>nul') do (
+    echo %%A >> "%FILE_LIST%"
+)
 if "%ALL%%CLAUDE_ONLY%"=="00" goto :after_claude_context
-for %%F in (.claude\rules.md .claude\DECISIONS.md) do (
+for %%F in (.claude\DECISIONS.md) do (
     if exist "%%F" echo %%~dpnxF >> "%FILE_LIST%"
 )
 for /f "delims=" %%A in ('dir /S /B ".claude\commands\*.md" 2^>nul') do (
     echo %%A >> "%FILE_LIST%"
 )
 for /f "delims=" %%A in ('dir /S /B ".claude\skills\*.md" 2^>nul') do (
-    echo %%A >> "%FILE_LIST%"
-)
-for /f "delims=" %%A in ('dir /S /B ".claude\rules\*.md" 2^>nul') do (
     echo %%A >> "%FILE_LIST%"
 )
 for /f "delims=" %%A in ('dir /S /B ".claude\agents\*.md" 2^>nul') do (
@@ -183,9 +187,19 @@ if "%CLAUDE_ONLY%"=="1" (
 ) else (
     for %%E in (%SCAN_EXTS%) do call :CountFiles ".%%E" "%%E files"
     call :CountFiles "pom.xml" "  of which POM files"
+    call :CountFiles "CLAUDE.md" "CLAUDE.md files"
+    call :CountFiles ".claude\rules" "Claude rules files (rules.md + rules\*.md)"
+    for /f "delims=" %%F in ('findstr /I /C:".claude\rules" "%FILE_LIST%"') do echo     %%~nxF
+    if "%ALL%"=="1" (
+        call :CountFiles ".claude\commands" "Claude commands"
+        call :CountFiles ".claude\skills" "Claude skills"
+        call :CountFiles ".claude\agents" "Claude agents"
+        call :CountFiles ".claude\nav" "Claude nav docs"
+        call :CountFiles ".claude\DECISIONS.md" "Claude DECISIONS.md"
+    )
     echo.
     echo Root files:
-    for %%F in (README.md CLAUDE.md %ROOT_FILES%) do if exist "%%F" (echo [YES] %%F) else (echo [NO]  %%F)
+    for %%F in (README.md %ROOT_FILES%) do if exist "%%F" (echo [YES] %%F) else (echo [NO]  %%F)
 )
 
 :: Clean up the temporary file

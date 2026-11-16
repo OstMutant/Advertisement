@@ -102,8 +102,8 @@ while IFS= read -r -d '' file; do
     state == 2 { status = status " " $0; next }
     # Four optional metadata lines, in any order, right after the blank line following the Status
     # paragraph: "**Verified:** YYYY-MM-DD" (last real-code confirmation date, stamped lazily --
-    # see .claude/rules.md), "**Applied:** N" (tasks that applied this decision -- see
-    # .claude/rules.md) and "**Also affects:** module-a, module-b" (cross-lists this ADR under
+    # see .claude/rules/adr.md), "**Applied:** N" (tasks that applied this decision -- see
+    # .claude/rules/backlog-tasks.md) and "**Also affects:** module-a, module-b" (cross-lists this ADR under
     # other modules pages without duplicating its text -- see
     # docs/architecture/scripts/DECISIONS.md for the design this supports) and "**Changed:** YYYY-MM-DD"
     # (date of the last content change; consumed here only so it stays inside the metadata block).

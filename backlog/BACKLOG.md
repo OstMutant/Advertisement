@@ -98,6 +98,7 @@ ADR-007. Unblocks `improvement-073`'s external API scope. See `completed/BACKLOG
 
 | Priority | Tier | Tasks (in execution order) | One pass = |
 |---|---|---|---|
+| Top | 🟡 | 264 | improvement-264 — fixes from a follow-up review: stored XSS in the audit timeline (first, proof of concept before the fix), hidden feedback and replies must not be editable, moderation queue without N+1 queries and with a stable author lookup, Open Graph data of provider profiles and video advertisements, taxon restore as a conditional update, a database test for the batch upload history, small UI and CSS consistency fixes; the first-user administrator race of improvement-052 is fixed here and improvement-052 closes with it |
 | Top | 🟡 | 261 | improvement-261 — one sign-in system for the site's UI, the REST API and web-chat assistants; unifies login for people and assistants; web-chat access depends on it |
 | Top | 🟡 | 262 | improvement-262 — assistant-created content is limited, marked and reviewable: a stricter creation limit per assistant pass, a mark "created through an assistant", the chat client's confirmation of writes; blocked on improvement-261 |
 | Top | 🟡 | 259 | improvement-259 — generic OpenAPI-driven MCP engine with no per-operation code that can serve several REST APIs; plan ready, waiting for decisions |
@@ -114,10 +115,11 @@ ADR-007. Unblocks `improvement-073`'s external API scope. See `completed/BACKLOG
 
 Details, links, and per-batch rationale below.
 
-### Top priority — improvement-261, improvement-262, improvement-259, improvement-260, improvement-248
+### Top priority — improvement-264, improvement-261, improvement-262, improvement-259, improvement-260, improvement-248
 
 | Task | Origin | What |
 |---|---|---|
+| [improvement-264](tasks/improvement-264-follow-up-review-fixes-audit-timeline-xss-hidden-feedback-moderation-n-plus-one-og-meta.md) | New (follow-up review of the changes of improvement-263 and a second review, 2026-11-15) | Stored XSS in the audit timeline, hidden feedback and replies, moderation N+1 and author lookup order, Open Graph data, taxon restore, batch upload proof, first-user administrator race (closes improvement-052), deleted taxon chips and promotion badge colours; five phases, the XSS first |
 | [improvement-261](tasks/improvement-261-one-sign-in-system-for-the-site-ui-the-rest-api-and-web-chat-assistants.md) | New (sign-in route of improvement-257) | One sign-in system for the site's UI, the REST API and web-chat assistants; unifies login for people and assistants; web-chat access depends on it |
 | [improvement-262](tasks/improvement-262-assistant-created-content-is-limited-marked-and-reviewable-spam-and-abuse-protection.md) | New (split from improvement-257, former decision 9 of its first research) | Assistant-created content is limited, marked and reviewable: a stricter creation limit per assistant pass, a mark "created through an assistant", the chat client's confirmation of writes; blocked on improvement-261 |
 | [improvement-259](tasks/improvement-259-generic-openapi-mcp-engine-no-per-operation-code-serves-several-rest-apis.md) | New (refines line A of improvement-257) | Generic OpenAPI-driven MCP engine with no per-operation code that can serve several REST APIs; investigation first, then a plan |
@@ -226,7 +228,7 @@ standalone items when filed.
 - New task → add its `**Priority:**` and `**When:**` lines AND a row in the "Execution batches"
   section above (not just left for later triage) — either inside an existing batch it can ship
   with in one pass, or as a new batch / "Standalone" row at a ranked position — all in the same
-  change. See `.claude/rules.md` "Task Lifecycle".
+  change. See `.claude/rules/backlog-tasks.md` "Task Lifecycle".
 - When a whole batch is completed, remove the batch section; when a batch member is completed
   individually, remove just its row (and the batch's "One pass because" note if only one member
   remains).

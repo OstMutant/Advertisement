@@ -44,7 +44,7 @@ commands that dispatch it directly.
    direct yes, nothing on any other answer:
    a. the filename and content: write the file with `Write`?
    b. only after a yes to a, read `backlog/BACKLOG.md` for the position, then its ranked row for
-      the Priority order table (the Task Lifecycle section of `.claude/rules.md`), with the exact
+      the Priority order table (the Task Lifecycle section of `.claude/rules/backlog-tasks.md`), with the exact
       position and text: write it? If declined, the written task file stays and the final report
       lists its row as pending.
 6. **Print the final report** below and stop.

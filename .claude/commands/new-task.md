@@ -60,7 +60,7 @@ Steps:
    Rule in `.claude/rules.md`) — unless the user's `/new-task` invocation already came after an
    explicit "so, roby"/"yes, do it" for this exact content in the current conversation, in which
    case write directly.
-5. Assign a Priority (mandatory — see `.claude/rules.md` "Task Lifecycle": every new task needs
+5. Assign a Priority (mandatory — see `.claude/rules/backlog-tasks.md` "Task Lifecycle": every new task needs
    both a `**Priority:**` line and a ranked row in `BACKLOG.md` in the same change, never left for
    later triage). Judge tier from the same rubric already used throughout this backlog: 🟢 cheap +
    low-impact, 🟡 high/medium ROI (real bug or high-value fix, proportionate effort), 🔵 larger
