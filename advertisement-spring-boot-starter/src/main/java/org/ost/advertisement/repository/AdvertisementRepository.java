@@ -122,7 +122,7 @@ public class AdvertisementRepository {
     public void softDelete(@NonNull Long id, @NonNull Long deletedByUserId, Long version) {
         int updated = jdbcClient.sql("""
                         UPDATE advertisement SET deleted_at = NOW(), deleted_by = :deletedBy, version = version + 1
-                        WHERE id = :id AND version = :version
+                        WHERE id = :id AND version = :version AND deleted_at IS NULL
                         """)
                   .paramSource(new MapSqlParameterSource()
                           .addValue("id",        id)

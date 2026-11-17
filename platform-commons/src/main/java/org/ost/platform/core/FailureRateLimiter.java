@@ -25,7 +25,8 @@ public class FailureRateLimiter {
 
     /** Throws {@link TooManyAttemptsException} with {@code message} if key is already at or over the threshold. */
     public void checkAllowed(@NonNull String key, @NonNull String message) {
-        if (attempts.get(key, _ -> new AtomicInteger(0)).get() >= maxAttempts) {
+        AtomicInteger counter = attempts.getIfPresent(key);
+        if (counter != null && counter.get() >= maxAttempts) {
             throw new TooManyAttemptsException(message, window);
         }
     }

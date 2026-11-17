@@ -4,11 +4,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Answers;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.ost.marketplace.services.i18n.I18nService;
 import org.ost.marketplace.ui.core.UiComponentFactory;
 import org.ost.orchestrator.services.AttachmentMediaService;
+import org.ost.platform.attachment.dto.AttachmentItemDto;
 import org.ost.platform.attachment.dto.TempAttachmentDto;
 import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.core.model.EntityType;
@@ -80,6 +82,32 @@ class AttachmentGalleryTest {
         verify(attachmentMediaService, never()).captureSnapshot(any(), any());
         assertThat(recorded).isEqualTo(NEW_SNAPSHOT_ID);
         assertThat(ReflectionTestUtils.<Boolean>invokeMethod(pending, "isEmpty")).isTrue();
+    }
+
+    @Test
+    void commitTempUploads_itemRemovedAfterLoadingTheSnapshot_restoresExactlyTheRemainingUrls() {
+        loadedFromSnapshotWithNoItemsLeft();
+        Object remaining = ReflectionTestUtils.getField(gallery, "currentAttachments");
+        ReflectionTestUtils.invokeMethod(remaining, "add", new AttachmentItemDto(1L, "https://img.test/kept.png", "kept.png", "image/png"));
+
+        gallery.commitTempUploads(EntityType.ADVERTISEMENT, AD_ID);
+
+        ArgumentCaptor<String[]> targetUrls = ArgumentCaptor.forClass(String[].class);
+        verify(attachmentMediaService).restoreToUrls(eq(EntityType.ADVERTISEMENT), eq(AD_ID), targetUrls.capture());
+        assertThat(targetUrls.getValue()).containsExactly("https://img.test/kept.png");
+    }
+
+    @Test
+    void commitTempUploads_twoRestoresInARow_eachRecordsItsOwnLatestId() {
+        when(attachmentMediaService.getLatestSnapshotId(EntityType.ADVERTISEMENT, AD_ID)).thenReturn(NEW_SNAPSHOT_ID, NEW_SNAPSHOT_ID + 1);
+        loadedFromSnapshotWithNoItemsLeft();
+        Long first = gallery.commitTempUploads(EntityType.ADVERTISEMENT, AD_ID);
+        loadedFromSnapshotWithNoItemsLeft();
+
+        Long second = gallery.commitTempUploads(EntityType.ADVERTISEMENT, AD_ID);
+
+        assertThat(first).isEqualTo(NEW_SNAPSHOT_ID);
+        assertThat(second).isEqualTo(NEW_SNAPSHOT_ID + 1);
     }
 
     @Test

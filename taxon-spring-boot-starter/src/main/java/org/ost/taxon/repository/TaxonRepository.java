@@ -95,7 +95,7 @@ public class TaxonRepository {
     public void softDelete(@NonNull Long id, Long actorId, Long version) {
         int updated = jdbcClient.sql("""
                         UPDATE taxon SET deleted_at = NOW(), deleted_by = :deletedBy, version = version + 1
-                        WHERE id = :id AND version = :version
+                        WHERE id = :id AND version = :version AND deleted_at IS NULL
                         """)
                   .paramSource(new MapSqlParameterSource()
                           .addValue("id",        id)

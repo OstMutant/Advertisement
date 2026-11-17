@@ -167,9 +167,10 @@ public class OgMetaRequestListener implements VaadinServiceInitListener, IndexHt
                 .appendChild(new DataNode(json));
     }
 
+    // Every "<" is written as a JSON escape, so a closing script tag or a comment opener never appears in the script data.
     @SneakyThrows
     private static String toJson(Map<String, Object> value) {
-        return JSON.writeValueAsString(value);
+        return JSON.writeValueAsString(value).replace("<", "\\u003c");
     }
 
     private static String excerpt(String text) {

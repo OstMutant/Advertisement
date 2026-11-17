@@ -26,7 +26,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Verifies {@code TaxonRepository}: findByIds returns soft-deleted rows, plus stale-version save, restore, and find-by-type paging and sort. */
+/** Verifies {@code TaxonRepository}: findByIds returns soft-deleted rows, plus stale-version save, soft delete (a repeated delete is refused), restore, and find-by-type paging and sort. */
 @SpringBootTest(classes = {
         TaxonAutoConfiguration.class,
         RepositoryTestSupport.class
@@ -94,6 +94,18 @@ class TaxonRepositoryTest extends AbstractPostgresIntegrationTest {
         assertThat(taxonRepository.findById(deleted.getId()).orElseThrow().getVersion()).isEqualTo(versionAfterDelete + 1);
         assertThat(taxonRepository.restore(deleted.getId())).isZero();
         assertThat(taxonRepository.findById(deleted.getId()).orElseThrow().getVersion()).isEqualTo(versionAfterDelete + 1);
+    }
+
+    @Test
+    void softDelete_alreadyDeletedTaxon_withItsCurrentVersion_isRefusedAndKeepsTheFirstDeleter() {
+        Taxon taxon = save("deleted-twice");
+        taxonRepository.softDelete(taxon.getId(), 11L, taxon.getVersion());
+        long versionAfterDelete = taxonRepository.findById(taxon.getId()).orElseThrow().getVersion();
+
+        assertThatThrownBy(() -> taxonRepository.softDelete(taxon.getId(), 22L, versionAfterDelete))
+                .isInstanceOf(StaleWriteException.class);
+
+        assertThat(taxonRepository.findById(taxon.getId()).orElseThrow().getDeletedBy()).isEqualTo(11L);
     }
 
     @Test

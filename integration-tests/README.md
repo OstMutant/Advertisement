@@ -101,6 +101,8 @@ Paths are relative to that package; the `levelN/` prefix is the test level. Clas
 | `level1/contact/ContactRepositoryTest` | Testcontainers + Spring | `ContactRepository` against real Postgres; entity ids are synthetic longs because the contact tables carry no FK |
 | `level1/contact/ContactServiceTest` | Testcontainers + Spring | The `ContactService.save` upsert, which looks up an existing row by `(entityType, entityId)` itself |
 | `level1/core/ChangeEntryTest` | Plain JUnit | `ChangeEntry`'s field-name query, renaming, replacing and plain-text flattening for each variant, with no Spring context and no database |
+| `level1/core/FailureRateLimiterCheckTest` | Plain JUnit | `FailureRateLimiter.checkAllowed` only reads a key's counter, creating no entry, and refuses a key that reached its limit through attempts |
+| `level1/core/SqlColumnTest` | Plain JUnit | `SqlColumn` writes `alias.column` and refuses any alias or column that is not a lower-case identifier |
 | `level1/feedback/FeedbackCommentSnapshotDtoTest` | Plain JUnit | `FeedbackCommentSnapshotDto.diff`, pure field comparison |
 | `level1/feedback/FeedbackEditableTest` | Plain JUnit | An entry is editable only while it is inside the edit window and not hidden by moderation, with no Spring context and no database |
 | `level1/feedback/FeedbackModerationStatusTest` | Plain JUnit | `FeedbackModerationStatus.isHidden`, a pure predicate over the enum constants |

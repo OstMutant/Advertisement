@@ -142,6 +142,12 @@ Every Haiku result is checked by reading the real diff and running the relevant 
 - Phase 8: done 2026-11-16. Unknown taxon on update answers 404, taxon delete and restore answer 503 without the starter, promotion data on every profile write response, creation tool wording, trimmed registration email, preview path accepts a slug, `UserPort.findActiveById` for a 404 on a deleted user (display callers keep `findById`).
 - Phase 9: done 2026-11-16. After a gallery restore without new files a snapshot is captured and its id recorded (the unused pending-id field removed), `recordAttempt` in the contact reveal, seven unused imports removed, gallery unit test.
 
+- Phase 12: done 2026-11-17. `UserView.refresh` also empties the grid, the known total and the refresh button without rights; a grid-level test; two more gallery cases (the removal after loading restores exactly the remaining URLs, two restores in a row record their own ids).
+- Phase 13: done 2026-11-17. The JSON-LD of the preview page writes every `<` as `\u003c`; parameterized tests with a closing script tag, a comment opener and plain angle brackets in an advertisement title and a profile actor name, read back from the served HTML.
+- Phase 14: done 2026-11-17. `FailureRateLimiter.checkAllowed` reads the counter with `getIfPresent`, so a check creates no entry (and the window starts at the first failure, as documented); tests of the unchanged behaviour stay in the kernel's own test class, the new behaviour is in an integration test.
+- Phase 15: done 2026-11-17. `softDelete` of advertisements and taxa states `deleted_at IS NULL`; a repeated delete with the current version is refused and keeps the first deleter.
+- Coverage of the first Sonar gate (new coverage 78.6 percent below 80): tests for the batch profile reads through the port, the existence lookups of reviews and replies, `hasPrevious` and `SqlColumn`; the next scan gave 87.8 percent and a passing gate.
+
 ### Third review: findings verified against the code (2026-11-16)
 
 Each finding was checked against the code, the tests and the decision records. Nothing below is edited yet.
@@ -200,6 +206,48 @@ Nothing is committed: the review compared two exported snapshots, this repositor
 - **Noted, not done:** `touchLastUsed` writes on every authenticated request; a possible later change writes it at most every few minutes in one conditional SQL update (the UI would then show the last use with that precision).
 - **Rejected after checking:** component scan in autoconfigurations (the pattern of every module), the repository suppression of the duplicate-literal warning (a documented decision of the inline SQL pattern), entity-to-DTO method (`Attachment.toDto` precedent), soft delete without `updated_at` (every starter), array parameters (the repo-wide convention), `findOwnerIds` ignoring deleted rows (needed so a purge sees every reference), manual Liquibase beans (one changelog per starter), the exception location (the REST and UI modules cannot import a starter), `delete` already transactional, unnamed lambda parameter valid on Java 25, the filter of revoked keys in Java (a few rows per user), hard delete of keys (removed with the account).
 
+### Fifth review: findings verified against the code (2026-11-17)
+
+| # | Finding | Verdict | Evidence |
+|---|---|---|---|
+| 1 | `UserView.refresh()` with lost rights keeps the old rows in the grid | **Real, low impact.** The guard empties the internal list and the page count but never calls `grid.setItems`, nor hides the refresh button or resets the known total; the sibling guards of the timeline and the taxon screens clear what they show; my test only proved that no query runs | `UserView.refresh`, `TimelineView.refresh`, `AbstractTaxonManagementView.refresh`, `UserViewTest` |
+| 2 | New abstract methods on `FeedbackPort` and `UserPort` change a public contract | **No change needed.** Both ports have exactly one implementor, each in a starter of this repository that ships and versions with the platform kernel; no external implementor exists. A default `findActiveById` over `findById` would be wrong (it returns deleted users), so none is added | `FeedbackPortImpl`, `UserPortImpl`; no other `implements` in the repository |
+| 3 | A concurrent API key revoke test is needed | **Already covered.** Two concurrent revokes (one success, one `ApiKeyAlreadyRevokedException`), a foreign key, an unknown key and an already revoked key each have a test | `ApiKeyServiceTest` |
+| 4 | Gallery restore needs five scenarios | **Mostly covered.** Without new files, with new files, an emptied gallery and no restore have tests; missing: the removal after loading a snapshot (the restore targets exactly the remaining URLs) and two restores in a row, each recording its own fresh id | `AttachmentGalleryTest` |
+| 5 | Section on added complexity | **Nothing to do.** The five-port existence router, the read service for the account view, `findActiveById`, the removed gallery field and the atomic revoke were already recorded as deliberate | tasks above |
+
+### Phase 12, review hardening (finding 1 and the missing cases of finding 4)
+
+- `UserView.refresh()`: the guard also clears the grid (`grid.setItems(List.of())`), the known total, the refresh button and the page count, like the sibling guards.
+- Tests: `UserViewTest` pre-fills the grid and proves it is emptied after rights are lost (a real `Grid` set into the view); `AttachmentGalleryTest` gets the removal after loading (the restore call carries exactly the remaining URLs, checked by a captor) and two restores in a row (each returns its own latest id).
+
+### Sixth review: findings verified against the code (2026-11-17)
+
+| # | Finding | Verdict | Evidence |
+|---|---|---|---|
+| 1 | The JSON-LD of a page can close its script element | **Real, a stored XSS on a public page.** The preview listener writes the serialized map into a script element as raw data; the serializer does not escape `<` or `/`, so an advertisement title or a user name holding a closing script tag ends the element and the rest is parsed as markup. The page is served to browsers, not only to crawlers | `OgMetaRequestListener.appendJsonLdScript` (`new DataNode(json)`), `JSON = new ObjectMapper()` |
+| 2 | Two Jackson generations in one project | **Intentional, no change.** The audit snapshot subtypes and the preview listener use the older packages, the kernel and the MCP module the newer; recorded and working; unifying is a separate migration | audit decision on subtype registration |
+| 3 | `FailureRateLimiter.checkAllowed` creates a counter for every key it only checks | **Real, low.** A pure check allocates a cache entry; many distinct keys can push entries of real offenders out of the bounded cache. The in-memory limiter per instance is the recorded design for one container (noted, not changed) | `FailureRateLimiter.checkAllowed` |
+| 4 | ETag and locale differ between the read and write endpoints of advertisements and provider profiles | **Minor, not changed.** The write responses carry the new `version` in the body, so no extra read is needed; the write endpoints have no `locale` parameter and answer in the default language. An `ETag` header on those responses would be additive and is left to the owner | `AdvertisementApiController`, `ProviderProfileApiController`, `UserApiController` |
+| 5 | `softDelete` of advertisements and taxa has no `deleted_at IS NULL` | **Real, low, an asymmetry.** The version check already refuses a stale second delete, the user repository states the condition, these two do not; a repeated delete with the current version would overwrite the first deleter | `AdvertisementRepository.softDelete`, `TaxonRepository.softDelete`, `UserRepository` |
+| 6 | The activity window of 100 rows gives the oldest row no previous snapshot | **Intentional.** The bounded window and the same-type previous snapshot are the recorded design; the privacy effect (a plain user's diff skips moderator edits) is wanted | audit decisions on the bounded window and the in-memory previous snapshot |
+| 7 | The category and city lists of the filters are loaded once per session | **Real, low.** A category created in the same session shows in the edit form but not in the filter until the page reloads; a fix would reload the two lists when the tab is selected; left to the owner | `AdvertisementQueryBlock`, `ProviderProfileQueryBlock` |
+
+### Phase 13, JSON-LD escaping (finding 1)
+
+- `OgMetaRequestListener.appendJsonLdScript` writes the JSON with every `<` as the escape `\u003c` (a valid JSON escape, so a closing script tag or a comment opener can never appear in the data).
+- Tests: parameterized `OgMetaRequestListenerTest` cases for an advertisement title and a profile actor name holding a closing script tag plus markup; the rendered head holds exactly one script element, the parsed JSON-LD still equals the original text.
+
+### Phase 14, the limiter check allocates nothing (finding 3)
+
+- `FailureRateLimiter.checkAllowed` reads the counter with `getIfPresent`; no entry is created by a check.
+- Tests (`integration-tests`, level 1, core): after many checks of distinct keys the cache holds no entry; a key at the limit is refused, a key below it is allowed, an unknown key is allowed.
+
+### Phase 15, soft delete states its own condition (finding 5)
+
+- `AdvertisementRepository.softDelete` and `TaxonRepository.softDelete` add `AND deleted_at IS NULL`; zero changed rows still throws `StaleWriteException`.
+- Tests: repository cases for both: a repeated delete with the current version changes nothing and keeps the first deleter.
+
 ### Remaining before the task can close
 
 1. Full run: `bash scripts/build-and-test.sh --unit --integration --sandbox`.
@@ -209,6 +257,9 @@ Nothing is committed: the review compared two exported snapshots, this repositor
 5. Closing as the lifecycle rule says: the task moves to the completed tasks, its backlog row is removed, an archive entry is added, `improvement-052` is closed with it, the `Applied` counts of the referenced decision records and the command counters are added, and the operational notes are filled.
 
 ## Observed, not planned
+
+- The category and city lists of the advertisement and provider filters are loaded once per UI session, so a category created in the same session needs a page reload to appear there; reloading them on tab selection is the possible fix.
+- The write endpoints of advertisements and provider profiles return no `ETag` header and answer in the default language; the `version` is in the body, an `ETag` header would be additive.
 
 - `AttachmentRepository.softDelete(id)` has no `deleted_at IS NULL` condition and ignores the row count, so a repeated delete overwrites the first deleter; whether a second history entry follows was not checked.
 - A user update racing a delete can still update a row that was just soft-deleted, since a soft delete does not change the version; the window is tiny.

@@ -34,10 +34,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Testcontainers repository test of {@link AdvertisementRepository}'s dynamic-SQL paths against real production SQL, booting the
- * user starter too, since the test creates real user rows as advertisement owners.
- */
+/** Testcontainers repository test of {@link AdvertisementRepository}: its dynamic SQL, optimistic locking and soft delete against real production SQL, booting the user starter too since the test creates real user rows as advertisement owners. */
 @SpringBootTest(classes = {
         AdvertisementAutoConfiguration.class,
         UserAutoConfiguration.class,
@@ -59,7 +56,7 @@ class AdvertisementRepositoryTest extends AbstractPostgresIntegrationTest {
 
     private Long actorId;
 
-    /** Cleans every table and creates the actor and the auditor before each test, because the cached Spring context and its database are shared across test methods. */
+    /** Cleans every table and creates the actor user and sets it as the current auditor before each test, because the cached Spring context and its database are shared across test methods. */
     @BeforeEach
     void cleanDatabaseAndCreateActor() {
         TestDataCleaner.cleanAll(jdbcClient);
@@ -277,6 +274,20 @@ class AdvertisementRepositoryTest extends AbstractPostgresIntegrationTest {
 
         assertThatThrownBy(() -> advertisementRepository.softDelete(saved.getId(), actorId, saved.getVersion() + 1))
                 .isInstanceOf(StaleWriteException.class);
+    }
+
+    @Test
+    void softDelete_alreadyDeletedRow_withItsCurrentVersion_isRefusedAndKeepsTheFirstDeleter() {
+        Advertisement saved = save("Deleted twice", "d");
+        advertisementRepository.softDelete(saved.getId(), actorId, saved.getVersion());
+        long versionAfterDelete = jdbcClient.sql("SELECT version FROM advertisement WHERE id = :id").param("id", saved.getId())
+                .query(Long.class).single();
+
+        assertThatThrownBy(() -> advertisementRepository.softDelete(saved.getId(), actorId + 1000, versionAfterDelete))
+                .isInstanceOf(StaleWriteException.class);
+
+        assertThat(jdbcClient.sql("SELECT deleted_by FROM advertisement WHERE id = :id").param("id", saved.getId())
+                .query(Long.class).single()).isEqualTo(actorId);
     }
 
     @Test

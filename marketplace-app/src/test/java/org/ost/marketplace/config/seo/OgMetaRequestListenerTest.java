@@ -1,5 +1,6 @@
 package org.ost.marketplace.config.seo;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vaadin.flow.server.VaadinRequest;
 import com.vaadin.flow.server.communication.IndexHtmlResponse;
 import org.jsoup.Jsoup;
@@ -32,7 +33,7 @@ import static org.junit.jupiter.api.Named.named;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.Mockito.when;
 
-/** The metadata a crawler reads from a profile or advertisement page: the actor name as title, and a preview image from the lead media's thumbnail for image and video leads alike. */
+/** The metadata a crawler reads from a profile or advertisement page: the actor name as title, a preview image only for an image or a YouTube thumbnail lead, and JSON-LD that cannot leave its script element. */
 @ExtendWith(MockitoExtension.class)
 class OgMetaRequestListenerTest {
 
@@ -115,6 +116,42 @@ class OgMetaRequestListenerTest {
 
         assertThat(metaContents(document, "og:image")).isEqualTo(expectedImage == null ? List.of() : List.of(expectedImage));
         assertThat(jsonLd(document).contains("\"image\"")).isEqualTo(expectedImage != null);
+    }
+
+    static Stream<String> injectedTexts() {
+        return Stream.of(
+                "</script><img src=x onerror=alert(1)>",
+                "</SCRIPT ><script>alert(1)</script>",
+                "<!-- <script>",
+                "a < b && c > d");
+    }
+
+    @ParameterizedTest
+    @MethodSource("injectedTexts")
+    void advertisementPage_titleWithMarkup_staysInsideTheJsonLdScript(String title) throws Exception {
+        AdvertisementInfoDto ad = AdvertisementInfoDto.builder().id(5L).title(title).description("<p>Fast</p>").build();
+        when(advertisementReadService.findById(5L)).thenReturn(Optional.of(ad));
+        when(enrichmentService.enrichWithMedia(ad)).thenReturn(ad);
+
+        Document served = Jsoup.parse(render("/ads/5").head().outerHtml());
+
+        assertThat(served.head().select("script")).hasSize(1);
+        assertThat(served.head().select("img")).isEmpty();
+        assertThat(new ObjectMapper().readTree(served.head().selectFirst("script").data()).get("name").asText()).isEqualTo(title);
+    }
+
+    @ParameterizedTest
+    @MethodSource("injectedTexts")
+    void providerPage_actorNameWithMarkup_staysInsideTheJsonLdScript(String name) throws Exception {
+        ProviderProfileDto bare = ProviderProfileDto.builder().id(7L).actorId(100L).kind(ProviderKind.SHOP).about("<p>About</p>").build();
+        when(providerProfileReadService.findById(7L)).thenReturn(Optional.of(bare));
+        when(providerProfileEnrichmentService.enrichWithActor(bare)).thenReturn(bare.toBuilder().actorName(name).build());
+
+        Document served = Jsoup.parse(render("/providers/7").head().outerHtml());
+
+        assertThat(served.head().select("script")).hasSize(1);
+        assertThat(served.head().select("img")).isEmpty();
+        assertThat(new ObjectMapper().readTree(served.head().selectFirst("script").data()).get("name").asText()).isEqualTo(name);
     }
 
     private Document render(String path) {
