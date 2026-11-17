@@ -16,8 +16,10 @@ import org.jsoup.nodes.Element;
 import org.ost.marketplace.ui.views.utils.HtmlExcerptUtil;
 import org.ost.orchestrator.services.AdvertisementDisplayEnrichmentService;
 import org.ost.orchestrator.services.AdvertisementReadService;
+import org.ost.orchestrator.services.ProviderProfileDisplayEnrichmentService;
 import org.ost.orchestrator.services.ProviderProfileReadService;
 import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
+import org.ost.platform.attachment.model.AttachmentMediaContentType;
 import org.ost.platform.providerprofile.dto.ProviderProfileDto;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -35,13 +37,14 @@ import java.util.regex.Pattern;
 public class OgMetaRequestListener implements VaadinServiceInitListener, IndexHtmlRequestListener {
 
     private static final Pattern AD_PATH = Pattern.compile("^/ads/(\\d+)$");
-    private static final Pattern PROVIDER_PATH = Pattern.compile("^/providers/(\\d+)$");
+    private static final Pattern PROVIDER_PATH = Pattern.compile("^/providers/(\\d+)(?:-[^/]+)?$");
     private static final int EXCERPT_MAX_LENGTH = 160;
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final AdvertisementReadService               advertisementReadService;
     private final AdvertisementDisplayEnrichmentService  enrichmentService;
     private final ProviderProfileReadService              providerProfileReadService;
+    private final ProviderProfileDisplayEnrichmentService  providerProfileEnrichmentService;
 
     @Value("${app.public-base-url}")
     private String publicBaseUrl;
@@ -79,7 +82,7 @@ public class OgMetaRequestListener implements VaadinServiceInitListener, IndexHt
         Matcher providerMatcher = PROVIDER_PATH.matcher(path);
         if (providerMatcher.matches()) {
             Long providerId = Long.valueOf(providerMatcher.group(1));
-            providerOgCache.get(providerId, providerProfileReadService::findById)
+            providerOgCache.get(providerId, id -> providerProfileReadService.findById(id).map(providerProfileEnrichmentService::enrichWithActor))
                     .ifPresent(profile -> injectProviderProfileMeta(response.getDocument(), profile, path));
         }
     }
@@ -116,7 +119,8 @@ public class OgMetaRequestListener implements VaadinServiceInitListener, IndexHt
     }
 
     private static String versionedImageUrl(AdvertisementInfoDto ad) {
-        if (ad.getMediaUrl() == null) return null;
+        if (ad.getMediaUrl() == null || AttachmentMediaContentType.isUploadedVideo(ad.getMediaContentType())) return null;
+        if (ad.getUpdatedAt() == null) return ad.getMediaUrl();
         String separator = ad.getMediaUrl().contains("?") ? "&" : "?";
         return ad.getMediaUrl() + separator + "v=" + ad.getUpdatedAt().getEpochSecond();
     }

@@ -13,7 +13,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.ost.marketplace.services.i18n.I18nKey;
 import org.ost.marketplace.services.i18n.I18nService;
 import org.ost.marketplace.services.security.AccessEvaluator;
+import org.ost.marketplace.ui.query.QueryBlock;
 import org.ost.marketplace.ui.query.QueryStatusBar;
+import org.ost.platform.providerprofile.dto.ProviderProfileDto;
 import org.ost.marketplace.ui.query.utils.TimeZoneUtil;
 import org.ost.marketplace.ui.views.components.PaginationBar;
 import org.ost.marketplace.ui.views.services.NotificationService;
@@ -29,17 +31,21 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** The view is built for every session, so a caller who cannot moderate must get an empty list and no query, not an error; a card shows the reported date in the human format and the text as HTML. */
+/** A caller who cannot moderate gets an empty list and no query rather than an error, and a card shows the reported date in the human format and the text as HTML. */
 @ExtendWith(MockitoExtension.class)
 class ModerationViewTest {
 
@@ -114,9 +120,44 @@ class ModerationViewTest {
         lenient().when(i18n.get(any(I18nKey.class))).thenReturn("label");
         VaadinSession.setCurrent(mock(VaadinSession.class));
 
-        Div card = ReflectionTestUtils.invokeMethod(view, "buildCard", item);
+        Div card = ReflectionTestUtils.invokeMethod(view, "buildCard", item, Map.of(), Map.of());
 
         String text = card.getElement().getTextRecursively();
         assertThat(text).contains(TimeZoneUtil.formatInstantHuman(createdAt)).doesNotContain(createdAt.toString());
+    }
+
+    @Test
+    void refresh_pageOfCards_readsTheProfilesOncePerPageWhateverTheCardCount() {
+        QueryBlock<ModerationQueueFilterDto> queryBlock = mock(QueryBlock.class, RETURNS_DEEP_STUBS);
+        when(queryStatusBar.getQueryBlock()).thenReturn(queryBlock);
+        when(access.canView()).thenReturn(true);
+        when(access.getCurrentUserId()).thenReturn(1L);
+        lenient().when(i18n.get(any(I18nKey.class))).thenReturn("label");
+        VaadinSession.setCurrent(mock(VaadinSession.class));
+        List<ModerationQueueItemDto> items = List.of(card(10L, 20L), card(11L, 21L), card(12L, 22L));
+        when(feedbackAccessService.findModerationQueue(any(), any(), any(), anyInt(), anyInt()))
+                .thenReturn(new FeedbackAccessService.ModerationQueuePage(items, 3));
+        ProviderProfileDto reported = ProviderProfileDto.builder().id(10L).actorId(100L).build();
+        when(providerProfileReadService.findByIds(Set.of(10L, 11L, 12L))).thenReturn(Map.of(10L, reported));
+        when(enrichmentService.enrichWithActorInfo(List.of(reported)))
+                .thenReturn(List.of(reported.toBuilder().actorName("Reported Actor").build()));
+        when(providerProfileReadService.findByActorIds(Set.of(20L, 21L, 22L))).thenReturn(Map.of());
+
+        view.refreshOnTabSelect();
+
+        verify(providerProfileReadService, times(1)).findByIds(Set.of(10L, 11L, 12L));
+        verify(providerProfileReadService, times(1)).findByActorIds(Set.of(20L, 21L, 22L));
+        verify(providerProfileReadService, never()).findById(any());
+        verify(providerProfileReadService, never()).findByActorId(any());
+        Div listContainer = (Div) ReflectionTestUtils.getField(view, "listContainer");
+        assertThat(listContainer.getChildren().count()).isEqualTo(3);
+        assertThat(listContainer.getElement().getTextRecursively()).contains("Reported Actor");
+    }
+
+    private static ModerationQueueItemDto card(Long entityId, Long authorId) {
+        return ModerationQueueItemDto.builder()
+                .type(ModerationQueueItemType.FEEDBACK).moderationStatus(FeedbackModerationStatus.HIDDEN)
+                .id(entityId).entityId(entityId).authorId(authorId).authorName("Author " + authorId).rating(5)
+                .contentText("text").moderationReason("reason").createdAt(Instant.parse("2026-11-15T10:15:30Z")).build();
     }
 }

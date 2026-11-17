@@ -181,7 +181,7 @@ class UserApiControllerTest {
         when(userProfileService.getFiltered(eq(filter), eq(0), eq(50), any())).thenReturn(List.of());
         when(userProfileService.count(eq(filter))).thenReturn(0);
 
-        // "size=5" in the URL must have no effect -- there is no such request parameter anymore.
+        // A size request parameter is ignored: the page size comes from the caller's saved settings.
         mockMvc.perform(get("/api/users").param("size", "5")).andExpect(status().isOk());
 
         verify(userProfileService).getFiltered(eq(filter), eq(0), eq(50), any());
@@ -201,7 +201,7 @@ class UserApiControllerTest {
     @Test
     void getMe_returnsTheCallersOwnAccountWithoutPrivilegeCheck() throws Exception {
         UserDto user = new UserDto(ACTOR_ID, "Alice", "alice@example.com", Role.USER, null, null, 0L);
-        when(userProfileService.findById(ACTOR_ID)).thenReturn(Optional.of(user));
+        when(userProfileService.findActiveById(ACTOR_ID)).thenReturn(Optional.of(user));
 
         mockMvc.perform(get("/api/users/me"))
                 .andExpect(status().isOk())
@@ -216,7 +216,7 @@ class UserApiControllerTest {
     @Test
     void getById_privilegedActor_returnsIt() throws Exception {
         UserDto user = new UserDto(1L, "Alice", "alice@example.com", Role.USER, null, null, 0L);
-        when(userProfileService.findById(1L)).thenReturn(Optional.of(user));
+        when(userProfileService.findActiveById(1L)).thenReturn(Optional.of(user));
 
         mockMvc.perform(get("/api/users/1"))
                 .andExpect(status().isOk())
@@ -226,7 +226,7 @@ class UserApiControllerTest {
 
     @Test
     void getById_notFound_returns404() throws Exception {
-        when(userProfileService.findById(1L)).thenReturn(Optional.empty());
+        when(userProfileService.findActiveById(1L)).thenReturn(Optional.empty());
 
         mockMvc.perform(get("/api/users/1")).andExpect(status().isNotFound());
     }

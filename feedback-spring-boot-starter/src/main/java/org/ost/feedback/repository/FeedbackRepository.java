@@ -39,7 +39,7 @@ import java.util.Set;
 @SuppressWarnings("java:S1192")
 public class FeedbackRepository {
 
-    /** Read record joining {@code feedback}+{@code feedback_content}+{@code feedback_rating} -- same fields as {@code FeedbackDto}. */
+    /** Read record joining {@code feedback}+{@code feedback_content}+{@code feedback_rating}: the same fields as {@code FeedbackDto} plus the {@code contentId} of its content row. */
     public record FeedbackView(
             Long id,
             EntityType entityType,
@@ -474,5 +474,19 @@ public class FeedbackRepository {
                 .paramSource(params)
                 .query(Long.class)
                 .single();
+    }
+
+    public List<Long> findExistingFeedbackIds(@NonNull Long[] ids) {
+        return jdbcClient.sql("SELECT id FROM feedback WHERE id = ANY(:ids)")
+                .paramSource(new MapSqlParameterSource("ids", ids))
+                .query(Long.class)
+                .list();
+    }
+
+    public List<Long> findExistingCommentIds(@NonNull Long[] ids) {
+        return jdbcClient.sql("SELECT id FROM feedback_comment WHERE id = ANY(:ids)")
+                .paramSource(new MapSqlParameterSource("ids", ids))
+                .query(Long.class)
+                .list();
     }
 }

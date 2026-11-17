@@ -99,7 +99,7 @@ public class ProviderProfileApiController {
         ProviderProfileSaveDto dto = new ProviderProfileSaveDto(null, request.kind(), request.about(), request.categoryIds(), request.cityTaxonId(),
                 request.phone(), request.telegram(), request.viber(), null);
         Long id = saveService.save(dto, actorId, actorId);
-        return enrich(readService.findById(id).orElseThrow(), SupportedLocales.DEFAULT);
+        return enrichWithPromotion(readService.findById(id).orElseThrow(), SupportedLocales.DEFAULT);
     }
 
     @Operation(operationId = "listProviderProfiles", summary = "List/filter/sort provider profiles", description = "size is not caller-supplied -- it comes from the caller's saved settings (PATCH /api/users/me/settings), or the shared default for anonymous callers. Default order when sort is omitted: promoted profiles first, then most recently changed, then most recently created, then id; sort=promoted,asc lists the promoted ones last. promoted=true keeps only promoted profiles. Each item has promoted and promotionReason.")
@@ -123,8 +123,7 @@ public class ProviderProfileApiController {
     @ApiResponse(responseCode = "200", headers = @Header(name = "ETag", description = "Version to send back via If-Match on update/delete"))
     @GetMapping("/{id}")
     public ResponseEntity<ProviderProfileDto> getById(@PathVariable Long id, @RequestParam(defaultValue = SupportedLocales.DEFAULT_TAG) String locale) {
-        ProviderProfileDto profile = enrich(readService.findById(id).orElseThrow(NoSuchElementException::new), Locale.forLanguageTag(locale));
-        profile = enrichmentService.enrichWithPromotion(profile);
+        ProviderProfileDto profile = enrichWithPromotion(readService.findById(id).orElseThrow(NoSuchElementException::new), Locale.forLanguageTag(locale));
         return ETagUtil.withVersion(ResponseEntity.ok(), profile.getVersion()).body(profile);
     }
 
@@ -145,7 +144,7 @@ public class ProviderProfileApiController {
         return activityHistorySupport.snapshot(actorId, EntityType.PROVIDER_PROFILE, id, snapshotId, ProviderProfileSnapshotDto.class);
     }
 
-    @Operation(operationId = "updateProviderProfile", summary = "Update a provider profile", description = "If-Match must carry the version from the last GET response's ETag; the owner of the profile, an administrator or a moderator may call it, with their API key. Full replace, same as the other fields -- omitting phone/telegram/viber clears them.")
+    @Operation(operationId = "updateProviderProfile", summary = "Update a provider profile", description = "If-Match must carry the version from the last GET response's ETag; the owner of the profile or an administrator may call it, with their API key. Full replace, same as the other fields -- omitting phone/telegram/viber clears them.")
     @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(examples = @ExampleObject(value = """
             {
               "kind": "MASTER",
@@ -166,7 +165,7 @@ public class ProviderProfileApiController {
     }
 
     @Operation(operationId = "patchProviderProfile", summary = "Partially update a provider profile",
-            description = "JSON Merge Patch (RFC 7396): send only the fields to change. A field left out keeps its value; null clears about, categoryIds, cityTaxonId, phone, telegram or viber; null on kind is 400. categoryIds is replaced as a whole. An unknown field is 400. kind=SUPPORT still requires a privileged caller. Contacts are never returned by this call. If-Match must carry the version from the last GET response's ETag (412 when stale); the owner of the profile, an administrator or a moderator may call it, with their API key.")
+            description = "JSON Merge Patch (RFC 7396): send only the fields to change. A field left out keeps its value; null clears about, categoryIds, cityTaxonId, phone, telegram or viber; null on kind is 400. categoryIds is replaced as a whole. An unknown field is 400. kind=SUPPORT still requires a privileged caller. Contacts are never returned by this call. If-Match must carry the version from the last GET response's ETag (412 when stale); the owner of the profile or an administrator may call it, with their API key.")
     @io.swagger.v3.oas.annotations.parameters.RequestBody(content = {
             @Content(mediaType = "application/merge-patch+json", schema = @Schema(implementation = ProviderProfileWriteRequest.class),
                     examples = @ExampleObject(value = "{\"telegram\": \"plumber_master\"}")),
@@ -193,14 +192,14 @@ public class ProviderProfileApiController {
             @PathVariable @NonNull Long snapshotId,
             @Parameter(description = "Current version from the last GET response's ETag") @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch) {
         Long savedId = snapshotRestoreService.restoreProviderProfile(actorId, id, snapshotId, ETagUtil.requireIfMatch(ifMatch));
-        return enrich(readService.findById(savedId).orElseThrow(), SupportedLocales.DEFAULT);
+        return enrichWithPromotion(readService.findById(savedId).orElseThrow(), SupportedLocales.DEFAULT);
     }
 
     private ProviderProfileDto saveExisting(Long actorId, Long id, ProviderProfileWriteRequest request, Long version) {
         ProviderProfileSaveDto dto = new ProviderProfileSaveDto(id, request.kind(), request.about(), request.categoryIds(), request.cityTaxonId(),
                 request.phone(), request.telegram(), request.viber(), version);
         Long savedId = saveService.save(dto, actorId, actorId);
-        return enrich(readService.findById(savedId).orElseThrow(), SupportedLocales.DEFAULT);
+        return enrichWithPromotion(readService.findById(savedId).orElseThrow(), SupportedLocales.DEFAULT);
     }
 
     private ProviderProfileDto enrich(ProviderProfileDto profile, Locale locale) {
@@ -208,7 +207,11 @@ public class ProviderProfileApiController {
         return enrichmentService.enrichWithActor(profile);
     }
 
-    @Operation(operationId = "deleteProviderProfile", summary = "Delete a provider profile", description = "If-Match must carry the version from the last GET response's ETag; the owner of the profile, an administrator or a moderator may call it, with their API key.")
+    private ProviderProfileDto enrichWithPromotion(ProviderProfileDto profile, Locale locale) {
+        return enrichmentService.enrichWithPromotion(enrich(profile, locale));
+    }
+
+    @Operation(operationId = "deleteProviderProfile", summary = "Delete a provider profile", description = "If-Match must carry the version from the last GET response's ETag; the owner of the profile or an administrator may call it, with their API key.")
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

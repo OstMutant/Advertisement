@@ -515,7 +515,7 @@ test.describe('Promotion flow', () => {
     });
   });
 
-  test('adminEn deletes and restores a category — advertisement view and activity diff show the category struck through while deleted, deleted and restored events recorded in activity', async ({ pageAs, adminAccount, createUser, request, unique }) => {
+  test('adminEn deletes and restores a category — advertisement view and activity diff show the category struck through while deleted, a title with markup is shown as text in the activity diff, deleted and restored events recorded in activity', async ({ pageAs, adminAccount, createUser, request, unique }) => {
     test.setTimeout(LONG_TEST_TIMEOUT);
     const cat = taxonData(unique, 'Electronics', 'Електроніка', 'Electronic devices and accessories', 'Електронні пристрої та аксесуари');
     const categoryId = await seedTaxon(request, adminAccount, 'CATEGORY', cat);
@@ -560,6 +560,29 @@ test.describe('Promotion flow', () => {
       const catChangeRow = adActivityList.locator('.entity-activity-row').filter({ hasText: cat.nameEn }).first();
       await assertActivityDiffHasStruckThroughCategory(page, expect, catChangeRow.locator('.entity-activity-changes'), cat.nameEn, 'taxon-07-strike-ad-activity-diff-deleted');
       await closeOverlayToList(page, adOverlay);
+    });
+
+    await test.step('a title with markup is shown as text in the activity diff — no element injected, no script run', async () => {
+      const markupTitle = `${unique('Markup Title')} <img src=x onerror=window.__xssFired=true>`;
+      await postViaApi(request, ownerKey, '/api/advertisements', {
+        title: markupTitle,
+        description: 'Markup title advertisement.',
+        adKind: 'OFFER',
+        categoryIds: [categoryId],
+      });
+      await page.reload();
+      await page.getByRole('tab', { name: /Advertisements|Оголошення/i }).first().click();
+      await runOpenFilterPanelFlow(page, expect);
+      await runFillTitleFilterFlow(page, markupTitle);
+      await runApplyFilterFlow(page, expect);
+      const markupOverlay = await openCardOverlay(page, cardByTitle(page, markupTitle), 'taxon-07-markup-title-view');
+      await switchToEditMode(page, markupOverlay);
+      const markupActivityList = await openActivityTab(markupOverlay);
+      await expect(markupActivityList.getByText('<img src=x onerror=').first()).toBeVisible();
+      await expect(markupActivityList.getByRole('img')).toHaveCount(0);
+      expect(await page.evaluate(() => window.__xssFired)).toBeUndefined();
+      await screenshot(page, 'taxon-07-markup-title-activity-diff');
+      await closeOverlayToList(page, markupOverlay);
     });
 
     await test.step('restore the category — back in the list, deleted and restored events recorded in activity', async () => {

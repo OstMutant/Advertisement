@@ -24,6 +24,6 @@ public record FeedbackDto(
         @NonNull Long version
 ) {
     public boolean isEditable() {
-        return Instant.now().isBefore(createdAt.plus(FeedbackEditPolicy.MAX_EDIT_AGE));
+        return !moderationStatus.isHidden() && Instant.now().isBefore(createdAt.plus(FeedbackEditPolicy.MAX_EDIT_AGE));
     }
 }

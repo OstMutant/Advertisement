@@ -23,8 +23,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /** Query/filter and CRUD for {@code provider_profile}; resolves category/city filters via TaxonPort and never writes assignments. */
 @Slf4j
@@ -73,6 +76,16 @@ public class ProviderProfileService {
 
     public Optional<ProviderProfileDto> findByActorId(@NonNull Long actorId) {
         return repository.findByActorId(actorId);
+    }
+
+    public Map<Long, ProviderProfileDto> findByIds(@NonNull Set<Long> ids) {
+        return repository.findProviderProfilesByIds(ids.toArray(new Long[0])).stream()
+                .collect(Collectors.toMap(ProviderProfileDto::getId, Function.identity()));
+    }
+
+    public Map<Long, ProviderProfileDto> findByActorIds(@NonNull Set<Long> actorIds) {
+        return repository.findProviderProfilesByActorIds(actorIds.toArray(new Long[0])).stream()
+                .collect(Collectors.toMap(ProviderProfileDto::getActorId, Function.identity()));
     }
 
     public Set<Long> findExistingIds(@NonNull Set<Long> ids) {

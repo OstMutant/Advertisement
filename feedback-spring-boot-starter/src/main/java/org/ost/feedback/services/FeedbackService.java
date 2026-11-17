@@ -14,6 +14,7 @@ import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.core.EditWindowClosedException;
 import org.ost.platform.core.FailureRateLimiter;
 import org.ost.platform.core.SelfActionNotAllowedException;
+import org.ost.platform.feedback.model.FeedbackHiddenException;
 import org.ost.platform.feedback.model.FeedbackNotFlaggableException;
 import org.ost.platform.feedback.model.FeedbackNotModeratableException;
 import org.ost.platform.core.model.EntityType;
@@ -93,6 +94,7 @@ public class FeedbackService {
         if (dto.id() != null) {
             FeedbackView existing = repository.findViewById(dto.id())
                     .orElseThrow(() -> new NoSuchElementException(FEEDBACK_PREFIX + dto.id() + NOT_FOUND_SUFFIX));
+            requireNotHidden(existing.moderationStatus(), FEEDBACK_PREFIX + existing.id());
             checkWithinEditWindow(existing.createdAt());
             FeedbackContent content = repository.saveContent(FeedbackContent.builder()
                     .id(existing.contentId())
@@ -159,6 +161,14 @@ public class FeedbackService {
         return repository.findCommentViewById(commentId).map(FeedbackService::toCommentDto);
     }
 
+    public Set<Long> findExistingFeedbackIds(@NonNull Set<Long> ids) {
+        return Set.copyOf(repository.findExistingFeedbackIds(ids.toArray(new Long[0])));
+    }
+
+    public Set<Long> findExistingCommentIds(@NonNull Set<Long> ids) {
+        return Set.copyOf(repository.findExistingCommentIds(ids.toArray(new Long[0])));
+    }
+
     @Transactional
     public FeedbackCommentDto saveComment(@NonNull @Valid FeedbackCommentSaveDto dto) {
         String sanitizedText = HtmlSanitizer.sanitize(dto.commentText(), FeedbackCommentSaveDto.TEXT_MAX_LENGTH);
@@ -166,6 +176,7 @@ public class FeedbackService {
         if (dto.id() != null) {
             FeedbackCommentView existing = repository.findCommentViewById(dto.id())
                     .orElseThrow(() -> new NoSuchElementException(FEEDBACK_COMMENT_PREFIX + dto.id() + NOT_FOUND_SUFFIX));
+            requireNotHidden(existing.moderationStatus(), FEEDBACK_COMMENT_PREFIX + existing.id());
             checkWithinEditWindow(existing.createdAt());
             repository.saveContent(FeedbackContent.builder()
                     .id(existing.contentId())
@@ -203,6 +214,7 @@ public class FeedbackService {
     public void deleteComment(@NonNull Long commentId) {
         FeedbackCommentView existing = repository.findCommentViewById(commentId)
                 .orElseThrow(() -> new NoSuchElementException(FEEDBACK_COMMENT_PREFIX + commentId + NOT_FOUND_SUFFIX));
+        requireNotHidden(existing.moderationStatus(), FEEDBACK_COMMENT_PREFIX + existing.id());
         checkWithinEditWindow(existing.createdAt());
         repository.deleteCommentHard(commentId, existing.contentId());
     }
@@ -350,7 +362,7 @@ public class FeedbackService {
         int page = 0;
         List<UserDto> batch;
         do {
-            batch = userPort.getFiltered(UserFilterDto.builder().name(authorName).build(), page, AUTHOR_SEARCH_PAGE_SIZE, Sort.unsorted());
+            batch = userPort.getFiltered(UserFilterDto.builder().name(authorName).build(), page, AUTHOR_SEARCH_PAGE_SIZE, Sort.by(Sort.Order.asc(UserDto.Fields.id)));
             batch.forEach(u -> ids.add(u.id()));
             page++;
         } while (batch.size() == AUTHOR_SEARCH_PAGE_SIZE);
@@ -377,6 +389,12 @@ public class FeedbackService {
     }
 
     // ── Shared helpers ───────────────────────────────────────────────────────
+
+    private static void requireNotHidden(FeedbackModerationStatus status, String subject) {
+        if (status.isHidden()) {
+            throw new FeedbackHiddenException(subject + " is hidden and cannot be changed");
+        }
+    }
 
     private static void checkWithinEditWindow(Instant createdAt) {
         if (createdAt != null && Instant.now().isAfter(createdAt.plus(FeedbackEditPolicy.MAX_EDIT_AGE))) {

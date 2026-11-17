@@ -42,7 +42,7 @@ import java.util.List;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
-/** Settings section in Edit mode, which has no View mode; re-checks canEditUserAccount itself. */
+/** Settings section in Edit mode, which has no View mode; page-size settings are personal, so only their owner can edit or restore them. */
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor
@@ -91,7 +91,7 @@ public class SettingsFormModeHandler extends AbstractFormOverlayModeHandler<Sett
         SettingsEditDto dto = toEditDto(params.getUserId(), current);
 
         // Settings has no View mode to gate an Edit button on, unlike Name/Provider Profile.
-        boolean canEdit = access.canEditUserAccount(params.getUserId());
+        boolean canEdit = access.isStrictOwner(params.getUserId());
 
         saveButton = new UiPrimaryButton(getValue(SETTINGS_SAVE_BUTTON));
         saveButton.setVisible(canEdit);
@@ -142,12 +142,13 @@ public class SettingsFormModeHandler extends AbstractFormOverlayModeHandler<Sett
     }
 
     private UiIconButton buildHistoryButton() {
+        boolean canEdit = access.isStrictOwner(params.getUserId());
         UiIconButton historyBtn = new UiIconButton(getValue(SETTINGS_ACTIVITY_BUTTON), VaadinIcon.CLOCK.create());
         historyBtn.addClassName("settings-history-button");
         historyBtn.addClickListener(_ -> entityActivityOverlay.openFor(EntityActivityOverlay.Parameters.builder()
                 .entityRef(new EntityRef(EntityType.USER_SETTINGS, params.getUserId()))
                 .userId(params.getUserId())
-                .canOperate(true)
+                .canOperate(canEdit)
                 .parentSteps(params.getBreadcrumbSteps())
                 .parentFormLabel(getValue(SETTINGS_SECTION_TITLE))
                 .currentLabelKey(SETTINGS_ACTIVITY_BUTTON)

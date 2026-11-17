@@ -42,7 +42,7 @@ public class ProviderProfileSaveService {
             boolean isNew = dto.id() == null;
             ProviderProfileDto existing = isNew ? null : loadForEdit(dto.id());
             // An edit is authorized against the profile's real owner, never against the owner the caller names.
-            authorizationService.requireCanOperate(actorId, isNew ? targetUserId : existing.getActorId());
+            authorizationService.requireCanEditAccount(actorId, isNew ? targetUserId : existing.getActorId());
 
             Long id = saveThroughPort(dto, targetUserId, actorId);
 
@@ -121,7 +121,7 @@ public class ProviderProfileSaveService {
             ProviderProfileDto existing = fetchEnriched(id);
             ProviderProfileSnapshotDto snapshot = existing == null ? null : toSnapshot(existing);
             if (snapshot != null) {
-                authorizationService.requireCanOperate(actorId, existing.getActorId());
+                authorizationService.requireCanEditAccount(actorId, existing.getActorId());
                 taxonAssignmentWriteService.clear(EntityType.PROVIDER_PROFILE, id);
             }
             providerProfilePortFactory.get().delete(id, version);

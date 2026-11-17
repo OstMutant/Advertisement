@@ -639,6 +639,19 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
     }
 
     @Test
+    void deletedUser_readById_isNotFound() throws Exception {
+        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        mockMvc.perform(delete(USERS + "/" + owner.id())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get(USERS + "/" + owner.id())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void admin_deletesAnotherUser_isNoContent() throws Exception {
         RegisteredUser admin = registerUserAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");

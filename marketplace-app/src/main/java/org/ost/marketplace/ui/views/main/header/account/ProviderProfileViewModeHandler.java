@@ -10,6 +10,7 @@ import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.Value;
 import org.ost.marketplace.services.i18n.I18nService;
+import org.ost.marketplace.services.i18n.LocaleProvider;
 import org.ost.marketplace.services.security.AccessEvaluator;
 import org.ost.marketplace.ui.core.Configurable;
 import org.ost.marketplace.ui.core.UiComponentFactory;
@@ -22,15 +23,19 @@ import org.ost.marketplace.ui.views.components.overlay.BreadcrumbStep;
 import org.ost.marketplace.ui.views.components.dialogs.ConfirmActionDialog;
 import org.ost.marketplace.ui.views.rules.I18nParams;
 import org.ost.marketplace.ui.views.services.NotificationService;
+import org.ost.marketplace.ui.views.utils.TaxonChipRowUtil;
 import org.ost.orchestrator.services.AuditQueryService;
 import org.ost.orchestrator.services.ContactAccessService;
+import org.ost.orchestrator.services.ProviderProfileReadService;
 import org.ost.orchestrator.services.ProviderProfileSaveService;
+import org.ost.orchestrator.services.TaxonLookupService;
 import org.ost.platform.contact.dto.ContactInfoDto;
 import org.ost.platform.contact.dto.ContactViewCountDto;
 import org.ost.platform.contact.model.ContactChannel;
 import org.ost.platform.core.model.EntityRef;
 import org.ost.platform.core.model.EntityType;
 import org.ost.platform.providerprofile.dto.ProviderProfileDto;
+import org.ost.platform.taxon.model.TaxonType;
 import org.springframework.context.annotation.Scope;
 
 import java.util.List;
@@ -59,12 +64,15 @@ public class ProviderProfileViewModeHandler extends AbstractViewOverlayModeHandl
     }
 
     private final ProviderProfileSaveService providerProfileSaveService;
+    private final ProviderProfileReadService providerProfileReadService;
     private final AccessEvaluator            access;
     private final NotificationService        notificationService;
     private final UiComponentFactory<EntityMetaPanel, EntityMetaPanel.Parameters> metaPanelFactory;
     private final ContactAccessService       contactService;
     private final AuditQueryService          auditQueryService;
     private final EntityActivityOverlay      entityActivityOverlay;
+    private final TaxonLookupService         taxonLookupService;
+    private final LocaleProvider             localeProvider;
     @Getter
     private final I18nService                i18nService;
 
@@ -79,7 +87,7 @@ public class ProviderProfileViewModeHandler extends AbstractViewOverlayModeHandl
 
     @Override
     protected Div buildPrimaryContent() {
-        profile = providerProfileSaveService.findByActorId(params.getTargetUserId()).orElse(null);
+        profile = providerProfileReadService.findByActorId(params.getTargetUserId()).orElse(null);
 
         Div cardHeader = new Div(VaadinIcon.BRIEFCASE.create(), new Span(getValue(PROVIDER_PROFILE_OVERLAY_SECTION_LABEL)));
         cardHeader.addClassName("overlay__view-card-header");
@@ -113,12 +121,11 @@ public class ProviderProfileViewModeHandler extends AbstractViewOverlayModeHandl
         about.getElement().setProperty("innerHTML", profile.getAbout() != null ? profile.getAbout() : "");
 
         Div card = new Div(cardHeader, about);
-        buildChipRow(card, profile.getCategoryNames(), "provider-profile-categories-chips",
+        var taxons = taxonLookupService.getForEntity(EntityType.PROVIDER_PROFILE, profile.getId(), localeProvider.getCurrentLocale());
+        TaxonChipRowUtil.buildChipRow(card, taxons, TaxonType.CATEGORY, "provider-profile-categories-chips",
                 "provider-profile-category-chip", getValue(PROVIDER_PROFILE_OVERLAY_FIELD_CATEGORIES));
-        if (profile.getCityName() != null) {
-            buildChipRow(card, List.of(profile.getCityName()), "provider-profile-city-chips",
-                    "provider-profile-city-chip", getValue(PROVIDER_PROFILE_OVERLAY_FIELD_CITY));
-        }
+        TaxonChipRowUtil.buildChipRow(card, taxons, TaxonType.CITY, "provider-profile-city-chips",
+                "provider-profile-city-chip", getValue(PROVIDER_PROFILE_OVERLAY_FIELD_CITY));
         card.add(kindBadge);
         card.add(metaPanelFactory.build(EntityMetaPanel.Parameters.overlay(profile.getCreatedAt(), profile.getUpdatedAt())));
         return card;
@@ -158,24 +165,6 @@ public class ProviderProfileViewModeHandler extends AbstractViewOverlayModeHandl
         return row;
     }
 
-    private static void buildChipRow(Div card, List<String> names, String rowCssClass, String chipCssClass, String ariaLabel) {
-        if (names == null || names.isEmpty()) return;
-        Div row = new Div();
-        row.addClassName(rowCssClass);
-        row.getElement().setAttribute("role", "list");
-        row.getElement().setAttribute("aria-label", ariaLabel);
-        Span label = new Span(ariaLabel + ":");
-        label.addClassName("overlay-chips-label");
-        row.add(label);
-        names.forEach(name -> {
-            Span chip = new Span(name);
-            chip.addClassName(chipCssClass);
-            chip.getElement().setAttribute("role", "listitem");
-            row.add(chip);
-        });
-        card.add(row);
-    }
-
     @Override
     protected Div buildHeaderActions() {
         boolean canEdit = access.canEditUserAccount(params.getTargetUserId());
@@ -203,8 +192,7 @@ public class ProviderProfileViewModeHandler extends AbstractViewOverlayModeHandl
         return actions;
     }
 
-    // canOperate(false) -- View mode shows history read-only; restoring a past revision still goes
-    // through the Edit form's own history button, which can actually load the restored data.
+    // Opens the read-only history of the profile.
     private UiIconButton buildHistoryButton() {
         UiIconButton historyBtn = new UiIconButton(getValue(PROVIDER_PROFILE_ACTIVITY_BUTTON), VaadinIcon.CLOCK.create());
         historyBtn.addClassName("provider-profile-history-button");

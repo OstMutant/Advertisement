@@ -10,6 +10,7 @@ import org.springframework.http.MediaType;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -160,13 +161,30 @@ class PromotedProviderProfileScenarioTest extends AbstractRestApiScenarioTest {
                 .andExpect(jsonPath("$.promotionReason").value("TOP_RATED"));
     }
 
+    @Test
+    void update_ofAPromotedProfile_answersWithThePromotionFields() throws Exception {
+        registerUserAndIssueApiKey("Admin");
+        ProfileWithReviews promoted = profileWithReviews("Promoted", 5);
+        String profileUrl = PROFILES + "/" + promoted.profileId();
+        String etag = mockMvc.perform(get(profileUrl)).andExpect(status().isOk())
+                .andReturn().getResponse().getHeader(HttpHeaders.ETAG);
+
+        mockMvc.perform(put(profileUrl)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(promoted.owner()))
+                        .header(HttpHeaders.IF_MATCH, etag)
+                        .contentType(MediaType.APPLICATION_JSON).content(PROFILE_BODY))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.promoted").value(true))
+                .andExpect(jsonPath("$.promotionReason").value("TOP_RATED"));
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────
 
     /** A created profile with its owner and the id of its first review. */
     private record ProfileWithReviews(RegisteredUser owner, long profileId, long firstReviewId) {
     }
 
-    /** Registers an owner with one profile and has the given number of other users each leave a 5-star review. */
+    /** Registers an owner with one uncategorized profile and posts the given number of 5-star reviews from fresh reviewers. */
     private ProfileWithReviews profileWithReviews(String ownerPrefix, int reviews) throws Exception {
         return profileWithReviews(ownerPrefix, reviews, null);
     }

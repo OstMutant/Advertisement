@@ -231,7 +231,7 @@ class ProviderProfileSaveServiceTest {
     void save_deniedByAuthorization_throwsAndNeverSaves() {
         Long targetUserId = 77L;
         ProviderProfileSaveDto dto = new ProviderProfileSaveDto(null, ProviderKind.MASTER, "About", null, null, null, null, null, null);
-        doThrow(new AccessDeniedException("denied")).when(authorizationService).requireCanOperate(ACTOR_ID, targetUserId);
+        doThrow(new AccessDeniedException("denied")).when(authorizationService).requireCanEditAccount(ACTOR_ID, targetUserId);
 
         assertThatThrownBy(() -> service.save(dto, targetUserId, ACTOR_ID))
                 .isInstanceOf(AccessDeniedException.class);
@@ -244,7 +244,7 @@ class ProviderProfileSaveServiceTest {
         ProviderProfileSaveDto dto = new ProviderProfileSaveDto(profileId, ProviderKind.SHOP, "New about", Set.of(), null, null, null, null, 1L);
         when(providerProfilePort.findById(profileId)).thenReturn(Optional.of(
                 ProviderProfileDto.builder().id(profileId).actorId(40L).kind(ProviderKind.MASTER).about("Old about").build()));
-        doThrow(new AccessDeniedException("denied")).when(authorizationService).requireCanOperate(50L, 40L);
+        doThrow(new AccessDeniedException("denied")).when(authorizationService).requireCanEditAccount(50L, 40L);
 
         assertThatThrownBy(() -> service.save(dto, 50L, 50L))
                 .isInstanceOf(AccessDeniedException.class);
@@ -261,7 +261,7 @@ class ProviderProfileSaveServiceTest {
 
         service.save(dto, 50L, 50L);
 
-        verify(authorizationService).requireCanOperate(50L, 50L);
+        verify(authorizationService).requireCanEditAccount(50L, 50L);
     }
 
     @Test
@@ -298,7 +298,7 @@ class ProviderProfileSaveServiceTest {
         Long profileId = 42L;
         when(providerProfilePort.findById(profileId)).thenReturn(Optional.of(
                 ProviderProfileDto.builder().id(profileId).actorId(99L).kind(ProviderKind.MASTER).about("About").build()));
-        doThrow(new AccessDeniedException("denied")).when(authorizationService).requireCanOperate(ACTOR_ID, 99L);
+        doThrow(new AccessDeniedException("denied")).when(authorizationService).requireCanEditAccount(ACTOR_ID, 99L);
 
         assertThatThrownBy(() -> service.delete(profileId, ACTOR_ID, 5L))
                 .isInstanceOf(AccessDeniedException.class);

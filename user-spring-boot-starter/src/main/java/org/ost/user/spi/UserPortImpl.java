@@ -45,6 +45,11 @@ public class UserPortImpl implements UserPort {
     }
 
     @Override
+    public Optional<UserDto> findActiveById(@NonNull Long id) {
+        return userService.findActiveById(id);
+    }
+
+    @Override
     public Optional<UserDto> findByEmail(@NonNull String email) {
         return userService.findDtoByEmail(email);
     }

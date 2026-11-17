@@ -94,7 +94,7 @@ public class UserApiController {
     @ResponseStatus(HttpStatus.CREATED)
     public UserCreatedResponse register(@RequestBody @Valid SignUpDto dto, HttpServletRequest request) {
         userProfileService.register(dto, request.getRemoteAddr());
-        UserDto user = userProfileService.findByEmail(dto.getEmail()).orElseThrow();
+        UserDto user = userProfileService.findByEmail(dto.getEmail().trim()).orElseThrow();
         return new UserCreatedResponse(user.id(), user.name(), user.email(), user.role());
     }
 
@@ -127,7 +127,7 @@ public class UserApiController {
         if (!id.equals(actorId)) {
             authorizationService.requireIsPrivileged(actorId);
         }
-        UserDto user = userProfileService.findById(id).orElseThrow(NoSuchElementException::new);
+        UserDto user = userProfileService.findActiveById(id).orElseThrow(NoSuchElementException::new);
         return ETagUtil.withVersion(ResponseEntity.ok(), user.version()).body(user);
     }
 

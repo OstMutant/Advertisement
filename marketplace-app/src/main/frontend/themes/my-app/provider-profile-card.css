@@ -123,9 +123,9 @@
   border-radius: 10px;
   font-size: 0.72rem;
   font-weight: 600;
-  color: #7a4b00;
-  background: #fff1cf;
-  border: 1px solid #f0c56b;
+  color: var(--app-status-promoted-text);
+  background: var(--app-status-promoted-bg);
+  border: 1px solid var(--app-status-promoted-border);
 }
 
 }

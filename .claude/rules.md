@@ -328,6 +328,8 @@ proposal, measure the real data first (actual callers via grep, actual diff, act
 than proposing from assumption — then present multiple concrete options with trade-offs, not a
 single predetermined solution, and let the choice be made from there.
 
+**Check the recorded decisions before offering options, then judge by quality.** Before a choice between alternatives is put to the user, search the decision records (through the ADR index, extracting only the matching entries), the module rules and the closed tasks for a decision already made on the same question; an answered question is applied, not asked again. Rank what remains against the code-quality goal above and state one recommendation with its reason. Ask only when the alternatives differ in something those records and the quality criteria cannot settle, such as a product or policy choice, and name that difference in the question.
+
 **A test that fails after a change is the change's fault until the same test passes without it.**
 When a test fails after a change that can affect what the test exercises, treat the change as the
 cause and rule it out by running that test on the state before the change; an earlier flaky history

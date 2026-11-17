@@ -31,6 +31,10 @@ public class UserProfileService {
         return userPort.findById(id);
     }
 
+    public Optional<UserDto> findActiveById(@NonNull Long id) {
+        return userPort.findActiveById(id);
+    }
+
     public void save(@NonNull UserProfileDto dto, @NonNull Long actingUserId) {
         Optional<UserDto> actor = userPort.findById(actingUserId);
         if (actor.isEmpty()) {

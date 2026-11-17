@@ -29,12 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
-/**
- * {@link AdvertisementSaveService#save} orchestrates the create/update transaction: it decides
- * {@code captureCreation} vs {@code captureUpdate}, and has a non-obvious
- * {@code attachmentSnapshotId} fallback that preserves the previous media-snapshot reference when
- * the gallery itself wasn't touched during this save.
- */
+/** {@link AdvertisementSaveService#save} picks captureCreation or captureUpdate and keeps the previous media-snapshot reference when the gallery was not touched. */
 @ExtendWith(MockitoExtension.class)
 class AdvertisementSaveServiceTest {
 
@@ -51,6 +46,7 @@ class AdvertisementSaveServiceTest {
     @Mock private AttachmentSoftDeleteService attachmentSoftDeleteService;
     @Mock private SitemapService sitemapService;
     @Mock private AuthorizationService authorizationService;
+    @Mock private StorageOrphanWarning storageOrphanWarning;
 
     private AdvertisementSaveService service;
 
@@ -58,7 +54,7 @@ class AdvertisementSaveServiceTest {
     void setUp() {
         service = new AdvertisementSaveService(tx, advertisementPortFactory, auditPortFactory,
                 taxonLookupService, taxonAssignmentWriteService, attachmentSnapshotReaderService, attachmentSoftDeleteService,
-                sitemapService, authorizationService);
+                sitemapService, authorizationService, storageOrphanWarning);
         lenient().when(tx.execute(this.<Long>callback())).thenAnswer(inv -> {
             TransactionCallback<Long> callback = inv.getArgument(0);
             return callback.doInTransaction(mock(TransactionStatus.class));

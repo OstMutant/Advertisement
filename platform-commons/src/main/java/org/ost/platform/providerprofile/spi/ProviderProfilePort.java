@@ -8,6 +8,7 @@ import org.ost.platform.providerprofile.dto.ProviderProfileScope;
 import org.springframework.data.domain.Sort;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -34,6 +35,12 @@ public interface ProviderProfilePort {
     Optional<ProviderProfileDto> findById(@NonNull Long id);
 
     Optional<ProviderProfileDto> findByActorId(@NonNull Long actorId);
+
+    /** The profiles with these ids keyed by id; an id without a profile is absent from the map. */
+    Map<Long, ProviderProfileDto> findByIds(@NonNull Set<Long> ids);
+
+    /** The profiles owned by these actors keyed by actor id; an actor without a profile is absent from the map. */
+    Map<Long, ProviderProfileDto> findByActorIds(@NonNull Set<Long> actorIds);
 
     /** {@code targetUserId} owns the profile, {@code actingUserId} is the auditing actor; {@code kind == SUPPORT} needs {@code actingUserIsPrivileged}, else {@link IllegalStateException}. */
     Long save(@NonNull ProviderProfileSaveDto dto, @NonNull Long targetUserId, @NonNull Long actingUserId, boolean actingUserIsPrivileged);

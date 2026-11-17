@@ -170,4 +170,14 @@ public class FeedbackPortImpl implements FeedbackPort {
     public int countModerationQueue(@NonNull ModerationQueueFilterDto filter) {
         return service.countModerationQueue(filter);
     }
+
+    @Override
+    public Set<Long> findExistingFeedbackIds(@NonNull Set<Long> ids) {
+        return service.findExistingFeedbackIds(ids);
+    }
+
+    @Override
+    public Set<Long> findExistingCommentIds(@NonNull Set<Long> ids) {
+        return service.findExistingCommentIds(ids);
+    }
 }

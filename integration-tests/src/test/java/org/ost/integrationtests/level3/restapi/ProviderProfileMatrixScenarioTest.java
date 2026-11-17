@@ -325,14 +325,29 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     }
 
     @Test
-    void moderator_updatesProfile_isOk() throws Exception {
+    void moderator_updatesForeignProfile_isForbiddenAndLeavesItUnchanged() throws Exception {
         RegisteredUser admin = registerUserAndIssueApiKey("Admin");
         RegisteredUser moderator = moderatorOf(admin);
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String etagBefore = etagOf(owner, profileUrl);
 
         mockMvc.perform(put(profileUrl)
                         .header(HttpHeaders.AUTHORIZATION, bearer(moderator))
+                        .header(HttpHeaders.IF_MATCH, etagBefore)
+                        .contentType(MediaType.APPLICATION_JSON).content(UPDATED_BODY))
+                .andExpect(status().isForbidden());
+        assertThat(etagOf(owner, profileUrl)).isEqualTo(etagBefore);
+    }
+
+    @Test
+    void administrator_updatesForeignProfile_isOk() throws Exception {
+        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+
+        mockMvc.perform(put(profileUrl)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin))
                         .header(HttpHeaders.IF_MATCH, etagOf(owner, profileUrl))
                         .contentType(MediaType.APPLICATION_JSON).content(UPDATED_BODY))
                 .andExpect(status().isOk());
@@ -557,15 +572,17 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     }
 
     @Test
-    void moderator_patchesProfile_isOk() throws Exception {
+    void moderator_patchesForeignProfile_isForbiddenAndLeavesItUnchanged() throws Exception {
         RegisteredUser admin = registerUserAndIssueApiKey("Admin");
         RegisteredUser moderator = moderatorOf(admin);
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String etagBefore = etagOf(owner, profileUrl);
 
-        patchAs(moderator, profileUrl, etagOf(owner, profileUrl), """
+        patchAs(moderator, profileUrl, etagBefore, """
                 {"about":"Patched"}""")
-                .andExpect(status().isOk());
+                .andExpect(status().isForbidden());
+        assertThat(etagOf(owner, profileUrl)).isEqualTo(etagBefore);
     }
 
     @Test
@@ -722,17 +739,19 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     }
 
     @Test
-    void moderator_restoresSnapshot_isOk() throws Exception {
+    void moderator_restoresForeignProfile_isForbiddenAndLeavesItUnchanged() throws Exception {
         RegisteredUser admin = registerUserAndIssueApiKey("Admin");
         RegisteredUser moderator = moderatorOf(admin);
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String profileUrl = updatedProfile(owner);
         long oldest = oldestSnapshotId(owner, profileUrl);
+        String etagBefore = etagOf(owner, profileUrl);
 
         mockMvc.perform(post(profileUrl + "/history/" + oldest + "/restore")
                         .header(HttpHeaders.AUTHORIZATION, bearer(moderator))
-                        .header(HttpHeaders.IF_MATCH, etagOf(owner, profileUrl)))
-                .andExpect(status().isOk());
+                        .header(HttpHeaders.IF_MATCH, etagBefore))
+                .andExpect(status().isForbidden());
+        assertThat(etagOf(owner, profileUrl)).isEqualTo(etagBefore);
     }
 
     @Test
@@ -806,16 +825,18 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     }
 
     @Test
-    void moderator_deletesProfile_isNoContent() throws Exception {
+    void moderator_deletesForeignProfile_isForbiddenAndLeavesItInPlace() throws Exception {
         RegisteredUser admin = registerUserAndIssueApiKey("Admin");
         RegisteredUser moderator = moderatorOf(admin);
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String etagBefore = etagOf(owner, profileUrl);
 
         mockMvc.perform(delete(profileUrl)
                         .header(HttpHeaders.AUTHORIZATION, bearer(moderator))
-                        .header(HttpHeaders.IF_MATCH, etagOf(owner, profileUrl)))
-                .andExpect(status().isNoContent());
+                        .header(HttpHeaders.IF_MATCH, etagBefore))
+                .andExpect(status().isForbidden());
+        assertThat(etagOf(owner, profileUrl)).isEqualTo(etagBefore);
     }
 
     @Test

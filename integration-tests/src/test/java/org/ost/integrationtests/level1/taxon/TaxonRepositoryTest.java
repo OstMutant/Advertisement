@@ -26,7 +26,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Verifies {@code TaxonRepository.findByIds} returns soft-deleted rows alongside active ones. */
+/** Verifies {@code TaxonRepository}: findByIds returns soft-deleted rows, plus stale-version save, restore, and find-by-type paging and sort. */
 @SpringBootTest(classes = {
         TaxonAutoConfiguration.class,
         RepositoryTestSupport.class
@@ -82,6 +82,25 @@ class TaxonRepositoryTest extends AbstractPostgresIntegrationTest {
         var result = taxonRepository.findByIds(Set.of(active.getId(), deleted.getId()));
 
         assertThat(result).extracting(Taxon::getId).containsExactlyInAnyOrder(active.getId(), deleted.getId());
+    }
+
+    @Test
+    void restore_deletedTaxon_changesOneRowAndAnImmediateSecondRestoreChangesNone() {
+        Taxon deleted = save("restore-once");
+        taxonRepository.softDelete(deleted.getId(), null, deleted.getVersion());
+        long versionAfterDelete = taxonRepository.findById(deleted.getId()).orElseThrow().getVersion();
+
+        assertThat(taxonRepository.restore(deleted.getId())).isEqualTo(1);
+        assertThat(taxonRepository.findById(deleted.getId()).orElseThrow().getVersion()).isEqualTo(versionAfterDelete + 1);
+        assertThat(taxonRepository.restore(deleted.getId())).isZero();
+        assertThat(taxonRepository.findById(deleted.getId()).orElseThrow().getVersion()).isEqualTo(versionAfterDelete + 1);
+    }
+
+    @Test
+    void restore_activeTaxon_changesNoRow() {
+        Taxon active = save("restore-active");
+
+        assertThat(taxonRepository.restore(active.getId())).isZero();
     }
 
     @Test

@@ -62,7 +62,6 @@ public class AttachmentGallery extends Div {
     private final List<AttachmentItemDto>   currentAttachments     = new ArrayList<>();
     private final List<Long>                pendingDeletions       = new ArrayList<>();
     private       boolean                   pendingSnapshotRestore  = false;
-    private       Long                      pendingRestoreSnapshotId = null;
     private String   tempSessionId;
     private transient Runnable onChanged;
 
@@ -146,7 +145,6 @@ public class AttachmentGallery extends Div {
         String[] urls = attachmentMediaService.getUrlsBySnapshotId(attachmentSnapshotId);
         discardTempUploads();
         pendingSnapshotRestore = true;
-        pendingRestoreSnapshotId = attachmentSnapshotId;
         currentAttachments.clear();
         if (urls.length > 0) {
             currentAttachments.addAll(attachmentMediaService.getByEntityAndUrls(entityType, entityId, urls));
@@ -164,15 +162,15 @@ public class AttachmentGallery extends Div {
 
     public Long commitTempUploads(@NonNull EntityType entityType, @NonNull Long entityId) {
         if (pendingSnapshotRestore) {
-            Long snapshotId = pendingRestoreSnapshotId;
-            pendingRestoreSnapshotId = null;
             String[] targetUrls = currentAttachments.stream().map(AttachmentItemDto::url).toArray(String[]::new);
             attachmentMediaService.restoreToUrls(entityType, entityId, targetUrls);
             pendingSnapshotRestore = false;
-            if (!tempUploads.isEmpty()) {
+            if (tempUploads.isEmpty()) {
+                attachmentMediaService.captureSnapshot(entityType, entityId);
+            } else {
                 attachmentMediaService.commitTempUploads(entityType, entityId, tempUploads);
-                snapshotId = attachmentMediaService.getLatestSnapshotId(entityType, entityId);
             }
+            Long snapshotId = attachmentMediaService.getLatestSnapshotId(entityType, entityId);
             tempUploads.clear();
             tempFileSet.clear();
             pendingDeletions.clear();

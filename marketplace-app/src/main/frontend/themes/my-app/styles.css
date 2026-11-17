@@ -1,6 +1,4 @@
-/* Cascade layer order, declared once up front (improvement-188 Task D) -- everything below is
-   either wrapped in one of these four layers already, or (the 29 imported component files)
-   still unlayered and therefore implicitly above all four, unaffected until each is migrated. */
+/* Cascade layer order, declared once up front: tokens, base, components, overrides. */
 @layer tokens, base, components, overrides;
 
 /* Main Entry Point for CSS imports */
@@ -71,27 +69,14 @@
     unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* ==========================================================================
-   Design tokens (improvement-037 / improvement-039)
-   Every color previously hardcoded as a hex literal across this theme's 21
-   CSS files is named here once. Rationale: (1) the same handful of hex
-   values were copy-pasted into 9-15 different files each -- a single named
-   source removes that drift risk; (2) this is the prerequisite dark-mode
-   infrastructure (improvement-039) needs, built now so it isn't redone
-   later. Values below map almost exactly onto Tailwind's default palette
-   (e.g. #94a3b8 = slate-400, #3b82f6 = blue-500) -- the app already
-   implicitly followed that palette, this just gives it names.
-   Full mapping rationale: marketplace-app/DECISIONS.md ADR-038.
-   ========================================================================== */
+/* Design tokens: every color is named once here, so a theme can swap them in one place. */
 @layer tokens {
 :root {
     /* --- Text (neutral/slate) --- */
     --app-text-primary: #1e293b;     /* headings, primary labels */
     --app-text-secondary: #334155;   /* body text, secondary labels */
     --app-text-tertiary: #475569;    /* author names, less prominent labels */
-    --app-text-muted: #64748b;       /* de-emphasized text: dates, placeholders, empty-state hints.
-                                         Also replaces the former #94a3b8 (~2.5:1 contrast, failed
-                                         WCAG AA) -- see improvement-037. */
+    --app-text-muted: #64748b;       /* de-emphasized text: dates, placeholders, empty-state hints */
 
     /* --- Borders & surfaces (neutral/slate) --- */
     --app-border-default: #e2e8f0;
@@ -153,6 +138,10 @@
     --app-status-entity-advertisement-text: #92400e;
     --app-status-entity-taxon-bg: #ccfbf1;
     --app-status-entity-taxon-text: #0f766e;
+    --app-status-entity-feedback-bg: #ffe4e6;
+    --app-status-entity-feedback-text: #9f1239;
+    --app-status-entity-feedback-comment-bg: #e0f2fe;
+    --app-status-entity-feedback-comment-text: #075985;
     --app-status-entity-provider-profile-bg: #e0e7ff;
     --app-status-entity-provider-profile-text: #3730a3;
 
@@ -163,6 +152,11 @@
     /* --- Status: moderator role (orange) --- */
     --app-status-moderator-text: #c2410c;
     --app-status-moderator-bg: #ffedd5;
+
+    /* --- Status: promoted -- promotion badge on a provider profile card --- */
+    --app-status-promoted-text: #7a4b00;
+    --app-status-promoted-bg: #fff1cf;
+    --app-status-promoted-border: #f0c56b;
 
     /* --- Status: danger/deleted (red) --- */
     --app-status-danger-text: #991b1b;
@@ -236,9 +230,7 @@ vaadin-button {
     cursor: pointer;
 }
 
-/* Visible keyboard focus on the Ui*Button family (improvement-037) -- same treatment already
-   established for .advertisement-card:focus-visible, applied consistently across every button
-   wrapper (primary/tertiary/icon) instead of relying only on Lumo's unstyled default. */
+/* Visible keyboard focus on the Ui*Button family, matching .advertisement-card:focus-visible. */
 .primary-button:focus-visible,
 .tertiary-button:focus-visible,
 .icon-button:focus-visible {

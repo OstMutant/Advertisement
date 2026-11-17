@@ -25,7 +25,7 @@ import org.springframework.data.domain.AuditorAware;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-/** Shared Level 3 wiring: stand-ins for the marketplace-app forwarder hooks (the real ones are covered by marketplace-app unit tests and the end-to-end suite), the audit snapshot subtype registration, plus a request-scoped {@link AuditorAware} reading the resolved bearer-key principal. */
+/** Shared Level 3 wiring: stand-ins for the marketplace-app forwarder hooks (the real ones are covered by marketplace-app unit tests and the end-to-end suite), the audit snapshot subtype registration, plus a singleton {@link AuditorAware} reading the resolved bearer-key principal from the security context. */
 @TestConfiguration
 public class RestApiTestSupport {
 
@@ -94,11 +94,6 @@ public class RestApiTestSupport {
             @Override
             public String labelFor(AdKind kind) {
                 return kind.name();
-            }
-
-            @Override
-            public String markDeleted(String name) {
-                return name;
             }
 
             @Override

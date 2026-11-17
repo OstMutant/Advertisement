@@ -85,6 +85,15 @@ async function createTaxon(request, adminKey, unique, type, label) {
   return { id, name };
 }
 
+// Soft-deletes a taxon through the REST API, sending the version it was last read at.
+async function softDeleteTaxon(request, adminKey, taxonId) {
+  const headers = { Authorization: `Bearer ${adminKey}` };
+  const current = await request.get(`/api/taxons/${taxonId}`, { headers });
+  expect(current.ok()).toBeTruthy();
+  const deleted = await request.delete(`/api/taxons/${taxonId}`, { headers: { ...headers, 'If-Match': current.headers()['etag'] } });
+  expect(deleted.status()).toBe(204);
+}
+
 const createCategory = (request, adminKey, unique, label) => createTaxon(request, adminKey, unique, 'CATEGORY', label);
 const createCity = (request, adminKey, unique, label) => createTaxon(request, adminKey, unique, 'CITY', label);
 
@@ -539,7 +548,7 @@ test.describe('Provider Profile flow', () => {
       await closeOverlay(visitorPage);
     });
 
-    await test.step('administrator opens the owner account from the Users grid — Provider Profile view shows the Contacts header with values and counters, Edit shows the same values', async () => {
+    await test.step('administrator opens the owner account from the Users grid — Provider Profile view shows the Contacts header with values and counters, Edit shows the same values, the owner\'s Settings are read-only', async () => {
       const adminPage = await pageAs(adminAccount);
       await runNavigateToUsersTabFlow(adminPage, expect);
       await runOpenUserViewDialogFlow(adminPage, owner.email);
@@ -556,6 +565,11 @@ test.describe('Provider Profile flow', () => {
       await screenshot(adminPage, 'provider-profile-contacts-admin-edit');
 
       await accountOverlay(adminPage).getByRole('button', { name: 'Cancel', exact: true }).click();
+
+      await accountOverlay(adminPage).getByRole('tab', { name: 'Settings' }).click();
+      await expect(accountOverlay(adminPage).getByRole('button', { name: 'Save' })).toHaveCount(0, { timeout: 5000 });
+      await expect(accountOverlay(adminPage).getByRole('spinbutton').first()).not.toBeEditable({ timeout: 5000 });
+      await screenshot(adminPage, 'provider-profile-admin-foreign-settings-readonly');
       await closeUserOverlay(adminPage);
     });
   });
@@ -858,7 +872,7 @@ test.describe('Provider Profile flow', () => {
     });
   });
 
-  test('anonymous visitor sees promoted profiles inside the Providers list — no badge and the plain order before the fifth review, after it the top-rated profiles lead with a badge, Promoted only keeps just them, turning the Promotion sort off merges them back', async ({ page, request, createUser, adminKey, unique }) => {
+  test('anonymous visitor sees promoted profiles inside the Providers list — no badge and the plain order before the fifth review, after it the top-rated profiles lead with a badge in the promoted colours, Promoted only keeps just them, turning the Promotion sort off merges them back', async ({ page, request, createUser, adminKey, unique }) => {
     test.setTimeout(240_000);
     const category = await createCategory(request, adminKey, unique, 'Promo');
     const rated = await createOwnerWithProfile(request, createUser, profileBody({
@@ -901,6 +915,8 @@ test.describe('Provider Profile flow', () => {
       await expect(titles).toHaveText([named(alsoRated.owner.name), named(rated.owner.name), named(few.owner.name)]);
       await expect(badges).toHaveCount(2);
       await expect(badges.first()).toHaveText('Top rated');
+      await expect(badges.first()).toHaveCSS('color', 'rgb(122, 75, 0)');
+      await expect(badges.first()).toHaveCSS('background-color', 'rgb(255, 241, 207)');
       await expect(providerProfileCard(container).nth(2).getByTestId('provider-profile-promotion-badge')).toHaveCount(0);
       await expect(badges.first()).not.toHaveAttribute('title', /.+/);
       await screenshot(page, 'providers-promoted-first-with-badge');
@@ -1111,7 +1127,7 @@ test.describe('Provider Profile flow', () => {
     await screenshot(page, 'providers-catalog-non-owner-no-edit');
   });
 
-  test('user opens a provider deep link — direct navigation to /providers/:id opens the catalog overlay, contact reveal panel (phone reveal, Telegram deep link), anonymous visitor sees the empty feedback panel without a form, share button copies link, sitemap.xml lists it, crawler-facing meta tags, card click updates the URL and browser Back closes the overlay', async ({ page: anonymousPage, pageAs, createUser, adminKey, request, unique }) => {
+  test('user opens a provider deep link — direct navigation to /providers/:id opens the catalog overlay, contact reveal panel (phone reveal, Telegram deep link), anonymous visitor sees the empty feedback panel without a form, share button copies link, sitemap.xml lists it, crawler-facing meta tags with the owner name as og:title, card click updates the URL and browser Back closes the overlay, a deleted category stays listed struck through', async ({ page: anonymousPage, pageAs, createUser, adminKey, request, unique }) => {
     test.setTimeout(180_000);
     const category = await createCategory(request, adminKey, unique, 'Electronics');
     const city = await createCity(request, adminKey, unique, 'Lviv');
@@ -1201,10 +1217,11 @@ test.describe('Provider Profile flow', () => {
       expect(body).toContain(`/providers/${providerId}</loc>`);
     });
 
-    await test.step('crawler-facing HTML — og:title/description/url, og:type=profile, twitter:card uses name= not property=, JSON-LD ProfilePage block present', async () => {
+    await test.step('crawler-facing HTML — og:title is the owner name, og:type=profile, twitter:card uses name= not property=, JSON-LD ProfilePage block present', async () => {
       const response = await page.request.get(`/providers/${providerId}`);
       expect(response.ok()).toBeTruthy();
       const html = await response.text();
+      expect(html).toContain(`<meta property="og:title" content="${shop.owner.name}">`);
       expect(html).toContain('<meta property="og:type" content="profile">');
       expect(html).toContain('<meta name="twitter:card" content="summary_large_image">');
       expect(html).not.toContain('property="twitter:card"');
@@ -1220,6 +1237,16 @@ test.describe('Provider Profile flow', () => {
       await page.goBack();
       await overlay.waitFor({ state: 'hidden', timeout: 10000 });
       await expect(page).toHaveURL(/\/$/);
+    });
+
+    await test.step('deleted category — its chip is still listed and struck through in the catalog overlay', async () => {
+      await softDeleteTaxon(request, adminKey, category.id);
+      await page.goto(deepLink(providerId));
+      const deletedChip = overlay.getByText(category.name, { exact: true });
+      await expect(deletedChip).toBeVisible({ timeout: 10000 });
+      await expect(deletedChip).toHaveClass(/provider-profile-category-chip--deleted/);
+      await expect(deletedChip).toHaveCSS('text-decoration-line', 'line-through');
+      await screenshot(page, 'provider-catalog-deleted-category-chip');
     });
   });
 

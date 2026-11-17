@@ -104,6 +104,11 @@ public class UserView extends VerticalLayout {
     }
 
     private void refresh() {
+        if (!access.canView()) {
+            currentItems = new ArrayList<>();
+            paginationBar.setTotalCount(0);
+            return;
+        }
         int page = paginationBar.getCurrentPage();
         int size = paginationBar.getPageSize();
 

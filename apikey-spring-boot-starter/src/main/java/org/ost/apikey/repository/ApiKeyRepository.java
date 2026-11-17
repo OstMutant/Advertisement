@@ -78,8 +78,9 @@ public class ApiKeyRepository {
                 .list();
     }
 
-    public void revoke(@NonNull Long actorId, @NonNull Long keyId) {
-        jdbcClient.sql("UPDATE api_key SET revoked_at = NOW() WHERE id = :id AND actor_id = :actorId AND revoked_at IS NULL")
+    /** Revokes an active key of the actor; returns the number of changed rows, 0 when the key is unknown, foreign or already revoked. */
+    public int revoke(@NonNull Long actorId, @NonNull Long keyId) {
+        return jdbcClient.sql("UPDATE api_key SET revoked_at = NOW() WHERE id = :id AND actor_id = :actorId AND revoked_at IS NULL")
                   .paramSource(new MapSqlParameterSource()
                           .addValue("id", keyId)
                           .addValue(PARAM_ACTOR_ID, actorId))
@@ -92,7 +93,7 @@ public class ApiKeyRepository {
                   .update();
     }
 
-    // Failure here must never break the request the key is authenticating.
+    // Updates last_used_at and logs a warning instead of throwing on failure.
     public void touchLastUsed(@NonNull Long id) {
         try {
             jdbcClient.sql("UPDATE api_key SET last_used_at = NOW() WHERE id = :id")

@@ -3,6 +3,9 @@ package org.ost.orchestrator.services;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.ost.orchestrator.spi.UiLabelHook;
@@ -23,11 +26,14 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Named.named;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.Mockito.*;
 
-/** Tests audit media merge and category name resolution, with {@link TaxonPort} or {@link AttachmentAuditPort} absent. */
+/** Tests audit media merge and category name resolution against mocked {@link TaxonLookupService} and {@link AttachmentMediaService}. */
 @ExtendWith(MockitoExtension.class)
 class AdvertisementAuditEnrichServiceTest {
 
@@ -53,6 +59,16 @@ class AdvertisementAuditEnrichServiceTest {
 
     private static TaxonDto city(Long id, String name) {
         return TaxonDto.builder().id(id).type(TaxonType.CITY).name(name).description("").build();
+    }
+
+    private static TaxonDto deleted(TaxonDto taxon) {
+        return TaxonDto.builder().id(taxon.getId()).type(taxon.getType()).name(taxon.getName())
+                .description(taxon.getDescription()).deleted(true).build();
+    }
+
+    private static ChangeEntry.ListChange electronicsCategorySet() {
+        return new ChangeEntry.ListChange(AdvertisementSnapshotDto.Fields.categoryIds, List.of(),
+                List.of(new ChangeEntry.ListChange.Item("Electronics", false)));
     }
 
     private static AdvertisementSnapshotDto snapshot(List<Long> categoryIds, Long attachmentSnapshotId) {
@@ -81,7 +97,7 @@ class AdvertisementAuditEnrichServiceTest {
         List<ChangeEntry> changes = result.getFirst().changes();
         assertThat(changes).hasSize(2);
         assertThat(changes.getFirst()).isInstanceOf(ChangeEntry.MediaChange.class);
-        assertThat(((ChangeEntry.FieldChange) changes.get(1)).to()).isEqualTo("Electronics");
+        assertThat(changes.get(1)).isEqualTo(electronicsCategorySet());
     }
 
     @Test
@@ -108,49 +124,43 @@ class AdvertisementAuditEnrichServiceTest {
 
         List<ChangeEntry> changes = result.getFirst().changes();
         assertThat(changes).hasSize(1);
-        assertThat(((ChangeEntry.FieldChange) changes.getFirst()).to()).isEqualTo("Electronics");
+        assertThat(changes.getFirst()).isEqualTo(electronicsCategorySet());
     }
 
-    @Test
-    void mergeMediaChanges_categoryUnchanged_stillAddsResolvedCategoryEntry() {
-        when(taxonLookupService.findByIds(Set.of(1L), Locale.ENGLISH)).thenReturn(Map.of(1L, taxon(1L, "Electronics")));
+    static Stream<Arguments> unchangedTaxonFieldCases() {
+        return Stream.of(
+                arguments(named("category", snapshot(List.of(1L), 50L)), snapshot(List.of(1L), 40L), Set.of(1L),
+                        Map.of(1L, taxon(1L, "Electronics")), AdvertisementSnapshotDto.Fields.categoryIds,
+                        new ChangeEntry.ListChange.Item("Electronics", false)),
+                arguments(named("deleted category", snapshot(List.of(1L), 50L)), snapshot(List.of(1L), 40L), Set.of(1L),
+                        Map.of(1L, deleted(taxon(1L, "Electronics"))), AdvertisementSnapshotDto.Fields.categoryIds,
+                        new ChangeEntry.ListChange.Item("Electronics", true)),
+                arguments(named("city", snapshot(List.of(), 5L, 50L)), snapshot(List.of(), 5L, 40L), Set.of(5L),
+                        Map.of(5L, city(5L, "Lviv")), AdvertisementSnapshotDto.Fields.cityTaxonId,
+                        new ChangeEntry.ListChange.Item("Lviv", false)),
+                arguments(named("deleted city", snapshot(List.of(), 5L, 50L)), snapshot(List.of(), 5L, 40L), Set.of(5L),
+                        Map.of(5L, deleted(city(5L, "Lviv"))), AdvertisementSnapshotDto.Fields.cityTaxonId,
+                        new ChangeEntry.ListChange.Item("Lviv", true)));
+    }
+
+    @ParameterizedTest
+    @MethodSource("unchangedTaxonFieldCases")
+    void mergeMediaChanges_taxonFieldUnchanged_stillAddsResolvedListEntry(
+            AdvertisementSnapshotDto current, AdvertisementSnapshotDto previous, Set<Long> taxonIds,
+            Map<Long, TaxonDto> taxons, String field, ChangeEntry.ListChange.Item expected) {
+        when(taxonLookupService.findByIds(taxonIds, Locale.ENGLISH)).thenReturn(taxons);
         when(attachmentMediaService.getChangesBySnapshotId(50L))
                 .thenReturn(List.of(new ChangeEntry.MediaChange("old.jpg", "new.jpg")));
 
         AuditTimelineItemDto<AdvertisementSnapshotDto> item = new AuditTimelineItemDto<>(
                 1L, new EntityRef(EntityType.ADVERTISEMENT, 1L), ActionType.UPDATED, null,
                 List.of(new ChangeEntry.FieldChange(AdvertisementSnapshotDto.Fields.title, "Old", "New")),
-                10L, snapshot(List.of(1L), 50L), snapshot(List.of(1L), 40L));
+                10L, current, previous);
 
         List<AuditTimelineItemDto<AdvertisementSnapshotDto>> result = service.mergeMediaChanges(List.of(item));
 
-        ChangeEntry.FieldChange categoryEntry = result.getFirst().changes().stream()
-                .filter(ChangeEntry.FieldChange.class::isInstance)
-                .map(ChangeEntry.FieldChange.class::cast)
-                .filter(fc -> fc.field().equals(AdvertisementSnapshotDto.Fields.categoryIds))
-                .findFirst().orElseThrow();
-        assertThat(categoryEntry.to()).isEqualTo("Electronics");
-    }
-
-    @Test
-    void mergeMediaChanges_cityUnchanged_stillAddsResolvedCityEntry() {
-        when(taxonLookupService.findByIds(Set.of(5L), Locale.ENGLISH)).thenReturn(Map.of(5L, city(5L, "Lviv")));
-        when(attachmentMediaService.getChangesBySnapshotId(50L))
-                .thenReturn(List.of(new ChangeEntry.MediaChange("old.jpg", "new.jpg")));
-
-        AuditTimelineItemDto<AdvertisementSnapshotDto> item = new AuditTimelineItemDto<>(
-                1L, new EntityRef(EntityType.ADVERTISEMENT, 1L), ActionType.UPDATED, null,
-                List.of(new ChangeEntry.FieldChange(AdvertisementSnapshotDto.Fields.title, "Old", "New")),
-                10L, snapshot(List.of(), 5L, 50L), snapshot(List.of(), 5L, 40L));
-
-        List<AuditTimelineItemDto<AdvertisementSnapshotDto>> result = service.mergeMediaChanges(List.of(item));
-
-        ChangeEntry.FieldChange cityEntry = result.getFirst().changes().stream()
-                .filter(ChangeEntry.FieldChange.class::isInstance)
-                .map(ChangeEntry.FieldChange.class::cast)
-                .filter(fc -> fc.field().equals(AdvertisementSnapshotDto.Fields.cityTaxonId))
-                .findFirst().orElseThrow();
-        assertThat(cityEntry.to()).isEqualTo("Lviv");
+        assertThat(result.getFirst().changes())
+                .contains(new ChangeEntry.ListChange(field, List.of(expected), List.of(expected)));
     }
 
     @Test

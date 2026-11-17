@@ -1,11 +1,20 @@
 package org.ost.integrationtests.level3.restapi;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.ost.integrationtests.support.AbstractRestApiScenarioTest;
 import org.ost.integrationtests.support.JsonScenarioUtils;
 import org.ost.integrationtests.support.Level3ScenarioTest;
+import org.ost.orchestrator.services.AuditQueryService;
+import org.ost.orchestrator.services.StorageOrphanWarning;
+import org.ost.platform.core.model.ChangeEntry;
+import org.ost.platform.core.model.EntityType;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
@@ -31,6 +40,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Level 3 scenario: an advertisement's photo and video gallery through its REST media endpoints, with the history and restore of the gallery. */
 @Level3ScenarioTest
 class AdvertisementMediaScenarioTest extends AbstractRestApiScenarioTest {
+
+    @Autowired private AuditQueryService auditQueryService;
 
     private static final byte[] PNG_BYTES = {
             (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
@@ -130,7 +141,8 @@ class AdvertisementMediaScenarioTest extends AbstractRestApiScenarioTest {
     void batchOfThreeFiles_recordsOneHistoryEntry() throws Exception {
         registerUserAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
-        String adUrl = "/api/advertisements/" + createAdvertisement(owner, "Batch");
+        long adId = createAdvertisement(owner, "Batch");
+        String adUrl = "/api/advertisements/" + adId;
         String mediaUrl = adUrl + "/media";
         int entriesBefore = historyEntries(owner, adUrl + "/history").size();
 
@@ -147,6 +159,36 @@ class AdvertisementMediaScenarioTest extends AbstractRestApiScenarioTest {
         mockMvc.perform(get(mediaUrl))
                 .andExpect(jsonPath("$.length()").value(3));
         assertThat(historyEntries(owner, adUrl + "/history")).hasSize(entriesBefore + 1);
+        assertThat(auditQueryService.getEntityActivity(owner.id(), EntityType.ADVERTISEMENT, adId).getFirst().changes())
+                .anySatisfy(change -> assertThat(change).isInstanceOfSatisfying(ChangeEntry.MediaChange.class,
+                        media -> assertThat(media.after()).contains("pic1.png", "pic2.png", "pic3.png")));
+    }
+
+    @Test
+    void batchWithAnUnacceptableSecondFile_keepsNoRowAndWarnsAboutTheStoredFirstFile() throws Exception {
+        registerUserAndIssueApiKey("Admin");
+        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        String adUrl = "/api/advertisements/" + createAdvertisement(owner, "Rollback");
+        String mediaUrl = adUrl + "/media";
+        int entriesBefore = historyEntries(owner, adUrl + "/history").size();
+        Logger warningLogger = (Logger) LoggerFactory.getLogger(StorageOrphanWarning.class);
+        ListAppender<ILoggingEvent> logged = new ListAppender<>();
+        logged.start();
+        warningLogger.addAppender(logged);
+
+        try {
+            mockMvc.perform(multipart(mediaUrl)
+                            .file(new MockMultipartFile("files", "good.png", "image/png", PNG_BYTES))
+                            .file(new MockMultipartFile("files", "note.txt", "text/plain", "plain text".getBytes()))
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + owner.rawApiKey()))
+                    .andExpect(status().isBadRequest());
+        } finally {
+            warningLogger.detachAppender(logged);
+        }
+
+        mockMvc.perform(get(mediaUrl)).andExpect(jsonPath("$.length()").value(0));
+        assertThat(historyEntries(owner, adUrl + "/history")).hasSize(entriesBefore);
+        assertThat(logged.list).anyMatch(event -> event.getFormattedMessage().contains("may be orphaned"));
     }
 
     @Test
@@ -158,7 +200,7 @@ class AdvertisementMediaScenarioTest extends AbstractRestApiScenarioTest {
 
         uploadPng(owner, adUrl + "/media").andExpect(status().isCreated());
 
-        assertThat(historyEntries(owner, adUrl + "/history")).hasSizeGreaterThan(entriesBefore);
+        assertThat(historyEntries(owner, adUrl + "/history")).hasSize(entriesBefore + 1);
     }
 
     @Test

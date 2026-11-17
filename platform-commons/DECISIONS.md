@@ -598,7 +598,7 @@ starter's repository to throw `OptimisticLockingFailureException`.
 
 **Status:** Accepted
 
-**Verified:** 2026-11-15
+**Verified:** 2026-11-16
 
 **Context:** The same three-line "if there's a snapshot, expand the changes against it; otherwise return the
 changes as-is" check was independently copy-pasted four times: inline in
@@ -624,8 +624,9 @@ this record's own fields).
 
 **Consequences:** `UserActivityFieldsHookImpl`/`UserSettingsActivityFieldsHookImpl` no longer need
 a `UserPort` dependency at all for this method — removed the now-unused field from both.
-The same exception covers `ChangeEntry` (`core.model`, not `*.dto`), which carries `replaceIfField()`
-and `mapField()`, both pure derivations over the record's own fields with no external dependencies;
+The same exception covers `ChangeEntry` (`core.model`, not `*.dto`), whose variants implement
+`replaceIfField()`, `mapField()`, `touchesField()`, `hasPrevious()`, `fieldName()` and `plain()`, all
+pure derivations over the record's own fields with no external dependencies;
 the "Narrow exception" note in `.claude/rules/platform-commons.md` states the principle
 package-agnostically instead of scoped to `*.dto`.
 
@@ -968,7 +969,7 @@ entry for these forwarder SPIs living outside `platform-commons`.
 
 **Status:** Accepted
 
-**Verified:** 2026-11-15
+**Verified:** 2026-11-16
 
 **Also affects:** provider-profile-spring-boot-starter, marketplace-orchestrator, marketplace-app
 
@@ -984,7 +985,7 @@ created it under their own account instead.
 **Decision:** `ProviderProfilePort.save()`/`ProviderProfileService.save()` now take two distinct
 identity parameters — `targetUserId` (whose profile this is; the row's `actor_id` on create) and
 `actingUserId` (who performed the save, audit purposes only) — mirroring the same split already
-used elsewhere in this app's write paths. They diverge whenever an admin/moderator edits another
+used elsewhere in this app's write paths. They diverge whenever an administrator edits another
 user's profile.
 
 Category-assignment writes (`TaxonAssignmentWriteService.replace()`) and audit capture

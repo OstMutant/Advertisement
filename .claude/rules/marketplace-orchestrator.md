@@ -51,7 +51,7 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
   `save(dto, targetUserId, actorId)` takes
   two distinct identity parameters — `targetUserId` (whose profile this is, forwarded to
   `ProviderProfilePort.save()` as the row owner; it names the owner only for a create, while an edit is authorized against the existing profile's real owner) and `actorId` (who performed the save, audit-only)
-  — since an admin/moderator editing another user's profile makes the two diverge. No attachment
+  — since an administrator editing another user's profile makes the two diverge. No attachment
   gallery step (unlike Advertisement) — provider profiles carry no media. `delete` also clears the
   profile's contact info and its reviews, replies and rating summary (`FeedbackAccessService`) in the same transaction.
 - `AdvertisementOwnerProfileLookupService` — resolves an advertisement's owner's provider profile
@@ -164,7 +164,7 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
   (matching `UserDeleteService`'s existing `UserAccountPort` precedent) for profile/settings
   read+write (`findById`/`save`/`loadSettings`/`saveSettings`).
 - `EntityExistenceService` — a named, documented exception to the ≤2-port rule (see below): holds
-  `AdvertisementPort`/`UserPort`/`TaxonPort`/`ProviderProfilePort` directly for pure
+  `AdvertisementPort`/`UserPort`/`TaxonPort`/`ProviderProfilePort`/`FeedbackPort` directly for pure
   per-`EntityType` existence-check routing (`findExisting`).
 - `UserActorNameService` — actor-name-resolution collaborator `AuditDomainHookImpl` (in `spi/`,
   below) delegates to; stays in `services/` since it doesn't itself implement an SPI interface.
@@ -203,7 +203,7 @@ starter-optionality boundary. Five so far:
 
 | Forwarder SPI | Real caller | `marketplace-app` implementor | Wraps |
 |---|---|---|---|
-| `UiLabelHook` | `AuditDomainHookImpl` (actor-deleted suffix), `AdvertisementAuditEnrichService` (`AdKind` label, strikethrough markup, no-media text) | `UiLabelHookImpl` | `I18nService` |
+| `UiLabelHook` | `AuditDomainHookImpl` (actor-deleted suffix), `AdvertisementAuditEnrichService` (`AdKind` label, no-media text) | `UiLabelHookImpl` | `I18nService` |
 | `SessionActorHook` | `CurrentActorHookImpl` | `SessionActorHookImpl` | `AuthContextService` (actor id only) |
 | `UiLocaleHook` | `CurrentLocaleService` | `UiLocaleHookImpl` | `LocaleProvider` (inside a UI thread only) |
 | `SettingsChangeHook` | `UserSettingsChangedHookImpl` | `SettingsPaginationService` | live `PaginationBar` push (100% Vaadin, nothing to split out) |
@@ -249,10 +249,10 @@ inventing a second wiring approach for one module).
   genuinely needs more than 2 optional domain ports, extract the shared parts into a `services.*`
   collaborator (as `TaxonLookupService`/`ActorLookupService`/etc. already do) rather than holding
   every `ComponentFactory<XPort>` directly in one class. **One granted exception:**
-  `EntityExistenceService` holds all 4 of `AdvertisementPort`/`UserPort`/`TaxonPort`/
-  `ProviderProfilePort` directly, allow-listed by name in the ArchUnit test — its `findExisting()`
+  `EntityExistenceService` holds all 5 of `AdvertisementPort`/`UserPort`/`TaxonPort`/
+  `ProviderProfilePort`/`FeedbackPort` directly, allow-listed by name in the ArchUnit test — its `findExisting()`
   is pure per-`EntityType` dispatch with no cross-port composition to extract, so splitting it into
-  four single-port classes plus a coordinator would be ceremony with no cohesion benefit. This is a
+  five single-port classes plus a coordinator would be ceremony with no cohesion benefit. This is a
   case-by-case exception evaluated on its own merit, not a loosened threshold — a new class that
   exceeds 2 ports still fails the test unless it earns the same explicit allowlist entry.
 - **Declares the `ComponentFactory` of every port it consumes.** `OrchestratorAutoConfiguration` holds one

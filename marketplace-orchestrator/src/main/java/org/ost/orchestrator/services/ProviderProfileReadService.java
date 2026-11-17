@@ -12,7 +12,9 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /** Shared read-only {@link ProviderProfilePort} lookups, reused by every UI and REST adapter. */
 @Service
@@ -51,6 +53,14 @@ public class ProviderProfileReadService {
 
     public Optional<ProviderProfileDto> findByActorId(@NonNull Long actorId) {
         return providerProfilePortFactory.findIfAvailable().flatMap(p -> p.findByActorId(actorId));
+    }
+
+    public Map<Long, ProviderProfileDto> findByIds(@NonNull Set<Long> ids) {
+        return providerProfilePortFactory.findIfAvailable().map(p -> p.findByIds(ids)).orElseGet(Map::of);
+    }
+
+    public Map<Long, ProviderProfileDto> findByActorIds(@NonNull Set<Long> actorIds) {
+        return providerProfilePortFactory.findIfAvailable().map(p -> p.findByActorIds(actorIds)).orElseGet(Map::of);
     }
 
     public boolean isAvailable() {

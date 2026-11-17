@@ -64,7 +64,7 @@ public class TaxonService {
         log.info("Taxon update: id={}", id);
         validateTranslations(translations);
         Taxon existing = taxonRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Taxon not found: " + id));
+                .orElseThrow(() -> new NoSuchElementException("Taxon not found: " + id));
         Taxon updated = Taxon.builder()
                 .id(existing.getId())
                 .type(existing.getType())
@@ -100,12 +100,11 @@ public class TaxonService {
     @Transactional
     public void restore(@NonNull Long id, Long actorId) {
         log.info("Taxon restore: id={}", id);
-        Taxon taxon = taxonRepository.findByIds(Set.of(id)).stream().findFirst()
+        taxonRepository.findByIds(Set.of(id)).stream().findFirst()
                 .orElseThrow(() -> new NoSuchElementException("Taxon " + id + " not found"));
-        if (taxon.getDeletedAt() == null) {
+        if (taxonRepository.restore(id) == 0) {
             throw new TaxonNotDeletedException("Taxon " + id + " is not deleted");
         }
-        taxonRepository.restore(id);
         if (actorId != null) {
             List<TaxonTranslation> translations = translationRepository.findAllByTaxonId(id);
             TaxonSnapshotDto snapshot = buildSnapshotFromTranslations(translations);

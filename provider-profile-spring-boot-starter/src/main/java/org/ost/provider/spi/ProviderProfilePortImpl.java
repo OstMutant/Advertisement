@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -42,6 +43,16 @@ public class ProviderProfilePortImpl implements ProviderProfilePort {
     @Override
     public Optional<ProviderProfileDto> findByActorId(@NonNull Long actorId) {
         return service.findByActorId(actorId);
+    }
+
+    @Override
+    public Map<Long, ProviderProfileDto> findByIds(@NonNull Set<Long> ids) {
+        return service.findByIds(ids);
+    }
+
+    @Override
+    public Map<Long, ProviderProfileDto> findByActorIds(@NonNull Set<Long> actorIds) {
+        return service.findByActorIds(actorIds);
     }
 
     @Override

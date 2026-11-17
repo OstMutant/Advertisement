@@ -25,16 +25,15 @@ import org.ost.marketplace.ui.views.components.EntityMetaPanel;
 import org.ost.marketplace.ui.views.services.AppLinkService;
 import org.ost.marketplace.ui.views.services.NotificationService;
 import org.ost.marketplace.ui.views.utils.ShareUtil;
+import org.ost.marketplace.ui.views.utils.TaxonChipRowUtil;
 import org.ost.platform.core.ComponentFactory;
 import org.ost.marketplace.ui.core.Configurable;
 import org.ost.orchestrator.services.AttachmentMediaService;
 import org.ost.orchestrator.services.TaxonLookupService;
 import org.ost.platform.taxon.model.TaxonType;
-import org.ost.platform.taxon.dto.TaxonDto;
 import org.ost.marketplace.ui.views.rules.I18nParams;
 import org.springframework.context.annotation.Scope;
 
-import java.util.List;
 import java.util.Objects;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
@@ -94,9 +93,9 @@ public class AdvertisementViewOverlayModeHandler extends AbstractViewOverlayMode
         textCard.addClassName("overlay__view-card--" + params.getAd().getAdKind().name().toLowerCase());
 
         var taxons = taxonLookupService.getForEntity(EntityType.ADVERTISEMENT, params.getAd().getId(), localeProvider.getCurrentLocale());
-        buildChipRow(textCard, taxons, TaxonType.CATEGORY, "advertisement-categories-chips",
+        TaxonChipRowUtil.buildChipRow(textCard, taxons, TaxonType.CATEGORY, "advertisement-categories-chips",
                 "advertisement-category-chip", getValue(ADVERTISEMENT_OVERLAY_FIELD_CATEGORIES));
-        buildChipRow(textCard, taxons, TaxonType.CITY, "advertisement-city-chips",
+        TaxonChipRowUtil.buildChipRow(textCard, taxons, TaxonType.CITY, "advertisement-city-chips",
                 "advertisement-city-chip", getValue(ADVERTISEMENT_OVERLAY_FIELD_CITY));
 
         textCard.add(buildAdKindBadge(params.getAd()));
@@ -127,27 +126,6 @@ public class AdvertisementViewOverlayModeHandler extends AbstractViewOverlayMode
         badge.addClassName("advertisement-ad-kind-badge");
         badge.addClassName("advertisement-ad-kind-badge--" + ad.getAdKind().name().toLowerCase());
         return badge;
-    }
-
-    private static void buildChipRow(Div textCard, List<TaxonDto> taxons, TaxonType type,
-                                      String rowCssClass, String chipCssClass, String ariaLabel) {
-        List<TaxonDto> matching = taxons.stream().filter(t -> t.getType() == type).toList();
-        if (matching.isEmpty()) return;
-        Div row = new Div();
-        row.addClassName(rowCssClass);
-        row.getElement().setAttribute("role", "list");
-        row.getElement().setAttribute("aria-label", ariaLabel);
-        Span label = new Span(ariaLabel + ":");
-        label.addClassName("overlay-chips-label");
-        row.add(label);
-        matching.forEach(taxon -> {
-            Span chip = new Span(taxon.getName());
-            chip.addClassName(chipCssClass);
-            if (taxon.isDeleted()) chip.addClassName(chipCssClass + "--deleted");
-            chip.getElement().setAttribute("role", "listitem");
-            row.add(chip);
-        });
-        textCard.add(row);
     }
 
     @Override

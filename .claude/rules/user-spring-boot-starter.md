@@ -43,7 +43,7 @@ codebase's actor-reference-column convention, e.g. `advertisement.created_by`)
   `.claude/nav/adr-index.md` for both the `UserDto`/consumer-repointing side and the
   starter-module-level port-split rationale.
 - `@EnableJdbcRepositories(basePackages = "org.ost.user.repository")` declared in `UserAutoConfiguration`.
-- First registered user is auto-promoted to `ADMIN` role — enforced in `UserService`.
+- First registered user is auto-promoted to `ADMIN` role — enforced in `UserService`, which takes a transaction-scoped advisory lock (`UserRepository.lockRegistrations`) first so two concurrent sign-ups on an empty table cannot both become administrators.
 - `@PreAuthorize` must NOT be placed at class level on service beans — see `.claude/rules/marketplace-app.md`.
 - `passwordEncoder()` bean in `UserAutoConfiguration` uses
   `PasswordEncoderFactories.createDelegatingPasswordEncoder()` (not a raw `BCryptPasswordEncoder`)

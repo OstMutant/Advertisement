@@ -52,12 +52,12 @@ public class TaxonCatalogService {
 
     public void softDelete(@NonNull Long id, Long actorId, Long version) {
         authorizationService.requireIsPrivileged(actorId);
-        taxonPortFactory.ifAvailable(p -> p.softDelete(id, actorId, version));
+        taxonPortFactory.get().softDelete(id, actorId, version);
     }
 
     public void restore(@NonNull Long id, Long actorId) {
         authorizationService.requireIsPrivileged(actorId);
-        taxonPortFactory.ifAvailable(p -> p.restore(id, actorId));
+        taxonPortFactory.get().restore(id, actorId);
     }
 
     public Optional<TaxonDto> findById(@NonNull Long taxonId, @NonNull Locale locale) {

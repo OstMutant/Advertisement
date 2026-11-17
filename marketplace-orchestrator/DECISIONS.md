@@ -518,22 +518,21 @@ genuinely used for UI binding and remain a direct dependency.
 
 ## ADR-005: `ActivityEnrichHookImpl` and `AdvertisementAuditEnrichService` move here too, behind the forwarder-SPI pattern
 **Status:** Accepted
-**Changed:** 2026-11-15
+**Changed:** 2026-11-16
 **Applied:** 1
 
 **Context:** ADR-004 kept `ActivityEnrichHookImpl` in `marketplace-app/spi`, reasoning its
 collaborator (`AdvertisementAuditEnrichService`) did real HTML-diff formatting rather than a
 mechanical lookup, unlike `AuditDomainHookImpl`/`CurrentActorHookImpl`. Re-examining that service
 found the claim didn't hold: every one of its UI-shell dependencies — `LocaleProvider`
-(`Locale`-aware taxon name resolution), `I18nService` (`AdKind` label text, soft-deleted-name
-strikethrough markup, the no-media placeholder text) — is a single-value lookup or a presentation
+(`Locale`-aware taxon name resolution), `I18nService` (`AdKind` label text, the no-media
+placeholder text) — is a single-value lookup or a presentation
 decision, exactly the shape the forwarder-SPI pattern already covers elsewhere; the HTML-diff/
 change-merging logic itself never depends on any of them directly.
 
 **Decision:** One new forwarder SPI, `org.ost.orchestrator.spi.UiLocaleHook`
-(`currentUiLocale(): Optional<Locale>`, empty off a UI thread), joins `UiLabelHook`/`SessionActorHook`. `UiLabelHook` gains three
-more methods beyond `translateActorDeletedSuffix`: `labelFor(AdKind): String`,
-`markDeleted(String): String` (wraps a soft-deleted taxon's name in strikethrough markup), and
+(`currentUiLocale(): Optional<Locale>`, empty off a UI thread), joins `UiLabelHook`/`SessionActorHook`. `UiLabelHook` gains two
+more methods beyond `translateActorDeletedSuffix`: `labelFor(AdKind): String` and
 `noMediaPlaceholder(): String` (backed by a real `I18nKey.AUDIT_CHANGES_NO_MEDIA` translation entry
 — `audit.changes.no.media`, `—` in both `messages_en.properties`/`messages_uk.properties` — rather
 than a bare literal, since it is user-facing text). A dedicated per-concern interface for each was
@@ -545,11 +544,13 @@ splitting them would buy nothing but extra files. None of the three forwarder SP
 
 `AdvertisementAuditEnrichService` moves to `org.ost.orchestrator.services`, its constructor now
 taking `CurrentLocaleService`/`UiLabelHook` instead of `LocaleProvider`/`I18nService`, and calling
-`uiLabelHook` for all four lookups above — it carries no string/markup literals of its own.
+`uiLabelHook` for both lookups above — it carries no string/markup literals of its own. A soft-deleted
+taxon reaches the UI as a `ChangeEntry.ListChange.Item` with `deleted = true` and the UI draws the
+strikethrough, so no markup crosses the layer boundary.
 `ActivityEnrichHookImpl` moves to `org.ost.orchestrator.spi` alongside
 `AuditDomainHookImpl`/`CurrentActorHookImpl`, unchanged otherwise. `marketplace-app` gains one thin
 `*Impl` class for the locale, `UiLocaleHookImpl` (in `ui/views/services`, not `spi/`), while
-`UiLabelHookImpl` (in `spi/`) gains the four delegations.
+`UiLabelHookImpl` (in `spi/`) gains the delegations.
 
 The forwarder implementations in `marketplace-app` serve both delivery channels. The REST API reaches
 them too (audit history labels, profile display data), so a forwarder never resolves a UI-scoped bean
@@ -568,3 +569,4 @@ types swapped from `LocaleProvider`/`I18nService` to `CurrentLocaleService`/`UiL
 
 **History:**
 - 2026-11-15: was a `CurrentLocaleHook` forwarder SPI (`getCurrentLocale()`) with a thin `CurrentLocaleHookImpl` in `marketplace-app`'s `spi/`; now `CurrentLocaleService` in the orchestrator fed by the `UiLocaleHook` forwarder (`UiLocaleHookImpl`); reason: one channel-neutral language resolution so the REST API no longer reaches a UI-scoped bean.
+- 2026-11-16: was `UiLabelHook.markDeleted` wrapping a soft-deleted taxon's name in strikethrough markup inside the change value; now a `ChangeEntry.ListChange.Item` carrying a `deleted` flag, drawn by the UI; reason: markup inside a value let a name carry HTML into a privileged user's page and kept presentation in the shared contract.

@@ -3,6 +3,7 @@ import org.ost.marketplace.services.i18n.I18nKey;
 
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.dom.Element;
 import com.vaadin.flow.spring.annotation.SpringComponent;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
@@ -11,15 +12,15 @@ import org.ost.marketplace.services.i18n.I18nService;
 
 import java.util.List;
 
-/** Renders audit change entries; values over 150 characters collapse behind a show-more toggle and are truncated at 600. */
+/** Renders audit change entries as text; values over 150 characters collapse behind a show-more toggle and are truncated at 600. */
 @SpringComponent
 @RequiredArgsConstructor
 public class AuditChangeFormatter {
 
     private static final String BULLET             = "• ";
     private static final String ARROW              = " → ";
+    private static final String LIST_SEPARATOR     = ", ";
     private static final String EMPTY_VALUE        = "—";
-    private static final String PROP_INNER_HTML     = "innerHTML";
     private static final String CSS_SUFFIX_COLLAPSIBLE = "-value--collapsible";
 
     private final I18nService i18n;
@@ -48,29 +49,46 @@ public class AuditChangeFormatter {
     void buildEntryInto(@NonNull Div container, @NonNull ChangeEntry entry, @NonNull String cssClass, boolean unchanged) {
         switch (entry) {
             case ChangeEntry.FieldChange(var field, var from, var to) -> {
-                Div item = new Div();
-                item.addClassName(cssClass + "-item");
-                if (unchanged) item.addClassName(cssClass + "-item--unchanged");
-                if (from == null || from.isBlank()) {
-                    item.add(new Span(BULLET + field + ": "));
-                    addValueSection(item, cssClass, to);
-                } else {
-                    item.add(new Span(BULLET + field + ": "));
+                Div item = newItem(cssClass, unchanged);
+                item.add(new Span(BULLET + field + ": "));
+                if (entry.hasPrevious()) {
                     addValueSection(item, cssClass, from);
                     item.add(new Span(ARROW));
-                    addValueSection(item, cssClass, to);
                 }
+                addValueSection(item, cssClass, to);
                 container.add(item);
             }
-            case ChangeEntry.MediaChange _ -> {
-                String text = format(entry);
-                if (text == null || text.isBlank()) return;
-                Div item = new Div();
-                item.addClassName(cssClass + "-item");
-                item.getElement().setProperty(PROP_INNER_HTML, i18n.get(I18nKey.AUDIT_CHANGES_BULLET, text));
+            case ChangeEntry.ListChange(var field, var from, var to) -> {
+                Div item = newItem(cssClass, unchanged);
+                item.add(new Span(BULLET + field + ": "));
+                if (entry.hasPrevious()) {
+                    addItemsSection(item, cssClass, from);
+                    item.add(new Span(ARROW));
+                }
+                addItemsSection(item, cssClass, to);
+                container.add(item);
+            }
+            case ChangeEntry.MediaChange(var before, var after) -> {
+                Div item = newItem(cssClass, false);
+                item.setText(i18n.get(I18nKey.AUDIT_CHANGES_BULLET, mediaText(before, after)));
                 container.add(item);
             }
         }
+    }
+
+    private static Div newItem(String cssClass, boolean unchanged) {
+        Div item = new Div();
+        item.addClassName(cssClass + "-item");
+        if (unchanged) item.addClassName(cssClass + "-item--unchanged");
+        return item;
+    }
+
+    private String mediaText(String before, String after) {
+        String label = i18n.get(I18nKey.AUDIT_CHANGES_MEDIA);
+        if (before == null || before.isBlank()) {
+            return i18n.get(I18nKey.AUDIT_CHANGES_SET, label, after);
+        }
+        return i18n.get(I18nKey.AUDIT_CHANGES_MEDIA_CHANGED, label, before, after);
     }
 
     private void addValueSection(@NonNull Div parent, @NonNull String cssClass, String value) {
@@ -79,7 +97,7 @@ public class AuditChangeFormatter {
         if (isLong) {
             Div valueDiv = new Div();
             valueDiv.addClassName(cssClass + CSS_SUFFIX_COLLAPSIBLE);
-            valueDiv.getElement().setProperty(PROP_INNER_HTML, rendered);
+            valueDiv.setText(rendered);
             Span toggle = buildValueToggle(valueDiv, cssClass);
             parent.add(valueDiv);
             parent.add(toggle);
@@ -90,11 +108,25 @@ public class AuditChangeFormatter {
                 )
             );
         } else {
-            Span valueSpan = new Span();
+            Span valueSpan = new Span(rendered);
             valueSpan.addClassName(cssClass + "-value");
-            valueSpan.getElement().setProperty(PROP_INNER_HTML, rendered);
             parent.add(valueSpan);
         }
+    }
+
+    // A deleted element is drawn struck through; its text is never read as markup.
+    private void addItemsSection(@NonNull Div parent, @NonNull String cssClass, @NonNull List<ChangeEntry.ListChange.Item> items) {
+        Span valueSpan = new Span();
+        valueSpan.addClassName(cssClass + "-value");
+        if (items.isEmpty()) {
+            valueSpan.setText(EMPTY_VALUE);
+        }
+        for (int i = 0; i < items.size(); i++) {
+            if (i > 0) valueSpan.getElement().appendChild(Element.createText(LIST_SEPARATOR));
+            ChangeEntry.ListChange.Item item = items.get(i);
+            valueSpan.getElement().appendChild(item.deleted() ? new Element("s").setText(item.text()) : Element.createText(item.text()));
+        }
+        parent.add(valueSpan);
     }
 
     private Span buildValueToggle(@NonNull Div valueDiv, @NonNull String cssClass) {
@@ -112,24 +144,6 @@ public class AuditChangeFormatter {
             collapsed[0] = !collapsed[0];
         });
         return toggle;
-    }
-
-    public String format(@NonNull ChangeEntry entry) {
-        return switch (entry) {
-            case ChangeEntry.FieldChange(var field, var from, var to) -> {
-                if (from == null || from.isBlank()) {
-                    yield i18n.get(I18nKey.AUDIT_CHANGES_SET, field, trunc(to));
-                }
-                yield i18n.get(I18nKey.AUDIT_CHANGES_FIELD_CHANGED, field, trunc(from), trunc(to));
-            }
-            case ChangeEntry.MediaChange(var before, var after) -> {
-                String label = i18n.get(I18nKey.AUDIT_CHANGES_MEDIA);
-                if (before == null || before.isBlank()) {
-                    yield i18n.get(I18nKey.AUDIT_CHANGES_SET, label, after);
-                }
-                yield i18n.get(I18nKey.AUDIT_CHANGES_MEDIA_CHANGED, label, before, after);
-            }
-        };
     }
 
     private String trunc(String s) {

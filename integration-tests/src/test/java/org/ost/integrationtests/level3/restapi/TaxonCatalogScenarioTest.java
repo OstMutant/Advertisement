@@ -127,10 +127,10 @@ class TaxonCatalogScenarioTest extends AbstractRestApiScenarioTest {
     }
 
     @Test
-    void unknownTaxon_isBadRequest() throws Exception {
+    void unknownTaxon_onUpdate_isNotFound() throws Exception {
         RegisteredUser admin = registerUserAndIssueApiKey("Admin");
 
-        updateTaxon(admin, 999999L, "\"0\"", UPDATE_BODY).andExpect(status().isBadRequest());
+        updateTaxon(admin, 999999L, "\"0\"", UPDATE_BODY).andExpect(status().isNotFound());
     }
 
     @Test
@@ -358,7 +358,7 @@ class TaxonCatalogScenarioTest extends AbstractRestApiScenarioTest {
                 .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
-    /** Promotes the given user to MODERATOR as the administrator, keeping the name the user registered with. */
+    /** Promotes the given user to MODERATOR as the administrator, writing the given name and the role in one conditional PUT. */
     private void promoteToModerator(RegisteredUser admin, RegisteredUser user, String name) throws Exception {
         String userUrl = "/api/users/" + user.id();
         mockMvc.perform(put(userUrl)

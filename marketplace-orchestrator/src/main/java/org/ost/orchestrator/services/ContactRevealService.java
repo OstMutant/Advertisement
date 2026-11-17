@@ -36,12 +36,12 @@ public class ContactRevealService {
                 .orElse(List.of());
     }
 
-    /** Counts the attempt against the client-address and viewer limit (throws TooManyAttemptsException when reached), then records the view and returns the channel's value and deep link. */
+    /** Counts the attempt against the client-address and viewer limit (throws TooManyAttemptsException when reached), then returns the channel's value and deep link, recording the view only when the channel is set. */
     public Optional<RevealedContact> reveal(@NonNull EntityType entityType, @NonNull Long entityId,
             @NonNull ContactChannel channel, Long viewerId, @NonNull String clientAddress) {
         String key = viewerId != null ? clientAddress + "|" + viewerId : clientAddress;
         limiter.checkAllowed(key, "Too many contact reveals, try again later");
-        limiter.recordFailure(key);
+        limiter.recordAttempt(key);
 
         Optional<RevealedContact> revealed = contactAccessService.resolveContact(entityType, entityId)
                 .flatMap(contact -> contact.presentChannels().stream().filter(entry -> entry.getKey() == channel).findFirst())

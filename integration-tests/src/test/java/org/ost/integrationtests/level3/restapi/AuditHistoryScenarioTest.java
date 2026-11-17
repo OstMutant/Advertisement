@@ -8,7 +8,11 @@ import org.ost.integrationtests.support.Level3ScenarioTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.startsWith;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -19,6 +23,35 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Level 3 scenario: who may read per-entity history, the global timeline, and a snapshot, and restoring one through a normal update. */
 @Level3ScenarioTest
 class AuditHistoryScenarioTest extends AbstractRestApiScenarioTest {
+
+    @Test
+    void history_ofAnAdvertisementWithADeletedCategory_listsPlainNamesWithoutMarkup() throws Exception {
+        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        long categoryId = createCategory(admin, "Electronics");
+        String created = mockMvc.perform(post("/api/advertisements")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + owner.rawApiKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"With category\",\"description\":\"Desc\",\"adKind\":\"OFFER\",\"categoryIds\":[" + categoryId + "]}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long adId = JsonScenarioUtils.extractId(created);
+        String taxonEtag = mockMvc.perform(get("/api/taxons/" + categoryId).header(HttpHeaders.AUTHORIZATION, "Bearer " + admin.rawApiKey()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getHeader(HttpHeaders.ETAG);
+        mockMvc.perform(delete("/api/taxons/" + categoryId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin.rawApiKey())
+                        .header(HttpHeaders.IF_MATCH, taxonEtag))
+                .andExpect(status().isNoContent());
+
+        String history = mockMvc.perform(get("/api/advertisements/" + adId + "/history")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + owner.rawApiKey()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        List<String> categoryValues = JsonPath.read(history, "$[*].changes[?(@.field == 'categoryIds')].to");
+        assertThat(categoryValues).isNotEmpty().allSatisfy(value -> assertThat(value).contains("Electronics").doesNotContain("<"));
+    }
 
     @Test
     void anonymous_onAdvertisementHistory_isUnauthorized() throws Exception {

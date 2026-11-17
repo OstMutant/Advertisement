@@ -26,6 +26,9 @@ public interface UserPort {
 
     Optional<UserDto> findById(@NonNull Long id);
 
+    /** Like {@link #findById} but empty for a soft-deleted user. */
+    Optional<UserDto> findActiveById(@NonNull Long id);
+
     Optional<UserDto> findByEmail(@NonNull String email);
 
     Set<Long> findExistingIds(@NonNull Set<Long> ids);

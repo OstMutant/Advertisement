@@ -107,8 +107,9 @@ public class TaxonRepository {
         }
     }
 
-    public void restore(@NonNull Long id) {
-        jdbcClient.sql("UPDATE taxon SET deleted_at = NULL, deleted_by = NULL, version = version + 1 WHERE id = :id")
+    /** Returns how many rows were restored: zero when the taxon is not deleted, so two concurrent restores restore it once. */
+    public int restore(@NonNull Long id) {
+        return jdbcClient.sql("UPDATE taxon SET deleted_at = NULL, deleted_by = NULL, version = version + 1 WHERE id = :id AND deleted_at IS NOT NULL")
                   .paramSource(new MapSqlParameterSource("id", id))
                   .update();
     }

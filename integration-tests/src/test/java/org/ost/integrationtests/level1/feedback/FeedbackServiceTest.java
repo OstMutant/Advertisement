@@ -3,6 +3,8 @@ package org.ost.integrationtests.level1.feedback;
 import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.ost.feedback.config.FeedbackAutoConfiguration;
 import org.ost.feedback.repository.FeedbackRepository;
 import org.ost.feedback.services.FeedbackService;
@@ -19,9 +21,11 @@ import org.ost.platform.feedback.dto.FeedbackCommentSaveDto;
 import org.ost.platform.feedback.dto.FeedbackDto;
 import org.ost.platform.feedback.dto.FeedbackSaveDto;
 import org.ost.platform.feedback.dto.ModerationQueueFilterDto;
+import org.ost.platform.feedback.model.FeedbackHiddenException;
 import org.ost.platform.feedback.model.FeedbackModerationStatus;
 import org.ost.platform.feedback.model.FeedbackNotFlaggableException;
 import org.ost.platform.feedback.model.FeedbackNotModeratableException;
+import org.ost.platform.feedback.spi.FeedbackPort;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
@@ -38,6 +42,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
@@ -51,7 +56,7 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** {@link FeedbackService#save}/{@code saveComment}/{@code deleteComment} sanitization, edit-window enforcement, and aggregate recompute. */
+/** {@link FeedbackService#save}/{@code saveComment}/{@code deleteComment} sanitization, edit-window enforcement, moderation transitions, and aggregate recompute. */
 @SpringBootTest(classes = {
         FeedbackAutoConfiguration.class,
         RepositoryTestSupport.class,
@@ -65,6 +70,9 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
 
     @Autowired
     private FeedbackService feedbackService;
+
+    @Autowired
+    private FeedbackPort feedbackPort;
 
     @Autowired
     private FeedbackRepository feedbackRepository;
@@ -227,6 +235,56 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
 
         assertThatThrownBy(() -> feedbackService.deleteComment(comment.id()))
                 .isInstanceOf(EditWindowClosedException.class);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = FeedbackModerationStatus.class, names = {"HIDDEN", "CONFIRMED_HIDDEN"})
+    void save_hiddenFeedback_throwsFeedbackHiddenException(FeedbackModerationStatus hiddenStatus) {
+        Long entityId = newEntityId();
+        FeedbackDto feedback = feedbackService.save(newSaveDto(null, newAuthorId(), entityId, 3, "Decent.", null));
+        hideFeedback(feedback.id(), hiddenStatus);
+
+        assertThatThrownBy(() -> feedbackService.save(newSaveDto(feedback.id(), feedback.authorId(), entityId, 5, "Edit attempt.", feedback.version())))
+                .isInstanceOf(FeedbackHiddenException.class);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = FeedbackModerationStatus.class, names = {"HIDDEN", "CONFIRMED_HIDDEN"})
+    void saveComment_hiddenComment_throwsFeedbackHiddenException(FeedbackModerationStatus hiddenStatus) {
+        FeedbackDto feedback = feedbackService.save(newSaveDto(null, newAuthorId(), newEntityId(), 5, "Root feedback.", null));
+        FeedbackCommentDto comment = feedbackService.saveComment(
+                new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), "Original text.", null));
+        hideComment(comment.id(), hiddenStatus);
+
+        assertThatThrownBy(() -> feedbackService.saveComment(
+                new FeedbackCommentSaveDto(comment.id(), feedback.id(), comment.authorId(), "Edit attempt.", comment.version())))
+                .isInstanceOf(FeedbackHiddenException.class);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = FeedbackModerationStatus.class, names = {"HIDDEN", "CONFIRMED_HIDDEN"})
+    void deleteComment_hiddenComment_throwsFeedbackHiddenExceptionAndKeepsTheComment(FeedbackModerationStatus hiddenStatus) {
+        FeedbackDto feedback = feedbackService.save(newSaveDto(null, newAuthorId(), newEntityId(), 5, "Root feedback.", null));
+        FeedbackCommentDto comment = feedbackService.saveComment(
+                new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), "A comment.", null));
+        hideComment(comment.id(), hiddenStatus);
+
+        assertThatThrownBy(() -> feedbackService.deleteComment(comment.id())).isInstanceOf(FeedbackHiddenException.class);
+        assertThat(feedbackService.findCommentByFeedback(feedback.id())).isPresent();
+    }
+
+    private void hideFeedback(Long feedbackId, FeedbackModerationStatus hiddenStatus) {
+        feedbackService.flagFeedback(feedbackId, newAuthorId(), "Spam.");
+        if (hiddenStatus == FeedbackModerationStatus.CONFIRMED_HIDDEN) {
+            feedbackService.confirmFeedbackViolation(feedbackId);
+        }
+    }
+
+    private void hideComment(Long commentId, FeedbackModerationStatus hiddenStatus) {
+        feedbackService.flagComment(commentId, newAuthorId(), "Spam.");
+        if (hiddenStatus == FeedbackModerationStatus.CONFIRMED_HIDDEN) {
+            feedbackService.confirmCommentViolation(commentId);
+        }
     }
 
     private void backdateContentCreatedAt(Long feedbackId, Instant createdAt) {
@@ -715,5 +773,15 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
         FeedbackAggregateDto finalAggregate = feedbackService.getAggregate(EntityType.PROVIDER_PROFILE, entityId);
         assertThat(finalAggregate.reviewCount()).isEqualTo(2);
         assertThat(finalAggregate.avgRating()).isEqualTo(3.0);
+    }
+
+    @Test
+    void findExistingIds_throughThePort_returnsOnlyRealReviewsAndReplies() {
+        FeedbackDto review = feedbackService.save(newSaveDto(null, newAuthorId(), newEntityId(), 4, "Good.", null));
+        FeedbackCommentDto reply = feedbackService.saveComment(new FeedbackCommentSaveDto(null, review.id(), newAuthorId(), "Thanks.", null));
+        long unknownId = Math.max(review.id(), reply.id()) + 1000;
+
+        assertThat(feedbackPort.findExistingFeedbackIds(Set.of(review.id(), unknownId))).containsExactly(review.id());
+        assertThat(feedbackPort.findExistingCommentIds(Set.of(reply.id(), unknownId))).containsExactly(reply.id());
     }
 }

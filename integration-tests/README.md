@@ -85,6 +85,7 @@ Paths are relative to that package; the `levelN/` prefix is the test level. Clas
 | `level1/advertisement/AdvertisementServiceCategoryFilterTest` | Plain JUnit + Mockito | `AdvertisementService`'s query and count pass the taxon predicate from `TaxonPort` to the repository, including the no-restriction cases |
 | `level1/advertisement/AdvertisementServiceHtmlSanitizationTest` | Plain JUnit + Mockito | The HTML sanitization policy and both description length limits of `AdvertisementService.save`, with a mocked repository |
 | `level1/advertisement/AdvertisementSnapshotDtoTest` | Plain JUnit | `AdvertisementSnapshotDto.diff`, with no Spring context and no database |
+| `level1/advertisement/AdvertisementStarterIndependenceTest` | Testcontainers + Spring | The advertisement starter starts and creates its own schema without the user starter on the classpath |
 | `level1/advertisement/AdvertisementTitleSearchIndexTest` | Testcontainers + Spring | The trigram index serves the advertisement title `ILIKE` search at 5000 rows |
 | `level1/apikey/ApiKeyHasherTest` | Plain JUnit | `ApiKeyHasher`, pure unit logic |
 | `level1/apikey/ApiKeyRepositoryTest` | Testcontainers + Spring | `ApiKeyRepository` lookups, per-owner scoping, revocation and bulk deletion against real Postgres |
@@ -99,24 +100,31 @@ Paths are relative to that package; the `levelN/` prefix is the test level. Clas
 | `level1/contact/ContactInfoDtoTest` | Plain JUnit | `ContactInfoDto.presentChannels`, pure field inspection |
 | `level1/contact/ContactRepositoryTest` | Testcontainers + Spring | `ContactRepository` against real Postgres; entity ids are synthetic longs because the contact tables carry no FK |
 | `level1/contact/ContactServiceTest` | Testcontainers + Spring | The `ContactService.save` upsert, which looks up an existing row by `(entityType, entityId)` itself |
+| `level1/core/ChangeEntryTest` | Plain JUnit | `ChangeEntry`'s field-name query, renaming, replacing and plain-text flattening for each variant, with no Spring context and no database |
 | `level1/feedback/FeedbackCommentSnapshotDtoTest` | Plain JUnit | `FeedbackCommentSnapshotDto.diff`, pure field comparison |
+| `level1/feedback/FeedbackEditableTest` | Plain JUnit | An entry is editable only while it is inside the edit window and not hidden by moderation, with no Spring context and no database |
 | `level1/feedback/FeedbackModerationStatusTest` | Plain JUnit | `FeedbackModerationStatus.isHidden`, a pure predicate over the enum constants |
 | `level1/feedback/FeedbackRepositoryTest` | Testcontainers + Spring | `FeedbackRepository` against real Postgres; entity ids are synthetic longs because the polymorphic `entity_id` columns carry no FK |
+| `level1/feedback/FeedbackServiceAuthorLookupTest` | Plain JUnit + Mockito | The author lookup of the moderation queue pages through every matching user in a stable id order |
 | `level1/feedback/FeedbackServiceTest` | Testcontainers + Spring | Sanitization, edit-window enforcement and the aggregate recompute in `FeedbackService.save`, `saveComment` and `deleteComment` |
 | `level1/feedback/FeedbackSnapshotDtoTest` | Plain JUnit | `FeedbackSnapshotDto.diff`, pure field comparison |
 | `level1/promotion/PromotionPlacementRepositoryTest` | Testcontainers + Spring | `PromotionPlacementService` and `PromotionPlacementRepository` against real Postgres; ids are synthetic longs because `promotion_placement` has no FK |
 | `level1/promotion/PromotionReasonTest` | Plain JUnit | The ranks that order promoted entries, and the scope that restricts and pins nothing |
-| `level1/providerprofile/ProviderProfileRepositoryTest` | Testcontainers + Spring | `ProviderProfileRepository` against real Postgres, booting the user starter for `userLiquibase` ordering |
+| `level1/providerprofile/ProviderProfileRepositoryTest` | Testcontainers + Spring | `ProviderProfileRepository` against real Postgres, booting the user starter for the real user rows it creates as profile owners |
 | `level1/providerprofile/ProviderProfileServiceTest` | Plain JUnit + Mockito | SUPPORT-privilege authorization, HTML sanitization and `TaxonPort` filter resolution in `ProviderProfileService` |
 | `level1/providerprofile/ProviderProfileSnapshotDtoTest` | Plain JUnit | `ProviderProfileSnapshotDto.diff`, plus a Jackson polymorphic (de)serialization round-trip |
+| `level1/providerprofile/ProviderProfileStarterIndependenceTest` | Testcontainers + Spring | The provider profile starter starts and creates its own schema without the user starter on the classpath |
 | `level1/taxon/TaxonAssignmentRepositoryTest` | Testcontainers + Spring | `TaxonAssignmentRepository` on real PostgreSQL: idempotent `assign`, `unassign`, the entity lookups and `countByTaxonIds` |
 | `level1/taxon/TaxonCategoryAndCityPredicateTest` | Testcontainers + Spring | The predicate `Taxon` builds for a consumer's statement, run against a table the test owns, the way a consumer appends it |
 | `level1/taxon/TaxonPortTranslationFallbackTest` | Testcontainers + Spring | The translation fallback of `TaxonPort.findById` (requested locale, default locale, first available, blank), tested through the public port |
-| `level1/taxon/TaxonRepositoryTest` | Testcontainers + Spring | `TaxonRepository.findByIds` returns soft-deleted rows alongside active ones |
+| `level1/taxon/TaxonRepositoryTest` | Testcontainers + Spring | `TaxonRepository`: `findByIds` returns soft-deleted rows, the stale-version save, the conditional restore and the paging and sort of `findAllByType` |
+| `level1/taxon/TaxonRestoreConcurrencyTest` | Testcontainers + Spring | Two sessions restoring the same deleted taxon at once: the one that waits for the row changes nothing and the version grows once |
+| `level1/taxon/TaxonServiceRestoreRaceTest` | Plain JUnit + Mockito | A restore that loses the race fails and records no audit entry |
 | `level1/taxon/TaxonServiceTest` | Testcontainers + Spring | `TaxonService.update` keeps `deleted_by` on an already soft-deleted taxon |
 | `level1/taxon/TaxonSnapshotDtoTest` | Plain JUnit | `TaxonSnapshotDto.diff`, with no Spring context and no database |
 | `level1/user/SettingsSnapshotDtoTest` | Plain JUnit | `SettingsSnapshotDto.diff`, pure field comparison |
 | `level1/user/UserPreferencesRepositoryTest` | Testcontainers + Spring | `UserPreferencesRepository`: optimistic locking embedded in the `settings` JSONB `version` field, and locale persistence |
+| `level1/user/UserRegistrationRaceTest` | Testcontainers + Spring | Two sign-ups on an empty table are serialized: the one that waits sees the first user and is not promoted to administrator |
 | `level1/user/UserRepositoryTest` | Testcontainers + Spring | `UserRepository.updateProfile` applies optimistic locking and cannot change `email` or `passwordHash` |
 | `level1/user/UserServiceTest` | Plain JUnit + Mockito | The registration rate-limit counter in `UserService.register`: keyed on the client IP, counts only `DuplicateKeyException` failures, throws `TooManyAttemptsException` at the threshold |
 | `level1/user/UserSettingsDtoTest` | Plain JUnit | Builder-based deserialization applies the `@Builder.Default` page sizes when a JSON payload omits the key |
@@ -171,10 +179,7 @@ Paths are relative to that package; the `levelN/` prefix is the test level. Clas
 ### `level1/advertisement/AdvertisementRepositoryTest`
 
 Boots both `advertisement-spring-boot-starter` and `user-spring-boot-starter`'s real
-autoconfiguration in one Spring context (satisfying `AdvertisementAutoConfiguration`'s
-`@DependsOn("userLiquibase")`, needed for changelog ordering — not for an FK constraint, since
-`advertisement.created_by` → `user_information.id` has no SQL-level FK). Uses
-`RepositoryTestSupport` + `TestDataCleaner` (see [`.claude/rules/integration-tests.md`](../.claude/rules/integration-tests.md) "Reusable test support (steps/blocks)").
+autoconfiguration in one Spring context, since the test creates real user rows as advertisement owners (`advertisement.created_by` → `user_information.id` has no SQL-level FK, and the advertisement starter does not depend on the user starter). Uses `RepositoryTestSupport` + `TestDataCleaner` (see [`.claude/rules/integration-tests.md`](../.claude/rules/integration-tests.md) "Reusable test support (steps/blocks)").
 
 | Test | Verifies |
 |---|---|
@@ -201,6 +206,7 @@ comparison building `ChangeEntry.FieldChange` records.
 | `diff_categoryIdsChanged_returnsSortedJoinedStrings` | Category-id list changes render as sorted, comma-joined strings (not insertion order) |
 | `diff_multipleFieldsChanged_returnsAllChangedFields` | Multiple simultaneous field changes all surface in one `diff()` call |
 | `diff_categoryIdsAddedFromEmpty_fromIsEmptyString` | Going from no categories to some categories renders `from=""`, not `from=null` |
+| `expandWithChanges_listChangeForCategoryIds_replacesTheRawCategoryRow` | A list change of the category field replaces that field's raw row in the expanded list, and the other rows stay |
 | `constructor_categoryIdsAlwaysSorted_regardlessOfInputOrder` | The record's compact constructor normalizes `categoryIds` ordering regardless of insertion order |
 | `constructor_nullCategoryIds_defaultsToEmptyList` | A `null` `categoryIds` argument never leaks a `null` into the record — defaults to `List.of()` |
 
@@ -211,6 +217,8 @@ comparison building `ChangeEntry.FieldChange` records.
 | `save_staleVersion_throwsStaleWriteException` | Optimistic locking rejects a `save()` update carrying a stale `version` (native Spring Data JDBC `@Version` check on `TaxonCrudRepository.save()`, caught and rethrown as `StaleWriteException`) |
 | `findByIds_includesSoftDeletedRows` | A soft-deleted taxon id is deliberately still returned by the bulk lookup — `findByIds()` has no `deleted_at` filter, by design (its only caller, `DefaultTaxonPort.indexById()`, needs deleted taxons visible; see [`.claude/rules/taxon-spring-boot-starter.md`](../.claude/rules/taxon-spring-boot-starter.md)) |
 | `findByIds_returnsActiveRows` | Non-deleted rows come back correctly alongside the deleted ones |
+| `restore_deletedTaxon_changesOneRowAndAnImmediateSecondRestoreChangesNone` | `restore` is a conditional update: it changes one row and raises the version once, and an immediate second restore changes none |
+| `restore_activeTaxon_changesNoRow` | `restore` of a taxon that is not deleted changes no row |
 
 ### `level1/taxon/TaxonPortTranslationFallbackTest`
 

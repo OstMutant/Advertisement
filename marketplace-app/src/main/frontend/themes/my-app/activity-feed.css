@@ -73,6 +73,16 @@
     color:      var(--app-status-entity-provider-profile-text);
 }
 
+.activity-feed-type--feedback {
+    background: var(--app-status-entity-feedback-bg);
+    color:      var(--app-status-entity-feedback-text);
+}
+
+.activity-feed-type--feedback_comment {
+    background: var(--app-status-entity-feedback-comment-bg);
+    color:      var(--app-status-entity-feedback-comment-text);
+}
+
 .activity-feed-name {
     font-size: 0.85rem;
     color:     var(--app-text-secondary);

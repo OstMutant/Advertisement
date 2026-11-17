@@ -39,6 +39,19 @@ class ActivityHistorySupportTest {
     }
 
     @Test
+    void history_listChange_isReturnedAsPlainFieldChange() {
+        ChangeEntry listChange = new ChangeEntry.ListChange("categoryIds", List.of(),
+                List.of(new ChangeEntry.ListChange.Item("A", false), new ChangeEntry.ListChange.Item("B", true)));
+        AuditActivityItemDto<AuditableSnapshot> item = new AuditActivityItemDto<>(3L, 2, ActionType.UPDATED, ACTOR,
+                Instant.parse("2026-01-02T00:00:00Z"), List.of(listChange), 2L, null, null);
+        when(auditQueryService.getEntityActivity(ACTOR, EntityType.ADVERTISEMENT, 7L)).thenReturn(List.of(item));
+
+        List<ActivityHistorySupport.HistoryEntryResponse> history = support.history(ACTOR, EntityType.ADVERTISEMENT, 7L);
+
+        assertThat(history.getFirst().changes()).containsExactly(new ChangeEntry.FieldChange("categoryIds", "", "A, B"));
+    }
+
+    @Test
     void history_mapsEachEntry() {
         Instant createdAt = Instant.parse("2026-01-02T00:00:00Z");
         ChangeEntry change = new ChangeEntry.FieldChange("title", "A", "B");

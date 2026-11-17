@@ -443,6 +443,8 @@ public enum I18nKey {
     CHANGES_FIELD_PHONE("changes.field.phone"),
     CHANGES_FIELD_TELEGRAM("changes.field.telegram"),
     CHANGES_FIELD_VIBER("changes.field.viber"),
+    CHANGES_FIELD_MODERATION_STATUS("changes.field.moderation-status"),
+    CHANGES_FIELD_MODERATION_REASON("changes.field.moderation-reason"),
     CHANGES_SETTING_ADS_PAGE_SIZE("audit.changes.setting.adsPageSize"),
     CHANGES_SETTING_USERS_PAGE_SIZE("audit.changes.setting.usersPageSize"),
     CHANGES_SETTING_TIMELINE_PAGE_SIZE("audit.changes.setting.timelinePageSize"),

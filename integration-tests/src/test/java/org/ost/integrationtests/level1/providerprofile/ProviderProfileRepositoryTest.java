@@ -10,6 +10,7 @@ import org.ost.platform.providerprofile.dto.ProviderProfileDto;
 import org.ost.platform.providerprofile.dto.ProviderProfileFilterDto;
 import org.ost.platform.providerprofile.dto.ProviderProfileScope;
 import org.ost.platform.providerprofile.model.ProviderKind;
+import org.ost.platform.providerprofile.spi.ProviderProfilePort;
 import org.ost.provider.config.ProviderProfileAutoConfiguration;
 import org.ost.provider.entity.ProviderProfile;
 import org.ost.provider.repository.ProviderProfileRepository;
@@ -36,7 +37,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Testcontainers repository test for {@link ProviderProfileRepository}; boots the user starter too, since {@code ProviderProfileAutoConfiguration} depends on {@code userLiquibase}. */
+/** Testcontainers repository test for {@link ProviderProfileRepository}; boots the user starter too, since the test creates real user rows as profile owners. */
 @SpringBootTest(classes = {
         ProviderProfileAutoConfiguration.class,
         UserAutoConfiguration.class,
@@ -46,6 +47,9 @@ class ProviderProfileRepositoryTest extends AbstractPostgresIntegrationTest {
 
     @Autowired
     private ProviderProfileRepository providerProfileRepository;
+
+    @Autowired
+    private ProviderProfilePort providerProfilePort;
 
     @Autowired
     private UserRepository userRepository;
@@ -102,6 +106,31 @@ class ProviderProfileRepositoryTest extends AbstractPostgresIntegrationTest {
 
         assertThat(found).isPresent();
         assertThat(found.get().getId()).isEqualTo(saved.getId());
+    }
+
+    @Test
+    void findProviderProfilesByIds_returnsOnlyTheNamedProfiles() {
+        ProviderProfile first = save(actorId, ProviderKind.MASTER);
+        ProviderProfile second = save(newActor(), ProviderKind.SHOP);
+        save(newActor(), ProviderKind.SUPPORT);
+
+        List<ProviderProfileDto> found = providerProfileRepository.findProviderProfilesByIds(
+                new Long[]{first.getId(), second.getId(), -1L});
+
+        assertThat(found).extracting(ProviderProfileDto::getId).containsExactlyInAnyOrder(first.getId(), second.getId());
+    }
+
+    @Test
+    void findProviderProfilesByActorIds_returnsOnlyTheNamedActorsProfiles() {
+        Long otherActor = newActor();
+        save(actorId, ProviderKind.MASTER);
+        save(otherActor, ProviderKind.SHOP);
+        save(newActor(), ProviderKind.SUPPORT);
+
+        List<ProviderProfileDto> found = providerProfileRepository.findProviderProfilesByActorIds(
+                new Long[]{actorId, otherActor, -1L});
+
+        assertThat(found).extracting(ProviderProfileDto::getActorId).containsExactlyInAnyOrder(actorId, otherActor);
     }
 
     @Test
@@ -451,5 +480,28 @@ class ProviderProfileRepositoryTest extends AbstractPostgresIntegrationTest {
         List<Long> existing = providerProfileRepository.findExistingIds(new Long[]{saved.getId(), saved.getId() + 1000});
 
         assertThat(existing).containsExactly(saved.getId());
+    }
+
+    @Test
+    void findByIds_throughThePort_mapsEveryNamedProfileById() {
+        ProviderProfile first = save(actorId, ProviderKind.MASTER);
+        save(newActor(), ProviderKind.SHOP);
+
+        Map<Long, ProviderProfileDto> found = providerProfilePort.findByIds(Set.of(first.getId(), first.getId() + 1000));
+
+        assertThat(found).containsOnlyKeys(first.getId());
+        assertThat(found.get(first.getId()).getActorId()).isEqualTo(actorId);
+    }
+
+    @Test
+    void findByActorIds_throughThePort_mapsEveryNamedActorsProfileByActorId() {
+        ProviderProfile first = save(actorId, ProviderKind.MASTER);
+        Long otherActor = newActor();
+        save(otherActor, ProviderKind.SHOP);
+
+        Map<Long, ProviderProfileDto> found = providerProfilePort.findByActorIds(Set.of(actorId));
+
+        assertThat(found).containsOnlyKeys(actorId);
+        assertThat(found.get(actorId).getId()).isEqualTo(first.getId());
     }
 }

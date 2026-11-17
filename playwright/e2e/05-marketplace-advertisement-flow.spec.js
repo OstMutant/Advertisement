@@ -53,7 +53,7 @@
 const fs = require('fs');
 const { test, expect } = require('./_fixtures');
 const { screenshot, waitForOverlayClosed, closeOverlay, closeNotification, YT_URL, avatar, stubYoutubeEmbed, downloadPng, assertAbsent, assertVerticalOrder } = require('./_helpers');
-const { MINIMAL_WEBM, assertAllRichTags, runCreateAdvertisementFlow, runEditAdvertisementFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow, cardByTitle, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList, deleteAllGalleryItems } = require('./_flows/advertisement.flow');
+const { MINIMAL_WEBM, assertRichTextShownAsPlainText, runCreateAdvertisementFlow, runEditAdvertisementFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow, cardByTitle, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList, deleteAllGalleryItems } = require('./_flows/advertisement.flow');
 const { runOpenFilterPanelFlow, runFillTitleFilterFlow, runApplyFilterFlow } = require('./_flows/advertisement-filter.flow');
 const { confirmDeleteDialog } = require('./_flows/delete.flow');
 const { closeEntityActivity } = require('./_flows/entity-activity.flow');
@@ -283,7 +283,7 @@ test.describe('Advertisement flow', () => {
       const adminPage = await pageAs(adminAccount);
       await openTimelineOfActor(adminPage, owner.name, updated.title);
       await assertTimelineHasRows(adminPage, expect, { action: 'updated', entityType: 'advertisement', minCount: 2, allFieldsText: [updated.title], screenshotName: 'adv-useren-edit-timeline-admin' });
-      assertAllRichTags(expect, await collectTimelineHtml(adminPage, updated.title), 'timeline');
+      assertRichTextShownAsPlainText(expect, await collectTimelineHtml(adminPage, updated.title), 'timeline');
       await screenshot(adminPage, 'adv-useren-edit-timeline-rich-html');
     });
 
@@ -293,7 +293,6 @@ test.describe('Advertisement flow', () => {
         restoredTitle: original.title, restoredDescription: original.description,
         rowsBeforeRestore: 4,
         targetRestoredVersion: 5,
-        restoreCountAfterRestore: 3,
         screenshotPrefix: 'adv-useren-restore',
       });
     });
@@ -331,7 +330,6 @@ test.describe('Advertisement flow', () => {
       await runRestoreAdvertisementFlow(page, expect, {
         currentTitle: updated.title,
         restoredTitle: original.title, restoredDescription: original.description,
-        restoreCountAfterRestore: 2,
         screenshotPrefix: 'adv-useruk-restore',
       });
     });
@@ -519,7 +517,9 @@ test.describe('Advertisement flow', () => {
   test('adminEn verifies long description — activity diff shows all fields, collapsible value toggle, card truncated', async ({ request, adminAccount, pageAs, unique }) => {
     const LONG_DESC = 'This description is intentionally long to test the three-line clamp on the advertisement card. ' +
       'It continues with more text to reliably exceed the visible area at any viewport width. ' +
-      'A third sentence ensures truncation activates even on wide screens, confirming the CSS clamp works as expected.';
+      'A third sentence ensures truncation activates even on wide screens, confirming the CSS clamp works as expected. ' +
+      'A fourth and a fifth sentence keep the plain text above the three-line clamp of the activity diff at every viewport width, ' +
+      'because the diff now shows the visible words without the paragraph margins that used to add height.';
     const SHORT_DESC = 'Short initial description for expand test.';
     const TITLE = unique('Expand Toggle Test Ad');
 

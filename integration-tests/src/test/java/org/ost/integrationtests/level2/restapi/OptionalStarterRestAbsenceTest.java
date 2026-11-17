@@ -119,6 +119,25 @@ class OptionalStarterRestAbsenceTest extends AbstractPostgresIntegrationTest {
         });
     }
 
+    @Test
+    void withoutTheTaxonStarterDeletingOrRestoringATaxonAnswers503() {
+        runner("org.ost.taxon.").run(context -> {
+            assertThat(context.getStartupFailure()).isNull();
+            TestDataCleaner.cleanAll(context.getBean(JdbcClient.class));
+            MockMvc mvc = MockMvcBuilders.webAppContextSetup(context)
+                    .addFilters(context.getBean("springSecurityFilterChain", Filter.class)).build();
+            String authorization = authorization(mvc);
+
+            var deleted = mvc.perform(request(HttpMethod.DELETE, "/api/taxons/999999").header(HttpHeaders.AUTHORIZATION, authorization)
+                    .header(HttpHeaders.IF_MATCH, "\"0\"")).andReturn().getResponse();
+            var restored = mvc.perform(request(HttpMethod.POST, "/api/taxons/999999/restore").header(HttpHeaders.AUTHORIZATION, authorization))
+                    .andReturn().getResponse();
+
+            assertThat(deleted.getStatus()).isEqualTo(503);
+            assertThat(restored.getStatus()).isEqualTo(503);
+        });
+    }
+
     /** A server fault is a 5xx other than 503, a request that ended in an unhandled exception, or a context that did not start. */
     private static List<String> faults(Map<String, String> statuses) {
         return statuses.entrySet().stream()
@@ -242,7 +261,7 @@ class OptionalStarterRestAbsenceTest extends AbstractPostgresIntegrationTest {
         }
     }
 
-    /** Auditing for the entities' created-by and changed-by columns, which a Level 3 context enables through its repository support class. */
+    /** Enables JDBC auditing for the created-by and changed-by columns of the entities loaded in this runner's context. */
     @TestConfiguration
     @EnableJdbcAuditing
     static class AuditingConfig {

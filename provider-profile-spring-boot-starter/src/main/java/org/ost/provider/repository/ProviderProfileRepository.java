@@ -90,6 +90,18 @@ public class ProviderProfileRepository {
                 .query(ROW_MAPPER).optional();
     }
 
+    public List<ProviderProfileDto> findProviderProfilesByIds(@NonNull Long[] ids) {
+        return jdbcClient.sql(SELECT + "WHERE pp.id = ANY(:ids)")
+                .paramSource(new MapSqlParameterSource("ids", ids))
+                .query(ROW_MAPPER).list();
+    }
+
+    public List<ProviderProfileDto> findProviderProfilesByActorIds(@NonNull Long[] actorIds) {
+        return jdbcClient.sql(SELECT + "WHERE pp.actor_id = ANY(:ids)")
+                .paramSource(new MapSqlParameterSource("ids", actorIds))
+                .query(ROW_MAPPER).list();
+    }
+
     private static final List<SortField> SORT_FIELDS = List.of(
             SortField.of(ProviderProfileDto.Fields.id,        "pp.id"),
             SortField.of(ProviderProfileDto.Fields.kind,      "pp.kind"),

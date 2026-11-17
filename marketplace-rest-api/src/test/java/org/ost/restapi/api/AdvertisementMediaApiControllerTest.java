@@ -90,9 +90,10 @@ class AdvertisementMediaApiControllerTest {
     }
 
     @Test
-    void upload_withoutFiles_returnsBadRequest() throws Exception {
+    void upload_withoutFiles_returnsBadRequestWithoutCallingTheService() throws Exception {
         mockMvc.perform(multipart(MEDIA_PATH))
                 .andExpect(status().isBadRequest());
+        verifyNoInteractions(mediaService);
     }
 
     @Test

@@ -2,7 +2,6 @@ package org.ost.marketplace.ui.views.main.tabs.moderation.query;
 
 import com.vaadin.flow.spring.annotation.UIScope;
 import lombok.RequiredArgsConstructor;
-import org.ost.marketplace.services.i18n.I18nKey;
 import org.ost.marketplace.services.i18n.I18nService;
 import org.ost.marketplace.ui.mappers.ModerationQueueFilterMapper;
 import org.ost.marketplace.ui.query.QueryStatusBar;

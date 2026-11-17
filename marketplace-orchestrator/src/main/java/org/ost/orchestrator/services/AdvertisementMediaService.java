@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
 import org.ost.platform.attachment.dto.AttachmentItemDto;
 import org.ost.platform.attachment.model.AttachmentLimits;
+import org.ost.platform.core.model.EntityRef;
 import org.ost.platform.core.model.EntityType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -23,6 +24,7 @@ public class AdvertisementMediaService {
     private final AdvertisementSaveService advertisementSaveService;
     private final AuthorizationService authorizationService;
     private final TransactionTemplate tx;
+    private final StorageOrphanWarning storageOrphanWarning;
 
     public List<AttachmentItemDto> list(@NonNull Long adId) {
         requireExists(adId);
@@ -33,7 +35,7 @@ public class AdvertisementMediaService {
     public record UploadItem(String filename, InputStream content, long contentLength, String contentType) {
     }
 
-    /** Stores the whole batch or none of its database rows: count and sizes are checked first, and one history entry is recorded for the batch. */
+    /** Stores the whole batch or none of its database rows: count and sizes are checked first, and one history entry is recorded for the batch; {@code items} must not be empty. */
     public List<AttachmentItemDto> uploadAll(@NonNull Long actingUserId, @NonNull Long adId, @NonNull List<UploadItem> items) {
         requireCanEdit(actingUserId, adId);
         requireRoomFor(adId, items.size());
@@ -43,6 +45,7 @@ public class AdvertisementMediaService {
             }
         });
         return tx.execute(status -> {
+            storageOrphanWarning.registerOnRollback(new EntityRef(EntityType.ADVERTISEMENT, adId));
             List<AttachmentItemDto> saved = items.stream()
                     .map(item -> attachmentMediaService.uploadWithoutSnapshot(EntityType.ADVERTISEMENT, adId, item.filename(), item.content(),
                             item.contentLength(), item.contentType()))

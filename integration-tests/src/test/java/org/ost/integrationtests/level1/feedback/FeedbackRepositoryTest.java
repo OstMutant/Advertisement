@@ -580,4 +580,26 @@ class FeedbackRepositoryTest extends AbstractPostgresIntegrationTest {
                 PageRequest.of(0, 1), null);
         assertThat(firstPage).hasSize(1);
     }
+
+    @Test
+    void findExistingFeedbackIds_returnsOnlyIdsOfRealFeedbackRows() {
+        Feedback feedback = createFeedback(1L, EntityType.PROVIDER_PROFILE, newEntityId(), 4, "Good");
+        FeedbackComment reply = createComment(feedback.getId(), 2L, "Thanks");
+        long unknownId = Math.max(feedback.getId(), reply.getId()) + 1000;
+
+        Long[] asked = {feedback.getId(), unknownId};
+
+        assertThat(feedbackRepository.findExistingFeedbackIds(asked)).containsExactly(feedback.getId());
+    }
+
+    @Test
+    void findExistingCommentIds_returnsOnlyIdsOfRealReplies() {
+        Feedback feedback = createFeedback(1L, EntityType.PROVIDER_PROFILE, newEntityId(), 4, "Good");
+        FeedbackComment reply = createComment(feedback.getId(), 2L, "Thanks");
+        long unknownId = Math.max(feedback.getId(), reply.getId()) + 1000;
+
+        Long[] asked = {reply.getId(), unknownId};
+
+        assertThat(feedbackRepository.findExistingCommentIds(asked)).containsExactly(reply.getId());
+    }
 }

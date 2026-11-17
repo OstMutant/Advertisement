@@ -5071,8 +5071,9 @@
                 "type": "text/javascript",
                 "exec": [
                   "const body = pm.response.text(); const rpc = JSON.parse(body.includes(\"data:\") ? body.slice(body.lastIndexOf(\"data:\") + 5) : body);",
-                  "pm.test(\"not a tool error\", function () {",
-                  "  if (rpc.result.isError) { throw new Error(\"tool error: \" + rpc.result.content[0].text); }",
+                  "pm.test(\"hidden reply delete rejected\", function () {",
+                  "  if (!(rpc.result.isError === true)) { throw new Error(\"expected a tool error\"); }",
+                  "  if (!(rpc.result.content[0].text.startsWith(\"HTTP 409\"))) { throw new Error(\"expected HTTP 409\"); }",
                   "});"
                 ]
               }
@@ -5126,7 +5127,7 @@
                 }
               ]
             },
-            "description": "step: feedback.replydelete\nlabel: Delete reply\nkind: optional\n\nDeletes the flow user's reply to the review."
+            "description": "step: feedback.replydelete\nlabel: Reject hidden delete\nkind: optional\n\nTries to delete the flow user's reply while the flag has hidden it and expects a conflict; the reply is removed with its profile later."
           }
         },
         {

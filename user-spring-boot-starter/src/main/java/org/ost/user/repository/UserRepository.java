@@ -69,6 +69,8 @@ public class UserRepository {
             SqlBoundFilter.of(email, "u.email", SqlCondition::equalsTo)
     ));
 
+    private static final long REGISTRATION_LOCK_KEY = 7_405_902_118L;
+
     private final JdbcClient jdbcClient;
     private final UserCrudRepository crud;
     private final UserEditableFieldsCrudRepository editableFieldsCrud;
@@ -110,6 +112,13 @@ public class UserRepository {
         var params = new MapSqlParameterSource();
         String sql = "SELECT COUNT(*) FROM user_information u WHERE u.deleted_at IS NULL%s".formatted(FILTER.build(params, filter, " AND "));
         return jdbcClient.sql(sql).paramSource(params).query(Long.class).single();
+    }
+
+    /** Serializes registrations until the transaction ends, so two concurrent sign-ups on an empty table cannot both see no user. */
+    public void lockRegistrations() {
+        jdbcClient.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(:key)) AS t")
+                .param("key", REGISTRATION_LOCK_KEY)
+                .query(Integer.class).single();
     }
 
     public Optional<User> findByEmail(@NonNull String email) {

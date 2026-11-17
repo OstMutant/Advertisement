@@ -1,6 +1,8 @@
 package org.ost.restapi.api;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -14,6 +16,7 @@ import org.ost.platform.audit.dto.AuditTimelineItemDto;
 import org.ost.platform.core.model.ActionType;
 import org.ost.platform.core.model.ChangeEntry;
 import org.ost.platform.core.model.EntityType;
+import org.ost.restapi.api.audit.ActivityHistorySupport;
 import org.ost.restapi.api.paging.PagedResponseBuilder;
 import org.ost.restapi.api.paging.SortQueryParser;
 import org.springframework.data.domain.Sort;
@@ -52,13 +55,16 @@ public class AuditApiController {
         Sort sortObj = parsed.isSorted() ? parsed : Sort.by(Sort.Direction.DESC, AuditTimelineItemDto.Fields.createdAt);
         List<TimelineEntryResponse> items = auditQueryService.getTimelinePage(actorId, filter, sortObj, page, size).stream()
                 .map(item -> new TimelineEntryResponse(item.snapshotId(), item.entityRef().entityType(),
-                        item.entityRef().entityId(), item.actionType(), item.createdAt(), item.changedByActorId(), item.changes()))
+                        item.entityRef().entityId(), item.actionType(), item.createdAt(), item.changedByActorId(),
+                        ActivityHistorySupport.plainChanges(item.changes())))
                 .toList();
         return PagedResponseBuilder.build(httpRequest, page, size, auditQueryService.countTimeline(actorId, filter), items);
     }
 
     /** One recorded change of any entity in the global timeline. */
     public record TimelineEntryResponse(Long snapshotId, EntityType entityType, Long entityId, ActionType actionType,
-                                        Instant createdAt, Long actorId, List<ChangeEntry> changes) {
+                                        Instant createdAt, Long actorId,
+                                        @ArraySchema(schema = @Schema(oneOf = {ChangeEntry.FieldChange.class, ChangeEntry.MediaChange.class}))
+                                        List<ChangeEntry> changes) {
     }
 }

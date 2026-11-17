@@ -98,6 +98,73 @@ class FeedbackScenarioTest extends AbstractRestApiScenarioTest {
     }
 
     @Test
+    void hiddenReview_cannotBeEditedByItsAuthor_andIsNotEditable() throws Exception {
+        registerUserAndIssueApiKey("Admin");
+        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
+        RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
+        long profileId = createProviderProfile(owner);
+        String created = createReview(reviewer, profileId, 5, TEXT_GREAT);
+        String editPath = "/api/feedback/" + JsonScenarioUtils.extractId(created);
+        String ifMatch = "\"" + JsonScenarioUtils.extractLongField(created, "version") + "\"";
+
+        mockMvc.perform(get(feedbackPath(profileId)).header(HttpHeaders.AUTHORIZATION, bearer(reviewer)))
+                .andExpect(jsonPath("$[0].editable").value(true));
+
+        mockMvc.perform(post(editPath + "/flags")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(stranger))
+                        .contentType(MediaType.APPLICATION_JSON).content(FLAG_BODY))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get(feedbackPath(profileId)).header(HttpHeaders.AUTHORIZATION, bearer(reviewer)))
+                .andExpect(jsonPath("$[0].hidden").value(true))
+                .andExpect(jsonPath("$[0].editable").value(false));
+
+        mockMvc.perform(put(editPath)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(reviewer))
+                        .header(HttpHeaders.IF_MATCH, ifMatch)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"rating":4,"text":"Changed"}"""))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void hiddenReply_cannotBeEditedOrDeletedByTheOwner() throws Exception {
+        registerUserAndIssueApiKey("Admin");
+        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
+        RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
+        long profileId = createProviderProfile(owner);
+        long feedbackId = JsonScenarioUtils.extractId(createReview(reviewer, profileId, 5, TEXT_GREAT));
+        String replyPath = "/api/feedback/" + feedbackId + "/reply";
+        String reply = mockMvc.perform(post(replyPath)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"text":"Thank you"}"""))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+
+        mockMvc.perform(post(replyPath + "/flags")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(stranger))
+                        .contentType(MediaType.APPLICATION_JSON).content(FLAG_BODY))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get(feedbackPath(profileId)).header(HttpHeaders.AUTHORIZATION, bearer(owner)))
+                .andExpect(jsonPath("$[0].reply.hidden").value(true))
+                .andExpect(jsonPath("$[0].reply.editable").value(false));
+
+        mockMvc.perform(put(replyPath)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .header(HttpHeaders.IF_MATCH, "\"" + JsonScenarioUtils.extractLongField(reply, "version") + "\"")
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"text":"Edited reply"}"""))
+                .andExpect(status().isConflict());
+
+        mockMvc.perform(delete(replyPath).header(HttpHeaders.AUTHORIZATION, bearer(owner)))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
     void reply_onlyByProfileOwner() throws Exception {
         registerUserAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");

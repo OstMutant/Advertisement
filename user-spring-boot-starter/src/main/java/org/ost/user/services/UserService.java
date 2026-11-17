@@ -115,11 +115,13 @@ public class UserService {
     public void register(@Valid @NonNull SignUpDto dto, @NonNull String clientIp) {
         registerLimiter.checkAllowed(clientIp, "Too many failed registration attempts, try again later");
         log.info("User register: email={}", dto.getEmail());
+        String passwordHash = passwordEncoder.encode(dto.getPassword().trim());
+        repository.lockRegistrations();
         boolean isFirstUser = repository.countByFilter(UserFilterDto.empty()).equals(0L);
         User newUser = User.builder()
                 .name(dto.getName().trim())
                 .email(dto.getEmail().trim())
-                .passwordHash(passwordEncoder.encode(dto.getPassword().trim()))
+                .passwordHash(passwordHash)
                 .role(isFirstUser ? Role.ADMIN : Role.USER)
                 .build();
         User saved;
@@ -139,6 +141,10 @@ public class UserService {
 
     public Optional<UserDto> findById(@NonNull Long id) {
         return repository.findById(id).map(User::toDto);
+    }
+
+    public Optional<UserDto> findActiveById(@NonNull Long id) {
+        return repository.findActiveById(id).map(User::toDto);
     }
 
     public UserPrincipal toPrincipal(@NonNull User user) {

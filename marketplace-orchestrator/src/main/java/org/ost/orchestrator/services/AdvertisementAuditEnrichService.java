@@ -36,15 +36,15 @@ public class AdvertisementAuditEnrichService {
     public List<AuditTimelineItemDto<AdvertisementSnapshotDto>> mergeMediaChanges(
             List<AuditTimelineItemDto<AdvertisementSnapshotDto>> items) {
 
-        Map<Long, String> nameById = resolveNames(collectTimelineTaxonIds(items));
-        return items.stream().map(item -> mergeTimelineItem(item, nameById)).toList();
+        Map<Long, ChangeEntry.ListChange.Item> itemById = resolveItems(collectTimelineTaxonIds(items));
+        return items.stream().map(item -> mergeTimelineItem(item, itemById)).toList();
     }
 
     public List<AuditActivityItemDto<AdvertisementSnapshotDto>> enrichActivityItems(
             @NonNull List<AuditActivityItemDto<AdvertisementSnapshotDto>> items) {
 
-        Map<Long, String> nameById = resolveNames(collectActivityTaxonIds(items));
-        return items.stream().map(item -> mergeActivityItem(item, nameById)).toList();
+        Map<Long, ChangeEntry.ListChange.Item> itemById = resolveItems(collectActivityTaxonIds(items));
+        return items.stream().map(item -> mergeActivityItem(item, itemById)).toList();
     }
 
     public String getMediaStateForSnapshot(EntityRef ref, Long attachmentSnapshotId) {
@@ -65,12 +65,12 @@ public class AdvertisementAuditEnrichService {
     }
 
     private AuditTimelineItemDto<AdvertisementSnapshotDto> mergeTimelineItem(
-            AuditTimelineItemDto<AdvertisementSnapshotDto> item, Map<Long, String> nameById) {
+            AuditTimelineItemDto<AdvertisementSnapshotDto> item, Map<Long, ChangeEntry.ListChange.Item> itemById) {
         if (item.entityRef().entityType() != EntityType.ADVERTISEMENT) return item;
         AdvertisementSnapshotDto snapshot = item.snapshotData();
         if (snapshot == null) return item;
 
-        List<ChangeEntry> merged = mergeChanges(item.changes(), snapshot, item.prevSnapshotData(), nameById, false);
+        List<ChangeEntry> merged = mergeChanges(item.changes(), snapshot, item.prevSnapshotData(), itemById, false);
         return item.withChanges(merged);
     }
 
@@ -86,11 +86,11 @@ public class AdvertisementAuditEnrichService {
     }
 
     private AuditActivityItemDto<AdvertisementSnapshotDto> mergeActivityItem(
-            AuditActivityItemDto<AdvertisementSnapshotDto> item, Map<Long, String> nameById) {
+            AuditActivityItemDto<AdvertisementSnapshotDto> item, Map<Long, ChangeEntry.ListChange.Item> itemById) {
         AdvertisementSnapshotDto snapshot = item.snapshotData();
         if (snapshot == null) return item;
 
-        List<ChangeEntry> merged = mergeChanges(item.changes(), snapshot, item.prevSnapshotData(), nameById, true);
+        List<ChangeEntry> merged = mergeChanges(item.changes(), snapshot, item.prevSnapshotData(), itemById, true);
         return merged == item.changes() ? item : item.withChanges(merged);
     }
 
@@ -98,10 +98,10 @@ public class AdvertisementAuditEnrichService {
 
     // skipMediaMergeIfUnchanged: Activity skips an unchanged media entry; Timeline always merges it.
     private List<ChangeEntry> mergeChanges(List<ChangeEntry> changes, AdvertisementSnapshotDto snapshot,
-                                            AdvertisementSnapshotDto prev, Map<Long, String> nameById,
+                                            AdvertisementSnapshotDto prev, Map<Long, ChangeEntry.ListChange.Item> itemById,
                                             boolean skipMediaMergeIfUnchanged) {
         List<ChangeEntry> resolved = resolveAdKind(
-                resolveCity(resolveCategories(changes, snapshot, prev, nameById), snapshot, prev, nameById),
+                resolveCity(resolveCategories(changes, snapshot, prev, itemById), snapshot, prev, itemById),
                 snapshot, prev);
 
         Long attachId     = snapshot.attachmentSnapshotId();
@@ -131,46 +131,45 @@ public class AdvertisementAuditEnrichService {
     private static List<ChangeEntry> resolveCategories(List<ChangeEntry> changes,
                                                         AdvertisementSnapshotDto snapshot,
                                                         AdvertisementSnapshotDto prev,
-                                                        Map<Long, String> nameById) {
-        if (nameById.isEmpty()) return changes;
+                                                        Map<Long, ChangeEntry.ListChange.Item> itemById) {
+        if (itemById.isEmpty()) return changes;
         List<Long> currIds = snapshot.categoryIds();
         List<Long> prevIds = prev != null ? prev.categoryIds() : List.of();
-        return resolveField(changes, AdvertisementSnapshotDto.Fields.categoryIds,
+        return resolveListField(changes, AdvertisementSnapshotDto.Fields.categoryIds,
                 !currIds.isEmpty() || !prevIds.isEmpty(),
-                idsToNames(currIds, nameById), idsToNames(prevIds, nameById));
+                idsToItems(prevIds, itemById), idsToItems(currIds, itemById));
     }
 
     private static List<ChangeEntry> resolveCity(List<ChangeEntry> changes,
                                                   AdvertisementSnapshotDto snapshot,
                                                   AdvertisementSnapshotDto prev,
-                                                  Map<Long, String> nameById) {
-        if (nameById.isEmpty()) return changes;
+                                                  Map<Long, ChangeEntry.ListChange.Item> itemById) {
+        if (itemById.isEmpty()) return changes;
         Long currId = snapshot.cityTaxonId();
         Long prevId = prev != null ? prev.cityTaxonId() : null;
-        return resolveField(changes, AdvertisementSnapshotDto.Fields.cityTaxonId,
+        return resolveListField(changes, AdvertisementSnapshotDto.Fields.cityTaxonId,
                 currId != null || prevId != null,
-                idToName(currId, nameById), idToName(prevId, nameById));
+                idToItems(prevId, itemById), idToItems(currId, itemById));
     }
 
-    // Relabels the field's change entry with resolved names, appending one when the field has a value but no entry.
-    private static List<ChangeEntry> resolveField(List<ChangeEntry> changes, String field,
-                                                   boolean hasValue, String currResolved, String prevResolved) {
-        List<ChangeEntry> resolved = changes.stream()
-                .map(entry -> entry.replaceIfField(field, _ -> prevResolved, _ -> currResolved))
-                .toList();
-        boolean hasEntry = resolved.stream().anyMatch(
-                e -> e instanceof ChangeEntry.FieldChange(var f, _, _) && f.equals(field));
-        if (hasEntry || !hasValue) return resolved;
-        List<ChangeEntry> withEntry = new ArrayList<>(resolved);
-        withEntry.add(new ChangeEntry.FieldChange(field, null, currResolved));
+    // Replaces the field's change entry with a list change of resolved items, appending one when the field has a value but no entry.
+    private static List<ChangeEntry> resolveListField(List<ChangeEntry> changes, String field, boolean hasValue,
+                                                       List<ChangeEntry.ListChange.Item> prevItems,
+                                                       List<ChangeEntry.ListChange.Item> currItems) {
+        ChangeEntry.ListChange resolved = new ChangeEntry.ListChange(field, prevItems, currItems);
+        boolean hasEntry = changes.stream().anyMatch(e -> e.touchesField(field));
+        if (hasEntry) {
+            return changes.stream().map(e -> e.touchesField(field) ? (ChangeEntry) resolved : e).toList();
+        }
+        if (!hasValue) return changes;
+        List<ChangeEntry> withEntry = new ArrayList<>(changes);
+        withEntry.add(resolved);
         return withEntry;
     }
 
-    // AdKind is never absent, so this only relabels an entry diff() already produced -- never manufactures one.
+    // Relabels an existing adKind entry with its display label (empty for a null kind); never creates an entry.
     private List<ChangeEntry> resolveAdKind(List<ChangeEntry> changes, AdvertisementSnapshotDto snapshot, AdvertisementSnapshotDto prev) {
-        boolean hasEntry = changes.stream().anyMatch(
-                e -> e instanceof ChangeEntry.FieldChange(var f, _, _)
-                        && f.equals(AdvertisementSnapshotDto.Fields.adKind));
+        boolean hasEntry = changes.stream().anyMatch(e -> e.touchesField(AdvertisementSnapshotDto.Fields.adKind));
         if (!hasEntry) return changes;
 
         return changes.stream()
@@ -183,24 +182,24 @@ public class AdvertisementAuditEnrichService {
         return kind == null ? "" : uiLabelHook.labelFor(kind);
     }
 
-    private static String idsToNames(List<Long> ids, Map<Long, String> nameById) {
+    private static List<ChangeEntry.ListChange.Item> idsToItems(List<Long> ids, Map<Long, ChangeEntry.ListChange.Item> itemById) {
         return ids.stream()
-                .map(id -> nameById.getOrDefault(id, String.valueOf(id)))
-                .collect(Collectors.joining(", "));
+                .map(id -> itemById.getOrDefault(id, new ChangeEntry.ListChange.Item(String.valueOf(id), false)))
+                .toList();
     }
 
-    private static String idToName(Long id, Map<Long, String> nameById) {
-        return id == null ? "" : idsToNames(List.of(id), nameById);
+    private static List<ChangeEntry.ListChange.Item> idToItems(Long id, Map<Long, ChangeEntry.ListChange.Item> itemById) {
+        return id == null ? List.of() : idsToItems(List.of(id), itemById);
     }
 
-    private Map<Long, String> resolveNames(Set<Long> ids) {
+    private Map<Long, ChangeEntry.ListChange.Item> resolveItems(Set<Long> ids) {
         if (ids.isEmpty()) return Map.of();
         return taxonLookupService.findByIds(ids, currentLocaleService.getCurrentLocale())
                 .entrySet().stream()
-                .collect(Collectors.toMap(Map.Entry::getKey, e -> nameOrStrikethrough(e.getValue())));
+                .collect(Collectors.toMap(Map.Entry::getKey, e -> toItem(e.getValue())));
     }
 
-    private String nameOrStrikethrough(TaxonDto taxon) {
-        return taxon.isDeleted() ? uiLabelHook.markDeleted(taxon.getName()) : taxon.getName();
+    private static ChangeEntry.ListChange.Item toItem(TaxonDto taxon) {
+        return new ChangeEntry.ListChange.Item(taxon.getName(), taxon.isDeleted());
     }
 }

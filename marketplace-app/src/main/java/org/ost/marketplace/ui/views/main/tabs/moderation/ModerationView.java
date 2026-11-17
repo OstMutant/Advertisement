@@ -30,7 +30,11 @@ import org.ost.marketplace.ui.views.services.pagination.SettingsPaginationBindin
 import org.ost.platform.user.dto.UserSettingsDto;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import static org.ost.marketplace.services.i18n.I18nKey.MODERATION_BUTTON_APPROVE;
 import static org.ost.marketplace.services.i18n.I18nKey.MODERATION_FIELD_AUTHOR;
@@ -46,7 +50,7 @@ import static org.ost.marketplace.services.i18n.I18nKey.MODERATION_NOTIFICATION_
 import static org.ost.marketplace.services.i18n.I18nKey.MODERATION_NOTIFICATION_CONFIRMED;
 import static org.ost.marketplace.services.i18n.I18nKey.MODERATION_NOTIFICATION_ERROR;
 
-/** The Moderation tab -- newest-first merged queue of flagged feedback entries and replies, visible only to MODERATOR/ADMIN. Rendered as cards (not a Grid) since field content is too long for grid cells. */
+/** The Moderation tab: a newest-first merged queue of flagged feedback entries and replies, rendered as cards and left empty when access.canView() is false. */
 @Slf4j
 @SpringComponent
 @UIScope
@@ -105,7 +109,7 @@ public class ModerationView extends VerticalLayout {
         this.onOpenProviderProfile = onOpenProviderProfile;
     }
 
-    // Re-fetches the queue on each call; the view does not refresh itself on tab toggles.
+    // Re-fetches the moderation queue with the current filter, sort and page.
     public void refreshOnTabSelect() {
         refresh();
     }
@@ -124,7 +128,12 @@ public class ModerationView extends VerticalLayout {
             FeedbackAccessService.ModerationQueuePage result =
                     feedbackAccessService.findModerationQueue(access.getCurrentUserId(), filter, sort, paginationBar.getCurrentPage(), paginationBar.getPageSize());
             listContainer.removeAll();
-            result.items().forEach(item -> listContainer.add(buildCard(item)));
+            if (!result.items().isEmpty()) {
+                Map<Long, ProviderProfileDto> reportedProfiles = reportedProfilesOf(result.items());
+                Map<Long, ProviderProfileDto> authorProfiles = providerProfileReadService.findByActorIds(
+                        result.items().stream().map(ModerationQueueItemDto::getAuthorId).collect(Collectors.toSet()));
+                result.items().forEach(item -> listContainer.add(buildCard(item, reportedProfiles, authorProfiles)));
+            }
             emptyStateLabel.setVisible(result.items().isEmpty());
             paginationBar.setTotalCount(result.totalCount());
         } catch (Exception ex) {
@@ -138,16 +147,26 @@ public class ModerationView extends VerticalLayout {
         }
     }
 
-    private Div buildCard(ModerationQueueItemDto item) {
+    // The reported profiles of a page, with the actor's name, read once for the whole page.
+    private Map<Long, ProviderProfileDto> reportedProfilesOf(List<ModerationQueueItemDto> items) {
+        Map<Long, ProviderProfileDto> found = providerProfileReadService.findByIds(
+                items.stream().map(ModerationQueueItemDto::getEntityId).collect(Collectors.toSet()));
+        if (found.isEmpty()) return Map.of();
+        return enrichmentService.enrichWithActorInfo(List.copyOf(found.values())).stream()
+                .collect(Collectors.toMap(ProviderProfileDto::getId, Function.identity()));
+    }
+
+    private Div buildCard(ModerationQueueItemDto item, Map<Long, ProviderProfileDto> reportedProfiles,
+                          Map<Long, ProviderProfileDto> authorProfiles) {
         Div card = new Div();
         card.addClassName("feedback-entry");
         card.addClassName("moderation-card");
 
-        card.add(buildFieldRow(i18n.get(MODERATION_FIELD_REPORTED_PROFILE), buildReportedProfileValue(item)));
+        card.add(buildFieldRow(i18n.get(MODERATION_FIELD_REPORTED_PROFILE), buildReportedProfileValue(item, reportedProfiles)));
         card.add(buildFieldRow(i18n.get(MODERATION_FIELD_TYPE), new Span(item.getType().name())));
         card.add(buildFieldRow(i18n.get(MODERATION_FIELD_STATUS), new Span(item.getModerationStatus().name())));
         card.add(buildFieldRow(i18n.get(MODERATION_FIELD_CONTENT), buildContentValue(item)));
-        card.add(buildFieldRow(i18n.get(MODERATION_FIELD_AUTHOR), buildAuthorValue(item)));
+        card.add(buildFieldRow(i18n.get(MODERATION_FIELD_AUTHOR), buildAuthorValue(item, authorProfiles)));
         card.add(buildFieldRow(i18n.get(MODERATION_FIELD_REASON), new Span(item.getModerationReason())));
         card.add(buildFieldRow(i18n.get(MODERATION_FIELD_REPORTED), new Span(TimeZoneUtil.formatInstantHuman(item.getCreatedAt()))));
         card.add(buildActionRow(item));
@@ -174,15 +193,14 @@ public class ModerationView extends VerticalLayout {
         return value;
     }
 
-    private Span buildReportedProfileValue(ModerationQueueItemDto item) {
-        return providerProfileReadService.findById(item.getEntityId())
-                .map(enrichmentService::enrichWithActor)
+    private Span buildReportedProfileValue(ModerationQueueItemDto item, Map<Long, ProviderProfileDto> reportedProfiles) {
+        return Optional.ofNullable(reportedProfiles.get(item.getEntityId()))
                 .map(profile -> buildProfileLink(profile.getId(), profile.getActorName()))
                 .orElseGet(() -> new Span("—"));
     }
 
-    private Span buildAuthorValue(ModerationQueueItemDto item) {
-        return providerProfileReadService.findByActorId(item.getAuthorId())
+    private Span buildAuthorValue(ModerationQueueItemDto item, Map<Long, ProviderProfileDto> authorProfiles) {
+        return Optional.ofNullable(authorProfiles.get(item.getAuthorId()))
                 .map(profile -> buildProfileLink(profile.getId(), item.getAuthorName()))
                 .orElseGet(() -> new Span(item.getAuthorName()));
     }

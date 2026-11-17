@@ -48,6 +48,7 @@ class AdvertisementMediaServiceTest {
     @Mock private AdvertisementSaveService advertisementSaveService;
     @Mock private AuthorizationService authorizationService;
     @Mock private TransactionTemplate tx;
+    @Mock private StorageOrphanWarning storageOrphanWarning;
 
     private AdvertisementMediaService service;
 
@@ -59,7 +60,7 @@ class AdvertisementMediaServiceTest {
             return null;
         }).when(tx).executeWithoutResult(any());
         service = new AdvertisementMediaService(attachmentMediaService, advertisementReadService,
-                advertisementSaveService, authorizationService, tx);
+                advertisementSaveService, authorizationService, tx, storageOrphanWarning);
     }
 
     // ── uploadAll ────────────────────────────────────────────────────────

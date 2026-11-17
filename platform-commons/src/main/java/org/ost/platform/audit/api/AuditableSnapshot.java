@@ -4,9 +4,7 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import org.ost.platform.core.model.ChangeEntry;
 import org.ost.platform.core.model.EntityType;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
@@ -22,13 +20,8 @@ public interface AuditableSnapshot {
 
     /** Returns every field from {@link #allFields()}, not only the ones present in {@code changes} — unchanged fields pass through unmarked. */
     default List<ChangeEntry> expandWithChanges(List<ChangeEntry> changes) {
-        Map<String, ChangeEntry.FieldChange> index = new HashMap<>();
-        changes.stream()
-                .filter(ChangeEntry.FieldChange.class::isInstance)
-                .map(ChangeEntry.FieldChange.class::cast)
-                .forEach(fc -> index.put(fc.field(), fc));
         return allFields().stream()
-                .<ChangeEntry>map(f -> index.getOrDefault(f.field(), f))
+                .<ChangeEntry>map(f -> changes.stream().filter(c -> c.touchesField(f.field())).findFirst().orElse(f))
                 .toList();
     }
 

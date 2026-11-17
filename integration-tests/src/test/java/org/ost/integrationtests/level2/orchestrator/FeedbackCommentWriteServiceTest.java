@@ -79,11 +79,6 @@ class FeedbackCommentWriteServiceTest extends AbstractPostgresIntegrationTest {
                 }
 
                 @Override
-                public String markDeleted(String name) {
-                    return name;
-                }
-
-                @Override
                 public String noMediaPlaceholder() {
                     return "";
                 }

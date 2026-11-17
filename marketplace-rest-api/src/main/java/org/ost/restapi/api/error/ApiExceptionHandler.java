@@ -7,6 +7,7 @@ import org.ost.platform.core.OptionalComponentUnavailableException;
 import org.ost.platform.core.SelfActionNotAllowedException;
 import org.ost.platform.core.StaleWriteException;
 import org.ost.platform.core.TooManyAttemptsException;
+import org.ost.platform.feedback.model.FeedbackHiddenException;
 import org.ost.platform.feedback.model.FeedbackNotFlaggableException;
 import org.ost.platform.feedback.model.FeedbackNotModeratableException;
 import org.ost.platform.taxon.model.TaxonNotDeletedException;
@@ -77,6 +78,12 @@ public class ApiExceptionHandler {
     @ExceptionHandler(FeedbackNotModeratableException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public ErrorResponse handleFeedbackNotModeratable(FeedbackNotModeratableException ex) {
+        return new ErrorResponse(ex.getMessage());
+    }
+
+    @ExceptionHandler(FeedbackHiddenException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse handleFeedbackHidden(FeedbackHiddenException ex) {
         return new ErrorResponse(ex.getMessage());
     }
 

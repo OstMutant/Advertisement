@@ -14,7 +14,7 @@
  *   switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList) and
  *   05-marketplace-advertisement-flow.spec.js (all remaining exports); selectAdKind is also
  *   required internally by seed.flow.js.
- * Outputs: exports MINIMAL_WEBM, RICH_TAGS, assertAllRichTags, runCreateAdvertisementFlow,
+ * Outputs: exports MINIMAL_WEBM, RICH_TAGS, assertAllRichTags, assertRichTextShownAsPlainText, runCreateAdvertisementFlow,
  *   runEditAdvertisementFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow,
  *   cardByTitle, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle,
  *   closeOverlayToList, deleteAllGalleryItems, selectAdKind.
@@ -272,6 +272,24 @@ const RICH_TEXT_FIRST_WORD = 'bold';
 function assertAllRichTags(expect, html, context) {
   for (const tag of RICH_TAGS) {
     expect(html, `${context} should contain ${tag}`).toContain(tag);
+  }
+}
+
+const RICH_TEXT_WORDS = ['bold', 'italic', 'underline', 'strike', 'quote', 'ordered', 'bullet', 'h1', 'h2', 'h3', 'link'];
+
+/**
+ * Asserts an HTML string shows the rich text of {@link typeAllFormats} as its visible words only: every word is present and no rich tag is.
+ * @param {import('@playwright/test').Expect} expect
+ * @param {string} html
+ * @param {string} context label used in the failure message (e.g. 'activity diff').
+ * @returns {void}
+ */
+function assertRichTextShownAsPlainText(expect, html, context) {
+  for (const word of RICH_TEXT_WORDS) {
+    expect(html, `${context} should show the word ${word}`).toContain(word);
+  }
+  for (const tag of RICH_TAGS) {
+    expect(html, `${context} should not contain ${tag}`).not.toContain(tag);
   }
 }
 
@@ -548,7 +566,7 @@ async function runEditAdvertisementFlow(page, expect, { originalTitle, originalD
       const n = await items.count();
       let allHtml = '';
       for (let i = 0; i < n; i++) allHtml += await items.nth(i).innerHTML();
-      assertAllRichTags(expect, allHtml, 'activity diff');
+      assertRichTextShownAsPlainText(expect, allHtml, 'activity diff');
       await screenshot(page, `${screenshotPrefix}-v3-activity-rich`);
     }
   });
@@ -571,7 +589,7 @@ async function runEditAdvertisementFlow(page, expect, { originalTitle, originalD
       const fmtItemCount = await fmtItems.count();
       let fmtHtml = '';
       for (let i = 0; i < fmtItemCount; i++) fmtHtml += await fmtItems.nth(i).innerHTML();
-      expect(fmtHtml, 'format-only edit should record description change with <em>').toContain('<em>');
+      assertRichTextShownAsPlainText(expect, fmtHtml, 'format-only edit description change');
       await screenshot(page, `${screenshotPrefix}-format-only-activity`);
     });
   }
@@ -730,12 +748,10 @@ async function runEditAdvertisementFlow(page, expect, { originalTitle, originalD
  * @param {number} [params.rowsBeforeRestore=3] history rows visible before restoring.
  * @param {number} [params.targetRestoredVersion] expected version number after saving the
  *   restored form, if different from rowsBeforeRestore + 1.
- * @param {number} [params.restoreCountAfterRestore] expected restore-button count after restoring,
- *   if different from (rowsBeforeRestore + 1) - 1.
  * @param {string} params.screenshotPrefix
  * @returns {Promise<void>}
  */
-async function runRestoreAdvertisementFlow(page, expect, { currentTitle, restoredTitle, restoredDescription, rowsBeforeRestore = 3, targetRestoredVersion = null, restoreCountAfterRestore = null, screenshotPrefix }) {
+async function runRestoreAdvertisementFlow(page, expect, { currentTitle, restoredTitle, restoredDescription, rowsBeforeRestore = 3, targetRestoredVersion = null, screenshotPrefix }) {
   const overlay = await openCardOverlay(page, cardByTitle(page, currentTitle), screenshotPrefix);
 
   await switchToEditMode(page, overlay, null);
@@ -765,7 +781,7 @@ async function runRestoreAdvertisementFlow(page, expect, { currentTitle, restore
   const restoredVersionNum  = targetRestoredVersion ?? restoredRowCount;
   const activityListAfter = await openActivityTab(overlay);
   await expect(activityListAfter.locator('.entity-activity-row')).toHaveCount(restoredRowCount, { timeout: 5000 });
-  await expect(activityListAfter.locator('.entity-activity-restore-btn')).toHaveCount(restoreCountAfterRestore ?? (restoredRowCount - 1), { timeout: 5000 });
+  await expect(activityListAfter.locator('.entity-activity-restore-btn')).toHaveCount(restoredRowCount - 1, { timeout: 5000 });
 
   const row0 = activityListAfter.locator('.entity-activity-row').nth(0);
   await expect(row0.locator('.entity-activity-action')).toContainText(/updated|оновлено/i);
@@ -842,4 +858,4 @@ async function runCrossUserMediaReplaceFlow(page, expect, { adTitle, startingVer
   [img1, img2].forEach(p => { try { fs.unlinkSync(p); } catch (_) {} });
 }
 
-module.exports = { MINIMAL_WEBM, RICH_TAGS, assertAllRichTags, runCreateAdvertisementFlow, runEditAdvertisementFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow, cardByTitle, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList, deleteAllGalleryItems, selectAdKind };
+module.exports = { MINIMAL_WEBM, RICH_TAGS, assertAllRichTags, assertRichTextShownAsPlainText, runCreateAdvertisementFlow, runEditAdvertisementFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow, cardByTitle, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList, deleteAllGalleryItems, selectAdKind };

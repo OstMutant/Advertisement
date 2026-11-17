@@ -99,4 +99,10 @@ public interface FeedbackPort {
 
     /** True total count matching the same filter as {@link #findModerationQueue}, independent of page/size. */
     int countModerationQueue(@NonNull ModerationQueueFilterDto filter);
+
+    /** Subset of {@code ids} that are existing feedback rows. */
+    Set<Long> findExistingFeedbackIds(@NonNull Set<Long> ids);
+
+    /** Subset of {@code ids} that are existing feedback comment rows. */
+    Set<Long> findExistingCommentIds(@NonNull Set<Long> ids);
 }

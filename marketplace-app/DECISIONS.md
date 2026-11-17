@@ -2485,7 +2485,7 @@ types implement `Configurable`, contradicting the `UiComponentFactory` vs `Compo
 
 **Changed:** 2026-11-15
 
-**Verified:** 2026-11-15
+**Verified:** 2026-11-16
 
 **Context:** The app was a pure single-route Vaadin SPA (`MainView` at `@Route("")`); opening an
 advertisement was entirely session-state-driven
@@ -2523,7 +2523,8 @@ overlay's open/closed state.
    `property=`; Twitter's own spec falls back to `og:title`/`og:description`/`og:image` for
    anything not `twitter:`-prefixed, so no other `twitter:*` tags are needed. `og:image` carries a
    cache-busting `?v=<updatedAt-epoch-second>` suffix (`versionedImageUrl(ad)`, appends `&v=...`
-   if the URL already has a query string) — editing an ad's photo changes `updatedAt`, changes the
+   if the URL already has a query string; no `og:image` at all when the lead media is an uploaded
+   video file, and no suffix when `updatedAt` is unknown) — editing an ad's photo changes `updatedAt`, changes the
    query string, and FB/Telegram's per-URL preview cache treats it as a new image, with no manual
    cache-buster step needed after an edit. A `<script type="application/ld+json">` `Product` block
    (`@context`, `@type`, `name`, `description`, `url`, `image`) is appended alongside the meta
@@ -3291,6 +3292,8 @@ the intent.
 
 **Status:** Accepted
 
+**Verified:** 2026-11-16
+
 **Applied:** 1
 
 **Context:** ADR-067 anticipated this batch as "the future Account overlay" while designing the
@@ -3301,7 +3304,7 @@ split — Settings and the then-new Provider Profile section opened directly int
 with no read-only view first.
 
 **Decision:** `SettingsOverlay` and `UserOverlay` are replaced by one `AccountOverlay`, opened from
-both the header (self-service) and the Users grid (admin/moderator editing another user), with
+both the header (self-service) and the Users grid (an administrator editing another user), with
 three tabs: Name, Settings, Provider Profile. Provider Profile gains the same View/Edit split
 Advertisement/Taxon/City already have (`ProviderProfileViewModeHandler`/
 `ProviderProfileFormOverlayModeHandler`), so all three tabs — and every other domain overlay in the
@@ -3309,11 +3312,12 @@ app — now follow the same View-first, Edit-on-request shape. History/restore f
 ADR-067's shared `EntityActivityOverlay` stacked-overlay mechanism, opened via a
 `.{domain}-history-button` icon button rather than a tab.
 
-Both `AccountNameFormModeHandler`/`SettingsFormModeHandler` gained a defensive
-`AccessEvaluator.canEditUserAccount()` re-check inside `activate()` — the Users grid's Edit action
-reaches a form handler directly, bypassing the View mode's own Edit-button gate (which only blocks
-navigating *into* Edit, not the form's own field/button state once already there), and Settings has
-no View mode to gate at all.
+`AccountNameFormModeHandler` gained a defensive `AccessEvaluator.canEditUserAccount()` re-check
+inside `activate()` — the Users grid's Edit action reaches a form handler directly, bypassing the
+View mode's own Edit-button gate (which only blocks navigating *into* Edit, not the form's own
+field/button state once already there). `SettingsFormModeHandler` has no View mode to gate at all
+and re-checks `AccessEvaluator.isStrictOwner()` instead, since page-size settings are personal and
+the service refuses every other actor; the restore of a past revision follows the same rule.
 
 **Consequences:** the old `UserFormOverlayModeHandler`/`UserViewOverlayModeHandler` classes are
 gone, replaced by `AccountNameFormModeHandler`/`AccountNameViewModeHandler`. Landed in the same

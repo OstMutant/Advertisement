@@ -63,7 +63,9 @@ Java package root: `org.ost.restapi`
   filter/sort/pagination query params, no dependency on this package.
 - `org.ost.restapi.api.audit` — `ActivityHistorySupport`, a Spring component over `AuditQueryService`
   that is the shared read side of every resource's history; its nested records `HistoryEntryResponse`
-  and `SnapshotResponse` are the history response shapes. Reused by the `/history` methods of
+  and `SnapshotResponse` are the history response shapes; its `plainChanges` turns a list-valued
+  change into plain text, so the history and timeline responses carry only field and media entries,
+  as their schema declares. Reused by the `/history` methods of
   `AdvertisementApiController`, `ProviderProfileApiController`, `TaxonApiController` and
   `UserApiController` (including `/me/settings/history`), so no resource maps audit data itself.
 - `org.ost.restapi.api.patch` — `MergePatchSupport`, a Spring component that applies a JSON Merge

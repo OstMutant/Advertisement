@@ -36,7 +36,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Testcontainers repository test of {@link AdvertisementRepository}'s dynamic-SQL paths against real production SQL, booting the
- * user starter too because {@code AdvertisementAutoConfiguration} has {@code @DependsOn("userLiquibase")}.
+ * user starter too, since the test creates real user rows as advertisement owners.
  */
 @SpringBootTest(classes = {
         AdvertisementAutoConfiguration.class,

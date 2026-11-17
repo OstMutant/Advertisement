@@ -6,7 +6,6 @@ import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
 import org.ost.platform.advertisement.dto.AdvertisementFilterDto;
 import org.ost.marketplace.ui.query.sort.CustomSort;
 import org.ost.marketplace.ui.mappers.AdvertisementFilterMapper;
-import org.ost.marketplace.services.i18n.I18nKey;
 import org.ost.marketplace.services.i18n.I18nService;
 import org.ost.marketplace.ui.query.filter.ValidationService;
 import org.ost.marketplace.ui.query.QueryStatusBar;

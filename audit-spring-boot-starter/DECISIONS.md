@@ -257,12 +257,12 @@ the `audit.*` namespace prefix. The starter ships no properties files and no i18
 
 ## ADR-017: `audit.changes.*` field-label namespace convention
 **Status:** Accepted
-**Verified:** 2026-11-15
+**Verified:** 2026-11-16
 
 **Context:** Field-level change labels shown in the Activity/Timeline UI need a clear i18n
 namespace to avoid collision between entity domains (e.g. Advertisement's `title` vs. User's
 `name`). `ChangeEntry` (`platform-commons/.../core/model/ChangeEntry.java`) is a sealed interface
-with two variants, `FieldChange` and `MediaChange` — neither carries an i18n key; no label is
+with three variants, `FieldChange`, `ListChange` and `MediaChange` — none carries an i18n key; no label is
 ever persisted in `audit_log`. Labels are resolved at **render time**: `AuditTimelineRowRenderer`
 (marketplace-app) maps a raw field key (e.g. `"nameEn"`, `"categoryIds"`) to a human label via the
 single consolidated `I18nKey` enum.

@@ -16,6 +16,7 @@ import org.ost.platform.providerprofile.spi.ProviderProfilePort;
 import org.springframework.data.domain.Sort;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -80,5 +81,37 @@ class ProviderProfileReadServiceTest {
 
         assertThat(service.count(filter)).isEqualTo(2);
         verify(port).count(filter, scope);
+    }
+
+    @Test
+    void findByIds_starterPresent_returnsTheMapOfThePort() {
+        ProviderProfileDto profile = ProviderProfileDto.builder().id(7L).actorId(100L).build();
+        when(portFactory.findIfAvailable()).thenReturn(Optional.of(port));
+        when(port.findByIds(Set.of(7L))).thenReturn(Map.of(7L, profile));
+
+        assertThat(service.findByIds(Set.of(7L))).containsExactly(Map.entry(7L, profile));
+    }
+
+    @Test
+    void findByIds_starterAbsent_returnsNoProfile() {
+        when(portFactory.findIfAvailable()).thenReturn(Optional.empty());
+
+        assertThat(service.findByIds(Set.of(7L))).isEmpty();
+    }
+
+    @Test
+    void findByActorIds_starterPresent_returnsTheMapOfThePort() {
+        ProviderProfileDto profile = ProviderProfileDto.builder().id(7L).actorId(100L).build();
+        when(portFactory.findIfAvailable()).thenReturn(Optional.of(port));
+        when(port.findByActorIds(Set.of(100L))).thenReturn(Map.of(100L, profile));
+
+        assertThat(service.findByActorIds(Set.of(100L))).containsExactly(Map.entry(100L, profile));
+    }
+
+    @Test
+    void findByActorIds_starterAbsent_returnsNoProfile() {
+        when(portFactory.findIfAvailable()).thenReturn(Optional.empty());
+
+        assertThat(service.findByActorIds(Set.of(100L))).isEmpty();
     }
 }
