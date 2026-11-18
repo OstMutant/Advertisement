@@ -61,11 +61,12 @@ public class ProviderProfileService {
 
     @Transactional
     public Long save(@NonNull @Valid ProviderProfileSaveDto dto, @NonNull Long targetUserId, @NonNull Long actingUserId, boolean actingUserIsPrivileged) {
-        if (dto.kind() == ProviderKind.SUPPORT && !actingUserIsPrivileged) {
+        Optional<ProviderProfile> before = dto.id() == null ? Optional.empty() : repository.findById(dto.id());
+        boolean alreadySupport = before.map(p -> p.getKind() == ProviderKind.SUPPORT).orElse(false);
+        if (dto.kind() == ProviderKind.SUPPORT && !actingUserIsPrivileged && !alreadySupport) {
             throw new IllegalStateException("Only a privileged actor may set kind=SUPPORT");
         }
         log.info("ProviderProfile save: id={}, targetUserId={}, actingUserId={}, isNew={}", dto.id(), targetUserId, actingUserId, dto.id() == null);
-        Optional<ProviderProfile> before = dto.id() == null ? Optional.empty() : repository.findById(dto.id());
         ProviderProfile entity = buildEntity(dto, targetUserId, before.orElse(null));
         return repository.save(entity).getId();
     }

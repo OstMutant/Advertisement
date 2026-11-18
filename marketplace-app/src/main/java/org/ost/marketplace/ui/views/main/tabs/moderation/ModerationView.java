@@ -7,6 +7,7 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.spring.annotation.SpringComponent;
 import com.vaadin.flow.spring.annotation.UIScope;
 import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.ost.marketplace.services.i18n.I18nService;
@@ -102,6 +103,11 @@ public class ModerationView extends VerticalLayout {
         settingsPaginationBinding.register(paginationBar, UserSettingsDto::getModerationPageSize, this::refresh);
 
         refresh();
+    }
+
+    @PreDestroy
+    public void destroy() {
+        settingsPaginationBinding.unregister();
     }
 
     /** Stores the callback that receives a provider-profile id when a card's profile link is clicked. */

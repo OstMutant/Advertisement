@@ -221,7 +221,10 @@ public class FeedbackReplyPanel extends Div
             actions.add(reportButton);
         }
 
-        node.add(textContainer, actions);
+        node.add(textContainer);
+        if (actions.getChildren().findAny().isPresent()) {
+            node.add(actions);
+        }
         return node;
     }
 

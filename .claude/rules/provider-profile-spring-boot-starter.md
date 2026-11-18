@@ -61,7 +61,7 @@ Tables: `provider_profile`
   distinct identity parameters: `targetUserId` is whose profile this is (the row's `actor_id` on
   create), `actingUserId` is who is performing the save (audit purposes only) — they differ
   whenever an administrator edits another user's profile via the account overlay's Users-grid
-  entry path. `actingUserIsPrivileged` gates `kind == SUPPORT` — the one authorization-shaped rule
+  entry path. `actingUserIsPrivileged` gates `kind == SUPPORT` (a profile that is already SUPPORT may be saved by its owner) — the one authorization-shaped rule
   this starter enforces server-side, a deliberate exception to the "authorization lives in
   `marketplace-orchestrator`'s `AuthorizationService`" convention. See `.claude/nav/adr-index.md`.
 - `findOwnerIds()` blocks user purge while a profile exists (mirrors `AdvertisementPort`'s

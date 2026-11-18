@@ -32,7 +32,7 @@ Every operation enters through `ProviderProfilePortImpl`, the sole implementatio
 the module's only business-logic class.
 
 - **Save:** `ProviderProfilePort.save(dto, targetUserId, actingUserId, actingUserIsPrivileged)` →
-  `ProviderProfileService.save` rejects a `kind == SUPPORT` save from a non-privileged actor, reads
+  `ProviderProfileService.save` rejects a `kind == SUPPORT` save from a non-privileged actor unless the stored profile is already SUPPORT, reads
   the existing row via `ProviderProfileRepository.findById` when updating (to keep `actorId`/
   `createdAt` immutable across edits), sanitizes `about`, and persists via
   `ProviderProfileRepository.save` → `ProviderProfileCrudRepository.save`.

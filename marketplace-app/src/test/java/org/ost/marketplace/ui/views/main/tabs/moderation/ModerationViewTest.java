@@ -86,6 +86,13 @@ class ModerationViewTest {
     }
 
     @Test
+    void destroy_unregistersThePaginationBarSoNoSessionKeepsTheViewAlive() {
+        view.destroy();
+
+        verify(settingsPaginationBinding).unregister();
+    }
+
+    @Test
     void buildContentValue_feedbackText_isRenderedAsHtmlAndTheStarsStaySeparatePlainText() {
         ModerationQueueItemDto item = ModerationQueueItemDto.builder()
                 .type(ModerationQueueItemType.FEEDBACK).rating(3).contentText("It&#39;s fine &amp; <b>good</b>").build();

@@ -35,6 +35,7 @@ public abstract class AbstractTaxonOverlay<H extends AbstractTaxonFormOverlayMod
     ) {
         OverlaySession toEdit()                   { return new OverlaySession(Mode.EDIT, entity, onUpdated, onListChanged, true); }
         OverlaySession toView()                   { return new OverlaySession(Mode.VIEW, entity, onUpdated, onListChanged, false); }
+        OverlaySession toCreated(TaxonDto created) { return new OverlaySession(Mode.EDIT, created, _ -> onListChanged.run(), onListChanged, false); }
         OverlaySession withEntity(TaxonDto fresh) { return new OverlaySession(mode, fresh, onUpdated, onListChanged, enteredFromView); }
     }
 
@@ -58,8 +59,12 @@ public abstract class AbstractTaxonOverlay<H extends AbstractTaxonFormOverlayMod
     @Override
     protected void proceed() {
         if (session.mode() != Mode.EDIT) {
-            // CREATE: onListChanged() re-queries the whole list from the DB anyway -- no refetch needed here.
+            // CREATE: the list is re-queried from the DB; the form stays open on the created entity, so a second save updates it.
             session.onListChanged().run();
+            Long savedId = currentFormHandler.getSavedEntityId();
+            Optional<TaxonDto> created = savedId == null ? Optional.empty()
+                    : getTaxonCatalogService().findById(savedId, Locale.ENGLISH);
+            created.ifPresent(c -> session = session.toCreated(c));
             return;
         }
         Long savedId = currentFormHandler.getSavedEntityId();

@@ -149,6 +149,30 @@ class AttachmentServiceTest {
     }
 
     @Test
+    void upload_closesInputStreamWhenTheS3UploadThrows() {
+        TrackingInputStream stream = new TrackingInputStream(JPEG_BYTES);
+        when(storageService.upload(anyString(), eq("photo.jpg"), any(InputStream.class), eq((long) JPEG_BYTES.length), eq("image/jpeg")))
+                .thenThrow(new RuntimeException("storage down"));
+
+        assertThatThrownBy(() -> service.upload(EntityType.ADVERTISEMENT, 1L, "photo.jpg", stream, JPEG_BYTES.length, "image/jpeg"))
+                .hasMessageContaining("storage down");
+
+        assertThat(stream.closed).isTrue();
+    }
+
+    @Test
+    void uploadTemp_closesInputStreamWhenTheS3UploadThrows() {
+        TrackingInputStream stream = new TrackingInputStream(MP4_BYTES);
+        when(storageService.upload(anyString(), eq("clip.mp4"), any(InputStream.class), eq((long) MP4_BYTES.length), eq("video/mp4")))
+                .thenThrow(new RuntimeException("storage down"));
+
+        assertThatThrownBy(() -> service.uploadTemp("session-1", "clip.mp4", stream, MP4_BYTES.length, "video/mp4"))
+                .hasMessageContaining("storage down");
+
+        assertThat(stream.closed).isTrue();
+    }
+
+    @Test
     void uploadWithoutSnapshot_storesTheFileAndCapturesNoSnapshot() {
         when(storageService.upload(anyString(), eq("photo.jpg"), any(InputStream.class), eq((long) JPEG_BYTES.length), eq("image/jpeg")))
                 .thenReturn("final/photo.jpg");

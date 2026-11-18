@@ -345,6 +345,58 @@ Plan (written before approval, nothing executed):
 4. Browser: in the deep link test of the advertisement spec, after the overlay opens, open edit and upload an image; fix the base address sync only if this fails.
 5. Text area test: a second empty submit flags the field again.
 
+### Eleventh review: findings verified against the code (2026-11-18)
+
+| # | Point | Verdict | Evidence |
+|---|---|---|---|
+| 1 | A taxon created in the overlay stays open in CREATE mode, so a second Save creates a duplicate | **Real defect.** The advertisement overlay closes to the list after a create; the taxon overlay only refreshes the list and the form keeps `Mode.CREATE`, whose save always calls `create` | `AbstractTaxonOverlay.proceed`, `AbstractTaxonFormOverlayModeHandler.save`, `AdvertisementOverlay.proceed` |
+| 2 | `ModerationView` has no `@PreDestroy`, so its pagination bar stays registered in the singleton | **Real defect.** The four sibling views unregister on destroy; this one registers in `@PostConstruct` for every session, and the detach listener never fires for a session without rights because the view is never attached | `ModerationView`, `MainView`, `SettingsPaginationService.register` |
+| 3 | The upload stream is not closed when the storage upload throws | **Real, low severity.** The close sits after the upload call without `finally` | `AttachmentService.store`, `uploadTemp` |
+| 4 | The owner of a SUPPORT profile cannot save any change | **Real defect.** The form lists SUPPORT as the current, disabled choice and sends it back; the service refuses `kind=SUPPORT` for a non-privileged actor without looking at the stored kind | `ProviderProfileFormOverlayModeHandler.activate`, `ProviderProfileService.save` |
+| 5 | An empty `entity-actions-column` block is added to a reply for an anonymous reader | **Real, cosmetic.** The block is always added, even when it has no button | `FeedbackReplyPanel.buildReplyNode` |
+| 6 | Write endpoints return no `ETag` and answer in the default language | **Already recorded** in "Observed, not planned"; additive, no change here | `AdvertisementApiController`, `ProviderProfileApiController` |
+| 7 | The moderation queue accepts any status filter through REST | **No change.** Only administrators and moderators reach it, the description states the default, and the same people can read those entries elsewhere | `ModerationApiController`, `FeedbackRepository.findModerationQueue` |
+| 8 | The queue query does not project the entity type | **No change.** Speculative until a second reviewed entity type exists | `FeedbackRepository.MODERATION_QUEUE_CTE` |
+| 9 | A blank `?title=%20` becomes a `% %` pattern in REST filters | **Not changed.** Harmless result (matches text with a space); a trim at the bind point would be additive | `SqlCondition.like` |
+| 10 | The MCP base URL defaults to port 8080 | **No change.** Documented and overridable; the deployment sets the same port | `McpProperties`, `marketplace-mcp/README.md` |
+| 11 | The share button uses the about text as title; an unparsable id filter is silently dropped | **No change.** Both are display and input details with no wrong result: an invalid id field is marked invalid on the client | `ProviderProfileCardView`, `UserFilterMeta.ID_MIN` |
+
+### Phase 29, hardening from the eleventh review (findings 1 to 5)
+
+Plan (approved 2026-11-18 by the instruction to fix new phases):
+
+1. Taxon overlay: after a create, refresh the list and close to the list, like the advertisement overlay; unit test through the overlay that a create leaves no open CREATE form.
+2. `ModerationView`: a `@PreDestroy` that unregisters the pagination bar, like the sibling views.
+3. `AttachmentService`: close the stream in `finally` in `store` and `uploadTemp`; unit tests that the stream is closed when the storage upload throws.
+4. `ProviderProfileService.save`: SUPPORT stays allowed for a non-privileged actor only when the stored profile is already SUPPORT; unit tests for owner with stored SUPPORT (allowed), owner switching a non-SUPPORT profile to SUPPORT (refused), create with SUPPORT (refused).
+5. `FeedbackReplyPanel`: add the actions block only when it has a button.
+
+### Twelfth review: findings verified against the code (2026-11-18)
+
+| # | Point | Verdict | Evidence |
+|---|---|---|---|
+| 1 | Confirming a violation writes an audit snapshot with a null reason, although the stored reason stays | **Real defect.** The status change keeps the reason for every target except NEW, while the audit snapshot of the confirm methods passes null; the reject methods read the stored reason first, and the flag methods pass it | `FeedbackAccessService.confirmFeedbackViolation`, `confirmCommentViolation`, `FeedbackRepository.transitionModerationStatus` |
+| 2 | The Telegram field placeholder is `@username`, the validation refuses an `@` | **Real, small.** The pattern is `^[A-Za-z0-9_]{5,32}$` | `ProviderProfileFormOverlayModeHandler.activate`, `ContactInfoDto.TELEGRAM_PATTERN` |
+| 3 | The timeline actor field registers the action block directly, so the apply highlight ignores a changed sort | **Real, small.** Every other row goes through the shared row method whose handler checks the filter and the sort together | `TimelineQueryBlock`, `QueryBlock.filterRow`, `QueryBlock.dirtyHandler` |
+| 4 | The edit forms of a review and a reply show the stored HTML in a plain text area | **Real defect, wider than described.** The sanitizer escapes `'`, `&` and `<` even for text typed in the UI, and the form puts the stored markup back into the field, so an apostrophe shows as `&#39;` on edit and grows on every further save; the panels compare the field with the stored markup for the unchanged check too | `FeedbackPanel` (edit field and unchanged check), `FeedbackReplyPanel.buildComposer`, `HtmlSanitizer`, `HtmlExcerptUtil.plainText` |
+| 5 | `@Min(0)` on the timeline page is not handled by the API error handler | **Real, small.** The handler has no case for the method validation exception, the other list endpoints rely on the page request's own check (a 400 with the standard error body); the current test checks only the status | `AuditApiController.timeline`, `ApiExceptionHandler`, `AuditTimelineMatrixScenarioTest` |
+| 6 | The queue query carries no entity type | **Already decided** in the eleventh review: no change | `FeedbackRepository.MODERATION_QUEUE_CTE` |
+| 7 | Six feedback port methods have no production caller (hidden and confirmed lists, reject) | **True, larger than a fix.** Only tests call them, and rejecting is a feature (delete a flagged entry) that no screen offers; removing or exposing it is a product decision; a candidate for the deferred oversized findings | `FeedbackPort`, `FeedbackService`, `FeedbackAccessService` |
+| 8 | A promoted-first order overrides a requested sort | **Deliberate.** The pinned rows are placed first by design and the filter's `promoted` field is documented as ignored; the sort icon states nothing about the grouping | `ProviderProfileRepository.buildOrderBy` |
+| 9 | ETag and locale on write endpoints | **Already recorded** in "Observed, not planned" | |
+| 10 | The cleanup clears advertisement references before checking what is still referenced | **Not a defect.** The order is required: references held only by advertisements must be cleared first, or such a user would always count as referenced | `UserCleanupService.cleanup` |
+
+### Phase 30, hardening from the twelfth review (findings 1 to 5)
+
+Plan (written before approval, nothing executed):
+
+1. Confirm violation: read the stored entry first and put its reason into the audit snapshot, in the same transaction, for the review and the reply; level 2 test that the captured snapshot carries the reason.
+2. Telegram placeholder: `username` instead of `@username`.
+3. Timeline actor row: create it through the shared row method of the base class so the highlight covers the sort too; unit test that a changed sort keeps the apply highlight after the actor is chosen and cleared.
+4. Edit forms of a review and a reply: the field holds the visible text of the stored markup (`HtmlExcerptUtil.plainText`), and the unchanged check compares the same; unit test or browser step that an apostrophe stays an apostrophe after an edit and a save, and that a second save does not change the stored text.
+5. Timeline page: remove `@Min(0)` so the page request's own check answers 400 with the standard body; the matrix test also asserts the error body.
+6. The oversized finding 7 is proposed for the standing deferred-findings bucket, written only on explicit instruction.
+
 ### Remaining before the task can close
 
 1. Full run: `bash scripts/build-and-test.sh --unit --integration --sandbox`.

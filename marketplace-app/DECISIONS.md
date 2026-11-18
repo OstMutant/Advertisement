@@ -217,7 +217,7 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Status:** Accepted
 
-**Changed:** 2026-11-15
+**Changed:** 2026-11-18
 
 **Context:** Three save-flow call sites (`AbstractTaxonOverlay.proceed()`, `AdvertisementOverlay.proceed()`'s
 EDIT branch, `ProviderProfileFormOverlayModeHandler.save()`) each re-read the just-saved entity by
@@ -242,10 +242,11 @@ the time of the original save at all.
    silently doing nothing. Used by `AbstractTaxonOverlay.proceed()`'s EDIT branch and
    `AdvertisementOverlay.proceed()`'s EDIT branch, both falling back to `closeToList()` — the user
    sees the warning and the overlay closes to the list instead of staying stuck.
-2. `AbstractTaxonOverlay.proceed()`'s CREATE branch skips the refetch entirely —
-   `session.onListChanged().run()` (which re-queries the whole list from the DB) makes the refetch
-   redundant, mirroring `AdvertisementOverlay`'s own CREATE branch, which already never attempted
-   one.
+2. `AbstractTaxonOverlay.proceed()`'s CREATE branch refreshes the list through
+   `session.onListChanged().run()` (which re-queries the whole list from the DB) and keeps the form
+   open on the created entity: it refetches that entity once and moves the session and the form to
+   EDIT mode, so a second save updates instead of creating a duplicate; an empty refetch keeps the
+   CREATE session unchanged.
 3. `ProviderProfileFormOverlayModeHandler.save()` — no `AbstractEntityOverlay` fallback available
    here (this class isn't one; `AccountOverlay`'s own `proceed()` has no branch for this section by
    design, since the overlay intentionally stays open after any save). On an empty refetch: shows
@@ -262,6 +263,7 @@ of scope, a larger `*Port` contract change affecting every domain, not just this
 fallback behavior.
 
 **History:**
+- 2026-11-18: was a CREATE branch that skipped the refetch and left the form in CREATE mode; now it refetches the created entity and moves the session and form to EDIT; reason: a second save on the still-open form created a duplicate.
 - 2026-11-15: was a helper `applyFreshOrFallback(Optional<T>, Consumer<T>, Runnable)` that also ran the fresh-data branch; now `onPostSaveRefetchMissing(Runnable)`, with the caller resolving the `Optional` itself
 
 ---

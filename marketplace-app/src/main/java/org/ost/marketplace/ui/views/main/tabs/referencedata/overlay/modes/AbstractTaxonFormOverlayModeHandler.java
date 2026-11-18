@@ -49,6 +49,7 @@ public abstract class AbstractTaxonFormOverlayModeHandler<T extends EditDto> ext
             @NonNull List<BreadcrumbStep> breadcrumbSteps
     ) {
         Parameters withEntity(TaxonDto fresh) { return new Parameters(fresh, mode, onSave, onCancel, breadcrumbSteps); }
+        Parameters asEdit(TaxonDto created)   { return new Parameters(created, Mode.EDIT, onSave, onCancel, breadcrumbSteps); }
     }
 
     /** The domain-specific i18n keys this handler needs -- everything else is already covered by {@link LocaleTranslationForm.Labels}. */
@@ -130,8 +131,9 @@ public abstract class AbstractTaxonFormOverlayModeHandler<T extends EditDto> ext
                 getTaxonCatalogService().update(params.entity().getId(), translations, getAccess().getCurrentUserId(), params.entity().getVersion());
                 savedEntityId = params.entity().getId();
             }
+            boolean created = params.mode() == Mode.CREATE;
             getTaxonCatalogService().findById(savedEntityId, Locale.ENGLISH)
-                    .ifPresent(fresh -> params = params.withEntity(fresh));
+                    .ifPresent(fresh -> params = created ? params.asEdit(fresh) : params.withEntity(fresh));
         });
     }
 

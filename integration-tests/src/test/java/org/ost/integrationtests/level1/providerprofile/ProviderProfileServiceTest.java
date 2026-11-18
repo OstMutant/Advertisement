@@ -74,6 +74,27 @@ class ProviderProfileServiceTest {
     }
 
     @Test
+    void save_supportKind_notPrivileged_onAProfileThatIsAlreadySupport_succeeds() {
+        ProviderProfileService service = newService();
+        when(repository.findById(5L)).thenReturn(Optional.of(ProviderProfile.builder().id(5L).actorId(1L).kind(ProviderKind.SUPPORT).build()));
+        when(repository.save(any())).thenReturn(ProviderProfile.builder().id(5L).build());
+        ProviderProfileSaveDto dto = new ProviderProfileSaveDto(5L, ProviderKind.SUPPORT, "New about", null, null, null, null, null, null);
+
+        assertThat(service.save(dto, 1L, 1L, false)).isEqualTo(5L);
+    }
+
+    @Test
+    void save_supportKind_notPrivileged_onAMasterProfile_throwsIllegalStateException() {
+        ProviderProfileService service = newService();
+        when(repository.findById(5L)).thenReturn(Optional.of(ProviderProfile.builder().id(5L).actorId(1L).kind(ProviderKind.MASTER).build()));
+        ProviderProfileSaveDto dto = new ProviderProfileSaveDto(5L, ProviderKind.SUPPORT, "About", null, null, null, null, null, null);
+
+        assertThatThrownBy(() -> service.save(dto, 1L, 1L, false))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("SUPPORT");
+    }
+
+    @Test
     void save_masterKind_notPrivileged_succeeds() {
         ProviderProfileService service = newService();
         when(repository.save(any()))

@@ -19,8 +19,8 @@
  *   - "adminEn renames a user -- ...": rename -> grid (new name) -> activity (updated, restore button)
  *     -> restore -> activity (restore entry) -> grid (original name) -> timeline check -> the user
  *     logs in with the original password.
- *   - "adminEn creates categories and cities -- ...": discard in create, discard after save, two
- *     categories and two cities in their lists.
+ *   - "adminEn creates categories and cities -- ...": discard in create, discard after save, a second
+ *     save updates the created category without a duplicate, two categories and two cities in their lists.
  *   - "adminEn edits a category -- ...": discard in edit, save with activity v2, restore from v1,
  *     outer breadcrumb, timeline created/updated entries with all 4 fields in the diff.
  *   - "adminEn edits a city -- ...": save with activity v2, restore from v1, outer breadcrumb.
@@ -293,7 +293,7 @@ test.describe('Promotion flow', () => {
 
   // === Section 3: Reference Data — Category and city management ===
 
-  test('adminEn creates categories and cities — discard in create clears form, discard after save reverts to saved values, both categories and both cities in their lists', async ({ pageAs, adminAccount, unique }) => {
+  test('adminEn creates categories and cities — discard in create clears form, discard after save reverts to saved values, a second save updates the created category without a duplicate, both categories and both cities in their lists', async ({ pageAs, adminAccount, unique }) => {
     test.setTimeout(LONG_TEST_TIMEOUT);
     const cat1 = taxonData(unique, 'Electronics', 'Електроніка', 'Electronic devices and accessories', 'Електронні пристрої та аксесуари');
     const cat2 = taxonData(unique, 'Vehicles', 'Транспорт', 'Cars, motorcycles and other vehicles', 'Автомобілі, мотоцикли та інший транспорт');
@@ -341,7 +341,14 @@ test.describe('Promotion flow', () => {
       await expect(overlay.locator('.taxon-locale-content').nth(0).getByRole('textbox', { name: /name|назва/i }))
         .toHaveValue(tempName, { timeout: 3000 });
       await expect(saveBtn).toBeDisabled({ timeout: 3000 });
+      await overlay.locator('.taxon-locale-content').nth(0).getByRole('textbox', { name: /name|назва/i }).fill(`${tempName} UPDATED`);
+      await expect(saveBtn).toBeEnabled({ timeout: 3000 });
+      await saveBtn.click();
+      await expect(page.locator('vaadin-notification-card')).toBeVisible({ timeout: 5000 });
+      await closeNotification(page);
       await closeTaxonOverlay(page);
+      await expect(taxonRow(page, `${tempName} UPDATED`)).toHaveCount(1, { timeout: 5000 });
+      await expect(taxonRow(page, tempName)).toHaveCount(0);
     });
 
     await test.step('create the first category', async () => {

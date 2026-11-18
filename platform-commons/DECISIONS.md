@@ -832,6 +832,8 @@ other divergence below remains Accepted)
 
 **Verified:** 2026-11-15
 
+**Changed:** 2026-11-18
+
 **Also affects:** provider-profile-spring-boot-starter
 
 **Context:** This adds a "provider profile" concept — any actor can optionally
@@ -870,7 +872,8 @@ in a later batch — see ADR-030.
   columns to null, `actor_id` is the sole, non-nullable owner reference, so `findOwnerIds()` alone
   (block purge while a profile exists) is sufficient.
 - `ProviderProfileService.save()` enforces `kind == SUPPORT` requires an `actingUserIsPrivileged`
-  boolean the caller (marketplace-app) computes via `AccessEvaluator` and passes in — the **one**
+  boolean the caller (marketplace-app) computes via `AccessEvaluator` and passes in, except when the stored
+  profile is already SUPPORT (its owner may save other changes) — the **one**
   authorization-shaped rule this starter enforces server-side, an explicit, deliberate exception to
   the "authorization lives only in marketplace-app" convention (confirmed via `/code-review`
   verification against the approved issue plan during this batch — REFUTED as an architecture
@@ -902,6 +905,9 @@ a hard `OptimisticLockingFailureException` guard in `marketplace-orchestrator` (
 migrate" open question from the superseded single-table design is moot). Starters may call other
 starters' `*Port`s via `platform-commons` — this is the correct pattern for cross-domain SPI
 composition; direct starter-to-starter imports remain forbidden regardless.
+
+**History:**
+- 2026-11-18: was a `kind == SUPPORT` save refused for every non-privileged actor; now allowed when the stored profile is already SUPPORT; reason: the owner of a SUPPORT profile could not save any change, because the form sends the current kind back.
 
 ---
 

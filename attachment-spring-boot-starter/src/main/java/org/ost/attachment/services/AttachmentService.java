@@ -77,8 +77,7 @@ public class AttachmentService {
                 entityType, entityId, filename, contentLength);
         AttachmentContentTypeValidator.Validated validated = AttachmentContentTypeValidator.validate(inputStream, filename, contentType);
         String storedType = validated.contentType();
-        String url = storageService.upload(folder(entityType, entityId), filename, validated.stream(), contentLength, storedType);
-        closeQuietly(validated.stream());
+        String url = uploadAndClose(folder(entityType, entityId), filename, validated, contentLength, storedType);
         try {
             Attachment saved = attachmentRepository.save(Attachment.builder()
                     .entityType(entityType)
@@ -132,8 +131,7 @@ public class AttachmentService {
                                         @NonNull String contentType) {
         AttachmentContentTypeValidator.Validated validated = AttachmentContentTypeValidator.validate(inputStream, filename, contentType);
         String storedType = validated.contentType();
-        String tempUrl = storageService.upload("temp/%s".formatted(tempSessionId), filename, validated.stream(), contentLength, storedType);
-        closeQuietly(validated.stream());
+        String tempUrl = uploadAndClose("temp/%s".formatted(tempSessionId), filename, validated, contentLength, storedType);
         return new TempAttachmentDto(tempUrl, filename, storedType, contentLength);
     }
 
@@ -205,6 +203,16 @@ public class AttachmentService {
     }
 
     // ── internals ────────────────────────────────────────────────────────────
+
+    // Uploads the validated stream and closes it whether or not the upload succeeds.
+    private String uploadAndClose(String folder, String filename, AttachmentContentTypeValidator.Validated validated,
+                                  long contentLength, String storedType) {
+        try {
+            return storageService.upload(folder, filename, validated.stream(), contentLength, storedType);
+        } finally {
+            closeQuietly(validated.stream());
+        }
+    }
 
     // Logged, not thrown -- a close failure shouldn't turn a successful upload into a reported one.
     private static void closeQuietly(InputStream inputStream) {
