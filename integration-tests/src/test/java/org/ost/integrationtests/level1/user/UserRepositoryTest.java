@@ -30,7 +30,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Verifies {@code UserRepository} optimistic locking, that {@code updateProfile} cannot change email or password hash, and that soft-deleted users are excluded from filters and from {@code findActiveById}. */
+/** Verifies {@code UserRepository} optimistic locking, that {@code updateProfile} cannot change email or password hash, that soft-deleted users are excluded from filters and from {@code findActiveById}, the lookup of ids by name (which keeps soft-deleted accounts), the soft delete row count, and the retention lookup {@code findIdsDeletedOlderThan}. */
 @SpringBootTest(classes = {
         UserAutoConfiguration.class,
         RepositoryTestSupport.class
@@ -134,6 +134,16 @@ class UserRepositoryTest extends AbstractPostgresIntegrationTest {
         assertThat(userRepository.findByEmail(email)).isEmpty();
         assertThat(userRepository.findDeletedIds(new Long[] {saved.getId(), deleter.getId()}))
                 .containsExactly(saved.getId());
+    }
+
+    @Test
+    void findIdsByName_matchesAPartOfTheNameIgnoringCase_andKeepsSoftDeletedAccounts() {
+        User active = save("Olena Master", "olena-" + UUID.randomUUID() + "@example.com", "hash", Role.USER);
+        User deleted = save("Old OLENA", "old-" + UUID.randomUUID() + "@example.com", "hash", Role.USER);
+        save("Someone Else", "else-" + UUID.randomUUID() + "@example.com", "hash", Role.USER);
+        userRepository.softDelete(deleted.getId(), active.getId());
+
+        assertThat(userRepository.findIdsByName("olena")).containsExactlyInAnyOrder(active.getId(), deleted.getId());
     }
 
     @Test

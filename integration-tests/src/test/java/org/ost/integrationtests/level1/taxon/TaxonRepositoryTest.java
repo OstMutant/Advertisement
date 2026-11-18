@@ -26,7 +26,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Verifies {@code TaxonRepository}: findByIds returns soft-deleted rows, plus stale-version save, soft delete (a repeated delete is refused), restore, and find-by-type paging and sort. */
+/** Verifies {@code TaxonRepository}: findByIds returns soft-deleted rows, plus stale-version save, soft delete (a repeated delete is refused), restore, and find-by-type paging and sort, and findExistingIds counting soft-deleted taxa. */
 @SpringBootTest(classes = {
         TaxonAutoConfiguration.class,
         RepositoryTestSupport.class
@@ -113,6 +113,17 @@ class TaxonRepositoryTest extends AbstractPostgresIntegrationTest {
         Taxon active = save("restore-active");
 
         assertThat(taxonRepository.restore(active.getId())).isZero();
+    }
+
+    @Test
+    void findExistingIds_includesSoftDeletedTaxaAndLeavesOutUnknownIds() {
+        Taxon active = save("exists-active");
+        Taxon deleted = save("exists-deleted");
+        taxonRepository.softDelete(deleted.getId(), null, deleted.getVersion());
+
+        Set<Long> existing = taxonRepository.findExistingIds(Set.of(active.getId(), deleted.getId(), deleted.getId() + 1000));
+
+        assertThat(existing).containsExactlyInAnyOrder(active.getId(), deleted.getId());
     }
 
     @Test

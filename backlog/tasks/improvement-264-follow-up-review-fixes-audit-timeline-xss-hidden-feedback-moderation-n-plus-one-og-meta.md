@@ -148,6 +148,20 @@ Every Haiku result is checked by reading the real diff and running the relevant 
 - Phase 15: done 2026-11-17. `softDelete` of advertisements and taxa states `deleted_at IS NULL`; a repeated delete with the current version is refused and keeps the first deleter.
 - Coverage of the first Sonar gate (new coverage 78.6 percent below 80): tests for the batch profile reads through the port, the existence lookups of reviews and replies, `hasPrevious` and `SqlColumn`; the next scan gave 87.8 percent and a passing gate.
 
+- Phase 16: done 2026-11-17. The two moderation tool descriptions and their parameters name the reply's own id as listed by the queue, not the id of its review.
+- Phase 17: done 2026-11-17. The advertisement form handler keeps a gallery-changed flag; `hasChanges()` is the binder or the flag, so Save stays enabled and the unsaved-changes question is asked after a gallery-only change; cleared on save and discard; a unit test with mocked collaborators.
+- Phase 18: done 2026-11-17. The filter and sort registered through `QueryBlock` report through one handler that recomputes the highlight from both; a parameterized test.
+- Phase 19: done 2026-11-17. `TaxonAssignmentService.replaceAssignments` refuses an unknown taxon id with a 400 naming it (one existence query, nothing assigned); `ApiExceptionHandler` answers a missing required header in the error format; a service test and a Level 3 scenario (unknown category and city on both resources, a missing `If-Match`).
+- Phase 20: done 2026-11-17. `UserPort.findIdsByName` (additive, deleted accounts included) replaces the paging loop of the moderation author search; repository, lookup and feedback service tests.
+- Phase 21: done 2026-11-17. A status change back to new clears the moderation reason, a change to confirmed-hidden keeps it; two repository tests.
+
+- Phase 22: done 2026-11-18. The REST restore description and the MCP restore tool say the gallery returns to the recorded gallery when the snapshot has one; the four history tool descriptions say an unknown or deleted id answers an empty list.
+- Phase 23: done 2026-11-18. `HtmlSanitizer.sanitizeRequired` refuses a result with no visible characters; the advertisement description, the review text and the reply text use it; parameterized tests in the library and in the three services.
+- Phase 24: done 2026-11-18. The multi-select style of the advertisement filter, the localized provider kind in the account view (the text assertions of the Playwright spec follow), a blank review, reply or report submit flags the field invalid until the next input (`UiTextArea.flagIfBlank`), the two unused settings removed from `application.yml`.
+- Phase 25: done 2026-11-18. The feedback aggregate of an unknown provider profile answers 404 like the list; unit and scenario tests.
+- Phase 26: done 2026-11-18. The browser assertion proved the finding: after a direct visit to `/providers/{id}` the address was `/`. The call that replaced the history entry after the overlay opened was removed (the overlay's own push already syncs the address and the base); the deep link tests of both specs assert the address and pass.
+- Phase 27: done 2026-11-18. Tests for the discard of a create form, the soft-deleted taxon in the existence lookup and the cleared reason for a review and a reply; the rule for soft-deleted taxa is stated in one line.
+
 ### Third review: findings verified against the code (2026-11-16)
 
 Each finding was checked against the code, the tests and the decision records. Nothing below is edited yet.
@@ -248,6 +262,63 @@ Nothing is committed: the review compared two exported snapshots, this repositor
 - `AdvertisementRepository.softDelete` and `TaxonRepository.softDelete` add `AND deleted_at IS NULL`; zero changed rows still throws `StaleWriteException`.
 - Tests: repository cases for both: a repeated delete with the current version changes nothing and keeps the first deleter.
 
+### Seventh review: findings verified against the code (2026-11-17)
+
+| # | Finding | Verdict | Evidence |
+|---|---|---|---|
+| 1 | The MCP tools approving and confirming a reply name the wrong id | **Real.** The moderation queue lists a reply with its own id, the REST endpoints look that id up as the reply, the two tool descriptions and parameters say "review id" | `FeedbackRepository` queue select (`fc.id`), `ModerationApiController`, `ModerationTools` |
+| 2 | The advertisement form forgets a changed gallery when a field changes | **Real.** The gallery enables Save, every field recomputes it from the binder alone, and `hasChanges()` looks only at the binder, so a gallery-only change closes without the unsaved-changes question | `AdvertisementFormOverlayModeHandler`, `AbstractFormOverlayModeHandler.hasChanges` |
+| 3 | The filter and the sort overwrite each other's Apply highlight | **Real.** Each processor passes only its own state; the combined test exists only in `QueryBlock` | `FilterProcessor`, `SortProcessor`, `QueryBlock` |
+| 4 | The author search of the moderation queue misses deleted users | **Real, low.** The search pages through active users only, the filter has no way to include deleted ones, their reviews stay | `FeedbackService.resolveAllMatchingAuthorIds`, `UserRepository.findByFilter` |
+| 5 | An unknown category or city id answers 500; a missing `If-Match` answers outside the error format | **Real.** The assignment table has a foreign key, nothing checks the ids, the violation is not handled; a missing required header has no handler | `TaxonAssignmentService.replaceAssignments`, `ApiExceptionHandler` |
+| 6 | The timeline query numbers every row of the audit table before it filters and pages | **Real, performance at scale; deferred.** The window functions run over all rows, a fix computes them for the page only and rewrites the query and the version semantics | `AuditLogRepository.findTimeline` |
+| 7a | Approving a hidden entry leaves its moderation reason in the database | **Real, small.** The status goes back to new, the audit records no reason, the row keeps the old one | `FeedbackRepository.transitionModerationStatus` |
+| 7b | The default response language of the write endpoints | **Already recorded** (observed, not planned) | |
+| 7c | The reply panel checks the profile owner, the service the reply author | **No change.** A profile never changes owner, so both are the same person | `FeedbackReplyPanel`, `FeedbackCommentWriteService` |
+
+### Phases 16 to 21, hardening from the seventh review
+
+- **Phase 16 (finding 1):** the two tool descriptions and the two parameter descriptions say the reply's own id as listed by the moderation queue.
+- **Phase 17 (finding 2):** the form handler keeps a gallery-changed flag; `hasChanges()` is the binder or the flag; every field listener and the gallery listener use it; the flag is cleared on save and discard. Tests: a gallery change followed by a field change and revert keeps Save enabled and `hasChanges()` true.
+- **Phase 18 (finding 3):** the filter and sort processors report through one shared dirty test (filter changed or sort changed). Tests: a changed filter plus a sort toggled back keeps Apply highlighted.
+- **Phase 19 (finding 5):** `replaceAssignments` refuses an unknown taxon id with `IllegalArgumentException` (400); `ApiExceptionHandler` answers a missing required header with a 400 in the error format. Tests: REST cases for an unknown category and city on create and update of an advertisement and a provider profile, and for a missing `If-Match`.
+- **Phase 20 (finding 4):** an additive `UserPort` lookup of user ids by name including deleted users, used by the author search. Tests: a deleted author is found by name.
+- **Phase 21 (finding 7a):** `transitionModerationStatus` clears the reason when the new status is NEW. Tests: approve clears it, confirm keeps it.
+
+### Eighth review: findings verified against the code (2026-11-17)
+
+| # | Finding | Verdict | Evidence |
+|---|---|---|---|
+| 1 | The REST description of the advertisement restore says the gallery is left unchanged | **Real, a description that contradicts the rule.** The restore returns the gallery to the recorded gallery and leaves it unchanged only when the snapshot recorded none | `AdvertisementApiController` restore description, `SnapshotRestoreService.restoreGallery` |
+| 2 | The history tools say an unknown id answers an error, the REST history answers an empty list | **Real mismatch; the description is corrected, not the behaviour.** The history of a deleted entity must stay readable, so an existence check would remove that; the four tool descriptions state the empty list | `ActivityHistorySupport.history`, the four `get*History` tools |
+| 3 | The deep link address is overwritten right after the overlay opens | **Plausible, unproven.** The overlay pushes `/ads/{id}` and the next call replaces the history entry with an empty address; the deep link test asserts the address only after a card click, never after direct navigation. To be proven by a browser assertion first | `MainView.init`, the deep link test of the advertisement spec |
+| 4 | A required text that sanitizes to nothing is stored as empty | **Real.** The not-blank rule runs on the raw value, the sanitizer then removes every tag and the empty result is saved without an error | `AdvertisementService`, `FeedbackService` (review and reply), `HtmlSanitizer.sanitize` |
+| 5 | The multi-select style is missing for the advertisement filter | **Real, small.** The rules for the input part and its focus state exist for the other four filter blocks, not for `.advertisement-query-block`, which has two multi-select fields | `advertisement-query-block.css`, `AdvertisementQueryBlock` |
+| 6 | The paging minimum is declared on one controller; the aggregate of an unknown profile answers 200 | **Split.** A negative page already answers 400 through the page request (no change). The aggregate of an unknown profile answers 200 with zeros while the list answers 404: real | `AuditApiController`, `FeedbackApiController` |
+| 7a | The account view shows the provider kind as the raw enum name | **Real, small.** The two catalog views show the localized name | `ProviderProfileViewModeHandler.buildProfileCard`, `I18nKey.forProviderKind` |
+| 7b | The type sort of the moderation queue has a redundant tiebreaker | **Cosmetic, no change.** The statement is correct and stable; the duplicate clause is harmless | `FeedbackRepository` sort fields |
+| 7c | An empty submit of a review, reply or report does nothing visible | **Real, small.** The submit returns silently with no invalid state on the field | `FeedbackPanel`, `FeedbackReplyPanel`, `ReportReasonDialog` |
+| 7d | Leftover settings: a JPA mode and a Vaadin scan package of a module without Vaadin classes | **Real, trivial.** Neither is used; the starters hold no UI code | `application.yml` |
+| 7e | The SQL default of the user settings holds the first four fields only | **No change.** The insert path and the builder defaults supply the rest; an applied changeset is not edited and a new one for no runtime effect is not worth it | user changelog |
+
+### Phases 22 to 26, hardening from the eighth review
+
+- **Phase 22 (findings 1, 2):** the restore description states that the gallery returns to the recorded gallery when the snapshot has one; the four history tool descriptions say an unknown id answers an empty list.
+- **Phase 23 (finding 4):** one sanitizer entry point for a required text refuses a result with no visible text (a 400 with a clear message); the advertisement description, the review text and the reply text use it. Tests: parameterized cases (a script only, an empty paragraph, plain text, a text with markup that keeps visible words) for each of the three.
+- **Phase 24 (findings 5, 7a, 7c, 7d):** the two missing CSS selectors; the localized kind in the account view (the Playwright text assertions follow); an empty review, reply or report submit marks the field invalid and clears the mark on the next input; the two unused settings are removed from `application.yml`.
+- **Phase 25 (finding 6):** the feedback aggregate of an unknown provider profile answers 404 like the list; a REST test.
+- **Phase 26 (finding 3):** first a Playwright assertion that the address is `/ads/{id}` and `/providers/{id}` after a direct visit; the call that overwrites it is changed only if the assertion fails.
+
+### Ninth review: points to verify, checked against the code (2026-11-17)
+
+| # | Point | Verdict | Evidence |
+|---|---|---|---|
+| 1 | Gallery change, cancel, successful and failed save of the advertisement form | **Tests complete now.** Gallery change, successful save, failed save and the discard of a create form each have a case | `AdvertisementFormOverlayModeHandlerChangesTest` |
+| 2 | The taxon existence check accepts a soft-deleted taxon | **A conscious rule, now stated and pinned.** The check refuses an id with no row; a soft-deleted taxon still exists and a snapshot restore may assign it again, so refusing it would break restores. The rule has a one-line statement and a repository test | `TaxonAssignmentService`, `TaxonRepositoryTest` |
+| 3 | The moderation reason is cleared for the review and for the reply | **Pinned.** Both paths use the same transition on the shared content row; a service test now covers the review and the reply | `FeedbackServiceTest`, `FeedbackRepositoryTest` |
+| 4 | A check and a record of the limiter are not one atomic step | **Known design, no change.** Failures are counted only after the real attempt, so a burst of parallel requests can pass the check together and exceed the limit by the burst size; the limiter is best effort per instance. An atomic reservation would be needed for a hard quota | `FailureRateLimiter`, `ContactRevealService` |
+| 5 | The new `UserPort` method for external implementors | **No change.** The one implementor lives in this repository and ships with the kernel; answered in the fifth review | `UserPortImpl` |
+
 ### Remaining before the task can close
 
 1. Full run: `bash scripts/build-and-test.sh --unit --integration --sandbox`.
@@ -257,6 +328,10 @@ Nothing is committed: the review compared two exported snapshots, this repositor
 5. Closing as the lifecycle rule says: the task moves to the completed tasks, its backlog row is removed, an archive entry is added, `improvement-052` is closed with it, the `Applied` counts of the referenced decision records and the command counters are added, and the operational notes are filled.
 
 ## Observed, not planned
+
+- The `setup` project of the end-to-end suite signs up the first administrator in one test with the default 60 second limit; alone it takes about 17 seconds, inside the parallel CI (the unit, integration and archunit stages run beside it) 53 to 72 seconds, so it fails the run whenever the machine is a little slower. The cause is the load of the parallel stages on one machine, not the code (proven by the isolated run); a lasting fix is to split the test into smaller steps or to run the stage alone, not to raise the limit.
+
+- `AuditLogRepository.findTimeline` computes the version and the previous snapshot with window functions over the whole audit table before the filter and the page limit apply; a possible fix computes them for the selected page only (a rewrite of the query and of the version meaning), worth doing when the table is large.
 
 - The category and city lists of the advertisement and provider filters are loaded once per UI session, so a category created in the same session needs a page reload to appear there; reloading them on tab selection is the possible fix.
 - The write endpoints of advertisements and provider profiles return no `ETag` header and answer in the default language; the `version` is in the body, an `ETag` header would be additive.

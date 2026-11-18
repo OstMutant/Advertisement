@@ -182,6 +182,10 @@ public class UserService {
         return repository.findActorNames(idSet.toArray(new Long[0]));
     }
 
+    public Set<Long> findIdsByName(@NonNull String name) {
+        return Set.copyOf(repository.findIdsByName(name));
+    }
+
     public Map<Long, UserDto> findByIds(@NonNull Set<Long> ids) {
         return repository.findByIds(ids.toArray(new Long[0])).stream()
                 .collect(Collectors.toMap(User::getId, User::toDto));

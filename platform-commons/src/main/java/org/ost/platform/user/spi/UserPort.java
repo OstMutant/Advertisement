@@ -33,6 +33,9 @@ public interface UserPort {
 
     Set<Long> findExistingIds(@NonNull Set<Long> ids);
 
+    /** Ids of the accounts, soft-deleted ones included, whose name contains {@code name} ignoring case. */
+    Set<Long> findIdsByName(@NonNull String name);
+
     Set<Long> findDeletedIds(@NonNull Set<Long> ids);
 
     Map<Long, String> findActorNames(@NonNull Collection<Long> ids);

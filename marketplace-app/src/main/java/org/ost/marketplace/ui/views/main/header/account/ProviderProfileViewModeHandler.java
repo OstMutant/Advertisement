@@ -112,7 +112,7 @@ public class ProviderProfileViewModeHandler extends AbstractViewOverlayModeHandl
     }
 
     private Div buildProfileCard(Div cardHeader, ProviderProfileDto profile) {
-        Span kindBadge = new Span(profile.getKind().name());
+        Span kindBadge = new Span(getValue(forProviderKind(profile.getKind())));
         kindBadge.addClassName("provider-profile-kind-badge");
         kindBadge.addClassName("provider-profile-kind-badge--" + profile.getKind().name().toLowerCase());
 

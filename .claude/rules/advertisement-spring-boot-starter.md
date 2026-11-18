@@ -57,8 +57,8 @@ Tables: `advertisement`
   (unenriched) `AdvertisementInfoDto`s — category/city names, author name/email, and media summary
   are populated afterward by `marketplace-orchestrator`'s `AdvertisementDisplayEnrichmentService`,
   never cached on the `advertisement` row; no media state is written to this row. See `.claude/nav/adr-index.md`.
-- HTML description is sanitized via the shared `html-sanitizer-lib` module's `HtmlSanitizer.sanitize()`,
-  called from `AdvertisementService.buildEntity()`. Never trust raw HTML from UI.
+- HTML description is sanitized via the shared `html-sanitizer-lib` module's `HtmlSanitizer.sanitizeRequired()`,
+  called from `AdvertisementService.buildEntity()`, which refuses a description with no visible characters. Never trust raw HTML from UI.
 - `HtmlSanitizer.sanitize()` also enforces the visible-text-length cap server-side (Jsoup-based),
   in addition to the raw-size `@Size` cap on `AdvertisementSaveDto.description` — see
   `.claude/nav/adr-index.md`.

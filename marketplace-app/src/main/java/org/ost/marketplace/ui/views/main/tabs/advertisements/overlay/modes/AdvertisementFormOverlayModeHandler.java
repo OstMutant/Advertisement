@@ -118,6 +118,7 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
     private RadioButtonGroup<AdKind>           adKindField;
     private UiPrimaryButton                   saveButton;
     private UiTertiaryButton                  discardButton;
+    private boolean                       galleryChanged;
 
     @Override
     public AdvertisementFormOverlayModeHandler configure(Parameters p) {
@@ -188,14 +189,14 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
 
     private void wireChangeListeners() {
         titleField.setValueChangeMode(ValueChangeMode.EAGER);
-        titleField.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
-        descriptionField.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
-        adKindField.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
+        titleField.addValueChangeListener(_ -> updateButtons(hasChanges()));
+        descriptionField.addValueChangeListener(_ -> updateButtons(hasChanges()));
+        adKindField.addValueChangeListener(_ -> updateButtons(hasChanges()));
         if (categoryComboBox != null) {
-            categoryComboBox.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
+            categoryComboBox.addValueChangeListener(_ -> updateButtons(hasChanges()));
         }
         if (cityComboBox != null) {
-            cityComboBox.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
+            cityComboBox.addValueChangeListener(_ -> updateButtons(hasChanges()));
         }
     }
 
@@ -227,7 +228,7 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
             this.activeHandle = isCreate
                     ? ext.buildGalleryForCreate(EntityType.ADVERTISEMENT, java.util.UUID.randomUUID().toString())
                     : ext.buildGalleryForEdit(new EntityRef(EntityType.ADVERTISEMENT, params.getAd().getId()));
-            activeHandle.setOnChangedListener(() -> updateButtons(true));
+            activeHandle.setOnChangedListener(this::onGalleryChanged);
             content.add(activeHandle.getComponent());
         }
 
@@ -352,7 +353,18 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
                 });
     }
 
+    @Override
+    public boolean hasChanges() {
+        return super.hasChanges() || galleryChanged;
+    }
+
+    void onGalleryChanged() {
+        galleryChanged = true;
+        updateButtons(true);
+    }
+
     public void discardChanges() {
+        galleryChanged = false;
         if (params.getAd() == null) {
             binder.reload(AdvertisementEditDto.builder().adKind(AdKind.OFFER).build(), this::copyEditFields);
             updateButtons(false);
@@ -378,6 +390,7 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
     }
 
     public void afterSave(boolean success) {
+        if (success) galleryChanged = false;
         updateButtons(!success);
     }
 

@@ -55,10 +55,9 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
     // ── aggregate ────────────────────────────────────────────────────────
 
     @Test
-    void aggregate_unknownProfile_isOkWithZeroReviews() throws Exception {
+    void aggregate_unknownProfile_isNotFound() throws Exception {
         mockMvc.perform(get(feedbackPath(999999L) + "/aggregate"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.reviewCount").value(0));
+                .andExpect(status().isNotFound());
     }
 
     // ── create ───────────────────────────────────────────────────────────
@@ -781,7 +780,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     // ── helpers ──────────────────────────────────────────────────────────
 
-    /** Registers a user and promotes it to MODERATOR as the given administrator. */
+    /** Promotes an already registered user to MODERATOR with the administrator's key. */
     private void promoteToModerator(RegisteredUser admin, RegisteredUser moderator) throws Exception {
         String userUrl = "/api/users/" + moderator.id();
         mockMvc.perform(put(userUrl)

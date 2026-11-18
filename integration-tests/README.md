@@ -107,7 +107,7 @@ Paths are relative to that package; the `levelN/` prefix is the test level. Clas
 | `level1/feedback/FeedbackEditableTest` | Plain JUnit | An entry is editable only while it is inside the edit window and not hidden by moderation, with no Spring context and no database |
 | `level1/feedback/FeedbackModerationStatusTest` | Plain JUnit | `FeedbackModerationStatus.isHidden`, a pure predicate over the enum constants |
 | `level1/feedback/FeedbackRepositoryTest` | Testcontainers + Spring | `FeedbackRepository` against real Postgres; entity ids are synthetic longs because the polymorphic `entity_id` columns carry no FK |
-| `level1/feedback/FeedbackServiceAuthorLookupTest` | Plain JUnit + Mockito | The author lookup of the moderation queue pages through every matching user in a stable id order |
+| `level1/feedback/FeedbackServiceAuthorLookupTest` | Plain JUnit + Mockito | The author search of the moderation queue filters by the ids the user port returns for that name, deleted accounts included |
 | `level1/feedback/FeedbackServiceTest` | Testcontainers + Spring | Sanitization, edit-window enforcement and the aggregate recompute in `FeedbackService.save`, `saveComment` and `deleteComment` |
 | `level1/feedback/FeedbackSnapshotDtoTest` | Plain JUnit | `FeedbackSnapshotDto.diff`, pure field comparison |
 | `level1/promotion/PromotionPlacementRepositoryTest` | Testcontainers + Spring | `PromotionPlacementService` and `PromotionPlacementRepository` against real Postgres; ids are synthetic longs because `promotion_placement` has no FK |
@@ -117,6 +117,7 @@ Paths are relative to that package; the `levelN/` prefix is the test level. Clas
 | `level1/providerprofile/ProviderProfileSnapshotDtoTest` | Plain JUnit | `ProviderProfileSnapshotDto.diff`, plus a Jackson polymorphic (de)serialization round-trip |
 | `level1/providerprofile/ProviderProfileStarterIndependenceTest` | Testcontainers + Spring | The provider profile starter starts and creates its own schema without the user starter on the classpath |
 | `level1/taxon/TaxonAssignmentRepositoryTest` | Testcontainers + Spring | `TaxonAssignmentRepository` on real PostgreSQL: idempotent `assign`, `unassign`, the entity lookups and `countByTaxonIds` |
+| `level1/taxon/TaxonAssignmentServiceTest` | Plain JUnit + Mockito | `TaxonAssignmentService.replaceAssignments` refuses an unknown taxon id and assigns nothing, and assigns each new id when all exist |
 | `level1/taxon/TaxonCategoryAndCityPredicateTest` | Testcontainers + Spring | The predicate `Taxon` builds for a consumer's statement, run against a table the test owns, the way a consumer appends it |
 | `level1/taxon/TaxonPortTranslationFallbackTest` | Testcontainers + Spring | The translation fallback of `TaxonPort.findById` (requested locale, default locale, first available, blank), tested through the public port |
 | `level1/taxon/TaxonRepositoryTest` | Testcontainers + Spring | `TaxonRepository`: `findByIds` returns soft-deleted rows, the stale-version save, the conditional restore and the paging and sort of `findAllByType` |
@@ -127,7 +128,7 @@ Paths are relative to that package; the `levelN/` prefix is the test level. Clas
 | `level1/user/SettingsSnapshotDtoTest` | Plain JUnit | `SettingsSnapshotDto.diff`, pure field comparison |
 | `level1/user/UserPreferencesRepositoryTest` | Testcontainers + Spring | `UserPreferencesRepository`: optimistic locking embedded in the `settings` JSONB `version` field, and locale persistence |
 | `level1/user/UserRegistrationRaceTest` | Testcontainers + Spring | Two sign-ups on an empty table are serialized: the one that waits sees the first user and is not promoted to administrator |
-| `level1/user/UserRepositoryTest` | Testcontainers + Spring | `UserRepository.updateProfile` applies optimistic locking and cannot change `email` or `passwordHash` |
+| `level1/user/UserRepositoryTest` | Testcontainers + Spring | `UserRepository.updateProfile` applies optimistic locking and cannot change `email` or `passwordHash`; the lookup of ids by name keeps soft-deleted accounts |
 | `level1/user/UserServiceTest` | Plain JUnit + Mockito | The registration rate-limit counter in `UserService.register`: keyed on the client IP, counts only `DuplicateKeyException` failures, throws `TooManyAttemptsException` at the threshold |
 | `level1/user/UserSettingsDtoTest` | Plain JUnit | Builder-based deserialization applies the `@Builder.Default` page sizes when a JSON payload omits the key |
 | `level2/orchestrator/FeedbackAccessServiceTest` | Testcontainers + Spring | `FeedbackAccessService`'s merged moderation queue (filter, sort, status transitions) across real starters |
@@ -161,6 +162,7 @@ Paths are relative to that package; the `levelN/` prefix is the test level. Clas
 | `level3/restapi/ProviderProfilePaginationScenarioTest` | Spring MockMvc (full stack) | Filter, sort and pagination of `GET /api/provider-profiles` against real data, one profile per actor |
 | `level3/restapi/ProviderProfileScenarioTest` | Spring MockMvc (full stack) | Creating a provider profile with real taxon category and city ids, and the category and city names resolving from real taxon data |
 | `level3/restapi/PublicEndpointsScenarioTest` | Spring MockMvc (full stack) | Unauthenticated infrastructure endpoints: the health probe and the sitemap |
+| `level3/restapi/RequestValidationScenarioTest` | Spring MockMvc (full stack) | An unknown category or city id on an advertisement or provider profile and a missing `If-Match` header are a 400 in the error format, never a server error |
 | `level3/restapi/SnapshotRestoreScenarioTest` | Spring MockMvc (full stack) | Restoring advertisements, taxons and users to a recorded snapshot through their REST restore endpoints |
 | `level3/restapi/TaxonAdminScenarioTest` | Spring MockMvc (full stack) | Privilege checks on taxon writes, and locale fallback to English for an unrequested locale |
 | `level3/restapi/TaxonCatalogScenarioTest` | Spring MockMvc (full stack) | The taxon catalog over REST: public listing by type and locale, admin and moderator updates with optimistic locking, history and snapshot restore |

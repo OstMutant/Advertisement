@@ -338,7 +338,12 @@ public class FeedbackRepository {
     /** Moves the shared content row from one of the {@code from} statuses to {@code to}; the guard is in the WHERE, zero means the entry was not in an allowed source status. */
     public int transitionModerationStatus(@NonNull Long contentId, @NonNull Set<FeedbackModerationStatus> from, @NonNull FeedbackModerationStatus to) {
         String[] fromNames = from.stream().map(Enum::name).toArray(String[]::new);
-        return jdbcClient.sql("UPDATE feedback_content SET moderation_status = :to WHERE id = :contentId AND moderation_status = ANY(:from)")
+        return jdbcClient.sql("""
+                        UPDATE feedback_content
+                        SET moderation_status = :to,
+                            moderation_reason = CASE WHEN :to = 'NEW' THEN NULL ELSE moderation_reason END
+                        WHERE id = :contentId AND moderation_status = ANY(:from)
+                        """)
                 .paramSource(new MapSqlParameterSource()
                         .addValue("contentId", contentId)
                         .addValue("to", to.name())

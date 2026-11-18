@@ -28,8 +28,6 @@ import org.ost.platform.feedback.dto.ModerationQueueItemDto;
 import org.ost.platform.feedback.model.FeedbackEditPolicy;
 import org.ost.platform.feedback.model.FeedbackModerationStatus;
 import org.ost.platform.feedback.model.ModerationQueueItemType;
-import org.ost.platform.user.dto.UserDto;
-import org.ost.platform.user.dto.UserFilterDto;
 import org.ost.platform.user.spi.UserPort;
 import org.ost.sanitizer.HtmlSanitizer;
 import org.springframework.data.domain.PageRequest;
@@ -42,7 +40,6 @@ import org.springframework.validation.annotation.Validated;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
@@ -58,7 +55,6 @@ public class FeedbackService {
 
     private static final int MAX_FEEDBACK_PER_DAY = 10;
     private static final int MAX_COMMENTS_PER_DAY = 30;
-    private static final int AUTHOR_SEARCH_PAGE_SIZE = 500;
 
     private final FeedbackRepository repository;
     private final ComponentFactory<UserPort> userPortFactory;
@@ -86,7 +82,7 @@ public class FeedbackService {
 
     @Transactional
     public FeedbackDto save(@NonNull @Valid FeedbackSaveDto dto) {
-        String sanitizedText = HtmlSanitizer.sanitize(dto.feedbackText(), FeedbackSaveDto.TEXT_MAX_LENGTH);
+        String sanitizedText = HtmlSanitizer.sanitizeRequired(dto.feedbackText(), FeedbackSaveDto.TEXT_MAX_LENGTH);
         Feedback saved;
         Long contentId;
         EntityType effectiveEntityType;
@@ -171,7 +167,7 @@ public class FeedbackService {
 
     @Transactional
     public FeedbackCommentDto saveComment(@NonNull @Valid FeedbackCommentSaveDto dto) {
-        String sanitizedText = HtmlSanitizer.sanitize(dto.commentText(), FeedbackCommentSaveDto.TEXT_MAX_LENGTH);
+        String sanitizedText = HtmlSanitizer.sanitizeRequired(dto.commentText(), FeedbackCommentSaveDto.TEXT_MAX_LENGTH);
         FeedbackComment saved;
         if (dto.id() != null) {
             FeedbackCommentView existing = repository.findCommentViewById(dto.id())
@@ -349,24 +345,12 @@ public class FeedbackService {
         return (int) repository.countModerationQueue(filter, authorIdsFilter.orElse(null));
     }
 
-    /** Empty Optional means no author restriction (blank name); a present Set holds every author id matching the name, paged through so a broad search drops none, and is empty when no user starter is present. */
+    /** Empty Optional means no author restriction (blank name); a present Set holds the id of every account whose name matches, deleted accounts included, and is empty when no user starter is present. */
     private Optional<Set<Long>> resolveAuthorIdsFilter(String authorName) {
         if (authorName == null || authorName.isBlank()) return Optional.empty();
         return Optional.of(userPortFactory.findIfAvailable()
-                .map(p -> resolveAllMatchingAuthorIds(p, authorName))
+                .map(p -> p.findIdsByName(authorName))
                 .orElseGet(Set::of));
-    }
-
-    private static Set<Long> resolveAllMatchingAuthorIds(UserPort userPort, String authorName) {
-        Set<Long> ids = new HashSet<>();
-        int page = 0;
-        List<UserDto> batch;
-        do {
-            batch = userPort.getFiltered(UserFilterDto.builder().name(authorName).build(), page, AUTHOR_SEARCH_PAGE_SIZE, Sort.by(Sort.Order.asc(UserDto.Fields.id)));
-            batch.forEach(u -> ids.add(u.id()));
-            page++;
-        } while (batch.size() == AUTHOR_SEARCH_PAGE_SIZE);
-        return ids;
     }
 
     private static ModerationQueueItemDto toQueueItemDto(FeedbackRepository.ModerationQueueRow row) {

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.ost.feedback.config.FeedbackAutoConfiguration;
 import org.ost.feedback.repository.FeedbackRepository;
 import org.ost.feedback.services.FeedbackService;
@@ -56,7 +57,7 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** {@link FeedbackService#save}/{@code saveComment}/{@code deleteComment} sanitization, edit-window enforcement, moderation transitions, and aggregate recompute. */
+/** Covers FeedbackService: sanitization (including the refusal of a text with no visible characters), edit window, moderation transitions and the moderation reason, the daily limit, the concurrency races, the aggregate, and the existence lookups through the port. */
 @SpringBootTest(classes = {
         FeedbackAutoConfiguration.class,
         RepositoryTestSupport.class,
@@ -184,6 +185,28 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
         FeedbackDto feedback = feedbackService.save(newSaveDto(null, newAuthorId(), entityId, 5, "Root feedback.", null));
 
         assertThat(feedbackService.findCommentByFeedback(feedback.id())).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"<script>alert(1)</script>", "<p><br></p>"})
+    void save_textWithNoVisibleTextAfterSanitizing_isRefusedAndNothingIsStored(String text) {
+        Long entityId = newEntityId();
+
+        assertThatThrownBy(() -> feedbackService.save(newSaveDto(null, newAuthorId(), entityId, 5, text, null)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("visible characters");
+
+        assertThat(feedbackService.count(EntityType.PROVIDER_PROFILE, entityId)).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"<script>alert(1)</script>", "<p><br></p>"})
+    void saveComment_textWithNoVisibleTextAfterSanitizing_isRefused(String text) {
+        FeedbackDto review = feedbackService.save(newSaveDto(null, newAuthorId(), newEntityId(), 4, "Good.", null));
+
+        assertThatThrownBy(() -> feedbackService.saveComment(new FeedbackCommentSaveDto(null, review.id(), newAuthorId(), text, null)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("visible characters");
     }
 
     @Test
@@ -414,6 +437,27 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
         FeedbackAggregateDto aggregate = feedbackService.getAggregate(EntityType.PROVIDER_PROFILE, entityId);
         assertThat(aggregate.reviewCount()).isEqualTo(1);
         assertThat(aggregate.avgRating()).isEqualTo(4.0);
+    }
+
+    @Test
+    void approveFeedback_clearsTheModerationReasonOfTheReview() {
+        FeedbackDto review = feedbackService.save(newSaveDto(null, newAuthorId(), newEntityId(), 5, "Root feedback.", null));
+        feedbackService.flagFeedback(review.id(), 2L, "Spam.");
+
+        feedbackService.approveFeedback(review.id());
+
+        assertThat(feedbackRepository.findViewById(review.id()).orElseThrow().moderationReason()).isNull();
+    }
+
+    @Test
+    void approveComment_clearsTheModerationReasonOfTheReply() {
+        FeedbackDto review = feedbackService.save(newSaveDto(null, newAuthorId(), newEntityId(), 5, "Root feedback.", null));
+        FeedbackCommentDto reply = feedbackService.saveComment(new FeedbackCommentSaveDto(null, review.id(), newAuthorId(), "A reply.", null));
+        feedbackService.flagComment(reply.id(), 2L, "Spam.");
+
+        feedbackService.approveComment(reply.id());
+
+        assertThat(feedbackRepository.findCommentViewById(reply.id()).orElseThrow().moderationReason()).isNull();
     }
 
     @Test

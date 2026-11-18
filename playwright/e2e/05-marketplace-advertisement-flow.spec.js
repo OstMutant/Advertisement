@@ -583,6 +583,7 @@ test.describe('Advertisement flow', () => {
     const overlay = page.locator('.advertisement-overlay');
     await overlay.waitFor({ timeout: 10000 });
     await expect(overlay.locator('.overlay__view-title')).toHaveText(title);
+    await expect(page).toHaveURL(new RegExp(`/ads/${adId}$`));
     await screenshot(page, 'adv-deep-link-opened');
 
     await test.step('share button — copies link to clipboard, shows confirmation notification', async () => {

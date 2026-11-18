@@ -32,7 +32,7 @@ import java.util.stream.Collectors;
 import static org.ost.platform.user.dto.UserFilterDto.Fields.*;
 import static org.ost.query.filter.SqlCondition.*;
 
-/** Bespoke {@code JdbcClient} queries for {@code user_information} (filtering/sorting/pagination); trivial CRUD delegates to {@link UserCrudRepository}. */
+/** Bespoke {@code JdbcClient} queries for {@code user_information} (filtering/sorting/pagination and the lookup of ids by name); trivial CRUD delegates to {@link UserCrudRepository} and the editable-fields repository. */
 @Repository
 @RequiredArgsConstructor
 @SuppressWarnings("java:S1192")
@@ -119,6 +119,13 @@ public class UserRepository {
         jdbcClient.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(:key)) AS t")
                 .param("key", REGISTRATION_LOCK_KEY)
                 .query(Integer.class).single();
+    }
+
+    public List<Long> findIdsByName(@NonNull String name) {
+        var params = new MapSqlParameterSource();
+        String sql = "SELECT u.id FROM user_information u%s"
+                .formatted(FILTER.build(params, UserFilterDto.builder().name(name).build(), " WHERE "));
+        return jdbcClient.sql(sql).paramSource(params).query(Long.class).list();
     }
 
     public Optional<User> findByEmail(@NonNull String email) {

@@ -99,7 +99,7 @@ public class AdvertisementService {
         return Advertisement.builder()
                 .id(dto.id())
                 .title(dto.title())
-                .description(HtmlSanitizer.sanitize(dto.description(), AdvertisementSaveDto.DESCRIPTION_MAX_LENGTH))
+                .description(HtmlSanitizer.sanitizeRequired(dto.description(), AdvertisementSaveDto.DESCRIPTION_MAX_LENGTH))
                 .adKind(dto.adKind())
                 .createdAt(before != null ? before.getCreatedAt() : null)
                 .createdBy(before != null ? before.getCreatedBy() : null)

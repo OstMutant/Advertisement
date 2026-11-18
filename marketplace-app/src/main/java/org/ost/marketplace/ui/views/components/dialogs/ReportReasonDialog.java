@@ -24,7 +24,7 @@ public final class ReportReasonDialog extends BaseDialog {
         UiPrimaryButton confirmButton = new UiPrimaryButton(confirmLabel);
         confirmButton.addThemeVariants(ButtonVariant.LUMO_ERROR);
         confirmButton.addClickListener(_ -> {
-            if (reasonField.getValue() == null || reasonField.getValue().isBlank()) return;
+            if (reasonField.flagIfBlank()) return;
             try {
                 onConfirm.accept(reasonField.getValue());
             } finally {

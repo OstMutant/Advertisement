@@ -8,13 +8,16 @@ import org.ost.platform.core.model.SqlColumn;
 import org.ost.platform.core.model.SqlPredicate;
 import org.ost.taxon.entities.TaxonAssignment;
 import org.ost.taxon.repository.TaxonAssignmentRepository;
+import org.ost.taxon.repository.TaxonRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 /** Assignment-side operations: which taxon ids are attached to a given {@code (EntityType, entityId)} pair, kept separate from {@link TaxonService}'s catalog-side lifecycle since the two are independent write paths. */
@@ -24,6 +27,7 @@ import java.util.stream.Collectors;
 public class TaxonAssignmentService {
 
     private final TaxonAssignmentRepository assignmentRepository;
+    private final TaxonRepository           taxonRepository;
 
     @Transactional
     public void replaceAssignments(@NonNull EntityType entityType, @NonNull Long entityId,
@@ -36,6 +40,13 @@ public class TaxonAssignmentService {
 
         Set<Long> toAdd    = newTaxonIds.stream().filter(id -> !current.contains(id)).collect(Collectors.toSet());
         Set<Long> toRemove = current.stream().filter(id -> !newTaxonIds.contains(id)).collect(Collectors.toSet());
+
+        // A soft-deleted taxon still exists, so a snapshot restore may assign it again; only an id with no row is refused.
+        Set<Long> unknown = new HashSet<>(toAdd);
+        unknown.removeAll(taxonRepository.findExistingIds(toAdd));
+        if (!unknown.isEmpty()) {
+            throw new IllegalArgumentException("Unknown taxon id(s): " + new TreeSet<>(unknown));
+        }
 
         log.info("Taxon assignments replace: entityType={}, entityId={}, added={}, removed={}",
                 entityType, entityId, toAdd.size(), toRemove.size());

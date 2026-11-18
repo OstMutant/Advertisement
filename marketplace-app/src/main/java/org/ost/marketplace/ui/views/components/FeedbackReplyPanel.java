@@ -115,7 +115,7 @@ public class FeedbackReplyPanel extends Div
         UiIconButton saveButton = new UiIconButton(getValue(FEEDBACK_FORM_BUTTON_SUBMIT), VaadinIcon.CHECK.create());
         saveButton.addClassName("feedback-reply-save-icon");
         saveButton.addClickListener(_ -> {
-            if (textField.getValue() == null || textField.getValue().isBlank()) return;
+            if (textField.flagIfBlank()) return;
             Long id = existing != null ? existing.id() : null;
             Long version = existing != null ? existing.version() : null;
             Long authorId = existing != null ? existing.authorId() : access.getCurrentUserId();

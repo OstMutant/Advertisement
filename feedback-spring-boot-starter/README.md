@@ -11,7 +11,7 @@ direct imports between sibling modules") to resolve it.
 - Create/edit for `feedback`, enforced at most one entry per `(author_id, entity_type,
   entity_id)` via the `idx_feedback_author_entity` unique index; edits are rejected once the
   entry is older than the 48h edit window (`FeedbackService.checkWithinEditWindow`); text is
-  sanitized via `html-sanitizer-lib`'s `HtmlSanitizer`. A stale `version` on save is translated
+  sanitized via `html-sanitizer-lib`'s `HtmlSanitizer.sanitizeRequired`, which refuses a text with no visible characters. A stale `version` on save is translated
   from Spring Data JDBC's `OptimisticLockingFailureException` into `StaleWriteException` in
   `FeedbackRepository.saveContent`.
 - `feedback_aggregate` — `avg_rating`/`review_count` recomputed and upserted in the same
@@ -29,7 +29,7 @@ A caller (via `FeedbackPort`) passes an `(EntityType, Long entityId)` pair plus 
 payload. `FeedbackPortImpl` delegates straight through to `FeedbackService`, which resolves
 persistence through `FeedbackRepository`:
 - `save` looks up the existing entry by `dto.id()` first (create vs.
-  edit-within-window), sanitizes the text, then writes `feedback` and recomputes
+  edit-within-window), sanitizes the text with `HtmlSanitizer.sanitizeRequired`, which refuses a text with no visible characters, then writes `feedback` and recomputes
   `feedback_aggregate` in one `@Transactional` method.
 - `existsByAuthor` tells whether an author already has an entry on the entity, whatever its
   moderation status or page in the list.

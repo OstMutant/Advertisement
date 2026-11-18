@@ -1,11 +1,13 @@
 package org.ost.sanitizer;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Covers HtmlSanitizer.sanitize: tag stripping, the visible-text cap with tags excluded, and blank-input passthrough. */
+/** Covers HtmlSanitizer: tag stripping, formatting, links, blocks and pre kept, the visible-text cap with tags excluded, blank-input passthrough, and the refusal of a required text with no visible characters. */
 class HtmlSanitizerTest {
 
     @Test
@@ -45,5 +47,26 @@ class HtmlSanitizerTest {
     @Test
     void sanitize_blankInput_isReturnedUnchanged() {
         assertThat(HtmlSanitizer.sanitize("   ", 10)).isEqualTo("   ");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"<script>alert(1)</script>", "<p></p>", "<p><br></p>", "   ", "<p> </p><p>&nbsp;</p>"})
+    void sanitizeRequired_textWithNoVisibleCharacters_throws(String html) {
+        assertThatThrownBy(() -> HtmlSanitizer.sanitizeRequired(html, 100))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("visible characters");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"hello", "<p>hello</p>", "<script>x</script><p>hello</p>", "<p><strong>hi</strong></p>"})
+    void sanitizeRequired_textWithVisibleCharacters_isKeptSanitized(String html) {
+        assertThat(HtmlSanitizer.sanitizeRequired(html, 100)).doesNotContain("<script>").containsAnyOf("hello", "hi");
+    }
+
+    @Test
+    void sanitizeRequired_visibleTextOverMaxLength_stillThrowsTheLengthError() {
+        assertThatThrownBy(() -> HtmlSanitizer.sanitizeRequired("<p>" + "a".repeat(11) + "</p>", 10))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("exceeds maximum length");
     }
 }

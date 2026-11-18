@@ -285,7 +285,7 @@ test.describe('Provider Profile flow', () => {
     await closeNotification(page);
 
     // Save now switches straight to View -- no Cancel click needed (Tabs never re-fires a click on an already-selected tab).
-    await expect(page.locator('.account-overlay .provider-profile-kind-badge')).toContainText('MASTER', { timeout: 5000 });
+    await expect(page.locator('.account-overlay .provider-profile-kind-badge')).toContainText('Master', { timeout: 5000 });
     await expect(page.locator('.account-overlay .provider-profile-category-chip')).toContainText(category.name);
     await expect(page.locator('.account-overlay .provider-profile-city-chip')).toContainText(city.name);
     await screenshot(page, 'provider-profile-view-after-create');
@@ -350,7 +350,7 @@ test.describe('Provider Profile flow', () => {
 
     await test.step('account-tab view — chip rows absent, reduced field order intact', async () => {
       const viewCard = page.locator('.account-overlay .overlay__view-card');
-      await expect(viewCard.locator('.provider-profile-kind-badge')).toContainText('MASTER', { timeout: 5000 });
+      await expect(viewCard.locator('.provider-profile-kind-badge')).toContainText('Master', { timeout: 5000 });
       await assertAbsent(expect, viewCard.locator('.provider-profile-categories-chips'));
       await assertAbsent(expect, viewCard.locator('.provider-profile-city-chips'));
       await assertVerticalOrder(page, expect, [
@@ -417,7 +417,7 @@ test.describe('Provider Profile flow', () => {
     await closeNotification(page);
 
     // Save now switches straight to View -- assert the rendered chips/badge instead of raw form fields.
-    await expect(page.locator('.account-overlay .provider-profile-kind-badge')).toContainText('SHOP', { timeout: 5000 });
+    await expect(page.locator('.account-overlay .provider-profile-kind-badge')).toContainText('Shop', { timeout: 5000 });
     await expect(page.locator('.account-overlay .provider-profile-category-chip')).toContainText([electronics.name, vehicles.name]);
     await screenshot(page, 'provider-profile-edit-after-save');
 
@@ -637,7 +637,7 @@ test.describe('Provider Profile flow', () => {
     await closeNotification(adminPage);
 
     // Save now switches straight to View -- no Cancel click needed.
-    await expect(adminPage.locator('.account-overlay .provider-profile-kind-badge')).toContainText('SUPPORT', { timeout: 5000 });
+    await expect(adminPage.locator('.account-overlay .provider-profile-kind-badge')).toContainText('Support', { timeout: 5000 });
     await expect(adminPage.locator('.account-overlay .provider-profile-city-chip')).toContainText(city.name);
     await screenshot(adminPage, 'provider-profile-admin-via-grid-view');
 
@@ -1149,6 +1149,7 @@ test.describe('Provider Profile flow', () => {
     const overlay = page.locator('.provider-profile-catalog-overlay');
     await overlay.waitFor({ timeout: 10000 });
     await expect(overlay.locator('.provider-profile-kind-badge')).toContainText('Shop');
+    await expect(page).toHaveURL(new RegExp(`/providers/${providerId}(-profile)?$`));
     await screenshot(page, 'provider-catalog-deep-link-opened');
 
     await test.step('catalog overlay — every field renders in the expected top-to-bottom order', async () => {

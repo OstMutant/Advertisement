@@ -338,6 +338,31 @@ class FeedbackRepositoryTest extends AbstractPostgresIntegrationTest {
     }
 
     @Test
+    void transitionModerationStatus_backToNew_clearsTheModerationReason() {
+        Feedback feedback = createFeedback(1L, EntityType.PROVIDER_PROFILE, newEntityId(), 4, "Approved later.");
+        feedbackRepository.flagContent(feedback.getContentId(), "Spam.");
+
+        feedbackRepository.transitionModerationStatus(feedback.getContentId(), Set.of(FeedbackModerationStatus.HIDDEN), FeedbackModerationStatus.NEW);
+
+        FeedbackView view = feedbackRepository.findViewById(feedback.getId()).orElseThrow();
+        assertThat(view.moderationStatus()).isEqualTo(FeedbackModerationStatus.NEW);
+        assertThat(view.moderationReason()).isNull();
+    }
+
+    @Test
+    void transitionModerationStatus_toConfirmedHidden_keepsTheModerationReason() {
+        Feedback feedback = createFeedback(1L, EntityType.PROVIDER_PROFILE, newEntityId(), 2, "Confirmed violation.");
+        feedbackRepository.flagContent(feedback.getContentId(), "Spam.");
+
+        feedbackRepository.transitionModerationStatus(feedback.getContentId(), Set.of(FeedbackModerationStatus.HIDDEN),
+                FeedbackModerationStatus.CONFIRMED_HIDDEN);
+
+        FeedbackView view = feedbackRepository.findViewById(feedback.getId()).orElseThrow();
+        assertThat(view.moderationStatus()).isEqualTo(FeedbackModerationStatus.CONFIRMED_HIDDEN);
+        assertThat(view.moderationReason()).isEqualTo("Spam.");
+    }
+
+    @Test
     void transitionModerationStatus_matchingSourceStatus_updatesRowAndReturnsOne() {
         Feedback feedback = createFeedback(1L, EntityType.PROVIDER_PROFILE, newEntityId(), 1, "Hidden one.");
         feedbackRepository.flagContent(feedback.getContentId(), "Spam.");

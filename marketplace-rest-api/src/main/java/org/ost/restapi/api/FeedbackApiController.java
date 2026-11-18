@@ -82,9 +82,11 @@ public class FeedbackApiController {
     }
 
     @Operation(operationId = "getProviderProfileFeedbackAggregate", summary = "Get a provider profile's rating summary",
-            description = "Public. The average rating and the number of reviews. Only visible reviews (not hidden by moderation) are counted; a profile without reviews returns 0 and 0.")
+            description = "Public. The average rating and the number of reviews. Only visible reviews (not hidden by moderation) are counted; a profile without reviews returns 0 and 0, an unknown profile is a 404.")
+    @ApiResponse(responseCode = "404", description = "The provider profile does not exist")
     @GetMapping("/provider-profiles/{id}/feedback/aggregate")
     public AggregateResponse providerProfileFeedbackAggregate(@PathVariable @NonNull Long id) {
+        providerProfileReadService.findById(id).orElseThrow(NoSuchElementException::new);
         FeedbackAggregateDto aggregate = feedbackAccessService.getAggregate(EntityType.PROVIDER_PROFILE, id);
         return new AggregateResponse(aggregate.avgRating(), aggregate.reviewCount());
     }

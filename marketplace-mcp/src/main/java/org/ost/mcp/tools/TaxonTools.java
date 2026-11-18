@@ -52,7 +52,7 @@ public class TaxonTools {
     @McpTool(name = "getTaxonHistory",
             description = "Lists the change history of one category or city, newest first. Needs the caller's API key; "
                     + "administrators and moderators see every entry, other callers only the entries they authored. "
-                    + "Answers an error when the id is unknown. The result has items and totalCount; each item has a snapshotId "
+                    + "Answers an empty list when nothing is recorded for the id, an unknown or deleted one included. The result has items and totalCount; each item has a snapshotId "
                     + "that getTaxonHistorySnapshot takes.",
             annotations = @McpTool.McpAnnotations(title = "List category or city history", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))

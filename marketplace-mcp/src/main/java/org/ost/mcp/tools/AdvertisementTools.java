@@ -141,7 +141,7 @@ public class AdvertisementTools {
     @McpTool(name = "getAdvertisementHistory",
             description = "Lists the change history of one advertisement, newest first. Needs the caller's API key; "
                     + "administrators and moderators see every entry, other callers only the entries they authored. "
-                    + "Answers an error when the id is unknown. The result has items and totalCount; each item has a snapshotId "
+                    + "Answers an empty list when nothing is recorded for the id, an unknown or deleted one included. The result has items and totalCount; each item has a snapshotId "
                     + "that getAdvertisementHistorySnapshot takes.",
             annotations = @McpTool.McpAnnotations(title = "List advertisement history", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
@@ -166,6 +166,7 @@ public class AdvertisementTools {
             description = "Restores an advertisement to a recorded state from its history, identified by id and snapshotId. "
                     + "Only its author, an administrator or a moderator may call it, with their API key. "
                     + "etag is the version returned by getAdvertisement, sent as If-Match; a stale etag is refused with HTTP 412. "
+                    + "The gallery returns to the recorded gallery when the snapshot has one and is left unchanged otherwise. "
                     + "The result has status and item of the restored advertisement; no etag is returned.",
             annotations = @McpTool.McpAnnotations(title = "Restore an advertisement from a snapshot", readOnlyHint = false,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))

@@ -305,7 +305,8 @@ public class FeedbackPanel extends Div
         UiIconButton saveButton = new UiIconButton(getValue(FEEDBACK_FORM_BUTTON_SUBMIT), VaadinIcon.CHECK.create());
         saveButton.addClassName("feedback-entry-save-icon");
         saveButton.addClickListener(_ -> {
-            if (editRatingField.getValue() == null || editTextField.getValue() == null || editTextField.getValue().isBlank()) return;
+            boolean blankText = editTextField.flagIfBlank();
+            if (editRatingField.getValue() == null || blankText) return;
             FeedbackErrorHandlingUtil.runCatchingFeedbackErrors(notificationService, () -> {
                 feedbackWriteService.edit(access.getCurrentUserId(), entry.id(), editRatingField.getValue(), editTextField.getValue(), entry.version());
                 notificationService.success(FEEDBACK_NOTIFICATION_SAVED);
@@ -373,7 +374,8 @@ public class FeedbackPanel extends Div
         UiIconButton submit = new UiIconButton(getValue(FEEDBACK_FORM_BUTTON_SUBMIT), VaadinIcon.CHECK.create());
         submit.addClassName("feedback-form-submit");
         submit.addClickListener(_ -> {
-            if (ratingField.getValue() == null || textField.getValue() == null || textField.getValue().isBlank()) return;
+            boolean blankText = textField.flagIfBlank();
+            if (ratingField.getValue() == null || blankText) return;
             FeedbackErrorHandlingUtil.runCatchingFeedbackErrors(notificationService, () -> {
                 feedbackWriteService.create(access.getCurrentUserId(), entityRef.entityId(), ratingField.getValue(), textField.getValue());
                 notificationService.success(FEEDBACK_NOTIFICATION_SAVED);

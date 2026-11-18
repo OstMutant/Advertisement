@@ -150,7 +150,16 @@ class FeedbackApiControllerTest {
     }
 
     @Test
+    void aggregate_unknownProfile_isNotFound() throws Exception {
+        when(providerProfileReadService.findById(PROFILE_ID)).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/api/provider-profiles/7/feedback/aggregate"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void aggregate_returnsAverageAndCount() throws Exception {
+        stubProfile();
         when(feedbackAccessService.getAggregate(EntityType.PROVIDER_PROFILE, PROFILE_ID)).thenReturn(new FeedbackAggregateDto(EntityType.PROVIDER_PROFILE, PROFILE_ID, 4.5, 2));
 
         mockMvc.perform(get("/api/provider-profiles/7/feedback/aggregate"))

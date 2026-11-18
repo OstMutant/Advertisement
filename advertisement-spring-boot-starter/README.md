@@ -14,7 +14,7 @@ sanitization, and scheduled retention cleanup for the `advertisement` table.
   starter, a list that asks for it fails with `OptionalComponentUnavailableException` when the
   starter is absent, never returning every advertisement.
 - HTML description sanitization and a visible-text-length cap via `html-sanitizer-lib`'s
-  `HtmlSanitizer.sanitize()`.
+  `HtmlSanitizer.sanitizeRequired()`, which refuses a description with no visible characters.
 - Scheduled retention cleanup — a cron trigger (configurable via `CleanupProperties`) hard-deletes
   rows that have been soft-deleted past the retention window.
 - Account-deletion support: `clearActorReferences` nulls `updated_by`/`deleted_by` for a set of
@@ -39,7 +39,7 @@ module's only business-logic class.
   `ORDER BY`/`LIMIT` clauses via `OrderByBuilder`/`PaginationSqlBuilder` and query `advertisement`.
 - **Save:** `AdvertisementPort.save(dto)` → `AdvertisementService.save`, transactional — loads the
   existing `Advertisement` row when updating, sanitizes the description through
-  `HtmlSanitizer.sanitize()`, carries `createdAt`/`createdBy` forward from the existing row and the
+  `HtmlSanitizer.sanitizeRequired()`, carries `createdAt`/`createdBy` forward from the existing row and the
   incoming DTO's `version` unchanged, then persists via `AdvertisementRepository.save` →
   `AdvertisementCrudRepository.save` (Spring Data JDBC, optimistic-locked on `version`).
 - **Delete:** `AdvertisementPort.delete(id, actingUserId, version)` → `AdvertisementService.delete`

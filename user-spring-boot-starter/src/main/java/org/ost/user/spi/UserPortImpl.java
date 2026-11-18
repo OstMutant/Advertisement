@@ -70,6 +70,11 @@ public class UserPortImpl implements UserPort {
     }
 
     @Override
+    public Set<Long> findIdsByName(@NonNull String name) {
+        return userService.findIdsByName(name);
+    }
+
+    @Override
     public Map<Long, UserDto> findByIds(@NonNull Set<Long> ids) {
         return userService.findByIds(ids);
     }
