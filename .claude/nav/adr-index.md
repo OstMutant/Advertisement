@@ -24,7 +24,7 @@ yet — not zero.
 | ADR-004 (.claude) | .claude | Accepted |  | 2 | Per-task ADR usage tracking, counted in each ADR's own `**Applied:**` line |
 | ADR-002 (.claude) | .claude | Accepted | 2026-11-15 |  | Formalize `/deep-review`'s reasoning layer as real, isolated `.claude/agents/*.md` subagents |
 | ADR-001 (.claude) | .claude | Accepted |  |  | Split module-specific AI guidance into path-scoped `.claude/rules/*.md`; deduplicate memory against canonical rules |
-| ADR-015 (attachment-spring-boot-starter) | attachment-spring-boot-starter | Accepted |  |  | Server-side attachment content-type validation via Apache Tika |
+| ADR-015 (attachment-spring-boot-starter) | attachment-spring-boot-starter | Accepted **Changed:** 2026-11-18 |  |  | Server-side attachment content-type validation via Apache Tika |
 | ADR-001 (attachment-spring-boot-starter) | attachment-spring-boot-starter | Accepted |  |  | Attachment domain logic extracted from marketplace-app |
 | ADR-002 (attachment-spring-boot-starter) | attachment-spring-boot-starter | Accepted |  |  | S3 storage merged into this module; storage-s3-starter deleted |
 | ADR-003 (attachment-spring-boot-starter) | attachment-spring-boot-starter | Accepted |  |  | Decoupled from advertisement domain — generic over EntityType |

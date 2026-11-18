@@ -10,9 +10,9 @@
  *   it creates its own accounts, categories, cities and advertisements with run-id names, and
  *   filters the advertisement list and the timeline to its own data before asserting.
  *   Per test:
- *   - "userEn creates advertisement -- ...": create (title+desc+2 categories+city+Request+YouTube+
- *     image+WebM) -> lightbox plays video and closes YouTube -> card/overlay field order -> no
- *     feedback panel.
+ *   - "userEn creates advertisement -- ...": create (discard clears the form, title+desc+2
+ *     categories+city+Request+YouTube+image+WebM) -> lightbox plays video and closes YouTube
+ *     -> card/overlay field order -> no feedback panel.
  *   - "userEn creates a minimal advertisement -- ...": no category/city -> chip rows absent, reduced
  *     field order -> delete.
  *   - "userEn creates, edits and restores advertisement -- ...": create (single activity row) ->
@@ -28,7 +28,7 @@
  *     replace, timeline check with the category name resolved.
  *   - "userEn verifies lightbox -- ...": YouTube to image blanks the iframe, WebM to image stops video.
  *   - "adminEn verifies long description -- ...": activity diff collapsible value, truncated card.
- *   - "userEn opens a deep link -- ...": /ads/:id overlay, share button, own URL in sitemap.xml,
+ *   - "userEn opens a deep link -- ...": /ads/:id overlay, share button, upload after the direct visit, own URL in sitemap.xml,
  *     crawler meta tags, history Back, Ukrainian category chip for a Ukrainian user.
  *   - boundary (PW_FULL): "maxEn/maxUk creates and edits max-content advertisement -- ...".
  * Usage: run via the Playwright test runner -- `bash playwright/run.sh 05-marketplace-
@@ -53,7 +53,7 @@
 const fs = require('fs');
 const { test, expect } = require('./_fixtures');
 const { screenshot, waitForOverlayClosed, closeOverlay, closeNotification, YT_URL, avatar, stubYoutubeEmbed, downloadPng, assertAbsent, assertVerticalOrder } = require('./_helpers');
-const { MINIMAL_WEBM, assertRichTextShownAsPlainText, runCreateAdvertisementFlow, runEditAdvertisementFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow, cardByTitle, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList, deleteAllGalleryItems } = require('./_flows/advertisement.flow');
+const { setUploadFiles, MINIMAL_WEBM, assertRichTextShownAsPlainText, runCreateAdvertisementFlow, runEditAdvertisementFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow, cardByTitle, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList, deleteAllGalleryItems } = require('./_flows/advertisement.flow');
 const { runOpenFilterPanelFlow, runFillTitleFilterFlow, runApplyFilterFlow } = require('./_flows/advertisement-filter.flow');
 const { confirmDeleteDialog } = require('./_flows/delete.flow');
 const { closeEntityActivity } = require('./_flows/entity-activity.flow');
@@ -459,9 +459,9 @@ test.describe('Advertisement flow', () => {
     await ov.locator('.attachment-gallery__video-input').getByPlaceholder(/video url|відео посилання/i).locator('input').fill(YT_URL);
     await ov.locator('.attachment-gallery__video-input').getByRole('button', { name: /add video|додати відео/i }).click();
     await ov.locator('.attachment-gallery__item').first().waitFor({ timeout: 10000 });
-    await ov.locator('vaadin-upload input[type="file"]').setInputFiles(imgPath);
+    await setUploadFiles(ov, imgPath);
     await ov.locator('.attachment-gallery__item').nth(1).waitFor({ timeout: 10000 });
-    await ov.locator('vaadin-upload input[type="file"]').setInputFiles({ name: 'lightbox-test.webm', mimeType: 'video/webm', buffer: MINIMAL_WEBM });
+    await setUploadFiles(ov, { name: 'lightbox-test.webm', mimeType: 'video/webm', buffer: MINIMAL_WEBM });
     await ov.locator('.attachment-gallery__item').nth(2).waitFor({ timeout: 15000 });
     await ov.getByRole('button', { name: /зберегти|save/i }).click();
     await waitForOverlayClosed(page);
@@ -564,7 +564,7 @@ test.describe('Advertisement flow', () => {
     });
   });
 
-  test('userEn opens a deep link — direct navigation to /ads/:id opens the correct advertisement overlay, share button copies link, sitemap.xml lists the ad, userUk reopens the same link with the category shown in Ukrainian', async ({ request, adminKey, createUser, pageAs, unique }) => {
+  test('userEn opens a deep link — direct navigation to /ads/:id opens the correct advertisement overlay, share button copies link, upload after the direct visit, sitemap.xml lists the ad, userUk reopens the same link with the category shown in Ukrainian', async ({ request, adminKey, createUser, pageAs, unique }) => {
     const title = unique('Deep Link Test Advertisement');
     const vehicles = await createTaxon(request, adminKey, unique, 'CATEGORY', 'Vehicles', 'Транспорт');
     const owner = await createUser();
@@ -599,6 +599,17 @@ test.describe('Advertisement flow', () => {
     });
 
     await closeOverlay(page);
+
+    await test.step('upload after a direct visit — a file added on the deep link page is accepted and saved', async () => {
+      await page.goto(`/ads/${adId}`);
+      await overlay.waitFor({ timeout: 10000 });
+      await switchToEditMode(page, overlay, 'adv-deep-link-upload');
+      await setUploadFiles(overlay, { name: 'deep-link.webm', mimeType: 'video/webm', buffer: MINIMAL_WEBM });
+      await overlay.locator('.attachment-gallery__item').first().waitFor({ timeout: 15000 });
+      await saveAndWaitForIdle(page, expect, overlay, 'adv-deep-link-upload');
+      await overlay.getByRole('button', { name: /^(view|перегляд)$/i }).click();
+      await closeOverlay(page);
+    });
 
     await test.step('sitemap.xml — valid XML, lists this advertisement\'s deep link', async () => {
       const response = await page.request.get('/sitemap.xml');
@@ -708,10 +719,10 @@ test.describe('Max-content advertisement boundary', () => {
         await overlay.locator('.attachment-gallery__video-input').getByRole('button', { name: /add video|додати відео/i }).click();
         await overlay.locator('.attachment-gallery__item').nth(0).waitFor({ timeout: 10000 });
 
-        await overlay.locator('vaadin-upload input[type="file"]').setInputFiles(imgs);
+        await setUploadFiles(overlay, imgs);
         await overlay.locator('.attachment-gallery__item').nth(3).waitFor({ timeout: 20000 });
 
-        await overlay.locator('vaadin-upload input[type="file"]').setInputFiles(
+        await setUploadFiles(overlay, 
           [1, 2, 3, 4, 5, 6].map(n => ({ name: `vid${n}.webm`, mimeType: 'video/webm', buffer: MINIMAL_WEBM })),
         );
         await overlay.locator('.attachment-gallery__item').nth(9).waitFor({ timeout: 40000 });

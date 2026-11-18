@@ -116,6 +116,9 @@ Every authenticated endpoint carries `@SecurityRequirement(name = "bearerKey")` 
 - `ApiKeyAuthenticationFilter` only resolves a bearer key when no authentication already exists on
   the security context — it never overwrites an authentication another mechanism already
   established.
+- `ApiSecurityConfig` creates `ApiKeyAuthenticationFilter`, `ApiWriteRateLimitFilter` and
+  `BasicLoginRateLimitFilter` with `new`; none is a Spring component, so none joins the global
+  servlet chain outside the `/api/**` security chains.
 - HTTP Basic is accepted only by the key-issuance chain: `POST /api/api-keys` takes
   `@AuthenticationPrincipal AuthenticatedPrincipal` (HTTP Basic) while every other authenticated
   endpoint takes `@AuthenticationPrincipal Long actorId` (bearer key). A Basic header anywhere else

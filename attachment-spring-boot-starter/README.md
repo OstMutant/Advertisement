@@ -27,7 +27,8 @@ business-logic classes (`AttachmentCleanupService` only runs the scheduled sweep
 
 - **Upload:** `AttachmentPort.upload`/`uploadTemp` → `AttachmentService` validates the declared and
   magic-byte-detected content type via `AttachmentContentTypeValidator` (rejecting anything outside
-  `AttachmentAllowedContentTypes.VALUES`), then calls `StorageService` (`S3StorageService`) to write
+  `AttachmentAllowedContentTypes.VALUES`; the object and the `Attachment` row are stored under the
+  detected type, not the declared one), then calls `StorageService` (`S3StorageService`) to write
   the object, then persists an `Attachment` row via
   `AttachmentRepository`; a temp upload skips the row and is later promoted by
   `commitTempUploads`, which moves each non-embedded temp object into its entity's folder (an

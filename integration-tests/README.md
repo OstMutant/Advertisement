@@ -144,7 +144,7 @@ Paths are relative to that package; the `levelN/` prefix is the test level. Clas
 | `level3/restapi/AdvertisementMediaMatrixScenarioTest` | Spring MockMvc (full stack) | Every advertisement media operation (gallery list, upload, video link, item delete) across four roles, with validation edges |
 | `level3/restapi/AdvertisementMediaScenarioTest` | Spring MockMvc (full stack) | An advertisement's photo and video gallery through its media endpoints, with the gallery's history and restore |
 | `level3/restapi/AdvertisementPaginationScenarioTest` | Spring MockMvc (full stack) | The filter, sort and pagination requests of `GET /api/advertisements` against real data, for every field the UI query bar exposes |
-| `level3/restapi/ApiAuthenticationChainScenarioTest` | Spring MockMvc (full stack) | Which credential each endpoint accepts on the real security chains, and the failed-login limit on API-key issuance |
+| `level3/restapi/ApiAuthenticationChainScenarioTest` | Spring MockMvc (full stack) | Which credential each endpoint accepts on the real security chains, the failed-login limit on API-key issuance, and that the API key filter is no servlet filter bean outside those chains |
 | `level3/restapi/ApiKeyMatrixScenarioTest` | Spring MockMvc (full stack) | API-key issuance, listing and revocation across the anonymous, bearer and basic credential shapes |
 | `level3/restapi/ApiWriteRateLimitScenarioTest` | Spring MockMvc (full stack) | The per-account write limit on the bearer chain: 429 on the 61st write in a minute, while reads and other accounts pass |
 | `level3/restapi/AuditHistoryScenarioTest` | Spring MockMvc (full stack) | Who may read per-entity history, the global timeline and a snapshot, and restoring a snapshot through a normal update |

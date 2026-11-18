@@ -75,16 +75,17 @@ public class AttachmentService {
                                     long contentLength, String contentType, boolean captureSnapshot) {
         log.info("Attachment upload: entityType={}, entityId={}, filename={}, size={}",
                 entityType, entityId, filename, contentLength);
-        InputStream validated = AttachmentContentTypeValidator.validate(inputStream, filename, contentType);
-        String url = storageService.upload(folder(entityType, entityId), filename, validated, contentLength, contentType);
-        closeQuietly(validated);
+        AttachmentContentTypeValidator.Validated validated = AttachmentContentTypeValidator.validate(inputStream, filename, contentType);
+        String storedType = validated.contentType();
+        String url = storageService.upload(folder(entityType, entityId), filename, validated.stream(), contentLength, storedType);
+        closeQuietly(validated.stream());
         try {
             Attachment saved = attachmentRepository.save(Attachment.builder()
                     .entityType(entityType)
                     .entityId(entityId)
                     .url(url)
                     .filename(filename)
-                    .contentType(contentType)
+                    .contentType(storedType)
                     .size(contentLength)
                     .build());
             if (captureSnapshot) {
@@ -129,10 +130,11 @@ public class AttachmentService {
     public TempAttachmentDto uploadTemp(@NonNull String tempSessionId, @NonNull String filename,
                                         @NonNull InputStream inputStream, long contentLength,
                                         @NonNull String contentType) {
-        InputStream validated = AttachmentContentTypeValidator.validate(inputStream, filename, contentType);
-        String tempUrl = storageService.upload("temp/%s".formatted(tempSessionId), filename, validated, contentLength, contentType);
-        closeQuietly(validated);
-        return new TempAttachmentDto(tempUrl, filename, contentType, contentLength);
+        AttachmentContentTypeValidator.Validated validated = AttachmentContentTypeValidator.validate(inputStream, filename, contentType);
+        String storedType = validated.contentType();
+        String tempUrl = storageService.upload("temp/%s".formatted(tempSessionId), filename, validated.stream(), contentLength, storedType);
+        closeQuietly(validated.stream());
+        return new TempAttachmentDto(tempUrl, filename, storedType, contentLength);
     }
 
     public void commitTempUploads(@NonNull EntityType entityType, @NonNull Long entityId,

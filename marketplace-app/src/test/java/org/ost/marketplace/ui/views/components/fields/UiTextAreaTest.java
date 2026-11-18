@@ -33,4 +33,16 @@ class UiTextAreaTest {
 
         assertThat(field.isInvalid()).isFalse();
     }
+
+    @Test
+    void flagIfBlank_aSecondEmptySubmitMarksTheFieldAgain() {
+        UiTextArea field = field();
+        field.flagIfBlank();
+        field.setValue("text");
+
+        field.setValue("");
+        field.flagIfBlank();
+
+        assertThat(field.isInvalid()).isTrue();
+    }
 }

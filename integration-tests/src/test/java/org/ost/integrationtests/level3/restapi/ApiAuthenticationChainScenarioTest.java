@@ -1,9 +1,13 @@
 package org.ost.integrationtests.level3.restapi;
 
 import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.Filter;
 import org.junit.jupiter.api.Test;
 import org.ost.integrationtests.support.AbstractRestApiScenarioTest;
 import org.ost.integrationtests.support.Level3ScenarioTest;
+import org.ost.restapi.config.ApiKeyAuthenticationFilter;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationContext;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 
@@ -25,6 +29,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Level 3 scenario: which credential each endpoint accepts on the real security chains, and the failed-login limit on API-key issuance. */
 @Level3ScenarioTest
 class ApiAuthenticationChainScenarioTest extends AbstractRestApiScenarioTest {
+
+    @Autowired private ApplicationContext applicationContext;
+
+    @Test
+    void apiKeyFilter_isNoServletFilterBean_soItRunsOnlyInsideTheApiSecurityChains() {
+        assertThat(applicationContext.getBeansOfType(Filter.class).values())
+                .noneMatch(ApiKeyAuthenticationFilter.class::isInstance);
+    }
 
     @Test
     void basicCredentials_onABearerOnlyEndpoint_getUnauthorizedWithBearerChallenge_notServerError() throws Exception {

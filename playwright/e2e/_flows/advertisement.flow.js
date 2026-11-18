@@ -14,7 +14,7 @@
  *   switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList) and
  *   05-marketplace-advertisement-flow.spec.js (all remaining exports); selectAdKind is also
  *   required internally by seed.flow.js.
- * Outputs: exports MINIMAL_WEBM, RICH_TAGS, assertAllRichTags, assertRichTextShownAsPlainText, runCreateAdvertisementFlow,
+ * Outputs: exports setUploadFiles, MINIMAL_WEBM, RICH_TAGS, assertAllRichTags, assertRichTextShownAsPlainText, runCreateAdvertisementFlow,
  *   runEditAdvertisementFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow,
  *   cardByTitle, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle,
  *   closeOverlayToList, deleteAllGalleryItems, selectAdKind.
@@ -118,6 +118,16 @@ async function openCardOverlay(page, card, screenshotPrefix) {
   await overlay.waitFor({ timeout: 5000 });
   await screenshot(page, `${screenshotPrefix}-view-opened`);
   return overlay;
+}
+
+/**
+ * Stages files in the open advertisement form through its hidden upload input.
+ * @param {import('@playwright/test').Locator} overlay
+ * @param {string|string[]|{name: string, mimeType: string, buffer: Buffer}} files file path(s) or an in-memory file.
+ * @returns {Promise<void>}
+ */
+async function setUploadFiles(overlay, files) {
+  await overlay.locator('vaadin-upload input[type="file"]').setInputFiles(files);
 }
 
 /**
@@ -384,11 +394,11 @@ async function runCreateAdvertisementFlow(page, expect, { title, description, sc
   await overlay.locator('.attachment-gallery__item').first().waitFor({ timeout: 10000 });
   await screenshot(page, `${screenshotPrefix}-youtube-added`);
 
-  await overlay.locator('vaadin-upload input[type="file"]').setInputFiles(imagePath);
+  await setUploadFiles(overlay, imagePath);
   await overlay.locator('.attachment-gallery__item').nth(1).waitFor({ timeout: 10000 });
   await screenshot(page, `${screenshotPrefix}-image-added`);
 
-  await overlay.locator('vaadin-upload input[type="file"]').setInputFiles({
+  await setUploadFiles(overlay, {
     name: 'test-video.webm',
     mimeType: 'video/webm',
     buffer: MINIMAL_WEBM,
@@ -829,7 +839,7 @@ async function runCrossUserMediaReplaceFlow(page, expect, { adTitle, startingVer
   await switchToEditMode(page, overlay, null);
 
   await test.step(`cross-user adds image — v${addVersion}`, async () => {
-    await overlay.locator('vaadin-upload input[type="file"]').setInputFiles(img1);
+    await setUploadFiles(overlay, img1);
     await overlay.locator('.attachment-gallery__item').first().waitFor({ timeout: 10000 });
     await screenshot(page, `${screenshotPrefix}-image-added`);
     await saveAndWaitForIdle(page, expect, overlay, `${screenshotPrefix}-add`);
@@ -843,7 +853,7 @@ async function runCrossUserMediaReplaceFlow(page, expect, { adTitle, startingVer
 
     await overlay.locator('.attachment-gallery__item').getByRole('button', { name: /^(remove|видалити)$/i }).first().click();
     await expect(overlay.locator('.attachment-gallery__item')).toHaveCount(0, { timeout: 5000 });
-    await overlay.locator('vaadin-upload input[type="file"]').setInputFiles(img2);
+    await setUploadFiles(overlay, img2);
     await overlay.locator('.attachment-gallery__item').first().waitFor({ timeout: 10000 });
     await screenshot(page, `${screenshotPrefix}-image-replaced`);
     await saveAndWaitForIdle(page, expect, overlay, `${screenshotPrefix}-replace`);
@@ -858,4 +868,4 @@ async function runCrossUserMediaReplaceFlow(page, expect, { adTitle, startingVer
   [img1, img2].forEach(p => { try { fs.unlinkSync(p); } catch (_) {} });
 }
 
-module.exports = { MINIMAL_WEBM, RICH_TAGS, assertAllRichTags, assertRichTextShownAsPlainText, runCreateAdvertisementFlow, runEditAdvertisementFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow, cardByTitle, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList, deleteAllGalleryItems, selectAdKind };
+module.exports = { setUploadFiles, MINIMAL_WEBM, RICH_TAGS, assertAllRichTags, assertRichTextShownAsPlainText, runCreateAdvertisementFlow, runEditAdvertisementFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow, cardByTitle, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList, deleteAllGalleryItems, selectAdKind };

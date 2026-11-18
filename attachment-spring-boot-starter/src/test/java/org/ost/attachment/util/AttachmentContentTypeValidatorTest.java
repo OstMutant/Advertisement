@@ -65,8 +65,19 @@ class AttachmentContentTypeValidatorTest {
     void validate_allowedTypeWithMatchingBytes_returnsReadableStream(String contentType, String fixture, String filename)
             throws Exception {
         byte[] bytes = bytesFor(fixture);
-        InputStream validated = AttachmentContentTypeValidator.validate(new ByteArrayInputStream(bytes), filename, contentType);
-        assertThat(validated.readAllBytes()).isEqualTo(bytes);
+        AttachmentContentTypeValidator.Validated validated =
+                AttachmentContentTypeValidator.validate(new ByteArrayInputStream(bytes), filename, contentType);
+        assertThat(validated.contentType()).isEqualTo(contentType);
+        assertThat(validated.stream().readAllBytes()).isEqualTo(bytes);
+    }
+
+    @Test
+    void validate_declaredTypeDiffersFromAnAllowedDetectedType_reportsTheDetectedType() throws Exception {
+        byte[] bytes = bytesFor("PNG");
+        AttachmentContentTypeValidator.Validated validated =
+                AttachmentContentTypeValidator.validate(new ByteArrayInputStream(bytes), "photo.png", "image/jpeg");
+        assertThat(validated.contentType()).isEqualTo("image/png");
+        assertThat(validated.stream().readAllBytes()).isEqualTo(bytes);
     }
 
     @Test
@@ -83,7 +94,7 @@ class AttachmentContentTypeValidatorTest {
         TrackingInputStream stream = new TrackingInputStream(HTML_BYTES);
         assertThatThrownBy(() -> AttachmentContentTypeValidator.validate(stream, "photo.jpg", "image/jpeg"))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("does not match its declared type");
+                .hasMessageContaining("is not an allowed type");
         assertThat(stream.closed).isTrue();
     }
 

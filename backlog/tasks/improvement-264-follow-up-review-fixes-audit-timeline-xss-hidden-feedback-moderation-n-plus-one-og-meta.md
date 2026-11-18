@@ -162,6 +162,8 @@ Every Haiku result is checked by reading the real diff and running the relevant 
 - Phase 26: done 2026-11-18. The browser assertion proved the finding: after a direct visit to `/providers/{id}` the address was `/`. The call that replaced the history entry after the overlay opened was removed (the overlay's own push already syncs the address and the base); the deep link tests of both specs assert the address and pass.
 - Phase 27: done 2026-11-18. Tests for the discard of a create form, the soft-deleted taxon in the existence lookup and the cleared reason for a review and a reply; the rule for soft-deleted taxa is stated in one line.
 
+- Phase 28: done 2026-11-18. The settings form takes the stored version after each save, so a second save without closing the overlay no longer fails; the API key filter is created by the security configuration instead of being a Spring component, so it joins only the API chains (pinned by a level 3 test that no servlet filter bean of that type exists); an upload is stored under the content type detected from its bytes and a file of a type outside the whitelist is refused with a message naming the detected type; browser steps: an upload after a direct visit to `/ads/{id}` and a repeated settings save; a text area case for a second empty submit.
+
 ### Third review: findings verified against the code (2026-11-16)
 
 Each finding was checked against the code, the tests and the decision records. Nothing below is edited yet.
@@ -318,6 +320,30 @@ Nothing is committed: the review compared two exported snapshots, this repositor
 | 3 | The moderation reason is cleared for the review and for the reply | **Pinned.** Both paths use the same transition on the shared content row; a service test now covers the review and the reply | `FeedbackServiceTest`, `FeedbackRepositoryTest` |
 | 4 | A check and a record of the limiter are not one atomic step | **Known design, no change.** Failures are counted only after the real attempt, so a burst of parallel requests can pass the check together and exceed the limit by the burst size; the limiter is best effort per instance. An atomic reservation would be needed for a hard quota | `FailureRateLimiter`, `ContactRevealService` |
 | 5 | The new `UserPort` method for external implementors | **No change.** The one implementor lives in this repository and ships with the kernel; answered in the fifth review | `UserPortImpl` |
+
+### Tenth review: findings and points verified against the code (2026-11-18)
+
+| # | Point | Verdict | Evidence |
+|---|---|---|---|
+| 1 | The settings form keeps a stale version after a save, so a second save without closing the overlay fails with a stale write | **Real defect.** The repository stores version + 1 and updates only `WHERE version = expected`; the form binder re-reads the unchanged dto, and the name form (unlike this one) refreshes the version after the save; the overlay keeps the Settings tab open after a save | `SettingsFormModeHandler.save`, `AccountNameFormModeHandler.save`, `OverlayFormBinder.save`, `UserPreferencesRepository.saveSettings` |
+| 2 | The API key filter is a Spring component and therefore also joins the global servlet chain | **Real, low severity.** It is the only one of the three REST filters created by Spring; no registration override exists; on a non-API route it is a no-op when the request is already authenticated (anonymous counts), so the effect is a needless lookup, not a bypass | `ApiKeyAuthenticationFilter`, `ApiSecurityConfig` |
+| 3 | The timeline query numbers the whole audit table before filtering | **Known, already analysed in the sixth and seventh reviews; no change here.** Moving it to the deferred oversized findings needs an explicit instruction | `AuditLogRepository.findTimeline` |
+| 4 | A file whose detected type differs from the declared type is accepted and stored under the declared type | **Real defect.** Both types are checked only against the whitelist, never against each other, and the error text says they must match | `AttachmentContentTypeValidator.validate`, `AttachmentService.store` |
+| 5 | `AdvertisementService.delete` has no `@Transactional` | **Not a defect.** It is one update statement; the surrounding unit is opened by the port and the save service | `AdvertisementRepository.softDelete` |
+| 6 | A PATCH with a bad body answers 400 before the access check answers 403 | **No change.** The merge needs the current record, which is public through GET, so nothing leaks; the access rule stays at the service boundary | `AdvertisementApiController`, `ProviderProfileApiController` |
+| 7 | The removed history call of the main view may break relative resource URLs (uploads) after a deep link | **Not proven, not covered.** The browser assertion showed that call turned `/providers/{id}` into `/`; the full browser run passes with normal uploads; an upload after opening a deep link has no test | `MainView`, `BrowserHistoryUtil` |
+| 8 | The two removed `application.yml` settings | **Verified dead.** No module has JPA or Hibernate on its classpath and no Vaadin class exists in the attachment starter; the app starts and the whole browser run passes without them | every `pom.xml`, `attachment-spring-boot-starter/src/main` |
+| 9 | Test points: aggregate of an unknown or soft-deleted profile, sanitizer cases, text area cases | **Mostly covered.** Unknown id is covered; provider profiles are deleted for good, so a soft-deleted case does not exist; the six sanitizer cases are parameterized; the text area lacks the case "a second empty submit flags again" | `FeedbackApiControllerTest`, `HtmlSanitizerTest`, `UiTextAreaTest`, `ProviderProfileDeleteTransactionTest` |
+
+### Phase 28, hardening from the tenth review (findings 1, 2, 4, 7, 9)
+
+Plan (written before approval, nothing executed):
+
+1. Settings save: after `saveSettings`, reload the settings and set the dto version from them (the same shape as the name form); unit test: two saves in a row both succeed, the second with the version of the first.
+2. API key filter: stop Spring from registering it globally by creating it in the security configuration like the two other filters (the filter keeps its own class, loses `@Component`); the test support and the filter test follow; a test that a bearer header on a non-API route leaves the security context untouched.
+3. Attachment content type: the stored type is the detected one and the declared type must only be on the whitelist (no valid file is rejected because a browser labels it differently, and no wrong label is stored); the error text states what is checked; tests for matching, differing-but-allowed and not-allowed detected types. Alternative: refuse any difference (stricter, rejects mislabelled valid files).
+4. Browser: in the deep link test of the advertisement spec, after the overlay opens, open edit and upload an image; fix the base address sync only if this fails.
+5. Text area test: a second empty submit flags the field again.
 
 ### Remaining before the task can close
 
