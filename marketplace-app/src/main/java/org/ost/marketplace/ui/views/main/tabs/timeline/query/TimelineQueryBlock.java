@@ -16,7 +16,6 @@ import org.ost.marketplace.ui.query.elements.action.QueryActionBlock;
 import org.ost.marketplace.ui.query.elements.fields.QueryDateTimeField;
 import org.ost.marketplace.ui.query.elements.fields.QueryMultiSelectComboField;
 import org.ost.marketplace.ui.query.elements.fields.UserPickerField;
-import org.ost.marketplace.ui.query.elements.rows.QueryInlineRow;
 import org.ost.marketplace.ui.query.filter.FilterProcessor;
 import org.ost.marketplace.ui.query.sort.SortProcessor;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -79,9 +78,7 @@ public class TimelineQueryBlock extends QueryBlock<AuditTimelineFilterDto> {
         // Actor row (admin/mod only)
         if (access.canView()) {
             UserPickerField actorField = userPickerFactory.get();
-            QueryInlineRow actorRow = new QueryInlineRow(i18nService.get(TIMELINE_SORT_ACTOR), actorField);
-            add(actorRow);
-            filterProcessor.register(TimelineFilterMeta.ACTOR, actorField, queryActionBlock);
+            filterRow(i18nService.get(TIMELINE_SORT_ACTOR), actorField, TimelineFilterMeta.ACTOR);
         }
 
         add(queryActionBlock);

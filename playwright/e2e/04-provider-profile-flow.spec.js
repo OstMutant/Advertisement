@@ -16,14 +16,14 @@
  *     administrator (Users grid, view and edit), each in its own session.
  *   - "moderator views a user's account": read-only Name, Settings and Provider Profile tabs; no API keys tab.
  *   - "administrator creates and edits a user's SUPPORT provider profile via the Users grid, then
- *     that user edits it": SUPPORT stays visible but disabled for the non-privileged owner.
+ *     that user edits it": SUPPORT stays visible but disabled for the non-privileged owner, who can still save a change.
  *   - "anonymous visitor browses the public Providers catalog": four own profiles (SHOP, SUPPORT,
  *     MASTER, SHOP), own-category scope, kind/category/city filters, Updated/Created sort cycles,
  *     date-range filters.
  *   - "anonymous visitor sees promoted profiles inside the Providers list": no badge before the fifth review,
  *     promoted profiles first with a badge after it, Promoted only, the Promotion sort turned off.
  *   - "administrator edits other users' provider profiles from the catalog": card Edit button,
- *     overlay Edit button, the administrator's own review and its edit, no reply trigger for a non-owner.
+ *     overlay Edit button, the administrator's own review and its edit (an apostrophe stays an apostrophe when the form is reopened), no reply trigger for a non-owner.
  *   - "provider owner writes, edits and deletes the single reply to a review".
  *   - "non-privileged non-owner sees no Edit button": someone else's card and overlay, own card.
  *   - "user opens a provider deep link": overlay, field order, contact reveal, anonymous feedback
@@ -672,6 +672,14 @@ test.describe('Provider Profile flow', () => {
       await expect(supportRadio).toHaveJSProperty('disabled', true);
       await screenshot(page, 'provider-catalog-support-disabled-not-offered');
 
+      // the owner can still save a change: the kind sent back is SUPPORT, which is allowed for a profile that already is one
+      await fillAbout(page, 'Support profile text changed by its owner.');
+      await accountOverlay(page).getByRole('button', { name: 'Save', exact: true }).click();
+      await expect(page.locator('vaadin-notification-container')).toContainText('Provider profile saved', { timeout: 5000 });
+      await closeNotification(page);
+      await expect(page.locator('.account-overlay .provider-profile-kind-badge')).toContainText('Support', { timeout: 5000 });
+
+      await accountOverlay(page).getByRole('button', { name: 'Edit', exact: true }).click();
       await accountOverlay(page).getByRole('button', { name: 'Cancel', exact: true }).click();
     });
   });
@@ -944,7 +952,7 @@ test.describe('Provider Profile flow', () => {
     });
   });
 
-  test('administrator edits other users\' provider profiles from the catalog — card Edit button opens this same overlay in Edit mode (no unrelated Name/Settings tabs), overlay Edit button does the same, the administrator leaves a review and edits it in place, a non-owner sees no reply trigger', async ({ pageAs, adminAccount, createUser, adminKey, request, unique }) => {
+  test('administrator edits other users\' provider profiles from the catalog — card Edit button opens this same overlay in Edit mode (no unrelated Name/Settings tabs), overlay Edit button does the same, the administrator leaves a review and edits it in place with an apostrophe in the text, a non-owner sees no reply trigger', async ({ pageAs, adminAccount, createUser, adminKey, request, unique }) => {
     test.setTimeout(180_000);
     const category = await createCategory(request, adminKey, unique, 'Vehicles');
     const city = await createCity(request, adminKey, unique, 'Kyiv');
@@ -1015,16 +1023,22 @@ test.describe('Provider Profile flow', () => {
       await expect(inlineTextArea).toHaveValue('Great master, highly recommend!', { timeout: 5000 });
 
       await entry.locator('.feedback-entry-edit-rating [data-rating="5"]').click();
-      await inlineTextArea.fill('Updated: even better than I thought!');
+      await inlineTextArea.fill("Updated: it's even better than I thought!");
       await entry.locator('.feedback-entry-save-icon').click();
       await page.locator('vaadin-notification-card').filter({ hasText: /thanks for your feedback/i }).first().waitFor({ timeout: 5000 });
       await closeNotification(page);
 
       await expect(entry.locator('.feedback-entry-rating')).toHaveText('★★★★★', { timeout: 5000 });
-      await expect(entry.locator('.feedback-entry-text')).toContainText('Updated: even better than I thought!');
+      await expect(entry.locator('.feedback-entry-text')).toContainText("Updated: it's even better than I thought!");
       await expect(feedbackPanel.locator('.feedback-header-count')).toContainText('(1)');
       await expect(feedbackPanel.locator('.feedback-header-avg')).toContainText('5.0');
       await screenshot(page, 'provider-catalog-feedback-panel-edited');
+
+      // reopening the edit form shows the typed characters, not the stored markup, and closing it unchanged returns to the entry
+      await entry.locator('.feedback-entry-edit-icon').click();
+      await expect(inlineTextArea).toHaveValue("Updated: it's even better than I thought!", { timeout: 5000 });
+      await entry.locator('.feedback-entry-discard-icon').click();
+      await expect(entry.locator('.feedback-entry-text')).toBeVisible({ timeout: 5000 });
 
       // reply panel — non-owner (administrator) sees no reply trigger on the profile owner's feedback entry
       await assertRightAligned(expect, feedbackPanel.locator('.entity-actions-column').first(), feedbackPanel.locator('.feedback-entry-row').first(), 20);

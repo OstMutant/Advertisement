@@ -8,6 +8,7 @@ import org.springframework.http.MediaType;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Level 3 matrix: the global audit timeline across the anonymous, moderator and administrator roles, with its sort, filter and paging validation edges. */
@@ -89,7 +90,8 @@ class AuditTimelineMatrixScenarioTest extends AbstractRestApiScenarioTest {
         RegisteredUser admin = registerUserAndIssueApiKey("Admin");
 
         mockMvc.perform(get(TIMELINE).param("page", "-1").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").isNotEmpty());
     }
 
     // ── helpers ──────────────────────────────────────────────────────────

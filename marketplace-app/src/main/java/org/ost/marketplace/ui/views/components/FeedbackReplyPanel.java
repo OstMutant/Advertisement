@@ -18,6 +18,7 @@ import org.ost.marketplace.ui.views.components.dialogs.ReportReasonDialog;
 import org.ost.marketplace.ui.views.components.fields.UiTextArea;
 import org.ost.marketplace.ui.views.rules.I18nParams;
 import org.ost.marketplace.ui.views.services.NotificationService;
+import org.ost.marketplace.ui.views.utils.HtmlExcerptUtil;
 import org.ost.orchestrator.services.FeedbackAccessService;
 import org.ost.orchestrator.services.FeedbackCommentWriteService;
 import org.ost.platform.feedback.dto.FeedbackCommentDto;
@@ -109,7 +110,9 @@ public class FeedbackReplyPanel extends Div
 
         UiTextArea textField = new UiTextArea(getValue(FEEDBACK_COMMENT_FIELD_TEXT), null,
                 FeedbackCommentSaveDto.TEXT_MAX_LENGTH, true, "feedback-reply-field-text");
-        textField.setValue(existing != null ? existing.commentText() : draftText);
+        // the stored text is sanitized markup; the plain text field shows and compares its visible text
+        String editableText = existing != null ? HtmlExcerptUtil.plainText(existing.commentText()) : draftText;
+        textField.setValue(editableText);
         textField.addValueChangeListener(e -> draftText = e.getValue());
 
         UiIconButton saveButton = new UiIconButton(getValue(FEEDBACK_FORM_BUTTON_SUBMIT), VaadinIcon.CHECK.create());
@@ -130,9 +133,9 @@ public class FeedbackReplyPanel extends Div
         UiIconButton cancelButton = new UiIconButton(getValue(FEEDBACK_FORM_BUTTON_DISCARD), VaadinIcon.CLOSE_SMALL.create());
         cancelButton.addClassName("feedback-reply-discard-icon");
         cancelButton.addClickListener(_ -> {
-            if (existing != null && !Objects.equals(textField.getValue(), existing.commentText())) {
-                textField.setValue(existing.commentText());
-                draftText = existing.commentText();
+            if (existing != null && !Objects.equals(textField.getValue(), editableText)) {
+                textField.setValue(editableText);
+                draftText = editableText;
             } else {
                 composerOpen = false;
                 draftText = "";

@@ -22,6 +22,7 @@ import org.ost.marketplace.ui.views.components.fields.UiTextArea;
 import org.ost.marketplace.ui.views.rules.I18nParams;
 import org.ost.marketplace.ui.views.services.NotificationService;
 import org.ost.marketplace.ui.views.services.pagination.SettingsPaginationBinding;
+import org.ost.marketplace.ui.views.utils.HtmlExcerptUtil;
 import org.ost.orchestrator.services.FeedbackAccessService;
 import org.ost.orchestrator.services.FeedbackWriteService;
 import org.ost.platform.core.model.EntityRef;
@@ -298,9 +299,11 @@ public class FeedbackPanel extends Div
         editRatingField.setValue(entry.rating());
         editRatingField.addClassName("feedback-entry-edit-rating");
 
+        // the stored text is sanitized markup; the plain text field shows and compares its visible text
+        String editableText = HtmlExcerptUtil.plainText(entry.feedbackText());
         UiTextArea editTextField = new UiTextArea(getValue(FEEDBACK_FORM_FIELD_TEXT), null,
                 FeedbackSaveDto.TEXT_MAX_LENGTH, true, "feedback-entry-edit-field-text");
-        editTextField.setValue(entry.feedbackText());
+        editTextField.setValue(editableText);
 
         UiIconButton saveButton = new UiIconButton(getValue(FEEDBACK_FORM_BUTTON_SUBMIT), VaadinIcon.CHECK.create());
         saveButton.addClassName("feedback-entry-save-icon");
@@ -318,7 +321,7 @@ public class FeedbackPanel extends Div
         discardButton.addClassName("feedback-entry-discard-icon");
         discardButton.addClickListener(_ -> {
             boolean unchanged = Objects.equals(editRatingField.getValue(), entry.rating())
-                    && Objects.equals(editTextField.getValue(), entry.feedbackText());
+                    && Objects.equals(editTextField.getValue(), editableText);
             if (unchanged) {
                 viewContainer.setVisible(true);
                 editContainer.setVisible(false);
@@ -326,7 +329,7 @@ public class FeedbackPanel extends Div
                 editActions.setVisible(false);
             } else {
                 editRatingField.setValue(entry.rating());
-                editTextField.setValue(entry.feedbackText());
+                editTextField.setValue(editableText);
             }
         });
 
@@ -348,7 +351,7 @@ public class FeedbackPanel extends Div
                 editActions.setVisible(true);
             } else {
                 editRatingField.setValue(entry.rating());
-                editTextField.setValue(entry.feedbackText());
+                editTextField.setValue(editableText);
                 viewContainer.setVisible(true);
                 editContainer.setVisible(false);
                 viewActions.setVisible(true);

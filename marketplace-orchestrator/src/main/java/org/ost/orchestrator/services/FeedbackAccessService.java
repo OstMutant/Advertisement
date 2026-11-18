@@ -190,7 +190,8 @@ public class FeedbackAccessService {
         authorizationService.requireIsPrivileged(actorId);
         tx.executeWithoutResult(status -> {
             feedbackPortFactory.get().confirmFeedbackViolation(feedbackId);
-            auditPortFactory.ifAvailable(p -> p.captureUpdate(feedbackId, new FeedbackSnapshotDto(FeedbackModerationStatus.CONFIRMED_HIDDEN, null), actorId));
+            String reason = feedbackPortFactory.get().findFeedbackById(feedbackId).map(FeedbackDto::moderationReason).orElse(null);
+            auditPortFactory.ifAvailable(p -> p.captureUpdate(feedbackId, new FeedbackSnapshotDto(FeedbackModerationStatus.CONFIRMED_HIDDEN, reason), actorId));
         });
         refreshPromotionOf(feedbackId);
     }
@@ -199,7 +200,8 @@ public class FeedbackAccessService {
         authorizationService.requireIsPrivileged(actorId);
         tx.executeWithoutResult(status -> {
             feedbackPortFactory.get().confirmCommentViolation(commentId);
-            auditPortFactory.ifAvailable(p -> p.captureUpdate(commentId, new FeedbackCommentSnapshotDto(FeedbackModerationStatus.CONFIRMED_HIDDEN, null), actorId));
+            String reason = feedbackPortFactory.get().findCommentById(commentId).map(FeedbackCommentDto::moderationReason).orElse(null);
+            auditPortFactory.ifAvailable(p -> p.captureUpdate(commentId, new FeedbackCommentSnapshotDto(FeedbackModerationStatus.CONFIRMED_HIDDEN, reason), actorId));
         });
     }
 

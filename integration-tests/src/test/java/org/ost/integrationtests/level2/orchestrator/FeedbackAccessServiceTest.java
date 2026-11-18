@@ -28,6 +28,8 @@ import org.ost.platform.feedback.dto.FeedbackCommentDto;
 import org.ost.platform.feedback.dto.FeedbackCommentSaveDto;
 import org.ost.platform.feedback.dto.FeedbackDto;
 import org.ost.platform.feedback.dto.FeedbackSaveDto;
+import org.ost.platform.feedback.dto.FeedbackCommentSnapshotDto;
+import org.ost.platform.feedback.dto.FeedbackSnapshotDto;
 import org.ost.platform.feedback.model.FeedbackModerationStatus;
 import org.ost.platform.feedback.model.FeedbackNotModeratableException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -446,6 +448,25 @@ class FeedbackAccessServiceTest extends AbstractPostgresIntegrationTest {
                 .isInstanceOf(FeedbackNotModeratableException.class);
 
         verify(auditPort, never()).captureUpdate(any(), any(), any());
+    }
+
+    @Test
+    void confirmViolation_auditSnapshotKeepsTheReasonThatStaysStored() {
+        Long authorId = newUser("Author14");
+        Long ownerId = newUser("Owner14");
+        Long profileId = newProviderProfile(ownerId);
+        Long actorId = newModerator("Moderator14");
+        FeedbackDto feedback = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 1, "Bad", null));
+        FeedbackCommentDto comment = feedbackAccessService.saveComment(new FeedbackCommentSaveDto(null, feedback.id(), ownerId, "Reply", null));
+        feedbackAccessService.flagFeedback(feedback.id(), actorId, "Spam");
+        feedbackAccessService.flagComment(comment.id(), actorId, "Rude");
+
+        feedbackAccessService.confirmFeedbackViolation(feedback.id(), actorId);
+        feedbackAccessService.confirmCommentViolation(comment.id(), actorId);
+
+        verify(auditPort).captureUpdate(feedback.id(), new FeedbackSnapshotDto(FeedbackModerationStatus.CONFIRMED_HIDDEN, "Spam"), actorId);
+        verify(auditPort).captureUpdate(comment.id(), new FeedbackCommentSnapshotDto(FeedbackModerationStatus.CONFIRMED_HIDDEN, "Rude"), actorId);
+        assertThat(feedbackAccessService.findFeedbackById(feedback.id()).orElseThrow().moderationReason()).isEqualTo("Spam");
     }
 
     @Test

@@ -163,6 +163,8 @@ Every Haiku result is checked by reading the real diff and running the relevant 
 - Phase 27: done 2026-11-18. Tests for the discard of a create form, the soft-deleted taxon in the existence lookup and the cleared reason for a review and a reply; the rule for soft-deleted taxa is stated in one line.
 
 - Phase 28: done 2026-11-18. The settings form takes the stored version after each save, so a second save without closing the overlay no longer fails; the API key filter is created by the security configuration instead of being a Spring component, so it joins only the API chains (pinned by a level 3 test that no servlet filter bean of that type exists); an upload is stored under the content type detected from its bytes and a file of a type outside the whitelist is refused with a message naming the detected type; browser steps: an upload after a direct visit to `/ads/{id}` and a repeated settings save; a text area case for a second empty submit.
+- Phase 29: done 2026-11-18, committed. A taxon created in the overlay stays open as an edit of the created entity, so a second save updates instead of duplicating; the owner of a SUPPORT profile can save (the kind check looks at the stored kind); the upload stream is closed when the storage upload throws; the moderation view unregisters its pagination bar when destroyed; a reply shows its action row only when it has a button.
+- Phase 30: done 2026-11-18. Confirming a violation records the stored reason in the audit snapshot (review and reply); the Telegram placeholder no longer suggests an `@`; the timeline actor row goes through the shared row method, so the apply highlight also follows the sort (unit test); the edit forms of a review and a reply show and compare the visible text of the stored markup, so an apostrophe survives an edit (browser step); the timeline page keeps its `@Min(0)` (the only guard on that path, which reaches SQL directly) and the API error handler answers it with the standard error body (test asserts the body); a level 2 test pins the snapshot reason, and a browser step covers an owner saving a SUPPORT profile.
 
 ### Third review: findings verified against the code (2026-11-16)
 
@@ -379,7 +381,7 @@ Plan (approved 2026-11-18 by the instruction to fix new phases):
 | 2 | The Telegram field placeholder is `@username`, the validation refuses an `@` | **Real, small.** The pattern is `^[A-Za-z0-9_]{5,32}$` | `ProviderProfileFormOverlayModeHandler.activate`, `ContactInfoDto.TELEGRAM_PATTERN` |
 | 3 | The timeline actor field registers the action block directly, so the apply highlight ignores a changed sort | **Real, small.** Every other row goes through the shared row method whose handler checks the filter and the sort together | `TimelineQueryBlock`, `QueryBlock.filterRow`, `QueryBlock.dirtyHandler` |
 | 4 | The edit forms of a review and a reply show the stored HTML in a plain text area | **Real defect, wider than described.** The sanitizer escapes `'`, `&` and `<` even for text typed in the UI, and the form puts the stored markup back into the field, so an apostrophe shows as `&#39;` on edit and grows on every further save; the panels compare the field with the stored markup for the unchanged check too | `FeedbackPanel` (edit field and unchanged check), `FeedbackReplyPanel.buildComposer`, `HtmlSanitizer`, `HtmlExcerptUtil.plainText` |
-| 5 | `@Min(0)` on the timeline page is not handled by the API error handler | **Real, small.** The handler has no case for the method validation exception, the other list endpoints rely on the page request's own check (a 400 with the standard error body); the current test checks only the status | `AuditApiController.timeline`, `ApiExceptionHandler`, `AuditTimelineMatrixScenarioTest` |
+| 5 | `@Min(0)` on the timeline page is not handled by the API error handler | **Real, small.** The handler has no case for the method validation exception; the other list endpoints get their 400 from the page request in their services, the timeline path does not, so the minimum must stay and the handler needs the case; the old test checked only the status | `AuditApiController.timeline`, `ApiExceptionHandler`, `AuditTimelineMatrixScenarioTest` |
 | 6 | The queue query carries no entity type | **Already decided** in the eleventh review: no change | `FeedbackRepository.MODERATION_QUEUE_CTE` |
 | 7 | Six feedback port methods have no production caller (hidden and confirmed lists, reject) | **True, larger than a fix.** Only tests call them, and rejecting is a feature (delete a flagged entry) that no screen offers; removing or exposing it is a product decision; a candidate for the deferred oversized findings | `FeedbackPort`, `FeedbackService`, `FeedbackAccessService` |
 | 8 | A promoted-first order overrides a requested sort | **Deliberate.** The pinned rows are placed first by design and the filter's `promoted` field is documented as ignored; the sort icon states nothing about the grouping | `ProviderProfileRepository.buildOrderBy` |
@@ -388,13 +390,13 @@ Plan (approved 2026-11-18 by the instruction to fix new phases):
 
 ### Phase 30, hardening from the twelfth review (findings 1 to 5)
 
-Plan (written before approval, nothing executed):
+Plan (approved 2026-11-18, executed):
 
 1. Confirm violation: read the stored entry first and put its reason into the audit snapshot, in the same transaction, for the review and the reply; level 2 test that the captured snapshot carries the reason.
 2. Telegram placeholder: `username` instead of `@username`.
 3. Timeline actor row: create it through the shared row method of the base class so the highlight covers the sort too; unit test that a changed sort keeps the apply highlight after the actor is chosen and cleared.
 4. Edit forms of a review and a reply: the field holds the visible text of the stored markup (`HtmlExcerptUtil.plainText`), and the unchanged check compares the same; unit test or browser step that an apostrophe stays an apostrophe after an edit and a save, and that a second save does not change the stored text.
-5. Timeline page: remove `@Min(0)` so the page request's own check answers 400 with the standard body; the matrix test also asserts the error body.
+5. Timeline page: keep `@Min(0)` and add a case for the method validation exception to the API error handler, so the standard error body answers; the matrix test also asserts the error body. (First attempt removed the minimum; the timeline query has no page request check of its own, so a negative page reached SQL and the level 3 test failed: corrected.)
 6. The oversized finding 7 is proposed for the standing deferred-findings bucket, written only on explicit instruction.
 
 ### Remaining before the task can close
