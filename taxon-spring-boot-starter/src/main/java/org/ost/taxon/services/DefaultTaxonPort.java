@@ -41,8 +41,8 @@ public class DefaultTaxonPort implements TaxonPort {
     @Override
     @Transactional
     public void replaceAssignments(@NonNull EntityType entityType, @NonNull Long entityId,
-                                   @NonNull Set<Long> taxonIds) {
-        assignmentService.replaceAssignments(entityType, entityId, taxonIds);
+                                   @NonNull Map<TaxonType, Set<Long>> idsByType) {
+        assignmentService.replaceAssignments(entityType, entityId, idsByType);
     }
 
     @Override

@@ -20,9 +20,13 @@ import java.util.Set;
  */
 public interface TaxonPort {
 
-    /** Replaces all taxon assignments for an entity with the given set in one transaction. */
+    /**
+     * Replaces all taxon assignments for an entity with the union of the given ids in one transaction; every id must exist
+     * (a soft-deleted one counts) and be of the type it is listed under, otherwise {@code IllegalArgumentException} and nothing
+     * changes. A type absent from the map means none of that type.
+     */
     void replaceAssignments(@NonNull EntityType entityType, @NonNull Long entityId,
-                            @NonNull Set<Long> taxonIds);
+                            @NonNull Map<TaxonType, Set<Long>> idsByType);
 
     /** Taxon entries currently assigned to an entity, soft-deleted ones included, localised to the given locale. */
     List<TaxonDto> getForEntity(@NonNull EntityType entityType, @NonNull Long entityId,

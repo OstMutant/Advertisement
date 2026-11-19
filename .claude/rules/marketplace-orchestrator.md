@@ -22,10 +22,10 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
   reused by every domain's own display-enrichment step. Return raw `TaxonDto`/`UserDto` data —
   domain-specific field mapping stays in the calling class.
 - `TaxonAssignmentWriteService` — shared `TaxonPort.replaceAssignments()` write, reused by every
-  domain's save/delete path; also exposes the static `unionAssignmentIds(Set<Long>, Long)` helper
-  (union a nullable single city id into a category-id set before one `replace()` call, since
-  `replaceAssignments()` diff-replaces every taxon type for the entity at once), reused by both
-  `AdvertisementSaveService` and `ProviderProfileSaveService`.
+  domain's save/delete path: `replace(entityType, entityId, categoryIds, cityId)` lists the categories
+  and the nullable single city each under its own `TaxonType` in one call (the port diff-replaces every
+  taxon type for the entity at once and refuses an id of another type than listed), and `clear` lists
+  none; used by both `AdvertisementSaveService` and `ProviderProfileSaveService`.
 - `CategoryAndCitySplit` (package-private record) — splits one entity's assigned-taxon list into
   category ids/names and its first assigned city, shared by `AdvertisementDisplayEnrichmentService`
   and `ProviderProfileDisplayEnrichmentService`'s own `applyCategoryAndCityData`, since both domains
@@ -46,8 +46,7 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
   enrichment service (category/city/actor, plus the promotion badge fields through
   `enrichWithPromotion` — no attachments).
 - `ProviderProfileSaveService` — the ProviderProfile equivalent of `AdvertisementSaveService`:
-  write + category/city assignment (via `TaxonAssignmentWriteService.unionAssignmentIds` +
-  `TaxonAssignmentWriteService`) + audit capture, one `TransactionTemplate`-bounded unit.
+  write + category/city assignment (via `TaxonAssignmentWriteService`) + audit capture, one `TransactionTemplate`-bounded unit.
   `save(dto, targetUserId, actorId)` takes
   two distinct identity parameters — `targetUserId` (whose profile this is, forwarded to
   `ProviderProfilePort.save()` as the row owner; it names the owner only for a create, while an edit is authorized against the existing profile's real owner) and `actorId` (who performed the save, audit-only)

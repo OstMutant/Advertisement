@@ -469,6 +469,24 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     }
 
     @Test
+    void taxonOfTheWrongType_isRefusedAndLeavesTheProfileUnchanged() throws Exception {
+        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        long categoryId = createTaxon(admin, "CATEGORY", "Plumbing");
+        long cityId = createTaxon(admin, "CITY", "Kyiv");
+        String profileUrl = createRichProfile(owner, categoryId, cityId);
+
+        patchAs(owner, profileUrl, etagOf(owner, profileUrl), """
+                {"categoryIds":[%d]}""".formatted(cityId)).andExpect(status().isBadRequest());
+        patchAs(owner, profileUrl, etagOf(owner, profileUrl), """
+                {"cityTaxonId":%d}""".formatted(categoryId)).andExpect(status().isBadRequest());
+
+        String json = getBody(profileUrl);
+        assertThat(categoryIdsOf(json)).containsExactly(categoryId);
+        assertThat(((Number) JsonPath.read(json, "$.cityTaxonId")).longValue()).isEqualTo(cityId);
+    }
+
+    @Test
     void patch_nullCityTaxonId_clearsCityOnly() throws Exception {
         RegisteredUser admin = registerUserAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");

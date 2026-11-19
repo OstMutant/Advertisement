@@ -185,7 +185,7 @@ rule. `.claude/rules/platform-commons.md` states this same boundary directly, no
 
 **Status:** Accepted
 
-**Changed:** 2026-11-15
+**Changed:** 2026-11-19
 
 **Also affects:** provider-profile-spring-boot-starter, marketplace-orchestrator, marketplace-app
 
@@ -217,12 +217,12 @@ city and both domains' `categoryIds`:
   what actually removes the NPE's root cause: there is no longer a separate, null-key-prone city
   lookup at all.
 - `ProviderProfileSaveService.save()` (extending ADR-030's move of assignment-writing into this
-  class) unions the category-id set with the single city id before one
+  class) passes the category-id set and the single city id to
+  `TaxonAssignmentWriteService.replace`, which lists them under their own `TaxonType` in one
   `TaxonPort.replaceAssignments()` call — `replaceAssignments()` diff-replaces every taxon type for
-  the entity at once, so a nullable single city id must be unioned in beforehand, never written via
-  a second call. This union logic already existed, privately, in `AdvertisementSaveService`; both
-  save services now share it via a new `TaxonAssignmentWriteService.unionAssignmentIds(Set<Long>,
-  Long)` static helper instead of each keeping its own private copy.
+  the entity at once, so the city must be listed in the same call, never written via a second call.
+  Both save services share this through the one `TaxonAssignmentWriteService.replace` method instead
+  of each keeping its own private copy.
 - `ProviderProfileService` (the starter's own service) resolves the query-time city/category
   filter in `resolveTaxonPredicate`, which builds an `SqlPredicate` through
   `TaxonPort.categoryAndCityPredicate`, the same as `advertisement`'s own filter. `ProviderProfileRepository` drops
@@ -243,6 +243,7 @@ listing) that does not exist today.
 
 **History:**
 - 2026-11-15: was a `resolveCityFilter`/`resolveCategoryAndCityFilter` pair intersecting an id-set from `TaxonPort.findEntityIdsWithAnyTaxon()`; now `resolveTaxonPredicate` builds an `SqlPredicate` through `TaxonPort.categoryAndCityPredicate`
+- 2026-11-19: was a static `unionAssignmentIds` helper merging the city id into the category-id set before one flat-set `replaceAssignments()` call; now `TaxonAssignmentWriteService.replace(categoryIds, cityId)` lists each under its own `TaxonType`; reason: the taxon starter now refuses an id of another type than listed, so the caller must say which ids are meant as which type.
 
 ---
 

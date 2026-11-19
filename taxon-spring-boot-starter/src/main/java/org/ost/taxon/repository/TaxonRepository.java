@@ -18,8 +18,10 @@ import org.springframework.stereotype.Repository;
 import java.sql.Timestamp;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /** Bespoke {@code JdbcClient} queries for {@code taxon} (soft-delete-aware filtering/sorting); trivial CRUD delegates to {@link TaxonCrudRepository}. */
 @Repository
@@ -112,6 +114,15 @@ public class TaxonRepository {
         return jdbcClient.sql("UPDATE taxon SET deleted_at = NULL, deleted_by = NULL, version = version + 1 WHERE id = :id AND deleted_at IS NOT NULL")
                   .paramSource(new MapSqlParameterSource("id", id))
                   .update();
+    }
+
+    /** The type of each existing taxon among the ids, soft-deleted rows included; an id with no row is absent from the result. */
+    public Map<Long, TaxonType> findTypesByIds(@NonNull Set<Long> ids) {
+        return jdbcClient.sql("SELECT id, type FROM taxon WHERE id = ANY(:ids)")
+                         .paramSource(new MapSqlParameterSource("ids", ids.toArray(new Long[0])))
+                         .query((rs, _) -> Map.entry(rs.getLong("id"), TaxonType.valueOf(rs.getString("type"))))
+                         .list().stream()
+                         .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
     public Set<Long> findExistingIds(@NonNull Set<Long> ids) {

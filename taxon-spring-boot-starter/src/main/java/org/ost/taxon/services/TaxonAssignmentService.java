@@ -6,13 +6,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.ost.platform.core.model.EntityType;
 import org.ost.platform.core.model.SqlColumn;
 import org.ost.platform.core.model.SqlPredicate;
+import org.ost.platform.taxon.model.TaxonType;
 import org.ost.taxon.entities.TaxonAssignment;
 import org.ost.taxon.repository.TaxonAssignmentRepository;
 import org.ost.taxon.repository.TaxonRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -31,7 +31,10 @@ public class TaxonAssignmentService {
 
     @Transactional
     public void replaceAssignments(@NonNull EntityType entityType, @NonNull Long entityId,
-                                   @NonNull Set<Long> newTaxonIds) {
+                                   @NonNull Map<TaxonType, Set<Long>> idsByType) {
+        Set<Long> newTaxonIds = idsByType.values().stream().flatMap(Set::stream).collect(Collectors.toSet());
+        requireClaimedTypes(idsByType, newTaxonIds);
+
         Set<Long> current = assignmentRepository
                 .findAllByEntity(entityType.name(), entityId)
                 .stream()
@@ -40,13 +43,6 @@ public class TaxonAssignmentService {
 
         Set<Long> toAdd    = newTaxonIds.stream().filter(id -> !current.contains(id)).collect(Collectors.toSet());
         Set<Long> toRemove = current.stream().filter(id -> !newTaxonIds.contains(id)).collect(Collectors.toSet());
-
-        // A soft-deleted taxon still exists, so a snapshot restore may assign it again; only an id with no row is refused.
-        Set<Long> unknown = new HashSet<>(toAdd);
-        unknown.removeAll(taxonRepository.findExistingIds(toAdd));
-        if (!unknown.isEmpty()) {
-            throw new IllegalArgumentException("Unknown taxon id(s): " + new TreeSet<>(unknown));
-        }
 
         log.info("Taxon assignments replace: entityType={}, entityId={}, added={}, removed={}",
                 entityType, entityId, toAdd.size(), toRemove.size());
@@ -57,6 +53,23 @@ public class TaxonAssignmentService {
         for (Long taxonId : toAdd) {
             assignmentRepository.assign(entityType.name(), entityId, taxonId);
         }
+    }
+
+    // A soft-deleted taxon still exists, so a snapshot restore may assign it again; only an id with no row or of another type is refused.
+    private void requireClaimedTypes(Map<TaxonType, Set<Long>> idsByType, Set<Long> claimedIds) {
+        Map<Long, TaxonType> actualTypes = taxonRepository.findTypesByIds(claimedIds);
+        Set<Long> unknown = new TreeSet<>(claimedIds);
+        unknown.removeAll(actualTypes.keySet());
+        if (!unknown.isEmpty()) {
+            throw new IllegalArgumentException("Unknown taxon id(s): " + unknown);
+        }
+        idsByType.forEach((type, ids) -> {
+            Set<Long> wrongType = ids.stream().filter(id -> actualTypes.get(id) != type)
+                    .collect(Collectors.toCollection(TreeSet::new));
+            if (!wrongType.isEmpty()) {
+                throw new IllegalArgumentException("Taxon id(s) " + wrongType + " are not of type " + type);
+            }
+        });
     }
 
     public List<TaxonAssignment> getForEntity(@NonNull EntityType entityType, @NonNull Long entityId) {

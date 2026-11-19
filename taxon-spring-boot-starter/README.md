@@ -36,7 +36,8 @@ coordinates two independent services and never touches a repository directly:
   `TaxonPort.getUsageCounts` follows the same read path but returns raw assignment counts
   (`TaxonAssignmentService.countByTaxonIds`) rather than `TaxonDto`s.
 - **Assignment write:** `TaxonPort.replaceAssignments` → `DefaultTaxonPort` →
-  `TaxonAssignmentService.replaceAssignments`, which diffs the new taxon id set against the current
+  `TaxonAssignmentService.replaceAssignments`, which takes the ids per `TaxonType`, refuses an unknown
+  id or an id of another type than listed (`TaxonRepository.findTypesByIds`), then diffs the new taxon id set against the current
   one (`TaxonAssignmentRepository.findAllByEntity`) and issues only the resulting `assign`/`unassign`
   calls.
 - **Category/city predicate:** `TaxonPort.categoryAndCityPredicate` → `DefaultTaxonPort` →

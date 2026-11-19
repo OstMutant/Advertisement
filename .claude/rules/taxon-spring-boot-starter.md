@@ -16,7 +16,7 @@ Java package root: `org.ost.taxon`
 - `TaxonTranslation` entity + `TaxonTranslationRepository` — locale-keyed translations per taxon
 - `TaxonAssignment` entity + `TaxonAssignmentRepository` — many-to-many: (entity_type, entity_id) → taxon_id
 - `TaxonService` — CRUD taxon entries, soft-delete/restore, translation management; `update` and `restore` throw `NoSuchElementException` for an unknown taxon, `restore` throws `TaxonNotDeletedException` (platform-commons) for one that is not deleted, and `softDelete` throws `StaleWriteException` for a stale version or an already deleted taxon
-- `TaxonAssignmentService` — assign/unassign taxons to entities, batched lookup, usage counts; `replaceAssignments` refuses an unknown taxon id with `IllegalArgumentException`
+- `TaxonAssignmentService` — assign/unassign taxons to entities, batched lookup, usage counts; `replaceAssignments` takes the ids per `TaxonType` and, before writing, refuses an unknown taxon id and an id of another type than listed with `IllegalArgumentException`
 - `DefaultTaxonPort` — implements `TaxonPort`; coordinates TaxonService + TaxonAssignmentService
 - `TaxonFilter` — value object for repository filter conditions (active / all / deleted)
 - `TaxonTranslationData` — internal record for passing translation data to services

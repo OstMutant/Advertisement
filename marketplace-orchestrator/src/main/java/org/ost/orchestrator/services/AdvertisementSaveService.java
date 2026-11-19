@@ -59,8 +59,7 @@ public class AdvertisementSaveService {
 
             Set<Long> catIds = dto.categoryIds() != null ? dto.categoryIds() : Set.of();
             Long cityId = dto.cityTaxonId();
-            taxonAssignmentWriteService.replace(EntityType.ADVERTISEMENT, id,
-                    TaxonAssignmentWriteService.unionAssignmentIds(catIds, cityId));
+            taxonAssignmentWriteService.replace(EntityType.ADVERTISEMENT, id, catIds, cityId);
 
             // Last mutation before commit -- shrinks the window for a post-move rollback to orphan S3 files.
             EntityRef entityRef = new EntityRef(EntityType.ADVERTISEMENT, id);

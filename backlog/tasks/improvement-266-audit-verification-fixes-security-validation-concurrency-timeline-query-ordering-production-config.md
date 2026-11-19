@@ -56,6 +56,23 @@ The review flagged `Long, Long` swap risk in the first parameter order; the orde
 
 Then the full run, a review, a documentation sync (the port signatures are named in the audit and attachment starters' rules and READMEs) and a commit only on request.
 
+## Phase 2 — taxon type validation (implemented 2026-11-19, variant A; review, documentation sync, full run and commit pending)
+
+**Finding re-checked.** `TaxonAssignmentService.replaceAssignments` receives one flat set of ids (the categories plus the city, merged by `TaxonAssignmentWriteService.unionAssignmentIds`) and checks only that each new id has a row (`findExistingIds`); a city id sent as a category, or the reverse, is stored. The forms cannot send one, the REST save and a snapshot restore can.
+
+**Decision (recorded rule check: none on this question; judged on quality).** The taxon starter owns the rule, in the same transaction and with one query, so every present and future caller gets it:
+- A. (recommended) `TaxonPort.replaceAssignments(entityType, entityId, Map<TaxonType, Set<Long>> idsByType)`: the caller says which ids are meant as which type; the starter loads `(id, type)` of every claimed id in one query, refuses an unknown id and an id of another type than claimed, then replaces the union. A type absent from the map means none of that type. No extra port in the orchestrator (the two-port limit stays), one round trip instead of the existence query it replaces.
+- B. Keep the flat set and check in the orchestrator through `TaxonPort.findByIds` (a second call of the port per save, the rule lives in the caller, a new caller can forget it).
+
+**Steps (A).**
+1. `TaxonRepository.findTypesByIds(Set<Long>)` returns `Map<Long, TaxonType>`, soft-deleted rows included (a restore may assign a deleted taxon again, as today).
+2. `TaxonAssignmentService.replaceAssignments(entityType, entityId, Map<TaxonType, Set<Long>>)` validates every claimed id (the new set as a whole, not only the added ones) before any write: unknown id or wrong type throws `IllegalArgumentException` naming the ids and the expected type (REST answers 400 through the existing handler; the orchestrator transaction rolls the save back). `DefaultTaxonPort` and `TaxonPort` change signature and Javadoc.
+3. `TaxonAssignmentWriteService.replace(entityType, entityId, categoryIds, cityId)` builds the map (the city as a one-element set, an absent city as an empty set) and replaces `unionAssignmentIds`; `clear` passes an empty map; `AdvertisementSaveService` and `ProviderProfileSaveService` call the new `replace`.
+4. Follow the signature: the two fixtures and the message of the architecture rule that bans calling the port directly, the taxon and orchestrator rules, the READMEs and the one decision that names `unionAssignmentIds`, through a documentation sync.
+5. Tests: level 1 `TaxonAssignmentServiceTest` (valid mixed set; unknown id; city id as category; category id as city; soft-deleted taxon of the right type accepted; nothing written on a refusal; a type absent from the map clears that type); orchestrator unit tests for the new `replace` (map built from categories and city, no city) in place of the `unionAssignmentIds` tests; level 3 REST: an advertisement and a provider profile saved with a city id as category answer 400 and leave the stored row unchanged, and a restore of a valid snapshot still works.
+
+Then the full run, a review, a documentation sync and a commit only on request.
+
 ## Phase 4 detail — the audit timeline query
 
 `AuditLogRepository.findTimeline` builds a CTE from `NUMBERED_SELECT`: `ROW_NUMBER()`, `LAG(id)` and `LAG(snapshot_data::text)` over `PARTITION BY entity_type, entity_id ORDER BY id` on the whole `audit_log`, and filters, sorts and pages outside it. A filter on actor or date cannot move into the window without changing each row's version and previous snapshot, so every page computes and sorts the whole table; only an entity type filter can move down. Indexes today: `idx_audit_entity (entity_type, entity_id, created_at desc)`, `idx_audit_changed_by`, `idx_audit_created_at`; retention is 90 days.

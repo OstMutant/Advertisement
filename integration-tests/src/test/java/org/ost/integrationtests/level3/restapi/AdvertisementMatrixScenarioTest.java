@@ -431,6 +431,29 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
     }
 
     @Test
+    void taxonOfTheWrongType_isRefusedAndLeavesTheAdvertisementUnchanged() throws Exception {
+        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        long categoryId = createTaxon(admin, "CATEGORY", "Plumbing");
+        long cityId = createTaxon(admin, "CITY", "Kyiv");
+        String adUrl = createRichAd(owner, "[" + categoryId + "]", cityId);
+
+        patchAs(owner, adUrl, etagOf(owner, adUrl), """
+                {"categoryIds":[%d]}""".formatted(cityId)).andExpect(status().isBadRequest());
+        patchAs(owner, adUrl, etagOf(owner, adUrl), """
+                {"cityTaxonId":%d}""".formatted(categoryId)).andExpect(status().isBadRequest());
+        mockMvc.perform(post(ADS)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"title":"Wrong","description":"Fast","adKind":"OFFER","categoryIds":[%d]}""".formatted(cityId)))
+                .andExpect(status().isBadRequest());
+
+        String json = getBody(adUrl);
+        assertThat(categoryIdsOf(json)).containsExactly(categoryId);
+        assertThat(((Number) JsonPath.read(json, "$.cityTaxonId")).longValue()).isEqualTo(cityId);
+    }
+
+    @Test
     void patch_plainJsonContentType_isOk() throws Exception {
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String adUrl = ADS + "/" + createAd(owner, "Patch");

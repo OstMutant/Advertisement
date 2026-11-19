@@ -21,6 +21,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -113,6 +114,19 @@ class TaxonRepositoryTest extends AbstractPostgresIntegrationTest {
         Taxon active = save("restore-active");
 
         assertThat(taxonRepository.restore(active.getId())).isZero();
+    }
+
+    @Test
+    void findTypesByIds_returnsEachTypeIncludingSoftDeletedAndLeavesOutUnknownIds() {
+        Taxon category = save("type-category");
+        Taxon city = taxonRepository.save(Taxon.builder().type(TaxonType.CITY).code("type-city").build());
+        Taxon deleted = save("type-deleted");
+        taxonRepository.softDelete(deleted.getId(), null, deleted.getVersion());
+
+        Map<Long, TaxonType> types = taxonRepository.findTypesByIds(Set.of(category.getId(), city.getId(), deleted.getId(), deleted.getId() + 1000));
+
+        assertThat(types).containsExactlyInAnyOrderEntriesOf(Map.of(
+                category.getId(), TaxonType.CATEGORY, city.getId(), TaxonType.CITY, deleted.getId(), TaxonType.CATEGORY));
     }
 
     @Test

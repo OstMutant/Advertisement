@@ -47,8 +47,7 @@ public class ProviderProfileSaveService {
             Long id = saveThroughPort(dto, targetUserId, actorId);
 
             Set<Long> catIds = dto.categoryIds() != null ? dto.categoryIds() : Set.of();
-            taxonAssignmentWriteService.replace(EntityType.PROVIDER_PROFILE, id,
-                    TaxonAssignmentWriteService.unionAssignmentIds(catIds, dto.cityTaxonId()));
+            taxonAssignmentWriteService.replace(EntityType.PROVIDER_PROFILE, id, catIds, dto.cityTaxonId());
 
             ContactInfoDto contact = saveContact(id, dto);
 

@@ -1059,6 +1059,8 @@ copy, no CSS patch needed.
 
 **Status:** Accepted
 
+**Verified:** 2026-11-19
+
 **Context:** User asked to mechanize `bounded-contexts.md`'s actual content (not just its
 rendering, which ADR-029 already fixed), maximally, marking anything uncertain rather than
 guessing, with the eventual goal of deleting the `.md` the same way 01/02/04 were. First
@@ -1146,8 +1148,8 @@ Markdown" button, and no "(live)" marker on the Diagrams list card.
 - `BC_LABEL_PAYLOAD` (bash) — a small map from relationship *label* to a real "what crosses"
   description, checked directly against the real `Port` method signatures it describes
   (`AuditPort.capture*()` all take `AuditableSnapshot`; `AttachmentPort.getMediaSummaries()`
-  returns `AttachmentMediaSummaryDto`; `TaxonPort.replaceAssignments()` takes a `Set<Long>` of
-  taxon ids) — not guessed. Rendered as a new "What crosses" column in the Relationships table.
+  returns `AttachmentMediaSummaryDto`; `TaxonPort.replaceAssignments()` takes the taxon ids per
+  `TaxonType`) — not guessed. Rendered as a new "What crosses" column in the Relationships table.
 - Added a "Legend" section (box = bounded context, solid line = real relationship, dashed line =
   "decouples" compile-time-only dependency) — same shape 01/02/04 already have.
 - `exportBoundedContextsMarkdown()` added, wired into the shared toolbar's existing conditional —

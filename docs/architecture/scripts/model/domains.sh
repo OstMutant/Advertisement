@@ -81,7 +81,7 @@ declare -A BC_ENTITY_TYPE_DOMAIN=(
 # What actually crosses each relationship, keyed by the relationship label -- checked directly
 # against the real Port method signatures, not guessed (AuditPort.capture*() all take
 # AuditableSnapshot; AttachmentPort.getMediaSummaries() returns AttachmentMediaSummaryDto;
-# TaxonPort.replaceAssignments() takes a Set<Long> of taxon ids). "calls back via Hook
+# TaxonPort.replaceAssignments() takes the taxon ids per TaxonType). "calls back via Hook
 # implementations" has no single fixed payload -- see BC_HOOK_PAYLOAD below, which is looked up
 # per real Hook interface instead; the text here is only the fallback for the rare case a
 # hook-callback edge is found with no matching BC_HOOK_PAYLOAD entry (should not happen in

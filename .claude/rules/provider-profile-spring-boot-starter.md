@@ -52,9 +52,9 @@ Tables: `provider_profile`
   not a list), but the city is stored as a `taxon_assignment` row (`TaxonType.CITY`), the same
   mechanism `categoryIds` already uses — not a scalar column on `provider_profile` — matching how
   `advertisement`'s own city is already stored. `marketplace-orchestrator`'s `ProviderProfileSaveService`
-  unions the category-id set with the single city id (`TaxonAssignmentWriteService.unionAssignmentIds`)
-  before one `TaxonPort.replaceAssignments()` call, since that call diff-replaces every taxon type
-  for the entity at once. See `.claude/nav/adr-index.md`.
+  passes the category-id set and the single city id to `TaxonAssignmentWriteService.replace`, which
+  lists them under their own types in one `TaxonPort.replaceAssignments()` call, since that call
+  diff-replaces every taxon type for the entity at once. See `.claude/nav/adr-index.md`.
 - `delete()` is a **real `DELETE`**, not a soft-delete — no `deleted_at`/`deleted_by` columns, no
   "restore" concept for provider status.
 - `ProviderProfileService.save(dto, targetUserId, actingUserId, actingUserIsPrivileged)` takes two
