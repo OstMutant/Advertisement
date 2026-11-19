@@ -90,6 +90,19 @@ class ApiAuthenticationChainScenarioTest extends AbstractRestApiScenarioTest {
     }
 
     @Test
+    void passwordWithEdgeSpaces_isKeptAsTyped_soOnlyTheExactTextSignsIn() throws Exception {
+        String email = "spaces-" + System.nanoTime() + "@example.com";
+        mockMvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"name":"Spaces","email":"%s","password":" secret1 "}""".formatted(email)))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/api-keys").header(HttpHeaders.AUTHORIZATION, basic(email, " secret1 ")))
+                .andExpect(status().isCreated());
+        mockMvc.perform(post("/api/api-keys").header(HttpHeaders.AUTHORIZATION, basic(email, "secret1")))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void validBasic_onKeyIssuance_returnsTheKey_withoutCaching() throws Exception {
         RegisteredUser user = registerUserAndIssueApiKey("Key Owner");
 

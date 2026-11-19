@@ -162,12 +162,22 @@ class AuditLogRepositoryTest extends AbstractPostgresIntegrationTest {
         Long firstId = insertRow(EntityType.USER, 2L, tiedInstant);
         Long secondId = insertRow(EntityType.USER, 2L, tiedInstant);
 
-        int firstVersion = auditLogRepository.getSnapshotContent(firstId, EntityType.USER).orElseThrow().version();
-        int secondVersion = auditLogRepository.getSnapshotContent(secondId, EntityType.USER).orElseThrow().version();
+        int firstVersion = auditLogRepository.getSnapshotContent(EntityType.USER, 2L, firstId).orElseThrow().version();
+        int secondVersion = auditLogRepository.getSnapshotContent(EntityType.USER, 2L, secondId).orElseThrow().version();
 
         assertThat(firstVersion).isNotEqualTo(secondVersion);
         assertThat(firstVersion).isEqualTo(1);
         assertThat(secondVersion).isEqualTo(2);
+    }
+
+    @Test
+    void getSnapshotContent_anotherEntityOrAnotherTypeOrMissingId_returnsEmpty() {
+        Long id = insertRow(EntityType.USER, 2L, Instant.parse("2026-01-01T00:00:00Z"));
+
+        assertThat(auditLogRepository.getSnapshotContent(EntityType.USER, 2L, id)).isPresent();
+        assertThat(auditLogRepository.getSnapshotContent(EntityType.USER, 3L, id)).isEmpty();
+        assertThat(auditLogRepository.getSnapshotContent(EntityType.ADVERTISEMENT, 2L, id)).isEmpty();
+        assertThat(auditLogRepository.getSnapshotContent(EntityType.USER, 2L, id + 1000)).isEmpty();
     }
 
     @Test

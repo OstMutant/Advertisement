@@ -91,9 +91,20 @@ class AttachmentSnapshotRepositoryTest extends AbstractPostgresIntegrationTest {
                 List.of(new AttachmentMediaChange(null, List.of("single.jpg"))), 42L);
         Long id = snapshotRepository.findLatestId(EntityType.ADVERTISEMENT, 2L).orElseThrow();
 
-        Optional<List<String>> result = snapshotRepository.getUrlsById(id);
+        Optional<List<String>> result = snapshotRepository.getUrlsById(EntityType.ADVERTISEMENT, 2L, id);
 
         assertThat(result).contains(List.of("https://s3.example/single.jpg"));
+    }
+
+    @Test
+    void getUrlsById_anotherEntityAnotherTypeOrMissingId_returnsEmpty() {
+        snapshotRepository.insert(EntityType.ADVERTISEMENT, 2L, new String[]{"https://s3.example/a.jpg"},
+                List.of(new AttachmentMediaChange(null, List.of("a.jpg"))), 42L);
+        Long id = snapshotRepository.findLatestId(EntityType.ADVERTISEMENT, 2L).orElseThrow();
+
+        assertThat(snapshotRepository.getUrlsById(EntityType.ADVERTISEMENT, 3L, id)).isEmpty();
+        assertThat(snapshotRepository.getUrlsById(EntityType.PROVIDER_PROFILE, 2L, id)).isEmpty();
+        assertThat(snapshotRepository.getUrlsById(EntityType.ADVERTISEMENT, 2L, id + 1000)).isEmpty();
     }
 
     @Test
@@ -136,7 +147,7 @@ class AttachmentSnapshotRepositoryTest extends AbstractPostgresIntegrationTest {
         int deleted = snapshotRepository.deleteOlderThan(90);
 
         assertThat(deleted).isEqualTo(1);
-        assertThat(snapshotRepository.getUrlsById(oldId)).isEmpty();
-        assertThat(snapshotRepository.getUrlsById(recentId)).isPresent();
+        assertThat(snapshotRepository.getUrlsById(EntityType.ADVERTISEMENT, 3L, oldId)).isEmpty();
+        assertThat(snapshotRepository.getUrlsById(EntityType.ADVERTISEMENT, 4L, recentId)).isPresent();
     }
 }

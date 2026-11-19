@@ -37,7 +37,7 @@ public class UserProfileService {
     }
 
     public void save(@NonNull UserProfileDto dto, @NonNull Long actingUserId) {
-        Optional<UserDto> actor = userPort.findById(actingUserId);
+        Optional<UserDto> actor = userPort.findActiveById(actingUserId);
         if (actor.isEmpty()) {
             authorizationService.requireCanEditAccount(actingUserId, dto.id());
             return;

@@ -38,9 +38,9 @@ public class AttachmentMediaService {
                 .orElse(List.of());
     }
 
-    public String[] getUrlsBySnapshotId(@NonNull Long snapshotId) {
+    public String[] getUrlsBySnapshotId(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull Long snapshotId) {
         return attachmentPortFactory.findIfAvailable()
-                .map(p -> p.getUrlsBySnapshotId(snapshotId))
+                .map(p -> p.getUrlsBySnapshotId(entityType, entityId, snapshotId))
                 .orElse(new String[0]);
     }
 

@@ -638,7 +638,7 @@ package-agnostically instead of scoped to `*.dto`.
 
 **Status:** Accepted
 
-**Verified:** 2026-11-15
+**Verified:** 2026-11-19
 
 **Context:** `AuditDomainHookImpl.castIfKnown()` used a `switch` over the four known snapshot DTO
 types to confirm `content.snapshotData()` was *one of* them, then did an unchecked cast to the
@@ -647,7 +647,7 @@ caller-inferred `T` without ever checking it matched *that specific* `T`. A call
 match a `switch` case arm and silently return mismatched-type content.
 
 **Decision:** Added a `@NonNull Class<T> targetClass` parameter to both
-`AuditPort.getSnapshotContent(Long snapshotId, EntityType entityType, Class<T> targetClass)` and
+`AuditPort.getSnapshotContent(EntityType entityType, Long entityId, Long snapshotId, Class<T> targetClass)` and
 `AuditDomainHook.castIfKnown(AuditSnapshotContentDto<? extends AuditableSnapshot> content, Class<T>
 targetClass)`. `AuditDomainHookImpl.castIfKnown()` now does `targetClass.cast(content.snapshotData())`
 inside a `try`/`catch (ClassCastException)` — a real, JVM-verified generic downcast via the reified

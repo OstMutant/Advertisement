@@ -183,7 +183,7 @@ public class SettingsFormModeHandler extends AbstractFormOverlayModeHandler<Sett
     }
 
     private void handleRestoreFromActivity(Long snapshotId) {
-        auditQueryService.getSnapshotContent(access.getCurrentUserId(), params.getUserId(), snapshotId, EntityType.USER_SETTINGS, SettingsSnapshotDto.class)
+        auditQueryService.getSnapshotContent(access.getCurrentUserId(), EntityType.USER_SETTINGS, params.getUserId(), snapshotId, SettingsSnapshotDto.class)
                 // Restore only stages values; save() checks the current DB version, which snapshots do not carry.
                 .map(c -> snapshotMapper.toSettings(c.snapshotData(),
                         userProfileService.loadSettings(params.getUserId()).getVersion()))

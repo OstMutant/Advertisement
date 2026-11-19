@@ -54,7 +54,7 @@ class AttachmentGalleryTest {
     }
 
     private void loadedFromSnapshotWithNoItemsLeft() {
-        when(attachmentMediaService.getUrlsBySnapshotId(LOADED_SNAPSHOT_ID)).thenReturn(new String[0]);
+        when(attachmentMediaService.getUrlsBySnapshotId(EntityType.ADVERTISEMENT, AD_ID, LOADED_SNAPSHOT_ID)).thenReturn(new String[0]);
         gallery.loadFromSnapshotId(LOADED_SNAPSHOT_ID);
     }
 

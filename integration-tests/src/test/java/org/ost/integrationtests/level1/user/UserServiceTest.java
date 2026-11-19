@@ -157,6 +157,17 @@ class UserServiceTest {
     }
 
     @Test
+    void register_passwordWithEdgeSpaces_isHashedAsTyped() {
+        stubSaveSucceeds();
+        SignUpDto dto = signUpDto("edge@example.com");
+        dto.setPassword(" secret1 ");
+
+        userService.register(dto, CLIENT_IP);
+
+        verify(passwordEncoder).encode(" secret1 ");
+    }
+
+    @Test
     void register_duplicateEmail_incrementsAttemptsAndPropagatesException() {
         stubSaveThrowsDuplicateKey();
         assertThatThrownBy(() -> userService.register(signUpDto("taken@example.com"), CLIENT_IP))

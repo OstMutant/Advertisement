@@ -147,7 +147,7 @@ yet — not zero.
 | ADR-007 (marketplace-app) | marketplace-app | Accepted |  |  | @EnableMethodSecurity active; @PreAuthorize not at class level on services |
 | ADR-008 (marketplace-app) | marketplace-app | Accepted, mechanism superseded by ADR-020 (2026-07-01, corrected 2026-07-16) |  |  | Double-click guard on save buttons via setEnabled |
 | ADR-009 (marketplace-app) | marketplace-app | Accepted |  |  | ValidRange.List without @Constraint; ValidRangeValidator caches field lookups |
-| ADR-010 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | Restore semantics — restore TO snapshot, not BEFORE snapshot |
+| ADR-010 (marketplace-app) | marketplace-app | Accepted | 2026-11-19 |  | Restore semantics — restore TO snapshot, not BEFORE snapshot |
 | ADR-012 (marketplace-app) | marketplace-app | Accepted |  |  | No shared UI module — plain-class pattern for future sharing |
 | ADR-013 (marketplace-app) | marketplace-app | Superseded by current code, corrected 2026-07-27 (see ADR-057, which already removed this class's secondary/tertiary-tab machinery — this entry hadn't been updated to match) |  |  | AbstractViewOverlayModeHandler — template method for view overlays; tab machinery has since moved to AbstractFormOverlayModeHandler |
 | ADR-014 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | Audit writes belong in the service layer, not the UI |
@@ -205,7 +205,7 @@ yet — not zero.
 | ADR-010 (marketplace-orchestrator) | marketplace-orchestrator | Accepted **Verified:** 2026-10-27 **Applied:** 3 |  |  | `ContactAccessService`/`AdvertisementOwnerProfileLookupService` split, and the `ContactService`→`ContactAccessService` rename |
 | ADR-009 (marketplace-orchestrator) | marketplace-orchestrator | Accepted **Applied:** 1 |  |  | `StaleWriteException` replaces `OptimisticLockingFailureException` as the project-wide stale-write signal |
 | ADR-008 (marketplace-orchestrator) | marketplace-orchestrator | Accepted |  |  | `UserCleanupService`/`UserPurgeEligibilityService` — the scheduled retention-purge referential-integrity check moves here from `user-spring-boot-starter` |
-| ADR-007 (marketplace-orchestrator) | marketplace-orchestrator | Accepted **Verified:** 2026-10-19 **Applied:** 2 |  |  | Service-boundary authorization lives in `marketplace-orchestrator`, not per-starter or UI-only |
+| ADR-007 (marketplace-orchestrator) | marketplace-orchestrator | Accepted **Changed:** 2026-11-19 **Verified:** 2026-10-19 **Applied:** 2 |  |  | Service-boundary authorization lives in `marketplace-orchestrator`, not per-starter or UI-only |
 | ADR-006 (marketplace-orchestrator) | marketplace-orchestrator | Accepted **Changed:** 2026-11-15 |  |  | Stale-id-during-concurrent-delete guard in `AdvertisementSaveService`/`ProviderProfileSaveService` |
 | ADR-001 (marketplace-orchestrator) | marketplace-orchestrator | Accepted — the "never depends on a starter jar" consequence is superseded by ADR-004; the module-extraction decision itself stands |  |  | Extract a dedicated Application/BFF module instead of moving orchestration into marketplace-app |
 | ADR-002 (marketplace-orchestrator) | marketplace-orchestrator | Accepted | 2026-11-07 | 3 | `AdvertisementSaveService`'s cascade-cleanup-on-delete folds into the same transaction, not a separate step |
@@ -248,7 +248,7 @@ yet — not zero.
 | ADR-018 (platform-commons) | platform-commons | Accepted (done 2026-06-26) |  |  | ActionType.RESTORED — explicit enum value for soft-delete restore |
 | ADR-019 (platform-commons) | platform-commons | Accepted |  |  | version parameter added to AdvertisementPort.delete() and TaxonPort.update()/softDelete() |
 | ADR-021 (platform-commons) | platform-commons | Accepted | 2026-11-16 | 1 | `AuditTimelineItemDto.expandedChanges()` — a narrow, documented exception to "`*.dto` has no behavior" |
-| ADR-023 (platform-commons) | platform-commons | Accepted | 2026-11-15 |  | `Class<T> targetClass` type-token added to `AuditPort.getSnapshotContent()` / `AuditDomainHook.castIfKnown()` |
+| ADR-023 (platform-commons) | platform-commons | Accepted | 2026-11-19 |  | `Class<T> targetClass` type-token added to `AuditPort.getSnapshotContent()` / `AuditDomainHook.castIfKnown()` |
 | ADR-024 (platform-commons) | platform-commons | Accepted **Verified:** 2026-11-15 |  |  | Snapshot schema versioning — a real `schemaVersion` field everywhere, no reflection |
 | ADR-025 (platform-commons) | platform-commons | Accepted | 2026-11-15 |  | Governance cleanup — DTO boundary, Hook→Port rename |
 | ADR-026 (platform-commons) | platform-commons | Accepted |  | 1 | One starter, multiple `*Port` interfaces — `UserPort` split into 4 |

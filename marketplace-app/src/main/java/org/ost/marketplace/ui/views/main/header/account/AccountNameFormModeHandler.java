@@ -175,7 +175,7 @@ public class AccountNameFormModeHandler extends AbstractFormOverlayModeHandler<U
     }
 
     private void handleRestoreFromActivity(Long snapshotId) {
-        auditQueryService.getSnapshotContent(access.getCurrentUserId(), params.getTargetUserId(), snapshotId, EntityType.USER, UserSnapshotDto.class)
+        auditQueryService.getSnapshotContent(access.getCurrentUserId(), EntityType.USER, params.getTargetUserId(), snapshotId, UserSnapshotDto.class)
                 .map(AuditSnapshotContentDto::snapshotData)
                 .ifPresent(snapshot -> {
                     loadRestored(mapper.fromSnapshot(snapshot, params.getTargetUserId(), currentUser.version()));

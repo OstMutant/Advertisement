@@ -29,6 +29,11 @@ public class ActorLookupService {
         return userPortFactory.findIfAvailable().flatMap(p -> p.findById(id));
     }
 
+    /** Like {@link #findById} but empty for a soft-deleted account, so a deleted actor holds no rights. */
+    public Optional<UserDto> findActiveById(@NonNull Long id) {
+        return userPortFactory.findIfAvailable().flatMap(p -> p.findActiveById(id));
+    }
+
     public Map<Long, String> findActorNames(@NonNull Collection<Long> ids) {
         return userPortFactory.findIfAvailable()
                 .map(p -> p.findActorNames(ids))

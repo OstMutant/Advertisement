@@ -28,7 +28,7 @@ public class AuthorizationService {
 
     /** Service-boundary overload -- resolves the actor, then delegates to {@link #isOwner(UserDto, Long)}. */
     public boolean isOwner(@NonNull Long actingUserId, @NonNull Long ownerId) {
-        return actorLookupService.findById(actingUserId).map(u -> isOwner(u, ownerId)).orElse(false);
+        return actorLookupService.findActiveById(actingUserId).map(u -> isOwner(u, ownerId)).orElse(false);
     }
 
     // ── Rule composition (UserDto in hand -- the single source of truth for each rule) ────────
@@ -56,19 +56,19 @@ public class AuthorizationService {
     // ── Service-boundary checks (id-only callers, no UserDto in hand -- resolve, then delegate above) ─
 
     public boolean canOperate(@NonNull Long actingUserId, Long ownerId) {
-        return actorLookupService.findById(actingUserId).map(u -> canOperate(u, ownerId)).orElse(false);
+        return actorLookupService.findActiveById(actingUserId).map(u -> canOperate(u, ownerId)).orElse(false);
     }
 
     public boolean canEditAccount(@NonNull Long actingUserId, @NonNull Long targetUserId) {
-        return actorLookupService.findById(actingUserId).map(u -> canEditAccount(u, targetUserId)).orElse(false);
+        return actorLookupService.findActiveById(actingUserId).map(u -> canEditAccount(u, targetUserId)).orElse(false);
     }
 
     public boolean canEditRole(@NonNull Long actingUserId, @NonNull Long targetUserId) {
-        return actorLookupService.findById(actingUserId).map(u -> canEditRole(u, targetUserId)).orElse(false);
+        return actorLookupService.findActiveById(actingUserId).map(u -> canEditRole(u, targetUserId)).orElse(false);
     }
 
     public boolean canDeleteAccount(@NonNull Long actingUserId, @NonNull Long targetUserId) {
-        return actorLookupService.findById(actingUserId).map(u -> canDeleteAccount(u, targetUserId)).orElse(false);
+        return actorLookupService.findActiveById(actingUserId).map(u -> canDeleteAccount(u, targetUserId)).orElse(false);
     }
 
     /** Alias for {@code canOperate(actingUserId, null)}, for domains without an ownership concept. */

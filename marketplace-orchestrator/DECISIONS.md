@@ -155,6 +155,7 @@ event reporting, not cross-domain composition.
 ## ADR-007: Service-boundary authorization lives in `marketplace-orchestrator`, not per-starter or UI-only
 
 **Status:** Accepted
+**Changed:** 2026-11-19
 **Verified:** 2026-10-19
 **Applied:** 2
 
@@ -172,7 +173,7 @@ ArchUnit-enforced) and never from a sibling starter for a human-actor-authorized
 this module the real, already-enforced choke point every mutation passes through, without touching
 `platform-commons` SPI signatures or any starter's own code. New `AuthorizationService` methods:
 `canOperate`/`canEditAccount`/`canEditRole`/`isPrivileged`, both `UserDto`-taking (the actual rule
-composition — single source of truth) and `Long`-id-taking (resolve via `ActorLookupService`, then
+composition — single source of truth) and `Long`-id-taking (resolve an active, not soft-deleted, actor via `ActorLookupService`, then
 delegate) overloads, plus throwing `require*` variants raising a new `AccessDeniedException`. Wired
 into `AdvertisementSaveService`, `ProviderProfileSaveService`, `UserProfileService`,
 `UserDeleteService`, `TaxonCatalogService`. `AccessEvaluator` (`marketplace-app`) now delegates its
@@ -245,6 +246,9 @@ record shows only their own entries.
 
 **Trigger to revisit:** If a non-orchestrator-mediated mutation caller is ever added, the residual
 authorization gap above becomes real and needs its own fix.
+
+**History:**
+- 2026-11-19: was an id-based check resolving the acting user through any stored account row; now it resolves an active, not soft-deleted, account, so a deleted account holds no rights; reason: a deleted administrator kept its role until the row was purged.
 
 ---
 

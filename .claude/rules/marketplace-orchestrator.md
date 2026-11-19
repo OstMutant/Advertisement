@@ -160,7 +160,7 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
   they authored (visibility is derived from the role, never passed in); `getTimelinePage`/
   `countTimeline` require a privileged user; `getSnapshotContent` lets a privileged user read any
   snapshot and anyone else only a snapshot present in their own visible activity of that entity,
-  otherwise `AccessDeniedException`.
+  otherwise `AccessDeniedException`; the snapshot must belong to the given entity, a snapshot of another entity reads as absent.
 - `UserProfileService` — mandatory direct `UserPort`/`UserAccountPort`/`UserPreferencesPort` fields
   (matching `UserDeleteService`'s existing `UserAccountPort` precedent) for profile/settings
   read+write (`findById`/`save`/`loadSettings`/`saveSettings`).
@@ -173,7 +173,7 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
   `canDeleteAccount`/`canEditRole`/`isPrivileged`, both `UserDto`-taking and id-taking overloads, plus throwing
   `require*` variants raising `AccessDeniedException`) over a direct, mandatory
   `UserAuthorizationPort` field (same shape as `UserDeleteService`'s `UserAccountPort`) and the
-  `ActorLookupService` collaborator (id-taking overloads resolve the actor, then delegate to the
+  `ActorLookupService` collaborator (id-taking overloads resolve the actor among active, not soft-deleted, accounts, then delegate to the
   `UserDto`-taking ones — the single source of truth for each rule). Reused both by
   `marketplace-app`'s `AccessEvaluator` and by this module's own save/delete services for
   service-boundary authorization — see the "Forwarder SPI pattern" section below for why

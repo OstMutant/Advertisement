@@ -124,16 +124,21 @@ Single-class with hardcoded color is forbidden.
 ## ADR-008: Restore semantics — getSnapshotContent is the restore source
 **Status:** Accepted
 
+**Changed:** 2026-11-19
+
 **Context:** A `getPreviousSnapshotContent` method once returned the state *before* a recorded
 change, which inverts the UX expectation "make the entity look like it did at this recorded
 moment". It has since been removed entirely — diff display works directly from snapshot pairs via
 `AuditableSnapshot.diff()` (see ADR-014).
 
-**Decision:** `AuditPort.getSnapshotContent(snapshotId, entityType)` is the only correct method
-for restore flows.
+**Decision:** `AuditPort.getSnapshotContent(entityType, entityId, snapshotId, targetClass)` is the only correct method
+for restore flows; it returns a snapshot only when it belongs to that entity.
 
 **Consequences:** Any consumer implementing a restore button (via `OverlayFormBinder`) must call
 `getSnapshotContent`.
+
+**History:**
+- 2026-11-19: was a lookup by snapshot id and entity type only; now it also takes the entity id and returns a snapshot only for that entity; reason: a snapshot id of another entity of the same type was readable and restorable.
 
 ---
 

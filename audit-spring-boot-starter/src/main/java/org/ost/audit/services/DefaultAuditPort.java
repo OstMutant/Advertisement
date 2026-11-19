@@ -73,8 +73,8 @@ public class DefaultAuditPort implements AuditPort {
 
     @Override
     public <T extends AuditableSnapshot> Optional<AuditSnapshotContentDto<T>> getSnapshotContent(
-            @NonNull Long snapshotId, @NonNull EntityType entityType, @NonNull Class<T> targetClass) {
-        return auditLogRepository.getSnapshotContent(snapshotId, entityType)
+            @NonNull EntityType entityType, @NonNull Long entityId, @NonNull Long snapshotId, @NonNull Class<T> targetClass) {
+        return auditLogRepository.getSnapshotContent(entityType, entityId, snapshotId)
                 .flatMap(content -> auditDomainHook.castIfKnown(content, targetClass));
     }
 

@@ -168,7 +168,7 @@ public class AuditLogRepository {
                          .map(this::parseSnapshot);
     }
 
-    public Optional<AuditSnapshotContentDto<? extends AuditableSnapshot>> getSnapshotContent(@NonNull Long snapshotId, @NonNull EntityType entityType) {
+    public Optional<AuditSnapshotContentDto<? extends AuditableSnapshot>> getSnapshotContent(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull Long snapshotId) {
         return jdbcClient.sql("""
                         SELECT a.snapshot_data::text AS snapshot_data,
                                (SELECT COUNT(*) FROM audit_log b
@@ -176,9 +176,10 @@ public class AuditLogRepository {
                                   AND b.entity_id   = a.entity_id
                                   AND b.id <= a.id)::int AS version
                         FROM audit_log a
-                        WHERE a.id = :id AND a.entity_type = :entityType
+                        WHERE a.id = :id AND a.entity_type = :entityType AND a.entity_id = :entityId
                         """)
-                         .paramSource(new MapSqlParameterSource().addValue("id", snapshotId).addValue("entityType", entityType.name()))
+                         .paramSource(new MapSqlParameterSource().addValue("id", snapshotId).addValue("entityType", entityType.name())
+                                                              .addValue("entityId", entityId))
                          .query(snapshotContentMapper)
                          .optional();
     }

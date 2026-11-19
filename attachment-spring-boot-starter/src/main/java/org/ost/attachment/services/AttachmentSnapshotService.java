@@ -60,8 +60,8 @@ public class AttachmentSnapshotService {
         return true;
     }
 
-    public String[] getUrlsBySnapshotId(@NonNull Long snapshotId) {
-        return attachmentSnapshotRepository.getUrlsById(snapshotId)
+    public String[] getUrlsBySnapshotId(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull Long snapshotId) {
+        return attachmentSnapshotRepository.getUrlsById(entityType, entityId, snapshotId)
                 .map(l -> l.toArray(new String[0]))
                 .orElse(new String[0]);
     }
@@ -71,7 +71,7 @@ public class AttachmentSnapshotService {
     }
 
     public String getMediaStateForSnapshot(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull Long snapshotId) {
-        return attachmentSnapshotRepository.getUrlsById(snapshotId)
+        return attachmentSnapshotRepository.getUrlsById(entityType, entityId, snapshotId)
                 .map(urls -> {
                     Map<String, String> urlToFilename = resolveFilenames(entityType, entityId, urls);
                     return urls.stream().map(u -> filename(u, urlToFilename)).collect(Collectors.joining(", "));

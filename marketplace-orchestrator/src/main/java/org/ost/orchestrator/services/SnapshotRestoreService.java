@@ -77,13 +77,13 @@ public class SnapshotRestoreService {
         if (attachmentSnapshotId == null) {
             return null;
         }
-        attachmentMediaService.restoreToUrls(ref.entityType(), ref.entityId(), attachmentMediaService.getUrlsBySnapshotId(attachmentSnapshotId));
+        attachmentMediaService.restoreToUrls(ref.entityType(), ref.entityId(), attachmentMediaService.getUrlsBySnapshotId(ref.entityType(), ref.entityId(), attachmentSnapshotId));
         attachmentMediaService.captureSnapshot(ref.entityType(), ref.entityId());
         return attachmentMediaService.getLatestSnapshotId(ref.entityType(), ref.entityId());
     }
 
     private <T extends AuditableSnapshot> T read(Long actingUserId, EntityType entityType, Long entityId, Long snapshotId, Class<T> type) {
-        return auditQueryService.getSnapshotContent(actingUserId, entityId, snapshotId, entityType, type)
+        return auditQueryService.getSnapshotContent(actingUserId, entityType, entityId, snapshotId, type)
                 .orElseThrow(() -> new NoSuchElementException("Snapshot " + snapshotId + " not found"))
                 .snapshotData();
     }

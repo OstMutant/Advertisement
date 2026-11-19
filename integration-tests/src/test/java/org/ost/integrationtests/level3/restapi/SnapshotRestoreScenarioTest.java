@@ -85,6 +85,22 @@ class SnapshotRestoreScenarioTest extends AbstractRestApiScenarioTest {
     }
 
     @Test
+    void advertisement_restoreFromSnapshotOfAnotherAdvertisement_isNotFoundAndLeavesTheTargetUnchanged() throws Exception {
+        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        String adUrl = "/api/advertisements/" + createAdvertisement(owner, "Target");
+        String otherUrl = "/api/advertisements/" + createAdvertisement(owner, "Other");
+        long otherSnapshotId = snapshotIdOf(historyEntries(owner, otherUrl + "/history").getLast());
+
+        mockMvc.perform(post(adUrl + "/history/" + otherSnapshotId + "/restore")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin.rawApiKey())
+                        .header(HttpHeaders.IF_MATCH, etagOf(owner, adUrl)))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(get(adUrl)).andExpect(jsonPath("$.title").value("Target"));
+    }
+
+    @Test
     void taxon_deletedThenRestored() throws Exception {
         RegisteredUser admin = registerUserAndIssueApiKey("Admin");
         String createResponse = mockMvc.perform(post("/api/taxons")

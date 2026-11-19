@@ -151,7 +151,7 @@ public abstract class AbstractTaxonFormOverlayModeHandler<T extends EditDto> ext
     }
 
     private void handleRestoreFromActivity(long snapshotId) {
-        getAuditQueryService().getSnapshotContent(getAccess().getCurrentUserId(), params.entity().getId(), snapshotId, EntityType.TAXON, TaxonSnapshotDto.class)
+        getAuditQueryService().getSnapshotContent(getAccess().getCurrentUserId(), EntityType.TAXON, params.entity().getId(), snapshotId, TaxonSnapshotDto.class)
                 .ifPresent(content -> {
                     TaxonSnapshotDto snapshot = content.snapshotData();
                     T dto = newDto();

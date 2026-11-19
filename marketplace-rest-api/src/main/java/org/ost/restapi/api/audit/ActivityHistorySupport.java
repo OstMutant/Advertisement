@@ -36,7 +36,7 @@ public class ActivityHistorySupport {
 
     public <T extends AuditableSnapshot> SnapshotResponse snapshot(@NonNull Long actorId, @NonNull EntityType entityType,
             @NonNull Long entityId, @NonNull Long snapshotId, @NonNull Class<T> snapshotClass) {
-        return auditQueryService.getSnapshotContent(actorId, entityId, snapshotId, entityType, snapshotClass)
+        return auditQueryService.getSnapshotContent(actorId, entityType, entityId, snapshotId, snapshotClass)
                 .map(content -> new SnapshotResponse(content.snapshotData(), content.version()))
                 .orElseThrow(() -> new NoSuchElementException("Snapshot " + snapshotId + " not found"));
     }

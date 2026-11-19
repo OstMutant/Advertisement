@@ -51,8 +51,8 @@ public class DefaultAttachmentPort implements AttachmentPort {
     }
 
     @Override
-    public String[] getUrlsBySnapshotId(@NonNull Long snapshotId) {
-        return attachmentSnapshotService.getUrlsBySnapshotId(snapshotId);
+    public String[] getUrlsBySnapshotId(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull Long snapshotId) {
+        return attachmentSnapshotService.getUrlsBySnapshotId(entityType, entityId, snapshotId);
     }
 
     @Override

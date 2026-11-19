@@ -74,7 +74,7 @@ class ActivityHistorySupportTest {
     @Test
     void snapshot_found_returnsSnapshotAndVersion() {
         UserSnapshotDto snapshot = new UserSnapshotDto("n", "e@x.com", "USER");
-        when(auditQueryService.getSnapshotContent(ACTOR, 7L, 5L, EntityType.USER, UserSnapshotDto.class))
+        when(auditQueryService.getSnapshotContent(ACTOR, EntityType.USER, 7L, 5L, UserSnapshotDto.class))
                 .thenReturn(Optional.of(new AuditSnapshotContentDto<UserSnapshotDto>(snapshot, 2)));
 
         ActivityHistorySupport.SnapshotResponse response = support.snapshot(ACTOR, EntityType.USER, 7L, 5L, UserSnapshotDto.class);
@@ -85,7 +85,7 @@ class ActivityHistorySupportTest {
 
     @Test
     void snapshot_missing_throwsNoSuchElement() {
-        when(auditQueryService.getSnapshotContent(ACTOR, 7L, 5L, EntityType.USER, UserSnapshotDto.class))
+        when(auditQueryService.getSnapshotContent(ACTOR, EntityType.USER, 7L, 5L, UserSnapshotDto.class))
                 .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> support.snapshot(ACTOR, EntityType.USER, 7L, 5L, UserSnapshotDto.class))

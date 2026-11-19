@@ -63,9 +63,12 @@ public class AttachmentSnapshotRepository {
                          .optional();
     }
 
-    public Optional<List<String>> getUrlsById(@NonNull Long id) {
-        return jdbcClient.sql("SELECT attachment_urls FROM attachment_snapshot WHERE id = :id")
-                         .param("id", id)
+    public Optional<List<String>> getUrlsById(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull Long id) {
+        return jdbcClient.sql("SELECT attachment_urls FROM attachment_snapshot WHERE id = :id AND entity_type = :entityType AND entity_id = :entityId")
+                         .paramSource(new MapSqlParameterSource()
+                                 .addValue("id",         id)
+                                 .addValue("entityType", entityType.name())
+                                 .addValue("entityId",   entityId))
                          .query(URLS_ROW_MAPPER)
                          .optional();
     }

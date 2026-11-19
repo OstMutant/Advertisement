@@ -32,7 +32,7 @@ public interface AttachmentPort {
     List<AttachmentItemDto> getByEntityAndUrls(@NonNull EntityType entityType, @NonNull Long entityId,
                                                @NonNull String[] urls);
 
-    String[] getUrlsBySnapshotId(@NonNull Long snapshotId);
+    String[] getUrlsBySnapshotId(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull Long snapshotId);
 
     Long getLatestSnapshotId(@NonNull EntityType entityType, @NonNull Long entityId);
 

@@ -951,13 +951,13 @@ confirmed broken at runtime via smoke tests.
 ## ADR-010: Restore semantics — restore TO snapshot, not BEFORE snapshot
 **Status:** Accepted
 
-**Verified:** 2026-11-15
+**Verified:** 2026-11-19
 
 **Context:** The previous behavior restored to the state *before* a change, not *to* that
 snapshot — inverting the UX expectation.
 
 **Decision:** Clicking a restore button restores the entity to the state captured in the clicked
-entry's snapshot, via `AuditPort.getSnapshotContent(snapshotId, entityType, targetClass)`. Diff display works
+entry's snapshot, via `AuditPort.getSnapshotContent(entityType, entityId, snapshotId, targetClass)`. Diff display works
 directly from snapshot pairs, with no separate "previous snapshot" lookup. Every restore entry
 point — `handleRestoreFromActivity` in `AdvertisementFormOverlayModeHandler`,
 `AccountNameFormModeHandler`, `ProviderProfileFormOverlayModeHandler` and `SettingsFormModeHandler`, and the

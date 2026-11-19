@@ -341,7 +341,7 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
     }
 
     private void handleRestoreFromActivity(Long snapshotId) {
-        auditQueryService.getSnapshotContent(access.getCurrentUserId(), params.getAd().getId(), snapshotId, EntityType.ADVERTISEMENT, AdvertisementSnapshotDto.class)
+        auditQueryService.getSnapshotContent(access.getCurrentUserId(), EntityType.ADVERTISEMENT, params.getAd().getId(), snapshotId, AdvertisementSnapshotDto.class)
                 .ifPresent(content -> {
                     AdvertisementSnapshotDto snapshot = content.snapshotData();
                     AdvertisementEditDto dto = mapper.toAdvertisementEdit(params.getAd());

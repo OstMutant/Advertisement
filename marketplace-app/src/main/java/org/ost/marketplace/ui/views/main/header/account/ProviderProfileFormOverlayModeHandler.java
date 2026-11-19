@@ -252,7 +252,7 @@ public class ProviderProfileFormOverlayModeHandler extends AbstractFormOverlayMo
     }
 
     private void handleRestoreFromActivity(Long snapshotId) {
-        auditQueryService.getSnapshotContent(access.getCurrentUserId(), currentProfile.getId(), snapshotId, EntityType.PROVIDER_PROFILE, ProviderProfileSnapshotDto.class)
+        auditQueryService.getSnapshotContent(access.getCurrentUserId(), EntityType.PROVIDER_PROFILE, currentProfile.getId(), snapshotId, ProviderProfileSnapshotDto.class)
                 .map(AuditSnapshotContentDto::snapshotData)
                 .ifPresent(snapshot -> loadRestored(mapper.fromSnapshot(snapshot, currentProfile.getId(), currentProfile.getVersion())));
     }

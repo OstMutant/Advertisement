@@ -142,7 +142,7 @@ public class AttachmentGallery extends Div {
 
     public void loadFromSnapshotId(Long attachmentSnapshotId) {
         if (attachmentSnapshotId == null) return;
-        String[] urls = attachmentMediaService.getUrlsBySnapshotId(attachmentSnapshotId);
+        String[] urls = attachmentMediaService.getUrlsBySnapshotId(entityType, entityId, attachmentSnapshotId);
         discardTempUploads();
         pendingSnapshotRestore = true;
         currentAttachments.clear();
