@@ -519,7 +519,7 @@ genuinely used for UI binding and remain a direct dependency.
 ## ADR-005: `ActivityEnrichHookImpl` and `AdvertisementAuditEnrichService` move here too, behind the forwarder-SPI pattern
 **Status:** Accepted
 **Changed:** 2026-11-16
-**Applied:** 1
+**Applied:** 2
 
 **Context:** ADR-004 kept `ActivityEnrichHookImpl` in `marketplace-app/spi`, reasoning its
 collaborator (`AdvertisementAuditEnrichService`) did real HTML-diff formatting rather than a

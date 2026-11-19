@@ -475,11 +475,11 @@ Plan (approved 2026-11-19, executed):
 
 ### Remaining before the task can close
 
-1. Full run: `bash scripts/build-and-test.sh --unit --integration --sandbox`.
-2. Playwright `e2e --full --ux`, covering the new steps (markup title in the activity diff, deleted category chip, promoted badge colours, owner name as `og:title`).
-3. Review of all changes of this task through `/deep-review` (scope: the uncommitted changes), its findings checked and decided one by one; the effort level that ran is stated in the final report.
-4. `/sync-docs` on the same changes, its report kept with the final report.
-5. Closing as the lifecycle rule says: the task moves to the completed tasks, its backlog row is removed, an archive entry is added, `improvement-052` is closed with it, the `Applied` counts of the referenced decision records and the command counters are added, and the operational notes are filled.
+1. Full run of the unit and integration tests: done 2026-11-19 (stages `unit` and `integration` of the full run `ci-20261119T115153Z-688201-147174781`).
+2. Playwright `e2e --full --ux`: done 2026-11-19 (stage `e2e` of the same run, on a database rebuilt from the changelog).
+3. Review of all changes through `/deep-review`: done for every phase; the last phases ran in two passes at the default effort, the second pass over the files the first could not read, findings checked and decided one by one.
+4. `/sync-docs` on the same changes: done for every phase, the last one 2026-11-19.
+5. Closing: done 2026-11-19 (this entry): the task moved to the completed tasks, its backlog rows removed, an archive entry added, `improvement-052` closed with it, the `Applied` counts added.
 
 ## Observed, not planned
 

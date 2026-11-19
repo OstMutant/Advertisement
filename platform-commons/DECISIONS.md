@@ -598,6 +598,8 @@ starter's repository to throw `OptimisticLockingFailureException`.
 
 **Status:** Accepted
 
+**Applied:** 1
+
 **Verified:** 2026-11-16
 
 **Context:** The same three-line "if there's a snapshot, expand the changes against it; otherwise return the

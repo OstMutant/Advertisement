@@ -211,7 +211,7 @@ yet — not zero.
 | ADR-002 (marketplace-orchestrator) | marketplace-orchestrator | Accepted | 2026-11-07 | 3 | `AdvertisementSaveService`'s cascade-cleanup-on-delete folds into the same transaction, not a separate step |
 | ADR-003 (marketplace-orchestrator) | marketplace-orchestrator | Accepted **Changed:** 2026-11-15 |  |  | `marketplace-app` becomes a true BFF client — zero direct domain `*Port` access |
 | ADR-004 (marketplace-orchestrator) | marketplace-orchestrator | Accepted **Changed:** 2026-11-15 |  |  | `*Hook` implementations that only need domain-port access move here; `pom.xml` gains all starter dependencies directly, superseding ADR-001's "never depends on a starter jar" |
-| ADR-005 (marketplace-orchestrator) | marketplace-orchestrator | Accepted **Changed:** 2026-11-16 **Applied:** 1 |  |  | `ActivityEnrichHookImpl` and `AdvertisementAuditEnrichService` move here too, behind the forwarder-SPI pattern |
+| ADR-005 (marketplace-orchestrator) | marketplace-orchestrator | Accepted **Changed:** 2026-11-16 **Applied:** 2 |  |  | `ActivityEnrichHookImpl` and `AdvertisementAuditEnrichService` move here too, behind the forwarder-SPI pattern |
 | ADR-036 (platform-commons) | platform-commons | Accepted |  | 1 | `TaxonPort` exposes a typed SQL predicate; the default-method allowance stays for calls to the interface's own methods |
 | ADR-036 (platform-commons) | taxon-spring-boot-starter | Accepted |  | 1 | `TaxonPort` exposes a typed SQL predicate; the default-method allowance stays for calls to the interface's own methods |
 | ADR-036 (platform-commons) | advertisement-spring-boot-starter | Accepted |  | 1 | `TaxonPort` exposes a typed SQL predicate; the default-method allowance stays for calls to the interface's own methods |
@@ -247,7 +247,7 @@ yet — not zero.
 | ADR-014 (platform-commons) | platform-commons | Deprecated — superseded 2026-06-15 |  |  | Activity decoration via SPI (AuditUiPort + AuditActivityRowHook) |
 | ADR-018 (platform-commons) | platform-commons | Accepted (done 2026-06-26) |  |  | ActionType.RESTORED — explicit enum value for soft-delete restore |
 | ADR-019 (platform-commons) | platform-commons | Accepted |  |  | version parameter added to AdvertisementPort.delete() and TaxonPort.update()/softDelete() |
-| ADR-021 (platform-commons) | platform-commons | Accepted | 2026-11-16 |  | `AuditTimelineItemDto.expandedChanges()` — a narrow, documented exception to "`*.dto` has no behavior" |
+| ADR-021 (platform-commons) | platform-commons | Accepted | 2026-11-16 | 1 | `AuditTimelineItemDto.expandedChanges()` — a narrow, documented exception to "`*.dto` has no behavior" |
 | ADR-023 (platform-commons) | platform-commons | Accepted | 2026-11-15 |  | `Class<T> targetClass` type-token added to `AuditPort.getSnapshotContent()` / `AuditDomainHook.castIfKnown()` |
 | ADR-024 (platform-commons) | platform-commons | Accepted **Verified:** 2026-11-15 |  |  | Snapshot schema versioning — a real `schemaVersion` field everywhere, no reflection |
 | ADR-025 (platform-commons) | platform-commons | Accepted | 2026-11-15 |  | Governance cleanup — DTO boundary, Hook→Port rename |

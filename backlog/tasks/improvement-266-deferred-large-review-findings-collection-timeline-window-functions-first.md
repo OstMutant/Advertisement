@@ -29,11 +29,16 @@ on a seeded table of 1M rows, before and after.
 
 ## Approach
 
-- A. Store `version` and `prev_id` at write time (new columns, Liquibase, backfill) and read the previous snapshot by id. Cleanest; changes the audit schema and the id tiebreaker decision of the audit starter.
+- A. Store `version` and `prev_id` at write time (new columns, backfill) and read the previous snapshot by id. Cleanest on paper; changes the audit schema and every writer.
 - B. Narrow the CTE: push `entity_type` down, and for a date or actor filter first select the matching (entity_type, entity_id) pairs, then run the window functions only over those entities. No schema change; the cost depends on how many entities the filter matches.
-- C. Compute `prev_snapshot_data` only for the rows of the requested page (LATERAL lookup by `entity_type, entity_id, id < :id`). No schema change; uses `idx_audit_entity`.
+- C. Filter, sort and page the plain table first, then compute the version and the previous row only for the rows of that page: the version is the count of rows of the same entity with a smaller or equal id, the previous row is the one with the largest smaller id (a `LEFT JOIN LATERAL` lookup). The result is identical to the window functions, because ids are unique and increase with insertion, and no row outside the page is touched. No schema change; an index on (entity_type, entity_id, id) makes both lookups cheap and would also serve the per-entity history and the last-snapshot reads.
 
-Measure first, then choose; C is the likely cheapest start.
+Analysis (2026-11-19): C is the choice to try first. Steps: (1) measure the current query and C with `EXPLAIN ANALYZE` on a seeded table of 1M rows for four filters (none, one entity type, one actor, a narrow date range), with and without the new index; (2) implement C in `findTimeline` only (the per-entity history query already filters before its window functions); (3) tests: a level 1 test that a filter on actor or date leaves each row's version and previous snapshot unchanged (the predecessor is outside the filter) and that paging returns the same rows as before; (4) the decision about id-ordered versioning is kept, but its text names window functions, so it is rewritten for the new query shape with a history line.
+
+## Entry 2 — committing temp uploads loses the temp files when a later step fails
+
+`AttachmentService.commitTempUploadsQuiet` moves each temp file to its final place one by one (`S3StorageService.move` copies and then deletes the temp object at once). When a later file or the database save fails, the catch block deletes the final files that were already moved, but their temp objects are gone, so a retry of the same form submit finds no temp file. Not a fix of one line: the storage contract needs a copy step and a separate delete of the temp objects that runs only after the rows are saved (or the temp cleanup job takes over), and every caller of the commit has to follow. Found in the fourteenth review of improvement-264; rare, because it needs a storage or database failure in the middle of a batch.
+
 
 ## Related
 
