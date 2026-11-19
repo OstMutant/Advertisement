@@ -5,5 +5,6 @@ other modules' files and cross-listed here via their own `**Also affects:**` tag
 Do not hand-edit this file — add `**Also affects:** user-spring-boot-starter` to the real ADR in its
 home file instead, then regenerate via `bash docs/architecture/scripts/generate-architecture-model.sh`.
 
+- [ADR-094 (marketplace-app)](../marketplace-app/DECISIONS.md) — User emails are stored and compared in lower case
 - [ADR-071 (marketplace-app)](../marketplace-app/DECISIONS.md) — `UserDto.locale` removed, `UserProfileUpdate` renamed, `UserPort` split
 - [ADR-026 (platform-commons)](../platform-commons/DECISIONS.md) — One starter, multiple `*Port` interfaces — `UserPort` split into 4

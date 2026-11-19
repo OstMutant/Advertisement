@@ -111,7 +111,7 @@ public class FeedbackReplyPanel extends Div
         UiTextArea textField = new UiTextArea(getValue(FEEDBACK_COMMENT_FIELD_TEXT), null,
                 FeedbackCommentSaveDto.TEXT_MAX_LENGTH, true, "feedback-reply-field-text");
         // the stored text is sanitized markup; the plain text field shows and compares its visible text
-        String editableText = existing != null ? HtmlExcerptUtil.plainText(existing.commentText()) : draftText;
+        String editableText = existing != null ? HtmlExcerptUtil.editableText(existing.commentText()) : draftText;
         textField.setValue(editableText);
         textField.addValueChangeListener(e -> draftText = e.getValue());
 

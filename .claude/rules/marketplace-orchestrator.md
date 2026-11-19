@@ -71,7 +71,8 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
 - `ContactRevealService` — the contact-reveal use case shared by the Vaadin UI and the REST API:
   rate limit (30 reveals per 15 minutes per client address and viewer, keyed by a plain string so
   this module stays transport-agnostic), channel lookup including `ContactAccessService`'s
-  advertisement-to-profile fallback, view recording, and deep-link building (Telegram and Viber
+  advertisement-to-profile fallback (the channel list of an entity that does not exist, checked through
+  `EntityExistenceService`, throws `NoSuchElementException`), view recording, and deep-link building (Telegram and Viber
   only; a phone has none).
 - `FeedbackAccessService` — wraps `FeedbackPort` + `AuditPort` (the ≤2-port limit): feedback/reply
   CRUD, moderation transitions (flag/approve/confirm-violation/reject, each paired with an audit
@@ -110,8 +111,8 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
   `promoted` order from the sort before the profile port sees it and gives the badge data of a page
   (the best-ranked placement of each profile). One place for the Vaadin list, the REST endpoint and the
   MCP tool, so all three behave alike.
-- `UserDeleteService` — cascades a user's own dependent data (advertisements, provider profile)
-  before deleting the account itself.
+- `UserDeleteService` — cascades a user's own dependent data (advertisements, provider profile, API keys)
+  before deleting the account itself, all in one transaction.
 - `UserCleanupService` — the scheduled retention-purge use case: finds soft-deleted accounts past
   the retention window (`UserPort`) and permanently deletes whichever the `UserPurgeEligibilityService`
   collaborator confirms aren't still referenced (`UserAccountPort`). Its own `SchedulingConfigurer`

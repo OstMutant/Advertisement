@@ -40,7 +40,7 @@
  *   skipped entirely.
  * Input: ./_fixtures (test, expect, runId, unique, adminKey, createUser, userAccount,
  *   moderatorAccount, adminAccount, pageAs), ./_helpers (screenshot, waitForOverlayClosed,
- *   closeOverlay, closeNotification, YT_URL, avatar, stubYoutubeEmbed, downloadPng, assertAbsent,
+ *   closeOverlay, closeNotification, YT_URL, stubYoutubeEmbed, writeAvatarPng, assertAbsent,
  *   assertVerticalOrder), ./_flows/advertisement.flow, ./_flows/advertisement-filter.flow,
  *   ./_flows/delete.flow, ./_flows/entity-activity.flow, ./_flows/timeline.flow,
  *   ./_flows/filter.flow, ./_flows/attachment.flow, ./_flows/seed.flow, ./_flows/category.flow.
@@ -52,7 +52,7 @@
  * ──────────────────────────────────────────────────────────────────────────── */
 const fs = require('fs');
 const { test, expect } = require('./_fixtures');
-const { screenshot, waitForOverlayClosed, closeOverlay, closeNotification, YT_URL, avatar, stubYoutubeEmbed, downloadPng, assertAbsent, assertVerticalOrder } = require('./_helpers');
+const { screenshot, waitForOverlayClosed, closeOverlay, closeNotification, YT_URL, stubYoutubeEmbed, writeAvatarPng, assertAbsent, assertVerticalOrder } = require('./_helpers');
 const { setUploadFiles, MINIMAL_WEBM, assertRichTextShownAsPlainText, runCreateAdvertisementFlow, runEditAdvertisementFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow, cardByTitle, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList, deleteAllGalleryItems } = require('./_flows/advertisement.flow');
 const { runOpenFilterPanelFlow, runFillTitleFilterFlow, runApplyFilterFlow } = require('./_flows/advertisement-filter.flow');
 const { confirmDeleteDialog } = require('./_flows/delete.flow');
@@ -446,7 +446,7 @@ test.describe('Advertisement flow', () => {
   test('userEn verifies lightbox — YouTube to image blanks iframe, WebM to image stops video', async ({ userAccount, pageAs, unique, runId }) => {
     const title = unique('Lightbox Test Ad');
     const imgPath = `/tmp/lightbox-avatar-${runId}.png`;
-    await downloadPng(avatar('lightbox'), imgPath);
+    writeAvatarPng('lightbox', imgPath);
     const page = await pageAs(userAccount);
     await stubYoutubeEmbed(page);
 
@@ -608,6 +608,7 @@ test.describe('Advertisement flow', () => {
       await overlay.locator('.attachment-gallery__item').first().waitFor({ timeout: 15000 });
       await saveAndWaitForIdle(page, expect, overlay, 'adv-deep-link-upload');
       await overlay.getByRole('button', { name: /^(view|перегляд)$/i }).click();
+      await expect(overlay.locator('.overlay__view-title')).toHaveText(title, { timeout: 5000 });
       await closeOverlay(page);
     });
 
@@ -689,7 +690,7 @@ test.describe('Max-content advertisement boundary', () => {
       });
 
       const imgs = [1, 2, 3].map(n => `/tmp/${key}-edit-img${n}-${runId}.png`);
-      await Promise.all(imgs.map((p, i) => downloadPng(avatar(`${key}-edit-${i + 1}`), p)));
+      imgs.forEach((p, i) => writeAvatarPng(`${key}-edit-${i + 1}`, p));
 
       const overlay = await openCardOverlay(page, cardByTitle(page, title), `${key}-edit`);
       await switchToEditMode(page, overlay, `${key}-edit`);

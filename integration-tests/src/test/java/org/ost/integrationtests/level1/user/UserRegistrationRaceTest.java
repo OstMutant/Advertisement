@@ -7,6 +7,7 @@ import org.ost.integrationtests.support.RepositoryTestSupport;
 import org.ost.integrationtests.support.TestDataCleaner;
 import org.ost.platform.user.dto.SignUpDto;
 import org.ost.platform.user.dto.UserFilterDto;
+import org.ost.platform.user.model.EmailAddress;
 import org.ost.platform.user.model.Role;
 import org.ost.user.config.UserAutoConfiguration;
 import org.ost.user.entity.User;
@@ -71,7 +72,7 @@ class UserRegistrationRaceTest extends AbstractPostgresIntegrationTest {
             executor.shutdownNow();
         }
 
-        assertThat(userRepository.findByEmail(waitingEmail).orElseThrow().getRole()).isEqualTo(Role.USER);
+        assertThat(userRepository.findByEmail(new EmailAddress(waitingEmail)).orElseThrow().getRole()).isEqualTo(Role.USER);
     }
 
     // Returns once another session is blocked on an advisory lock; fails when none ever is, i.e. when registrations are not serialized.

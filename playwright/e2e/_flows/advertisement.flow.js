@@ -6,7 +6,7 @@
  *   edit (discard, text/media/category/city/ad-kind edits with activity-diff assertions, rich-text
  *   formatting), restore from a past version, and a cross-user media replace scenario.
  * Usage: None -- a library only, required by spec files (see Input).
- * Uses: Node's fs module; ../_helpers (test, screenshot, downloadPng, closeNotification,
+ * Uses: Node's fs module; ../_helpers (test, screenshot, writeAvatarPng, closeNotification,
  *   assertCardHasText, assertOverlayHasText, assertComputedColor, assertRightAligned, YT_URL);
  *   ./attachment.flow, ./category.flow, ./city.flow, ./entity-activity.flow.
  * Env: None.
@@ -21,7 +21,7 @@
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
 const fs = require('fs');
-const { test, screenshot, downloadPng, closeNotification, assertCardHasText, assertOverlayHasText, assertComputedColor, assertRightAligned, YT_URL } = require('../_helpers');
+const { test, screenshot, writeAvatarPng, closeNotification, assertCardHasText, assertOverlayHasText, assertComputedColor, assertRightAligned, YT_URL } = require('../_helpers');
 const { clickLightboxThumb, getVideoSrc, waitForVideoWrapperVisible } = require('./attachment.flow');
 const { selectCategoryInAdForm, assertCardHasCategories, assertViewOverlayHasCategories } = require('./category.flow');
 const { selectCityInAdForm, assertCardHasCity, assertViewOverlayHasCity } = require('./city.flow');
@@ -73,9 +73,6 @@ async function assertViewOverlayHasAdKind(page, expect, overlay, labelText, scre
     await assertComputedColor(expect, gallery, 'borderTopColor', expectedTextColor);
   }
 }
-
-const avatar = seed =>
-  `https://api.dicebear.com/9.x/adventurer/png?seed=${seed}&size=256&backgroundColor=b6e3f4`;
 
 // Minimal valid WebM container — passes MIME type check and uploads without validation errors
 const MINIMAL_WEBM = Buffer.from([
@@ -365,7 +362,7 @@ async function typeAllFormats(page, overlay) {
 async function runCreateAdvertisementFlow(page, expect, { title, description, screenshotPrefix, categories = [], city = null, adKind = null, locale = 'en' }) {
   const defaultAdKindLabel = DEFAULT_AD_KIND_LABEL[locale];
   const imagePath = `/tmp/${screenshotPrefix}-image.png`;
-  await downloadPng(avatar(screenshotPrefix), imagePath);
+  writeAvatarPng(screenshotPrefix, imagePath);
 
   await page.getByRole('button', { name: /add advertisement|додати оголошення/i }).click();
   const overlay = page.locator('.advertisement-overlay');
@@ -832,8 +829,8 @@ async function runCrossUserMediaReplaceFlow(page, expect, { adTitle, startingVer
 
   const img1 = `/tmp/${screenshotPrefix}-media-a.png`;
   const img2 = `/tmp/${screenshotPrefix}-media-b.png`;
-  await downloadPng(avatar(`${screenshotPrefix}-a`), img1);
-  await downloadPng(avatar(`${screenshotPrefix}-b`), img2);
+  writeAvatarPng(`${screenshotPrefix}-a`, img1);
+  writeAvatarPng(`${screenshotPrefix}-b`, img2);
 
   const overlay = await openCardOverlay(page, cardByTitle(page, adTitle), screenshotPrefix);
   await switchToEditMode(page, overlay, null);

@@ -13,6 +13,7 @@ import org.ost.platform.user.dto.UserFilterDto;
 import org.ost.platform.user.dto.UserProfileDto;
 import org.ost.platform.user.dto.UserSettingsDto;
 import org.ost.platform.user.dto.UserSnapshotDto;
+import org.ost.platform.user.model.EmailAddress;
 import org.ost.platform.user.model.Role;
 import org.ost.user.entity.User;
 import org.ost.query.sort.OffsetPageable;
@@ -120,7 +121,7 @@ public class UserService {
         boolean isFirstUser = repository.countByFilter(UserFilterDto.empty()).equals(0L);
         User newUser = User.builder()
                 .name(dto.getName().trim())
-                .email(dto.getEmail().trim())
+                .email(new EmailAddress(dto.getEmail()).value())
                 .passwordHash(passwordHash)
                 .role(isFirstUser ? Role.ADMIN : Role.USER)
                 .build();
@@ -165,11 +166,11 @@ public class UserService {
         }
     }
 
-    public Optional<User> findByEmail(@NonNull String email) {
+    public Optional<User> findByEmail(@NonNull EmailAddress email) {
         return repository.findByEmail(email);
     }
 
-    public Optional<UserDto> findDtoByEmail(@NonNull String email) {
+    public Optional<UserDto> findDtoByEmail(@NonNull EmailAddress email) {
         return repository.findByEmail(email).map(User::toDto);
     }
 

@@ -142,4 +142,16 @@ class AuthServiceTest {
         // Same IP, different email — must not be blocked by blockedEmail's attempts.
         assertThat(authService.login(otherEmail, "wrong")).isFalse();
     }
+
+    @Test
+    void login_sameEmailInAnotherLetterCaseOrWithSpaces_sharesTheFailureCounter() {
+        stubBadCredentials();
+        String[] spellings = {"user@example.com", "USER@example.com", " User@Example.com ", "user@example.com", "USER@EXAMPLE.COM"};
+        for (String spelling : spellings) {
+            authService.login(spelling, "wrong");
+        }
+
+        assertThatThrownBy(() -> authService.login("user@example.com", "wrong"))
+                .isInstanceOf(TooManyAttemptsException.class);
+    }
 }

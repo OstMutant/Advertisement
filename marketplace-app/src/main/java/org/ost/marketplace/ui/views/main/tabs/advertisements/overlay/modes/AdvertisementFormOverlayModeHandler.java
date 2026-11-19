@@ -15,7 +15,6 @@ import lombok.Getter;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.Value;
-import org.jsoup.Jsoup;
 import org.ost.orchestrator.services.AdvertisementDisplayEnrichmentService;
 import org.ost.orchestrator.services.AdvertisementReadService;
 import org.ost.orchestrator.services.AttachmentMediaService;
@@ -45,6 +44,7 @@ import org.ost.marketplace.ui.views.components.overlay.OverlayFormBinder;
 import org.ost.marketplace.ui.views.components.overlay.OverlayLayout;
 import org.ost.marketplace.ui.views.services.NotificationService;
 import org.ost.marketplace.ui.views.utils.BeforeUnloadUtil;
+import org.ost.marketplace.ui.views.utils.HtmlExcerptUtil;
 import org.ost.marketplace.ui.views.components.attachment.AttachmentGalleryService;
 import org.ost.platform.core.model.EntityRef;
 import org.ost.platform.core.model.EntityType;
@@ -108,8 +108,6 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
     private UiTextField titleField;
 
     private Parameters                        params;
-    @Getter
-    private Long                              savedId;
     @Getter
     private AdvertisementInfoDto              savedInfoDto;
     private AttachmentGalleryService.FormHandle activeHandle;
@@ -315,7 +313,7 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
 
     public boolean save() {
         return binder.save(dto -> {
-            this.savedId = advertisementSaveService.isAvailable()
+            Long savedId = advertisementSaveService.isAvailable()
                     ? advertisementSaveService.save(
                             new AdvertisementSaveDto(dto.getId(), dto.getTitle(), dto.getDescription(), dto.getAdKind(), dto.getCategoryIds(), dto.getCityTaxonId(), dto.getVersion()),
                             access.getCurrentUserId(),
@@ -417,7 +415,7 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
                 .asRequired(getValue(ADVERTISEMENT_OVERLAY_VALIDATION_DESCRIPTION_REQUIRED))
                 .withValidator(
                         html -> html != null
-                                && Jsoup.parse(html).text().length() <= AdvertisementSaveDto.DESCRIPTION_MAX_LENGTH,
+                                && HtmlExcerptUtil.plainText(html).length() <= AdvertisementSaveDto.DESCRIPTION_MAX_LENGTH,
                         getValue(ADVERTISEMENT_OVERLAY_VALIDATION_DESCRIPTION_LENGTH)
                 )
                 .bind(AdvertisementEditDto::getDescription, AdvertisementEditDto::setDescription);

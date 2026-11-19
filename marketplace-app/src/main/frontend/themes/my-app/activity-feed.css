@@ -148,7 +148,7 @@
 }
 
 .activity-feed-changes-value-toggle {
-    display: block;
+    display: none;
     margin-top: 1px;
     font-size: 0.7rem;
     color: var(--lumo-primary-color);

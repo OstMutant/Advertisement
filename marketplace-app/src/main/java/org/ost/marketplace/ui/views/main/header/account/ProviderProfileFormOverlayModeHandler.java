@@ -12,7 +12,6 @@ import lombok.Getter;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.Value;
-import org.jsoup.Jsoup;
 import org.ost.orchestrator.services.AuditQueryService;
 import org.ost.orchestrator.services.ContactAccessService;
 import org.ost.orchestrator.services.ProviderProfileSaveService;
@@ -40,6 +39,7 @@ import org.ost.marketplace.ui.views.components.overlay.OverlayFormBinder;
 import org.ost.marketplace.ui.views.components.overlay.OverlayLayout;
 import org.ost.marketplace.ui.views.services.NotificationService;
 import org.ost.marketplace.ui.views.utils.BeforeUnloadUtil;
+import org.ost.marketplace.ui.views.utils.HtmlExcerptUtil;
 import org.ost.platform.core.model.EntityRef;
 import org.ost.platform.core.model.EntityType;
 import org.ost.marketplace.ui.core.UiComponentFactory;
@@ -312,7 +312,7 @@ public class ProviderProfileFormOverlayModeHandler extends AbstractFormOverlayMo
                 .bind(ProviderProfileEditDto::getKind, ProviderProfileEditDto::setKind);
         binder.getBinder().forField(aboutField)
                 .withValidator(
-                        html -> html == null || Jsoup.parse(html).text().length() <= ProviderProfileSaveDto.ABOUT_MAX_LENGTH,
+                        html -> html == null || HtmlExcerptUtil.plainText(html).length() <= ProviderProfileSaveDto.ABOUT_MAX_LENGTH,
                         getValue(PROVIDER_PROFILE_OVERLAY_VALIDATION_ABOUT_LENGTH))
                 .bind(ProviderProfileEditDto::getAbout, ProviderProfileEditDto::setAbout);
         if (categoryComboBox != null) {

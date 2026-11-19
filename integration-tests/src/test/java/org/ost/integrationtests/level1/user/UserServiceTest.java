@@ -146,6 +146,17 @@ class UserServiceTest {
     }
 
     @Test
+    void register_mixedCaseEmailWithSpaces_isStoredTrimmedAndLowerCased() {
+        stubSaveSucceeds();
+
+        userService.register(signUpDto("  Mixed.Case@Example.COM "), CLIENT_IP);
+
+        ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(saved.capture());
+        assertThat(saved.getValue().getEmail()).isEqualTo("mixed.case@example.com");
+    }
+
+    @Test
     void register_duplicateEmail_incrementsAttemptsAndPropagatesException() {
         stubSaveThrowsDuplicateKey();
         assertThatThrownBy(() -> userService.register(signUpDto("taken@example.com"), CLIENT_IP))

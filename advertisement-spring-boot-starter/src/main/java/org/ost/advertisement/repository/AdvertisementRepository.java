@@ -90,8 +90,10 @@ public class AdvertisementRepository {
 
     private static final List<SortField> SORT_FIELDS = List.of(
             SortField.of(AdvertisementInfoDto.Fields.id,          "a.id"),
-            SortField.of(AdvertisementInfoDto.Fields.title,       "a.title"),
-            SortField.of(AdvertisementInfoDto.Fields.description, "a.description"),
+            SortField.of(AdvertisementInfoDto.Fields.title,       "a.title",
+                    SortField.of(AdvertisementInfoDto.Fields.id, "a.id")),
+            SortField.of(AdvertisementInfoDto.Fields.description, "a.description",
+                    SortField.of(AdvertisementInfoDto.Fields.id, "a.id")),
             SortField.of(AdvertisementInfoDto.Fields.createdAt,   "a.created_at",
                     SortField.of(AdvertisementInfoDto.Fields.id, "a.id")),
             SortField.of(AdvertisementInfoDto.Fields.updatedAt,   "a.updated_at",

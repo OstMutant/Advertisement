@@ -6,11 +6,9 @@ import org.ost.marketplace.ui.views.components.overlay.AbstractEntityOverlay;
 import org.ost.marketplace.ui.views.components.overlay.BreadcrumbStep;
 import org.ost.marketplace.ui.views.components.overlay.OverlayModeHandler;
 import org.ost.marketplace.ui.views.main.tabs.referencedata.overlay.modes.AbstractTaxonFormOverlayModeHandler;
-import org.ost.orchestrator.services.TaxonCatalogService;
 import org.ost.platform.taxon.dto.TaxonDto;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Consumer;
 
@@ -41,7 +39,6 @@ public abstract class AbstractTaxonOverlay<H extends AbstractTaxonFormOverlayMod
 
     protected OverlaySession session;
 
-    protected abstract TaxonCatalogService getTaxonCatalogService();
     protected abstract OverlayModeHandler  buildViewHandler(TaxonDto entity, Runnable onEdit, Runnable onClose);
     protected abstract H                   buildFormHandler(TaxonDto entity, Mode mode, List<BreadcrumbStep> breadcrumbSteps);
     protected abstract I18nKey             getTitleEdit();
@@ -58,19 +55,14 @@ public abstract class AbstractTaxonOverlay<H extends AbstractTaxonFormOverlayMod
 
     @Override
     protected void proceed() {
+        Optional<TaxonDto> saved = currentFormHandler.getSavedEntity();
         if (session.mode() != Mode.EDIT) {
             // CREATE: the list is re-queried from the DB; the form stays open on the created entity, so a second save updates it.
             session.onListChanged().run();
-            Long savedId = currentFormHandler.getSavedEntityId();
-            Optional<TaxonDto> created = savedId == null ? Optional.empty()
-                    : getTaxonCatalogService().findById(savedId, Locale.ENGLISH);
-            created.ifPresent(c -> session = session.toCreated(c));
+            saved.ifPresent(c -> session = session.toCreated(c));
             return;
         }
-        Long savedId = currentFormHandler.getSavedEntityId();
-        Optional<TaxonDto> fresh = savedId == null ? Optional.empty()
-                : getTaxonCatalogService().findById(savedId, Locale.ENGLISH);
-        fresh.ifPresentOrElse(
+        saved.ifPresentOrElse(
                 f -> { session = session.withEntity(f); session.onUpdated().accept(f); },
                 () -> onPostSaveRefetchMissing(this::closeToList));
     }

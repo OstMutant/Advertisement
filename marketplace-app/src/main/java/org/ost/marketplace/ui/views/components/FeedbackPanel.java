@@ -87,7 +87,6 @@ public class FeedbackPanel extends Div
 
     private Div headerContainer;
     private Div listContainer;
-    private Map<Long, String> authorNamesById = Map.of();
     private boolean hasOwnEntry;
     private Div formContainer;
     private boolean addFormOpen = false;
@@ -207,7 +206,7 @@ public class FeedbackPanel extends Div
             listContainer.add(empty);
             return;
         }
-        authorNamesById = feedbackAccessService.resolveAuthorNames(
+        Map<Long, String> authorNamesById = feedbackAccessService.resolveAuthorNames(
                 entries.stream().map(FeedbackDto::authorId).collect(Collectors.toSet()));
         Set<Long> currentFeedbackIds = entries.stream().map(FeedbackDto::id).collect(Collectors.toSet());
         replyPanelsByFeedbackId.keySet().removeIf(id -> !currentFeedbackIds.contains(id));
@@ -216,12 +215,12 @@ public class FeedbackPanel extends Div
             FeedbackReplyPanel replyPanel = replyPanelsByFeedbackId.computeIfAbsent(entry.id(),
                     id -> feedbackReplyPanelFactory.build(new FeedbackReplyPanel.Parameters(id, ownerUserId)));
             replyPanel.configure(new FeedbackReplyPanel.Parameters(entry.id(), ownerUserId));
-            listContainer.add(buildEntryRow(entityRef, entry));
+            listContainer.add(buildEntryRow(entityRef, entry, authorNamesById));
             listContainer.add(replyPanel);
         });
     }
 
-    private Div buildEntryRow(EntityRef entityRef, FeedbackDto entry) {
+    private Div buildEntryRow(EntityRef entityRef, FeedbackDto entry, Map<Long, String> authorNamesById) {
         Div row = new Div();
         row.addClassName("feedback-entry");
         row.addClassName("feedback-entry-row");
@@ -300,7 +299,7 @@ public class FeedbackPanel extends Div
         editRatingField.addClassName("feedback-entry-edit-rating");
 
         // the stored text is sanitized markup; the plain text field shows and compares its visible text
-        String editableText = HtmlExcerptUtil.plainText(entry.feedbackText());
+        String editableText = HtmlExcerptUtil.editableText(entry.feedbackText());
         UiTextArea editTextField = new UiTextArea(getValue(FEEDBACK_FORM_FIELD_TEXT), null,
                 FeedbackSaveDto.TEXT_MAX_LENGTH, true, "feedback-entry-edit-field-text");
         editTextField.setValue(editableText);

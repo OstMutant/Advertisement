@@ -36,10 +36,9 @@ class ContactMatrixScenarioTest extends AbstractRestApiScenarioTest {
     // ── providerProfileContact ───────────────────────────────────────────
 
     @Test
-    void unknownProfile_contact_hasNoChannels() throws Exception {
+    void unknownProfile_contact_isNotFound() throws Exception {
         mockMvc.perform(get(PROFILES + "/" + UNKNOWN_ID + "/contact"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.channels").isEmpty());
+                .andExpect(status().isNotFound());
     }
 
     @Test

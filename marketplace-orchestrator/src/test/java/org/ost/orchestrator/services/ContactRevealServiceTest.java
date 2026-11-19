@@ -11,12 +11,16 @@ import org.ost.platform.core.TooManyAttemptsException;
 import org.ost.platform.core.model.EntityType;
 
 import java.time.Duration;
+import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -29,12 +33,14 @@ class ContactRevealServiceTest {
     private static final String PHONE_VALUE = "+380501234567";
 
     @Mock private ContactAccessService contactAccessService;
+    @Mock private EntityExistenceService entityExistenceService;
 
     private ContactRevealService service;
 
     @BeforeEach
     void setUp() {
-        service = new ContactRevealService(contactAccessService);
+        service = new ContactRevealService(contactAccessService, entityExistenceService);
+        lenient().when(entityExistenceService.findExisting(ENTITY, Set.of(ID))).thenReturn(Set.of(ID));
     }
 
     @Test
@@ -50,6 +56,14 @@ class ContactRevealServiceTest {
         when(contactAccessService.resolveContact(ENTITY, ID)).thenReturn(Optional.empty());
 
         assertThat(service.availableChannels(ENTITY, ID)).isEmpty();
+    }
+
+    @Test
+    void availableChannels_unknownEntity_throwsNoSuchElement() {
+        when(entityExistenceService.findExisting(ENTITY, Set.of(ID))).thenReturn(Set.of());
+
+        assertThatThrownBy(() -> service.availableChannels(ENTITY, ID)).isInstanceOf(NoSuchElementException.class);
+        verifyNoInteractions(contactAccessService);
     }
 
     @Test

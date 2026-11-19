@@ -9,13 +9,13 @@
  *     switch to Ukrainian -> sign up a unique e-mail -> login as USER with Ukrainian session
  *     locale -> settings defaults -> activity (v1 created) -> logout.
  *   Per test -- authentication:
- *   - "user logs in -- cancel logout keeps session, confirm logout works": login -> cancel
+ *   - "user logs in with the e-mail in capitals -- cancel logout keeps session, confirm logout works": login with the address in capitals -> cancel
  *     logout dialog -> confirm logout.
  *   - "user -- locale persists across logout and re-login": login -> switch to UK -> logout ->
  *     login -> UK locale active -> switch to EN -> logout -> login -> EN locale active -> logout.
  *   - "wrong password -- login rejected with an error, user stays logged out": fill wrong password
  *     -> submit -> invalid-credentials notification -> header settings button not visible.
- *   - "new user exceeds login attempts -- 5 wrong passwords rejected, 6th blocked with
+ *   - "new user exceeds login attempts -- 5 wrong passwords in mixed letter case rejected, 6th blocked with
  *     too-many-attempts message, correct password still blocked during lockout": sign up a unique
  *     e-mail -> 5 rejected attempts -> 6th blocked -> correct password blocked.
  *   Per test -- API key self-service:
@@ -98,10 +98,11 @@ test.describe('Authentication flow', () => {
 
   // === Section 2: Authentication tests ===
 
-  test('user logs in — cancel logout keeps session, confirm logout works', async ({ page, createUser }) => {
+  test('user logs in with the e-mail in capitals — cancel logout keeps session, confirm logout works', async ({ page, createUser }) => {
     const user = await createUser();
 
-    await runFillLoginFormFlow(page, user);
+    // the address is accepted in any letter case
+    await runFillLoginFormFlow(page, { ...user, email: user.email.toUpperCase() });
     await runSubmitLoginFlow(page, expect, user);
     await runCancelLogoutFlow(page, expect);
     await runLogoutFlow(page, expect);
@@ -149,14 +150,15 @@ test.describe('Authentication flow', () => {
     await page.getByTestId('login-email-label').waitFor({ state: 'hidden', timeout: 5000 });
   });
 
-  test('new user exceeds login attempts — 5 wrong passwords rejected, 6th blocked with too-many-attempts message, correct password still blocked during lockout', async ({ page, unique }) => {
+  test('new user exceeds login attempts — 5 wrong passwords in mixed letter case rejected, 6th blocked with too-many-attempts message, correct password still blocked during lockout', async ({ page, unique }) => {
     const rateLimitUser = newSignUpAccount(unique, 'Rate Limit User');
     await runSignUpFlow(page, expect, rateLimitUser, 'USER');
 
     await openLoginDialog(page);
 
+    // wrong attempts with another letter case of the address count against the same limit
     for (let attempt = 1; attempt <= 5; attempt++) {
-      await submitLogin(page, rateLimitUser.email, 'wrongpassword123');
+      await submitLogin(page, attempt % 2 === 0 ? rateLimitUser.email.toUpperCase() : rateLimitUser.email, 'wrongpassword123');
       await expect(page.locator('vaadin-notification-container')).toContainText(INVALID_CREDENTIALS, { timeout: 5000 });
       await closeNotification(page);
     }

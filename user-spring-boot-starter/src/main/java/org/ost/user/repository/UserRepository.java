@@ -6,6 +6,7 @@ import org.ost.platform.core.StaleWriteException;
 import org.ost.platform.user.dto.UserDto;
 import org.ost.platform.user.dto.UserFilterDto;
 import org.ost.platform.user.dto.UserProfileDto;
+import org.ost.platform.user.model.EmailAddress;
 import org.ost.platform.user.model.Role;
 import org.ost.query.filter.SqlBoundFilter;
 import org.ost.query.filter.SqlCondition;
@@ -94,9 +95,9 @@ public class UserRepository {
 
     private static final List<SortField> SORT_FIELDS = List.of(
             SortField.of(UserDto.Fields.id,        "u.id"),
-            SortField.of(UserDto.Fields.name,      "u.name"),
-            SortField.of(UserDto.Fields.email,     "u.email"),
-            SortField.of(UserDto.Fields.role,      "u.role"),
+            SortField.of(UserDto.Fields.name,      "u.name",  SortField.of(UserDto.Fields.id, "u.id")),
+            SortField.of(UserDto.Fields.email,     "u.email", SortField.of(UserDto.Fields.id, "u.id")),
+            SortField.of(UserDto.Fields.role,      "u.role",  SortField.of(UserDto.Fields.id, "u.id")),
             SortField.of(UserDto.Fields.createdAt, "u.created_at", SortField.of(UserDto.Fields.id, "u.id")),
             SortField.of(UserDto.Fields.updatedAt, "u.updated_at", SortField.of(UserDto.Fields.id, "u.id")));
 
@@ -128,10 +129,10 @@ public class UserRepository {
         return jdbcClient.sql(sql).paramSource(params).query(Long.class).list();
     }
 
-    public Optional<User> findByEmail(@NonNull String email) {
+    public Optional<User> findByEmail(@NonNull EmailAddress email) {
         var params = new MapSqlParameterSource();
         String sql = "SELECT id, name, email, role, password_hash, created_at, updated_at, version FROM user_information u WHERE u.deleted_at IS NULL%s"
-                .formatted(EMAIL_FILTER.build(params, email, " AND "));
+                .formatted(EMAIL_FILTER.build(params, email.value(), " AND "));
         return jdbcClient.sql(sql).paramSource(params).query(ROW_MAPPER).optional();
     }
 

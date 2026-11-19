@@ -8,12 +8,14 @@ import org.ost.integrationtests.support.TestDataCleaner;
 import org.ost.platform.user.dto.UserDto;
 import org.ost.platform.user.dto.UserFilterDto;
 import org.ost.platform.user.dto.UserProfileDto;
+import org.ost.platform.user.model.EmailAddress;
 import org.ost.platform.user.model.Role;
 import org.ost.user.config.UserAutoConfiguration;
 import org.ost.user.entity.User;
 import org.ost.user.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.ost.platform.core.StaleWriteException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -25,6 +27,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -124,6 +127,29 @@ class UserRepositoryTest extends AbstractPostgresIntegrationTest {
     }
 
     @Test
+    void findByEmail_matchesWhateverTheLetterCaseAndSpacesOfTheAddress() {
+        String email = "user-" + UUID.randomUUID() + "@example.com";
+        User saved = save("Case Test", email, "hash", Role.USER);
+
+        assertThat(userRepository.findByEmail(new EmailAddress(" " + email.toUpperCase(Locale.ROOT) + " "))).map(User::getId).contains(saved.getId());
+    }
+
+    @Test
+    void save_emailWithUpperCaseLetters_isRefusedByTheDatabase() {
+        assertThatThrownBy(() -> save("Upper Case", "Upper-" + UUID.randomUUID() + "@example.com", "hash", Role.USER))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void save_emailFoldedByJavaWithNonAsciiLetters_isAcceptedByTheDatabase() {
+        String email = new EmailAddress("ΟΔΟΣ-" + UUID.randomUUID() + "@example.com").value();
+
+        User saved = save("Greek", email, "hash", Role.USER);
+
+        assertThat(userRepository.findByEmail(new EmailAddress(email.toUpperCase(Locale.ROOT)))).map(User::getId).contains(saved.getId());
+    }
+
+    @Test
     void softDelete_setsDeletedAtAndDeletedBy_and_findByEmail_noLongerResolvesIt() {
         String email = "user-" + UUID.randomUUID() + "@example.com";
         User saved = save("To Delete", email, "hash", Role.USER);
@@ -131,7 +157,7 @@ class UserRepositoryTest extends AbstractPostgresIntegrationTest {
 
         userRepository.softDelete(saved.getId(), deleter.getId());
 
-        assertThat(userRepository.findByEmail(email)).isEmpty();
+        assertThat(userRepository.findByEmail(new EmailAddress(email))).isEmpty();
         assertThat(userRepository.findDeletedIds(new Long[] {saved.getId(), deleter.getId()}))
                 .containsExactly(saved.getId());
     }

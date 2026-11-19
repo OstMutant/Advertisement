@@ -3,6 +3,7 @@ package org.ost.platform.user.spi;
 import lombok.NonNull;
 import org.ost.platform.user.dto.UserDto;
 import org.ost.platform.user.dto.UserFilterDto;
+import org.ost.platform.user.model.EmailAddress;
 import org.springframework.data.domain.Sort;
 
 import java.util.Collection;
@@ -29,7 +30,7 @@ public interface UserPort {
     /** Like {@link #findById} but empty for a soft-deleted user. */
     Optional<UserDto> findActiveById(@NonNull Long id);
 
-    Optional<UserDto> findByEmail(@NonNull String email);
+    Optional<UserDto> findByEmail(@NonNull EmailAddress email);
 
     Set<Long> findExistingIds(@NonNull Set<Long> ids);
 

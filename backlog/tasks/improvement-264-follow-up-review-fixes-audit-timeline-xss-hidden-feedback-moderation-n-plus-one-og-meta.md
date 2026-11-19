@@ -165,6 +165,10 @@ Every Haiku result is checked by reading the real diff and running the relevant 
 - Phase 28: done 2026-11-18. The settings form takes the stored version after each save, so a second save without closing the overlay no longer fails; the API key filter is created by the security configuration instead of being a Spring component, so it joins only the API chains (pinned by a level 3 test that no servlet filter bean of that type exists); an upload is stored under the content type detected from its bytes and a file of a type outside the whitelist is refused with a message naming the detected type; browser steps: an upload after a direct visit to `/ads/{id}` and a repeated settings save; a text area case for a second empty submit.
 - Phase 29: done 2026-11-18, committed. A taxon created in the overlay stays open as an edit of the created entity, so a second save updates instead of duplicating; the owner of a SUPPORT profile can save (the kind check looks at the stored kind); the upload stream is closed when the storage upload throws; the moderation view unregisters its pagination bar when destroyed; a reply shows its action row only when it has a button.
 - Phase 30: done 2026-11-18. Confirming a violation records the stored reason in the audit snapshot (review and reply); the Telegram placeholder no longer suggests an `@`; the timeline actor row goes through the shared row method, so the apply highlight also follows the sort (unit test); the edit forms of a review and a reply show and compare the visible text of the stored markup, so an apostrophe survives an edit (browser step); the timeline page keeps its `@Min(0)` (the only guard on that path, which reaches SQL directly) and the API error handler answers it with the standard error body (test asserts the body); a level 2 test pins the snapshot reason, and a browser step covers an owner saving a SUPPORT profile.
+- Phase 31: done 2026-11-19. The user delete runs advertisements, provider profile, API keys and the account in one transaction (level 2 test fails when the transaction is removed); the interactive login limiter key is trimmed and lower-cased like the REST one; a taxon save reads the saved entity once and the overlay uses it; a test pins that a file declared as one image type is stored under the detected type. The account name refresh was dropped: nothing shows the principal's name.
+- Phase 32: done 2026-11-19. The REST upload closes every opened stream when a check or the service rejects the batch; advertisement title and description and user name, email and role sorts have an id tiebreaker; the timeline's "Show more" starts hidden; a date filter ends its day at microsecond precision (Postgres rounds nanoseconds to the next midnight, pinned by a level 1 test); the review and reply edit forms keep line breaks and both texts show them; the contact channel lists answer 404 for an unknown advertisement or profile; the MCP upload tool answers a tool error for a missing file field; two fields became locals.
+- Phase 33 and 35: done 2026-11-19. Emails are stored and compared in lower case: the value type `EmailAddress` (shared kernel) trims and lower-cases, and registration, the lookup and both login limiter keys use it, so the rule is written once; the first user change file carries a check constraint that forbids ASCII capitals; tests for the type, registration, lookup and the constraint (including a Greek address that Java and the database fold differently); the decision is recorded; browser steps sign in with a capitalised address and count wrong attempts of mixed letter case against one limit.
+- Phase 34: done 2026-11-19. The browser suite writes its test images locally instead of downloading them from an outside service (two full runs had failed on dropped connections), and the deep link test waits for the view mode before closing the overlay (it failed alone, also on the last commit's tree). Full run `ci-20261119T103531Z-639887-14684873` succeeded on every stage.
 
 ### Third review: findings verified against the code (2026-11-16)
 
@@ -399,6 +403,76 @@ Plan (approved 2026-11-18, executed):
 5. Timeline page: keep `@Min(0)` and add a case for the method validation exception to the API error handler, so the standard error body answers; the matrix test also asserts the error body. (First attempt removed the minimum; the timeline query has no page request check of its own, so a negative page reached SQL and the level 3 test failed: corrected.)
 6. The oversized finding 7 is proposed for the standing deferred-findings bucket, written only on explicit instruction.
 
+### Thirteenth review: findings verified against the code (2026-11-18)
+
+| # | Point | Verdict | Evidence |
+|---|---|---|---|
+| 1 | The user delete is not one transaction | **Real defect.** Advertisements and the provider profile are deleted in their own transactions, then the keys and the account; a stale profile version after the advertisements are gone leaves a live user without advertisements | `UserDeleteService.delete`, `AdvertisementSaveService.delete`, `ProviderProfileSaveService.delete` (both use `TransactionTemplate`) |
+| 2 | The timeline runs the window functions over the whole audit log | **Real, larger than a fix.** A filter on actor or date cannot move into the window without changing the version and the previous snapshot; moved to its own collection task, improvement-266 | `AuditLogRepository.findTimeline`, `NUMBERED_SELECT` |
+| 3 | A delete of an unknown id answers 412, not 404 | **Deliberate, no change.** A delete carries `If-Match`; for a missing or already deleted resource a failed precondition is the correct answer, and the matrix tests pin it for advertisements, profiles and taxa | `AdvertisementMatrixScenarioTest.unknownAd_onDelete_isPreconditionFailed`, `ProviderProfileMatrixScenarioTest.unknownProfile_onDelete_isPreconditionFailed`, `TaxonMatrixScenarioTest.unknownTaxon_onDelete_isPreconditionFailed` |
+| 4 | No ETag on the other write responses | **Already recorded** in "Observed, not planned" | |
+| 5 | The Vaadin login limiter key is not normalized | **Real, small.** The REST filter trims and lower-cases the email for its key, the UI login does not, so letter case or spaces give separate counters and widen the attempts allowed | `AuthService.login`, `BasicLoginRateLimitFilter` |
+| 6 | The account name edit leaves the session's user stale | **No visible effect, not changed (corrected during phase 31).** The principal does hold the old name until the next sign-in, but nothing shows or uses it: the header shows the email, the account card reads the name from the database, and authorization uses the id and the role (a user cannot change their own role) | `AccountNameFormModeHandler.save`, `HeaderBar.initUserInfoRow`, `AccountNameViewModeHandler.activate` |
+| 7 | The reply panel checks the profile owner, the backend checks the comment author | **No behaviour difference.** Only the profile owner can write a reply, so the two are the same person; a cosmetic change only | `FeedbackReplyPanel.buildReplyNode`, `FeedbackCommentWriteService.requireOwner` |
+
+| 8 | A taxon save reads the entity twice | **Real, small.** The form handler refetches the saved taxon after the save and keeps it in its parameters, then the overlay's `proceed` fetches the same taxon again by id, for create and for edit alike | `AbstractTaxonFormOverlayModeHandler.save`, `AbstractTaxonOverlay.proceed` |
+| 9 | The confirm methods read the entity after the status change; read it before | **No gain.** Either order is one read, so no query is saved; the reason stays stored for every confirmed target, so both orders give the same snapshot. The reject methods read first, which is only a matter of symmetry | `FeedbackAccessService.confirmFeedbackViolation`, `rejectFeedback` |
+| 10 | Coverage of the seven listed flows | **Six covered, one gap.** Covered: stream closed on a failed upload (`AttachmentServiceTest`), owner of a SUPPORT profile and the refusal for others (`ProviderProfileServiceTest`, matrix test), edit of a review and reply with an apostrophe (`04-provider-profile-flow`), repeated settings save (`06-seed-filter-sort-pagination`), taxon create then second save (`03-marketplace-promotion-flow`), audit snapshot with the stored reason (`FeedbackAccessServiceTest`). Gap: every upload test declares `image/jpeg` for JPEG bytes, so nothing proves that a wrong declared type is stored under the detected one | `AttachmentService.store`, `AttachmentServiceTest` |
+
+### Phase 31, hardening from the thirteenth review (findings 1, 5, 8, 10)
+
+Plan (approved 2026-11-18, executed; targeted tests green, the transaction test fails when the transaction is removed):
+
+1. User delete: run the whole cascade (advertisements, provider profile, API keys, account) in one `TransactionTemplate`, like the two save services; the inner transactions join it. Level 2 test next to the provider profile delete test: a stale profile version makes the delete fail and the user, its advertisements and its keys are all still there.
+2. Login limiter key of the UI: build it from the trimmed, lower-cased email, as the REST filter does; unit test in `AuthServiceTest` that two spellings of one email share a counter.
+3. Account name: dropped (see finding 6): a refresh would add code with no visible effect.
+4. Taxon save: the form handler already holds the refetched entity, so it exposes it (replacing the saved-id getter) and the overlay's `proceed` uses it for create and edit instead of a second `findById`; a missing entity keeps the current fallback. The existing browser steps (create then second save, edit) cover the behaviour; no new layer.
+5. Upload type: unit test in `AttachmentServiceTest` that a file declared as one allowed type (`image/png`) whose bytes are a JPEG is uploaded and saved under the detected `image/jpeg`.
+
+### Fourteenth review: findings verified against the code (2026-11-18)
+
+| # | Point | Verdict | Evidence |
+|---|---|---|---|
+| 1 | Email is case-sensitive at registration and sign-in | **Real defect.** Registration stores the email trimmed only, the column has a plain unique constraint and the lookup is an exact comparison, so two spellings make two accounts and a user cannot sign in with another letter case | `UserService.register`, `UserRepository.findByEmail`, user schema changelog |
+| 2 | The REST upload opens every file stream before the checks run | **Real, small.** The controller opens all streams in a loop, then `uploadAll` checks rights, the item limit and the content; a failed check leaves the streams of the files not reached open | `AdvertisementMediaApiController.upload` |
+| 3 | Sort by a text or enum column has no id tiebreaker | **Real, small.** Advertisement title and description, and user name, email and role have no tiebreaker (only the date columns have), and no default sort claims the id, so equal values may change places between pages; the provider profile list adds the id | `AdvertisementRepository.SORT_FIELDS`, `UserRepository.SORT_FIELDS`, `OrderByBuilder.build` |
+| 4 | The timeline's "Show more" is visible for every long value | **Real, cosmetic.** The script reveals the toggle only when the text is cut, so it must start hidden; the history overlay's style hides it, the timeline's style shows it | `activity-feed.css`, `entity-activity.css`, `AuditChangeFormatter.addValueSection` |
+| 5 | The end of a day filter uses `LocalTime.MAX` | **To prove first.** Nanoseconds beyond the database's microsecond precision may round to the next midnight; a level 1 test with a row exactly at the next midnight decides | `QueryDateTimeField.generateModelValue` |
+| 6 | Editing a multi-line review or reply joins the lines | **Real, caused by phase 30.** The visible-text conversion collapses every line break; the view shows the stored text as HTML, where line breaks are collapsed too, so a multi-line text never shows its lines | `HtmlExcerptUtil.plainText`, `FeedbackPanel`, `FeedbackReplyPanel` |
+| 7 | The contact channel lists answer 200 with no channels for an unknown id | **Real, small.** The advertisement and profile reads answer 404; the reveal path already does | `ContactApiController`, `ContactRevealService.availableChannels` |
+| 8 | A null file field in the MCP upload tool raises a null pointer | **Real, small.** Only invalid base64 is handled | `AdvertisementMediaTools.uploadAdvertisementMedia` |
+| 9 | Committing temp uploads deletes each temp file at once, so a later failure loses them | **True, larger than a fix.** Needs a copy-then-delete storage contract; moved to improvement-266 | `AttachmentService.commitTempUploadsQuiet`, `S3StorageService.move` |
+| 10 | A taxon request with `en-US` is refused | **Correct behaviour.** The service demands the configured languages and answers 400 naming the missing one | `TaxonService.validateTranslations` |
+| 11 | `TimeZoneUtil.getClientTimeZoneId` outside a Vaadin session | **No change.** Every caller is UI code | |
+| 12 | The pagination binding may register one bar twice; the gallery may keep a removed temp file in the upload count | **Not verified.** No second `configure` of one panel was found; the gallery claim needs a browser | `FeedbackPanel.configure`, `AttachmentGallery` |
+| 13 | `FeedbackPanel.authorNamesById` is a field used by one build pass; `AdvertisementFormOverlayModeHandler.savedId` is a field used in one method | **Real, small.** The saved advertisement dto is read by the overlay and stays | `FeedbackPanel.refreshList`, `AdvertisementFormOverlayModeHandler.save` |
+
+### Phase 32, small fixes from the fourteenth review (findings 2, 3, 4, 5, 6, 7, 8, 13)
+
+Plan (awaiting approval):
+
+1. Upload streams: the controller closes every opened stream when the upload fails; unit test that a failed check closes all of them.
+2. Sort tiebreakers: the id as tiebreaker for advertisement title and description and for user name, email and role.
+3. Timeline toggle: hidden by default in the timeline's style, as in the history overlay.
+4. Day end: a level 1 test with a row at the next midnight; if it is found, the filter uses an exclusive upper bound of the next day's start.
+5. Line breaks: the edit field keeps the stored line breaks, and the review and reply texts show their line breaks; browser step with a two-line review.
+6. Contact lists: 404 for an unknown advertisement or profile, same as the reveal path; matrix test.
+7. MCP upload: a missing file name, type or content returns the tool error; unit test.
+8. Local fields: `authorNamesById` becomes a local passed to `buildEntryRow`; `savedId` becomes a local of `save`.
+
+### Phase 33, email case (finding 1)
+
+Plan (approved 2026-11-19, executed; the schema rule went into the first user change file because the schema is not in production): emails are stored and compared in lower case. A value type `EmailAddress` in the shared kernel trims and lower-cases, registration, the lookup and both login limiter keys use it; the first change file carries a check constraint that forbids ASCII capitals; the decision is recorded through `/record-decision`; tests for the type, registration with two spellings, a lookup with another case and the constraint.
+
+### Phase 34, the end-to-end suite does not depend on an outside image service or a missing wait (found while running phases 32 and 33)
+
+Findings (2026-11-19): two full runs failed in the advertisement flow spec with `Client network socket disconnected before secure TLS connection was established`, raised by the helper that downloaded test images from an outside image service over HTTPS (different tests each run; the same spec run alone passed them); and the deep link test failed in isolation with a strict mode violation in `closeOverlay`, identically on the tree of the last commit (so not caused by phases 31 to 33): after the click on the View breadcrumb the test looked for the back button before the overlay had switched to view mode.
+
+Plan (approved 2026-11-19, executed):
+
+1. Test images are generated locally: `writeAvatarPng(seed, dest)` writes a small valid PNG whose colour depends on the seed (different seeds give different files); the download helper and the avatar URLs are removed; the spec and flow call sites use it.
+2. Deep link test: after the click on View it waits for the overview title of the advertisement before it closes the overlay.
+
 ### Remaining before the task can close
 
 1. Full run: `bash scripts/build-and-test.sh --unit --integration --sandbox`.
@@ -441,4 +515,4 @@ Plan (approved 2026-11-18, executed):
 - haiku_decomposition_used: n/a
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
-- adrs_referenced: ADR-005 (marketplace-orchestrator), ADR-021 (platform-commons)
+- adrs_referenced: ADR-005 (marketplace-orchestrator), ADR-021 (platform-commons), ADR-094 (marketplace-app)

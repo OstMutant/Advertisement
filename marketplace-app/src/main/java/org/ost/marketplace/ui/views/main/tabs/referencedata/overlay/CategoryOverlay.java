@@ -12,7 +12,6 @@ import org.ost.marketplace.ui.views.components.overlay.OverlayModeHandler;
 import org.ost.marketplace.ui.views.main.tabs.referencedata.overlay.modes.AbstractTaxonFormOverlayModeHandler;
 import org.ost.marketplace.ui.views.main.tabs.referencedata.overlay.modes.CategoryFormOverlayModeHandler;
 import org.ost.marketplace.ui.views.main.tabs.referencedata.overlay.modes.CategoryViewOverlayModeHandler;
-import org.ost.orchestrator.services.TaxonCatalogService;
 import org.ost.platform.taxon.dto.TaxonDto;
 
 import java.util.List;
@@ -28,7 +27,6 @@ public class CategoryOverlay extends AbstractTaxonOverlay<CategoryFormOverlayMod
     @Getter private final EntityOverlaySupport support;
     private final UiComponentFactory<CategoryViewOverlayModeHandler, CategoryViewOverlayModeHandler.Parameters> viewModeHandlerFactory;
     private final UiComponentFactory<CategoryFormOverlayModeHandler, AbstractTaxonFormOverlayModeHandler.Parameters> formModeHandlerFactory;
-    @Getter private final TaxonCatalogService taxonCatalogService;
 
     @Override protected String  getOverlayCssClass() { return "category-overlay"; }
     @Override protected I18nKey getTitleEdit()        { return CATEGORY_OVERLAY_TITLE_EDIT; }

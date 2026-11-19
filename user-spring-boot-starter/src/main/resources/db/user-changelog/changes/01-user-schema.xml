@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Description: creates the user_information and user_preferences tables with their index, the role check constraint and the foreign key. -->
+<!-- Description: creates the user_information and user_preferences tables with their index, the role check constraint, the email check constraint and the foreign key. -->
 <databaseChangeLog
         xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -18,7 +18,7 @@
             <column name="name" type="VARCHAR(100)" remarks="User's display name">
                 <constraints nullable="false"/>
             </column>
-            <column name="email" type="VARCHAR(255)" remarks="Login email">
+            <column name="email" type="VARCHAR(255)" remarks="Login email, stored trimmed and lower-cased (EmailAddress); chk_user_information_email_lowercase keeps ASCII capitals out, so the unique constraint is case-insensitive for them">
                 <constraints nullable="false" unique="true"/>
             </column>
             <column name="password_hash" type="VARCHAR(255)" remarks="Hash of password (delegating encoder, {bcrypt}-prefixed)"/>
@@ -40,6 +40,13 @@
             ALTER TABLE user_information
             ADD CONSTRAINT chk_user_role
             CHECK (role IN ('ADMIN', 'USER', 'MODERATOR'));
+        </sql>
+
+        <!-- ASCII capitals only: the case rules of other scripts differ between Java and the database, so they are not compared here -->
+        <sql>
+            ALTER TABLE user_information
+            ADD CONSTRAINT chk_user_information_email_lowercase
+            CHECK (email !~ '[A-Z]');
         </sql>
 
         <addForeignKeyConstraint

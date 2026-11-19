@@ -161,6 +161,20 @@ class AttachmentServiceTest {
     }
 
     @Test
+    void upload_declaredTypeDiffersFromTheContent_storesAndSavesTheDetectedType() {
+        when(storageService.upload(anyString(), eq("photo.jpg"), any(InputStream.class), eq((long) JPEG_BYTES.length), eq("image/jpeg")))
+                .thenReturn("final/photo.jpg");
+        when(attachmentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(currentActorHook.getCurrentActorId()).thenReturn(Optional.of(1L));
+
+        AttachmentItemDto stored = service.upload(EntityType.ADVERTISEMENT, 1L, "photo.jpg",
+                new ByteArrayInputStream(JPEG_BYTES), JPEG_BYTES.length, "image/png");
+
+        verify(storageService).upload(anyString(), eq("photo.jpg"), any(InputStream.class), eq((long) JPEG_BYTES.length), eq("image/jpeg"));
+        assertThat(stored.contentType()).isEqualTo("image/jpeg");
+    }
+
+    @Test
     void uploadTemp_closesInputStreamWhenTheS3UploadThrows() {
         TrackingInputStream stream = new TrackingInputStream(MP4_BYTES);
         when(storageService.upload(anyString(), eq("clip.mp4"), any(InputStream.class), eq((long) MP4_BYTES.length), eq("video/mp4")))

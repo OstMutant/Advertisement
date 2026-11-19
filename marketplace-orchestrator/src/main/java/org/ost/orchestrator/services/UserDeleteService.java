@@ -8,8 +8,9 @@ import org.ost.platform.apikey.spi.ApiKeyPort;
 import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.user.spi.UserAccountPort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
-/** Cascade-deletes a user's advertisements, provider profile and API keys, then the account, after an authorization check. */
+/** Cascade-deletes a user's advertisements, provider profile and API keys, then the account, after an authorization check, all in one transaction. */
 @Service
 @RequiredArgsConstructor
 public class UserDeleteService {
@@ -20,20 +21,23 @@ public class UserDeleteService {
     private final ProviderProfileSaveService             providerProfileSaveService;
     private final UserAccountPort                       accountPort;
     private final AuthorizationService                  authorizationService;
+    private final TransactionTemplate                   tx;
 
-    // Deletes the user's advertisements, provider profile and API keys before the account row.
+    // Deletes the user's advertisements, provider profile and API keys before the account row, all in one transaction.
     public void delete(@NonNull Long userId, @NonNull Long actingUserId) {
         authorizationService.requireCanDeleteAccount(actingUserId, userId);
-        advertisementPortFactory.ifAvailable(port -> {
-            for (AdvertisementInfoDto ad : port.findByCreator(userId)) {
-                advertisementSaveService.delete(ad.getId(), actingUserId, ad.getVersion());
+        tx.executeWithoutResult(status -> {
+            advertisementPortFactory.ifAvailable(port -> {
+                for (AdvertisementInfoDto ad : port.findByCreator(userId)) {
+                    advertisementSaveService.delete(ad.getId(), actingUserId, ad.getVersion());
+                }
+            });
+            if (providerProfileSaveService.isAvailable()) {
+                providerProfileSaveService.findByActorId(userId)
+                        .ifPresent(profile -> providerProfileSaveService.delete(profile.getId(), actingUserId, profile.getVersion()));
             }
+            apiKeyPortFactory.ifAvailable(port -> port.deleteAllForActor(userId));
+            accountPort.delete(userId, actingUserId);
         });
-        if (providerProfileSaveService.isAvailable()) {
-            providerProfileSaveService.findByActorId(userId)
-                    .ifPresent(profile -> providerProfileSaveService.delete(profile.getId(), actingUserId, profile.getVersion()));
-        }
-        apiKeyPortFactory.ifAvailable(port -> port.deleteAllForActor(userId));
-        accountPort.delete(userId, actingUserId);
     }
 }

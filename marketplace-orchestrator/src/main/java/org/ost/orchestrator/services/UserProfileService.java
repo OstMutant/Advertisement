@@ -7,6 +7,7 @@ import org.ost.platform.user.dto.UserDto;
 import org.ost.platform.user.dto.UserFilterDto;
 import org.ost.platform.user.dto.UserProfileDto;
 import org.ost.platform.user.dto.UserSettingsDto;
+import org.ost.platform.user.model.EmailAddress;
 import org.ost.platform.user.model.PageSizeLimits;
 import org.ost.platform.user.spi.UserAccountPort;
 import org.ost.platform.user.spi.UserPort;
@@ -106,7 +107,7 @@ public class UserProfileService {
         return userPort.count(filter);
     }
 
-    public Optional<UserDto> findByEmail(@NonNull String email) {
+    public Optional<UserDto> findByEmail(@NonNull EmailAddress email) {
         return userPort.findByEmail(email);
     }
 

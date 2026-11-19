@@ -31,6 +31,7 @@ import org.ost.platform.user.dto.UserFilterDto;
 import org.ost.platform.user.dto.UserProfileDto;
 import org.ost.platform.user.dto.UserSettingsDto;
 import org.ost.platform.user.dto.UserSnapshotDto;
+import org.ost.platform.user.model.EmailAddress;
 import org.ost.platform.user.model.PageSizeLimits;
 import org.ost.platform.user.model.Role;
 import org.ost.restapi.api.audit.ActivityHistorySupport;
@@ -94,7 +95,7 @@ public class UserApiController {
     @ResponseStatus(HttpStatus.CREATED)
     public UserCreatedResponse register(@RequestBody @Valid SignUpDto dto, HttpServletRequest request) {
         userProfileService.register(dto, request.getRemoteAddr());
-        UserDto user = userProfileService.findByEmail(dto.getEmail().trim()).orElseThrow();
+        UserDto user = userProfileService.findByEmail(new EmailAddress(dto.getEmail())).orElseThrow();
         return new UserCreatedResponse(user.id(), user.name(), user.email(), user.role());
     }
 

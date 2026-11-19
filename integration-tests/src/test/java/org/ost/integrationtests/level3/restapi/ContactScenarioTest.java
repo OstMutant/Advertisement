@@ -150,10 +150,9 @@ class ContactScenarioTest extends AbstractRestApiScenarioTest {
     }
 
     @Test
-    void advertisement_contactForUnknownId_hasNoChannels() throws Exception {
+    void advertisement_contactForUnknownId_isNotFound() throws Exception {
         mockMvc.perform(get("/api/advertisements/999999/contact"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.channels").isEmpty());
+                .andExpect(status().isNotFound());
     }
 
     /** Creates a MASTER provider profile with a phone and a Telegram handle as the given owner and returns its id. */

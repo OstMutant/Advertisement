@@ -2,6 +2,24 @@
 
 ---
 
+## ADR-094: User emails are stored and compared in lower case
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Also affects:** user-spring-boot-starter, marketplace-rest-api
+
+**Context:** The email column had a plain unique constraint and the lookup compared exactly, so two spellings of one address made two accounts and a user could not sign in with another letter case. The REST login limiter already trimmed and lower-cased the email for its key while the interactive one did not, so a changed letter case gave a fresh counter.
+
+**Decision:** An email is one value type, `EmailAddress` in `platform-commons`, that trims and lower-cases its text when it is built; registration builds one for the stored text, and `UserPort.findByEmail` takes one, so a lookup cannot receive an unnormalized string. The user schema carries a check constraint that forbids ASCII capital letters in the stored email, so the plain unique constraint is case-insensitive for them and a writer that skips the normalization fails loudly; other scripts are not compared there, because their case rules differ between Java and the database. Both login limiters (the interactive one and the REST one) build their key from an `EmailAddress`, so the rule is written once.
+
+**Consequences:** An address typed in any letter case reaches the same account at registration, sign-in and every lookup. The schema is changed in its first change file, not in a new one, because no database holds data to migrate.
+
+**Rejected alternatives:** A unique index on `LOWER(email)` with the typed case kept: the stored address would differ from the one looked up and every comparison would need `LOWER`. A case-insensitive column type (`citext`): an extension the schema does not otherwise depend on. A separate change file that lower-cases stored rows: there is no stored data to convert before a first release.
+
+---
+
 ## ADR-093: External REST API carries no hypermedia — no per-resource links, no action list; agents learn the caller from `getMe` and the operations from the MCP tool list
 
 **Status:** Accepted
@@ -244,9 +262,9 @@ the time of the original save at all.
    sees the warning and the overlay closes to the list instead of staying stuck.
 2. `AbstractTaxonOverlay.proceed()`'s CREATE branch refreshes the list through
    `session.onListChanged().run()` (which re-queries the whole list from the DB) and keeps the form
-   open on the created entity: it refetches that entity once and moves the session and the form to
-   EDIT mode, so a second save updates instead of creating a duplicate; an empty refetch keeps the
-   CREATE session unchanged.
+   open on the created entity: it takes the entity the form handler read once after its save and
+   moves the session and the form to EDIT mode, so a second save updates instead of creating a
+   duplicate; when the handler read nothing the CREATE session stays unchanged.
 3. `ProviderProfileFormOverlayModeHandler.save()` — no `AbstractEntityOverlay` fallback available
    here (this class isn't one; `AccountOverlay`'s own `proceed()` has no branch for this section by
    design, since the overlay intentionally stays open after any save). On an empty refetch: shows
@@ -263,6 +281,7 @@ of scope, a larger `*Port` contract change affecting every domain, not just this
 fallback behavior.
 
 **History:**
+- 2026-11-18: was a second `findById` in the overlay after the form handler had already read the saved entity; now the overlay takes the handler's entity through `getSavedEntity()`, so a save reads the taxon once; reason: a duplicate query for the same row.
 - 2026-11-18: was a CREATE branch that skipped the refetch and left the form in CREATE mode; now it refetches the created entity and moves the session and form to EDIT; reason: a second save on the still-open form created a duplicate.
 - 2026-11-15: was a helper `applyFreshOrFallback(Optional<T>, Consumer<T>, Runnable)` that also ran the fresh-data branch; now `onPostSaveRefetchMissing(Runnable)`, with the caller resolving the `Optional` itself
 
@@ -271,6 +290,8 @@ fallback behavior.
 ## ADR-085: `AbstractTaxonManagementView`/`AbstractTaxonOverlay`/`AbstractTaxonViewOverlayModeHandler`/`AbstractTaxonFormOverlayModeHandler` — shared City/Category admin-screen logic behind still-separate bean classes; `TaxonOverlay`/`TaxonManagementView`/`TaxonViewOverlayModeHandler`/`TaxonFormOverlayModeHandler`/`TaxonEditDto` renamed to `Category*`
 
 **Status:** Accepted
+
+**Verified:** 2026-11-18
 
 **Context:** `CityManagementView`/`TaxonManagementView`, `CityOverlay`/`TaxonOverlay`,
 `CityViewOverlayModeHandler`/`TaxonViewOverlayModeHandler`, and
@@ -330,7 +351,7 @@ pair, the view-mode-handler pair, and the form-mode-handler pair.
    `openForView`/`openForCreate`/`openForEdit`/`openSession`, `isEditMode()`/`enteredFromView()`/
    `afterDiscard()`/`switchToEdit()`, and the `proceed()`/`switchTo()` bodies — moved over verbatim
    apart from routing through new abstract methods for what genuinely differs:
-   `getTaxonCatalogService()`, `getSavedEntityId()` (delegates to each form handler's own
+   `getSavedEntityId()` (delegates to each form handler's own
    differently-named accessor), `buildViewHandler(TaxonDto, Runnable, Runnable)`,
    `buildFormHandler(TaxonDto, Mode, List<BreadcrumbStep>)`, `getTitleEdit()`, `getTitleNew()`.
    `TaxonManagementOverlay` is now `implements`ed once on `AbstractTaxonOverlay` itself instead of
@@ -374,7 +395,7 @@ pair, the view-mode-handler pair, and the form-mode-handler pair.
    AbstractFormOverlayModeHandler<?>` to `H extends AbstractTaxonFormOverlayModeHandler<?>`, and its
    own `getSavedEntityId()` abstract method (each leaf delegating to a differently-named
    `getSavedCityId()`/`getSavedTaxonId()`) deleted entirely — `proceed()` now calls
-   `currentFormHandler.getSavedEntityId()` directly, since both leaves now share one uniformly-named
+   `currentFormHandler.getSavedEntity()` directly, since both leaves now share one uniformly-named
    implementation. `CityFormOverlayModeHandler`/`CategoryFormOverlayModeHandler` shrink to ~55 lines
    each (was ~226).
 

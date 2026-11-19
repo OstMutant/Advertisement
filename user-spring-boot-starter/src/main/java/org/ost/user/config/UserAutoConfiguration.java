@@ -3,6 +3,7 @@ package org.ost.user.config;
 import liquibase.integration.spring.SpringLiquibase;
 import org.ost.platform.audit.spi.AuditPort;
 import org.ost.platform.core.ComponentFactory;
+import org.ost.platform.user.model.EmailAddress;
 import org.ost.platform.user.spi.UserAccountPort;
 import org.ost.platform.user.spi.UserAuthorizationPort;
 import org.ost.platform.user.spi.UserPort;
@@ -67,7 +68,7 @@ public class UserAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public UserDetailsService userDetailsService(UserService userService) {
-        return email -> userService.findByEmail(email)
+        return email -> userService.findByEmail(new EmailAddress(email))
                 .map(userService::toPrincipal)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + email));
     }

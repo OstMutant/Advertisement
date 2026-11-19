@@ -22,6 +22,7 @@ import org.ost.platform.user.dto.UserDto;
 import org.ost.platform.user.dto.UserFilterDto;
 import org.ost.platform.user.dto.UserSettingsDto;
 import org.ost.platform.user.dto.UserSnapshotDto;
+import org.ost.platform.user.model.EmailAddress;
 import org.ost.platform.user.model.Role;
 import org.ost.restapi.api.audit.ActivityHistorySupport;
 import org.ost.restapi.api.patch.MergePatchSupport;
@@ -87,7 +88,7 @@ class UserApiControllerTest {
 
     @Test
     void register_validBody_registersThenResolvesIdByEmail() throws Exception {
-        when(userProfileService.findByEmail("new@example.com"))
+        when(userProfileService.findByEmail(new EmailAddress("new@example.com")))
                 .thenReturn(Optional.of(new UserDto(1L, "New User", "new@example.com", Role.ADMIN, null, null, 0L)));
         String body = """
                 {"name":"New User","email":"new@example.com","password":"password123"}""";

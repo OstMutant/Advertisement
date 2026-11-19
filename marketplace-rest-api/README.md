@@ -37,7 +37,7 @@ Vaadin's server-push UI. No persistence, no Vaadin dependency, same shape as
   is restored with `POST /api/taxons/{id}/restore`, which answers `409` when the taxon is not deleted.
 - Contacts: a public list of which channels (phone, Telegram, Viber) an advertisement or provider
   profile has, and a public reveal of one channel that records the view and, for Telegram and Viber,
-  returns a deep link that opens the chat; reveals are rate-limited per client address and viewer.
+  returns a deep link that opens the chat; reveals are rate-limited per client address and viewer. The channel list of an unknown advertisement or profile answers `404`.
   View counts per channel for the current month are readable by the owner, administrators and
   moderators.
 - Advertisement gallery: a public list of an advertisement's photos and video links, and bearer-authenticated upload of photos (JPEG, PNG, WebP, GIF, MP4, WebM; at most 50 MB per file), addition of a YouTube or Vimeo link, and removal of one item. At most 10 items per advertisement. Only the owner, administrators and moderators may change it, and every change is recorded on the advertisement's history.

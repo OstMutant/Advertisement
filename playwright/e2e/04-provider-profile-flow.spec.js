@@ -23,7 +23,7 @@
  *   - "anonymous visitor sees promoted profiles inside the Providers list": no badge before the fifth review,
  *     promoted profiles first with a badge after it, Promoted only, the Promotion sort turned off.
  *   - "administrator edits other users' provider profiles from the catalog": card Edit button,
- *     overlay Edit button, the administrator's own review and its edit (an apostrophe stays an apostrophe when the form is reopened), no reply trigger for a non-owner.
+ *     overlay Edit button, the administrator's own review and its edit (an apostrophe stays an apostrophe and a line break stays a line break when the form is reopened), no reply trigger for a non-owner.
  *   - "provider owner writes, edits and deletes the single reply to a review".
  *   - "non-privileged non-owner sees no Edit button": someone else's card and overlay, own card.
  *   - "user opens a provider deep link": overlay, field order, contact reveal, anonymous feedback
@@ -952,7 +952,7 @@ test.describe('Provider Profile flow', () => {
     });
   });
 
-  test('administrator edits other users\' provider profiles from the catalog — card Edit button opens this same overlay in Edit mode (no unrelated Name/Settings tabs), overlay Edit button does the same, the administrator leaves a review and edits it in place with an apostrophe in the text, a non-owner sees no reply trigger', async ({ pageAs, adminAccount, createUser, adminKey, request, unique }) => {
+  test('administrator edits other users\' provider profiles from the catalog — card Edit button opens this same overlay in Edit mode (no unrelated Name/Settings tabs), overlay Edit button does the same, the administrator leaves a review and edits it in place with an apostrophe and then a line break in the text, a non-owner sees no reply trigger', async ({ pageAs, adminAccount, createUser, adminKey, request, unique }) => {
     test.setTimeout(180_000);
     const category = await createCategory(request, adminKey, unique, 'Vehicles');
     const city = await createCity(request, adminKey, unique, 'Kyiv');
@@ -1039,6 +1039,19 @@ test.describe('Provider Profile flow', () => {
       await expect(inlineTextArea).toHaveValue("Updated: it's even better than I thought!", { timeout: 5000 });
       await entry.locator('.feedback-entry-discard-icon').click();
       await expect(entry.locator('.feedback-entry-text')).toBeVisible({ timeout: 5000 });
+
+      // a two-line text keeps its line break in the entry and in the reopened edit form
+      const entryText = entry.locator('.feedback-entry-text');
+      await entry.getByRole('button', { name: 'Edit' }).click();
+      await inlineTextArea.fill('First line\nSecond line');
+      await entry.getByRole('button', { name: 'Leave feedback' }).click();
+      await page.locator('vaadin-notification-card').filter({ hasText: /thanks for your feedback/i }).first().waitFor({ timeout: 5000 });
+      await closeNotification(page);
+      await expect(entryText).toHaveCSS('white-space', 'pre-line', { timeout: 5000 });
+      await entry.getByRole('button', { name: 'Edit' }).click();
+      await expect(inlineTextArea).toHaveValue('First line\nSecond line', { timeout: 5000 });
+      await entry.getByRole('button', { name: 'Discard' }).click();
+      await expect(entryText).toBeVisible({ timeout: 5000 });
 
       // reply panel — non-owner (administrator) sees no reply trigger on the profile owner's feedback entry
       await assertRightAligned(expect, feedbackPanel.locator('.entity-actions-column').first(), feedbackPanel.locator('.feedback-entry-row').first(), 20);

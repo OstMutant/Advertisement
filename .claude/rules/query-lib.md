@@ -49,7 +49,7 @@ commonly share names like `title`/`createdAt`).
 It is used by every repository with a sortable list, so paginated results stay deterministic even
 when rows tie on the caller's own sort field. Each `SortField.of(...)` entry pairs a `Fields.*` property
 with its SQL expression, same typed-constant rule as above; a
-field prone to ties (`createdAt`/`updatedAt`) additionally names a nested `SortField` tiebreaker
+field prone to ties (`createdAt`/`updatedAt`, and text or enum columns such as a title, a name or a role) additionally names a nested `SortField` tiebreaker
 (typically the row's own `id`), appended with a default `DESC` direction unless overridden — skipped
 automatically when that tiebreaker's own property is already present elsewhere in the caller's `Sort`:
 

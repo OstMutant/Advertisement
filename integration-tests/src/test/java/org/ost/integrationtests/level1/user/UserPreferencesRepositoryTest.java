@@ -7,6 +7,7 @@ import org.ost.integrationtests.support.RepositoryTestSupport;
 import org.ost.integrationtests.support.TestDataCleaner;
 import org.ost.platform.user.dto.SignUpDto;
 import org.ost.platform.user.dto.UserSettingsDto;
+import org.ost.platform.user.model.EmailAddress;
 import org.ost.platform.user.model.Role;
 import org.ost.platform.user.spi.UserPreferencesPort;
 import org.ost.user.config.UserAutoConfiguration;
@@ -73,7 +74,7 @@ class UserPreferencesRepositoryTest extends AbstractPostgresIntegrationTest {
 
         userService.register(signUp, "203.0.113.5");
 
-        Long actorId = userRepository.findByEmail(email).orElseThrow().getId();
+        Long actorId = userRepository.findByEmail(new EmailAddress(email)).orElseThrow().getId();
         assertThat(preferencesRepository.findLocaleByActorId(actorId)).isNull();
         assertThat(preferencesRepository.loadSettings(actorId).getAdsPageSize()).isEqualTo(20);
     }

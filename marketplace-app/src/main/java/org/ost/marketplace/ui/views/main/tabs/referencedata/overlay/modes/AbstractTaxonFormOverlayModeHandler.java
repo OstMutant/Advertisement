@@ -30,6 +30,7 @@ import org.ost.platform.taxon.model.TaxonType;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.ost.marketplace.services.i18n.I18nKey.FORM_DISCARD_CHANGES;
 import static org.ost.marketplace.services.i18n.I18nKey.FORM_RESTORE_BANNER;
@@ -70,12 +71,13 @@ public abstract class AbstractTaxonFormOverlayModeHandler<T extends EditDto> ext
     protected abstract Labels     getLabels();
 
     protected Parameters params;
-    protected Long savedEntityId;
+    protected TaxonDto savedEntity;
     private LocaleTranslationForm<T> localeForm;
     private UiPrimaryButton   saveButton;
     private UiTertiaryButton  discardButton;
 
-    public Long getSavedEntityId() { return savedEntityId; }
+    /** The taxon as stored by the last save, read once after the write; empty when nothing was saved. */
+    public Optional<TaxonDto> getSavedEntity() { return Optional.ofNullable(savedEntity); }
 
     @Override
     public void activate(OverlayLayout layout) {
@@ -125,15 +127,16 @@ public abstract class AbstractTaxonFormOverlayModeHandler<T extends EditDto> ext
         return binder.save(dto -> {
             if (!getTaxonCatalogService().isAvailable()) return;
             Map<Locale, TaxonTranslationDto> translations = localeForm.extractTranslations(dto);
-            if (params.mode() == Mode.CREATE) {
+            boolean created = params.mode() == Mode.CREATE;
+            Long savedEntityId;
+            if (created) {
                 savedEntityId = getTaxonCatalogService().create(getTaxonType(), translations, getAccess().getCurrentUserId());
             } else {
                 getTaxonCatalogService().update(params.entity().getId(), translations, getAccess().getCurrentUserId(), params.entity().getVersion());
                 savedEntityId = params.entity().getId();
             }
-            boolean created = params.mode() == Mode.CREATE;
-            getTaxonCatalogService().findById(savedEntityId, Locale.ENGLISH)
-                    .ifPresent(fresh -> params = created ? params.asEdit(fresh) : params.withEntity(fresh));
+            savedEntity = getTaxonCatalogService().findById(savedEntityId, Locale.ENGLISH).orElse(null);
+            getSavedEntity().ifPresent(fresh -> params = created ? params.asEdit(fresh) : params.withEntity(fresh));
         });
     }
 
@@ -166,8 +169,8 @@ public abstract class AbstractTaxonFormOverlayModeHandler<T extends EditDto> ext
 
     private T buildDto() {
         T dto = newDto();
-        Long id = params.entity() != null ? params.entity().getId() : savedEntityId;
-        if (id != null) {
+        if (params.entity() != null) {
+            Long id = params.entity().getId();
             dto.setId(id);
             localeForm.applyTranslations(dto, getTaxonCatalogService().getTranslations(id));
         }
