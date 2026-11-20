@@ -91,7 +91,7 @@ A related document mentions what the change touched without being a target of St
    even for one file. Its prompt
    carries the file list, the checklist to apply (the skill named in Step 2 and the rules below), the
    output file `/tmp/sync-docs-audit-<agent-name>.md` or an equivalent file, with one line per finding
-   `file:line -- MISSING|STALE|VALID -- evidence`, and that it edits nothing.
+   `file:line -- MISSING|STALE|VALID -- evidence`, and that it edits nothing. Each agent's output file ends with one line `Coverage: covered=<N> not_covered=<N> not_covered_list=<items with reasons, or none>`; the coordinator sums them into the report's Coverage line.
 3. Show the planned corrections and ask (hard limits).
 4. Apply the corrections:
    - Generated map: the three files in the Targets column of the first row of Step 2 are never edited by
@@ -148,6 +148,7 @@ Tasks:              created <ids>; closed <ids>; updated <ids>
 ADRs:               added <ids>; rewritten in place <ids>; status changed <ids>; retired <ids>
 New violations:     <list>
 Not checked:        <list>
+Coverage:           sync-docs | scope=<scope> | in_scope=<N files> | covered=<N verified> | not_covered=<N> | not_covered_list=<item (reason); ..., or none> | confirmed=n/a | rejected=n/a | corrected=<N documents or comments edited> | level=n/a
 ```
 
 ## Full Audit Mode (`--full-audit`, `--module`, `--package`)
@@ -213,7 +214,7 @@ only with `--full-audit`.
    per few modules of comparable file count) for its `*.java` Javadoc and its infra/tooling files.
 2. Dispatch every agent with `model: "haiku"`, Javadoc prose accuracy included. Its prompt carries the
    file list, the Step A2 checks for that file kind, the output file `/tmp/sync-docs-audit-<agent-name>.md` or
-   an equivalent file, with one line per finding (file, line, claim, verdict, evidence), and that it edits nothing.
+   an equivalent file, with one line per finding (file, line, claim, verdict, evidence), and that it edits nothing. Each agent's output file ends with one line `Coverage: covered=<N> not_covered=<N> not_covered_list=<items with reasons, or none>`; the coordinator sums them into the report's Coverage line.
 3. The coordinator reads each agent's output file, not its reply, for Step A4 and Step A6; Steps A2
    and A3 print nothing themselves.
 
@@ -234,7 +235,7 @@ only with `--full-audit`.
    excluded from the average, not counted as zero; `context_loading_matched` yes/no/n/a tally grouped by
    `context_loading_task_type`; `flows_matched` yes/no/n/a tally; `haiku_decomposition_used` yes/no tally
    and the rework rate of `haiku_decomposition_rework_needed` (sum of corrections over sum of dispatches,
-   `n/a` excluded).
+   `n/a` excluded). Every `### Coverage` line: count the lines per kind of run (`review`, `sync-docs`), sum `covered` and `not_covered`, and list the `not_covered_list` items that recur most often.
 3. The result is the evidence the governing rule of `.claude/nav/` asks for before navigation content is
    added or trimmed. Too few blocks to say anything is reported plainly as a finding.
 

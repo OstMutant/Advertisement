@@ -277,4 +277,92 @@ class AuditLogRepositoryTest extends AbstractPostgresIntegrationTest {
 
         assertThat(auditLogRepository.countTimeline(AuditTimelineFilterDto.empty())).isEqualTo(2);
     }
+
+    private Map<Long, AuditLogProjection> unfilteredById() {
+        return auditLogRepository.findTimeline(AuditTimelineFilterDto.empty(), Sort.by("createdAt").ascending(), 0, 100).stream()
+                .collect(java.util.stream.Collectors.toMap(AuditLogProjection::id, r -> r));
+    }
+
+    private void assertSameVersionAndPredecessorAsUnfiltered(List<AuditLogProjection> filteredRows) {
+        Map<Long, AuditLogProjection> unfiltered = unfilteredById();
+        for (AuditLogProjection row : filteredRows) {
+            AuditLogProjection expected = unfiltered.get(row.id());
+            assertThat(row.version()).isEqualTo(expected.version());
+            assertThat(row.prevId()).isEqualTo(expected.prevId());
+            assertThat(row.prevSnapshot()).isEqualTo(expected.prevSnapshot());
+        }
+    }
+
+    @Test
+    void findTimeline_actorFilter_keepsVersionAndPredecessorOfEachRow() {
+        Instant t = Instant.parse("2026-01-01T00:00:00Z");
+        Long first = insertRow(EntityType.USER, 30L, t, 10L);
+        insertRow(EntityType.USER, 30L, t.plusSeconds(1), 20L);
+        Long third = insertRow(EntityType.USER, 30L, t.plusSeconds(2), 10L);
+
+        List<AuditLogProjection> rows = auditLogRepository.findTimeline(
+                AuditTimelineFilterDto.builder().actorIds(Set.of(10L)).build(), Sort.by("createdAt").ascending(), 0, 10);
+
+        assertThat(rows).extracting(AuditLogProjection::id).containsExactlyInAnyOrder(first, third);
+        AuditLogProjection thirdRow = rows.stream().filter(r -> r.id().equals(third)).findFirst().orElseThrow();
+        assertThat(thirdRow.version()).isEqualTo(3);
+        assertThat(thirdRow.prevId()).isNotEqualTo(first);
+        assertSameVersionAndPredecessorAsUnfiltered(rows);
+    }
+
+    @Test
+    void findTimeline_dateRangeFilter_keepsVersionAndPredecessorOfEachRow() {
+        Instant t = Instant.parse("2026-01-01T00:00:00Z");
+        Long first = insertRow(EntityType.USER, 31L, t);
+        Long second = insertRow(EntityType.USER, 31L, t.plusSeconds(60));
+        insertRow(EntityType.USER, 31L, t.plusSeconds(120));
+
+        List<AuditLogProjection> rows = auditLogRepository.findTimeline(
+                AuditTimelineFilterDto.builder().fromDate(t.plusSeconds(30)).toDate(t.plusSeconds(90)).build(),
+                Sort.by("createdAt").ascending(), 0, 10);
+
+        assertThat(rows).extracting(AuditLogProjection::id).containsExactly(second);
+        assertThat(rows.getFirst().version()).isEqualTo(2);
+        assertThat(rows.getFirst().prevId()).isEqualTo(first);
+        assertSameVersionAndPredecessorAsUnfiltered(rows);
+    }
+
+    @Test
+    void findTimeline_entityTypeFilter_keepsVersionAndPredecessorOfEachRow() {
+        Instant t = Instant.parse("2026-01-01T00:00:00Z");
+        insertRowWithSnapshot(EntityType.USER, 32L, t, "first");
+        insertRowWithSnapshot(EntityType.ADVERTISEMENT, 32L, t.plusSeconds(1), "other");
+        Long second = insertRowWithSnapshot(EntityType.USER, 32L, t.plusSeconds(2), "second");
+
+        List<AuditLogProjection> rows = auditLogRepository.findTimeline(
+                AuditTimelineFilterDto.builder().entityTypes(Set.of(EntityType.USER)).build(), Sort.by("createdAt").ascending(), 0, 10);
+
+        assertThat(rows).hasSize(2);
+        AuditLogProjection secondRow = rows.stream().filter(r -> r.id().equals(second)).findFirst().orElseThrow();
+        assertThat(secondRow.version()).isEqualTo(2);
+        assertThat(secondRow.prevSnapshot().displayName()).contains("first");
+        assertSameVersionAndPredecessorAsUnfiltered(rows);
+    }
+
+    @Test
+    void findTimeline_pages_togetherEqualTheFullOrderedResultWithTiesBrokenById() {
+        Instant tied = Instant.parse("2026-01-01T00:00:00Z");
+        insertRow(EntityType.USER, 40L, tied);
+        insertRow(EntityType.USER, 40L, tied);
+        insertRow(EntityType.USER, 41L, tied);
+        insertRow(EntityType.USER, 41L, tied.plusSeconds(1));
+        insertRow(EntityType.ADVERTISEMENT, 40L, tied.minusSeconds(1));
+
+        Sort sort = Sort.by("createdAt").ascending();
+        List<Long> full = auditLogRepository.findTimeline(AuditTimelineFilterDto.empty(), sort, 0, 10).stream()
+                .map(AuditLogProjection::id).toList();
+        List<Long> paged = new java.util.ArrayList<>();
+        for (int page = 0; page < 3; page++) {
+            auditLogRepository.findTimeline(AuditTimelineFilterDto.empty(), sort, page, 2)
+                    .forEach(r -> paged.add(r.id()));
+        }
+
+        assertThat(full).hasSize(5);
+        assertThat(paged).isEqualTo(full);
+    }
 }

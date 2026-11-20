@@ -196,6 +196,7 @@ For `path` and `paths`, keep the full file list: the result's `inspected` is che
        (the three principles share one call's cost):
        `<lens name without -reviewer> | survived=N | total_candidates=N | tokens=N`, counted by
        `found_by`;
+     - `### Coverage`: the Coverage line of the Report below (format in `.claude/rules/backlog-tasks.md`), `corrected=0`;
      - no `### Script/command runs` subsection.
 10. **Return the final result** in the template below, and nothing else: never a subagent's raw
     report, your intermediate reasoning, or a restatement of this procedure.
@@ -228,6 +229,7 @@ Present this to the user and, once approved, write it to `backlog/tasks/` — do
 3. Findings: Confirmed: <claim -- file:line>; Rejected: <claim or idea -- file -- reason>
 4. Fixed: nothing; this agent never writes code.
 5. Not checked: <what the scope left out, and why>
+6. Coverage: review | scope=<the resolved scope> | in_scope=<count of files of the scope> | covered=<files read> | not_covered=<count> | not_covered_list=<every not_read and not_accounted file with its reason, or none> | confirmed=<count> | rejected=<count> | corrected=0 | level=<effort level that ran>
 ````
 
 With `output: json`: exactly one fenced `json` block, then the summary without the step-8 payload

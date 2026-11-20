@@ -116,7 +116,7 @@ Then the full run, a review, a documentation sync and a commit only on request.
 
 **Decided by the owner (2026-11-20).** A module's role is declared in its own `pom.xml` (option A of item 2, one new property in each of the 18 poms); item 3 follows it. The rule is recorded through `/record-decision` when the phase is implemented.
 
-## Phase 4 detail — the audit timeline query
+## Phase 4 detail — the audit timeline query (implemented 2026-11-20: steps 1 to 5 done, step 3 dropped on the measurement; full run green with 242 and 213 unit and 1187 integration tests; review of the diff found two points, both fixed; commit pending)
 
 `AuditLogRepository.findTimeline` builds a CTE from `NUMBERED_SELECT`: `ROW_NUMBER()`, `LAG(id)` and `LAG(snapshot_data::text)` over `PARTITION BY entity_type, entity_id ORDER BY id` on the whole `audit_log`, and filters, sorts and pages outside it. A filter on actor or date cannot move into the window without changing each row's version and previous snapshot, so every page computes and sorts the whole table; only an entity type filter can move down. Indexes today: `idx_audit_entity (entity_type, entity_id, created_at desc)`, `idx_audit_changed_by`, `idx_audit_created_at`; retention is 90 days.
 
@@ -124,7 +124,25 @@ Then the full run, a review, a documentation sync and a commit only on request.
 - B. Narrow the CTE to the entities the filter matches (cost depends on the filter).
 - C. Filter, sort and page the plain table first, then compute the version (count of rows of the same entity with a smaller or equal id) and the previous row (the largest smaller id, a `LEFT JOIN LATERAL`) only for the rows of the page. The result is identical to the window functions, because ids are unique and increase with insertion. No schema change; an index on (entity_type, entity_id, id) makes both lookups cheap and also serves the per-entity history and the last-snapshot reads.
 
-Steps: measure the current query and C with `EXPLAIN ANALYZE` on 1M seeded rows for four filters (none, one entity type, one actor, a narrow date range), with and without the new index; implement C in `findTimeline` only; a level 1 test that a filter on actor or date leaves each row's version and previous snapshot unchanged and that paging returns the same rows; rewrite the decision about id-ordered versioning, whose text names window functions, with a history line.
+**Re-checked against the code (2026-11-20).** Only `findTimeline` pays the cost: `findRows` (one entity's history) already filters by entity inside the CTE, and `getSnapshotContent` counts per entity. `countTimeline` reads the plain table. The existing level 1 tests in `AuditLogRepositoryTest` already pin the semantics C must keep (rows with the same `created_at` get distinct versions, `prev_id` and the previous snapshot point at the true predecessor, a reversed clock follows insertion order); they stay unchanged and must stay green. `SORT_FIELDS` and the filter builder address the columns as `al.*`, so the outer query keeps the alias `al`.
+
+**Steps (approach C, recommended: same result as the window functions because ids are unique and increase with insertion, no change to stored data, cost proportional to the page).**
+1. Measure first, with a temporary class in `integration-tests` that is not committed: seed 1M rows (`generate_series`, many entities with a few versions each, spread over the entity types, actors and 90 days) and print `EXPLAIN (ANALYZE, BUFFERS)` of the current query and of C for four filters (none, one entity type, one actor, a narrow date range), with and without the new index; run it through `bash scripts/build-and-test.sh --no-unit --integration-test <Class>` (no raw Docker); the numbers go into this file and the class is deleted.
+   **Measured 2026-11-20 (done; the temporary class is deleted).** 1,000,000 rows (200,000 entities, 5 versions each, 5 entity types, 500 actors, 90 days), one page of 25 rows, execution time in ms, second run of each:
+
+   | filter | current query | approach C, existing indexes | approach C, plus index (type, entity, id) |
+   |---|---|---|---|
+   | none | 5136 | 1.7 | 1.1 |
+   | one entity type | 981 | 1.4 | 0.7 |
+   | one actor | 4766 | 0.9 | 0.6 |
+   | narrow date range | 4471 | 0.7 | 0.7 |
+
+   The current query costs 1 to 5 seconds per page and does not fall with a filter, except for the entity type. Approach C answers in about one millisecond with the indexes that exist today; the new index saves under 10% of the buffers read (253 against 230 for the unfiltered page) because the existing `idx_audit_entity` already finds an entity's rows and the 5 rows per entity are then filtered by `id`. The new index would matter only for entities with long histories, which the 90-day retention makes rare; it costs a write on every audit row. Recommendation: step 3 below is dropped unless the owner wants it for long-history entities.
+2. Rewrite `findTimeline` only: a CTE `page` takes the filtered, ordered, paged rows from `audit_log al`; the outer query adds, per page row, `version` = count of rows of the same entity with `id <= al.id`, and `prev_id` / `prev_snapshot_data` from a `LEFT JOIN LATERAL` (the largest smaller `id` of the same entity), then repeats the same `ORDER BY`. `NUMBERED_SELECT` stays for `findRows`. The projection mapper does not change.
+3. A new change file `02-audit-timeline-index.xml` in the audit changelog, included after the first one in the master file, creates `idx_audit_entity_id` on (`entity_type`, `entity_id`, `id`), which serves the count, the lateral lookup, `findRows` and `getLastSnapshot`; whether `idx_audit_entity` (…`created_at desc`) becomes redundant is decided from step 1 and the plans, and it is dropped in the same file only if no query uses it. The index carries the same kind of one-line comment as its neighbours.
+4. Tests (level 1, `AuditLogRepositoryTest`): a filter by actor, by date range and by entity type returns, for each row, the same `version`, `prev_id` and previous snapshot as the same row in the unfiltered result; page 0 and page 1 together equal the corresponding slice of the full ordered result, with ties on `created_at` broken by `id` as before.
+5. Documentation: `AuditLogRepository` class Javadoc (it names the window-function queries), the audit starter README and rules where they describe the timeline query or its indexes, and the decision on id-ordered versioning, which names window functions, rewritten in place with a `History` line through `/record-decision`.
+6. Then the full run, a review, a documentation sync and a commit only on request.
 
 ## Larger findings and open decisions
 
@@ -137,24 +155,43 @@ Steps: measure the current query and C with `EXPLAIN ANALYZE` on 1M seeded rows 
 improvement-264 (the review rounds that found the first items; closed), [improvement-133](improvement-133-deferred-oversized-review-findings.md) (the older, lower-priority collection of deferred findings; this task does not replace it). The audit starter's decisions on the generic `findTimeline` projection and the id tiebreaker in window functions are found through `.claude/nav/adr-index.md`.
 
 ## Operational notes
-- token_cost_review: n/a
+- token_cost_review: 182867
 - token_cost_research: n/a
 - token_cost_verification: n/a
 - review_signal_ratio: n/a
-- context_loading_task_type: n/a
-- context_loading_consulted: n/a
-- context_loading_matched: n/a
-- flows_situation: n/a
-- flows_chosen: n/a
-- flows_matched: n/a
-- haiku_decomposition_used: n/a
-- haiku_decomposition_dispatch_count: n/a
-- haiku_decomposition_rework_needed: n/a
-- adrs_referenced: ADR-095 (marketplace-app)
+- context_loading_task_type: Cross-module feature
+- context_loading_consulted: yes
+- context_loading_matched: no
+- flows_situation: review, documentation sync and decision record of uncommitted phase work
+- flows_chosen: /deep-review, /sync-docs, /record-decision
+- flows_matched: yes
+- haiku_decomposition_used: yes
+- haiku_decomposition_dispatch_count: 6
+- haiku_decomposition_rework_needed: 0 / 6
+- adrs_referenced: ADR-095 (marketplace-app), ADR-015 (audit-spring-boot-starter)
 
 ### Agent calls
 - review of the uncommitted diff, first run (incomplete, the lenses were still running when it ended) | subagent_type=deep-review-orchestrator | tokens=49712 | tool_uses=7 | duration_s=109 | mode=background | batch=solo
 - review of the uncommitted diff, second run (complete, 0 findings) | subagent_type=deep-review-orchestrator | tokens=48276 | tool_uses=9 | duration_s=303 | mode=background | batch=solo
+- review of the uncommitted diff of phase 4 (complete, 0 automatic findings, 2 for human review) | subagent_type=deep-review-orchestrator | tokens=84879 | tool_uses=20 | duration_s=234 | mode=background | batch=solo
+- Javadoc and comment audit of the 11 changed Java files (sync-docs, haiku) | subagent_type=general-purpose | tokens=169092 | tool_uses=18 | duration_s=142 | mode=background | batch=solo
+- two documentation edits (test support rule, task headings) (haiku) | subagent_type=general-purpose | tokens=73922 | tool_uses=15 | duration_s=36 | mode=background | batch=solo
+- four class Javadoc replacements (haiku) | subagent_type=general-purpose | tokens=67514 | tool_uses=13 | duration_s=43 | mode=background | batch=solo
+- Coverage reporting rules in four files (haiku) | subagent_type=general-purpose | tokens=87015 | tool_uses=23 | duration_s=58 | mode=background | batch=solo
+- audit starter Javadoc and README after the timeline rewrite (haiku) | subagent_type=general-purpose | tokens=54657 | tool_uses=8 | duration_s=30 | mode=background | batch=solo
+- inline the findRows SQL fragment and extend the sync-docs aggregation (haiku) | subagent_type=general-purpose | tokens=70881 | tool_uses=9 | duration_s=54 | mode=background | batch=solo
 
 ### Script/command runs
 - scripts/build-and-test.sh --unit --integration --sandbox | duration_s=621 | mode=background | result=pass
+- scripts/build-and-test.sh --no-unit --integration-test AuditTimelineExplainTmpTest --sandbox (temporary measurement class, deleted) | duration_s=289 | mode=background | result=pass
+- scripts/build-and-test.sh --no-unit --integration-test AuditLogRepositoryTest --sandbox (after the findTimeline rewrite) | duration_s=170 | mode=foreground | result=pass
+- scripts/build-and-test.sh --unit --integration --sandbox (phase 4 full run: 242 and 213 unit, 1187 integration tests) | duration_s=566 | mode=background | result=pass
+- scripts/build-and-test.sh --no-unit --integration-test AuditLogRepositoryTest --sandbox (after inlining the findRows fragment) | duration_s=178 | mode=foreground | result=pass
+
+### Commands used
+- /deep-review | uses=3 | failed=1 | note=the first run ended before its lenses reported and gave nothing usable; the two reruns were complete
+- /sync-docs | uses=1 | failed=0 | note=diff mode on the phase 3 changes; found four comment problems in files the diff touched
+- /record-decision | uses=1 | failed=0 | note=in-place change of the timeline query record after the measured rewrite
+
+### Coverage
+- review | scope=current uncommitted changes (git diff HEAD) | in_scope=12 | covered=10 | not_covered=2 | not_covered_list=/app/docs/architecture/architecture-map.html (generated, exceeds read limit); /app/docs/architecture/data/architecture-model.json (generated, exceeds read limit) | confirmed=2 | rejected=0 | corrected=2 | level=default

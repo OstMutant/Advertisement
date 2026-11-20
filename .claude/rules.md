@@ -253,6 +253,7 @@ and review-finding decisions. Skip the enumerated file-changes section entirely.
 Every task file carries an `## Operational notes` block from the moment it is created. Its keys,
 how each is filled and what the aggregate pass does with them are defined in `.claude/rules/backlog-tasks.md`;
 show the same block in the chat final report too, not only in the task file.
+A review or documentation-sync run adds its `### Coverage` line to that block the same way, copied from its agent's report.
 
 ### Review-skill effort level — default stays put; deviation allowed only when obvious, always disclosed
 A review-style skill's effort level defaults to whatever it defaults to when the user doesn't name

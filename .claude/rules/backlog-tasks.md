@@ -67,6 +67,10 @@ Fixed key: value lines, one key per line, `n/a` for anything that doesn't apply 
 - <finder angle name> | survived=<N> | total_candidates=<N> | tokens=<N>
 (one line per finder angle from that /code-review run — this is what review_signal_ratio's
 aggregate is computed from; omit the whole subsection, not empty, if no /code-review ran)
+
+### Coverage
+- <review|sync-docs> | scope=<scope> | in_scope=<N> | covered=<N> | not_covered=<N> | not_covered_list=<item (reason); ..., or none> | confirmed=<N> | rejected=<N> | corrected=<N> | level=<effort level or n/a>
+(one line per review or documentation-sync run on this task's work, copied from that run's own agent report, never reconstructed; omit the whole subsection, not empty, if none)
 ```
 
 Show this same block in the chat final report too, not only in the task file — writing it to the
@@ -119,3 +123,5 @@ duration and pass/fail result. Main-thread (this conversation's own) token usage
 request in the session transcript (`message.usage` in `~/.claude/projects/<project>/<session>.jsonl`)
 and in Claude Code's opt-in OpenTelemetry export, but nothing sums it per task — do not estimate
 it; the `token_cost_*` fields above stay Agent-only for this reason.
+
+**Coverage** exists to answer, over time and across tasks, how much each review or documentation-sync run checked and how much it left out. Every agent that reviews, audits or syncs ends its report with exactly one `Coverage:` line in the shape of the template above, naming each item it did not cover and why; the main thread copies that line into the task file's `### Coverage` subsection when the run ends. `confirmed` and `rejected` count review findings (`n/a` for a documentation sync); `corrected` counts the documents or code lines changed because of the run (0 until the corrections are applied). The audit step of `/sync-docs` sums `covered` and `not_covered` per kind of run across tasks, the same way it computes `review_signal_ratio`.

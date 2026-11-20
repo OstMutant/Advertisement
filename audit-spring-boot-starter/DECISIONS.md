@@ -220,6 +220,8 @@ Rule: never store pre-computed diffs. Always derive changes from snapshot pairs 
 ## ADR-015: Generic AuditLogProjection — domain-free findRows/findTimeline repository design
 **Status:** Accepted
 
+**Changed:** 2026-11-20
+
 **Context:** `AuditLogRepository` previously depended on `AuditHistoryItemDto`, `AuditActivityItemDto`,
 and `EntityNameHook` — service-layer concerns bleeding into the persistence layer. Earlier query
 designs also hardcoded domain knowledge (e.g. `entity_type IN ('USER', 'USER_SETTINGS')`) and used
@@ -229,11 +231,11 @@ unbounded window-function scans over all of an actor's rows.
 1:1 to SQL columns — no deserialization in the mapper. Two domain-free query methods:
 - `findRows(EntityType, Long entityId, Long filterActorId, int limit)` — entity-scoped, using
   `ROW_NUMBER()`/`LAG()` window functions.
-- `findTimeline(...)` (+ `countTimeline`) — the unified cross-entity feed. Marketplace passes
-  explicit `EntityRef` lists (e.g. `[EntityRef(USER, id), EntityRef(USER_SETTINGS, id)]`) rather
-  than the repository knowing which entity types constitute a "profile". Bounded to an actor's
-  top-N rows (indexed on `actor_id`, `LIMIT`), computing `version`/`prev_id`/`prev_snapshot_data`
-  via correlated subqueries on only those N rows rather than a window-function scan over the full
+- `findTimeline(filter, sort, page, size)` (+ `countTimeline`) — the unified cross-entity feed,
+  filtered by actor, entity type, action and date range. It filters, sorts and pages the plain
+  table first, then computes `version` (the count of rows of the same entity with an id up to the
+  row's own) and `prev_id`/`prev_snapshot_data` (a lateral lookup of the largest smaller id of the
+  same entity) only for the rows of that page, rather than a window-function scan over the full
   table.
 
 **Consequences:**
@@ -243,6 +245,9 @@ unbounded window-function scans over all of an actor's rows.
   pagination.
 - Rejected: single UNION SQL — dynamic SQL assembly in the repository couples it to the "activity"
   concept and splits SQL across Java strings.
+
+**History:**
+- 2026-11-20: was findTimeline described as bounded to an actor's top-N rows with correlated subqueries on those rows, a design the code no longer followed (it ran window functions over the whole table before filtering); now it filters, sorts and pages first and computes version and predecessor only for the page's rows; reason: measured on a million rows, a page took 1 to 5 s before and about 1 ms after.
 
 ---
 
