@@ -44,7 +44,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -779,44 +778,6 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
         }
         executor.shutdown();
         return outcomes;
-    }
-
-    @Test
-    void concurrentSaves_sameEntity_aggregateConvergesToCorrectValue() throws Exception {
-        Long entityId = newEntityId();
-        Long authorA = newAuthorId();
-        Long authorB = newAuthorId();
-        ExecutorService executor = Executors.newFixedThreadPool(2);
-        CountDownLatch ready = new CountDownLatch(2);
-        CountDownLatch go = new CountDownLatch(1);
-
-        Callable<FeedbackDto> taskA = () -> {
-            ready.countDown();
-            go.await();
-            return feedbackService.save(newSaveDto(null, authorA, entityId, 4, "From A.", null));
-        };
-        Callable<FeedbackDto> taskB = () -> {
-            ready.countDown();
-            go.await();
-            return feedbackService.save(newSaveDto(null, authorB, entityId, 2, "From B.", null));
-        };
-
-        Future<FeedbackDto> futureA = executor.submit(taskA);
-        Future<FeedbackDto> futureB = executor.submit(taskB);
-        ready.await();
-        go.countDown();
-
-        futureA.get(10, TimeUnit.SECONDS);
-        futureB.get(10, TimeUnit.SECONDS);
-        executor.shutdown();
-
-        assertThat(feedbackService.count(EntityType.PROVIDER_PROFILE, entityId)).isEqualTo(2);
-
-        // Concurrent upsertAggregate calls may race on the aggregate row; an explicit recompute converges to the true value.
-        feedbackRepository.upsertAggregate(EntityType.PROVIDER_PROFILE, entityId);
-        FeedbackAggregateDto finalAggregate = feedbackService.getAggregate(EntityType.PROVIDER_PROFILE, entityId);
-        assertThat(finalAggregate.reviewCount()).isEqualTo(2);
-        assertThat(finalAggregate.avgRating()).isEqualTo(3.0);
     }
 
     @Test

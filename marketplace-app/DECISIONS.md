@@ -2,6 +2,24 @@
 
 ---
 
+## ADR-095: An invariant that a statement snapshot cannot protect is guarded by a transaction-scoped advisory lock taken before the statement that reads it
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Also affects:** user-spring-boot-starter, feedback-spring-boot-starter
+
+**Context:** Under READ COMMITTED a statement reads the data as it was when the statement started, so two overlapping transactions each see the state before the other commits. A check or recount computed from that state, or an `INSERT ... SELECT ... ON CONFLICT` whose snapshot is taken before the conflict wait, is lost or violated when the second transaction commits. Three places met this: two sign-ups on an empty table both became administrators, two writes to one entity's feedback overwrote each other's aggregate, and two administrators could remove each other and leave none.
+
+**Decision:** A rule over data that several transactions can change at once takes `pg_advisory_xact_lock` as its own statement first and reads or recounts in a later statement, so the later statement's snapshot is taken after every earlier holder of the lock has committed. The lock is as narrow as the invariant: one key per owning entity for the feedback aggregate, one key for the set of administrators, one for registrations. A transaction takes one such lock only, so no lock order can cycle. The lock is taken in the repository or service method that owns the rule, never in a caller, and a test proves it by holding one transaction open until the second is seen blocked.
+
+**Consequences:** The aggregate always equals the stored reviews, the last active administrator cannot be deleted or demoted (`LastAdministratorException`, REST 409), and registrations stay serialized. Writers of the guarded data wait for each other briefly. A new rule of this kind adds its own key and its own race test.
+
+**Rejected alternatives:** `SERIALIZABLE` isolation: every caller needs retries and the failure reaches the user as an error. A row lock on the aggregate row: the row may not exist yet, and the stale snapshot is taken before the row lock is waited on. A trigger or constraint: it cannot express "at least one administrator remains" across rows without the same lock.
+
+---
+
 ## ADR-094: User emails are stored and compared in lower case
 
 **Status:** Accepted
@@ -155,6 +173,8 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Status:** Accepted
 
+**Changed:** 2026-11-19
+
 **Applied:** 1
 
 **Also affects:** marketplace-orchestrator, marketplace-rest-api
@@ -163,9 +183,12 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Decision:** Deleting an account follows the same rule as changing a role: an administrator never deletes their own account. It is a plain authorization rule, `AuthorizationService.canDeleteAccount` (the account-edit rule, and not an administrator acting on their own id), required first by `UserDeleteService.delete`. The user list hides the delete button on the administrator's own row and the delete confirmation checks the rule again; the REST delete answers 403. Any other administrator can still delete that account.
 
-**Rejected alternatives:** a "last administrator" guard that counts active administrators before a delete (needs locking, and two requests at the same moment can still both pass).
+**Rejected alternatives:** a "last administrator" guard that only counts active administrators before a delete, without a lock: two requests at the same moment can both pass.
 
-**Consequences:** Two administrators acting at the same moment can still remove each other, by delete or by demotion; that limit is accepted and a guard against it would need locking. A test that deletes or demotes an administrator does so only to one it created itself.
+**Consequences:** Two administrators acting at the same moment cannot remove each other either: deleting or demoting the last active administrator is refused with `LastAdministratorException` (REST 409), under a lock taken before the count (see `.claude/nav/adr-index.md` for the lock rule). A test that deletes or demotes an administrator does so only to one it created itself.
+
+**History:**
+- 2026-11-19: was a plain self-delete rule with the same-moment removal of two administrators accepted as a limit; now `UserService.delete` and `UserService.save` also refuse to remove the last active administrator under an advisory lock; reason: two administrators removing each other at once could leave none.
 
 ---
 

@@ -134,6 +134,8 @@ helper, keep spec/test-specific logic local otherwise.
 - `org.ost.integrationtests.support.PromotionTestSupport` — a `@TestConfiguration` that wires the promotion
   starter plus the orchestrator beans `FeedbackAccessService` depends on, for level-2 contexts that list
   orchestrator beans one by one instead of loading `OrchestratorAutoConfiguration`.
+- `org.ost.integrationtests.support.OverlappingTransactions.run(transactionManager, jdbcClient, first, second)` — runs two operations so
+  their transactions overlap: the first stays open until the second is seen blocked on a lock or finished, then commits; the race tests use it to prove a lock-guarded invariant.
 - `org.ost.integrationtests.support.TestDataCleaner.cleanAll(jdbcClient)` — deletes every row from
   every table this module currently knows about, across every domain, in one FK-safe order. Every
   `@SpringBootTest` reuses its cached ApplicationContext (and database) across all test methods in

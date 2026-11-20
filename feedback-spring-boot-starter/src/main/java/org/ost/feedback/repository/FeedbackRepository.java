@@ -260,8 +260,11 @@ public class FeedbackRepository {
                 .update();
     }
 
-    /** Recomputes {@code avg_rating}/{@code review_count} from the visible ({@code NEW}) entries of {@code feedback}/{@code feedback_rating} and upserts the one {@code feedback_aggregate} row. */
+    /** Recomputes {@code avg_rating}/{@code review_count} from the visible ({@code NEW}) entries and upserts the one {@code feedback_aggregate} row, after a per-entity lock taken as its own statement. */
     public void upsertAggregate(@NonNull EntityType entityType, @NonNull Long entityId) {
+        jdbcClient.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended(:lockName, 0))) AS t")
+                .param("lockName", "feedback_aggregate:" + entityType.name() + ":" + entityId)
+                .query(Integer.class).single();
         jdbcClient.sql("""
                         INSERT INTO feedback_aggregate (entity_type, entity_id, avg_rating, review_count, updated_at)
                         SELECT :entityType, :entityId, COALESCE(AVG(r.rating), 0), COUNT(*), NOW()

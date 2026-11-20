@@ -1,6 +1,6 @@
 # improvement-266: verified audit findings, fixed in phases — security, validation, concurrency, the timeline query, ordering and production configuration
 
-**Type:** improvement — a group of fixes, one task, six phases, plus a list of larger findings and open decisions.
+**Type:** improvement — a group of fixes, one task, seven phases, plus a list of larger findings and open decisions.
 **Module:** `marketplace-orchestrator`, `user-spring-boot-starter`, `audit-spring-boot-starter`, `platform-commons`, `taxon-spring-boot-starter`, `feedback-spring-boot-starter`, `attachment-spring-boot-starter`, `apikey-spring-boot-starter`, `marketplace-app`, `Dockerfile`.
 **Priority:** 🟡 high — the first phase closes authorization and integrity gaps.
 **When:** independent, no blockers. Each phase ends with its tests, a review, a documentation sync and a full CI run; a commit only on request.
@@ -35,8 +35,9 @@ Order: security first, then the smaller correctness items, then the larger query
 4. **The audit timeline query** (the original entry of this task, approach C below).
 5. **Queries and ordering.** The replies of a page are read with one batch query and handed to the reply panels (test with a query count); a tiebreaker on the feedback pagination; an order for the gallery reads; `loadSettings` falls back only for an unreadable stored value and lets a database error pass; the attachment cleanup deletes by row id; the API key `last_used_at` is written only when the stored value is older than a minute.
 6. **Production configuration.** The image sets the production profile and runs as a non-root user; the production profile requires the public base URL and fails to start without it.
+7. **Generators without hand-kept lists.** The architecture model generator discovers modules, domains and documentation embeds from the repository itself, so a new module, domain or embed block appears in the map with no edit of a generator script (detail below, after phase 3).
 
-## Phase 1 — authorization and integrity (implemented 2026-11-19; full run, documentation sync and commit pending)
+## Phase 1 — authorization and integrity (implemented and committed 2026-11-19; full run green 2026-11-20 with 213 unit and 1183 integration tests; documentation sync pending)
 
 **1a. A deleted account loses every right.**
 1. `ActorLookupService` gets `findActiveById(id)`, over `UserPort.findActiveById`; `findById` stays for display of deleted actors.
@@ -56,7 +57,7 @@ The review flagged `Long, Long` swap risk in the first parameter order; the orde
 
 Then the full run, a review, a documentation sync (the port signatures are named in the audit and attachment starters' rules and READMEs) and a commit only on request.
 
-## Phase 2 — taxon type validation (implemented 2026-11-19, variant A; review, documentation sync, full run and commit pending)
+## Phase 2 — taxon type validation (implemented and committed 2026-11-19, variant A; full run green 2026-11-20 with 213 unit and 1183 integration tests; review and documentation sync pending)
 
 **Finding re-checked.** `TaxonAssignmentService.replaceAssignments` receives one flat set of ids (the categories plus the city, merged by `TaxonAssignmentWriteService.unionAssignmentIds`) and checks only that each new id has a row (`findExistingIds`); a city id sent as a category, or the reverse, is stored. The forms cannot send one, the REST save and a snapshot restore can.
 
@@ -72,6 +73,48 @@ Then the full run, a review, a documentation sync (the port signatures are named
 5. Tests: level 1 `TaxonAssignmentServiceTest` (valid mixed set; unknown id; city id as category; category id as city; soft-deleted taxon of the right type accepted; nothing written on a refusal; a type absent from the map clears that type); orchestrator unit tests for the new `replace` (map built from categories and city, no city) in place of the `unionAssignmentIds` tests; level 3 REST: an advertisement and a provider profile saved with a city id as category answer 400 and leave the stored row unchanged, and a restore of a valid snapshot still works.
 
 Then the full run, a review, a documentation sync and a commit only on request.
+
+## Phase 3 — concurrency (implemented 2026-11-19; the new race tests failed on the old code and pass now; full run green 2026-11-20 with 213 unit and 1183 integration tests; review of the uncommitted diff 2026-11-20 found nothing; documentation sync 2026-11-20; commit pending)
+
+**Both races re-derived from the code.**
+- *Aggregate.* `FeedbackRepository.upsertAggregate` is one `INSERT ... SELECT ... ON CONFLICT DO UPDATE`. Under READ COMMITTED its `SELECT` snapshot is taken before the conflict wait, so when two writes of one entity overlap, the second recounts without the first's uncommitted row and then overwrites the aggregate with that count after the first commits: one review is lost from `review_count` and `avg_rating`. Every writer goes through this method (create, edit, flag, approve, reject).
+- *Last administrator.* A single administrator cannot delete or demote themselves (`AuthorizationService`), but the check runs outside the transaction and reads committed state, so two administrators removing or demoting each other at the same time both pass and no active administrator is left. `UserService.delete` and `UserService.save` (a role change, also reached by a snapshot restore) are the only two ways to reduce the set. Concurrent first registrations are already serialized by `lockRegistrations` and pinned by `UserRegistrationRaceTest`; no new work there.
+
+**Order of work: prove, then fix.** The concurrent tests are written first and run against the current code to show the failure (red), then the fixes make them pass (green). The tests follow the existing `UserRegistrationRaceTest` pattern: two threads, one transaction held open until the other is seen blocked (`pg_locks`, not granted) or finished, then commit.
+
+**3a. Feedback aggregate (one place: `FeedbackRepository.upsertAggregate`).** A first statement `SELECT pg_advisory_xact_lock(hashtextextended('feedback_aggregate:<type>:<id>', 0))` (same `SELECT 1 FROM (SELECT pg_advisory_xact_lock(:key)) AS t` shape as `lockRegistrations`), then the existing upsert as a separate statement, so its snapshot is taken after the lock is held and sees the other writer's committed rows. The lock is per owning entity, so different entities never wait for each other, and a transaction takes one such lock only (no lock-order cycle). Tests (new level 1 `FeedbackAggregateRaceTest`): two creations for one entity by different authors end with count 2 and the exact average; a rating edit against a creation; a moderation flag against a creation; a creation for another entity finishes while the first transaction is still open (no cross-entity wait). Each asserts the aggregate equals a recount of the source rows.
+
+**3b. Last administrator (the user starter owns the data).**
+1. `UserRepository.lockAdministrators()` (one advisory lock, same shape) and `countActiveAdministratorsExcluding(id)`.
+2. `UserService.delete` takes the lock first, then reads the target; when the target is an administrator and no other active administrator exists it throws `LastAdministratorException` (new, `platform-commons` `core`, next to `SelfActionNotAllowedException`). `UserService.save` takes the lock when the new role is not `ADMIN`, reads the stored row, and refuses the same way when it is an administrator losing the role. A database with no administrator at all still lets a non-administrator be deleted (no false refusal). The orchestrator's delete transaction rolls the whole cascade back on a refusal.
+3. REST: `ApiExceptionHandler` maps it to 409; the user operations' documented responses gain 409. UI: the delete and role-save handlers already show the exception message in their error notification, so no UI change (the message is English, like the other service messages).
+4. Tests: level 1 `AdministratorSetRaceTest` (two administrators deleting each other: exactly one succeeds, one active administrator remains; two demoting each other: same; plus the sequential cases: the only administrator cannot be deleted or demoted, a non-administrator can always be deleted, demoting with another administrator present works, a snapshot restore changing the role is covered by the same `save`); `ApiExceptionHandlerTest` for the 409 mapping. A level 3 REST test cannot reach the refusal (authorization blocks a self-removal first), so none.
+5. Documentation: the user starter rules (the invariant), the exception in the platform-commons list if it names them, and one new decision record through the record-decision command for the shared rule that an invariant a snapshot cannot protect (registration, aggregate, administrator set) is guarded by a transaction-scoped advisory lock taken before the statement that reads it, since none exists and the same question will come up again.
+
+**Out of scope, recorded.** A review created while its profile is deleted (the larger finding) is a cross-module lock and stays open: the aggregate lock above does not stop `deleteByEntity` from racing a creation.
+
+Then the full run, a review, a documentation sync and a commit only on request.
+
+## Phase 7 detail — generators without hand-kept lists (plan only, nothing implemented; owner asked for it as a separate phase)
+
+**Measured today (2026-11-20).** `.claude/nav/scripts/generate-adr-index.sh` is already dynamic: it finds every `DECISIONS.md` with `find`, so nothing changes there. `docs/architecture/scripts/generate-architecture-model.sh` and its `model/*.sh` parts keep these fixed names:
+- `model/arch-embeds.sh`: `ARCH_EMBED_KEYS`, five fixed `<file>:<key>` entries, all in the platform-commons rules; a new `<!-- #arch-embed:KEY -->` block is not picked up until the list is edited.
+- `model/code-signals.sh` lines 108–110: default domains for `marketplace-app`, `query-lib` and `html-sanitizer-lib` by module name; any other non-starter module has no class until the script is edited.
+- `model/bounded-contexts.sh`: the layers `Shared`, `UI`, `Orchestrator` and `RestApi` are separate `if` branches, and the paths `marketplace-app/src/main/java/org/ost/marketplace/spi`, `marketplace-orchestrator/src/main/java/org/ost/orchestrator/spi` and `platform-commons/src/main/java` are written into the script (lines 19–66, 137–151, 176–227).
+- The `*-spring-boot-starter` suffix marks a domain module (generator line 139, `model/code-checks.sh` lines 27–29); this is a naming rule, not a list, and stays.
+
+**Options per item (recommendation first).**
+1. Embeds. A (recommended): the generator scans `CLAUDE.md` and `.claude/rules/*.md` for `#arch-embed` markers and builds the key list itself; a new block appears with no edit, and a duplicate key fails the run. B: keep the list and add a backstop check that every marker found is in it, like `check-module-lists.sh`; still a hand edit per new block.
+2. Module class. A (recommended): each module's own `pom.xml` carries one property naming its architectural role (domain, shared kernel, orchestrator, ui, rest-api, adapter); the generator reads it, so the fact lives in the unit it describes and a module without the property fails the run with its name. B: derive the role from the module name suffix (`-lib`, `-starter`, `-app`); no new property, but a new kind of module is again a script edit.
+3. Layers and paths. A (recommended): after item 2, the layer branches key on the role, not on the module name, and the SPI package roots are found by scanning each module's own `spi` packages instead of fixed paths. B: leave the layer branches, since the four layers are the architecture itself and change rarely; only item 1 and the defaults of item 2 become dynamic.
+
+**Steps.**
+1. Probe first, to prove the gap: in a throwaway worktree add a dummy `*-spring-boot-starter`, a dummy non-starter module and a new `#arch-embed` block, run the generator, and record what is missing from the model (this is the acceptance test, written before the change).
+2. Implement items 1 to 3 as chosen; every touched script keeps its header (`infra-doc-standards`).
+3. Repeat the probe: all three dummies must appear in `architecture-model.json` and `architecture-map.html` with no script edit; `bash .claude/nav/scripts/check-module-lists.sh` and `check-hardcoded-counts.sh` stay green; a second run on the unchanged repo produces no diff.
+4. Documentation: the generator header, `docs/architecture/scripts/README.md` and `docs/architecture/scripts/model/README.md` (what is discovered and from where), and `docs/architecture/scripts/DECISIONS.md` for the rule that a module declares its role in its own `pom.xml` (through `/record-decision`, after the choice is made).
+
+**Decided by the owner (2026-11-20).** A module's role is declared in its own `pom.xml` (option A of item 2, one new property in each of the 18 poms); item 3 follows it. The rule is recorded through `/record-decision` when the phase is implemented.
 
 ## Phase 4 detail — the audit timeline query
 
@@ -107,4 +150,11 @@ improvement-264 (the review rounds that found the first items; closed), [improve
 - haiku_decomposition_used: n/a
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
-- adrs_referenced: none
+- adrs_referenced: ADR-095 (marketplace-app)
+
+### Agent calls
+- review of the uncommitted diff, first run (incomplete, the lenses were still running when it ended) | subagent_type=deep-review-orchestrator | tokens=49712 | tool_uses=7 | duration_s=109 | mode=background | batch=solo
+- review of the uncommitted diff, second run (complete, 0 findings) | subagent_type=deep-review-orchestrator | tokens=48276 | tool_uses=9 | duration_s=303 | mode=background | batch=solo
+
+### Script/command runs
+- scripts/build-and-test.sh --unit --integration --sandbox | duration_s=621 | mode=background | result=pass

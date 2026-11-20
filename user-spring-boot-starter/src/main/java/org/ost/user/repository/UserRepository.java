@@ -33,7 +33,7 @@ import java.util.stream.Collectors;
 import static org.ost.platform.user.dto.UserFilterDto.Fields.*;
 import static org.ost.query.filter.SqlCondition.*;
 
-/** Bespoke {@code JdbcClient} queries for {@code user_information} (filtering/sorting/pagination and the lookup of ids by name); trivial CRUD delegates to {@link UserCrudRepository} and the editable-fields repository. */
+/** Bespoke {@code JdbcClient} queries and advisory locks for {@code user_information}; trivial CRUD delegates to {@link UserCrudRepository} and the editable-fields repository. */
 @Repository
 @RequiredArgsConstructor
 @SuppressWarnings("java:S1192")
@@ -71,6 +71,7 @@ public class UserRepository {
     ));
 
     private static final long REGISTRATION_LOCK_KEY = 7_405_902_118L;
+    private static final long ADMINISTRATOR_LOCK_KEY = 7_405_902_119L;
 
     private final JdbcClient jdbcClient;
     private final UserCrudRepository crud;
@@ -120,6 +121,19 @@ public class UserRepository {
         jdbcClient.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(:key)) AS t")
                 .param("key", REGISTRATION_LOCK_KEY)
                 .query(Integer.class).single();
+    }
+
+    /** Serializes every change that can reduce the set of active administrators until the transaction ends, so the count read after it is not stale. */
+    public void lockAdministrators() {
+        jdbcClient.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(:key)) AS t")
+                .param("key", ADMINISTRATOR_LOCK_KEY)
+                .query(Integer.class).single();
+    }
+
+    public long countActiveAdministratorsExcluding(@NonNull Long id) {
+        return jdbcClient.sql("SELECT COUNT(*) FROM user_information WHERE role = 'ADMIN' AND deleted_at IS NULL AND id <> :id")
+                .param("id", id)
+                .query(Long.class).single();
     }
 
     public List<Long> findIdsByName(@NonNull String name) {

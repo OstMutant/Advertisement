@@ -60,7 +60,7 @@ feedback write/flag/approve)
 - `FeedbackRepository.upsertAggregate` only counts `feedback_content.moderation_status = 'NEW'`
   rows — a hidden or confirmed-violation entry never inflates the public `avg_rating`/
   `review_count`; the aggregate is recomputed in the same transaction as every feedback write,
-  flag, and approve.
+  flag, and approve. `upsertAggregate` first takes a transaction-scoped advisory lock on the owning entity as its own statement, so the recount sees every concurrent write of that entity already committed.
 - No FK cascade between `feedback`/`feedback_rating`/`feedback_comment`/`feedback_content` — hard
   deletes (`deleteCommentHard`, `deleteFeedbackHard`, and `deleteByEntity` for every entry of one
   owning entity plus its `feedback_aggregate` row) issue each `DELETE` explicitly, in FK-safe order.

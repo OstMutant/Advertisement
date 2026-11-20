@@ -108,6 +108,7 @@ Paths are relative to that package; the `levelN/` prefix is the test level. Clas
 | `level1/feedback/FeedbackModerationStatusTest` | Plain JUnit | `FeedbackModerationStatus.isHidden`, a pure predicate over the enum constants |
 | `level1/feedback/FeedbackRepositoryTest` | Testcontainers + Spring | `FeedbackRepository` against real Postgres; entity ids are synthetic longs because the polymorphic `entity_id` columns carry no FK |
 | `level1/feedback/FeedbackServiceAuthorLookupTest` | Plain JUnit + Mockito | The author search of the moderation queue filters by the ids the user port returns for that name, deleted accounts included |
+| `level1/feedback/FeedbackAggregateRaceTest` | Testcontainers + Spring | Two feedback writes of one entity that overlap (two creations, an edit with a creation, a flag with a creation) leave an aggregate equal to the stored reviews, and a write for another entity does not wait for the open transaction; uses `OverlappingTransactions` from `support/` |
 | `level1/feedback/FeedbackServiceTest` | Testcontainers + Spring | Sanitization, edit-window enforcement and the aggregate recompute in `FeedbackService.save`, `saveComment` and `deleteComment` |
 | `level1/feedback/FeedbackSnapshotDtoTest` | Plain JUnit | `FeedbackSnapshotDto.diff`, pure field comparison |
 | `level1/promotion/PromotionPlacementRepositoryTest` | Testcontainers + Spring | `PromotionPlacementService` and `PromotionPlacementRepository` against real Postgres; ids are synthetic longs because `promotion_placement` has no FK |
@@ -127,6 +128,7 @@ Paths are relative to that package; the `levelN/` prefix is the test level. Clas
 | `level1/taxon/TaxonSnapshotDtoTest` | Plain JUnit | `TaxonSnapshotDto.diff`, with no Spring context and no database |
 | `level1/user/SettingsSnapshotDtoTest` | Plain JUnit | `SettingsSnapshotDto.diff`, pure field comparison |
 | `level1/user/UserPreferencesRepositoryTest` | Testcontainers + Spring | `UserPreferencesRepository`: optimistic locking embedded in the `settings` JSONB `version` field, and locale persistence |
+| `level1/user/AdministratorSetRaceTest` | Testcontainers + Spring | The last active administrator cannot be deleted or demoted, also when two administrators delete or demote each other at the same time (exactly one succeeds); a non-administrator can always be deleted and a role change that keeps an administrator is allowed |
 | `level1/user/UserRegistrationRaceTest` | Testcontainers + Spring | Two sign-ups on an empty table are serialized: the one that waits sees the first user and is not promoted to administrator |
 | `level1/user/UserRepositoryTest` | Testcontainers + Spring | `UserRepository.updateProfile` applies optimistic locking and cannot change `email` or `passwordHash`; the lookup of ids by name keeps soft-deleted accounts |
 | `level1/user/UserServiceTest` | Plain JUnit + Mockito | The registration rate-limit counter in `UserService.register`: keyed on the client IP, counts only `DuplicateKeyException` failures, throws `TooManyAttemptsException` at the threshold |

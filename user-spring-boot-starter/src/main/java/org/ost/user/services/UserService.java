@@ -7,6 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.ost.platform.audit.spi.AuditPort;
 import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.core.FailureRateLimiter;
+import org.ost.platform.core.LastAdministratorException;
 import org.ost.platform.user.dto.SignUpDto;
 import org.ost.platform.user.dto.UserDto;
 import org.ost.platform.user.dto.UserFilterDto;
@@ -41,11 +42,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/**
- * User domain business logic -- filtered queries, registration (first-user auto-admin promotion,
- * Caffeine-backed rate-limiting), profile updates, soft-delete, retention-purge candidate lookup
- * and purge, and Spring Security principal construction/refresh.
- */
+/** User domain logic: filtered queries, registration (first-user admin promotion, rate limiting), profile update, soft-delete, retention purge and security principal refresh. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -77,7 +74,13 @@ public class UserService {
     @Transactional
     public void save(@NonNull UserProfileDto dto, @NonNull Long actingUserId) {
         log.info("User profile update: id={}", dto.id());
-        repository.findActiveById(dto.id()).orElseThrow();
+        if (dto.role() != Role.ADMIN) {
+            repository.lockAdministrators();
+        }
+        User existing = repository.findActiveById(dto.id()).orElseThrow();
+        if (existing.getRole() == Role.ADMIN && dto.role() != Role.ADMIN) {
+            requireAnotherAdministrator(existing.getId());
+        }
         repository.updateProfile(dto);
         repository.findActiveById(dto.id()).ifPresent(updated ->
                 auditPortFactory.ifAvailable(p -> p.captureUpdate(updated.getId(),
@@ -88,11 +91,21 @@ public class UserService {
     @Transactional
     public void delete(@NonNull Long userId, @NonNull Long actingUserId) {
         log.info("User delete: id={}", userId);
+        repository.lockAdministrators();
         User before = repository.findActiveById(userId).orElseThrow();
+        if (before.getRole() == Role.ADMIN) {
+            requireAnotherAdministrator(userId);
+        }
         if (repository.softDelete(userId, actingUserId) == 0) {
             throw new NoSuchElementException("User " + userId + " not found");
         }
         auditPortFactory.ifAvailable(p -> p.captureDeletion(userId, toSnapshot(before), actingUserId));
+    }
+
+    private void requireAnotherAdministrator(Long leavingAdministratorId) {
+        if (repository.countActiveAdministratorsExcluding(leavingAdministratorId) == 0) {
+            throw new LastAdministratorException("Account " + leavingAdministratorId + " is the last active administrator");
+        }
     }
 
     public Set<Long> findDeletedIds(@NonNull Set<Long> ids) {

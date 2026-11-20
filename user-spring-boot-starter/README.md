@@ -12,7 +12,7 @@ Spring Security principal construction, exposed to the rest of the reactor as na
 - Profile updates, scoped by construction to a narrower set of columns than registration writes
   (see Data flow below for how).
 - Soft-delete (`UserService.save`/`delete` read the account through `UserRepository.findActiveById`,
-  so a soft-deleted account is neither updated nor deleted again), plus
+  so a soft-deleted account is neither updated nor deleted again; deleting or demoting the last active administrator is refused with `LastAdministratorException` under a transaction-scoped advisory lock), plus
   `findIdsDeletedOlderThan`/`purge` as plain, single-domain retention-purge
   primitives — the cross-domain "is this candidate still referenced elsewhere" check and the
   scheduled job that calls these two methods both live in `marketplace-orchestrator`'s

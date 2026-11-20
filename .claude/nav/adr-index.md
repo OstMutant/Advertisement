@@ -102,6 +102,9 @@ yet — not zero.
 | ADR-007 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | `run.sh` auto-detects starter staleness instead of a manual skip-`-am` flag |
 | ADR-008 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | Test package-private/private internal logic through its public entry point, never through a same-package trick or a widened production visibility |
 | ADR-010 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | `@Tag("testcontainers")` on the shared base class + Surefire `excludedGroups`; `SharedEnvConfig` gains a testable overload |
+| ADR-095 (marketplace-app) | marketplace-app | Accepted |  | 1 | An invariant that a statement snapshot cannot protect is guarded by a transaction-scoped advisory lock taken before the statement that reads it |
+| ADR-095 (marketplace-app) | user-spring-boot-starter | Accepted |  | 1 | An invariant that a statement snapshot cannot protect is guarded by a transaction-scoped advisory lock taken before the statement that reads it |
+| ADR-095 (marketplace-app) | feedback-spring-boot-starter | Accepted |  | 1 | An invariant that a statement snapshot cannot protect is guarded by a transaction-scoped advisory lock taken before the statement that reads it |
 | ADR-094 (marketplace-app) | marketplace-app | Accepted |  | 1 | User emails are stored and compared in lower case |
 | ADR-094 (marketplace-app) | user-spring-boot-starter | Accepted |  | 1 | User emails are stored and compared in lower case |
 | ADR-094 (marketplace-app) | marketplace-rest-api | Accepted |  | 1 | User emails are stored and compared in lower case |

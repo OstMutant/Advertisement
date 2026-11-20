@@ -4,6 +4,7 @@ import org.ost.orchestrator.services.AccessDeniedException;
 import org.ost.platform.apikey.model.ApiKeyAlreadyRevokedException;
 import org.ost.platform.core.EditWindowClosedException;
 import org.ost.platform.core.OptionalComponentUnavailableException;
+import org.ost.platform.core.LastAdministratorException;
 import org.ost.platform.core.SelfActionNotAllowedException;
 import org.ost.platform.core.StaleWriteException;
 import org.ost.platform.core.TooManyAttemptsException;
@@ -29,10 +30,7 @@ import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
-/**
- * Maps the exceptions the external REST API's own controllers can throw to HTTP status codes —
- * scoped to {@code org.ost.restapi.api} and its sub-packages, never touches Vaadin's own error handling.
- */
+/** Maps the exceptions of the external REST API's controllers to HTTP statuses; scoped to {@code org.ost.restapi.api}, so Vaadin's own error handling is untouched. */
 @RestControllerAdvice(basePackages = "org.ost.restapi.api")
 public class ApiExceptionHandler {
 
@@ -53,6 +51,12 @@ public class ApiExceptionHandler {
     @ResponseStatus(HttpStatus.CONFLICT)
     public ErrorResponse handleDuplicateKey(DuplicateKeyException ex) {
         return new ErrorResponse("A resource with this value already exists.");
+    }
+
+    @ExceptionHandler(LastAdministratorException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse handleLastAdministrator(LastAdministratorException ex) {
+        return new ErrorResponse("The last active administrator cannot be removed or demoted.");
     }
 
     @ExceptionHandler(ApiKeyAlreadyRevokedException.class)

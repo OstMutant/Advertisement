@@ -3,6 +3,7 @@ package org.ost.restapi.api.error;
 import org.junit.jupiter.api.Test;
 import org.ost.orchestrator.services.AccessDeniedException;
 import org.ost.platform.core.EditWindowClosedException;
+import org.ost.platform.core.LastAdministratorException;
 import org.ost.platform.core.OptionalComponentUnavailableException;
 import org.ost.platform.core.SelfActionNotAllowedException;
 import org.ost.platform.core.StaleWriteException;
@@ -31,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** Unit tests for {@link ApiExceptionHandler}'s exception-to-status mappings. */
+/** Unit tests for {@link ApiExceptionHandler}: the response body of each mapping; only the 503 and 429 mappings assert the status. */
 class ApiExceptionHandlerTest {
 
     private final ApiExceptionHandler handler = new ApiExceptionHandler();
@@ -65,6 +66,13 @@ class ApiExceptionHandlerTest {
         ErrorResponse response = handler.handleStaleWrite(new StaleWriteException("stale"));
 
         assertThat(response.message()).isNotBlank();
+    }
+
+    @Test
+    void handleLastAdministrator_returnsAFixedMessageWithoutTheAccountId() {
+        ErrorResponse response = handler.handleLastAdministrator(new LastAdministratorException("Account 7 is the last active administrator"));
+
+        assertThat(response.message()).isEqualTo("The last active administrator cannot be removed or demoted.");
     }
 
     @Test

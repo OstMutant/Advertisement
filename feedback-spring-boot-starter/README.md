@@ -15,7 +15,7 @@ direct imports between sibling modules") to resolve it.
   from Spring Data JDBC's `OptimisticLockingFailureException` into `StaleWriteException` in
   `FeedbackRepository.saveContent`.
 - `feedback_aggregate` — `avg_rating`/`review_count` recomputed and upserted in the same
-  transaction as every feedback write (`FeedbackRepository.upsertAggregate`); no column is added
+  transaction as every feedback write (`FeedbackRepository.upsertAggregate`, which takes a per-entity advisory lock first so overlapping writes of one entity do not overwrite each other's count); no column is added
   to `provider_profile`/`advertisement` for this.
 - A query for the entities of a type whose stored average (one decimal, as users see it) and visible
   review count reach two thresholds, read from `feedback_aggregate` alone.

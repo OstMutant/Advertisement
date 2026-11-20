@@ -44,6 +44,7 @@ codebase's actor-reference-column convention, e.g. `advertisement.created_by`)
   starter-module-level port-split rationale.
 - `@EnableJdbcRepositories(basePackages = "org.ost.user.repository")` declared in `UserAutoConfiguration`.
 - First registered user is auto-promoted to `ADMIN` role — enforced in `UserService`, which takes a transaction-scoped advisory lock (`UserRepository.lockRegistrations`) first so two concurrent sign-ups on an empty table cannot both become administrators.
+- The last active administrator cannot be deleted or demoted: `UserService.delete` takes a transaction-scoped advisory lock (`UserRepository.lockAdministrators`) first, and `UserService.save` does when the new role is not `ADMIN`; after the lock the stored target is read and `LastAdministratorException` (`platform-commons`) is thrown when it is an administrator and no other active one exists, so two administrators removing each other at once cannot leave none. The REST adapter answers 409. See `.claude/nav/adr-index.md` for the lock rule.
 - `@PreAuthorize` must NOT be placed at class level on service beans — see `.claude/rules/marketplace-app.md`.
 - `passwordEncoder()` bean in `UserAutoConfiguration` uses
   `PasswordEncoderFactories.createDelegatingPasswordEncoder()` (not a raw `BCryptPasswordEncoder`)
