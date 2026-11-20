@@ -10,7 +10,7 @@ was chosen over OAuth2 for this).
 - Key issuance (`create`) — generates a high-entropy raw key, stores only its SHA-256 hash, and
   returns the raw value exactly once (never retrievable again).
 - Key resolution (`resolveActorId`) — hashes an incoming raw key and looks up its owner, used on
-  every bearer-authenticated request; best-effort `last_used_at` touch on a successful resolve.
+  every bearer-authenticated request; best-effort `last_used_at` touch on a successful resolve, written at most once a minute.
 - Listing (`listForActor`), revocation (`revoke`), and bulk cleanup (`deleteAllForActor`, called by
   `UserDeleteService` when the owning account is deleted), all scoped to a single actor's own keys.
   `revoke` fails with not-found for an unknown or foreign key, and with an already-revoked error

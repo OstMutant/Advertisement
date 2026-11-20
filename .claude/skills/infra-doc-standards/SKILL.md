@@ -361,7 +361,7 @@ get a short `same as <file>` instead of restating the content — only fields wi
 
 ```bat
 @echo off
-REM ── Header ──────────────────────────────────────────────────────────────────
+REM --- Header ---------------------------------------------------------------
 REM Description: Full prod deploy -- builds Docker image from scratch, starts all services on port 8081.
 REM Usage:
 REM   scripts\deploy-and-run.bat                    -- full image rebuild + start
@@ -376,7 +376,7 @@ REM Outputs:
 REM   Filtered console output (WSL/Git Bash): bash scripts/deploy-and-run.sh 2>&1 | tee /tmp/deploy.log | grep -E "BUILD|ERROR|Started|Waiting|ready|FAILED"
 REM   Stream full app log after deploy: docker logs -f marketplace-app
 REM Returns: same as scripts/deploy-and-run.sh (0 = success, non-zero = build/startup failure).
-REM ────────────────────────────────────────────────────────────────────────────
+REM ---------------------------------------------------------------------------
 ```
 
 Why this example: `Usage`/`Outputs` keep full text here instead of `same as scripts/deploy-and-run.sh`

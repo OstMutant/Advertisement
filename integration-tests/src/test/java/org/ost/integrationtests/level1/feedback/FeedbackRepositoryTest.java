@@ -171,6 +171,68 @@ class FeedbackRepositoryTest extends AbstractPostgresIntegrationTest {
     }
 
     @Test
+    void findByEntity_equalCreatedAt_pagesTogetherEqualTheFullListByDescendingId() {
+        Long entityId = newEntityId();
+        Instant tied = Instant.parse("2026-01-01T00:00:00Z");
+        for (long author = 1; author <= 5; author++) {
+            Feedback feedback = createFeedback(author, EntityType.PROVIDER_PROFILE, entityId, 4, "Review " + author);
+            backdateContentCreatedAt(feedback.getContentId(), tied);
+        }
+
+        List<Long> full = feedbackRepository.findByEntity(EntityType.PROVIDER_PROFILE, entityId, PageRequest.of(0, 10))
+                .stream().map(FeedbackView::id).toList();
+        List<Long> paged = new java.util.ArrayList<>();
+        for (int page = 0; page < 3; page++) {
+            feedbackRepository.findByEntity(EntityType.PROVIDER_PROFILE, entityId, PageRequest.of(page, 2))
+                    .forEach(view -> paged.add(view.id()));
+        }
+
+        assertThat(full).isSortedAccordingTo(java.util.Comparator.reverseOrder());
+        assertThat(paged).isEqualTo(full);
+    }
+
+    @Test
+    void findHiddenFeedback_equalCreatedAt_pagesTogetherEqualTheFullListByAscendingId() {
+        Long entityId = newEntityId();
+        Instant tied = Instant.parse("2026-01-01T00:00:00Z");
+        for (long author = 1; author <= 5; author++) {
+            Feedback feedback = createFeedback(author, EntityType.PROVIDER_PROFILE, entityId, 4, "Review " + author);
+            feedbackRepository.flagContent(feedback.getContentId(), "reported");
+            backdateContentCreatedAt(feedback.getContentId(), tied);
+        }
+
+        List<Long> full = feedbackRepository.findHiddenFeedback(PageRequest.of(0, 10)).stream().map(FeedbackView::id).toList();
+        List<Long> paged = new java.util.ArrayList<>();
+        for (int page = 0; page < 3; page++) {
+            feedbackRepository.findHiddenFeedback(PageRequest.of(page, 2)).forEach(view -> paged.add(view.id()));
+        }
+
+        assertThat(full).hasSize(5).isSorted();
+        assertThat(paged).isEqualTo(full);
+    }
+
+    @Test
+    void findHiddenComments_equalCreatedAt_pagesTogetherEqualTheFullListByAscendingId() {
+        Long entityId = newEntityId();
+        Instant tied = Instant.parse("2026-01-01T00:00:00Z");
+        for (long author = 1; author <= 5; author++) {
+            Feedback feedback = createFeedback(author, EntityType.PROVIDER_PROFILE, entityId, 4, "Review " + author);
+            FeedbackComment comment = createComment(feedback.getId(), 99L, "Reply " + author);
+            feedbackRepository.flagContent(comment.getContentId(), "reported");
+            backdateContentCreatedAt(comment.getContentId(), tied);
+        }
+
+        List<Long> full = feedbackRepository.findHiddenComments(PageRequest.of(0, 10)).stream().map(FeedbackCommentView::id).toList();
+        List<Long> paged = new java.util.ArrayList<>();
+        for (int page = 0; page < 3; page++) {
+            feedbackRepository.findHiddenComments(PageRequest.of(page, 2)).forEach(view -> paged.add(view.id()));
+        }
+
+        assertThat(full).hasSize(5).isSorted();
+        assertThat(paged).isEqualTo(full);
+    }
+
+    @Test
     void count_returnsNumberOfEntriesForEntity() {
         Long entityId = newEntityId();
         createFeedback(1L, EntityType.PROVIDER_PROFILE, entityId, 4, "First.");

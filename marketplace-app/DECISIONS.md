@@ -2529,7 +2529,7 @@ types implement `Configurable`, contradicting the `UiComponentFactory` vs `Compo
 
 **Status:** Accepted
 
-**Changed:** 2026-11-15
+**Changed:** 2026-11-20
 
 **Verified:** 2026-11-16
 
@@ -2585,14 +2585,14 @@ overlay's open/closed state.
    `AdvertisementCardView.createDescription()`'s inline Jsoup call — a second real consumer (the
    OG listener needs the same HTML→plain-text excerpt for `og:description`), following this
    project's "shared file only once two or more consumers need it" rule.
-4. `app.public-base-url` (config key, `application.yml`, defaults to `http://localhost:8080`,
-   overridable via `APP_PUBLIC_URL` env var in prod) — the absolute base every `/ads/{id}` URL is
+4. `app.public-base-url` (config key; `application.yml` defaults it to `http://localhost:8080` for
+   the `dev` profile, `application-prod.yml` has no default and the production start fails without
+   `APP_PUBLIC_URL`) — the absolute base every `/ads/{id}` URL is
    built from. `scripts/deploy-and-run/run.sh` passes `-e APP_PUBLIC_URL="http://localhost:$APP_PORT"` to the
    app container (mirroring the existing `S3_PUBLIC_URL` pattern), since the app container's
    internal port 8080 is published to host port 8081 by default (`APP_PORT`, 8080 reserved for
-   local IntelliJ dev server) — the config's own `http://localhost:8080` default would otherwise
-   point at an unreachable port for local runs. Any real deployment (Render, etc.) still needs its
-   own `APP_PUBLIC_URL` pointing at the actual public domain.
+   local IntelliJ dev server). Any real deployment (Render, etc.) needs its own `APP_PUBLIC_URL`
+   pointing at the actual public domain.
 5. **Share button:** `AppLinkService.advertisementUrl(Long id)` (`ui/views/services/`) is the
    single place that builds the `{app.public-base-url}/ads/{id}` shape. `ShareUtil.share(Component,
    String url, String title, Runnable onCopied)` (`ui/views/utils/`) tries
@@ -2649,6 +2649,7 @@ predicted would be needed.
 
 **History:**
 - 2026-11-15: was history sync through `UI.getCurrent().getPage().getHistory().pushState(...)` and `SitemapController` in `marketplace-app`; now `BrowserHistoryUtil.pushStateWithBaseSync(...)` and `SitemapController` in `marketplace-rest-api` over `SitemapService` in `marketplace-orchestrator`
+- 2026-11-20: was app.public-base-url defaulting to http://localhost:8080 in every profile, so a production start without APP_PUBLIC_URL ran with localhost links; now the prod profile has no default and refuses to start without it; reason: links, Open Graph tags and the sitemap must never carry localhost in production.
 
 ## ADR-063: List stability after edit — splice-in-place instead of full refresh (Advertisement, User, Taxon)
 

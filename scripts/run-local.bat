@@ -10,7 +10,7 @@ REM   (no --prod)      dev profile, Vaadin dev mode, port 8080
 REM   <path>           override JAVA_HOME (default D:\Program Files\Java\jdk-25) for either mode
 REM Uses: cmd.exe, mvnw.cmd, java.
 REM Env: sets JAVA_HOME/PATH for the build itself; with --prod, also sets
-REM   SPRING_PROFILES_ACTIVE/DB_*/S3_* for the running app -- none read from the caller's shell.
+REM   SPRING_PROFILES_ACTIVE/APP_PUBLIC_URL/DB_*/S3_* for the running app -- fixed in this script, only PATH is extended from the caller's shell.
 REM Input: repo source; marketplace-app\target\marketplace-app-*.jar (built by this same script
 REM   before running it).
 REM Outputs: running application on port 8080.
@@ -52,6 +52,7 @@ if "%PROD%"=="1" (
   set S3_SECRET_KEY=admin12345
   set S3_REGION=us-east-1
   set S3_PUBLIC_URL=http://localhost:9000/advertisement
+  set APP_PUBLIC_URL=http://localhost:8080
   for %%f in ("%ROOT%\marketplace-app\target\marketplace-app-*.jar") do (
     java -jar "%%f"
   )

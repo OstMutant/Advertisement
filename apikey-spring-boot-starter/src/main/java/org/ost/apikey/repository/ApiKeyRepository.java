@@ -13,10 +13,7 @@ import java.sql.Timestamp;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * JdbcClient-backed bespoke queries for {@code api_key} -- the trivial save/find lives in
- * {@link ApiKeyCrudRepository} instead.
- */
+/** JdbcClient-backed bespoke queries for {@code api_key} -- the trivial save/find lives in {@link ApiKeyCrudRepository} instead. */
 @Slf4j
 @Repository
 @RequiredArgsConstructor
@@ -93,10 +90,10 @@ public class ApiKeyRepository {
                   .update();
     }
 
-    // Updates last_used_at and logs a warning instead of throwing on failure.
+    // Sets last_used_at at most once a minute, in one statement, and logs a warning instead of throwing on failure.
     public void touchLastUsed(@NonNull Long id) {
         try {
-            jdbcClient.sql("UPDATE api_key SET last_used_at = NOW() WHERE id = :id")
+            jdbcClient.sql("UPDATE api_key SET last_used_at = NOW() WHERE id = :id AND (last_used_at IS NULL OR last_used_at < NOW() - INTERVAL '1 minute')")
                       .paramSource(new MapSqlParameterSource("id", id))
                       .update();
         } catch (Exception ex) {

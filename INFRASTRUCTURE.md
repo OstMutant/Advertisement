@@ -177,7 +177,7 @@ Key variables used by the application.
 | `S3_SECRET_KEY` | S3 secret key | — |
 | `S3_REGION` | S3 region | `us-east-1` / `auto` |
 | `S3_PUBLIC_URL` | Public base URL for file access | `http://localhost:9000/advertisement` |
-| `APP_PUBLIC_URL` | Public base URL of the app itself — used to build absolute deep-link/OG/sitemap URLs | `http://localhost:8080` |
+| `APP_PUBLIC_URL` | Public base URL of the app itself — used to build absolute deep-link/OG/sitemap URLs; required in the `prod` profile (the app does not start without it) | `http://localhost:8080` |
 
 ---
 

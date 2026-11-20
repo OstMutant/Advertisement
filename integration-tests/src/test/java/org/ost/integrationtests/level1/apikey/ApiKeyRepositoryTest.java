@@ -22,7 +22,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Verifies ApiKeyRepository key lookup, ownership filtering and revocation against real Postgres, with one seeded user per test. */
+/** Verifies ApiKeyRepository key lookup, ownership filtering, revocation, the once-a-minute last-used touch and bulk delete against real Postgres, with one seeded user per test. */
 @SpringBootTest(classes = {
         UserAutoConfiguration.class,
         ApiKeyAutoConfiguration.class,
@@ -153,6 +153,29 @@ class ApiKeyRepositoryTest extends AbstractPostgresIntegrationTest {
         apiKeyRepository.touchLastUsed(saved.getId());
 
         assertThat(apiKeyRepository.findByActorId(userId).getFirst().getLastUsedAt()).isNotNull();
+    }
+
+    @Test
+    void touchLastUsed_secondTouchWithinAMinute_keepsTheFirstTimestamp() {
+        ApiKey saved = saveKey("hash-" + UUID.randomUUID());
+        apiKeyRepository.touchLastUsed(saved.getId());
+        var first = apiKeyRepository.findByActorId(userId).getFirst().getLastUsedAt();
+
+        apiKeyRepository.touchLastUsed(saved.getId());
+
+        assertThat(apiKeyRepository.findByActorId(userId).getFirst().getLastUsedAt()).isEqualTo(first);
+    }
+
+    @Test
+    void touchLastUsed_valueOlderThanAMinute_isUpdated() {
+        ApiKey saved = saveKey("hash-" + UUID.randomUUID());
+        jdbcClient.sql("UPDATE api_key SET last_used_at = NOW() - INTERVAL '2 minutes' WHERE id = :id")
+                .param("id", saved.getId()).update();
+        var stale = apiKeyRepository.findByActorId(userId).getFirst().getLastUsedAt();
+
+        apiKeyRepository.touchLastUsed(saved.getId());
+
+        assertThat(apiKeyRepository.findByActorId(userId).getFirst().getLastUsedAt()).isAfter(stale);
     }
 
     @Test

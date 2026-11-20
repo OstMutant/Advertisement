@@ -212,7 +212,7 @@ public class FeedbackRepository {
                 .addValue("entityType", entityType.name())
                 .addValue("entityId", entityId);
         String pageClause = PaginationSqlBuilder.pageLimit(params, pageable);
-        return jdbcClient.sql(VIEW_SELECT + " WHERE f.entity_type = :entityType AND f.entity_id = :entityId ORDER BY c.created_at DESC" + pageClause)
+        return jdbcClient.sql(VIEW_SELECT + " WHERE f.entity_type = :entityType AND f.entity_id = :entityId ORDER BY c.created_at DESC, c.id DESC" + pageClause)
                 .paramSource(params)
                 .query(VIEW_ROW_MAPPER)
                 .list();
@@ -367,7 +367,7 @@ public class FeedbackRepository {
         MapSqlParameterSource params = new MapSqlParameterSource();
         String pageClause = PaginationSqlBuilder.pageLimit(params, pageable);
         params.addValue("status", status.name());
-        return jdbcClient.sql(VIEW_SELECT + " WHERE c.moderation_status = :status ORDER BY c.created_at ASC" + pageClause)
+        return jdbcClient.sql(VIEW_SELECT + " WHERE c.moderation_status = :status ORDER BY c.created_at ASC, c.id ASC" + pageClause)
                 .paramSource(params)
                 .query(VIEW_ROW_MAPPER)
                 .list();
@@ -377,7 +377,7 @@ public class FeedbackRepository {
         MapSqlParameterSource params = new MapSqlParameterSource();
         String pageClause = PaginationSqlBuilder.pageLimit(params, pageable);
         params.addValue("status", status.name());
-        return jdbcClient.sql(COMMENT_VIEW_SELECT + " WHERE c.moderation_status = :status ORDER BY c.created_at ASC" + pageClause)
+        return jdbcClient.sql(COMMENT_VIEW_SELECT + " WHERE c.moderation_status = :status ORDER BY c.created_at ASC, c.id ASC" + pageClause)
                 .paramSource(params)
                 .query(COMMENT_VIEW_ROW_MAPPER)
                 .list();

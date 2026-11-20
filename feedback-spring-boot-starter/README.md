@@ -42,7 +42,7 @@ persistence through `FeedbackRepository`:
 - `deleteByEntity` hard-deletes every entry of one owning entity with its reply, rating and
   content rows and the entity's `feedback_aggregate` row, in one `@Transactional` call.
 - `findForEntity`/`count` read paginated entries for one owning entity, ordered by `created_at
-  DESC`.
+  DESC`, then `id DESC`.
 - `getAggregate` reads the denormalized `feedback_aggregate` row, or a zero-value default when no
   feedback exists yet for that entity.
 
