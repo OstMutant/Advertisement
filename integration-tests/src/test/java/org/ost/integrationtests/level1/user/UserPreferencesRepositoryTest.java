@@ -103,6 +103,27 @@ class UserPreferencesRepositoryTest extends AbstractPostgresIntegrationTest {
     }
 
     @Test
+    void loadSettings_unreadableStoredJson_returnsDefaults() {
+        Long actorId = userRepository.save(User.builder()
+                .name("Unreadable Row User")
+                .email("unreadable-" + UUID.randomUUID() + "@example.com")
+                .passwordHash("hash")
+                .role(Role.USER)
+                .build()).getId();
+        jdbcClient.sql("""
+                        INSERT INTO user_preferences (actor_id, settings)
+                        VALUES (:actorId, '{"adsPageSize":"abc","version":0}'::jsonb)
+                        """)
+                .paramSource(new MapSqlParameterSource("actorId", actorId))
+                .update();
+
+        UserSettingsDto loaded = preferencesRepository.loadSettings(actorId);
+
+        assertThat(loaded.getAdsPageSize()).isEqualTo(UserSettingsDto.defaultSettings().getAdsPageSize());
+        assertThat(loaded.getSchemaVersion()).isEqualTo(UserSettingsDto.SCHEMA_VERSION);
+    }
+
+    @Test
     void insertDefault_freshActor_localeIsNullAndSettingsAreDefaults() {
         Long actorId = createTestUserWithPreferences();
 

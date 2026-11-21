@@ -206,6 +206,36 @@ class FeedbackCommentWriteServiceTest extends AbstractPostgresIntegrationTest {
     }
 
     @Test
+    void saveComment_editBySoftDeletedAuthor_throwsAccessDeniedException() {
+        Long ownerId = newUser("Owner");
+        Long providerProfileId = newProviderProfile(ownerId);
+        Long reviewerId = newUser("Reviewer");
+        FeedbackDto feedback = newFeedback(reviewerId, providerProfileId);
+        FeedbackCommentDto reply = feedbackCommentWriteService.saveComment(
+                new FeedbackCommentSaveDto(null, feedback.id(), ownerId, "First reply.", null));
+        userRepository.softDelete(ownerId, reviewerId);
+
+        assertThatThrownBy(() -> feedbackCommentWriteService.saveComment(
+                new FeedbackCommentSaveDto(reply.id(), feedback.id(), ownerId, "Edit after delete.", reply.version())))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void deleteComment_bySoftDeletedAuthor_throwsAccessDeniedException() {
+        Long ownerId = newUser("Owner");
+        Long providerProfileId = newProviderProfile(ownerId);
+        Long reviewerId = newUser("Reviewer");
+        FeedbackDto feedback = newFeedback(reviewerId, providerProfileId);
+        FeedbackCommentDto reply = feedbackCommentWriteService.saveComment(
+                new FeedbackCommentSaveDto(null, feedback.id(), ownerId, "First reply.", null));
+        userRepository.softDelete(ownerId, reviewerId);
+
+        assertThatThrownBy(() -> feedbackCommentWriteService.deleteComment(reply.id(), ownerId))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThat(feedbackPort.findCommentByFeedback(feedback.id())).isPresent();
+    }
+
+    @Test
     void deleteComment_byAuthor_succeeds() {
         Long ownerId = newUser("Owner");
         Long providerProfileId = newProviderProfile(ownerId);

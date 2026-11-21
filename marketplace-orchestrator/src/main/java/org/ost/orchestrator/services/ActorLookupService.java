@@ -34,6 +34,11 @@ public class ActorLookupService {
         return userPortFactory.findIfAvailable().flatMap(p -> p.findActiveById(id));
     }
 
+    /** Throws unless the account is active, so a soft-deleted actor cannot write. */
+    public void requireActive(@NonNull Long id) {
+        findActiveById(id).orElseThrow(() -> new AccessDeniedException("User " + id + " is not active"));
+    }
+
     public Map<Long, String> findActorNames(@NonNull Collection<Long> ids) {
         return userPortFactory.findIfAvailable()
                 .map(p -> p.findActorNames(ids))

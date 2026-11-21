@@ -16,6 +16,7 @@ import java.util.NoSuchElementException;
  * of its feedback entries. The owner-check lives here, not in feedback-spring-boot-starter (a
  * starter must not depend on ProviderProfilePort) and not in FeedbackAccessService (adding a
  * third *Port dependency there would exceed the orchestrator's 2-port composition limit).
+ * Only an active account may edit or delete a reply.
  */
 @Service
 @RequiredArgsConstructor
@@ -24,6 +25,7 @@ public class FeedbackCommentWriteService {
     private final FeedbackAccessService      feedbackAccessService;
     private final ProviderProfileReadService providerProfileReadService;
     private final AuthorizationService       authorizationService;
+    private final ActorLookupService         actorLookupService;
 
     private static final String NOT_FOUND_SUFFIX = " not found";
 
@@ -55,6 +57,7 @@ public class FeedbackCommentWriteService {
     }
 
     private void requireCommentAuthor(Long commentId, Long actingUserId) {
+        actorLookupService.requireActive(actingUserId);
         FeedbackCommentDto comment = feedbackAccessService.findCommentById(commentId)
                 .orElseThrow(() -> new NoSuchElementException("FeedbackComment " + commentId + NOT_FOUND_SUFFIX));
         if (!comment.authorId().equals(actingUserId)) {

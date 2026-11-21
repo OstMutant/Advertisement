@@ -22,6 +22,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -38,12 +39,31 @@ class FeedbackWriteServiceTest {
 
     @Mock private FeedbackAccessService feedbackAccessService;
     @Mock private ProviderProfileReadService providerProfileReadService;
+    @Mock private ActorLookupService actorLookupService;
 
     private FeedbackWriteService service;
 
     @BeforeEach
     void setUp() {
-        service = new FeedbackWriteService(feedbackAccessService, providerProfileReadService);
+        service = new FeedbackWriteService(feedbackAccessService, providerProfileReadService, actorLookupService);
+    }
+
+    @Test
+    void create_notActiveUser_throwsAndNeverSaves() {
+        doThrow(new AccessDeniedException("User 10 is not active")).when(actorLookupService).requireActive(AUTHOR_ID);
+
+        assertThatThrownBy(() -> service.create(AUTHOR_ID, PROFILE_ID, 5, "Great"))
+                .isInstanceOf(AccessDeniedException.class);
+        verify(feedbackAccessService, never()).save(any(), any());
+    }
+
+    @Test
+    void edit_notActiveUser_throwsAndNeverSaves() {
+        doThrow(new AccessDeniedException("User 10 is not active")).when(actorLookupService).requireActive(AUTHOR_ID);
+
+        assertThatThrownBy(() -> service.edit(AUTHOR_ID, FEEDBACK_ID, 4, "Edited", 1L))
+                .isInstanceOf(AccessDeniedException.class);
+        verify(feedbackAccessService, never()).save(any(), any());
     }
 
     @Test

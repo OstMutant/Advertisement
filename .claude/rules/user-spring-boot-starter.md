@@ -55,7 +55,7 @@ codebase's actor-reference-column convention, e.g. `advertisement.created_by`)
   `request.getRemoteAddr()` and passes it down. Rate-limited by two in-memory
   limiters per address: 5 `DuplicateKeyException` failures / 15 min, and successful registrations
   capped by `marketplace.registration.max-per-hour` (default 10 / hour; a failed duplicate does not
-  count toward it) (see `.claude/nav/adr-index.md`).
+  count toward it); the hourly check runs under the lock `UserRepository.lockRegistrations` takes, so check and record are one critical section per instance (see `.claude/nav/adr-index.md`).
 - `User.version` (`@Version`) is used by `UserRepository.save()` (registration, via
   `UserCrudRepository`). The real profile-edit path (`UserService.save()` →
   `UserRepository.updateProfile()`) goes through a second, narrower entity —

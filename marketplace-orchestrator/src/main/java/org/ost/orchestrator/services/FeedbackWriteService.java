@@ -12,15 +12,17 @@ import org.springframework.stereotype.Service;
 
 import java.util.NoSuchElementException;
 
-/** Writes a provider profile's reviews on behalf of a signed-in user: the caller is always the author, an edit only touches the caller's own review, the reviewed profile must exist, its owner cannot review their own profile, and a new review is written only while the profile still exists (locked against a concurrent delete). */
+/** Writes a provider profile's reviews on behalf of a signed-in user: the caller must be an active account and is always the author, an edit only touches the caller's own review, the reviewed profile must exist, its owner cannot review their own profile, and a new review is written only while the profile still exists (locked against a concurrent delete). */
 @Service
 @RequiredArgsConstructor
 public class FeedbackWriteService {
 
     private final FeedbackAccessService feedbackAccessService;
     private final ProviderProfileReadService providerProfileReadService;
+    private final ActorLookupService actorLookupService;
 
     public FeedbackDto create(@NonNull Long actingUserId, @NonNull Long profileId, int rating, @NonNull String text) {
+        actorLookupService.requireActive(actingUserId);
         ProviderProfileDto profile = providerProfileReadService.findById(profileId)
                 .orElseThrow(() -> new NoSuchElementException("Provider profile " + profileId + " not found"));
         if (profile.getActorId().equals(actingUserId)) {
@@ -31,6 +33,7 @@ public class FeedbackWriteService {
     }
 
     public FeedbackDto edit(@NonNull Long actingUserId, @NonNull Long feedbackId, int rating, @NonNull String text, Long version) {
+        actorLookupService.requireActive(actingUserId);
         FeedbackDto existing = feedbackAccessService.findFeedbackById(feedbackId)
                 .orElseThrow(() -> new NoSuchElementException("Feedback " + feedbackId + " not found"));
         if (!existing.authorId().equals(actingUserId)) {

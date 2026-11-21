@@ -141,6 +141,7 @@ public class AttachmentRepository {
                                created_at, deleted_at, deleted_by_actor_id
                         FROM attachment
                         WHERE entity_type = :entityType AND entity_id = :entityId AND deleted_at IS NULL
+                        ORDER BY created_at ASC, id ASC
                         """)
                          .paramSource(new MapSqlParameterSource()
                                  .addValue("entityType", entityType.name())
@@ -153,6 +154,7 @@ public class AttachmentRepository {
         return jdbcClient.sql("""
                         SELECT url FROM attachment
                         WHERE entity_type = :entityType AND entity_id = :entityId AND deleted_at IS NULL
+                        ORDER BY created_at ASC, id ASC
                         """)
                          .paramSource(new MapSqlParameterSource()
                                  .addValue("entityType", entityType.name())

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.ost.integrationtests.AbstractPostgresIntegrationTest;
 import org.ost.integrationtests.support.RepositoryTestSupport;
 import org.ost.integrationtests.support.TestDataCleaner;
+import org.ost.platform.core.TooManyAttemptsException;
 import org.ost.platform.user.dto.SignUpDto;
 import org.ost.platform.user.dto.UserFilterDto;
 import org.ost.platform.user.model.EmailAddress;
@@ -20,8 +21,11 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -29,14 +33,16 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Two sign-ups on an empty table are serialized: the one that waits sees the first user and is not promoted to administrator. */
+/** Sign-ups are serialized: on an empty table the one that waits is not promoted to administrator, and concurrent sign-ups from one address never exceed the hourly cap. */
 @SpringBootTest(classes = {
         UserAutoConfiguration.class,
         RepositoryTestSupport.class
-})
+}, properties = "marketplace.registration.max-per-hour=" + UserRegistrationRaceTest.HOURLY_CAP)
 class UserRegistrationRaceTest extends AbstractPostgresIntegrationTest {
 
+    static final int HOURLY_CAP = 3;
     private static final int WAIT_SECONDS = 20;
+    private static final int CONCURRENT_SIGN_UPS = 8;
 
     @Autowired private UserService userService;
     @Autowired private UserRepository userRepository;
@@ -73,6 +79,38 @@ class UserRegistrationRaceTest extends AbstractPostgresIntegrationTest {
         }
 
         assertThat(userRepository.findByEmail(new EmailAddress(waitingEmail)).orElseThrow().getRole()).isEqualTo(Role.USER);
+    }
+
+    @Test
+    void register_concurrentSignUpsFromOneAddress_neverExceedTheHourlyCap() throws Exception {
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(CONCURRENT_SIGN_UPS);
+        List<Future<?>> signUps = new ArrayList<>();
+        try {
+            for (int i = 0; i < CONCURRENT_SIGN_UPS; i++) {
+                String email = "concurrent-" + UUID.randomUUID() + "@example.com";
+                signUps.add(executor.submit(() -> {
+                    start.await();
+                    userService.register(signUp(email), "203.0.113.20");
+                    return null;
+                }));
+            }
+            start.countDown();
+            int succeeded = 0;
+            for (Future<?> signUp : signUps) {
+                try {
+                    signUp.get(WAIT_SECONDS, TimeUnit.SECONDS);
+                    succeeded++;
+                } catch (ExecutionException e) {
+                    assertThat(e.getCause()).isInstanceOf(TooManyAttemptsException.class);
+                }
+            }
+            assertThat(succeeded).isEqualTo(HOURLY_CAP);
+        } finally {
+            executor.shutdownNow();
+        }
+
+        assertThat(userRepository.countByFilter(UserFilterDto.empty())).isEqualTo(HOURLY_CAP);
     }
 
     // Returns once another session is blocked on an advisory lock; fails when none ever is, i.e. when registrations are not serialized.

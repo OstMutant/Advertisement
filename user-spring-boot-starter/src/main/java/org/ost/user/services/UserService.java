@@ -144,10 +144,10 @@ public class UserService {
     @Transactional
     public void register(@Valid @NonNull SignUpDto dto, @NonNull String clientIp) {
         registerLimiter.checkAllowed(clientIp, "Too many failed registration attempts, try again later");
-        registrationLimiter.checkAllowed(clientIp, "Too many registrations from this address, try again later");
         log.info("User register: email={}", dto.getEmail());
         String passwordHash = passwordEncoder.encode(dto.getPassword());
         repository.lockRegistrations();
+        registrationLimiter.checkAllowed(clientIp, "Too many registrations from this address, try again later");
         String email = new EmailAddress(dto.getEmail()).value();
         User newUser = User.builder()
                 .name(dto.getName().trim())

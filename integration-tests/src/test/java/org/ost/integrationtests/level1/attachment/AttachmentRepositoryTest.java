@@ -276,4 +276,31 @@ class AttachmentRepositoryTest extends AbstractPostgresIntegrationTest {
 
         assertThat(bulkStats.get(11L).mainUrl()).isEqualTo(singleStats.mainUrl());
     }
+
+    @Test
+    void getByEntityIdAndGetActiveUrls_orderByCreatedAtThenId_notByInsertOrder() {
+        insertTiedRow(20L, "inserted-first.jpg", Instant.parse("2026-01-03T00:00:00Z"));
+        insertTiedRow(20L, "inserted-second.jpg", Instant.parse("2026-01-02T00:00:00Z"));
+        insertTiedRow(20L, "inserted-third.jpg", Instant.parse("2026-01-01T00:00:00Z"));
+
+        assertThat(attachmentRepository.getByEntityId(EntityType.ADVERTISEMENT, 20L))
+                .extracting(Attachment::getUrl)
+                .containsExactly("inserted-third.jpg", "inserted-second.jpg", "inserted-first.jpg");
+        assertThat(attachmentRepository.getActiveUrls(EntityType.ADVERTISEMENT, 20L))
+                .containsExactly("inserted-third.jpg", "inserted-second.jpg", "inserted-first.jpg");
+    }
+
+    @Test
+    void getByEntityIdAndGetActiveUrls_tiedCreatedAt_brokenByLowerId() {
+        Instant tiedInstant = Instant.parse("2026-01-02T00:00:00Z");
+        insertTiedRow(21L, "tied-first.jpg", tiedInstant);
+        insertTiedRow(21L, "tied-second.jpg", tiedInstant);
+        insertTiedRow(21L, "older.jpg", Instant.parse("2026-01-01T00:00:00Z"));
+
+        assertThat(attachmentRepository.getByEntityId(EntityType.ADVERTISEMENT, 21L))
+                .extracting(Attachment::getUrl)
+                .containsExactly("older.jpg", "tied-first.jpg", "tied-second.jpg");
+        assertThat(attachmentRepository.getActiveUrls(EntityType.ADVERTISEMENT, 21L))
+                .containsExactly("older.jpg", "tied-first.jpg", "tied-second.jpg");
+    }
 }
