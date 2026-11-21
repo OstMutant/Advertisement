@@ -80,7 +80,7 @@ public class AdvertisementTools {
     @McpTool(name = "createAdvertisement",
             description = "Creates a marketplace advertisement for the caller, who must send their API key. "
                     + "adKind is OFFER, REQUEST or PRODUCT; categoryIds takes category ids and cityTaxonId a city id, both from listTaxons. "
-                    + "The result has status and item of the new advertisement; location and etag are not returned, so read the version with getAdvertisement.",
+                    + "The result has status, item and etag of the new advertisement, the etag being its version for a later update or delete; location is not returned.",
             annotations = @McpTool.McpAnnotations(title = "Create an advertisement", readOnlyHint = false,
                     destructiveHint = false, idempotentHint = false, openWorldHint = false))
     public CallToolResult createAdvertisement(
@@ -96,7 +96,7 @@ public class AdvertisementTools {
     @McpTool(name = "updateAdvertisement",
             description = "Replaces the fields of one advertisement with the values sent. Only its author, an administrator or a moderator "
                     + "may call it, with their API key. etag is the version returned by getAdvertisement, sent as If-Match; "
-                    + "a stale etag is refused with HTTP 412. The result has status and item of the updated advertisement; no etag is returned.",
+                    + "a stale etag is refused with HTTP 412. The result has status, item and etag of the updated advertisement; the etag is the new version for a later If-Match.",
             annotations = @McpTool.McpAnnotations(title = "Update an advertisement", readOnlyHint = false,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
     public CallToolResult updateAdvertisement(
@@ -115,7 +115,7 @@ public class AdvertisementTools {
             description = "Changes only the fields named in patch, sent as a JSON merge patch; null clears categoryIds or cityTaxonId, and null on title, description or adKind is refused with HTTP 400. "
                     + "Only its author, an administrator or a moderator may call it, with their API key. "
                     + "etag is the version returned by getAdvertisement, sent as If-Match; a stale etag is refused with HTTP 412. "
-                    + "The result has status and item of the updated advertisement; no etag is returned.",
+                    + "The result has status, item and etag of the updated advertisement; the etag is the new version for a later If-Match.",
             annotations = @McpTool.McpAnnotations(title = "Patch an advertisement", readOnlyHint = false,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
     public CallToolResult patchAdvertisement(
@@ -167,7 +167,7 @@ public class AdvertisementTools {
                     + "Only its author, an administrator or a moderator may call it, with their API key. "
                     + "etag is the version returned by getAdvertisement, sent as If-Match; a stale etag is refused with HTTP 412. "
                     + "The gallery returns to the recorded gallery when the snapshot has one and is left unchanged otherwise. "
-                    + "The result has status and item of the restored advertisement; no etag is returned.",
+                    + "The result has status, item and etag of the restored advertisement; the etag is the new version for a later If-Match.",
             annotations = @McpTool.McpAnnotations(title = "Restore an advertisement from a snapshot", readOnlyHint = false,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
     public CallToolResult restoreAdvertisementFromSnapshot(

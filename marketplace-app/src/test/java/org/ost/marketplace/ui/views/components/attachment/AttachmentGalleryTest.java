@@ -16,6 +16,7 @@ import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.core.model.EntityType;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -54,7 +55,7 @@ class AttachmentGalleryTest {
     }
 
     private void loadedFromSnapshotWithNoItemsLeft() {
-        when(attachmentMediaService.getUrlsBySnapshotId(EntityType.ADVERTISEMENT, AD_ID, LOADED_SNAPSHOT_ID)).thenReturn(new String[0]);
+        when(attachmentMediaService.getUrlsBySnapshotId(EntityType.ADVERTISEMENT, AD_ID, LOADED_SNAPSHOT_ID)).thenReturn(Optional.of(new String[0]));
         gallery.loadFromSnapshotId(LOADED_SNAPSHOT_ID);
     }
 
@@ -116,5 +117,22 @@ class AttachmentGalleryTest {
 
         assertThat(recorded).isNull();
         verify(attachmentMediaService, never()).captureSnapshot(any(), any());
+    }
+
+    @Test
+    void loadFromSnapshotId_snapshotNotFound_leavesTheGalleryUntouchedAndLaterCommitDoesNotRestore() {
+        AttachmentItemDto kept = new AttachmentItemDto(1L, "https://img.test/kept.png", "kept.png", "image/png");
+        Object shown = ReflectionTestUtils.getField(gallery, "currentAttachments");
+        ReflectionTestUtils.invokeMethod(shown, "add", kept);
+        when(attachmentMediaService.getUrlsBySnapshotId(EntityType.ADVERTISEMENT, AD_ID, LOADED_SNAPSHOT_ID)).thenReturn(Optional.empty());
+
+        gallery.loadFromSnapshotId(LOADED_SNAPSHOT_ID);
+        Long recorded = gallery.commitTempUploads(EntityType.ADVERTISEMENT, AD_ID);
+
+        assertThat(ReflectionTestUtils.<Boolean>invokeMethod(shown, "contains", kept)).isTrue();
+        assertThat(ReflectionTestUtils.<Integer>invokeMethod(shown, "size")).isEqualTo(1);
+        assertThat(recorded).isNull();
+        verify(attachmentMediaService, never()).discardTempUploads(any());
+        verify(attachmentMediaService, never()).restoreToUrls(any(), any(), any());
     }
 }

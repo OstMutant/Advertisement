@@ -28,6 +28,7 @@
     </description>
 
     <properties>
+        <architecture.boundedContext>testing</architecture.boundedContext>
         <!-- Excludes the testcontainers group by default; the build-and-test script passes an empty value to run it. -->
         <surefire.excludedGroups>testcontainers</surefire.excludedGroups>
     </properties>

@@ -103,12 +103,13 @@ if [ -n "$bc_orch_mod" ]; then
     true
   done) || true)"$'\n'
 fi
-# Structural modules the domain map above doesn't cover -- fallback labels, confidence: manual
-# either way (both paths are heuristic, not extracted).
-MODULE_DOMAIN["marketplace-app"]="${MODULE_DOMAIN[marketplace-app]:-UI/Application Layer}"
-MODULE_DOMAIN["query-lib"]="${MODULE_DOMAIN[query-lib]:-Shared Kernel}"
-MODULE_DOMAIN["html-sanitizer-lib"]="${MODULE_DOMAIN[html-sanitizer-lib]:-Shared Kernel}"
-MODULE_DOMAIN["integration-tests"]="${MODULE_DOMAIN[integration-tests]:-Testing}"
+# Library and test modules have no domain box; their label comes from their role (confidence: manual).
+for bc_m in "${MODULES[@]}"; do
+  case "${MODULE_ROLE[$bc_m]}" in
+    library) MODULE_DOMAIN["$bc_m"]="${MODULE_DOMAIN[$bc_m]:-Shared Kernel}" ;;
+    testing) MODULE_DOMAIN["$bc_m"]="${MODULE_DOMAIN[$bc_m]:-Testing}" ;;
+  esac
+done
 
 # ── Table ownership per module, live from the real Liquibase changelogs (table name + module are
 # both derivable straight from liquibase-schema-to-json.js's output -- no markdown parsing needed).

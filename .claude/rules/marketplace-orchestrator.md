@@ -91,7 +91,9 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
   shape as `AdvertisementOwnerProfileLookupService` above.
 - `FeedbackWriteService` — the REST and Vaadin write path for a provider profile's review: the caller
   is always the review's author, an edit only touches the caller's own review
-  (`AccessDeniedException` otherwise), and the reviewed profile must exist (`ProviderProfileReadService`).
+  (`AccessDeniedException` otherwise), the reviewed profile must exist (`ProviderProfileReadService`), its owner cannot
+  review it (`SelfActionNotAllowedException`), and a new review is written only while the profile still exists (the profile
+  row is locked against a concurrent delete through `ProviderProfileReadService.existsPredicate`).
 - `PromotionRule` / `TopRatedPromotionRule` / `PromotionRefreshService` — keep promotion placements in
   step with the data a reason depends on. A rule (one bean per reason) says whether one entity
   qualifies and which entities do; `TopRatedPromotionRule` promotes a provider profile whose stored
@@ -124,7 +126,7 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
 - `AdvertisementReadService` — wraps `ComponentFactory<AdvertisementPort>`'s query methods
   (`findById`/`getFiltered`/`count`) so marketplace-app never holds a direct `AdvertisementPort`.
 - `ProviderProfileReadService` — the `ProviderProfilePort` equivalent of `AdvertisementReadService`,
-  wrapping `ComponentFactory<ProviderProfilePort>`'s `getFiltered`/`count`/`findById`/`isAvailable`
+  wrapping `ComponentFactory<ProviderProfilePort>`'s `getFiltered`/`count`/`findById`/`existsPredicate`/`isAvailable`
   for the public Providers catalog listing, distinct from `ProviderProfileSaveService`'s
   write/single-lookup methods. `getFiltered`/`count` ask `PromotionCatalogService` for the scope, so a
   promoted filter or sort works the same through every door; `getFilteredWithoutPromotion` is the same page without promotion marks, for callers that never show them (the sitemap).

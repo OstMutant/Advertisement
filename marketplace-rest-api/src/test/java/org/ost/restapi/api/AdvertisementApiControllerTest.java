@@ -28,6 +28,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
@@ -501,5 +502,73 @@ class AdvertisementApiControllerTest {
 
         mockMvc.perform(post("/api/advertisements/7/history/5/restore").header("If-Match", "\"3\""))
                 .andExpect(status().isPreconditionFailed());
+    }
+
+    // ── write responses: ETag and locale ─────────────────────────────────
+
+    @Test
+    void create_etagHeaderEqualsReturnedVersion() throws Exception {
+        AdvertisementInfoDto saved = AdvertisementInfoDto.builder().id(100L).version(7L).build();
+        when(saveService.save(any(), eq(ACTOR_ID), any())).thenReturn(100L);
+        when(readService.findById(100L)).thenReturn(Optional.of(saved));
+
+        mockMvc.perform(post("/api/advertisements").contentType(MediaType.APPLICATION_JSON).content(VALID_CREATE_BODY))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("ETag", "\"7\""))
+                .andExpect(jsonPath("$.version").value(7));
+    }
+
+    @Test
+    void update_etagHeaderEqualsReturnedVersion() throws Exception {
+        AdvertisementInfoDto saved = AdvertisementInfoDto.builder().id(1L).version(8L).build();
+        when(saveService.save(any(), eq(ACTOR_ID), any())).thenReturn(1L);
+        when(readService.findById(1L)).thenReturn(Optional.of(saved));
+        String body = """
+                {"title":"Title","description":"Desc","adKind":"OFFER"}""";
+
+        mockMvc.perform(put("/api/advertisements/1").header("If-Match", "\"0\"")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(header().string("ETag", "\"8\""))
+                .andExpect(jsonPath("$.version").value(8));
+    }
+
+    @Test
+    void patch_etagHeaderEqualsReturnedVersion() throws Exception {
+        when(saveService.findCurrentSnapshot(1L)).thenReturn(Optional.of(CURRENT));
+        when(saveService.save(any(), eq(ACTOR_ID), any())).thenReturn(1L);
+        when(readService.findById(1L)).thenReturn(Optional.of(AdvertisementInfoDto.builder().id(1L).version(9L).build()));
+
+        mockMvc.perform(patch("/api/advertisements/1").header("If-Match", "\"4\"")
+                        .contentType("application/merge-patch+json").content("{}"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("ETag", "\"9\""))
+                .andExpect(jsonPath("$.version").value(9));
+    }
+
+    @Test
+    void restoreFromSnapshot_etagHeaderEqualsReturnedVersion() throws Exception {
+        when(snapshotRestoreService.restoreAdvertisement(ACTOR_ID, 7L, 5L, 3L)).thenReturn(7L);
+        when(readService.findById(7L)).thenReturn(Optional.of(AdvertisementInfoDto.builder().id(7L).version(10L).build()));
+
+        mockMvc.perform(post("/api/advertisements/7/history/5/restore").header("If-Match", "\"3\""))
+                .andExpect(status().isOk())
+                .andExpect(header().string("ETag", "\"10\""))
+                .andExpect(jsonPath("$.version").value(10));
+    }
+
+    @Test
+    void create_localeUk_returnsUkrainianNames() throws Exception {
+        AdvertisementInfoDto saved = AdvertisementInfoDto.builder().id(100L).build();
+        AdvertisementInfoDto ukrainian = saved.toBuilder().cityName("Київ").categoryNames(List.of("Сантехніка")).build();
+        when(saveService.save(any(), eq(ACTOR_ID), any())).thenReturn(100L);
+        when(readService.findById(100L)).thenReturn(Optional.of(saved));
+        when(enrichmentService.enrichSingle(any(), eq(Locale.forLanguageTag("uk")))).thenReturn(ukrainian);
+
+        mockMvc.perform(post("/api/advertisements").param("locale", "uk")
+                        .contentType(MediaType.APPLICATION_JSON).content(VALID_CREATE_BODY))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.cityName").value("Київ"))
+                .andExpect(jsonPath("$.categoryNames[0]").value("Сантехніка"));
     }
 }

@@ -13,7 +13,7 @@
 #     docker-compose -f scripts/deploy-and-run/docker-compose.app.yml up --build
 # Uses: repo-root Dockerfile (full multi-stage build, not the thin scripts/deploy-and-run/Dockerfile).
 # Env: PROJECT_LABEL, DB_NAME, DB_USER, DB_PASSWORD, S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY,
-#   S3_REGION, S3_PORT -- read from the repo-root .env. DB_PORT/S3_ENDPOINT's internal container ports (5432/9000)
+#   S3_REGION, S3_PORT, ADMIN_EMAIL -- read from the repo-root .env. DB_PORT/S3_ENDPOINT's internal container ports (5432/9000)
 #   are deliberately hardcoded, not parameterized -- see the inline comment below.
 #   SPRING_PROFILES_ACTIVE=prod and APP_PUBLIC_URL=http://localhost:8080 are literal values written in this file.
 # Input: repo-root .env, repo source (Dockerfile build context).
@@ -53,6 +53,7 @@ services:
       S3_REGION: ${S3_REGION}
       S3_PUBLIC_URL: http://localhost:${S3_PORT}/${S3_BUCKET}
       APP_PUBLIC_URL: http://localhost:8080
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
       # Uncomment for Supabase Storage:
       # S3_ENDPOINT: https://<project-ref>.supabase.co/storage/v1/s3
       # S3_BUCKET: advertisement

@@ -34,11 +34,10 @@ public class S3StorageService implements StorageService {
     }
 
     @Override
-    public String move(String fromUrl, String toFolder, String originalFilename) {
+    public String copy(String fromUrl, String toFolder, String originalFilename) {
         String fromKey = extractKey(fromUrl);
         String toKey = "%s/%s%s".formatted(toFolder, UUID.randomUUID(), extractExtension(originalFilename));
         s3Client.copyObject(CopyObjectRequest.builder().sourceBucket(bucket).sourceKey(fromKey).destinationBucket(bucket).destinationKey(toKey).build());
-        s3Client.deleteObject(DeleteObjectRequest.builder().bucket(bucket).key(fromKey).build());
         return buildUrl(toKey);
     }
 

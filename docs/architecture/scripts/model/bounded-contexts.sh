@@ -19,18 +19,18 @@ bounded_contexts_json() {
     if [ "$d" = "Shared" ]; then
       entities_json="[]"; services_json="[]"; tables_json="[]"
       local spi_count dto_count model_count
-      spi_count="$(find "$REPO_ROOT/platform-commons/src/main/java" -path '*/spi/*.java' | wc -l | tr -d ' ')"
-      dto_count="$(find "$REPO_ROOT/platform-commons/src/main/java" -path '*/dto/*.java' | wc -l | tr -d ' ')"
-      model_count="$(find "$REPO_ROOT/platform-commons/src/main/java" -path '*/model/*.java' | wc -l | tr -d ' ')"
+      spi_count="$(find "$REPO_ROOT/$bc_shared_mod/src/main/java" -path '*/spi/*.java' | wc -l | tr -d ' ')"
+      dto_count="$(find "$REPO_ROOT/$bc_shared_mod/src/main/java" -path '*/dto/*.java' | wc -l | tr -d ' ')"
+      model_count="$(find "$REPO_ROOT/$bc_shared_mod/src/main/java" -path '*/model/*.java' | wc -l | tr -d ' ')"
       ports_json="$(json_named_file_array "$(printf '%s\t\n' "${spi_count} SPI interfaces (Ports & Hooks)" "${dto_count} cross-domain DTOs" "${model_count} core model classes")")"
     elif [ "$d" = "UI" ]; then
       entities_json="[]"; services_json="[]"; tables_json="[]"
-      ports_json="$(json_named_file_array "$( { find "$REPO_ROOT/platform-commons/src/main/java" -path '*/spi/*.java'; find "$REPO_ROOT/marketplace-orchestrator/src/main/java" -path '*/spi/*.java'; } | sort | while read -r ifile; do
+      ports_json="$(json_named_file_array "$( { find "$REPO_ROOT/$bc_shared_mod/src/main/java" -path '*/spi/*.java'; find "$REPO_ROOT/$bc_orch_mod/src/main/java" -path '*/spi/*.java'; } | sort | while read -r ifile; do
         iface="$(basename "$ifile" .java)"
         owns=2
         spi_owns_iface "$mod" "$iface" && owns=0 || owns=$?
         if [ "$owns" = 2 ]; then
-          grep -qlP "implements\s+.*\b${iface}\b" -r --include='*.java' "$REPO_ROOT/marketplace-app/src/main/java/org/ost/marketplace/spi" 2>/dev/null && owns=0
+          grep -qlP "implements\s+.*\b${iface}\b" -r --include='*.java' "${UI_SPI_DIRS[@]}" 2>/dev/null && owns=0
         fi
         [ "$owns" = 0 ] && printf '%s\t%s\n' "$iface" "${ifile#"$REPO_ROOT"/}"
       done)")"
@@ -43,7 +43,7 @@ bounded_contexts_json() {
         printf '%s\t%s\n' "$(basename "$f" .java)" "${f#"$REPO_ROOT"/}"
       done)")"
       # Orchestrator both calls *Port interfaces and implements *Hook interfaces; both go in one ports list.
-      ports_json="$(json_named_file_array "$(find "$REPO_ROOT/platform-commons/src/main/java" -path '*/spi/*.java' | sort | while read -r ifile; do
+      ports_json="$(json_named_file_array "$(find "$REPO_ROOT/$bc_shared_mod/src/main/java" -path '*/spi/*.java' | sort | while read -r ifile; do
         iface="$(basename "$ifile" .java)"
         owns=2
         spi_owns_iface "$mod" "$iface" && owns=0 || owns=$?
@@ -63,7 +63,7 @@ bounded_contexts_json() {
         [ -z "$t" ] && continue
         printf '%s\t%s\n' "$t" "$changelog"
       done)")"
-      ports_json="$(json_named_file_array "$(find "$REPO_ROOT/platform-commons/src/main/java" -path '*/spi/*.java' | sort | while read -r ifile; do
+      ports_json="$(json_named_file_array "$(find "$REPO_ROOT/$bc_shared_mod/src/main/java" -path '*/spi/*.java' | sort | while read -r ifile; do
         iface="$(basename "$ifile" .java)"
         owns=2
         spi_owns_iface "$mod" "$iface" && owns=0 || owns=$?
@@ -113,15 +113,15 @@ bounded_contexts_json() {
   # Shared decouples every domain -- real pom.xml compile-scope dependency (moduleNodes edges),
   # same data Module Dependencies (01) already computes.
   for d in "${BC_DOMAIN_ORDER_STARTERS[@]}"; do
-    add_rel "Shared" "$d" "decouples" "extracted" "${BC_DOMAIN_MODULE[$d]}/pom.xml depends on platform-commons" "true"
+    add_rel "Shared" "$d" "decouples" "extracted" "${BC_DOMAIN_MODULE[$d]}/pom.xml depends on $bc_shared_mod" "true"
   done
   if [ -n "$bc_orch_mod" ]; then
-    add_rel "Shared" "Orchestrator" "decouples" "extracted" "$bc_orch_mod/pom.xml depends on platform-commons" "true"
+    add_rel "Shared" "Orchestrator" "decouples" "extracted" "$bc_orch_mod/pom.xml depends on $bc_shared_mod" "true"
     # Orchestrator -> starter: real evidence per starter -- which *Port interfaces
     # marketplace-orchestrator's own source actually injects via ComponentFactory<XPort>, matched
     # against which starter really implements each one.
     local pf p_iface p_evidence ui_orch_ev restapi_orch_ev
-    for pf in "$REPO_ROOT/platform-commons/src/main/java"/org/ost/platform/*/spi/*Port.java; do
+    for pf in "$REPO_ROOT/$bc_shared_mod/src/main/java"/org/ost/platform/*/spi/*Port.java; do
       [ -f "$pf" ] || continue
       p_iface="$(basename "$pf" .java)"
       p_evidence="$(grep -rlP "ComponentFactory<\s*${p_iface}\s*>|\b${p_iface}\s+\w+\s*;" "$REPO_ROOT/$bc_orch_mod/src/main/java" --include='*.java' 2>/dev/null | sort | head -1)" || true
@@ -134,9 +134,9 @@ bounded_contexts_json() {
     # UI -> Orchestrator: real evidence -- marketplace-app importing any org.ost.orchestrator.*
     # class at all (services today; still correct once the flat org.ost.orchestrator.services
     # package from the pending package-flatten lands too, since this matches the whole subtree).
-    ui_orch_ev="$(grep -rl "import org\.ost\.orchestrator\." "$REPO_ROOT/marketplace-app/src/main/java" --include='*.java' 2>/dev/null | wc -l | tr -d ' ')" || true
+    ui_orch_ev="$(grep -rl "import org\.ost\.orchestrator\." "$REPO_ROOT/$bc_ui_mod/src/main/java" --include='*.java' 2>/dev/null | wc -l | tr -d ' ')" || true
     if [ "${ui_orch_ev:-0}" -gt 0 ]; then
-      add_rel "UI" "Orchestrator" "calls" "extracted" "$ui_orch_ev marketplace-app classes import org.ost.orchestrator.*" "false"
+      add_rel "UI" "Orchestrator" "calls" "extracted" "$ui_orch_ev $bc_ui_mod classes import org.ost.orchestrator.*" "false"
     fi
     # RestApi -> Orchestrator: same real signal as UI -> Orchestrator above, for
     # marketplace-rest-api's own source instead of marketplace-app's -- the external REST API is a
@@ -155,7 +155,7 @@ bounded_contexts_json() {
 
   # "audited via" -- real signal: AuditTimelineRowRenderer.LABELED_ENTITY_TYPES, the single
   # Audit field labels come from AuditTimelineRowRenderer's LABELED_ENTITY_TYPES constant.
-  local audit_timeline_renderer="$REPO_ROOT/marketplace-app/src/main/java/org/ost/marketplace/ui/views/components/audit/AuditTimelineRowRenderer.java"
+  local audit_timeline_renderer="$REPO_ROOT/$bc_ui_mod/src/main/java/org/ost/marketplace/ui/views/components/audit/AuditTimelineRowRenderer.java"
   local etype dom
   for etype in $(sed -n '/LABELED_ENTITY_TYPES/,/;/p' "$audit_timeline_renderer" 2>/dev/null | grep -oP 'EntityType\.\K\w+'); do
     dom="${BC_ENTITY_TYPE_DOMAIN[$etype]:-}"
@@ -173,17 +173,16 @@ bounded_contexts_json() {
     [ -z "$dom" ] && continue
     add_rel "$dom" "Attachment" "can have" "extracted" "$(basename "$hf" .java).entityType() = $etype" "false"
   done < <(grep -rl "implements AuditActivityEnrichHook" \
-      "$REPO_ROOT/marketplace-app/src/main/java/org/ost/marketplace/spi" \
-      "$REPO_ROOT/marketplace-orchestrator/src/main/java/org/ost/orchestrator/spi" --include="*.java" 2>/dev/null)
+      "${UI_SPI_DIRS[@]}" "${ORCH_SPI_DIRS[@]}" --include="*.java" 2>/dev/null)
 
   # Starter-side direct TaxonPort calls are rejected at build time by ArchitectureRulesTest, not drawn here.
 
   # UI -> starter edges, evidence-gated per starter since marketplace-app references few *Ports directly.
   local ui_pf ui_p_iface ui_p_evidence
-  for ui_pf in "$REPO_ROOT/platform-commons/src/main/java"/org/ost/platform/*/spi/*Port.java; do
+  for ui_pf in "$REPO_ROOT/$bc_shared_mod/src/main/java"/org/ost/platform/*/spi/*Port.java; do
     [ -f "$ui_pf" ] || continue
     ui_p_iface="$(basename "$ui_pf" .java)"
-    ui_p_evidence="$(grep -rlP "ComponentFactory<\s*${ui_p_iface}\s*>|\b${ui_p_iface}\s+\w+\s*;" "$REPO_ROOT/marketplace-app/src/main/java" --include='*.java' 2>/dev/null | head -1)" || true
+    ui_p_evidence="$(grep -rlP "ComponentFactory<\s*${ui_p_iface}\s*>|\b${ui_p_iface}\s+\w+\s*;" "$REPO_ROOT/$bc_ui_mod/src/main/java" --include='*.java' 2>/dev/null | head -1)" || true
     [ -z "$ui_p_evidence" ] && continue
     for d in "${BC_DOMAIN_ORDER_STARTERS[@]}"; do
       grep -qlP "implements\s+.*\b${ui_p_iface}\b" -r --include='*.java' "$REPO_ROOT/${BC_DOMAIN_MODULE[$d]}/src/main/java" 2>/dev/null || continue
@@ -203,11 +202,10 @@ bounded_contexts_json() {
     [ -z "$hif" ] && continue
     hook_iface="$(basename "$hif" .java)"
     impl_file="$(grep -rlP "implements\s+.*\b${hook_iface}\b" \
-        "$REPO_ROOT/marketplace-app/src/main/java/org/ost/marketplace/spi" \
-        "$REPO_ROOT/marketplace-orchestrator/src/main/java/org/ost/orchestrator/spi" --include='*.java' 2>/dev/null | sort | head -1)"
+        "${UI_SPI_DIRS[@]}" "${ORCH_SPI_DIRS[@]}" --include='*.java' 2>/dev/null | sort | head -1)"
     [ -z "$impl_file" ] && continue
     impl_domain="UI"
-    case "$impl_file" in "$REPO_ROOT/marketplace-orchestrator/"*) impl_domain="Orchestrator" ;; esac
+    case "$impl_file" in "$REPO_ROOT/$bc_orch_mod/"*) impl_domain="Orchestrator" ;; esac
     impl_name="$(basename "$impl_file" .java)"
     while IFS= read -r caller_file; do
       [ -z "$caller_file" ] && continue
@@ -216,15 +214,15 @@ bounded_contexts_json() {
         case "$caller_file" in "$REPO_ROOT/${BC_DOMAIN_MODULE[$cd]}/"*) caller_dom="$cd"; break ;; esac
       done
       if [ -z "$caller_dom" ]; then
-        case "$caller_file" in "$REPO_ROOT/marketplace-orchestrator/"*) caller_dom="Orchestrator" ;; esac
+        case "$caller_file" in "$REPO_ROOT/$bc_orch_mod/"*) caller_dom="Orchestrator" ;; esac
       fi
       [ -z "$caller_dom" ] || [ "$caller_dom" = "$impl_domain" ] && continue
       add_rel "$caller_dom" "$impl_domain" "calls back via Hook implementations" "extracted" \
         "$impl_name implements $hook_iface, called from $(sed "s|$REPO_ROOT/||" <<< "$caller_file")" "false" \
         "$hook_iface: ${BC_HOOK_PAYLOAD[$hook_iface]:-real payload not catalogued -- see that interface method signatures directly}"
     done < <(grep -rlP "List<\s*${hook_iface}\s*>|\b${hook_iface}\s+\w+\s*;|ComponentFactory<\s*${hook_iface}\s*>" \
-        "$REPO_ROOT"/*-spring-boot-starter/src/main/java "$REPO_ROOT/marketplace-orchestrator/src/main/java" --include='*.java' 2>/dev/null | sort -u)
-  done < <(find "$REPO_ROOT/platform-commons/src/main/java" "$REPO_ROOT/marketplace-orchestrator/src/main/java" \
+        "${STARTER_SRC_ROOTS[@]}" "$REPO_ROOT/$bc_orch_mod/src/main/java" --include='*.java' 2>/dev/null | sort -u)
+  done < <(find "$REPO_ROOT/$bc_shared_mod/src/main/java" "$REPO_ROOT/$bc_orch_mod/src/main/java" \
       -path '*/spi/*Hook.java' 2>/dev/null | sort)
 
   local rel_json="" first_r=true i rel_payload_value

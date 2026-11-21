@@ -5,8 +5,8 @@
 # Uses: bash, sed, grep, find.
 # Env: None (reads REPO_ROOT and the variables set by the fragments sourced before it).
 # Input: Root pom.xml, each module's pom.xml and db/*/changes/ changelogs.
-# Outputs: defines MODULES, DB_ERD_CHANGELOG_FILES and the BC_* domain, entity, label, hook and category tables.
-# Returns: 0 on source; each function returns the status of its last command.
+# Outputs: defines MODULES, MODULE_ROLE, STARTER_SRC_ROOTS, UI_SPI_DIRS, ORCH_SPI_DIRS, DB_ERD_CHANGELOG_FILES and the BC_* domain, entity, label, hook and category tables.
+# Returns: 0 on source, 1 when a module pom.xml has no architecture.boundedContext property or an unknown value; each function returns the status of its last command.
 # ────────────────────────────────────────────────────────────────────────────
 
 # ── Module list, in pom.xml reactor order ───────────────────────────────────────────────────
@@ -22,15 +22,19 @@ for erd_mod in "${MODULES[@]}"; do
   done < <(find "$REPO_ROOT/$erd_mod/src/main/resources/db" -mindepth 3 -maxdepth 3 -name "*.xml" 2>/dev/null | sort)
 done
 
-# Domain-to-module mapping read from each pom.xml's architecture.boundedContext property; modules without it get no box.
-declare -A BC_DOMAIN_MODULE=() BC_DOMAIN_LABEL=() BC_DOMAIN_KIND=()
+# Domain-to-module mapping read from each pom.xml's architecture.boundedContext property; a module without it, or with an unknown value, stops the run.
+declare -A BC_DOMAIN_MODULE=() BC_DOMAIN_LABEL=() BC_DOMAIN_KIND=() MODULE_ROLE=()
 BC_DOMAIN_ORDER=() BC_DOMAIN_ORDER_STARTERS=()
 bc_shared_mod="" bc_ui_mod="" bc_orch_mod="" bc_restapi_mod="" bc_mcp_mod=""
 for bc_mod in "${MODULES[@]}"; do
   bc_kind="$(sed -n '/<properties>/,/<\/properties>/p' "$REPO_ROOT/$bc_mod/pom.xml" 2>/dev/null \
     | grep -o '<architecture.boundedContext>[^<]*</architecture.boundedContext>' \
     | sed 's/<architecture.boundedContext>\(.*\)<\/architecture.boundedContext>/\1/')" || true
-  [ -n "$bc_kind" ] || continue
+  if [ -z "$bc_kind" ]; then
+    echo "ERROR: $bc_mod/pom.xml has no architecture.boundedContext property; every module declares its architectural role there" >&2
+    exit 1
+  fi
+  MODULE_ROLE["$bc_mod"]="$bc_kind"
   case "$bc_kind" in
     shared) bc_shared_mod="$bc_mod" ;;
     ui) bc_ui_mod="$bc_mod" ;;
@@ -50,6 +54,11 @@ for bc_mod in "${MODULES[@]}"; do
       BC_DOMAIN_KIND["$bc_id"]="starter"
       BC_DOMAIN_ORDER+=("$bc_id")
       BC_DOMAIN_ORDER_STARTERS+=("$bc_id")
+      ;;
+    library|testing) ;;
+    *)
+      echo "ERROR: $bc_mod/pom.xml has unknown architecture.boundedContext value '$bc_kind'" >&2
+      exit 1
       ;;
   esac
 done
@@ -73,6 +82,14 @@ if [ -n "$bc_ui_mod" ]; then
   BC_DOMAIN_MODULE[UI]="$bc_ui_mod"; BC_DOMAIN_LABEL[UI]="UI/Application Layer"
   BC_DOMAIN_KIND[UI]="ui"; BC_DOMAIN_ORDER+=(UI)
 fi
+# Source roots of every starter, and the spi package directories of the UI and orchestrator modules, found from the roles above.
+STARTER_SRC_ROOTS=()
+for bc_d in "${BC_DOMAIN_ORDER_STARTERS[@]}"; do
+  STARTER_SRC_ROOTS+=("$REPO_ROOT/${BC_DOMAIN_MODULE[$bc_d]}/src/main/java")
+done
+UI_SPI_DIRS=() ORCH_SPI_DIRS=()
+[ -z "$bc_ui_mod" ] || mapfile -t UI_SPI_DIRS < <(find "$REPO_ROOT/$bc_ui_mod/src/main/java" -type d -name spi 2>/dev/null | sort)
+[ -z "$bc_orch_mod" ] || mapfile -t ORCH_SPI_DIRS < <(find "$REPO_ROOT/$bc_orch_mod/src/main/java" -type d -name spi 2>/dev/null | sort)
 # EntityType enum value -> the bounded-context domain it belongs to (platform-commons/core/model/EntityType.java).
 declare -A BC_ENTITY_TYPE_DOMAIN=(
   [ADVERTISEMENT]=Advertisement [USER]=User [USER_SETTINGS]=User [TAXON]=Taxon [PROVIDER_PROFILE]=ProviderProfile

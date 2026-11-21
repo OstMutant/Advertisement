@@ -7,8 +7,8 @@ Spring Security principal construction, exposed to the rest of the reactor as na
 
 ## What it provides
 
-- User registration — first-registered user auto-promoted to `ADMIN`, later signups default to
-  `USER` — protected by a Caffeine-backed rate limit on repeated failures.
+- User registration — the registrant whose address equals the configured bootstrap administrator address (the first registered user when none is configured) is promoted to `ADMIN`, later signups default to
+  `USER` — protected by a Caffeine-backed rate limit on repeated failures and a per-address hourly cap on successful registrations.
 - Profile updates, scoped by construction to a narrower set of columns than registration writes
   (see Data flow below for how).
 - Soft-delete (`UserService.save`/`delete` read the account through `UserRepository.findActiveById`,

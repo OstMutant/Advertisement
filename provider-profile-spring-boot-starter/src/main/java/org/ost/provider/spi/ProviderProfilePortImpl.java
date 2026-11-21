@@ -2,6 +2,8 @@ package org.ost.provider.spi;
 
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
+import org.ost.platform.core.model.SqlColumn;
+import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.providerprofile.dto.ProviderProfileDto;
 import org.ost.platform.providerprofile.dto.ProviderProfileFilterDto;
 import org.ost.platform.providerprofile.dto.ProviderProfileSaveDto;
@@ -75,5 +77,10 @@ public class ProviderProfilePortImpl implements ProviderProfilePort {
     @Override
     public Set<Long> findOwnerIds(@NonNull Set<Long> userIds) {
         return service.findOwnerIds(userIds);
+    }
+
+    @Override
+    public SqlPredicate existsPredicate(@NonNull SqlColumn profileId) {
+        return service.existsPredicate(profileId);
     }
 }

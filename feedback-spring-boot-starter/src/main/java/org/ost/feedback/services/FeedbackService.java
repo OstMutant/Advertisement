@@ -18,6 +18,7 @@ import org.ost.platform.feedback.model.FeedbackHiddenException;
 import org.ost.platform.feedback.model.FeedbackNotFlaggableException;
 import org.ost.platform.feedback.model.FeedbackNotModeratableException;
 import org.ost.platform.core.model.EntityType;
+import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.feedback.dto.FeedbackAggregateDto;
 import org.ost.platform.feedback.dto.FeedbackCommentDto;
 import org.ost.platform.feedback.dto.FeedbackCommentSaveDto;
@@ -81,7 +82,7 @@ public class FeedbackService {
     }
 
     @Transactional
-    public FeedbackDto save(@NonNull @Valid FeedbackSaveDto dto) {
+    public FeedbackDto save(@NonNull @Valid FeedbackSaveDto dto, SqlPredicate entityExists) {
         String sanitizedText = HtmlSanitizer.sanitizeRequired(dto.feedbackText(), FeedbackSaveDto.TEXT_MAX_LENGTH);
         Feedback saved;
         Long contentId;
@@ -119,12 +120,16 @@ public class FeedbackService {
             contentId = content.getId();
             effectiveEntityType = dto.entityType();
             effectiveEntityId = dto.entityId();
-            saved = repository.saveLink(Feedback.builder()
+            Feedback link = Feedback.builder()
                     .entityType(dto.entityType())
                     .entityId(dto.entityId())
                     .authorId(dto.authorId())
                     .contentId(contentId)
-                    .build());
+                    .build();
+            saved = entityExists == null
+                    ? repository.saveLink(link)
+                    : repository.saveLinkIfEntityExists(link, entityExists)
+                            .orElseThrow(() -> new NoSuchElementException(dto.entityType() + " " + dto.entityId() + NOT_FOUND_SUFFIX));
             feedbackRateLimiter.recordAttempt(dto.authorId().toString());
         }
         repository.upsertRating(saved.getId(), dto.rating());

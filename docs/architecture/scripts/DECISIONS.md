@@ -1455,6 +1455,8 @@ which source, and stop repeating it per module.
 
 **Status:** Accepted
 
+**Changed:** 2026-11-21
+
 **Context:** `marketplace-orchestrator` was added as a new module (a structural category — not a
 `*-spring-boot-starter`, not `platform-commons`/`marketplace-app`) but never appeared on the
 Bounded Contexts diagram. Root cause: `bounded_contexts_json()`'s domain discovery (ADR-019) only
@@ -1470,15 +1472,15 @@ instead of pattern-matching its artifact name:
 ```xml
 <properties>
     <architecture.boundedContext>starter</architecture.boundedContext>
-    <!-- or: shared / ui / orchestrator -->
+    <!-- or: shared / ui / orchestrator / rest-api / mcp / library / testing -->
 </properties>
 ```
-All 9 current bounded-context modules (`platform-commons`, `marketplace-app`,
-`marketplace-orchestrator`, and the 6 `*-spring-boot-starter` modules) carry this property.
-`query-lib`/`integration-tests` carry none — absence of the property means "not a bounded
-context," a safe default rather than an easy-to-forget hardcoded exclusion list. The generator
+Every module of the reactor carries this property, including `query-lib` and `html-sanitizer-lib`
+(`library`) and `integration-tests` (`testing`), which get a label but no domain box. A module
+without the property, or with an unknown value, stops the generator with an error naming the
+module, so a new module cannot be forgotten. The generator
 loops `$MODULES` (already read from the root `pom.xml` reactor list) and reads each module's own
-property via `sed`/`grep` instead of the old suffix match; `shared`/`ui`/`orchestrator` are handled
+property via `sed`/`grep` instead of the old suffix match; `shared`/`ui`/`orchestrator`/`rest-api`/`mcp` are handled
 as named singletons (their JSON shape genuinely differs — no persistence, hand-picked "ports"
 signal), `starter` kind reuses the existing id/label derivation from the artifact name.
 `Orchestrator`'s own JSON branch: `entities`/`tables` empty (no persistence), `services` from real
@@ -1486,6 +1488,11 @@ signal), `starter` kind reuses the existing id/label derivation from the artifac
 `*Port` interfaces its source actually injects via `ComponentFactory<XPort>` (the real call-direction
 signal — orchestrator calls Ports, it never `implements` one, so the existing starter branch's
 `implements XPort` grep would find nothing).
+
+The `#arch-embed` markers of every `CLAUDE.md` and `.claude/rules/*.md` are scanned instead of
+listed (a key found in two files stops the run), and the `spi` directories of the ui and
+orchestrator modules and the source roots of the starters are found from the roles, not from
+module names.
 
 New real relationship edges, not asserted: `Shared -> Orchestrator` (`decouples`, real pom.xml
 dependency), `Orchestrator -> <starter>` (`calls`, real per-`*Port`-interface evidence: which
@@ -1502,8 +1509,8 @@ not fixed speculatively ahead of that work.
 `unexpected EOF` / stray `(` syntax error surfaced 40+ lines later, at an unrelated array literal —
 bash reports the *next* place parsing desynchronizes, not the actual unclosed quote, so trust
 `bash -n` on the smallest reproducible snippet, not the reported line number, when debugging this
-class of error). Separately, `grep -o ...` finding no match for `query-lib`/`integration-tests`
-(no `architecture.boundedContext` property) exits 1; under this script's `set -o pipefail`, that
+class of error). Separately, `grep -o ...` finding no match for a module without an
+`architecture.boundedContext` property exits 1; under this script's `set -o pipefail`, that
 non-zero status propagates through the rest of the pipe even though the final `sed` stage exits 0,
 which combined with `set -e` silently aborted the whole script with no error message — fixed with
 `|| true` on every such bare `pipeline-into-assignment` where "no match" is an expected, valid
@@ -1512,8 +1519,11 @@ outcome, not a real failure.
 **Consequences:** a future new module type (e.g. a second BFF-style module, or a reporting module)
 becomes visible on this diagram from the same commit that adds its `pom.xml` property — no
 separate edit to `generate-architecture-model.sh` required, closing the exact gap this ADR fixes
-for `marketplace-orchestrator`. Regenerated via `bash scripts/architecture/generate-architecture-model.sh`;
+for `marketplace-orchestrator`. The same holds for a new `#arch-embed` block. Regenerated via `bash scripts/architecture/generate-architecture-model.sh`;
 `check-architecture-model-freshness.sh` confirmed green.
+
+**History:**
+- 2026-11-21: was: absence of the property meant "not a bounded context"; the #arch-embed key list and the layer and spi paths were written into the generator scripts; now: every module declares a role (library and testing added), a module without a role or with an unknown one stops the run, the embed markers and the spi and starter source roots are found from the files and the roles; reason: a new module or marker did not appear on the map until a script was edited (shown by a probe with a dummy module and a dummy marker)
 
 ## ADR-028: Bounded Contexts splits into Context Map + Shared Dependencies; per-box item cap; tighter Mermaid spacing; audited-via evidence repaired
 

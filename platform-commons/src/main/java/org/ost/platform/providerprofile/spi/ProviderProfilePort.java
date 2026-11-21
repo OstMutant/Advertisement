@@ -1,6 +1,8 @@
 package org.ost.platform.providerprofile.spi;
 
 import lombok.NonNull;
+import org.ost.platform.core.model.SqlColumn;
+import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.providerprofile.dto.ProviderProfileDto;
 import org.ost.platform.providerprofile.dto.ProviderProfileFilterDto;
 import org.ost.platform.providerprofile.dto.ProviderProfileSaveDto;
@@ -14,7 +16,7 @@ import java.util.Set;
 
 /**
  * CRUD provider profiles (MASTER/SHOP/SUPPORT kinds), filtered/paginated queries, and the
- * purge-safety helper (findOwnerIds) used when a user account is deleted.
+ * purge-safety helper (findOwnerIds) used when a user account is deleted, and the locking existence predicate.
  * Implementation lives in provider-profile-spring-boot-starter.
  */
 public interface ProviderProfilePort {
@@ -52,4 +54,7 @@ public interface ProviderProfilePort {
 
     /** Subset of {@code userIds} that own a provider profile. */
     Set<Long> findOwnerIds(@NonNull Set<Long> userIds);
+
+    /** A predicate over the caller's own profile-id column: true when that profile exists, locking its row until the caller's transaction ends. */
+    SqlPredicate existsPredicate(@NonNull SqlColumn profileId);
 }

@@ -82,7 +82,8 @@ import static org.assertj.core.api.Assertions.assertThat;
                 "spring.ai.mcp.server.version=0.0.1",
                 "spring.ai.mcp.server.type=SYNC",
                 "spring.ai.mcp.server.protocol=STREAMABLE",
-                "spring.ai.mcp.server.streamable-http.mcp-endpoint=/mcp"
+                "spring.ai.mcp.server.streamable-http.mcp-endpoint=/mcp",
+                "marketplace.registration.max-per-hour=100000"
         })
 @RestApiTestAutoConfig
 @ImportAutoConfiguration({

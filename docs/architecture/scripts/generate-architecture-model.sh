@@ -21,9 +21,9 @@
 #   scripts/build-and-test/reports/advertisement-build-only-integration and
 #   scripts/build-and-test/reports/advertisement-build-only-ci-sonar, the CI stage folders),
 #   scripts/logs/** and scripts/ci/reports/ (run logs and CI metrics), marketplace-app/target/architecture-metrics.json
-#   (only with --with-archunit), SonarQube's server data (only with --with-sonar), pom.xml, Java source + Javadoc, Liquibase changelogs, every module's DECISIONS.md,
+#   (only with --with-archunit), SonarQube's server data (only with --with-sonar), pom.xml (the root module list and each module's architecture.boundedContext role), Java source + Javadoc, Liquibase changelogs, every module's DECISIONS.md,
 #   .claude/nav/adr-index.md, .claude/commands, .claude/skills, .claude/agents,
-#   backlog/, root CLAUDE.md, root README.md, INFRASTRUCTURE.md, docs/best-practices.md, .claude/rules/*.md (including html/markdown embedded sections marked
+#   backlog/, every CLAUDE.md (the root one also for the module descriptions), root README.md, INFRASTRUCTURE.md, docs/best-practices.md, .claude/rules/*.md (including html/markdown embedded sections marked
 #   with <!-- #arch-embed:KEY --> ... <!-- /#arch-embed -->), and the browser libraries the page
 #   loads from docs/architecture/vendor/, which must stay next to architecture-map.html (cytoscape 3.28.1, dagre 0.8.5, cytoscape-dagre 2.5.0, minisearch 7.2.0, all MIT, each with its
 #   own LICENSE file; to update one, replace its file there), and the page CSS and JavaScript from
@@ -33,7 +33,8 @@
 #   docs/architecture/architecture-map.html, docs/architecture/data/arch-embed-index.md. JSON/HTML
 #   built to temp siblings and moved into place only on full success (atomic -- interrupted runs
 #   never leave partial/empty files).
-# Returns: 0 on success, non-zero if any generation step fails, among them a Database ERD column named
+# Returns: 0 on success, non-zero if any generation step fails, among them a module whose pom.xml has no architecture.boundedContext role or an unknown one,
+#   an arch-embed key found in two files, a Database ERD column named
 #   like a reference (entity_id, author_id, actor_id, created_by, *_actor_id, *_taxon_id) that has no foreign
 #   key and no "References <table>(<column>), no FK" marker in its remarks=.
 # ────────────────────────────────────────────────────────────────────────────
@@ -131,12 +132,9 @@ db_erd_out="$(db_erd_json)"
     domain="${MODULE_DOMAIN[$m]:-UNKNOWN}"
     domain_confidence="extracted"
     [ "$domain" = "UNKNOWN" ] && domain_confidence="inferred"
-    # "extracted" for every real "*-spring-boot-starter" module -- its domain id/label is
-    # mechanically derived from the module name itself (see the BC_DOMAIN_MODULE derivation loop
-    # above), not hand-typed. The three structural modules (Shared/UI's hardcoded seed entries,
-    # plus query-lib/integration-tests' pure fallback labels) stay "manual" -- there's no naming
-    # convention that derives "Shared Kernel"/"Testing"/"UI/Application Layer" from a module name.
-    [[ "$m" == *-spring-boot-starter ]] || domain_confidence="manual"
+    # "extracted" for every module whose pom.xml role is starter (its domain id/label is derived from the module name);
+    # every other role (shared, ui, library, testing, ...) stays "manual", since no naming convention derives its label.
+    [ "${MODULE_ROLE[$m]:-}" = "starter" ] || domain_confidence="manual"
 
     intent_json="$(json_adr_array "$m" "$(adr_intent_for_module "$m")")"
     description="${MODULE_DESCRIPTION[$m]:-}"

@@ -76,8 +76,8 @@ the property above, outside the `/api/**` chains. `AuditApiController` serves th
 controllers read through `ActivityHistorySupport` (`api.audit`) instead of mapping audit data
 themselves. A write endpoint builds its save DTO from a nested request record carrying no `id`/`version` field at all
 (`id` from the path variable on update, `version` parsed from the `If-Match` header via
-`concurrency.ETagUtil`); a read endpoint attaches the resource's version as an `ETag` response
-header the same way. Any exception a controller or the orchestrator service throws is caught
+`concurrency.ETagUtil`); a read endpoint, and a write endpoint that returns the resource, attaches
+the resource's version as an `ETag` response header the same way. Any exception a controller or the orchestrator service throws is caught
 centrally by `ApiExceptionHandler` (`api.error`, `@RestControllerAdvice` scoped to
 `org.ost.restapi.api`) and mapped to the matching HTTP status. `OpenApiConfig` declares the two auth
 schemes Swagger UI's "Authorize" button offers, matching `ApiSecurityConfig`'s real dual-auth shape;

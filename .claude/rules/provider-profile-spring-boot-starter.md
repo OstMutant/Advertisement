@@ -12,11 +12,11 @@ Java package root: `org.ost.provider`
 
 ## What it owns
 
-- `ProviderProfile` entity + `ProviderProfileRepository` — CRUD and filter/sort queries
+- `ProviderProfile` entity + `ProviderProfileRepository` — CRUD, filter/sort queries and the `existsPredicate` fragment
 - `ProviderProfileService` — create/update, delete, sanitizes `about` via the shared
   `html-sanitizer-lib` module's `HtmlSanitizer.sanitize()`, enforces the `kind == SUPPORT`
   requires-privileged-actor rule, resolves query-time category and city
-  filters as one predicate via `TaxonPort.categoryAndCityPredicate()`. Does not write category/city assignments (see
+  filters as one predicate via `TaxonPort.categoryAndCityPredicate()`, and passes `existsPredicate` through. Does not write category/city assignments (see
   Key constraints) and does not enrich display fields — `getFiltered()`/`findById()`/
   `findByActorId()` return raw (unenriched) `ProviderProfileDto`s; category/city/actor display
   enrichment happens afterward via `marketplace-orchestrator`'s `ProviderProfileDisplayEnrichmentService`.
@@ -72,3 +72,4 @@ Tables: `provider_profile`
   `AuditPort`, mirroring the Advertisement domain's own `AdvertisementSaveService` save path
   exactly. This starter's `ProviderProfileService` only resolves query-time category/city filters
   (read-only) via `TaxonPort`.
+- `ProviderProfilePort.existsPredicate(SqlColumn)` returns a locking existence predicate (`FOR SHARE`) that other modules append to their own statements, so a row written for a profile cannot survive that profile's delete.

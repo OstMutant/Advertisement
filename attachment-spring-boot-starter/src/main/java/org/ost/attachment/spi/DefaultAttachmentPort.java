@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 import java.io.InputStream;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /** Pure delegation implementing {@link AttachmentPort} -- no business logic of its own. */
@@ -51,7 +52,7 @@ public class DefaultAttachmentPort implements AttachmentPort {
     }
 
     @Override
-    public String[] getUrlsBySnapshotId(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull Long snapshotId) {
+    public Optional<String[]> getUrlsBySnapshotId(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull Long snapshotId) {
         return attachmentSnapshotService.getUrlsBySnapshotId(entityType, entityId, snapshotId);
     }
 

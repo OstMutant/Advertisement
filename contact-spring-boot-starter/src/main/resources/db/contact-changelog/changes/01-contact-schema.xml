@@ -7,7 +7,6 @@
                             http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
 
     <changeSet id="01-contact-schema" author="ostap">
-        <validCheckSum>ANY</validCheckSum>
 
         <!-- ── contact_info ─────────────────────────────────────────────────── -->
         <createTable tableName="contact_info"
@@ -53,7 +52,7 @@
             <column name="channel" type="VARCHAR(20)" remarks="Which contact channel was revealed/clicked -- PHONE / TELEGRAM / VIBER (ContactChannel). Each channel reveals and counts independently of the others">
                 <constraints nullable="false"/>
             </column>
-            <column name="revealed_value" type="VARCHAR(64)" remarks="The phone/telegram/viber value actually shown at reveal time, optional -- keeps historical clicks attributable to the number that was live then, even after the owner later changes it."/>
+            <column name="revealed_value" type="VARCHAR(64)" remarks="The phone/telegram/viber value actually shown at reveal time, optional -- the monthly count follows the current number: a row is counted only when revealed_value equals the channel's current value in contact_info, so a null value is never counted."/>
             <column name="viewer_id" type="BIGINT" remarks="Acting user id if authenticated, null for anonymous reveals. References user_information(id), no FK"/>
             <column name="created_at" type="TIMESTAMP WITH TIME ZONE" defaultValueComputed="NOW()" remarks="Reveal timestamp. Immutable write-only table (never updated, only inserted), same shape as audit_log">
                 <constraints nullable="false"/>

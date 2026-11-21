@@ -7,7 +7,6 @@
                             http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
 
     <changeSet id="01-audit-schema" author="ostap">
-        <validCheckSum>ANY</validCheckSum>
 
         <!-- ── audit_log ───────────────────────────────────────────────────── -->
         <createTable tableName="audit_log"

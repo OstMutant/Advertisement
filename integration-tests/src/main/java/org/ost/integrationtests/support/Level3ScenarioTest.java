@@ -36,7 +36,7 @@ import org.springframework.boot.test.context.SpringBootTest;
         RestApiAutoConfiguration.class,
         RestApiTestSupport.class,
         RepositoryTestSupport.class
-})
+}, properties = "marketplace.registration.max-per-hour=100000")
 @RestApiTestAutoConfig
 public @interface Level3ScenarioTest {
 }

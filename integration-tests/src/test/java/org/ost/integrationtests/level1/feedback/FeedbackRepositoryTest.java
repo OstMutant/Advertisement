@@ -1,5 +1,6 @@
 package org.ost.integrationtests.level1.feedback;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.ost.feedback.config.FeedbackAutoConfiguration;
@@ -13,6 +14,7 @@ import org.ost.integrationtests.AbstractPostgresIntegrationTest;
 import org.ost.integrationtests.support.RepositoryTestSupport;
 import org.ost.integrationtests.support.TestDataCleaner;
 import org.ost.platform.core.model.EntityType;
+import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.feedback.dto.ModerationQueueFilterDto;
 import org.ost.platform.feedback.dto.ModerationQueueItemDto;
 import org.ost.platform.feedback.model.FeedbackModerationStatus;
@@ -30,6 +32,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
@@ -47,6 +50,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class FeedbackRepositoryTest extends AbstractPostgresIntegrationTest {
 
     private static final AtomicLong ENTITY_ID_SEQ = new AtomicLong(1);
+    private static final SqlPredicate PARENT_EXISTS =
+            new SqlPredicate("EXISTS (SELECT 1 FROM parent_probe p WHERE p.id = f.entity_id FOR SHARE)", Map.of());
 
     @Autowired
     private FeedbackRepository feedbackRepository;
@@ -688,5 +693,56 @@ class FeedbackRepositoryTest extends AbstractPostgresIntegrationTest {
         Long[] asked = {reply.getId(), unknownId};
 
         assertThat(feedbackRepository.findExistingCommentIds(asked)).containsExactly(reply.getId());
+    }
+
+    private void createParentProbe() {
+        jdbcClient.sql("CREATE TABLE IF NOT EXISTS parent_probe (id BIGINT PRIMARY KEY)").update();
+    }
+
+    @AfterEach
+    void dropParentProbe() {
+        jdbcClient.sql("DROP TABLE IF EXISTS parent_probe").update();
+    }
+
+    private Long newProbeContent() {
+        return feedbackRepository.saveContent(FeedbackContent.builder()
+                .contentText("Probe.")
+                .moderationStatus(FeedbackModerationStatus.NEW)
+                .build()).getId();
+    }
+
+    private static Feedback probeLink(Long entityId, Long contentId) {
+        return Feedback.builder()
+                .entityType(EntityType.PROVIDER_PROFILE)
+                .entityId(entityId)
+                .authorId(1L)
+                .contentId(contentId)
+                .build();
+    }
+
+    @Test
+    void saveLinkIfEntityExists_parentExists_writesAndReturnsTheLinkRow() {
+        createParentProbe();
+        Long entityId = newEntityId();
+        jdbcClient.sql("INSERT INTO parent_probe (id) VALUES (:id)").param("id", entityId).update();
+
+        Optional<Feedback> saved = feedbackRepository.saveLinkIfEntityExists(probeLink(entityId, newProbeContent()), PARENT_EXISTS);
+
+        assertThat(saved).hasValueSatisfying(feedback -> {
+            assertThat(feedback.getId()).isNotNull();
+            assertThat(feedback.getEntityId()).isEqualTo(entityId);
+        });
+        assertThat(feedbackRepository.count(EntityType.PROVIDER_PROFILE, entityId)).isEqualTo(1);
+    }
+
+    @Test
+    void saveLinkIfEntityExists_parentMissing_returnsEmptyAndWritesNoLinkRow() {
+        createParentProbe();
+        Long entityId = newEntityId();
+
+        Optional<Feedback> saved = feedbackRepository.saveLinkIfEntityExists(probeLink(entityId, newProbeContent()), PARENT_EXISTS);
+
+        assertThat(saved).isEmpty();
+        assertThat(feedbackRepository.count(EntityType.PROVIDER_PROFILE, entityId)).isZero();
     }
 }

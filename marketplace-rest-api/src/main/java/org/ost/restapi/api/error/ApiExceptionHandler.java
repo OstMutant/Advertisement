@@ -11,6 +11,7 @@ import org.ost.platform.core.TooManyAttemptsException;
 import org.ost.platform.feedback.model.FeedbackHiddenException;
 import org.ost.platform.feedback.model.FeedbackNotFlaggableException;
 import org.ost.platform.feedback.model.FeedbackNotModeratableException;
+import org.ost.platform.taxon.model.TaxonDeletedException;
 import org.ost.platform.taxon.model.TaxonNotDeletedException;
 import org.ost.restapi.api.patch.PatchValidationException;
 import org.springframework.context.MessageSourceResolvable;
@@ -68,6 +69,12 @@ public class ApiExceptionHandler {
     @ExceptionHandler(TaxonNotDeletedException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public ErrorResponse handleTaxonNotDeleted(TaxonNotDeletedException ex) {
+        return new ErrorResponse(ex.getMessage());
+    }
+
+    @ExceptionHandler(TaxonDeletedException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse handleTaxonDeleted(TaxonDeletedException ex) {
         return new ErrorResponse(ex.getMessage());
     }
 

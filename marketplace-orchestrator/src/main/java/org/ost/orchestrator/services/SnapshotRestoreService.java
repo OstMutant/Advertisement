@@ -20,6 +20,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
+import java.util.Optional;
 
 /** Restores an entity to a recorded snapshot through the domain's normal save path, so validation, authorization and audit match an ordinary update. */
 @Service
@@ -72,12 +73,16 @@ public class SnapshotRestoreService {
         taxonCatalogService.update(taxonId, translations, actingUserId, version);
     }
 
-    // A snapshot that recorded no gallery leaves the gallery as it is, as the form's restore does.
+    // A snapshot that recorded no gallery, or that no longer exists, leaves the gallery as it is.
     private Long restoreGallery(EntityRef ref, Long attachmentSnapshotId) {
         if (attachmentSnapshotId == null) {
             return null;
         }
-        attachmentMediaService.restoreToUrls(ref.entityType(), ref.entityId(), attachmentMediaService.getUrlsBySnapshotId(ref.entityType(), ref.entityId(), attachmentSnapshotId));
+        Optional<String[]> urls = attachmentMediaService.getUrlsBySnapshotId(ref.entityType(), ref.entityId(), attachmentSnapshotId);
+        if (urls.isEmpty()) {
+            return null;
+        }
+        attachmentMediaService.restoreToUrls(ref.entityType(), ref.entityId(), urls.get());
         attachmentMediaService.captureSnapshot(ref.entityType(), ref.entityId());
         return attachmentMediaService.getLatestSnapshotId(ref.entityType(), ref.entityId());
     }

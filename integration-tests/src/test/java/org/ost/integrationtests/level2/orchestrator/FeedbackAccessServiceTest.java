@@ -159,7 +159,7 @@ class FeedbackAccessServiceTest extends AbstractPostgresIntegrationTest {
         Long authorId = newUser("Author");
         Long profileId = newProviderProfile(newUser("Owner"));
 
-        FeedbackDto saved = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 4, "Nice!", null));
+        FeedbackDto saved = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 4, "Nice!", null), null);
         assertThat(saved.id()).isNotNull();
 
         assertThat(feedbackAccessService.findForEntity(EntityType.PROVIDER_PROFILE, profileId, 0, 20))
@@ -177,8 +177,8 @@ class FeedbackAccessServiceTest extends AbstractPostgresIntegrationTest {
         Long otherUserId = newUser("Bystander");
         Long profileId = newProviderProfile(newUser("Owner"));
         Long otherProfileId = newProviderProfile(newUser("OtherOwner"));
-        feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, newUser("First"), 3, "Fine", null));
-        feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 4, "Nice!", null));
+        feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, newUser("First"), 3, "Fine", null), null);
+        feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 4, "Nice!", null), null);
 
         assertThat(feedbackAccessService.hasFeedbackBy(authorId, EntityType.PROVIDER_PROFILE, profileId)).isTrue();
         assertThat(feedbackAccessService.hasFeedbackBy(otherUserId, EntityType.PROVIDER_PROFILE, profileId)).isFalse();
@@ -196,7 +196,7 @@ class FeedbackAccessServiceTest extends AbstractPostgresIntegrationTest {
         Long authorId = newUser("Author");
         Long ownerId = newUser("Owner");
         Long profileId = newProviderProfile(ownerId);
-        FeedbackDto feedback = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 5, "Great", null));
+        FeedbackDto feedback = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 5, "Great", null), null);
 
         FeedbackCommentDto comment = feedbackAccessService.saveComment(new FeedbackCommentSaveDto(null, feedback.id(), ownerId, "Thanks", null));
         assertThat(feedbackAccessService.findCommentByFeedback(feedback.id())).isPresent();
@@ -211,10 +211,10 @@ class FeedbackAccessServiceTest extends AbstractPostgresIntegrationTest {
         Long ownerId = newUser("Owner14");
         Long firstProfileId = newProviderProfile(ownerId);
         Long secondProfileId = newProviderProfile(newUser("Owner15"));
-        FeedbackDto firstReview = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, firstProfileId, newUser("Author14"), 4, "Nice!", null));
+        FeedbackDto firstReview = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, firstProfileId, newUser("Author14"), 4, "Nice!", null), null);
         feedbackAccessService.saveComment(new FeedbackCommentSaveDto(null, firstReview.id(), ownerId, "Thanks", null));
-        feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, firstProfileId, newUser("Author15"), 2, "Meh", null));
-        feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, secondProfileId, newUser("Author16"), 5, "Great", null));
+        feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, firstProfileId, newUser("Author15"), 2, "Meh", null), null);
+        feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, secondProfileId, newUser("Author16"), 5, "Great", null), null);
 
         feedbackAccessService.deleteByEntity(EntityType.PROVIDER_PROFILE, firstProfileId);
 
@@ -246,7 +246,7 @@ class FeedbackAccessServiceTest extends AbstractPostgresIntegrationTest {
         Long profileId = newProviderProfile(ownerId);
         Long actorId = newModerator("Moderator2");
 
-        FeedbackDto feedback = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 1, "Bad", null));
+        FeedbackDto feedback = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 1, "Bad", null), null);
         FeedbackCommentDto comment = feedbackAccessService.saveComment(new FeedbackCommentSaveDto(null, feedback.id(), ownerId, "Reply", null));
 
         feedbackAccessService.flagFeedback(feedback.id(), actorId, "Spam");
@@ -304,7 +304,7 @@ class FeedbackAccessServiceTest extends AbstractPostgresIntegrationTest {
         Long ownerId = newUser("Owner3");
         Long profileId = newProviderProfile(ownerId);
         Long actorId = newModerator("Moderator3");
-        FeedbackDto feedback = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 1, "Bad", null));
+        FeedbackDto feedback = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 1, "Bad", null), null);
         feedbackAccessService.flagFeedback(feedback.id(), actorId, "VerySpecificReasonText");
 
         FeedbackAccessService.ModerationQueuePage byAuthor = feedbackAccessService.findModerationQueue(
@@ -338,7 +338,7 @@ class FeedbackAccessServiceTest extends AbstractPostgresIntegrationTest {
         Long ownerId = newUser("Owner4");
         Long profileId = newProviderProfile(ownerId);
         Long actorId = newModerator("Moderator4");
-        FeedbackDto feedback = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 1, "Bad", null));
+        FeedbackDto feedback = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 1, "Bad", null), null);
         FeedbackCommentDto comment = feedbackAccessService.saveComment(new FeedbackCommentSaveDto(null, feedback.id(), ownerId, "Reply", null));
 
         feedbackAccessService.rejectComment(comment.id(), actorId);
@@ -375,7 +375,7 @@ class FeedbackAccessServiceTest extends AbstractPostgresIntegrationTest {
         Long ownerId = newUser("Owner5");
         Long profileId = newProviderProfile(ownerId);
         Long nonPrivilegedActorId = newUser("NonPrivileged");
-        FeedbackDto feedback = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 1, "Bad", null));
+        FeedbackDto feedback = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 1, "Bad", null), null);
         FeedbackCommentDto comment = feedbackAccessService.saveComment(new FeedbackCommentSaveDto(null, feedback.id(), ownerId, "Reply", null));
         feedbackAccessService.flagFeedback(feedback.id(), nonPrivilegedActorId, "Spam");
         feedbackAccessService.flagComment(comment.id(), nonPrivilegedActorId, "Rude");
@@ -398,7 +398,7 @@ class FeedbackAccessServiceTest extends AbstractPostgresIntegrationTest {
         Long ownerId = newUser("Owner6");
         Long profileId = newProviderProfile(ownerId);
         Long plainUserId = newUser("PlainFlagger");
-        FeedbackDto feedback = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 1, "Bad", null));
+        FeedbackDto feedback = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 1, "Bad", null), null);
 
         feedbackAccessService.flagFeedback(feedback.id(), plainUserId, "Spam");
 
@@ -412,7 +412,7 @@ class FeedbackAccessServiceTest extends AbstractPostgresIntegrationTest {
         Long ownerId = newUser("Owner7");
         Long profileId = newProviderProfile(ownerId);
         Long actorId = newModerator("Moderator7");
-        FeedbackDto feedback = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 1, "Bad", null));
+        FeedbackDto feedback = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 1, "Bad", null), null);
         feedbackAccessService.flagFeedback(feedback.id(), actorId, "Spam");
 
         doThrow(new RuntimeException("audit capture failed")).when(auditPort).captureUpdate(any(), any(), any());
@@ -430,7 +430,7 @@ class FeedbackAccessServiceTest extends AbstractPostgresIntegrationTest {
         Long authorId = newUser("Author9");
         Long profileId = newProviderProfile(newUser("Owner9"));
         Long actorId = newModerator("Moderator9");
-        FeedbackDto feedback = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 1, "Bad", null));
+        FeedbackDto feedback = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 1, "Bad", null), null);
 
         assertThatThrownBy(() -> feedbackAccessService.approveFeedback(feedback.id(), actorId))
                 .isInstanceOf(FeedbackNotModeratableException.class);
@@ -442,7 +442,7 @@ class FeedbackAccessServiceTest extends AbstractPostgresIntegrationTest {
         Long authorId = newUser("Author13");
         Long profileId = newProviderProfile(newUser("Owner13"));
         Long actorId = newModerator("Moderator13");
-        FeedbackDto feedback = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 1, "Bad", null));
+        FeedbackDto feedback = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 1, "Bad", null), null);
 
         assertThatThrownBy(() -> feedbackAccessService.approveFeedback(feedback.id(), actorId))
                 .isInstanceOf(FeedbackNotModeratableException.class);
@@ -456,7 +456,7 @@ class FeedbackAccessServiceTest extends AbstractPostgresIntegrationTest {
         Long ownerId = newUser("Owner14");
         Long profileId = newProviderProfile(ownerId);
         Long actorId = newModerator("Moderator14");
-        FeedbackDto feedback = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 1, "Bad", null));
+        FeedbackDto feedback = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 1, "Bad", null), null);
         FeedbackCommentDto comment = feedbackAccessService.saveComment(new FeedbackCommentSaveDto(null, feedback.id(), ownerId, "Reply", null));
         feedbackAccessService.flagFeedback(feedback.id(), actorId, "Spam");
         feedbackAccessService.flagComment(comment.id(), actorId, "Rude");
@@ -474,7 +474,7 @@ class FeedbackAccessServiceTest extends AbstractPostgresIntegrationTest {
         Long authorId = newUser("Author10");
         Long profileId = newProviderProfile(newUser("Owner10"));
         Long actorId = newModerator("Moderator10");
-        FeedbackDto feedback = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 1, "Bad", null));
+        FeedbackDto feedback = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 1, "Bad", null), null);
         feedbackAccessService.flagFeedback(feedback.id(), actorId, "Spam");
         feedbackAccessService.confirmFeedbackViolation(feedback.id(), actorId);
 
@@ -489,7 +489,7 @@ class FeedbackAccessServiceTest extends AbstractPostgresIntegrationTest {
         Long authorId = newUser("Author11");
         Long profileId = newProviderProfile(newUser("Owner11"));
         Long actorId = newModerator("Moderator11");
-        FeedbackDto feedback = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 1, "Bad", null));
+        FeedbackDto feedback = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 1, "Bad", null), null);
         feedbackAccessService.flagFeedback(feedback.id(), actorId, "Spam");
         feedbackAccessService.confirmFeedbackViolation(feedback.id(), actorId);
 
@@ -521,7 +521,7 @@ class FeedbackAccessServiceTest extends AbstractPostgresIntegrationTest {
         Long ownerId = newUser("Owner8");
         Long profileId = newProviderProfile(ownerId);
         Long actorId = newModerator("Moderator8");
-        FeedbackDto feedback = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 1, "Bad", null));
+        FeedbackDto feedback = feedbackAccessService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, profileId, authorId, 1, "Bad", null), null);
 
         doThrow(new RuntimeException("audit capture failed")).when(auditPort).captureDeletion(any(), any(), any());
 

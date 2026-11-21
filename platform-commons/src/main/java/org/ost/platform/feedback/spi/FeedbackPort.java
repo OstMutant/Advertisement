@@ -2,6 +2,7 @@ package org.ost.platform.feedback.spi;
 
 import lombok.NonNull;
 import org.ost.platform.core.model.EntityType;
+import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.feedback.dto.FeedbackAggregateDto;
 import org.ost.platform.feedback.dto.FeedbackCommentDto;
 import org.ost.platform.feedback.dto.FeedbackCommentSaveDto;
@@ -31,8 +32,8 @@ public interface FeedbackPort {
     /** Whether the author already has a feedback entry on the entity, whatever its moderation status or page in the list. */
     boolean existsByAuthor(@NonNull Long authorId, @NonNull EntityType entityType, @NonNull Long entityId);
 
-    /** Creates a new feedback entry, or updates an existing one within its edit window. */
-    FeedbackDto save(@NonNull FeedbackSaveDto dto);
+    /** Creates a new feedback entry, or updates an existing one within its edit window; a null {@code entityExists} means no existence guard, a non-null one makes a create throw {@code NoSuchElementException} when the owner is absent and is not used on an edit. */
+    FeedbackDto save(@NonNull FeedbackSaveDto dto, SqlPredicate entityExists);
 
     /** Zero-value aggregate ({@code avgRating=0}, {@code reviewCount=0}) when no feedback exists yet. */
     FeedbackAggregateDto getAggregate(@NonNull EntityType entityType, @NonNull Long entityId);

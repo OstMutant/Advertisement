@@ -31,6 +31,7 @@ import org.springframework.context.annotation.Scope;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -142,7 +143,9 @@ public class AttachmentGallery extends Div {
 
     public void loadFromSnapshotId(Long attachmentSnapshotId) {
         if (attachmentSnapshotId == null) return;
-        String[] urls = attachmentMediaService.getUrlsBySnapshotId(entityType, entityId, attachmentSnapshotId);
+        Optional<String[]> maybeUrls = attachmentMediaService.getUrlsBySnapshotId(entityType, entityId, attachmentSnapshotId);
+        if (maybeUrls.isEmpty()) return;
+        String[] urls = maybeUrls.get();
         discardTempUploads();
         pendingSnapshotRestore = true;
         currentAttachments.clear();

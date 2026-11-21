@@ -7,7 +7,6 @@
                             http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
 
     <changeSet id="attachment-01-schema" author="ostap">
-        <validCheckSum>ANY</validCheckSum>
 
         <!-- ── attachment ──────────────────────────────────────────────────── -->
         <createTable tableName="attachment"

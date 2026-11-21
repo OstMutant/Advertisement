@@ -21,6 +21,10 @@
         Provides HtmlSanitizer for starters that accept rich-text input.
     </description>
 
+    <properties>
+        <architecture.boundedContext>library</architecture.boundedContext>
+    </properties>
+
     <dependencies>
 
         <dependency>

@@ -7,7 +7,6 @@
                             http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
 
     <changeSet id="01-apikey-schema" author="ostap">
-        <validCheckSum>ANY</validCheckSum>
 
         <!-- ── api_key ─────────────────────────────────────────────────── -->
         <createTable tableName="api_key"

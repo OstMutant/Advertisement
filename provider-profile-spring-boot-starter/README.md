@@ -21,6 +21,9 @@ city, and a sanitized "about" write-up, shown on the public Providers catalog.
   user account, that blocks the purge while a profile still exists.
 - An existence check (`findExistingIds`), queried by `marketplace-orchestrator`'s
   `EntityExistenceService` when validating a set of referenced entity ids.
+- An existence predicate (`existsPredicate`) over another module's profile-id column, locking the
+  profile row (`FOR SHARE`) until that module's transaction ends, so a review written in the same
+  transaction cannot outlive a delete.
 - **SPI implementation:** `ProviderProfilePort` (called by `marketplace-orchestrator`'s
   `ProviderProfileSaveService`/`ProviderProfileReadService`/`AdvertisementOwnerProfileLookupService`/
   `EntityExistenceService`).

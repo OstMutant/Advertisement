@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.core.model.EntityType;
+import org.ost.platform.core.model.SqlColumn;
 import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.providerprofile.dto.ProviderProfileDto;
 import org.ost.platform.providerprofile.dto.ProviderProfileFilterDto;
@@ -95,6 +96,11 @@ public class ProviderProfileService {
 
     public Set<Long> findOwnerIds(@NonNull Set<Long> userIds) {
         return repository.findOwnerIds(userIds);
+    }
+
+    /** Builds, without running it, the restriction that locks the profile row FOR SHARE until the caller's transaction ends. */
+    public SqlPredicate existsPredicate(@NonNull SqlColumn profileId) {
+        return repository.existsPredicate(profileId);
     }
 
     @Transactional

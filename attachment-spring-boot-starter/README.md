@@ -31,8 +31,9 @@ business-logic classes (`AttachmentCleanupService` only runs the scheduled sweep
   detected type, not the declared one), then calls `StorageService` (`S3StorageService`) to write
   the object, then persists an `Attachment` row via
   `AttachmentRepository`; a temp upload skips the row and is later promoted by
-  `commitTempUploads`, which moves each non-embedded temp object into its entity's folder (an
-  embedded-video temp entry keeps its original url unmoved) and saves the rows in one batch.
+  `commitTempUploads`, which copies each non-embedded temp object into its entity's folder, saves
+  the rows in one batch, then deletes the temp objects (a failed delete is only logged); an
+  embedded-video temp entry is neither copied nor deleted.
   `addVideo`/`addVideoTemp` resolve the url through `AttachmentVideoUtil` instead of touching
   `StorageService` at all. `upload`, `addVideo`, and `commitTempUploads` each end by calling
   `AttachmentSnapshotService.capture`, which diffs the entity's new active url set against

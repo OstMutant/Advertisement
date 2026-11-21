@@ -8,6 +8,7 @@ import org.ost.feedback.entity.FeedbackComment;
 import org.ost.feedback.entity.FeedbackContent;
 import org.ost.platform.core.StaleWriteException;
 import org.ost.platform.core.model.EntityType;
+import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.feedback.dto.ModerationQueueFilterDto;
 import org.ost.platform.feedback.dto.ModerationQueueItemDto;
 import org.ost.platform.feedback.model.FeedbackModerationStatus;
@@ -244,6 +245,32 @@ public class FeedbackRepository {
 
     public Feedback saveLink(@NonNull Feedback feedback) {
         return feedbackCrud.save(feedback);
+    }
+
+    /** Inserts the link row only when {@code entityExists} holds for the owner, which must be built over alias {@code f} and column {@code entity_id}; empty when no row was inserted. */
+    public Optional<Feedback> saveLinkIfEntityExists(@NonNull Feedback feedback, @NonNull SqlPredicate entityExists) {
+        String sql = """
+                INSERT INTO feedback (entity_type, entity_id, author_id, content_id)
+                SELECT :entityType, f.entity_id, :authorId, :contentId
+                FROM (SELECT CAST(:entityId AS BIGINT) AS entity_id) f
+                """ + "WHERE " + entityExists.asCondition() + " RETURNING id";
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("entityType", feedback.getEntityType().name())
+                .addValue("entityId", feedback.getEntityId())
+                .addValue("authorId", feedback.getAuthorId())
+                .addValue("contentId", feedback.getContentId());
+        params.addValues(entityExists.params());
+        return jdbcClient.sql(sql)
+                .paramSource(params)
+                .query(Long.class)
+                .optional()
+                .map(id -> Feedback.builder()
+                        .id(id)
+                        .entityType(feedback.getEntityType())
+                        .entityId(feedback.getEntityId())
+                        .authorId(feedback.getAuthorId())
+                        .contentId(feedback.getContentId())
+                        .build());
     }
 
     /** Upserts the 1:1 {@code feedback_rating} row for one feedback entry. */

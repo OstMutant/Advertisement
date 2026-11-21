@@ -43,7 +43,7 @@ codebase's actor-reference-column convention, e.g. `advertisement.created_by`)
   `.claude/nav/adr-index.md` for both the `UserDto`/consumer-repointing side and the
   starter-module-level port-split rationale.
 - `@EnableJdbcRepositories(basePackages = "org.ost.user.repository")` declared in `UserAutoConfiguration`.
-- First registered user is auto-promoted to `ADMIN` role — enforced in `UserService`, which takes a transaction-scoped advisory lock (`UserRepository.lockRegistrations`) first so two concurrent sign-ups on an empty table cannot both become administrators.
+- Administrator promotion at registration is enforced in `UserService`: with `marketplace.registration.bootstrap-admin-email` (`RegistrationProperties`, required in the `prod` profile as `ADMIN_EMAIL`) set, only the registrant with that normalized address becomes `ADMIN`; with it empty (dev, tests) the first registered user does. `UserService` takes a transaction-scoped advisory lock (`UserRepository.lockRegistrations`) first so two concurrent sign-ups on an empty table cannot both become administrators.
 - The last active administrator cannot be deleted or demoted: `UserService.delete` takes a transaction-scoped advisory lock (`UserRepository.lockAdministrators`) first, and `UserService.save` does when the new role is not `ADMIN`; after the lock the stored target is read and `LastAdministratorException` (`platform-commons`) is thrown when it is an administrator and no other active one exists, so two administrators removing each other at once cannot leave none. The REST adapter answers 409. See `.claude/nav/adr-index.md` for the lock rule.
 - `@PreAuthorize` must NOT be placed at class level on service beans — see `.claude/rules/marketplace-app.md`.
 - `passwordEncoder()` bean in `UserAutoConfiguration` uses
@@ -52,9 +52,10 @@ codebase's actor-reference-column convention, e.g. `advertisement.created_by`)
   require a data rewrite.
 - `UserService.register(dto, clientIp)` takes the caller's IP as a plain `String` (never
   `HttpServletRequest`) to stay transport-agnostic — marketplace-app extracts
-  `request.getRemoteAddr()` and passes it down. Rate-limited via an in-memory Caffeine cache
-  (5 failures / 15 min), counting only `DuplicateKeyException` failures — never successful
-  registrations (see `.claude/nav/adr-index.md`).
+  `request.getRemoteAddr()` and passes it down. Rate-limited by two in-memory
+  limiters per address: 5 `DuplicateKeyException` failures / 15 min, and successful registrations
+  capped by `marketplace.registration.max-per-hour` (default 10 / hour; a failed duplicate does not
+  count toward it) (see `.claude/nav/adr-index.md`).
 - `User.version` (`@Version`) is used by `UserRepository.save()` (registration, via
   `UserCrudRepository`). The real profile-edit path (`UserService.save()` →
   `UserRepository.updateProfile()`) goes through a second, narrower entity —

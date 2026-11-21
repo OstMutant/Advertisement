@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.ost.platform.audit.spi.AuditPort;
 import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.taxon.dto.TaxonSnapshotDto;
+import org.ost.platform.taxon.model.TaxonDeletedException;
 import org.ost.platform.taxon.model.TaxonNotDeletedException;
 import org.ost.platform.taxon.model.TaxonType;
 import org.ost.taxon.config.TaxonProperties;
@@ -65,12 +66,13 @@ public class TaxonService {
         validateTranslations(translations);
         Taxon existing = taxonRepository.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Taxon not found: " + id));
+        if (existing.getDeletedAt() != null) {
+            throw new TaxonDeletedException("Taxon " + id + " is deleted");
+        }
         Taxon updated = Taxon.builder()
                 .id(existing.getId())
                 .type(existing.getType())
                 .code(existing.getCode())
-                .deletedAt(existing.getDeletedAt())
-                .deletedBy(existing.getDeletedBy())
                 .createdAt(existing.getCreatedAt())
                 .createdBy(existing.getCreatedBy())
                 .updatedBy(actorId)

@@ -41,6 +41,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -106,7 +107,7 @@ class SnapshotRestoreServiceTest {
         AdvertisementSnapshotDto snapshot = new AdvertisementSnapshotDto("Original", "First description", AdKind.OFFER,
                 List.of(1L), 5L, 9L);
         stubSnapshot(EntityType.ADVERTISEMENT, RESOURCE_ID, snapshot, AdvertisementSnapshotDto.class);
-        when(attachmentMediaService.getUrlsBySnapshotId(EntityType.ADVERTISEMENT, RESOURCE_ID, 9L)).thenReturn(new String[]{"u1"});
+        when(attachmentMediaService.getUrlsBySnapshotId(EntityType.ADVERTISEMENT, RESOURCE_ID, 9L)).thenReturn(Optional.of(new String[]{"u1"}));
         when(attachmentMediaService.getLatestSnapshotId(EntityType.ADVERTISEMENT, RESOURCE_ID)).thenReturn(11L);
         when(advertisementSaveService.save(any(), any(), any())).thenAnswer(invocation -> {
             invocation.<Function<EntityRef, Long>>getArgument(2).apply(new EntityRef(EntityType.ADVERTISEMENT, RESOURCE_ID));
@@ -116,6 +117,44 @@ class SnapshotRestoreServiceTest {
         service.restoreAdvertisement(ACTOR_ID, RESOURCE_ID, SNAPSHOT_ID, VERSION);
 
         verify(attachmentMediaService).restoreToUrls(EntityType.ADVERTISEMENT, RESOURCE_ID, new String[]{"u1"});
+        verify(attachmentMediaService).captureSnapshot(EntityType.ADVERTISEMENT, RESOURCE_ID);
+    }
+
+    @Test
+    void restoreAdvertisement_gallerySnapshotNotFound_leavesGalleryUntouchedAndRestoresFields() {
+        AdvertisementSnapshotDto snapshot = new AdvertisementSnapshotDto("Original", "First description", AdKind.OFFER,
+                List.of(1L), 5L, 9L);
+        stubSnapshot(EntityType.ADVERTISEMENT, RESOURCE_ID, snapshot, AdvertisementSnapshotDto.class);
+        when(attachmentMediaService.getUrlsBySnapshotId(EntityType.ADVERTISEMENT, RESOURCE_ID, 9L)).thenReturn(Optional.empty());
+        when(advertisementSaveService.save(any(), any(), any())).thenAnswer(invocation -> {
+            invocation.<Function<EntityRef, Long>>getArgument(2).apply(new EntityRef(EntityType.ADVERTISEMENT, RESOURCE_ID));
+            return RESOURCE_ID;
+        });
+
+        Long savedId = service.restoreAdvertisement(ACTOR_ID, RESOURCE_ID, SNAPSHOT_ID, VERSION);
+
+        verify(advertisementSaveService).save(advertisementCaptor.capture(), eq(ACTOR_ID), any());
+        assertThat(savedId).isEqualTo(RESOURCE_ID);
+        assertThat(advertisementCaptor.getValue().title()).isEqualTo("Original");
+        verify(attachmentMediaService, never()).restoreToUrls(any(), any(), any());
+        verify(attachmentMediaService, never()).captureSnapshot(any(), any());
+    }
+
+    @Test
+    void restoreAdvertisement_snapshotRecordedEmptyGallery_emptiesTheGallery() {
+        AdvertisementSnapshotDto snapshot = new AdvertisementSnapshotDto("Original", "First description", AdKind.OFFER,
+                List.of(1L), 5L, 9L);
+        stubSnapshot(EntityType.ADVERTISEMENT, RESOURCE_ID, snapshot, AdvertisementSnapshotDto.class);
+        when(attachmentMediaService.getUrlsBySnapshotId(EntityType.ADVERTISEMENT, RESOURCE_ID, 9L)).thenReturn(Optional.of(new String[0]));
+        when(attachmentMediaService.getLatestSnapshotId(EntityType.ADVERTISEMENT, RESOURCE_ID)).thenReturn(11L);
+        when(advertisementSaveService.save(any(), any(), any())).thenAnswer(invocation -> {
+            invocation.<Function<EntityRef, Long>>getArgument(2).apply(new EntityRef(EntityType.ADVERTISEMENT, RESOURCE_ID));
+            return RESOURCE_ID;
+        });
+
+        service.restoreAdvertisement(ACTOR_ID, RESOURCE_ID, SNAPSHOT_ID, VERSION);
+
+        verify(attachmentMediaService).restoreToUrls(EntityType.ADVERTISEMENT, RESOURCE_ID, new String[0]);
         verify(attachmentMediaService).captureSnapshot(EntityType.ADVERTISEMENT, RESOURCE_ID);
     }
 

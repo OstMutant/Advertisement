@@ -25,6 +25,7 @@ import org.springframework.stereotype.Repository;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -168,6 +169,11 @@ public class ProviderProfileRepository {
         if (updated == 0) {
             throw new StaleWriteException("ProviderProfile " + id + " was modified by another session");
         }
+    }
+
+    /** Builds, without running it, the EXISTS restriction that locks the profile row FOR SHARE until the caller's transaction ends. */
+    public SqlPredicate existsPredicate(@NonNull SqlColumn profileId) {
+        return new SqlPredicate("EXISTS (SELECT 1 FROM provider_profile pp WHERE pp.id = " + profileId.sql() + " FOR SHARE)", Map.of());
     }
 
     public List<Long> findExistingIds(@NonNull Long[] ids) {

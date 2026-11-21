@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.ost.integrationtests.AbstractPostgresIntegrationTest;
 import org.ost.integrationtests.support.RepositoryTestSupport;
 import org.ost.integrationtests.support.TestDataCleaner;
+import org.ost.platform.taxon.model.TaxonDeletedException;
 import org.ost.platform.taxon.model.TaxonNotDeletedException;
 import org.ost.platform.taxon.model.TaxonType;
 import org.ost.taxon.config.TaxonAutoConfiguration;
@@ -25,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
-/** Verifies {@code TaxonService.update} keeps {@code deleted_by} on an already soft-deleted taxon. */
+/** Verifies the lifecycle rules of {@code TaxonService}: update, restore and create on taxon rows. */
 @SpringBootTest(classes = {
         TaxonAutoConfiguration.class,
         RepositoryTestSupport.class
@@ -53,20 +54,20 @@ class TaxonServiceTest extends AbstractPostgresIntegrationTest {
     }
 
     @Test
-    void update_onSoftDeletedTaxon_preservesDeletedBy() {
+    void update_onSoftDeletedTaxon_throwsTaxonDeleted() {
         Taxon taxon = taxonRepository.save(Taxon.builder()
-                .type(TaxonType.CATEGORY).code("preserve-deleted-by").build());
-        Long deleterId = 42L;
-        taxonRepository.softDelete(taxon.getId(), deleterId, taxon.getVersion());
+                .type(TaxonType.CATEGORY).code("update-deleted-taxon").build());
+        taxonRepository.softDelete(taxon.getId(), 42L, taxon.getVersion());
         Taxon deleted = taxonRepository.findById(taxon.getId()).orElseThrow();
-        assertThat(deleted.getDeletedBy()).isEqualTo(deleterId);
 
-        Taxon updated = taxonService.update(taxon.getId(), validTranslations(), 99L, deleted.getVersion());
+        assertThatThrownBy(() -> taxonService.update(taxon.getId(), validTranslations(), 99L, deleted.getVersion()))
+                .isInstanceOf(TaxonDeletedException.class);
 
-        assertThat(updated.getDeletedBy()).isEqualTo(deleterId);
-        Taxon afterUpdate = taxonRepository.findById(taxon.getId()).orElseThrow();
-        assertThat(afterUpdate.getDeletedBy()).isEqualTo(deleterId);
-        assertThat(afterUpdate.getDeletedAt()).isEqualTo(deleted.getDeletedAt());
+        Taxon afterAttempt = taxonRepository.findById(taxon.getId()).orElseThrow();
+        assertThat(deleted.getDeletedBy()).isEqualTo(42L);
+        assertThat(afterAttempt.getDeletedBy()).isEqualTo(deleted.getDeletedBy());
+        assertThat(afterAttempt.getDeletedAt()).isEqualTo(deleted.getDeletedAt());
+        assertThat(afterAttempt.getVersion()).isEqualTo(deleted.getVersion());
     }
 
     @Test

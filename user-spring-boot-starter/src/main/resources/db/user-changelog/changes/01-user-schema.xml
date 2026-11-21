@@ -7,11 +7,10 @@
                             http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
 
     <changeSet id="01-user-schema" author="ostap">
-        <validCheckSum>ANY</validCheckSum>
 
         <!-- ── user_information ────────────────────────────────────────────── -->
         <createTable tableName="user_information"
-                      remarks="First registered user auto-promoted to ADMIN. locale/settings moved out to user_preferences -- see marketplace-app/DECISIONS.md ADR-070.">
+                      remarks="Administrator promotion: the registrant whose address equals the configured bootstrap administrator address, or the first active user when none is configured. locale/settings moved out to user_preferences -- see marketplace-app/DECISIONS.md ADR-070.">
             <column name="id" type="BIGSERIAL" remarks="Auto-increment">
                 <constraints primaryKey="true" nullable="false"/>
             </column>
@@ -64,7 +63,6 @@
     </changeSet>
 
     <changeSet id="01-user-preferences-schema" author="ostap">
-        <validCheckSum>ANY</validCheckSum>
 
         <!-- ── user_preferences ────────────────────────────────────────────── -->
         <createTable tableName="user_preferences"
@@ -76,7 +74,7 @@
                 <constraints nullable="false" unique="true"/>
             </column>
             <column name="locale" type="VARCHAR(10)" remarks="BCP-47 language tag (e.g., 'en', 'uk')"/>
-            <column name="settings" type="JSONB" defaultValue='{"adsPageSize":20,"usersPageSize":20,"timelinePageSize":20,"providerProfilesPageSize":20,"version":0}'
+            <column name="settings" type="JSONB" defaultValue='{"adsPageSize":20,"usersPageSize":20,"timelinePageSize":20,"providerProfilesPageSize":20,"feedbackPageSize":20,"moderationPageSize":20,"version":0}'
                     remarks="Pagination defaults; own optimistic-lock version embedded in the JSONB, not a SQL column -- see marketplace-app/DECISIONS.md ADR-044 (superseded by ADR-070)">
                 <constraints nullable="false"/>
             </column>

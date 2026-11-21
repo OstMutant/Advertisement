@@ -149,7 +149,7 @@ public class AttachmentService {
             for (TempAttachmentDto t : temps) {
                 String finalUrl = AttachmentMediaContentType.isEmbedded(t.contentType())
                         ? t.tempUrl()
-                        : storageService.move(t.tempUrl(), folder, t.filename());
+                        : storageService.copy(t.tempUrl(), folder, t.filename());
                 toSave.add(Attachment.builder()
                         .entityType(entityType)
                         .entityId(entityId)
@@ -166,6 +166,15 @@ public class AttachmentService {
                     .forEach(a -> storageService.delete(a.getUrl()));
             throw e;
         }
+        temps.stream()
+                .filter(t -> !AttachmentMediaContentType.isEmbedded(t.contentType()))
+                .forEach(t -> {
+                    try {
+                        storageService.delete(t.tempUrl());
+                    } catch (Exception e) {
+                        log.warn("Failed to delete temp upload {}", t.tempUrl(), e);
+                    }
+                });
     }
 
     public void discardTempUploads(@NonNull List<TempAttachmentDto> temps) {

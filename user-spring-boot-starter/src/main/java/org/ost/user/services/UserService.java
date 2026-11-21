@@ -2,7 +2,6 @@ package org.ost.user.services;
 
 import jakarta.validation.Valid;
 import lombok.NonNull;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.ost.platform.audit.spi.AuditPort;
 import org.ost.platform.core.ComponentFactory;
@@ -16,6 +15,7 @@ import org.ost.platform.user.dto.UserSettingsDto;
 import org.ost.platform.user.dto.UserSnapshotDto;
 import org.ost.platform.user.model.EmailAddress;
 import org.ost.platform.user.model.Role;
+import org.ost.user.config.RegistrationProperties;
 import org.ost.user.entity.User;
 import org.ost.query.sort.OffsetPageable;
 import org.ost.user.repository.UserPreferencesRepository;
@@ -42,10 +42,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** User domain logic: filtered queries, registration (first-user admin promotion, rate limiting), profile update, soft-delete, retention purge and security principal refresh. */
+/** User domain logic: filtered queries, registration (administrator promotion by the configured address or, with none configured, of the first user; rate limits on failed and on successful registrations), profile update, soft-delete, retention purge and security principal refresh. */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 @Validated
 public class UserService {
 
@@ -58,6 +57,23 @@ public class UserService {
     private final PasswordEncoder           passwordEncoder;
     private final UserPreferencesService    preferencesService;
     private final ComponentFactory<AuditPort> auditPortFactory;
+    private final RegistrationProperties    registrationProperties;
+    private final FailureRateLimiter        registrationLimiter;
+
+    public UserService(@NonNull UserRepository repository,
+                       @NonNull UserPreferencesRepository preferencesRepository,
+                       @NonNull PasswordEncoder passwordEncoder,
+                       @NonNull UserPreferencesService preferencesService,
+                       @NonNull ComponentFactory<AuditPort> auditPortFactory,
+                       @NonNull RegistrationProperties registrationProperties) {
+        this.repository = repository;
+        this.preferencesRepository = preferencesRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.preferencesService = preferencesService;
+        this.auditPortFactory = auditPortFactory;
+        this.registrationProperties = registrationProperties;
+        this.registrationLimiter = new FailureRateLimiter(registrationProperties.maxPerHour(), Duration.ofHours(1));
+    }
 
     public List<UserDto> getFiltered(@Valid @NonNull UserFilterDto filter, int page, int size, @NonNull Sort sort) {
         return repository.findByFilter(filter, PageRequest.of(page, size, sort)).stream().map(User::toDto).toList();
@@ -128,15 +144,16 @@ public class UserService {
     @Transactional
     public void register(@Valid @NonNull SignUpDto dto, @NonNull String clientIp) {
         registerLimiter.checkAllowed(clientIp, "Too many failed registration attempts, try again later");
+        registrationLimiter.checkAllowed(clientIp, "Too many registrations from this address, try again later");
         log.info("User register: email={}", dto.getEmail());
         String passwordHash = passwordEncoder.encode(dto.getPassword());
         repository.lockRegistrations();
-        boolean isFirstUser = repository.countByFilter(UserFilterDto.empty()).equals(0L);
+        String email = new EmailAddress(dto.getEmail()).value();
         User newUser = User.builder()
                 .name(dto.getName().trim())
-                .email(new EmailAddress(dto.getEmail()).value())
+                .email(email)
                 .passwordHash(passwordHash)
-                .role(isFirstUser ? Role.ADMIN : Role.USER)
+                .role(isAdministratorRegistration(email) ? Role.ADMIN : Role.USER)
                 .build();
         User saved;
         try {
@@ -145,12 +162,22 @@ public class UserService {
             registerLimiter.recordFailure(clientIp);
             throw ex;
         }
+        registrationLimiter.recordAttempt(clientIp);
         preferencesRepository.insertDefault(saved.getId());
         UserSettingsDto defaults = UserSettingsDto.defaultSettings();
         auditPortFactory.ifAvailable(p -> {
             p.captureCreation(saved.getId(), toSnapshot(saved),                       saved.getId());
             p.captureCreation(saved.getId(), preferencesService.toSettingsSnapshot(defaults), saved.getId());
         });
+    }
+
+    /** True when the address equals the configured bootstrap administrator address, or, with none configured, when no active account exists. */
+    private boolean isAdministratorRegistration(String email) {
+        String configured = registrationProperties.bootstrapAdminEmail();
+        if (configured.isBlank()) {
+            return repository.countByFilter(UserFilterDto.empty()).equals(0L);
+        }
+        return email.equals(new EmailAddress(configured).value());
     }
 
     public Optional<UserDto> findById(@NonNull Long id) {

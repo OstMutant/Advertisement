@@ -15,6 +15,7 @@ import org.ost.platform.user.dto.UserFilterDto;
 import org.ost.platform.user.dto.UserProfileDto;
 import org.ost.platform.user.dto.UserSnapshotDto;
 import org.ost.platform.user.model.Role;
+import org.ost.user.config.RegistrationProperties;
 import org.ost.user.entity.User;
 import org.ost.user.repository.UserPreferencesRepository;
 import org.ost.user.repository.UserRepository;
@@ -44,7 +45,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Verifies the registration rate-limit counter in {@code UserService.register} and that {@code delete} and {@code save} refuse a soft-deleted user without a second audit entry. */
+/** Verifies the registration rate limits (failed duplicates and the hourly cap of successful registrations) and the administrator promotion by the configured address or, with none configured, of the first user in {@code UserService.register}, and that {@code delete} and {@code save} refuse a soft-deleted user without a second audit entry. */
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {
 
@@ -69,12 +70,15 @@ class UserServiceTest {
 
     private UserService userService;
 
+    private ComponentFactory<AuditPort> auditPortFactoryUnderTest;
+
     @BeforeEach
     @SuppressWarnings("unchecked")
     void setUp() {
         auditPortProvider = mock(ObjectProvider.class);
         ComponentFactory<AuditPort> auditPortFactory = new ComponentFactory<>(auditPortProvider);
-        userService = new UserService(userRepository, preferencesRepository, passwordEncoder, preferencesService, auditPortFactory);
+        auditPortFactoryUnderTest = auditPortFactory;
+        userService = new UserService(userRepository, preferencesRepository, passwordEncoder, preferencesService, auditPortFactory, new RegistrationProperties("", 10));
         lenient().when(userRepository.countByFilter(UserFilterDto.empty())).thenReturn(5L);
         lenient().when(passwordEncoder.encode(org.mockito.ArgumentMatchers.anyString())).thenReturn("encoded");
     }
@@ -143,6 +147,88 @@ class UserServiceTest {
         stubSaveSucceeds();
         userService.register(signUpDto("new@example.com"), CLIENT_IP);
         verify(userRepository, times(1)).save(any());
+    }
+
+    private UserService serviceWithBootstrapAdmin(String bootstrapAdminEmail) {
+        return new UserService(userRepository, preferencesRepository, passwordEncoder, preferencesService,
+                auditPortFactoryUnderTest, new RegistrationProperties(bootstrapAdminEmail, 10));
+    }
+
+    private UserService serviceWithHourlyLimit(int maxPerHour) {
+        return new UserService(userRepository, preferencesRepository, passwordEncoder, preferencesService,
+                auditPortFactoryUnderTest, new RegistrationProperties("", maxPerHour));
+    }
+
+    @Test
+    void register_hourlyLimitReached_refusesAndSavesNothingMore() {
+        stubSaveSucceeds();
+        UserService limited = serviceWithHourlyLimit(2);
+        limited.register(signUpDto("a1@example.com"), CLIENT_IP);
+        limited.register(signUpDto("a2@example.com"), CLIENT_IP);
+
+        assertThatThrownBy(() -> limited.register(signUpDto("a3@example.com"), CLIENT_IP))
+                .isInstanceOf(TooManyAttemptsException.class);
+
+        verify(userRepository, times(2)).save(any());
+    }
+
+    @Test
+    void register_hourlyLimitReached_otherAddressIsNotRefused() {
+        stubSaveSucceeds();
+        UserService limited = serviceWithHourlyLimit(1);
+        limited.register(signUpDto("b1@example.com"), CLIENT_IP);
+
+        limited.register(signUpDto("b2@example.com"), "198.51.100.9");
+
+        verify(userRepository, times(2)).save(any());
+    }
+
+    @Test
+    void register_failedDuplicate_doesNotUseUpTheHourlyQuota() {
+        UserService limited = serviceWithHourlyLimit(1);
+        stubSaveThrowsDuplicateKey();
+        assertThatThrownBy(() -> limited.register(signUpDto("taken@example.com"), CLIENT_IP))
+                .isInstanceOf(DuplicateKeyException.class);
+        stubSaveSucceeds();
+
+        limited.register(signUpDto("fresh@example.com"), CLIENT_IP);
+
+        verify(userRepository, times(2)).save(any());
+    }
+
+    @Test
+    void register_configuredAdminEmail_becomesAdministratorEvenWhenAccountsExist() {
+        stubSaveSucceeds();
+
+        serviceWithBootstrapAdmin("Boss@Example.com").register(signUpDto(" boss@example.com "), CLIENT_IP);
+
+        ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(saved.capture());
+        assertThat(saved.getValue().getRole()).isEqualTo(Role.ADMIN);
+    }
+
+    @Test
+    void register_otherEmailThanConfiguredAdmin_becomesUserEvenOnEmptyTable() {
+        stubSaveSucceeds();
+        lenient().when(userRepository.countByFilter(UserFilterDto.empty())).thenReturn(0L);
+
+        serviceWithBootstrapAdmin("boss@example.com").register(signUpDto("someone@example.com"), CLIENT_IP);
+
+        ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(saved.capture());
+        assertThat(saved.getValue().getRole()).isEqualTo(Role.USER);
+    }
+
+    @Test
+    void register_noConfiguredAdminEmail_firstUserBecomesAdministrator() {
+        stubSaveSucceeds();
+        when(userRepository.countByFilter(UserFilterDto.empty())).thenReturn(0L);
+
+        userService.register(signUpDto("first@example.com"), CLIENT_IP);
+
+        ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(saved.capture());
+        assertThat(saved.getValue().getRole()).isEqualTo(Role.ADMIN);
     }
 
     @Test

@@ -119,7 +119,7 @@ class FeedbackCommentWriteServiceTest extends AbstractPostgresIntegrationTest {
     }
 
     private FeedbackDto newFeedback(Long authorId, Long providerProfileId) {
-        return feedbackPort.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, providerProfileId, authorId, 5, "Great!", null));
+        return feedbackPort.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, providerProfileId, authorId, 5, "Great!", null), null);
     }
 
     @Test

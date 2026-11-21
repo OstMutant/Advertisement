@@ -1,22 +1,33 @@
 # shellcheck shell=bash
 # ── Header ──────────────────────────────────────────────────────────────────
-# Description: Marked excerpts (#arch-embed:KEY) embedded in path-scoped rules files, and the index of every marker across the repo.
+# Description: Marked excerpts (#arch-embed:KEY) embedded in path-scoped rules files, found by scanning every CLAUDE.md and .claude/rules/*.md, and the index of every marker across the repo.
 # Usage: sourced at top level by generate-architecture-model.sh in the order that script names, never run on its own.
 # Uses: bash, grep, find, awk, run_node.
 # Env: None (reads REPO_ROOT and the variables set by the fragments sourced before it).
-# Input: .claude/rules/*.md and every CLAUDE.md.
-# Outputs: defines ARCH_EMBED_KEYS, arch_embed_raw, arch_embeds_json, arch_embed_index_md.
-# Returns: 0 on source; each function returns the status of its last command.
+# Input: .claude/rules/*.md and every CLAUDE.md; a key found in two files stops the run.
+# Outputs: defines arch_embed_files, ARCH_EMBED_KEYS, arch_embed_raw, arch_embeds_json, arch_embed_index_md.
+# Returns: 0 on source, 1 when one arch-embed key is found in two files; each function returns the status of its last command.
 # ────────────────────────────────────────────────────────────────────────────
 
-# Marked excerpts pulled verbatim from `<!-- #arch-embed:KEY -->` blocks in rules files; read raw, not via json_escape().
-ARCH_EMBED_KEYS=(
-  ".claude/rules/platform-commons.md:spi-glossary"
-  ".claude/rules/platform-commons.md:port-glossary"
-  ".claude/rules/platform-commons.md:hook-glossary"
-  ".claude/rules/platform-commons.md:why-port-hook-glossary"
-  ".claude/rules/platform-commons.md:spi-implementation-rules"
-)
+# Every CLAUDE.md and .claude/rules/*.md file of the repo, sorted.
+arch_embed_files() {
+  find "$REPO_ROOT" \( -name "CLAUDE.md" -o -path "$REPO_ROOT/.claude/rules/*.md" \) -not -path "*/node_modules/*" -not -path "*/target/*" -not -path "*/.git/*" -not -path "*/.claude/worktrees/*" | sort
+}
+
+# Every `<!-- #arch-embed:KEY -->` marker found in those files as `<file>:<key>`; a key found twice stops the run.
+ARCH_EMBED_KEYS=()
+declare -A arch_embed_key_home=()
+while IFS= read -r arch_embed_file; do
+  while IFS= read -r arch_embed_key; do
+    [ -z "$arch_embed_key" ] && continue
+    if [ -n "${arch_embed_key_home[$arch_embed_key]:-}" ]; then
+      echo "ERROR: arch-embed key '$arch_embed_key' is in both ${arch_embed_key_home[$arch_embed_key]} and ${arch_embed_file#"$REPO_ROOT"/}" >&2
+      exit 1
+    fi
+    arch_embed_key_home["$arch_embed_key"]="${arch_embed_file#"$REPO_ROOT"/}"
+    ARCH_EMBED_KEYS+=("${arch_embed_file#"$REPO_ROOT"/}:$arch_embed_key")
+  done < <(grep -oP '(?<=<!-- #arch-embed:)[a-z0-9-]+(?= -->)' "$arch_embed_file" | sort -u)
+done < <(arch_embed_files)
 arch_embed_raw() {
   local file="$1" key="$2"
   # Depth-tracked so a nested arch-embed block inside the target does not end the capture early.
@@ -71,5 +82,5 @@ arch_embed_index_md() {
         })')"
       echo "| \`$key\` | \`$rel:$line\` | $desc |"
     done < <(grep -oP '(?<=<!-- #arch-embed:)[a-z0-9-]+(?= -->)' "$file" | sort -u)
-  done < <(find "$REPO_ROOT" \( -name "CLAUDE.md" -o -path "$REPO_ROOT/.claude/rules/*.md" \) -not -path "*/node_modules/*" -not -path "*/target/*" -not -path "*/.git/*" -not -path "*/.claude/worktrees/*" | sort)
+  done < <(arch_embed_files)
 }

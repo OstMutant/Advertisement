@@ -60,10 +60,9 @@ public class AttachmentSnapshotService {
         return true;
     }
 
-    public String[] getUrlsBySnapshotId(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull Long snapshotId) {
+    public Optional<String[]> getUrlsBySnapshotId(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull Long snapshotId) {
         return attachmentSnapshotRepository.getUrlsById(entityType, entityId, snapshotId)
-                .map(l -> l.toArray(new String[0]))
-                .orElse(new String[0]);
+                .map(l -> l.toArray(new String[0]));
     }
 
     public Long getLatestSnapshotId(@NonNull EntityType entityType, @NonNull Long entityId) {

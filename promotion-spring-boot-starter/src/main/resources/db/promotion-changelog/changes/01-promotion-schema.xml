@@ -7,7 +7,6 @@
                             http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
 
     <changeSet id="01-promotion-schema" author="ostap">
-        <validCheckSum>ANY</validCheckSum>
 
         <createTable tableName="promotion_placement"
                       remarks="A promotion placement of any owning entity: which entry is lifted out of the catalog and why. One writer owns each reason's rows; no column on the promoted entity's own table. Same entity_type+entity_id convention as contact_info and audit_log, no DB-level FK, resolved only via PromotionPlacementPort, never a SQL join.">

@@ -52,7 +52,7 @@ class FeedbackAggregateRaceTest extends AbstractPostgresIntegrationTest {
     }
 
     private FeedbackDto create(Long authorId, Long entityId, int rating) {
-        return feedbackService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, entityId, authorId, rating, "Review text.", null));
+        return feedbackService.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, entityId, authorId, rating, "Review text.", null), null);
     }
 
     private Outcome overlap(Runnable first, Runnable second) {
@@ -82,7 +82,7 @@ class FeedbackAggregateRaceTest extends AbstractPostgresIntegrationTest {
         FeedbackDto existing = create(newAuthorId(), entityId, 5);
 
         Outcome outcome = overlap(
-                () -> feedbackService.save(new FeedbackSaveDto(existing.id(), EntityType.PROVIDER_PROFILE, entityId, existing.authorId(), 1, "Edited review.", existing.version())),
+                () -> feedbackService.save(new FeedbackSaveDto(existing.id(), EntityType.PROVIDER_PROFILE, entityId, existing.authorId(), 1, "Edited review.", existing.version()), null),
                 () -> create(newAuthorId(), entityId, 3));
 
         assertThat(outcome.first()).isNull();

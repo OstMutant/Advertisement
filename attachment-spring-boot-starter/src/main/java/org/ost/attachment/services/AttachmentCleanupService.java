@@ -67,14 +67,14 @@ public class AttachmentCleanupService {
             return;
         }
 
-        List<String> allUrls = candidates.stream().map(AttachmentRepository.DeletableAttachment::url).toList();
+        List<Long> ids = candidates.stream().map(AttachmentRepository.DeletableAttachment::id).toList();
         Set<String> videoUrls = candidates.stream()
                 .filter(c -> AttachmentMediaContentType.isEmbedded(c.contentType()))
                 .map(AttachmentRepository.DeletableAttachment::url)
                 .collect(Collectors.toSet());
 
         // DB deleted+committed first (see cleanup() javadoc); only actually-removed urls reach S3 delete
-        List<String> deletedUrls = attachmentRepository.deleteByUrls(allUrls);
+        List<String> deletedUrls = attachmentRepository.deleteByIds(ids, cleanupProperties.retentionDays());
         log.info("Deleted {} attachments", deletedUrls.size());
 
         Set<String> failedUrls = new HashSet<>();

@@ -5,9 +5,17 @@ import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import org.ost.marketplace.ui.views.services.NotificationService;
 import org.ost.platform.core.EditWindowClosedException;
+import org.ost.platform.core.SelfActionNotAllowedException;
+import org.ost.platform.core.StaleWriteException;
+import org.ost.platform.feedback.model.FeedbackHiddenException;
+import org.ost.platform.feedback.model.FeedbackNotFlaggableException;
 
 import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_NOTIFICATION_EDIT_WINDOW_CLOSED;
+import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_NOTIFICATION_HIDDEN;
+import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_NOTIFICATION_NOT_FLAGGABLE;
 import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_NOTIFICATION_SAVE_ERROR;
+import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_NOTIFICATION_SELF_ACTION_NOT_ALLOWED;
+import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_NOTIFICATION_STALE_WRITE;
 
 /** Maps feedback write failures to notifications for click-listener actions; shared by FeedbackPanel and FeedbackReplyPanel. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
@@ -18,6 +26,14 @@ public final class FeedbackErrorHandlingUtil {
             action.run();
         } catch (EditWindowClosedException _) {
             notificationService.error(FEEDBACK_NOTIFICATION_EDIT_WINDOW_CLOSED);
+        } catch (FeedbackHiddenException _) {
+            notificationService.error(FEEDBACK_NOTIFICATION_HIDDEN);
+        } catch (FeedbackNotFlaggableException _) {
+            notificationService.error(FEEDBACK_NOTIFICATION_NOT_FLAGGABLE);
+        } catch (StaleWriteException _) {
+            notificationService.error(FEEDBACK_NOTIFICATION_STALE_WRITE);
+        } catch (SelfActionNotAllowedException _) {
+            notificationService.error(FEEDBACK_NOTIFICATION_SELF_ACTION_NOT_ALLOWED);
         } catch (Exception _) {
             notificationService.error(FEEDBACK_NOTIFICATION_SAVE_ERROR);
         }

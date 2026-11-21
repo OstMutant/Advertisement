@@ -10,6 +10,7 @@ import org.ost.platform.core.StaleWriteException;
 import org.ost.platform.core.TooManyAttemptsException;
 import org.ost.platform.feedback.model.FeedbackNotFlaggableException;
 import org.ost.platform.feedback.model.FeedbackNotModeratableException;
+import org.ost.platform.taxon.model.TaxonDeletedException;
 import org.ost.platform.taxon.model.TaxonNotDeletedException;
 import org.ost.platform.feedback.spi.FeedbackPort;
 import org.ost.restapi.api.patch.PatchValidationException;
@@ -134,6 +135,13 @@ class ApiExceptionHandlerTest {
         ErrorResponse response = handler.handleTaxonNotDeleted(new TaxonNotDeletedException("Taxon 7 is not deleted"));
 
         assertThat(response.message()).isEqualTo("Taxon 7 is not deleted");
+    }
+
+    @Test
+    void handleTaxonDeleted_returnsMessage() {
+        ErrorResponse response = handler.handleTaxonDeleted(new TaxonDeletedException("Taxon 7 is deleted"));
+
+        assertThat(response.message()).isEqualTo("Taxon 7 is deleted");
     }
 
     @Test

@@ -7,7 +7,6 @@
                             http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
 
     <changeSet id="taxon-001" author="taxon-starter">
-        <validCheckSum>ANY</validCheckSum>
 
         <!-- ── taxon ────────────────────────────────────────────────────── -->
         <createTable tableName="taxon"

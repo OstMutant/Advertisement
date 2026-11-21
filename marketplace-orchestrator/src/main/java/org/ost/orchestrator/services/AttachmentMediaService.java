@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.InputStream;
 import java.util.List;
+import java.util.Optional;
 
 /** Full attachment gallery lifecycle ({@link AttachmentPort}) and audit-diff media state ({@link AttachmentAuditPort}), reused by every marketplace-app adapter. */
 @Service
@@ -38,10 +39,9 @@ public class AttachmentMediaService {
                 .orElse(List.of());
     }
 
-    public String[] getUrlsBySnapshotId(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull Long snapshotId) {
+    public Optional<String[]> getUrlsBySnapshotId(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull Long snapshotId) {
         return attachmentPortFactory.findIfAvailable()
-                .map(p -> p.getUrlsBySnapshotId(entityType, entityId, snapshotId))
-                .orElse(new String[0]);
+                .flatMap(p -> p.getUrlsBySnapshotId(entityType, entityId, snapshotId));
     }
 
     public Long getLatestSnapshotId(@NonNull EntityType entityType, @NonNull Long entityId) {

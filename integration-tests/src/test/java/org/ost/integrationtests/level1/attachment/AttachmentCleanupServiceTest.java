@@ -54,16 +54,16 @@ class AttachmentCleanupServiceTest {
     @Test
     void cleanup_deletesDbRowsBeforeS3Objects() {
         List<DeletableAttachment> candidates = List.of(
-                new DeletableAttachment("attachment/1.jpg", "image/jpeg"),
-                new DeletableAttachment("attachment/2.jpg", "image/jpeg"));
+                new DeletableAttachment(1L, "attachment/1.jpg", "image/jpeg"),
+                new DeletableAttachment(2L, "attachment/2.jpg", "image/jpeg"));
         List<String> allUrls = List.of("attachment/1.jpg", "attachment/2.jpg");
         when(attachmentRepository.findUrlsDeletedOlderThan(anyInt())).thenReturn(candidates);
-        when(attachmentRepository.deleteByUrls(anyList())).thenReturn(allUrls);
+        when(attachmentRepository.deleteByIds(anyList(), anyInt())).thenReturn(allUrls);
 
         service.cleanup();
 
         InOrder order = inOrder(attachmentRepository, storageService);
-        order.verify(attachmentRepository).deleteByUrls(allUrls);
+        order.verify(attachmentRepository).deleteByIds(List.of(1L, 2L), 90);
         order.verify(storageService).delete("attachment/1.jpg");
         order.verify(storageService).delete("attachment/2.jpg");
     }
@@ -71,11 +71,11 @@ class AttachmentCleanupServiceTest {
     @Test
     void cleanup_s3DeleteFails_dbRowsAlreadyDeletedRegardless() {
         List<DeletableAttachment> candidates = List.of(
-                new DeletableAttachment("attachment/1.jpg", "image/jpeg"),
-                new DeletableAttachment("attachment/2.jpg", "image/jpeg"));
+                new DeletableAttachment(1L, "attachment/1.jpg", "image/jpeg"),
+                new DeletableAttachment(2L, "attachment/2.jpg", "image/jpeg"));
         List<String> allUrls = List.of("attachment/1.jpg", "attachment/2.jpg");
         when(attachmentRepository.findUrlsDeletedOlderThan(anyInt())).thenReturn(candidates);
-        when(attachmentRepository.deleteByUrls(anyList())).thenReturn(allUrls);
+        when(attachmentRepository.deleteByIds(anyList(), anyInt())).thenReturn(allUrls);
         doThrow(new RuntimeException("S3 unavailable")).when(storageService).delete("attachment/1.jpg");
 
         service.cleanup();
@@ -83,17 +83,17 @@ class AttachmentCleanupServiceTest {
         // the DB delete already happened and committed before the S3 loop even started -- a
         // storage failure afterward cannot un-delete those rows or prevent the call from having
         // happened
-        verify(attachmentRepository).deleteByUrls(allUrls);
+        verify(attachmentRepository).deleteByIds(List.of(1L, 2L), 90);
     }
 
     @Test
-    void cleanup_deleteByUrlsReturnsFewerThanRequested_onlyDeletesStorageForActuallyRemovedRows() {
+    void cleanup_deleteByIdsReturnsFewerThanRequested_onlyDeletesStorageForActuallyRemovedRows() {
         List<DeletableAttachment> candidates = List.of(
-                new DeletableAttachment("restored.jpg", "image/jpeg"),
-                new DeletableAttachment("purged.jpg", "image/jpeg"));
+                new DeletableAttachment(1L, "restored.jpg", "image/jpeg"),
+                new DeletableAttachment(2L, "purged.jpg", "image/jpeg"));
         when(attachmentRepository.findUrlsDeletedOlderThan(anyInt())).thenReturn(candidates);
-        // simulate restored.jpg having been un-deleted concurrently -- deleteByUrls skips it
-        when(attachmentRepository.deleteByUrls(anyList())).thenReturn(List.of("purged.jpg"));
+        // simulate restored.jpg having been un-deleted concurrently -- deleteByIds skips it
+        when(attachmentRepository.deleteByIds(anyList(), anyInt())).thenReturn(List.of("purged.jpg"));
 
         service.cleanup();
 
@@ -104,15 +104,15 @@ class AttachmentCleanupServiceTest {
     @Test
     void cleanup_videoRowAmongDeleted_dbRowRemovedButNoS3DeleteAttempted() {
         List<DeletableAttachment> candidates = List.of(
-                new DeletableAttachment("https://youtube.com/watch?v=abc", "video/youtube"),
-                new DeletableAttachment("photo.jpg", "image/jpeg"));
+                new DeletableAttachment(3L, "https://youtube.com/watch?v=abc", "video/youtube"),
+                new DeletableAttachment(4L, "photo.jpg", "image/jpeg"));
         List<String> allUrls = List.of("https://youtube.com/watch?v=abc", "photo.jpg");
         when(attachmentRepository.findUrlsDeletedOlderThan(anyInt())).thenReturn(candidates);
-        when(attachmentRepository.deleteByUrls(anyList())).thenReturn(allUrls);
+        when(attachmentRepository.deleteByIds(anyList(), anyInt())).thenReturn(allUrls);
 
         service.cleanup();
 
-        verify(attachmentRepository).deleteByUrls(allUrls);
+        verify(attachmentRepository).deleteByIds(List.of(3L, 4L), 90);
         verify(storageService).delete("photo.jpg");
         verify(storageService, never()).delete("https://youtube.com/watch?v=abc");
     }

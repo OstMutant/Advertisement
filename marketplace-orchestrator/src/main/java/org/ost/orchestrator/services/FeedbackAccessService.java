@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.ost.platform.audit.spi.AuditPort;
 import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.core.model.EntityType;
+import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.feedback.dto.FeedbackAggregateDto;
 import org.ost.platform.feedback.dto.FeedbackCommentDto;
 import org.ost.platform.feedback.dto.FeedbackCommentSaveDto;
@@ -70,8 +71,8 @@ public class FeedbackAccessService {
                 .orElse(new FeedbackAggregateDto(entityType, entityId, 0, 0));
     }
 
-    public FeedbackDto save(@NonNull FeedbackSaveDto dto) {
-        FeedbackDto saved = feedbackPortFactory.get().save(dto);
+    public FeedbackDto save(@NonNull FeedbackSaveDto dto, SqlPredicate entityExists) {
+        FeedbackDto saved = feedbackPortFactory.get().save(dto, entityExists);
         promotionRefreshService.entityChanged(saved.entityType(), saved.entityId());
         return saved;
     }

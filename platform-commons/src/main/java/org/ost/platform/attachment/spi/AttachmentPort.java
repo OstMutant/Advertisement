@@ -10,6 +10,7 @@ import org.ost.platform.core.model.EntityType;
 import java.io.InputStream;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -32,7 +33,7 @@ public interface AttachmentPort {
     List<AttachmentItemDto> getByEntityAndUrls(@NonNull EntityType entityType, @NonNull Long entityId,
                                                @NonNull String[] urls);
 
-    String[] getUrlsBySnapshotId(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull Long snapshotId);
+    Optional<String[]> getUrlsBySnapshotId(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull Long snapshotId);
 
     Long getLatestSnapshotId(@NonNull EntityType entityType, @NonNull Long entityId);
 

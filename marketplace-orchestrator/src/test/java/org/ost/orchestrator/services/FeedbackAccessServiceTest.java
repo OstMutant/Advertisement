@@ -8,11 +8,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.ost.platform.audit.spi.AuditPort;
 import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.core.model.EntityType;
+import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.feedback.dto.FeedbackDto;
 import org.ost.platform.feedback.dto.FeedbackSaveDto;
 import org.ost.platform.feedback.spi.FeedbackPort;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 
@@ -80,15 +82,16 @@ class FeedbackAccessServiceTest {
     }
 
     @Test
-    void save_reportsTheChangeOfTheReviewedEntityToPromotion() {
+    void save_passesTheExistencePredicateThroughAndReportsTheChangeToPromotion() {
         FeedbackSaveDto dto = new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, PROFILE_ID, 10L, 5, "Great", null);
+        SqlPredicate entityExists = new SqlPredicate("EXISTS (SELECT 1 FROM provider_profile pp WHERE pp.id = f.entity_id FOR SHARE)", Map.of());
         FeedbackDto saved = org.mockito.Mockito.mock(FeedbackDto.class);
         when(saved.entityType()).thenReturn(EntityType.PROVIDER_PROFILE);
         when(saved.entityId()).thenReturn(PROFILE_ID);
         when(feedbackPortFactory.get()).thenReturn(feedbackPort);
-        when(feedbackPort.save(dto)).thenReturn(saved);
+        when(feedbackPort.save(dto, entityExists)).thenReturn(saved);
 
-        assertThat(service.save(dto)).isSameAs(saved);
+        assertThat(service.save(dto, entityExists)).isSameAs(saved);
 
         verify(promotionRefreshService).entityChanged(EntityType.PROVIDER_PROFILE, PROFILE_ID);
     }

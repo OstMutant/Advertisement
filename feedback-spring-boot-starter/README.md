@@ -19,6 +19,7 @@ direct imports between sibling modules") to resolve it.
   to `provider_profile`/`advertisement` for this.
 - A query for the entities of a type whose stored average (one decimal, as users see it) and visible
   review count reach two thresholds, read from `feedback_aggregate` alone.
+- Creating a review appends the `SqlPredicate` its caller passes (the orchestrator builds it from `ProviderProfilePort.existsPredicate`) to its own `INSERT`, so a review is not written for an owner being deleted.
 - **SPI implementation:** `FeedbackPort` (`platform-commons`), consumed by
   `marketplace-orchestrator`'s `FeedbackAccessService`/`FeedbackCommentWriteService`, in turn
   wired into `marketplace-app`'s `FeedbackPanel`/`FeedbackReplyPanel`/`ModerationView`.
@@ -30,7 +31,9 @@ payload. `FeedbackPortImpl` delegates straight through to `FeedbackService`, whi
 persistence through `FeedbackRepository`:
 - `save` looks up the existing entry by `dto.id()` first (create vs.
   edit-within-window), sanitizes the text with `HtmlSanitizer.sanitizeRequired`, which refuses a text with no visible characters, then writes `feedback` and recomputes
-  `feedback_aggregate` in one `@Transactional` method.
+  `feedback_aggregate` in one `@Transactional` method. A create with a non-null existence predicate
+  inserts the link row through `FeedbackRepository.saveLinkIfEntityExists`; an empty result throws
+  `NoSuchElementException`.
 - `existsByAuthor` tells whether an author already has an entry on the entity, whatever its
   moderation status or page in the list.
 - A feedback has at most one reply (`saveComment`/`deleteComment`); `MAX_FEEDBACK_PER_DAY` (10)

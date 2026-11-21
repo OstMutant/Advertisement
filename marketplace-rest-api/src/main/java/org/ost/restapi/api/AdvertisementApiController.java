@@ -91,13 +91,14 @@ public class AdvertisementApiController {
             }""")))
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
     @SecurityRequirement(name = "bearerKey")
-    public AdvertisementInfoDto create(@AuthenticationPrincipal Long actorId, @RequestBody @Valid AdvertisementWriteRequest request) {
+    public ResponseEntity<AdvertisementInfoDto> create(@AuthenticationPrincipal Long actorId, @RequestBody @Valid AdvertisementWriteRequest request,
+            @RequestParam(defaultValue = SupportedLocales.DEFAULT_TAG) String locale) {
         AdvertisementSaveDto dto = new AdvertisementSaveDto(null, request.title(), request.description(),
                 request.adKind(), request.categoryIds(), request.cityTaxonId(), null);
         Long id = saveService.save(dto, actorId, ref -> null);
-        return enrichmentService.enrichSingle(readService.findById(id).orElseThrow(), SupportedLocales.DEFAULT);
+        AdvertisementInfoDto created = enrichmentService.enrichSingle(readService.findById(id).orElseThrow(), Locale.forLanguageTag(locale));
+        return ETagUtil.withVersion(ResponseEntity.status(HttpStatus.CREATED), created.getVersion()).body(created);
     }
 
     @Operation(operationId = "listAdvertisements", summary = "List/filter/sort advertisements", description = "size is not caller-supplied -- it comes from the caller's saved settings (PATCH /api/users/me/settings), or the shared default for anonymous callers. Default order when sort is omitted: most recently changed first, then most recently created, then id.")
@@ -154,10 +155,11 @@ public class AdvertisementApiController {
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PutMapping("/{id}")
     @SecurityRequirement(name = "bearerKey")
-    public AdvertisementInfoDto update(@AuthenticationPrincipal Long actorId, @PathVariable Long id,
+    public ResponseEntity<AdvertisementInfoDto> update(@AuthenticationPrincipal Long actorId, @PathVariable Long id,
             @RequestBody @Valid AdvertisementWriteRequest request,
-            @Parameter(description = "Version from the last GET response's ETag") @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch) {
-        return saveExisting(actorId, id, request, ETagUtil.requireIfMatch(ifMatch));
+            @Parameter(description = "Version from the last GET response's ETag") @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch,
+            @RequestParam(defaultValue = SupportedLocales.DEFAULT_TAG) String locale) {
+        return saveExisting(actorId, id, request, ETagUtil.requireIfMatch(ifMatch), Locale.forLanguageTag(locale));
     }
 
     @Operation(operationId = "patchAdvertisement", summary = "Partially update an advertisement",
@@ -170,13 +172,14 @@ public class AdvertisementApiController {
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PatchMapping(value = "/{id}", consumes = {"application/merge-patch+json", MediaType.APPLICATION_JSON_VALUE})
     @SecurityRequirement(name = "bearerKey")
-    public AdvertisementInfoDto patch(@AuthenticationPrincipal Long actorId, @PathVariable Long id,
+    public ResponseEntity<AdvertisementInfoDto> patch(@AuthenticationPrincipal Long actorId, @PathVariable Long id,
             @RequestBody JsonNode patch,
-            @Parameter(description = "Version from the last GET response's ETag") @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch) {
+            @Parameter(description = "Version from the last GET response's ETag") @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch,
+            @RequestParam(defaultValue = SupportedLocales.DEFAULT_TAG) String locale) {
         Long version = ETagUtil.requireIfMatch(ifMatch);
         AdvertisementSnapshotDto current = saveService.findCurrentSnapshot(id).orElseThrow(NoSuchElementException::new);
         AdvertisementWriteRequest merged = mergePatchSupport.apply(AdvertisementWriteRequest.from(current), patch, AdvertisementWriteRequest.class);
-        return saveExisting(actorId, id, merged, version);
+        return saveExisting(actorId, id, merged, version, Locale.forLanguageTag(locale));
     }
 
     @Operation(operationId = "restoreAdvertisementFromSnapshot", summary = "Restore an advertisement to a recorded state",
@@ -184,11 +187,13 @@ public class AdvertisementApiController {
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PostMapping("/{id}/history/{snapshotId}/restore")
     @SecurityRequirement(name = "bearerKey")
-    public AdvertisementInfoDto restoreFromSnapshot(@AuthenticationPrincipal @NonNull Long actorId, @PathVariable @NonNull Long id,
+    public ResponseEntity<AdvertisementInfoDto> restoreFromSnapshot(@AuthenticationPrincipal @NonNull Long actorId, @PathVariable @NonNull Long id,
             @PathVariable @NonNull Long snapshotId,
-            @Parameter(description = "Current version from the last GET response's ETag") @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch) {
+            @Parameter(description = "Current version from the last GET response's ETag") @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch,
+            @RequestParam(defaultValue = SupportedLocales.DEFAULT_TAG) String locale) {
         Long savedId = snapshotRestoreService.restoreAdvertisement(actorId, id, snapshotId, ETagUtil.requireIfMatch(ifMatch));
-        return enrichmentService.enrichSingle(readService.findById(savedId).orElseThrow(), SupportedLocales.DEFAULT);
+        AdvertisementInfoDto restored = enrichmentService.enrichSingle(readService.findById(savedId).orElseThrow(), Locale.forLanguageTag(locale));
+        return ETagUtil.withVersion(ResponseEntity.ok(), restored.getVersion()).body(restored);
     }
 
     @Operation(operationId = "deleteAdvertisement", summary = "Delete an advertisement", description = "If-Match must carry the version from the last GET response's ETag; " + WRITE_PERMISSION)
@@ -201,11 +206,12 @@ public class AdvertisementApiController {
         saveService.delete(id, actorId, ETagUtil.requireIfMatch(ifMatch));
     }
 
-    private AdvertisementInfoDto saveExisting(Long actorId, Long id, AdvertisementWriteRequest request, Long version) {
+    private ResponseEntity<AdvertisementInfoDto> saveExisting(Long actorId, Long id, AdvertisementWriteRequest request, Long version, Locale locale) {
         AdvertisementSaveDto dto = new AdvertisementSaveDto(id, request.title(), request.description(),
                 request.adKind(), request.categoryIds(), request.cityTaxonId(), version);
         Long savedId = saveService.save(dto, actorId, ref -> null);
-        return enrichmentService.enrichSingle(readService.findById(savedId).orElseThrow(), SupportedLocales.DEFAULT);
+        AdvertisementInfoDto saved = enrichmentService.enrichSingle(readService.findById(savedId).orElseThrow(), locale);
+        return ETagUtil.withVersion(ResponseEntity.ok(), saved.getVersion()).body(saved);
     }
 
     /** Caller-writable fields for both create and update -- id/version are server-managed (path variable / If-Match header), never client-supplied here. */

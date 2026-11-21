@@ -169,12 +169,13 @@ class AttachmentRepositoryTest extends AbstractPostgresIntegrationTest {
     }
 
     @Test
-    void deleteByUrls_removesOnlyTheGivenUrls() {
+    void deleteByIds_removesOnlyTheGivenOldRows() {
         save(1L, "keep-active.jpg");
         Attachment toRemove = save(1L, "remove.jpg");
         attachmentRepository.softDelete(toRemove.getId(), 42L);
+        backdateDeletedAt(toRemove.getId(), 100);
 
-        List<String> deleted = attachmentRepository.deleteByUrls(List.of("remove.jpg"));
+        List<String> deleted = attachmentRepository.deleteByIds(List.of(toRemove.getId()), 90);
 
         assertThat(deleted).containsExactly("remove.jpg");
         assertThat(attachmentRepository.getByEntityId(EntityType.ADVERTISEMENT, 1L))
@@ -182,17 +183,38 @@ class AttachmentRepositoryTest extends AbstractPostgresIntegrationTest {
     }
 
     @Test
-    void deleteByUrls_rowNoLongerSoftDeleted_survivesEvenIfUrlIsInTheRequestedList() {
+    void deleteByIds_rowNoLongerSoftDeleted_survivesEvenIfIdIsInTheRequestedList() {
         Attachment restored = save(1L, "restored.jpg");
         attachmentRepository.softDelete(restored.getId(), 42L);
+        backdateDeletedAt(restored.getId(), 100);
         // simulate a concurrent restore that ran between candidate-collection and this call
         attachmentRepository.restoreUndelete(EntityType.ADVERTISEMENT, 1L, new String[] {"restored.jpg"});
 
-        List<String> deleted = attachmentRepository.deleteByUrls(List.of("restored.jpg"));
+        List<String> deleted = attachmentRepository.deleteByIds(List.of(restored.getId()), 90);
 
         assertThat(deleted).isEmpty();
         assertThat(attachmentRepository.getByEntityId(EntityType.ADVERTISEMENT, 1L))
                 .extracting(Attachment::getUrl).containsExactly("restored.jpg");
+    }
+
+    @Test
+    void deleteByIds_sameUrlOnTwoEntities_removesOnlyTheOlderRow() {
+        Attachment oldRow = save(1L, "shared.mp4");
+        Attachment youngRow = save(2L, "shared.mp4");
+        attachmentRepository.softDelete(oldRow.getId(), 42L);
+        attachmentRepository.softDelete(youngRow.getId(), 42L);
+        backdateDeletedAt(oldRow.getId(), 100);
+        backdateDeletedAt(youngRow.getId(), 1);
+
+        List<Long> candidateIds = attachmentRepository.findUrlsDeletedOlderThan(90).stream()
+                .map(AttachmentRepository.DeletableAttachment::id).toList();
+        List<String> deleted = attachmentRepository.deleteByIds(candidateIds, 90);
+
+        assertThat(candidateIds).containsExactly(oldRow.getId());
+        assertThat(deleted).containsExactly("shared.mp4");
+        assertThat(jdbcClient.sql("SELECT id FROM attachment WHERE url = 'shared.mp4'")
+                .query(Long.class).list())
+                .containsExactly(youngRow.getId());
     }
 
     @Test

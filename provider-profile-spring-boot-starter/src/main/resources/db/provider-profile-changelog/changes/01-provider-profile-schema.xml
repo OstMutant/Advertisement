@@ -7,7 +7,6 @@
                             http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
 
     <changeSet id="01-provider-profile-schema" author="ostap">
-        <validCheckSum>ANY</validCheckSum>
 
         <!-- ── provider_profile ────────────────────────────────────────────── -->
         <createTable tableName="provider_profile"

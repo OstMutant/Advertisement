@@ -11,7 +11,7 @@
 
 # SPI subsystems discovered from platform-commons' spi/ packages; one diagram tab per subsystem.
 mapfile -t SPI_SUBSYSTEM_DISCOVERED < <(
-  for spi_f in "$REPO_ROOT"/platform-commons/src/main/java/org/ost/platform/*/spi/*.java; do
+  for spi_f in "$REPO_ROOT/$bc_shared_mod"/src/main/java/org/ost/platform/*/spi/*.java; do
     [ -f "$spi_f" ] || continue
     sed -n 's/^package *org\.ost\.platform\.\([a-z]*\)\.spi;.*/\1/p' "$spi_f"
   done | sort -u
@@ -111,20 +111,20 @@ spi_map_json() {
   local nodes="" edges="" details="" first_node=true first_edge=true first_detail=true
   local -A group_seen=() caller_node_seen=()
   local iface_file iface impl_file impl module kind pkg subsystem
-  for iface_file in $(find "$REPO_ROOT/platform-commons/src/main/java" -path "*/spi/*.java" | sort); do
+  for iface_file in $(find "$REPO_ROOT/$bc_shared_mod/src/main/java" -path "*/spi/*.java" | sort); do
     iface="$(basename "$iface_file" .java)"
     kind="$(spi_kind_for "$iface")"
     pkg="$(grep -m1 "^package " "$iface_file" | sed 's/^package *//;s/;.*//')"
     subsystem="$(echo "$pkg" | sed -n 's/^org\.ost\.platform\.\([a-z]*\)\.spi$/\1/p')"
-    if [ -z "${group_seen[platform-commons]:-}" ]; then
-      group_seen[platform-commons]=1
+    if [ -z "${group_seen[$bc_shared_mod]:-}" ]; then
+      group_seen[$bc_shared_mod]=1
       $first_node || nodes="$nodes,"$'\n'
       first_node=false
-      nodes="$nodes    {\"id\": \"platform-commons\", \"label\": \"platform-commons\", \"isGroup\": true}"
+      nodes="$nodes    {\"id\": \"$bc_shared_mod\", \"label\": \"$bc_shared_mod\", \"isGroup\": true}"
     fi
     $first_node || nodes="$nodes,"$'\n'
     first_node=false
-    nodes="$nodes    {\"id\": \"$(json_escape "$iface")\", \"label\": \"$(json_escape "$iface")\", \"parent\": \"platform-commons\", \"file\": \"$(json_escape "${iface_file#"$REPO_ROOT"/}")\"}"
+    nodes="$nodes    {\"id\": \"$(json_escape "$iface")\", \"label\": \"$(json_escape "$iface")\", \"parent\": \"$bc_shared_mod\", \"file\": \"$(json_escape "${iface_file#"$REPO_ROOT"/}")\"}"
 
     # Uses ArchUnit spiEdges when available, else the grep-regex fallback, decided per interface by exit code.
     local impls_json="" first_impl=true
@@ -244,8 +244,8 @@ for caller in edges.get('callers', []):
           callers_json="$callers_json{\"class\": \"$(json_escape "$caller")\", \"module\": \"$(json_escape "$module_c")\", \"file\": \"$(json_escape "${candidate_file#"$REPO_ROOT"/}")\", \"purpose\": \"$(json_escape "$(javadoc_purpose_for "$candidate_file")")\"}"
         fi
       done < <(grep -rlP "${IMPL_PATTERN}|${CALLER_PATTERN}" \
-          "$REPO_ROOT"/*-spring-boot-starter/src/main/java "$REPO_ROOT"/marketplace-app/src/main/java \
-          "$REPO_ROOT"/marketplace-orchestrator/src/main/java 2>/dev/null | sort -u)
+          "${STARTER_SRC_ROOTS[@]}" "$REPO_ROOT/$bc_ui_mod/src/main/java" \
+          "$REPO_ROOT/$bc_orch_mod/src/main/java" 2>/dev/null | sort -u)
     fi
 
     $first_detail || details="$details,"$'\n'

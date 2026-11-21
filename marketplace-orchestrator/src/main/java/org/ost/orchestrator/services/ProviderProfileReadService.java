@@ -3,6 +3,8 @@ package org.ost.orchestrator.services;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.ost.platform.core.ComponentFactory;
+import org.ost.platform.core.model.SqlColumn;
+import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.promotion.dto.PromotionPlacementDto;
 import org.ost.platform.providerprofile.dto.ProviderProfileDto;
 import org.ost.platform.providerprofile.dto.ProviderProfileFilterDto;
@@ -61,6 +63,11 @@ public class ProviderProfileReadService {
 
     public Map<Long, ProviderProfileDto> findByActorIds(@NonNull Set<Long> actorIds) {
         return providerProfilePortFactory.findIfAvailable().map(p -> p.findByActorIds(actorIds)).orElseGet(Map::of);
+    }
+
+    /** Builds, without running it, the restriction that locks the profile row FOR SHARE until the caller's transaction ends. */
+    public SqlPredicate existsPredicate(@NonNull SqlColumn profileId) {
+        return providerProfilePortFactory.get().existsPredicate(profileId);
     }
 
     public boolean isAvailable() {

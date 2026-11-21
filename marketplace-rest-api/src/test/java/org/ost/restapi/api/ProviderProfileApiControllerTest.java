@@ -28,6 +28,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
@@ -544,5 +545,69 @@ class ProviderProfileApiControllerTest {
         mockMvc.perform(get("/api/provider-profiles/7"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.promoted").value(true));
+    }
+
+    // ── write responses: ETag and locale ─────────────────────────────────
+
+    @Test
+    void create_etagHeaderEqualsReturnedVersion() throws Exception {
+        when(saveService.save(any(), eq(ACTOR_ID), eq(ACTOR_ID))).thenReturn(1L);
+        when(readService.findById(1L)).thenReturn(Optional.of(ProviderProfileDto.builder().id(1L).version(3L).build()));
+
+        mockMvc.perform(post("/api/provider-profiles").contentType(MediaType.APPLICATION_JSON).content("{\"kind\":\"MASTER\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("ETag", "\"3\""))
+                .andExpect(jsonPath("$.version").value(3));
+    }
+
+    @Test
+    void update_etagHeaderEqualsReturnedVersion() throws Exception {
+        when(saveService.save(any(), eq(ACTOR_ID), eq(ACTOR_ID))).thenReturn(1L);
+        when(readService.findById(1L)).thenReturn(Optional.of(ProviderProfileDto.builder().id(1L).version(5L).build()));
+
+        mockMvc.perform(put("/api/provider-profiles/1").header("If-Match", "\"0\"")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"kind\":\"MASTER\"}"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("ETag", "\"5\""))
+                .andExpect(jsonPath("$.version").value(5));
+    }
+
+    @Test
+    void patch_etagHeaderEqualsReturnedVersion() throws Exception {
+        when(saveService.findCurrentSnapshot(1L)).thenReturn(Optional.of(CURRENT));
+        when(saveService.save(any(), eq(ACTOR_ID), eq(ACTOR_ID))).thenReturn(1L);
+        when(readService.findById(1L)).thenReturn(Optional.of(ProviderProfileDto.builder().id(1L).version(6L).build()));
+
+        mockMvc.perform(patch("/api/provider-profiles/1").header("If-Match", "\"4\"")
+                        .contentType("application/merge-patch+json").content("{}"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("ETag", "\"6\""))
+                .andExpect(jsonPath("$.version").value(6));
+    }
+
+    @Test
+    void restoreFromSnapshot_etagHeaderEqualsReturnedVersion() throws Exception {
+        when(snapshotRestoreService.restoreProviderProfile(ACTOR_ID, 7L, 5L, 3L)).thenReturn(7L);
+        when(readService.findById(7L)).thenReturn(Optional.of(ProviderProfileDto.builder().id(7L).version(2L).build()));
+
+        mockMvc.perform(post("/api/provider-profiles/7/history/5/restore").header("If-Match", "\"3\""))
+                .andExpect(status().isOk())
+                .andExpect(header().string("ETag", "\"2\""))
+                .andExpect(jsonPath("$.version").value(2));
+    }
+
+    @Test
+    void update_localeUk_returnsUkrainianNames() throws Exception {
+        ProviderProfileDto saved = ProviderProfileDto.builder().id(1L).build();
+        ProviderProfileDto ukrainian = saved.toBuilder().cityName("Київ").categoryNames(List.of("Сантехніка")).build();
+        when(saveService.save(any(), eq(ACTOR_ID), eq(ACTOR_ID))).thenReturn(1L);
+        when(readService.findById(1L)).thenReturn(Optional.of(saved));
+        when(enrichmentService.enrichWithCategoryAndCity(any(), eq(Locale.forLanguageTag("uk")))).thenReturn(ukrainian);
+
+        mockMvc.perform(put("/api/provider-profiles/1").param("locale", "uk").header("If-Match", "\"0\"")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"kind\":\"MASTER\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cityName").value("Київ"))
+                .andExpect(jsonPath("$.categoryNames[0]").value("Сантехніка"));
     }
 }

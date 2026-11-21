@@ -4,6 +4,7 @@ import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.ost.feedback.services.FeedbackService;
 import org.ost.platform.core.model.EntityType;
+import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.feedback.dto.FeedbackAggregateDto;
 import org.ost.platform.feedback.dto.FeedbackCommentDto;
 import org.ost.platform.feedback.dto.FeedbackCommentSaveDto;
@@ -46,8 +47,8 @@ public class FeedbackPortImpl implements FeedbackPort {
 
     @Override
     @Transactional
-    public FeedbackDto save(@NonNull FeedbackSaveDto dto) {
-        return service.save(dto);
+    public FeedbackDto save(@NonNull FeedbackSaveDto dto, SqlPredicate entityExists) {
+        return service.save(dto, entityExists);
     }
 
     @Override
