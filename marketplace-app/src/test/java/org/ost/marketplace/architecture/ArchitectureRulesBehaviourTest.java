@@ -8,7 +8,7 @@ import org.ost.advertisement.fixture.OwnStarterCompliantFixture;
 import org.ost.advertisement.fixture.OwnStarterHelperFixture;
 import org.ost.advertisement.fixture.SiblingStarterViolatingFixture;
 import org.ost.marketplace.fixture.RegisteredSnapshotFixture;
-import org.ost.marketplace.fixture.SnapshotRegistrarFixture;
+import org.ost.marketplace.fixture.SnapshotSubTypesFixture;
 import org.ost.marketplace.fixture.SqlPredicateOutsideRepositoryFixture;
 import org.ost.marketplace.fixture.UnregisteredSnapshotFixture;
 import org.ost.orchestrator.fixture.TaxonAssignmentWriteCompliantFixture;
@@ -102,14 +102,14 @@ class ArchitectureRulesBehaviourTest {
     }
 
     @Test
-    void auditSnapshotTypesAreRegisteredInJacksonConfig_failsOnASnapshotTheRegistrarDoesNotReference() {
-        assertThat(violates(ArchitectureRulesTest.snapshotTypesAreRegisteredIn(SnapshotRegistrarFixture.class.getName()),
-                UnregisteredSnapshotFixture.class, SnapshotRegistrarFixture.class)).isTrue();
+    void auditSnapshotTypesAreListedInJsonSubTypes_failsOnASnapshotTheListDoesNotName() {
+        assertThat(violates(ArchitectureRulesTest.snapshotTypesAreListedIn(SnapshotSubTypesFixture.class),
+                UnregisteredSnapshotFixture.class)).isTrue();
     }
 
     @Test
-    void auditSnapshotTypesAreRegisteredInJacksonConfig_passesOnASnapshotTheRegistrarReferences() {
-        assertThat(violates(ArchitectureRulesTest.snapshotTypesAreRegisteredIn(SnapshotRegistrarFixture.class.getName()),
-                RegisteredSnapshotFixture.class, SnapshotRegistrarFixture.class)).isFalse();
+    void auditSnapshotTypesAreListedInJsonSubTypes_passesOnASnapshotTheListNames() {
+        assertThat(violates(ArchitectureRulesTest.snapshotTypesAreListedIn(SnapshotSubTypesFixture.class),
+                RegisteredSnapshotFixture.class)).isFalse();
     }
 }

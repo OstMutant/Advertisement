@@ -405,20 +405,25 @@ compile time, only at runtime once the dependent starter is actually absent from
 
 ---
 
-## ADR-008: AuditableSnapshot uses Id.NAME polymorphism; no subtype registration in starter
+## ADR-008: AuditableSnapshot uses Id.NAME polymorphism; subtypes listed on the interface
 **Status:** Accepted
+
+**Changed:** 2026-11-21
 
 **Context:** `Id.CLASS` embeds fully-qualified class names into stored JSON — any package rename
 or class move silently breaks deserialization of all existing snapshot rows.
 
-**Decision:** `@JsonTypeInfo` on `AuditableSnapshot` uses `Id.NAME`. Concrete snapshot DTOs live
-in marketplace-app and carry `@JsonTypeName("stable_short_name")`. Subtype registration happens
-in `marketplace-app/JacksonConfig` via `@PostConstruct registerAuditSnapshotSubtypes(auditObjectMapper)`.
+**Decision:** `@JsonTypeInfo` on `AuditableSnapshot` uses `Id.NAME` and `@JsonSubTypes` lists every
+implementor. The concrete snapshot DTOs live in `platform-commons`, in the package of their domain, and
+carry `@JsonTypeName("stable_short_name")`. Neither a starter nor the application registers anything.
 
 **Consequences:**
-- platform-commons must never import or reference concrete `AuditableSnapshot` implementations.
-- Subtype registration always stays in the consuming application.
+- The list and the DTOs sit in the same module, so a new snapshot is one DTO plus one `@JsonSubTypes` entry there.
+- No starter and no application code registers subtypes.
 - Changing `@JsonTypeName` values requires a DB migration.
+
+**History:**
+- 2026-11-21: was registration of the subtype classes in marketplace-app's JacksonConfig through @PostConstruct on an already built mapper, with this record saying the DTOs live in marketplace-app, which was not true; now @JsonSubTypes on AuditableSnapshot; reason: a Jackson 3 mapper is immutable and the registration was repeated in four places.
 
 ---
 

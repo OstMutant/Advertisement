@@ -1,6 +1,5 @@
 package org.ost.marketplace.config.seo;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.vaadin.flow.server.ServiceInitEvent;
@@ -9,7 +8,6 @@ import com.vaadin.flow.server.VaadinServiceInitListener;
 import com.vaadin.flow.server.communication.IndexHtmlRequestListener;
 import com.vaadin.flow.server.communication.IndexHtmlResponse;
 import lombok.RequiredArgsConstructor;
-import lombok.SneakyThrows;
 import org.jsoup.nodes.DataNode;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -23,6 +21,8 @@ import org.ost.platform.attachment.model.AttachmentMediaContentType;
 import org.ost.platform.providerprofile.dto.ProviderProfileDto;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
 import java.util.LinkedHashMap;
@@ -39,7 +39,7 @@ public class OgMetaRequestListener implements VaadinServiceInitListener, IndexHt
     private static final Pattern AD_PATH = Pattern.compile("^/ads/(\\d+)$");
     private static final Pattern PROVIDER_PATH = Pattern.compile("^/providers/(\\d+)(?:-[^/]+)?$");
     private static final int EXCERPT_MAX_LENGTH = 160;
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = JsonMapper.builder().build();
 
     private final AdvertisementReadService               advertisementReadService;
     private final AdvertisementDisplayEnrichmentService  enrichmentService;
@@ -168,7 +168,6 @@ public class OgMetaRequestListener implements VaadinServiceInitListener, IndexHt
     }
 
     // Every "<" is written as a JSON escape, so a closing script tag or a comment opener never appears in the script data.
-    @SneakyThrows
     private static String toJson(Map<String, Object> value) {
         return JSON.writeValueAsString(value).replace("<", "\\u003c");
     }

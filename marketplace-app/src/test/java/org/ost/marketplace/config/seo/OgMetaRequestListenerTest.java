@@ -1,6 +1,5 @@
 package org.ost.marketplace.config.seo;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vaadin.flow.server.VaadinRequest;
 import com.vaadin.flow.server.communication.IndexHtmlResponse;
 import org.jsoup.Jsoup;
@@ -22,6 +21,7 @@ import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
 import org.ost.platform.providerprofile.dto.ProviderProfileDto;
 import org.ost.platform.providerprofile.model.ProviderKind;
 import org.springframework.test.util.ReflectionTestUtils;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
 import java.util.List;
@@ -137,7 +137,7 @@ class OgMetaRequestListenerTest {
 
         assertThat(served.head().select("script")).hasSize(1);
         assertThat(served.head().select("img")).isEmpty();
-        assertThat(new ObjectMapper().readTree(served.head().selectFirst("script").data()).get("name").asText()).isEqualTo(title);
+        assertThat(JsonMapper.builder().build().readTree(served.head().selectFirst("script").data()).get("name").asString()).isEqualTo(title);
     }
 
     @ParameterizedTest
@@ -151,7 +151,7 @@ class OgMetaRequestListenerTest {
 
         assertThat(served.head().select("script")).hasSize(1);
         assertThat(served.head().select("img")).isEmpty();
-        assertThat(new ObjectMapper().readTree(served.head().selectFirst("script").data()).get("name").asText()).isEqualTo(name);
+        assertThat(JsonMapper.builder().build().readTree(served.head().selectFirst("script").data()).get("name").asString()).isEqualTo(name);
     }
 
     private Document render(String path) {

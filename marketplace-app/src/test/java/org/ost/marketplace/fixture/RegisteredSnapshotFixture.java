@@ -7,7 +7,7 @@ import org.ost.platform.core.model.EntityType;
 import java.util.List;
 import java.util.Optional;
 
-/** Snapshot implementor that SnapshotRegistrarFixture references, standing for a registered snapshot type. */
+/** Snapshot implementor that SnapshotSubTypesFixture lists, standing for a listed snapshot type. */
 public record RegisteredSnapshotFixture(int schemaVersion) implements AuditableSnapshot {
 
     @Override

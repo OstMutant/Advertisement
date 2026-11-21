@@ -1,6 +1,5 @@
 package org.ost.marketplace.architecture;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaMethod;
@@ -12,9 +11,9 @@ import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.library.metrics.ArchitectureMetrics;
 import com.tngtech.archunit.library.metrics.ComponentDependencyMetrics;
 import com.tngtech.archunit.library.metrics.MetricsComponents;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.File;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -41,7 +40,7 @@ class ArchitectureMetricsExport {
     }
 
     @ArchTest
-    static void export_architecture_metrics(JavaClasses classes) throws IOException {
+    static void export_architecture_metrics(JavaClasses classes) {
         List<JavaPackage> packages = MODULE_PACKAGES.values().stream()
                 .map(classes::getPackage)
                 .toList();
@@ -61,7 +60,7 @@ class ArchitectureMetricsExport {
 
         File outputFile = new File("target/architecture-metrics.json");
         outputFile.getParentFile().mkdirs();
-        new ObjectMapper().writeValue(outputFile, Map.of("modules", modulesOut, "spiEdges", spiEdges(classes)));
+        JsonMapper.builder().build().writeValue(outputFile, Map.of("modules", modulesOut, "spiEdges", spiEdges(classes)));
     }
 
     // Callers are classes whose methods call an SPI method (bytecode, not a DI-wiring field reference); implementors are assignable classes.

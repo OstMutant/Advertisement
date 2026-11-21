@@ -1,6 +1,5 @@
 package org.ost.integrationtests.level2.restapi;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.Filter;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -17,6 +16,8 @@ import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.context.annotation.ImportCandidates;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.data.jdbc.repository.config.EnableJdbcAuditing;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -248,9 +249,9 @@ class OptionalStarterRestAbsenceTest extends AbstractPostgresIntegrationTest {
                         "storage.s3.bucket=test",
                         "storage.s3.public-url=http://localhost:9000/test",
                         "app.public-base-url=http://localhost:8080");
-        // RestApiTestSupport asks for the audit starter's mapper, so without that starter the test wiring supplies a plain one.
+        // AuditLogRepository injects the audit starter's mapper, so without that starter the test wiring supplies a plain one.
         return "org.ost.audit.".equals(hiddenPackage)
-                ? runner.withBean("auditObjectMapper", ObjectMapper.class, ObjectMapper::new) : runner;
+                ? runner.withBean("auditObjectMapper", ObjectMapper.class, () -> JsonMapper.builder().build()) : runner;
     }
 
     private static Class<?> load(String name) {

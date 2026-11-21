@@ -1,14 +1,14 @@
 package org.ost.integrationtests.level1.providerprofile;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.DeserializationFeature;
 import org.junit.jupiter.api.Test;
 import org.ost.platform.audit.api.AuditableSnapshot;
 import org.ost.platform.core.model.ChangeEntry;
 import org.ost.platform.core.model.ChangeEntry.FieldChange;
 import org.ost.platform.providerprofile.dto.ProviderProfileSnapshotDto;
 import org.ost.platform.providerprofile.model.ProviderKind;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
 
@@ -18,9 +18,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ProviderProfileSnapshotDtoTest {
 
     @Test
-    void roundTrip_serializeAndDeserialize_preservesTypeAndFields() throws JsonProcessingException {
-        ObjectMapper mapper = new ObjectMapper().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
-        mapper.registerSubtypes(ProviderProfileSnapshotDto.class);
+    void roundTrip_serializeAndDeserialize_preservesTypeAndFields() {
+        ObjectMapper mapper = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
         ProviderProfileSnapshotDto original = new ProviderProfileSnapshotDto(
                 ProviderKind.MASTER, "About me", List.of(2L, 1L), 5L);
 

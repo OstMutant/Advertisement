@@ -1,7 +1,5 @@
 package org.ost.integrationtests.level1.audit;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.annotation.PostConstruct;
 import lombok.NonNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,7 +16,6 @@ import org.ost.platform.core.model.EntityType;
 import org.ost.platform.core.spi.CurrentActorHook;
 import org.ost.platform.user.dto.UserSnapshotDto;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -42,21 +39,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 })
 class AuditLogRepositoryTest extends AbstractPostgresIntegrationTest {
 
-    /** Context that registers UserSnapshotDto as a Jackson subtype on the audit ObjectMapper before any test runs; own config because RepositoryTestSupport's auditPortFactory clashes with AuditAutoConfiguration's. */
+    /** Context with the audit domain hook and current-actor hook; own config because RepositoryTestSupport's auditPortFactory clashes with AuditAutoConfiguration's. */
     @TestConfiguration
     @RepositoryTestAutoConfig
     @EnableJdbcAuditing
     static class TestConfig {
-
-        // registers UserSnapshotDto for the audit snapshot serialization
-        @Autowired
-        @Qualifier("auditObjectMapper")
-        private ObjectMapper auditObjectMapper;
-
-        @PostConstruct
-        void registerAuditSnapshotSubtypes() {
-            auditObjectMapper.registerSubtypes(UserSnapshotDto.class);
-        }
 
         @Bean
         CurrentActorHook currentActorHook() {

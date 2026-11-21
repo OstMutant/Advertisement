@@ -7,7 +7,7 @@ import org.ost.platform.core.model.EntityType;
 import java.util.List;
 import java.util.Optional;
 
-/** Snapshot implementor that no registrar fixture references, standing for a snapshot type missing from the Jackson config. */
+/** Snapshot implementor that SnapshotSubTypesFixture does not list, standing for a snapshot type missing from the subtype list. */
 public record UnregisteredSnapshotFixture(int schemaVersion) implements AuditableSnapshot {
 
     @Override

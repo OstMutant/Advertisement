@@ -142,34 +142,39 @@ for restore flows; it returns a snapshot only when it belongs to that entity.
 
 ---
 
-## ADR-009: Jackson Id.NAME + subtype registration in marketplace JacksonConfig
+## ADR-009: Jackson Id.NAME with the subtypes listed in AuditableSnapshot's @JsonSubTypes
 **Status:** Accepted
+
+**Changed:** 2026-11-21
 **Verified:** 2026-11-15
 
 **Context:** `Id.CLASS` embeds fully-qualified class names into stored JSON — any package rename
 silently breaks deserialization of all existing snapshot rows.
 
-**Decision:** `AuditableSnapshot` uses `@JsonTypeInfo(use = Id.NAME, property = "@type")`.
-Each snapshot DTO carries `@JsonTypeName` with a stable short name. Subtype registration done
-in `marketplace-app/JacksonConfig` via `@PostConstruct registerAuditSnapshotSubtypes()`.
+**Decision:** `AuditableSnapshot` uses `@JsonTypeInfo(use = Id.NAME, property = "@type")` and lists
+every implementor in `@JsonSubTypes`. Each snapshot DTO carries `@JsonTypeName` with the stable short
+name its `@JsonSubTypes` entry uses. Nothing registers subtypes at run time.
 
 | Class | `@type` value |
 |---|---|
 | `AdvertisementSnapshotDto` | `"advertisement"` |
 | `UserSnapshotDto` | `"user"` |
 | `SettingsSnapshotDto` | `"user_settings"` |
-| `TaxonSnapshotDto` | `"taxon_state"` (added when taxon-spring-boot-starter landed; registered in `JacksonConfig`, table row added 2026-07-13) |
+| `TaxonSnapshotDto` | `"taxon_state"` (added when taxon-spring-boot-starter landed, table row added 2026-07-13) |
 | `ProviderProfileSnapshotDto` | `"provider_profile"` |
 | `FeedbackSnapshotDto` | `"feedback"` |
 | `FeedbackCommentSnapshotDto` | `"feedbackComment"` |
 
 **Consequences:**
-- When adding a new `AuditableSnapshot`: annotate with `@JsonTypeName("stable_name")` + register
-  in `JacksonConfig`. Short names must be stable — changing them requires a DB migration.
-  The ArchUnit rule `audit_snapshot_types_are_registered_in_jackson_config` (`ArchitectureRulesTest`)
-  fails the build when an `AuditableSnapshot` implementor is not registered.
+- When adding a new `AuditableSnapshot`: annotate with `@JsonTypeName("stable_name")` and add one
+  `@JsonSubTypes.Type` entry to `AuditableSnapshot`. Short names must be stable — changing them
+  requires a DB migration. The ArchUnit rule `audit_snapshot_types_are_listed_in_json_sub_types`
+  (`ArchitectureRulesTest`) fails the build when an implementor is not listed.
 - Backward compatibility: existing DB rows with `Id.CLASS` format are incompatible. Dev: deploy
   with `--reset`. Production: data migration script required before first deployment.
+
+**History:**
+- 2026-11-21: was registration of the subtype classes in marketplace-app's JacksonConfig through @PostConstruct registerAuditSnapshotSubtypes() on an already built mapper; now @JsonSubTypes on AuditableSnapshot; reason: a Jackson 3 mapper is immutable and the registration was repeated in four places.
 
 ---
 

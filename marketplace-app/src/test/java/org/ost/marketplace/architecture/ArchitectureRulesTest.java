@@ -1,6 +1,6 @@
 package org.ost.marketplace.architecture;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaMethod;
@@ -12,7 +12,6 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import org.junit.jupiter.api.Test;
-import org.ost.marketplace.config.JacksonConfig;
 import org.ost.marketplace.services.i18n.LocaleProvider;
 import org.ost.platform.audit.api.AuditableSnapshot;
 import org.ost.platform.core.ComponentFactory;
@@ -23,6 +22,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.security.access.prepost.PreAuthorize;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -41,6 +41,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
@@ -185,20 +186,21 @@ class ArchitectureRulesTest {
             });
 
     @ArchTest
-    static final ArchRule audit_snapshot_types_are_registered_in_jackson_config =
-            snapshotTypesAreRegisteredIn(JacksonConfig.class.getName());
+    static final ArchRule audit_snapshot_types_are_listed_in_json_sub_types =
+            snapshotTypesAreListedIn(AuditableSnapshot.class);
 
-    static ArchRule snapshotTypesAreRegisteredIn(String registrarClassName) {
+    static ArchRule snapshotTypesAreListedIn(Class<?> listingType) {
+        Set<String> listed = Stream.of(listingType.getAnnotation(JsonSubTypes.class).value())
+                .map(type -> type.value().getName())
+                .collect(Collectors.toSet());
         return classes().that().implement(AuditableSnapshot.class).and().areNotInterfaces()
-                .should(new ArchCondition<>("be registered in " + registrarClassName) {
+                .should(new ArchCondition<JavaClass>("be listed in " + listingType.getSimpleName() + "'s @JsonSubTypes") {
                     @Override
                     public void check(JavaClass javaClass, ConditionEvents events) {
-                        boolean registered = javaClass.getDirectDependenciesToSelf().stream()
-                                .anyMatch(dep -> dep.getOriginClass().getFullName().equals(registrarClassName));
-                        if (!registered) {
+                        if (!listed.contains(javaClass.getName())) {
                             events.add(SimpleConditionEvent.violated(javaClass,
-                                    javaClass.getFullName() + " implements AuditableSnapshot but is not registered in "
-                                            + "JacksonConfig — it must be registered there, otherwise stored snapshots read back as null"));
+                                    javaClass.getFullName() + " implements AuditableSnapshot but is not listed in "
+                                            + listingType.getSimpleName() + "'s @JsonSubTypes, so stored snapshots read back as null"));
                         }
                     }
                 });
@@ -215,8 +217,10 @@ class ArchitectureRulesTest {
             noClasses().that().haveSimpleNameEndingWith("PortImpl")
                     .or().haveSimpleNameEndingWith("HookImpl")
                     .should().dependOnClassesThat().resideInAPackage("java.util.stream..")
-                    .orShould().dependOnClassesThat().resideInAPackage("com.fasterxml.jackson..")
-                    .because("*PortImpl/*HookImpl classes are pure delegation, no business logic — "
+                    .orShould().dependOnClassesThat().resideInAnyPackage(
+                            "com.fasterxml.jackson.databind..", "com.fasterxml.jackson.core..", "tools.jackson..")
+                    .because("*PortImpl/*HookImpl classes are pure delegation, no business logic and no Jackson "
+                            + "serialization (annotations excepted) — "
                             + "see .claude/rules/platform-commons.md \"Hook and Port Implementation Rules\". "
                             + "Coordination-layer implementations use the Default*Port naming instead "
                             + "(e.g. DefaultTaxonPort), which this rule intentionally does not match.");
