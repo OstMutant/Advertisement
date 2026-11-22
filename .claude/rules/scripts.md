@@ -97,7 +97,7 @@ host-wide, not scoped to this app's own containers/volumes, so they will remove 
 container / unused volume on the machine too (see `.claude/nav/adr-index.md` for the incident that
 made this explicit instead of automatic).
 
-Use `--reset` to wipe DB/SeaweedFS volumes. Use `--restart-infra` to restart containers only. Use `--reset-only-db` to truncate app tables (`reset-clean.sql`) before starting the app, without touching volumes. Use `--no-cache` to force a rebuild ignoring the Docker layer cache (only meaningful with `--from-scratch`). Use `--prune-all` for a deliberate, whole-machine deep clean (see warning above).
+Use `--reset` to wipe DB/SeaweedFS volumes. Use `--restart-infra` to restart containers only. Use `--reset-only-db` to recreate the empty `public` schema (`reset-clean.sql`) before starting the app, without touching volumes; the app then applies every Liquibase changelog again, the configured administrator included. Use `--no-cache` to force a rebuild ignoring the Docker layer cache (only meaningful with `--from-scratch`). Use `--prune-all` for a deliberate, whole-machine deep clean (see warning above).
 
 **Streaming output requirement — BuildKit + buildx:**
 Docker Engine must have BuildKit enabled AND the `buildx` CLI plugin must be installed at

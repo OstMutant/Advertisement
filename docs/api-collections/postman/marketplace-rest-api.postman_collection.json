@@ -6,7 +6,7 @@
   "item": [
     {
       "name": "Authentication",
-      "description": "Make sure the default administrator exists, register a user, issue its API key, list, revoke and re-check a second key of that user.",
+      "description": "Log in as the default administrator, register a user, issue its API key, list, revoke and re-check a second key of that user.",
       "item": [
         {
           "name": "issueApiKey",
@@ -16,117 +16,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"admin login answered\", function () { pm.expect([201, 401]).to.include(pm.response.code); });",
-                  "pm.collectionVariables.set(\"adminExists\", pm.response.code === 201 ? \"yes\" : \"no\");",
-                  "if (pm.response.code === 201) { pm.collectionVariables.set(\"adminKey\", pm.response.json().rawKey); }"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{host}}/api/api-keys",
-              "host": [
-                "{{host}}"
-              ],
-              "path": [
-                "api",
-                "api-keys"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"label\": \"{{apiKeyLabel}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "auth": {
-              "type": "basic",
-              "basic": [
-                {
-                  "key": "username",
-                  "value": "{{email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{password}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "description": "step: auth.key\nlabel: Issue API key\nkind: required\n\nLogs in as the default administrator by issuing an API key; a 401 means that account does not exist yet and the next steps register it."
-          }
-        },
-        {
-          "name": "registerUser",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"registered\", function () {",
+                  "pm.test(\"administrator logged in\", function () {",
                   "  pm.response.to.have.status(201);",
-                  "});",
-                  "if (pm.response.code === 201) { pm.collectionVariables.set(\"userId\", pm.response.json().id); }"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{host}}/api/users",
-              "host": [
-                "{{host}}"
-              ],
-              "path": [
-                "api",
-                "users"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"{{adminName}}\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "auth": {
-              "type": "noauth"
-            },
-            "description": "step: auth.admin\nlabel: Register administrator\nkind: optional\nwhen: adminExists=no\n\nRegisters the default administrator when the login above failed; on an empty database the first registered account becomes the administrator."
-          }
-        },
-        {
-          "name": "issueApiKey",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"key issued\", function () {",
-                  "  pm.expect(pm.response.json().rawKey).to.be.a(\"string\");",
                   "});",
                   "pm.collectionVariables.set(\"adminKey\", pm.response.json().rawKey);"
                 ]
@@ -175,7 +66,7 @@
                 }
               ]
             },
-            "description": "step: auth.adminkey\nlabel: Issue admin key\nkind: optional\nwhen: adminExists=no\n\nIssues the administrator's API key after the registration above."
+            "description": "step: auth.key\nlabel: Issue API key\nkind: required\n\nLogs in as the default administrator by issuing an API key; the application creates that account when it first starts, from its configured address and password hash."
           }
         },
         {

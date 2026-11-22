@@ -158,7 +158,7 @@ steps:
       - condition: "${params.e2e}"
         expected: "true"
 
-  # Own stack, not the e2e one: both stages need an empty database and run at the same time.
+  # Own stack, not the e2e one: both stages need a database with only the seeded administrator and run at the same time.
   - id: api_flows
     depends: build
     run: |

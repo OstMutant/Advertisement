@@ -85,7 +85,7 @@ class OptionalStarterRestAbsenceTest extends AbstractPostgresIntegrationTest {
             TestDataCleaner.cleanAll(jdbcClient);
             MockMvc mvc = MockMvcBuilders.webAppContextSetup(context)
                     .addFilters(context.getBean("springSecurityFilterChain", Filter.class)).build();
-            String authorization = authorization(mvc);
+            String authorization = authorization(mvc, jdbcClient);
             // A statement that names the table fails while it is renamed, so a filter that still reached it would end in an exception.
             jdbcClient.sql("ALTER TABLE taxon_assignment RENAME TO taxon_assignment_hidden").update();
             try {
@@ -127,7 +127,7 @@ class OptionalStarterRestAbsenceTest extends AbstractPostgresIntegrationTest {
             TestDataCleaner.cleanAll(context.getBean(JdbcClient.class));
             MockMvc mvc = MockMvcBuilders.webAppContextSetup(context)
                     .addFilters(context.getBean("springSecurityFilterChain", Filter.class)).build();
-            String authorization = authorization(mvc);
+            String authorization = authorization(mvc, context.getBean(JdbcClient.class));
 
             var deleted = mvc.perform(request(HttpMethod.DELETE, "/api/taxons/999999").header(HttpHeaders.AUTHORIZATION, authorization)
                     .header(HttpHeaders.IF_MATCH, "\"0\"")).andReturn().getResponse();
@@ -157,7 +157,7 @@ class OptionalStarterRestAbsenceTest extends AbstractPostgresIntegrationTest {
             TestDataCleaner.cleanAll(context.getBean(JdbcClient.class));
             MockMvc mvc = MockMvcBuilders.webAppContextSetup(context)
                     .addFilters(context.getBean("springSecurityFilterChain", Filter.class)).build();
-            String authorization = authorization(mvc);
+            String authorization = authorization(mvc, context.getBean(JdbcClient.class));
             for (String[] operation : operations(context.getBean("requestMappingHandlerMapping", RequestMappingHandlerMapping.class))) {
                 // Every path variable is an id that does not exist, so no call changes the data the next one needs.
                 String url = operation[1].replaceAll("\\{[^}]+}", "999999");
@@ -207,13 +207,14 @@ class OptionalStarterRestAbsenceTest extends AbstractPostgresIntegrationTest {
         return root;
     }
 
-    /** Registers the first user (an administrator) and returns a bearer key, or the basic credentials when no key can be issued. */
-    private static String authorization(MockMvc mvc) {
+    /** Registers a user, makes it an administrator and returns a bearer key, or the basic credentials when no key can be issued. */
+    private static String authorization(MockMvc mvc, JdbcClient jdbcClient) {
         String email = "absence-" + System.nanoTime() + "@example.com";
         String basic = "Basic " + Base64.getEncoder().encodeToString((email + ":password123").getBytes());
         try {
             mvc.perform(request(HttpMethod.POST, "/api/users").contentType(MediaType.APPLICATION_JSON)
                     .content("{\"name\":\"Admin\",\"email\":\"%s\",\"password\":\"password123\"}".formatted(email)));
+            jdbcClient.sql("UPDATE user_information SET role = 'ADMIN' WHERE email = :email").param("email", email).update();
             String body = mvc.perform(request(HttpMethod.POST, "/api/api-keys").header(HttpHeaders.AUTHORIZATION, basic))
                     .andReturn().getResponse().getContentAsString();
             return body.contains("rawKey") ? "Bearer " + JsonScenarioUtils.extractStringField(body, "rawKey") : basic;

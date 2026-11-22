@@ -13,8 +13,8 @@
  *   closeOverlay, closeNotification, screenshot, writeAvatarPng, assertCardHasText, assertOverlayHasText,
  *   assertComputedColor, assertRightAligned, assertAbsent, assertVerticalOrder. TEST_USERS holds only
  *   adminEn -- admin.en@example.com, ADMIN, en, password "password" (ADMIN_EMAIL and ADMIN_PASSWORD
- *   override the e-mail and password) -- the first account on an empty database, signed up by the
- *   setup project; every other account is created by the fixtures in ./_fixtures.
+ *   override the e-mail and password) -- the administrator the application creates once on an empty
+ *   database, logged in by the setup project; every other account is created by the fixtures in ./_fixtures.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
 const fs   = require('fs');
@@ -24,7 +24,7 @@ const { test, expect } = require('@playwright/test');
 // ── Test users ────────────────────────────────────────────────────────────────
 
 const TEST_USERS = {
-  adminEn: { name: 'Admin EN', email: process.env.ADMIN_EMAIL || 'admin.en@example.com', role: 'ADMIN', locale: 'en', password: process.env.ADMIN_PASSWORD || 'password' },
+  adminEn: { name: 'Administrator', email: process.env.ADMIN_EMAIL || 'admin.en@example.com', role: 'ADMIN', locale: 'en', password: process.env.ADMIN_PASSWORD || 'password' },
 };
 
 // ── Media constants ───────────────────────────────────────────────────────────

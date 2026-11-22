@@ -31,7 +31,7 @@ class UserPaginationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void filterByName_returnsOnlySubstringMatches() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         registerNamed("Alice Plumber", "alice-plumber");
         registerNamed("Bob Electrician", "bob-electrician");
         registerNamed("Alicia Painter", "alicia-painter");
@@ -44,7 +44,7 @@ class UserPaginationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void filterByEmail_returnsOnlySubstringMatches() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         registerNamed("User One", "unique-domain-a");
         registerNamed("User Two", "unique-domain-b");
         registerNamed("User Three", "other-domain-c");
@@ -57,7 +57,7 @@ class UserPaginationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void filterByRoles_returnsOnlyMatchingRole() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         registerNamed("Regular One", "regular-one");
         registerNamed("Regular Two", "regular-two");
 
@@ -75,7 +75,7 @@ class UserPaginationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void filterByCreatedAtRange_returnsOnlyWithinBounds() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long oldId = JsonScenarioUtils.extractId(registerNamed("Old User", "old-user"));
         long boundaryId = JsonScenarioUtils.extractId(registerNamed("Boundary User", "boundary-user"));
         long newId = JsonScenarioUtils.extractId(registerNamed("New User", "new-user"));
@@ -93,7 +93,7 @@ class UserPaginationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void filterByStartIdEndId_returnsOnlyWithinRange() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long idA = JsonScenarioUtils.extractId(registerNamed("User A", "user-a"));
         long idB = JsonScenarioUtils.extractId(registerNamed("User B", "user-b"));
         registerNamed("User C", "user-c");
@@ -106,7 +106,7 @@ class UserPaginationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void combinedFilters_applyAsAnd() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         registerNamed("Alice Plumber", "alice-plumber-combo");
         registerNamed("Alice Electrician", "alice-electrician-combo");
 
@@ -118,7 +118,7 @@ class UserPaginationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void sortByEachField_bothDirections() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long charlieId = JsonScenarioUtils.extractId(registerNamed("Charlie", "charlie-sort"));
         long alphaId = JsonScenarioUtils.extractId(registerNamed("Alpha", "alpha-sort"));
         long bravoId = JsonScenarioUtils.extractId(registerNamed("Bravo", "bravo-sort"));
@@ -166,7 +166,7 @@ class UserPaginationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void realDataVolume_pagesUsingCallersSavedPageSize() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         String settingsBody = """
                 {"adsPageSize":20,"usersPageSize":10,"timelinePageSize":20,"providerProfilesPageSize":20}""";
@@ -201,7 +201,7 @@ class UserPaginationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void nonAdminActor_listingUsers_getsRealForbidden() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser regular = registerUserAndIssueApiKey("Regular");
 
         mockMvc.perform(get("/api/users").header(HttpHeaders.AUTHORIZATION, "Bearer " + regular.rawApiKey()))
@@ -232,7 +232,7 @@ class UserPaginationScenarioTest extends AbstractRestApiScenarioTest {
     }
 
     private RegisteredUser adminWithPageSize10() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         mockMvc.perform(patch("/api/users/me/settings").header("If-Match", "\"0\"")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin.rawApiKey())
                         .contentType(MediaType.APPLICATION_JSON)

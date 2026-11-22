@@ -28,7 +28,7 @@ class UserSettingsScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void member_readsOwnSettingsWithETag() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser member = registerUserAndIssueApiKey("Member");
 
         mockMvc.perform(get(SETTINGS_URL).header(HttpHeaders.AUTHORIZATION, bearer(member)))
@@ -48,7 +48,7 @@ class UserSettingsScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void savedSettings_doNotLeakToAnotherUser() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser member = registerUserAndIssueApiKey("Member");
         RegisteredUser other = registerUserAndIssueApiKey("Other");
 
@@ -61,7 +61,7 @@ class UserSettingsScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void member_readsHistoryAfterTwoSaves() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser member = registerUserAndIssueApiKey("Member");
         twoSaves(member);
 
@@ -70,7 +70,7 @@ class UserSettingsScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void other_seesOnlyTheirOwnRegistrationEntry() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser member = registerUserAndIssueApiKey("Member");
         RegisteredUser other = registerUserAndIssueApiKey("Other");
         twoSaves(member);
@@ -90,7 +90,7 @@ class UserSettingsScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void member_readsOldestHistorySnapshot() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser member = registerUserAndIssueApiKey("Member");
         twoSaves(member);
 
@@ -103,7 +103,7 @@ class UserSettingsScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void other_readingMembersSnapshot_isForbidden() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser member = registerUserAndIssueApiKey("Member");
         RegisteredUser other = registerUserAndIssueApiKey("Other");
         twoSaves(member);
@@ -115,7 +115,7 @@ class UserSettingsScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_onSettingsHistorySnapshot_isUnauthorized() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser member = registerUserAndIssueApiKey("Member");
         twoSaves(member);
 
@@ -125,7 +125,7 @@ class UserSettingsScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void member_unknownSnapshot_isForbidden() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser member = registerUserAndIssueApiKey("Member");
         twoSaves(member);
 
@@ -136,7 +136,7 @@ class UserSettingsScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void member_restoresOldestSnapshot() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser member = registerUserAndIssueApiKey("Member");
         twoSaves(member);
         long snapshotId = oldestSnapshotId(member);
@@ -156,7 +156,7 @@ class UserSettingsScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void restoreWithStaleVersion_isPreconditionFailed() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser member = registerUserAndIssueApiKey("Member");
         twoSaves(member);
 
@@ -168,7 +168,7 @@ class UserSettingsScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void restoreWithoutIfMatch_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser member = registerUserAndIssueApiKey("Member");
         twoSaves(member);
 
@@ -179,7 +179,7 @@ class UserSettingsScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void other_restoringMembersSnapshot_isForbidden() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser member = registerUserAndIssueApiKey("Member");
         RegisteredUser other = registerUserAndIssueApiKey("Other");
         twoSaves(member);
@@ -192,7 +192,7 @@ class UserSettingsScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_restoringSettingsSnapshot_isUnauthorized() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser member = registerUserAndIssueApiKey("Member");
         twoSaves(member);
 

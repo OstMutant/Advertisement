@@ -126,6 +126,7 @@ class McpEndToEndTest extends AbstractPostgresIntegrationTest {
     void registerUserAndOpenSession() throws Exception {
         TestDataCleaner.cleanAll(jdbcClient);
         Account first = registerAccount("Mcp User");
+        jdbcClient.sql("UPDATE user_information SET role = 'ADMIN' WHERE id = :id").param("id", first.id()).update();
         userId = first.id();
         rawKey = first.key();
 

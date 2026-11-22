@@ -51,7 +51,17 @@ public abstract class AbstractRestApiScenarioTest extends AbstractPostgresIntegr
     protected record RegisteredUser(long id, String email, String password, String rawApiKey) {
     }
 
+    /** Registers a plain user through the API (registration never creates an administrator) and issues its bearer key. */
     protected RegisteredUser registerUserAndIssueApiKey(String namePrefix) throws Exception {
+        return registerAccount(namePrefix, false);
+    }
+
+    /** Registers a user through the API, makes it an administrator with one update, and issues its bearer key. */
+    protected RegisteredUser registerAdministratorAndIssueApiKey(String namePrefix) throws Exception {
+        return registerAccount(namePrefix, true);
+    }
+
+    private RegisteredUser registerAccount(String namePrefix, boolean administrator) throws Exception {
         String email = namePrefix.toLowerCase().replace(" ", "") + "-" + System.nanoTime() + "@example.com";
         String password = "password123";
         String registerBody = """
@@ -60,6 +70,9 @@ public abstract class AbstractRestApiScenarioTest extends AbstractPostgresIntegr
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         long userId = JsonScenarioUtils.extractId(registerResponse);
+        if (administrator) {
+            jdbcClient.sql("UPDATE user_information SET role = 'ADMIN' WHERE id = :id").param("id", userId).update();
+        }
 
         String basicAuth = Base64.getEncoder().encodeToString((email + ":" + password).getBytes());
         String apiKeyResponse = mockMvc.perform(post("/api/api-keys").header(HttpHeaders.AUTHORIZATION, "Basic " + basicAuth))

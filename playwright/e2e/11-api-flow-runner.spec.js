@@ -55,7 +55,7 @@ test.describe('API flow runner page', () => {
     test.skip(response.status() === 404 || !(await response.text()).includes('run-button'), 'dev tools are not enabled on this stack');
   });
 
-  test('developer runs the default flow on the runner page — every step coloured passed or skipped (the administrator registration only when the default login fails), one result row per step, one card per flow, the Authentication flow opened with its auth.user response, the response code badges coloured per class, a node click opening the request and response card, Clear and any selection change after a run asking for confirmation first, flows that need an administrator tagged and no administrator note shown, the Administrator account block with its explanation and empty fields, screenshots at start, running and end', async ({ page, request }) => {
+  test('developer runs the default flow on the runner page — every step coloured passed or skipped, one result row per step, one card per flow, the Authentication flow opened with its auth.user response, the response code badges coloured per class, a node click opening the request and response card, Clear and any selection change after a run asking for confirmation first, flows that need an administrator tagged and no administrator note shown, the Administrator account block with its explanation and empty fields, screenshots at start, running and end', async ({ page, request }) => {
     await page.goto(PAGE_URL);
     await screenshot(page, 'flow-runner-start');
     const runButton = page.getByRole('button', { name: 'Run selected' });
@@ -81,8 +81,6 @@ test.describe('API flow runner page', () => {
     expect(rows).toBeGreaterThan(0);
     await expect(diagram.getByRole('button')).toHaveCount(nodes);
     await expect(diagram.locator('.step.failed')).toHaveCount(0);
-    const keyCode = await diagram.locator('.step[data-step="auth.key"] .code').innerText();
-    await expect(diagram.locator('.step[data-step="auth.admin"]')).toHaveClass(keyCode === '201' ? /skipped/ : /passed/);
     await expect(diagram.getByRole('heading', { level: 3 })).toHaveCount(cards);
     await page.locator('#flow-map .flow-card[data-flow="Authentication"]').getByRole('button').click();
     const authRows = await page.locator('#flow-detail li[data-step^="auth."]').count();
@@ -109,6 +107,7 @@ test.describe('API flow runner page', () => {
     await expect(page.locator('#flow-map .flow-card .pill.failed')).toHaveCount(0);
     await expect(page.locator('#flow-map .flow-card .pill')).toHaveCount(cards);
     await screenshot(page, 'flow-runner-passed');
+
     await test.step('flows that need an administrator carry the tag and no note is shown', async () => {
       const collectionJson = await (await request.get(`${PAGE_URL}postman/marketplace-rest-api.postman_collection.json`)).json();
       const gated = collectionJson.item.filter(flow => String(flow.description || '').trim().startsWith('when: adminRights=yes')).map(flow => flow.name);
@@ -123,8 +122,9 @@ test.describe('API flow runner page', () => {
       await expect(adminEmail).toHaveValue('');
       await expect(adminEmail).toHaveAttribute('placeholder', defaultEmail);
       await expect(page.getByLabel('Administrator password')).toHaveValue('');
-      await expect(page.getByText('only when it is the first account of the database')).toBeVisible();
+      await expect(page.getByText('which the application creates when it first starts')).toBeVisible();
     });
+
     await clearButton.click();
     await expect(confirmDialog).toBeVisible();
     await confirmDialog.getByRole('button', { name: 'Cancel' }).click();
@@ -201,6 +201,7 @@ test.describe('API flow runner page', () => {
     await page.getByRole('button', { name: 'Save as' }).click();
     await expect(templateTab('check')).toBeVisible();
     await expect(templateLabel).toHaveText('check');
+
     await test.step('credentials typed in the Administrator account block stay out of the copied configuration and the saved templates', async () => {
       const configText = await configBox.inputValue();
       expect(configText).not.toContain(secretPassword);
@@ -209,6 +210,7 @@ test.describe('API flow runner page', () => {
       expect(stored).not.toContain(secretPassword);
       expect(stored).not.toContain(secretEmail);
     });
+
     await page.reload();
     await expect(runButton).toBeEnabled();
     await expect(page.getByLabel('Administrator password')).toHaveValue('');
@@ -335,6 +337,7 @@ test.describe('API flow runner page', () => {
     await test.step('the fresh page is labelled Administrator', async () => {
       await expect(page.locator('#template-label')).toHaveText('Administrator');
     });
+
     await test.step('the templates switch on growing sets of flows', async () => {
       const templateLabel = page.locator('#template-label');
       const templateTab = name => page.getByRole('tab', { name, exact: true });
@@ -359,6 +362,7 @@ test.describe('API flow runner page', () => {
       expect(userFlows).toBeLessThan(moderatorFlows);
       expect(moderatorFlows).toBeLessThan(administratorFlows);
     });
+
     await runButton.click();
     await expect(diagram.locator('.step.passed').first()).toBeVisible();
     await expect(runButton).toBeEnabled({ timeout: 60000 });

@@ -17,8 +17,8 @@ class ProviderProfileScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void createProviderProfile_resolvesRealCategoryAndCityNames() throws Exception {
-        // The first-ever registered user becomes ADMIN (UserService.register()), so this key can create taxons.
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        // An administrator, so this key can create taxons.
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         String categoryBody = """
                 {"type":"CATEGORY","translations":[{"locale":"en","name":"Plumbing","description":"Plumbing services"},{"locale":"uk","name":"Сантехніка","description":"Сантехнічні послуги"}]}""";

@@ -31,7 +31,7 @@ class TaxonCatalogScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void visitor_listsCategoriesInEnglish() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long taxonId = createTaxon(admin);
 
         mockMvc.perform(get("/api/taxons").param("type", "CATEGORY").param("locale", "en"))
@@ -41,7 +41,7 @@ class TaxonCatalogScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void visitor_listsCategoriesInUkrainian() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long taxonId = createTaxon(admin);
 
         mockMvc.perform(get("/api/taxons").param("type", "CATEGORY").param("locale", "uk"))
@@ -51,7 +51,7 @@ class TaxonCatalogScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void listingByCity_doesNotContainCategory() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long taxonId = createTaxon(admin);
 
         mockMvc.perform(get("/api/taxons").param("type", "CITY").param("locale", "en"))
@@ -67,7 +67,7 @@ class TaxonCatalogScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void administrator_updatesTaxon_andEnglishNameChanges() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long taxonId = createTaxon(admin);
 
         updateTaxon(admin, taxonId, etagOf(admin, taxonUrl(taxonId)), UPDATE_BODY).andExpect(status().isOk());
@@ -78,7 +78,7 @@ class TaxonCatalogScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void moderator_updatesTaxon() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = registerUserAndIssueApiKey("Moderator");
         promoteToModerator(admin, moderator, "Moderator");
         long taxonId = createTaxon(admin);
@@ -88,7 +88,7 @@ class TaxonCatalogScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void plainUser_updatingTaxon_isForbidden() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser plain = registerUserAndIssueApiKey("Plain");
         long taxonId = createTaxon(admin);
 
@@ -97,7 +97,7 @@ class TaxonCatalogScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_updatingTaxon_isUnauthorized() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long taxonId = createTaxon(admin);
 
         mockMvc.perform(put(taxonUrl(taxonId))
@@ -108,7 +108,7 @@ class TaxonCatalogScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void blankEnglishName_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long taxonId = createTaxon(admin);
         String body = """
                 {"translations":[{"locale":"en","name":"","description":"Electrics services"},{"locale":"uk","name":"Електрика2","description":"Електро"}]}""";
@@ -118,7 +118,7 @@ class TaxonCatalogScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void onlyEnglishTranslation_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long taxonId = createTaxon(admin);
         String body = """
                 {"translations":[{"locale":"en","name":"Electrics","description":"Electrics services"}]}""";
@@ -128,14 +128,14 @@ class TaxonCatalogScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void unknownTaxon_onUpdate_isNotFound() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         updateTaxon(admin, 999999L, "\"0\"", UPDATE_BODY).andExpect(status().isNotFound());
     }
 
     @Test
     void staleVersion_isPreconditionFailed() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long taxonId = createTaxon(admin);
         updateTaxon(admin, taxonId, etagOf(admin, taxonUrl(taxonId)), UPDATE_BODY).andExpect(status().isOk());
 
@@ -145,7 +145,7 @@ class TaxonCatalogScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void administrator_readsTaxonHistory_withSnapshotIds() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long taxonId = createTaxonUpdatedOnce(admin);
 
         List<Map<String, Object>> entries = historyEntries(admin, taxonUrl(taxonId) + "/history");
@@ -155,7 +155,7 @@ class TaxonCatalogScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void moderator_readsTaxonHistory() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = registerUserAndIssueApiKey("Moderator");
         promoteToModerator(admin, moderator, "Moderator");
         long taxonId = createTaxonUpdatedOnce(admin);
@@ -165,7 +165,7 @@ class TaxonCatalogScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void plainUser_seesEmptyTaxonHistory() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser plain = registerUserAndIssueApiKey("Plain");
         long taxonId = createTaxonUpdatedOnce(admin);
 
@@ -176,7 +176,7 @@ class TaxonCatalogScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_onTaxonHistory_isUnauthorized() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long taxonId = createTaxonUpdatedOnce(admin);
 
         mockMvc.perform(get(taxonUrl(taxonId) + "/history"))
@@ -185,7 +185,7 @@ class TaxonCatalogScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void unknownTaxon_hasEmptyHistory() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         mockMvc.perform(get("/api/taxons/999999/history").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
                 .andExpect(status().isOk())
@@ -194,7 +194,7 @@ class TaxonCatalogScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void administrator_readsTaxonHistorySnapshot() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long taxonId = createTaxonUpdatedOnce(admin);
 
         mockMvc.perform(get(taxonUrl(taxonId) + "/history/" + oldestSnapshotId(admin, taxonId))
@@ -206,7 +206,7 @@ class TaxonCatalogScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void moderator_readsTaxonHistorySnapshot() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = registerUserAndIssueApiKey("Moderator");
         promoteToModerator(admin, moderator, "Moderator");
         long taxonId = createTaxonUpdatedOnce(admin);
@@ -218,7 +218,7 @@ class TaxonCatalogScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void plainUser_readingTaxonHistorySnapshot_isForbidden() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser plain = registerUserAndIssueApiKey("Plain");
         long taxonId = createTaxonUpdatedOnce(admin);
 
@@ -229,7 +229,7 @@ class TaxonCatalogScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_onTaxonHistorySnapshot_isUnauthorized() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long taxonId = createTaxonUpdatedOnce(admin);
 
         mockMvc.perform(get(taxonUrl(taxonId) + "/history/" + oldestSnapshotId(admin, taxonId)))
@@ -238,7 +238,7 @@ class TaxonCatalogScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void unknownSnapshot_isNotFound() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long taxonId = createTaxonUpdatedOnce(admin);
 
         mockMvc.perform(get(taxonUrl(taxonId) + "/history/999999")
@@ -248,7 +248,7 @@ class TaxonCatalogScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void administrator_restoresOldestSnapshot() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long taxonId = createTaxonUpdatedOnce(admin);
         String taxonUrl = taxonUrl(taxonId);
 
@@ -263,7 +263,7 @@ class TaxonCatalogScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void moderator_restoresOldestSnapshotAfterOwnUpdate() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = registerUserAndIssueApiKey("Moderator");
         promoteToModerator(admin, moderator, "Moderator");
         long taxonId = createTaxon(admin);
@@ -278,7 +278,7 @@ class TaxonCatalogScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void plainUser_restoringTaxonSnapshot_isForbidden() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser plain = registerUserAndIssueApiKey("Plain");
         long taxonId = createTaxonUpdatedOnce(admin);
         String taxonUrl = taxonUrl(taxonId);
@@ -291,7 +291,7 @@ class TaxonCatalogScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_restoringTaxonSnapshot_isUnauthorized() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long taxonId = createTaxonUpdatedOnce(admin);
         String taxonUrl = taxonUrl(taxonId);
 
@@ -302,7 +302,7 @@ class TaxonCatalogScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void restoreWithStaleVersion_isPreconditionFailed() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long taxonId = createTaxonUpdatedOnce(admin);
 
         mockMvc.perform(post(taxonUrl(taxonId) + "/history/" + oldestSnapshotId(admin, taxonId) + "/restore")
@@ -313,7 +313,7 @@ class TaxonCatalogScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void restoreWithoutIfMatch_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long taxonId = createTaxonUpdatedOnce(admin);
 
         mockMvc.perform(post(taxonUrl(taxonId) + "/history/" + oldestSnapshotId(admin, taxonId) + "/restore")
@@ -323,7 +323,7 @@ class TaxonCatalogScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void unknownSnapshot_restoreIsNotFound() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long taxonId = createTaxonUpdatedOnce(admin);
         String taxonUrl = taxonUrl(taxonId);
 

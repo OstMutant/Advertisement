@@ -114,7 +114,7 @@ to guess where it ends from context (a blank line, the next line of code, or not
 #   --restart-infra  restart infra containers only (no rebuild)
 #   --file           filtered console output + full log to /tmp/deploy.log
 #   --no-cache       force rebuild ignoring Docker layer cache
-#   --reset-only-db       truncate app tables (reset-clean.sql) before starting the app
+#   --reset-only-db       recreate the empty schema (reset-clean.sql) before starting the app
 #   --prune-all      also prune stopped containers/volumes HOST-WIDE (see .claude/nav/adr-index.md)
 # Uses: bash, docker buildx, docker compose.
 # Env: NETWORK (default advertisement), DB_CONTAINER (advertisement-db), SEAWEEDFS_CONTAINER
@@ -368,7 +368,7 @@ REM   scripts\deploy-and-run.bat                    -- full image rebuild + star
 REM   scripts\deploy-and-run.bat --no-cache         -- force rebuild ignoring Docker layer cache
 REM   scripts\deploy-and-run.bat --reset            -- wipe DB/SeaweedFS volumes, then rebuild
 REM   scripts\deploy-and-run.bat --restart-infra    -- restart infra containers only (no rebuild)
-REM   scripts\deploy-and-run.bat --reset-only-db         -- truncate app tables before starting the app
+REM   scripts\deploy-and-run.bat --reset-only-db         -- recreate the empty schema before starting the app
 REM Uses: WSL (wsl bash scripts/deploy-and-run.sh).
 REM Env: same as scripts/deploy-and-run.sh.
 REM Input: None.

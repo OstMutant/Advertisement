@@ -60,7 +60,7 @@ class AdvertisementMediaScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void owner_uploadsListsAndDeletesMedia() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String mediaUrl = "/api/advertisements/" + createAdvertisement(owner, "Gallery") + "/media";
 
@@ -81,7 +81,7 @@ class AdvertisementMediaScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void video_linkIsAccepted_otherHostIsBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String adUrl = "/api/advertisements/" + createAdvertisement(owner, "Videos");
 
@@ -91,7 +91,7 @@ class AdvertisementMediaScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void stranger_cannotAddOrDelete_anonymousIsUnauthorized() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
         String adUrl = "/api/advertisements/" + createAdvertisement(owner, "Guarded");
@@ -112,7 +112,7 @@ class AdvertisementMediaScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void foreignAttachmentId_isNotFound() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser ownerA = registerUserAndIssueApiKey("OwnerA");
         RegisteredUser ownerB = registerUserAndIssueApiKey("OwnerB");
         String mediaUrlA = "/api/advertisements/" + createAdvertisement(ownerA, "A") + "/media";
@@ -125,7 +125,7 @@ class AdvertisementMediaScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void eleventhItem_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String mediaUrl = "/api/advertisements/" + createAdvertisement(owner, "Full") + "/media";
 
@@ -139,7 +139,7 @@ class AdvertisementMediaScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void batchOfThreeFiles_recordsOneHistoryEntry() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         long adId = createAdvertisement(owner, "Batch");
         String adUrl = "/api/advertisements/" + adId;
@@ -166,7 +166,7 @@ class AdvertisementMediaScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void batchWithAnUnacceptableSecondFile_keepsNoRowAndWarnsAboutTheStoredFirstFile() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String adUrl = "/api/advertisements/" + createAdvertisement(owner, "Rollback");
         String mediaUrl = adUrl + "/media";
@@ -193,7 +193,7 @@ class AdvertisementMediaScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void mediaChange_appearsInTheHistory() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String adUrl = "/api/advertisements/" + createAdvertisement(owner, "Logged");
         int entriesBefore = historyEntries(owner, adUrl + "/history").size();
@@ -205,7 +205,7 @@ class AdvertisementMediaScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void restoreBringsTheGalleryBack() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String adUrl = "/api/advertisements/" + createAdvertisement(owner, "Restorable");
         String mediaUrl = adUrl + "/media";

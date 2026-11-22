@@ -44,7 +44,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void listFeedback_negativePage_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         long profileId = createProviderProfile(owner);
 
@@ -64,7 +64,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_onCreate_isUnauthorized() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         long profileId = createProviderProfile(owner);
 
@@ -75,7 +75,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void create_unknownProfile_isNotFound() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
 
         mockMvc.perform(reviewRequest(reviewer, 999999L, REVIEW_BODY))
@@ -84,7 +84,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void create_missingRating_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long profileId = createProviderProfile(owner);
@@ -96,7 +96,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void create_ratingZero_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long profileId = createProviderProfile(owner);
@@ -108,7 +108,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void create_ratingSix_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long profileId = createProviderProfile(owner);
@@ -120,7 +120,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void create_blankText_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long profileId = createProviderProfile(owner);
@@ -132,7 +132,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void create_textLongerThan20000_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long profileId = createProviderProfile(owner);
@@ -144,7 +144,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_createsReview_isCreated() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         long profileId = createProviderProfile(owner);
 
@@ -154,7 +154,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void moderator_createsReview_isCreated() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = registerUserAndIssueApiKey("Moderator");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         long profileId = createProviderProfile(owner);
@@ -166,7 +166,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void owner_reviewsOwnProfile_isForbidden() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         long profileId = createProviderProfile(owner);
 
@@ -178,7 +178,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_onUpdateReview_isUnauthorized() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         String created = createReview(reviewer, createProviderProfile(owner));
@@ -191,7 +191,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void updateReview_unknownId_isNotFound() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
 
         mockMvc.perform(put("/api/feedback/" + UNKNOWN_ID)
@@ -203,7 +203,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_editsOthersReview_isForbidden() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         String created = createReview(reviewer, createProviderProfile(owner));
@@ -217,7 +217,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void moderator_editsOthersReview_isForbidden() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = registerUserAndIssueApiKey("Moderator");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
@@ -233,7 +233,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void updateReview_ratingZero_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         String created = createReview(reviewer, createProviderProfile(owner));
@@ -248,7 +248,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void updateReview_blankText_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         String created = createReview(reviewer, createProviderProfile(owner));
@@ -263,7 +263,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void updateReview_textLongerThan20000_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         String created = createReview(reviewer, createProviderProfile(owner));
@@ -278,7 +278,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void updateReview_staleIfMatchAfterEdit_isPreconditionFailed() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         String created = createReview(reviewer, createProviderProfile(owner));
@@ -298,7 +298,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void updateReview_missingIfMatch_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         String created = createReview(reviewer, createProviderProfile(owner));
@@ -313,7 +313,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_onCreateReply_isUnauthorized() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long feedbackId = JsonScenarioUtils.extractId(createReview(reviewer, createProviderProfile(owner)));
@@ -325,7 +325,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void reviewer_createsReply_isForbidden() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long feedbackId = JsonScenarioUtils.extractId(createReview(reviewer, createProviderProfile(owner)));
@@ -336,7 +336,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_createsReply_isForbidden() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long feedbackId = JsonScenarioUtils.extractId(createReview(reviewer, createProviderProfile(owner)));
@@ -347,7 +347,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void createReply_unknownFeedback_isNotFound() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
 
         mockMvc.perform(replyRequest(owner, 999999L, REPLY_BODY))
@@ -356,7 +356,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void createReply_blankText_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long feedbackId = JsonScenarioUtils.extractId(createReview(reviewer, createProviderProfile(owner)));
@@ -368,7 +368,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void createReply_textLongerThan20000_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long feedbackId = JsonScenarioUtils.extractId(createReview(reviewer, createProviderProfile(owner)));
@@ -380,7 +380,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void owner_createsReply_isCreated() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long feedbackId = JsonScenarioUtils.extractId(createReview(reviewer, createProviderProfile(owner)));
@@ -391,7 +391,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void owner_secondReplyToSameReview_isConflict() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long feedbackId = JsonScenarioUtils.extractId(createReview(reviewer, createProviderProfile(owner)));
@@ -403,7 +403,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void owner_thirtyFirstReplyInADay_isTooManyRequests() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         long profileId = createProviderProfile(owner);
         for (int i = 0; i < 30; i++) {
@@ -422,7 +422,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_onUpdateReply_isUnauthorized() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long feedbackId = JsonScenarioUtils.extractId(createReview(reviewer, createProviderProfile(owner)));
@@ -436,7 +436,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void updateReply_withoutReply_isNotFound() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long feedbackId = JsonScenarioUtils.extractId(createReview(reviewer, createProviderProfile(owner)));
@@ -450,7 +450,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void reviewer_editsReply_isForbidden() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long feedbackId = JsonScenarioUtils.extractId(createReview(reviewer, createProviderProfile(owner)));
@@ -465,7 +465,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_editsReply_isForbidden() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long feedbackId = JsonScenarioUtils.extractId(createReview(reviewer, createProviderProfile(owner)));
@@ -480,7 +480,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void updateReply_blankText_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long feedbackId = JsonScenarioUtils.extractId(createReview(reviewer, createProviderProfile(owner)));
@@ -496,7 +496,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void updateReply_textLongerThan20000_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long feedbackId = JsonScenarioUtils.extractId(createReview(reviewer, createProviderProfile(owner)));
@@ -512,7 +512,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void updateReply_staleIfMatchAfterEdit_isPreconditionFailed() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long feedbackId = JsonScenarioUtils.extractId(createReview(reviewer, createProviderProfile(owner)));
@@ -533,7 +533,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void updateReply_missingIfMatch_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long feedbackId = JsonScenarioUtils.extractId(createReview(reviewer, createProviderProfile(owner)));
@@ -549,7 +549,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_onDeleteReply_isUnauthorized() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long feedbackId = JsonScenarioUtils.extractId(createReview(reviewer, createProviderProfile(owner)));
@@ -561,7 +561,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void deleteReply_withoutReply_isNotFound() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long feedbackId = JsonScenarioUtils.extractId(createReview(reviewer, createProviderProfile(owner)));
@@ -573,7 +573,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void reviewer_deletesReply_isForbidden() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long feedbackId = JsonScenarioUtils.extractId(createReview(reviewer, createProviderProfile(owner)));
@@ -586,7 +586,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_deletesReply_isForbidden() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long feedbackId = JsonScenarioUtils.extractId(createReview(reviewer, createProviderProfile(owner)));
@@ -599,7 +599,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void owner_deletesReply_isNoContent() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long feedbackId = JsonScenarioUtils.extractId(createReview(reviewer, createProviderProfile(owner)));
@@ -614,7 +614,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_onFlagFeedback_isUnauthorized() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long feedbackId = JsonScenarioUtils.extractId(createReview(reviewer, createProviderProfile(owner)));
@@ -626,7 +626,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void flagFeedback_blankReason_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
@@ -639,7 +639,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void flagFeedback_reasonLongerThan2000_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
@@ -652,7 +652,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void flagFeedback_noBody_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
@@ -665,7 +665,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_flagsReview_isNoContent() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long feedbackId = JsonScenarioUtils.extractId(createReview(reviewer, createProviderProfile(owner)));
@@ -676,7 +676,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void moderator_flagsReview_isNoContent() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = registerUserAndIssueApiKey("Moderator");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
@@ -691,7 +691,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_onFlagReply_isUnauthorized() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long feedbackId = JsonScenarioUtils.extractId(createReview(reviewer, createProviderProfile(owner)));
@@ -704,7 +704,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void flagReply_withoutReply_isNotFound() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long feedbackId = JsonScenarioUtils.extractId(createReview(reviewer, createProviderProfile(owner)));
@@ -715,7 +715,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void owner_flagsOwnReply_isForbidden() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long feedbackId = JsonScenarioUtils.extractId(createReview(reviewer, createProviderProfile(owner)));
@@ -727,7 +727,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void reviewer_flagsReply_isNoContent() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long feedbackId = JsonScenarioUtils.extractId(createReview(reviewer, createProviderProfile(owner)));
@@ -739,7 +739,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void flagReply_secondFlagOnSameReply_isConflict() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
@@ -754,7 +754,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void flagReply_blankReason_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long feedbackId = JsonScenarioUtils.extractId(createReview(reviewer, createProviderProfile(owner)));
@@ -767,7 +767,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void flagReply_reasonLongerThan2000_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long feedbackId = JsonScenarioUtils.extractId(createReview(reviewer, createProviderProfile(owner)));

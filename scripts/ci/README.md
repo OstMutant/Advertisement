@@ -101,8 +101,8 @@ containers on different host ports (15432/19000/19333/18081) and a separate Dock
 (`ci-advertisement`) from the persistent dev stack — safe to run concurrently with normal dev work.
 They're left running after the run by default, for debugging (`--teardown-e2e-after` to tear them
 down instead). Since the containers (and their DB/SeaweedFS volumes) can persist across runs, the
-stage's own deploy always applies `--reset-only-db` first (fast truncate — clears leftover data
-from a prior run without touching the schema/migration history) unless `--reset-e2e-stack` asks for a
+stage's own deploy always applies `--reset-only-db` first (recreates the empty schema — clears leftover data
+from a prior run, and the next app start applies every changelog again, the administrator included) unless `--reset-e2e-stack` asks for a
 full `--reset` instead (only needed when the DB schema itself changed since the stack was last
 brought up). The stage deploys with `--dev-tools`, so the API flow runner page spec runs there instead of
 skipping itself. The API collection flows for every role (REST and MCP) run in their own `api_flows` stage on a second isolated stack

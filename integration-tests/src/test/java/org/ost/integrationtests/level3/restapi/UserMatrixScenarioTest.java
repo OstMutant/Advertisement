@@ -109,14 +109,14 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_listsUsers_isOk() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         mockMvc.perform(get(USERS).header(HttpHeaders.AUTHORIZATION, bearer(admin)))
                 .andExpect(status().isOk());
     }
 
     @Test
     void moderator_listsUsers_isOk() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = moderatorOf(admin);
         mockMvc.perform(get(USERS).header(HttpHeaders.AUTHORIZATION, bearer(moderator)))
                 .andExpect(status().isOk());
@@ -124,7 +124,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void list_negativePage_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         mockMvc.perform(get(USERS).header(HttpHeaders.AUTHORIZATION, bearer(admin))
                         .param("page", "-1"))
                 .andExpect(status().isBadRequest());
@@ -132,7 +132,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void list_sortByUnknownField_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         mockMvc.perform(get(USERS).header(HttpHeaders.AUTHORIZATION, bearer(admin))
                         .param("sort", "bogus,asc"))
                 .andExpect(status().isBadRequest());
@@ -140,7 +140,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void list_unknownRole_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         mockMvc.perform(get(USERS).header(HttpHeaders.AUTHORIZATION, bearer(admin))
                         .param("roles", "FOO"))
                 .andExpect(status().isBadRequest());
@@ -148,7 +148,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void list_nameLongerThan255_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         mockMvc.perform(get(USERS).header(HttpHeaders.AUTHORIZATION, bearer(admin))
                         .param("name", "a".repeat(256)))
                 .andExpect(status().isBadRequest());
@@ -156,7 +156,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void list_emailLongerThan255_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         mockMvc.perform(get(USERS).header(HttpHeaders.AUTHORIZATION, bearer(admin))
                         .param("email", "a".repeat(256)))
                 .andExpect(status().isBadRequest());
@@ -164,7 +164,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void list_createdAtStartAfterEnd_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         mockMvc.perform(get(USERS).header(HttpHeaders.AUTHORIZATION, bearer(admin))
                         .param("createdAtStart", "2030-01-02T00:00:00Z")
                         .param("createdAtEnd", "2030-01-01T00:00:00Z"))
@@ -173,7 +173,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void list_updatedAtStartAfterEnd_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         mockMvc.perform(get(USERS).header(HttpHeaders.AUTHORIZATION, bearer(admin))
                         .param("updatedAtStart", "2030-01-02T00:00:00Z")
                         .param("updatedAtEnd", "2030-01-01T00:00:00Z"))
@@ -182,7 +182,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void list_negativeStartId_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         mockMvc.perform(get(USERS).header(HttpHeaders.AUTHORIZATION, bearer(admin))
                         .param("startId", "-1"))
                 .andExpect(status().isBadRequest());
@@ -190,7 +190,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void list_startIdAfterEndId_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         mockMvc.perform(get(USERS).header(HttpHeaders.AUTHORIZATION, bearer(admin))
                         .param("startId", "5")
                         .param("endId", "3"))
@@ -201,7 +201,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_onGetUser_isUnauthorized() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         mockMvc.perform(get(USERS + "/" + owner.id()))
                 .andExpect(status().isUnauthorized());
@@ -209,7 +209,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void owner_getsOwnUser_isOkWithETag() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         mockMvc.perform(get(USERS + "/" + owner.id()).header(HttpHeaders.AUTHORIZATION, bearer(owner)))
                 .andExpect(status().isOk())
@@ -218,7 +218,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void plainUser_onGetUser_isForbidden() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser plain = registerUserAndIssueApiKey("Plain");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         mockMvc.perform(get(USERS + "/" + owner.id()).header(HttpHeaders.AUTHORIZATION, bearer(plain)))
@@ -227,7 +227,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void moderator_getsUser_isOk() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = moderatorOf(admin);
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         mockMvc.perform(get(USERS + "/" + owner.id()).header(HttpHeaders.AUTHORIZATION, bearer(moderator)))
@@ -236,7 +236,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_getsUnknownUser_isNotFound() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         mockMvc.perform(get(UNKNOWN_USER).header(HttpHeaders.AUTHORIZATION, bearer(admin)))
                 .andExpect(status().isNotFound());
     }
@@ -245,7 +245,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_onUserHistory_isUnauthorized() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         mockMvc.perform(get(USERS + "/" + owner.id() + "/history"))
                 .andExpect(status().isUnauthorized());
@@ -253,7 +253,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_seesUserHistory_isOk() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String userUrl = USERS + "/" + owner.id();
 
@@ -262,7 +262,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void moderator_seesUserHistory_isOk() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = moderatorOf(admin);
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String userUrl = USERS + "/" + owner.id();
@@ -272,7 +272,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void stranger_seesEmptyUserHistory_isOk() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
         String userUrl = USERS + "/" + owner.id();
@@ -286,7 +286,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_onUserHistorySnapshot_isUnauthorized() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String userUrl = USERS + "/" + owner.id();
         long oldest = oldestSnapshotId(admin, userUrl);
@@ -299,7 +299,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_onUpdateUser_isUnauthorized() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String userUrl = USERS + "/" + owner.id();
 
@@ -311,7 +311,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void owner_changesOwnName_isOk() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String userUrl = USERS + "/" + owner.id();
 
@@ -324,7 +324,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_changesAnotherUsersName_isOk() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String userUrl = USERS + "/" + owner.id();
 
@@ -337,7 +337,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void moderator_editsAnotherUser_isForbidden() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = moderatorOf(admin);
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String userUrl = USERS + "/" + owner.id();
@@ -351,7 +351,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void stranger_editsAnotherUser_isForbidden() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
         String userUrl = USERS + "/" + owner.id();
@@ -365,7 +365,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void owner_changesOwnRoleToModerator_isForbidden() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String userUrl = USERS + "/" + owner.id();
 
@@ -379,7 +379,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_changesOwnRole_isForbidden() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         String userUrl = USERS + "/" + admin.id();
 
         mockMvc.perform(put(userUrl)
@@ -391,7 +391,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void update_blankName_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String userUrl = USERS + "/" + owner.id();
 
@@ -405,7 +405,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void update_nameLongerThan100_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String userUrl = USERS + "/" + owner.id();
 
@@ -419,7 +419,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void update_missingRole_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String userUrl = USERS + "/" + owner.id();
 
@@ -433,7 +433,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void update_unknownRole_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String userUrl = USERS + "/" + owner.id();
 
@@ -447,7 +447,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_updatesUnknownUser_isNotFound() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         mockMvc.perform(put(UNKNOWN_USER)
                         .header(HttpHeaders.AUTHORIZATION, bearer(admin))
@@ -458,7 +458,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void owner_updatesUnknownUser_isForbidden() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
 
         mockMvc.perform(put(UNKNOWN_USER)
@@ -470,7 +470,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void update_staleIfMatchAfterSave_isPreconditionFailed() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String userUrl = USERS + "/" + owner.id();
         renameUser(admin, userUrl, "First Save");
@@ -484,7 +484,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void update_missingIfMatch_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String userUrl = USERS + "/" + owner.id();
 
@@ -499,7 +499,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_onRestoreUserSnapshot_isUnauthorized() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String userUrl = USERS + "/" + owner.id();
         renameUser(admin, userUrl, "Renamed");
@@ -512,7 +512,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void stranger_restoresAnotherUsersSnapshot_isForbidden() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
         String userUrl = USERS + "/" + owner.id();
@@ -527,7 +527,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void moderator_restoresAnotherUsersSnapshot_isForbidden() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = moderatorOf(admin);
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String userUrl = USERS + "/" + owner.id();
@@ -542,7 +542,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void owner_restoresOwnOldestSnapshot_isOk() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String userUrl = USERS + "/" + owner.id();
         renameUser(admin, userUrl, "Renamed");
@@ -556,7 +556,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void owner_restoreWithStaleVersionAfterRename_isPreconditionFailed() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String userUrl = USERS + "/" + owner.id();
         renameUser(admin, userUrl, "Renamed");
@@ -570,7 +570,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void restore_missingIfMatch_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String userUrl = USERS + "/" + owner.id();
         renameUser(admin, userUrl, "Renamed");
@@ -584,7 +584,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_onUnknownUserSnapshotRestore_isNotFound() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String userUrl = USERS + "/" + owner.id();
         renameUser(admin, userUrl, "Renamed");
@@ -599,7 +599,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_onDeleteUser_isUnauthorized() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
 
         mockMvc.perform(delete(USERS + "/" + owner.id()))
@@ -608,7 +608,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void stranger_deletesAnotherUser_isForbidden() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
 
@@ -619,7 +619,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void moderator_deletesAnotherUser_isForbidden() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = moderatorOf(admin);
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
 
@@ -630,7 +630,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void owner_deletesSelf_isNoContent() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
 
         mockMvc.perform(delete(USERS + "/" + owner.id())
@@ -640,7 +640,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void deletedUser_readById_isNotFound() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         mockMvc.perform(delete(USERS + "/" + owner.id())
                         .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
@@ -653,7 +653,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_deletesAnotherUser_isNoContent() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
 
         mockMvc.perform(delete(USERS + "/" + owner.id())
@@ -663,7 +663,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_deletesSelf_isForbidden() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         mockMvc.perform(delete(USERS + "/" + admin.id())
                         .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
@@ -676,7 +676,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_deletesAnotherAdmin_isNoContent() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser otherAdmin = adminOf(admin);
 
         mockMvc.perform(delete(USERS + "/" + otherAdmin.id())
@@ -686,7 +686,7 @@ class UserMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_deletesUnknownUser_isNotFound() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         mockMvc.perform(delete(UNKNOWN_USER)
                         .header(HttpHeaders.AUTHORIZATION, bearer(admin)))

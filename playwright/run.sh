@@ -260,12 +260,16 @@ else
     || { echo "ERROR: $APP_CONTAINER running but not responding"; log_orchestrator "ERROR: $APP_CONTAINER running but not responding"; docker logs --tail=30 "$APP_CONTAINER"; emit_agentic_error_block "transient" "true" "check-app-container" "$APP_CONTAINER is running but not responding on $APP_URL."; exit 1; }
 fi
 
-# ── Reset / seed database: tables are truncated only while the app is stopped and only when the DB has data ──
+ADMIN_EMAIL="${ADMIN_EMAIL:-$(grep -E '^ADMIN_EMAIL=' "$ROOT/.env" 2>/dev/null | cut -d= -f2-)}"
+
+# ── Reset database: the schema is recreated only while the app is stopped and only when the DB holds more than the configured administrator ──
 DB_CONTAINER=$(docker ps --filter "publish=$DB_PORT" --format "{{.Names}}" | head -1)
 if [ -n "$DB_CONTAINER" ]; then
   ROW_COUNT=$(docker exec "$DB_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" \
     -tAc "SELECT count(*) FROM user_information" 2>/dev/null | tr -d '[:space:]')
-  if [ "$ROW_COUNT" = "0" ]; then
+  ADMIN_ROW_COUNT=$(docker exec "$DB_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" \
+    -tAc "SELECT count(*) FROM user_information WHERE email = '${ADMIN_EMAIL,,}'" 2>/dev/null | tr -d '[:space:]')
+  if [ "$ROW_COUNT" = "1" ] && [ "$ADMIN_ROW_COUNT" = "1" ]; then
     echo "Database already clean — skipping reset."
     log_orchestrator "Database already clean — skipping reset."
   else
@@ -308,7 +312,6 @@ sync_e2e_files /tmp
 docker cp "$ROOT/playwright/playwright.config.js" "$PW_CONTAINER":/tmp/
 
 # ── Build run command (APP_URL is forwarded explicitly because playwright.config.js reads the container's env, not this shell's) ──
-ADMIN_EMAIL="${ADMIN_EMAIL:-$(grep -E '^ADMIN_EMAIL=' "$ROOT/.env" 2>/dev/null | cut -d= -f2-)}"
 ADMIN_PASSWORD="${ADMIN_PASSWORD:-$(grep -E '^ADMIN_PASSWORD=' "$ROOT/.env" 2>/dev/null | cut -d= -f2-)}"
 PW_WORKERS="${PW_WORKERS:-$(grep -E '^PW_WORKERS=' "$ROOT/.env" 2>/dev/null | cut -d= -f2-)}"
 PW_ENV="PLAYWRIGHT_BROWSERS_PATH=/ms-playwright APP_URL=$(printf '%q' "$APP_URL") ADMIN_EMAIL=$(printf '%q' "$ADMIN_EMAIL") ADMIN_PASSWORD=$(printf '%q' "$ADMIN_PASSWORD") PW_WORKERS=$(printf '%q' "$PW_WORKERS")"

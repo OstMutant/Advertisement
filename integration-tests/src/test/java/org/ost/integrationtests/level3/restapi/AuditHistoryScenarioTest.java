@@ -26,7 +26,7 @@ class AuditHistoryScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void history_ofAnAdvertisementWithADeletedCategory_listsPlainNamesWithoutMarkup() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         long categoryId = createCategory(admin, "Electronics");
         String created = mockMvc.perform(post("/api/advertisements")
@@ -62,7 +62,7 @@ class AuditHistoryScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void administrator_readsTimeline_regularUserIsForbidden() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser plain = registerUserAndIssueApiKey("Plain");
 
         mockMvc.perform(get("/api/audit/timeline").header(HttpHeaders.AUTHORIZATION, "Bearer " + admin.rawApiKey()))
@@ -75,7 +75,7 @@ class AuditHistoryScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void owner_seesOwnHistory_andReadsSnapshot_thenRestoresWithPut() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         long adId = createAdvertisement(owner);
 
@@ -111,7 +111,7 @@ class AuditHistoryScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void otherUser_cannotReadSnapshotOfForeignAdvertisement() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
         long adId = createAdvertisement(owner);

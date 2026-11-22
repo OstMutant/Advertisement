@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # ── Header ──────────────────────────────────────────────────────────────────
-# Description: Truncates all application data via the DB container's own psql (docker exec).
+# Description: Resets the application database via the DB container's own psql (docker exec): drops and recreates the public schema, so the application's next start applies every Liquibase changelog again, the configured administrator included.
 #   Called by scripts/deploy-and-run/run.sh (--reset-only-db) and playwright/run.sh instead of each
-#   keeping its own inline copy of this truncate logic; also runnable standalone. Neither caller's
-#   own orchestration (deploy timing, stop/restart around the truncate) lives here -- this script
-#   only does the truncate itself. Auto-starts the DB container (via docker start, or docker
+#   keeping its own inline copy of this reset logic; also runnable standalone. Neither caller's
+#   own orchestration (deploy timing, stop/restart around the reset) lives here -- this script
+#   only does the reset itself; the application must be stopped while it runs. Auto-starts the DB container (via docker start, or docker
 #   compose if none exists at all) if it isn't already running.
 # Usage: bash scripts/deploy-and-run/reset.sh [--container <name>]
 #   --container <name>   DB container to exec into (default: $DB_CONTAINER env var, or the first
@@ -18,7 +18,7 @@
 #   (experiments_user) -- all may be exported directly by a caller, falling back to the repo-root
 #   .env, then a hardcoded default.
 # Input: repo source, .env (DB_NAME/DB_USER fallback defaults), scripts/deploy-and-run/reset-clean.sql.
-# Outputs: all application tables truncated (RESTART IDENTITY CASCADE) in the target DB container.
+# Outputs: the public schema of the target DB container dropped and recreated empty (every table, with the Liquibase history).
 #   Also prints a single-line AGENTIC_SUCCESS_BLOCK JSON marker on a clean finish, or an
 #   AGENTIC_ERROR_BLOCK JSON marker (errorCategory/isRetryable/currentStep/description/
 #   durationSeconds) on failure, for an AI agent reading raw script output to parse
@@ -84,5 +84,5 @@ fi
 docker cp "$SCRIPT_DIR/reset-clean.sql" "$CONTAINER:/tmp/reset-clean.sql"
 docker exec "$CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" -f /tmp/reset-clean.sql -q
 
-echo "Database reset complete — all data truncated."
+echo "Database reset complete — schema recreated empty."
 emit_agentic_success_block "reset"

@@ -24,7 +24,7 @@ class ContactScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void visitor_seesChannels_andRevealsPhone_thenOwnerSeesOneView() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         long profileId = createProviderProfile(owner);
 
@@ -47,7 +47,7 @@ class ContactScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void telegramReveal_returnsDeepLink() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         long profileId = createProviderProfile(owner);
 
@@ -59,7 +59,7 @@ class ContactScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void channelNotSet_isNotFound() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         long profileId = createProviderProfile(owner);
 
@@ -69,7 +69,7 @@ class ContactScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void reveal_isLimited_after30() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         long profileId = createProviderProfile(owner);
         String path = "/api/provider-profiles/" + profileId + "/contact/reveals";
@@ -85,7 +85,7 @@ class ContactScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void views_otherUserForbidden_visitorUnauthorized() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
         long profileId = createProviderProfile(owner);
@@ -101,7 +101,7 @@ class ContactScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void advertisement_withoutOwnContact_fallsBackToOwnersProfile() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         createProviderProfile(owner);
         long adId = createAdvertisement(owner);
@@ -113,7 +113,7 @@ class ContactScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void advertisement_contactListsOwnersProfileChannels() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         createProviderProfile(owner);
         long adId = createAdvertisement(owner);
@@ -126,7 +126,7 @@ class ContactScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void advertisement_contactWithValidKey_listsSameChannels() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         createProviderProfile(owner);
         long adId = createAdvertisement(owner);
@@ -140,7 +140,7 @@ class ContactScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void advertisement_contactWithoutOwnersProfile_hasNoChannels() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         long adId = createAdvertisement(owner);
 

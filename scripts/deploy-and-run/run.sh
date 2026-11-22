@@ -18,7 +18,7 @@
 #   --file           on failure print the app logs and the log path; with --from-scratch the image build
 #                    output is filtered and written in full to /tmp/deploy.log
 #   --no-cache       force rebuild ignoring Docker layer cache
-#   --reset-only-db  truncate app tables (reset-clean.sql) before starting the app, via reset.sh
+#   --reset-only-db  recreate the empty public schema (reset-clean.sql) before starting the app, via reset.sh; the app then applies every changelog again
 #   --with-tests     also run unit+integration tests as part of the build-and-test.sh reuse step
 #                    (default: build only, no tests, for deploy speed)
 #   --from-scratch   skip the build-and-test.sh reuse step; instead build a real, tagged image from
@@ -47,10 +47,10 @@
 #   (<APP_CONTAINER>-jar), SEAWEEDFS_IMAGE (default: the tag in docker-compose.seaweedfs.yml) -- all overridable,
 #   used by scripts/ci/dagu/ci.yaml's e2e step for its isolated e2e stack. DB_NAME/DB_USER/DB_PASSWORD/
 #   S3_ACCESS_KEY/S3_SECRET_KEY/S3_BUCKET/S3_REGION fall back to the repo-root .env, then a
-#   hardcoded default. ADMIN_EMAIL (the only address that registers as administrator) has no default: it comes from the environment or the repo-root .env, like POSTGRES_IMAGE below. POSTGRES_IMAGE has no default: it comes from the environment or the repo-root
+#   hardcoded default. ADMIN_EMAIL and ADMIN_PASSWORD_HASH (the administrator the app creates once on an empty database) have no default: they come from the environment or the repo-root .env, like POSTGRES_IMAGE below. POSTGRES_IMAGE has no default: it comes from the environment or the repo-root
 #   .env, and the script stops with an error when neither has it.
 #   MAVEN_CACHE_VOLUME (default maven-cache) -- name of the Docker volume the app jar is copied from.
-# Input: repo source, .env (POSTGRES_IMAGE, ADMIN_EMAIL and the DB_*/S3_* fallback defaults, as the docker-compose
+# Input: repo source, .env (POSTGRES_IMAGE, ADMIN_EMAIL, ADMIN_PASSWORD_HASH and the DB_*/S3_* fallback defaults, as the docker-compose
 #   files read them),
 #   the Maven cache Docker volume (its jar is copied into the app container's own <APP_CONTAINER>-jar volume
 #   unless --from-scratch).
@@ -70,7 +70,7 @@
 #   version (a throw-away container of POSTGRES_IMAGE) and stops when it differs from the image's
 #   (skipped for a tag that does not start with a number); a container that still exits at start
 #   stops the run within seconds with its last log lines instead of waiting for it.
-# Returns: 0 on success, non-zero on build/startup failure, a missing POSTGRES_IMAGE or ADMIN_EMAIL, a DB volume of
+# Returns: 0 on success, non-zero on build/startup failure, a missing POSTGRES_IMAGE, ADMIN_EMAIL or ADMIN_PASSWORD_HASH, a DB volume of
 #   another PostgreSQL major version, or a DB container that is not running or not ready within 120 s; 2 when
 #   --reuse-jar is combined with --from-scratch or --with-tests.
 # ────────────────────────────────────────────────────────────────────────────
@@ -86,11 +86,13 @@ source "$ROOT/scripts/utils/project-label.sh"
 source "$ROOT/scripts/utils/docker-pull-retry.sh"
 source "$ROOT/scripts/utils/wait-for-db.sh"
 
-# Load the repo-root .env defaults into ENV_*-prefixed vars (not exported), so an already-exported override is never clobbered.
+# Load the repo-root .env defaults into ENV_*-prefixed vars (not exported), so an already-exported override is never clobbered; a value in single quotes is read without them.
 if [ -f "$ROOT/.env" ]; then
   while IFS='=' read -r _env_key _env_value; do
     [[ "$_env_key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
-    printf -v "ENV_$_env_key" '%s' "${_env_value%$'\r'}"
+    _env_value="${_env_value%$'\r'}"
+    [[ "$_env_value" =~ ^\'(.*)\'$ ]] && _env_value="${BASH_REMATCH[1]}"
+    printf -v "ENV_$_env_key" '%s' "$_env_value"
   done < <(grep -v '^\s*#' "$ROOT/.env" | grep -v '^\s*$')
 fi
 
@@ -117,6 +119,7 @@ S3_SECRET_KEY="${S3_SECRET_KEY:-${ENV_S3_SECRET_KEY:-admin12345}}"
 S3_BUCKET="${S3_BUCKET:-${ENV_S3_BUCKET:-advertisement}}"
 S3_REGION="${S3_REGION:-${ENV_S3_REGION:-us-east-1}}"
 ADMIN_EMAIL="${ADMIN_EMAIL:-${ENV_ADMIN_EMAIL:?ADMIN_EMAIL is set neither in the environment nor in the repo-root .env}}"
+ADMIN_PASSWORD_HASH="${ADMIN_PASSWORD_HASH:-${ENV_ADMIN_PASSWORD_HASH:?ADMIN_PASSWORD_HASH is set neither in the environment nor in the repo-root .env}}"
 
 # ── Parse args ────────────────────────────────────────────────────────────────
 MODE="default"
@@ -369,7 +372,7 @@ start_app_container() {
     -e S3_REGION="$S3_REGION"
     -e S3_PUBLIC_URL="http://localhost:$SEAWEEDFS_PORT/$S3_BUCKET"
     -e APP_PUBLIC_URL="http://localhost:$APP_PORT"
-    -e ADMIN_EMAIL="$ADMIN_EMAIL"
+    -e ADMIN_EMAIL="$ADMIN_EMAIL" -e ADMIN_PASSWORD_HASH="$ADMIN_PASSWORD_HASH"
     -e MARKETPLACE_RESTAPI_WRITELIMIT_MAXREQUESTS=100000
     -e MARKETPLACE_REGISTRATION_MAXPERHOUR=100000
     -e JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=50.0 -XX:+UseG1GC")

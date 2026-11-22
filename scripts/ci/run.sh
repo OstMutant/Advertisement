@@ -31,7 +31,7 @@
 #                                "e2e --full --ux")
 #   --reset-e2e-stack        -- deploy e2e's stack with a full --reset (DB/SeaweedFS volume wipe,
 #                                full Liquibase replay) instead of the default --reset-only-db
-#                                (fast truncate) -- only needed when the DB schema itself changed
+#                                (recreated schema) -- only needed when the DB schema itself changed
 #                                since the isolated e2e stack was last brought up
 #   --reset-ci-cache         -- wipe the CI's own build caches (ci-maven-cache and ci-vaadin-cache) and remove the
 #                                Sonar scanner container before the build, so the run starts with no cached

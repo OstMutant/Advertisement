@@ -28,7 +28,7 @@ class FeedbackScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void visitor_listsEmpty_thenReviewerReviews_andProfileShowsIt() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long profileId = createProviderProfile(owner);
@@ -55,7 +55,7 @@ class FeedbackScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void secondReviewBySameUser_isConflict() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long profileId = createProviderProfile(owner);
@@ -67,7 +67,7 @@ class FeedbackScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void editOwnReview_withIfMatch() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
@@ -99,7 +99,7 @@ class FeedbackScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void hiddenReview_cannotBeEditedByItsAuthor_andIsNotEditable() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
@@ -130,7 +130,7 @@ class FeedbackScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void hiddenReply_cannotBeEditedOrDeletedByTheOwner() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
@@ -166,7 +166,7 @@ class FeedbackScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void reply_onlyByProfileOwner() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long profileId = createProviderProfile(owner);
@@ -207,7 +207,7 @@ class FeedbackScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void flag_byOtherUserAccepted_andSelfFlagIsForbidden() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
@@ -233,7 +233,7 @@ class FeedbackScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void afterFlag_entryIsHiddenWithoutText() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
@@ -254,7 +254,7 @@ class FeedbackScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void hiddenReview_isCountedInTotalCountHeader() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
@@ -275,7 +275,7 @@ class FeedbackScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void flagTwice_secondIsConflict_andFirstReasonSurvives() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
@@ -297,7 +297,7 @@ class FeedbackScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymousWrites_areUnauthorized() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long profileId = createProviderProfile(owner);
@@ -322,7 +322,7 @@ class FeedbackScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void eleventhReviewInADay_isTooManyRequests() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         for (int i = 0; i < 10; i++) {
             RegisteredUser owner = registerUserAndIssueApiKey("Owner");

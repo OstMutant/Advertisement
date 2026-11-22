@@ -79,7 +79,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void create_blankTitle_isBadRequest() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         mockMvc.perform(post(ADS)
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -90,7 +90,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void create_titleLongerThan255_isBadRequest() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         mockMvc.perform(post(ADS)
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -101,7 +101,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void create_blankDescription_isBadRequest() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         mockMvc.perform(post(ADS)
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -112,7 +112,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void create_missingAdKind_isBadRequest() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         mockMvc.perform(post(ADS)
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -123,7 +123,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void create_unknownAdKind_isBadRequest() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         mockMvc.perform(post(ADS)
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -134,7 +134,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void create_moreThanTenCategories_isBadRequest() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         mockMvc.perform(post(ADS)
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -145,7 +145,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_createsAd_isCreated() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         mockMvc.perform(post(ADS)
                         .header(HttpHeaders.AUTHORIZATION, bearer(admin))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -165,7 +165,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void owner_seesHistory_isOk() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         String adUrl = ADS + "/" + createAd(owner, "History");
 
         assertThat(historyEntries(owner, adUrl + "/history")).isNotEmpty();
@@ -173,7 +173,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void stranger_seesEmptyHistory_isOk() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
         String adUrl = ADS + "/" + createAd(owner, "History");
 
@@ -184,7 +184,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_seesHistory_isOk() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String adUrl = ADS + "/" + createAd(owner, "History");
 
@@ -193,7 +193,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void moderator_seesHistory_isOk() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = moderatorOf(admin);
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String adUrl = ADS + "/" + createAd(owner, "History");
@@ -203,7 +203,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_onUnknownAdHistory_isOkWithEmptyList() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         mockMvc.perform(get(UNKNOWN_ADS + "/history").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
                 .andExpect(status().isOk())
@@ -214,7 +214,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_onHistorySnapshot_isUnauthorized() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         String adUrl = ADS + "/" + createAd(owner, "Snapshot");
         long oldest = oldestSnapshotId(owner, adUrl);
 
@@ -224,7 +224,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_readsSnapshot_isOk() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String adUrl = ADS + "/" + createAd(owner, "Snapshot");
         long oldest = oldestSnapshotId(owner, adUrl);
@@ -235,7 +235,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void moderator_readsSnapshot_isOk() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = moderatorOf(admin);
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String adUrl = ADS + "/" + createAd(owner, "Snapshot");
@@ -247,7 +247,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_onUnknownSnapshot_isNotFound() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String adUrl = ADS + "/" + createAd(owner, "Snapshot");
 
@@ -259,7 +259,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_onUpdate_isUnauthorized() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         String adUrl = ADS + "/" + createAd(owner, "Update");
 
         mockMvc.perform(put(adUrl)
@@ -270,7 +270,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_updatesAd_isOk() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String adUrl = ADS + "/" + createAd(owner, "Update");
 
@@ -283,7 +283,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void moderator_updatesAd_isOk() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = moderatorOf(admin);
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String adUrl = ADS + "/" + createAd(owner, "Update");
@@ -297,7 +297,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void update_blankTitle_isBadRequest() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         String adUrl = ADS + "/" + createAd(owner, "Update");
 
         mockMvc.perform(put(adUrl)
@@ -311,7 +311,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void update_titleLongerThan255_isBadRequest() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         String adUrl = ADS + "/" + createAd(owner, "Update");
 
         mockMvc.perform(put(adUrl)
@@ -325,7 +325,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void update_missingAdKind_isBadRequest() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         String adUrl = ADS + "/" + createAd(owner, "Update");
 
         mockMvc.perform(put(adUrl)
@@ -339,7 +339,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void unknownAd_onUpdate_isPreconditionFailed() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
 
         mockMvc.perform(put(UNKNOWN_ADS)
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner))
@@ -350,7 +350,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void update_missingIfMatch_isBadRequest() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         String adUrl = ADS + "/" + createAd(owner, "Update");
 
         // missing If-Match must be a bad request
@@ -364,7 +364,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_onPatch_isUnauthorized() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         String adUrl = ADS + "/" + createAd(owner, "Patch");
 
         mockMvc.perform(patch(adUrl)
@@ -376,7 +376,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void owner_patchesTitleOnly_keepsCategoriesAndCity() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         long categoryId = createTaxon(admin, "CATEGORY", "Plumbing");
         long cityId = createTaxon(admin, "CITY", "Kyiv");
@@ -396,7 +396,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void patch_nullCityTaxonId_clearsCityOnly() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         long categoryId = createTaxon(admin, "CATEGORY", "Plumbing");
         long cityId = createTaxon(admin, "CITY", "Kyiv");
@@ -414,7 +414,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void patch_categoryIds_replacesTheWholeSet() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         long firstCategory = createTaxon(admin, "CATEGORY", "Plumbing");
         long secondCategory = createTaxon(admin, "CATEGORY", "Electrical");
@@ -432,7 +432,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void taxonOfTheWrongType_isRefusedAndLeavesTheAdvertisementUnchanged() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         long categoryId = createTaxon(admin, "CATEGORY", "Plumbing");
         long cityId = createTaxon(admin, "CITY", "Kyiv");
@@ -455,7 +455,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void patch_plainJsonContentType_isOk() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         String adUrl = ADS + "/" + createAd(owner, "Patch");
 
         mockMvc.perform(patch(adUrl)
@@ -469,7 +469,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void stranger_onPatch_isForbidden() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
         String adUrl = ADS + "/" + createAd(owner, "Patch");
 
@@ -480,7 +480,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_patchesAd_isOk() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String adUrl = ADS + "/" + createAd(owner, "Patch");
 
@@ -491,7 +491,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void moderator_patchesAd_isOk() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = moderatorOf(admin);
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String adUrl = ADS + "/" + createAd(owner, "Patch");
@@ -503,7 +503,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void patch_staleIfMatch_isPreconditionFailed() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         String adUrl = updatedAd(owner);
 
         patchAs(owner, adUrl, STALE_IF_MATCH, """
@@ -513,7 +513,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void patch_oldEtagAfterSuccessfulPatch_isPreconditionFailed() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         String adUrl = ADS + "/" + createAd(owner, "Patch");
         String oldEtag = etagOf(owner, adUrl);
 
@@ -528,7 +528,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void patch_missingIfMatch_isBadRequest() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         String adUrl = ADS + "/" + createAd(owner, "Patch");
 
         // missing If-Match must be a bad request
@@ -541,7 +541,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void patch_nullTitle_isBadRequest() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         String adUrl = ADS + "/" + createAd(owner, "Patch");
 
         patchAs(owner, adUrl, etagOf(owner, adUrl), """
@@ -552,7 +552,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void patch_unknownMember_isBadRequest() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         String adUrl = ADS + "/" + createAd(owner, "Patch");
 
         patchAs(owner, adUrl, etagOf(owner, adUrl), """
@@ -562,7 +562,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void patch_textPlainContentType_isUnsupportedMediaType() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         String adUrl = ADS + "/" + createAd(owner, "Patch");
 
         String acceptPatch = mockMvc.perform(patch(adUrl)
@@ -579,7 +579,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void unknownAd_onPatch_isNotFound() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
 
         patchAs(owner, UNKNOWN_ADS, STALE_IF_MATCH, """
                 {"title":"Patched"}""")
@@ -588,7 +588,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void patch_addsExactlyOneHistoryEntry_withTheMergedState() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         long categoryId = createTaxon(admin, "CATEGORY", "Plumbing");
         long cityId = createTaxon(admin, "CITY", "Kyiv");
@@ -613,7 +613,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_onRestore_isUnauthorized() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         String adUrl = updatedAd(owner);
         long oldest = oldestSnapshotId(owner, adUrl);
 
@@ -624,7 +624,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_restoresSnapshot_isOk() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String adUrl = updatedAd(owner);
         long oldest = oldestSnapshotId(owner, adUrl);
@@ -637,7 +637,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void moderator_restoresSnapshot_isOk() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = moderatorOf(admin);
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String adUrl = updatedAd(owner);
@@ -651,7 +651,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void restore_missingIfMatch_isBadRequest() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         String adUrl = updatedAd(owner);
         long oldest = oldestSnapshotId(owner, adUrl);
 
@@ -662,7 +662,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_onUnknownSnapshotRestore_isNotFound() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String adUrl = updatedAd(owner);
 
@@ -676,7 +676,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_onDelete_isUnauthorized() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         String adUrl = ADS + "/" + createAd(owner, "Delete");
 
         mockMvc.perform(delete(adUrl)
@@ -686,7 +686,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void delete_staleIfMatchAfterUpdate_isPreconditionFailed() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         String adUrl = updatedAd(owner);
 
         mockMvc.perform(delete(adUrl)
@@ -697,7 +697,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_deletesAd_isNoContent() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String adUrl = ADS + "/" + createAd(owner, "Delete");
 
@@ -709,7 +709,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void moderator_deletesAd_isNoContent() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = moderatorOf(admin);
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String adUrl = ADS + "/" + createAd(owner, "Delete");
@@ -722,7 +722,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void unknownAd_onDelete_isPreconditionFailed() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
 
         mockMvc.perform(delete(UNKNOWN_ADS)
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner))
@@ -732,7 +732,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void delete_missingIfMatch_isBadRequest() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         String adUrl = ADS + "/" + createAd(owner, "Delete");
 
         // missing If-Match must be a bad request

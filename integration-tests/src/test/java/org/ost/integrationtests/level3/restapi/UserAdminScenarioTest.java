@@ -27,7 +27,7 @@ class UserAdminScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void administrator_makesAUserModerator_whoThenCreatesTaxons_whileAPlainUserStillCannot() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser promoted = registerUserAndIssueApiKey("Promoted");
         RegisteredUser plain = registerUserAndIssueApiKey("Plain");
 
@@ -51,7 +51,7 @@ class UserAdminScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void administrator_changingTheirOwnRole_getsForbidden() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         mockMvc.perform(put("/api/users/" + admin.id())
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin.rawApiKey())
@@ -63,7 +63,7 @@ class UserAdminScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void plainUser_changingSomeoneElsesRole_getsForbidden() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser plain = registerUserAndIssueApiKey("Plain");
         RegisteredUser other = registerUserAndIssueApiKey("Other");
 
@@ -77,7 +77,7 @@ class UserAdminScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void owner_deletingTheirOwnAccount_succeedsAndTheirKeyStopsWorking() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
 
         mockMvc.perform(delete("/api/users/" + owner.id())
@@ -91,7 +91,7 @@ class UserAdminScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void plainUser_deletingAnotherAccount_getsForbidden() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser plain = registerUserAndIssueApiKey("Plain");
         RegisteredUser other = registerUserAndIssueApiKey("Other");
 
@@ -102,7 +102,7 @@ class UserAdminScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void changingLanguage_isStoredForTheCaller_andAnUnsupportedLocaleIsRejected() throws Exception {
-        RegisteredUser user = registerUserAndIssueApiKey("Speaker");
+        RegisteredUser user = registerAdministratorAndIssueApiKey("Speaker");
 
         mockMvc.perform(put("/api/users/me/locale")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + user.rawApiKey())

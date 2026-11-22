@@ -42,7 +42,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** User domain logic: filtered queries, registration (administrator promotion by the configured address or, with none configured, of the first user; rate limits on failed and on successful registrations), profile update, soft-delete, retention purge and security principal refresh. */
+/** User domain logic: filtered queries, registration (every new account is a plain user; rate limits on failed and on successful registrations), profile update, soft-delete, retention purge and security principal refresh. */
 @Slf4j
 @Service
 @Validated
@@ -57,7 +57,6 @@ public class UserService {
     private final PasswordEncoder           passwordEncoder;
     private final UserPreferencesService    preferencesService;
     private final ComponentFactory<AuditPort> auditPortFactory;
-    private final RegistrationProperties    registrationProperties;
     private final FailureRateLimiter        registrationLimiter;
 
     public UserService(@NonNull UserRepository repository,
@@ -71,7 +70,6 @@ public class UserService {
         this.passwordEncoder = passwordEncoder;
         this.preferencesService = preferencesService;
         this.auditPortFactory = auditPortFactory;
-        this.registrationProperties = registrationProperties;
         this.registrationLimiter = new FailureRateLimiter(registrationProperties.maxPerHour(), Duration.ofHours(1));
     }
 
@@ -153,7 +151,7 @@ public class UserService {
                 .name(dto.getName().trim())
                 .email(email)
                 .passwordHash(passwordHash)
-                .role(isAdministratorRegistration(email) ? Role.ADMIN : Role.USER)
+                .role(Role.USER)
                 .build();
         User saved;
         try {
@@ -169,15 +167,6 @@ public class UserService {
             p.captureCreation(saved.getId(), toSnapshot(saved),                       saved.getId());
             p.captureCreation(saved.getId(), preferencesService.toSettingsSnapshot(defaults), saved.getId());
         });
-    }
-
-    /** True when the address equals the configured bootstrap administrator address, or, with none configured, when no active account exists. */
-    private boolean isAdministratorRegistration(String email) {
-        String configured = registrationProperties.bootstrapAdminEmail();
-        if (configured.isBlank()) {
-            return repository.countByFilter(UserFilterDto.empty()).equals(0L);
-        }
-        return email.equals(new EmailAddress(configured).value());
     }
 
     public Optional<UserDto> findById(@NonNull Long id) {

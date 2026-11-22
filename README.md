@@ -28,8 +28,8 @@ bash scripts/deploy-and-run.sh
 ```
 
 Builds and starts the full stack (Postgres, SeaweedFS/S3, the app). The app comes up at
-**http://localhost:8081** with an empty catalog — sign up to create an account; **on an empty
-installation, the first registered account is promoted to Admin**, no seed credentials needed. The REST
+**http://localhost:8081** with an empty catalog — sign up to create an account; **the administrator is
+created once at the first start** from the address and password hash you configure (`ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`), a new sign-up is always a plain user. The REST
 API's interactive docs are at `http://localhost:8081/swagger-ui/index.html`. Full setup details
 (Docker Compose stack, env vars, running without Docker): [INFRASTRUCTURE.md](INFRASTRUCTURE.md).
 

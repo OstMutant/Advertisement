@@ -48,10 +48,11 @@ public class UserAutoConfiguration {
 
     @Bean("userLiquibase")
     @ConditionalOnMissingBean(name = "userLiquibase")
-    public SpringLiquibase userLiquibase(DataSource dataSource) {
+    public SpringLiquibase userLiquibase(DataSource dataSource, RegistrationProperties registrationProperties) {
         SpringLiquibase liq = new SpringLiquibase();
         liq.setDataSource(dataSource);
         liq.setChangeLog("classpath:db/user-changelog/user-changelog-master.xml");
+        liq.setChangeLogParameters(registrationProperties.bootstrapAdministratorChangeLogParameters());
         return liq;
     }
 

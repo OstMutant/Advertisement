@@ -40,7 +40,7 @@ class RequestValidationScenarioTest extends AbstractRestApiScenarioTest {
     @ParameterizedTest
     @MethodSource("unknownTaxonRequests")
     void create_withAnUnknownTaxon_isBadRequestNamingIt(String path, String body) throws Exception {
-        RegisteredUser user = registerUserAndIssueApiKey("Owner");
+        RegisteredUser user = registerAdministratorAndIssueApiKey("Owner");
 
         mockMvc.perform(post(path)
                         .header(HttpHeaders.AUTHORIZATION, bearer(user))
@@ -51,7 +51,7 @@ class RequestValidationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void update_withoutIfMatch_isBadRequestInTheErrorFormat() throws Exception {
-        RegisteredUser user = registerUserAndIssueApiKey("Owner");
+        RegisteredUser user = registerAdministratorAndIssueApiKey("Owner");
 
         mockMvc.perform(put("/api/advertisements/1")
                         .header(HttpHeaders.AUTHORIZATION, bearer(user))

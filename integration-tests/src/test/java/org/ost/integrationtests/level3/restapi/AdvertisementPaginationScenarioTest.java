@@ -104,7 +104,7 @@ class AdvertisementPaginationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void filterByCategoryIdsAndCityTaxonId_returnsOnlyMatching() throws Exception {
-        RegisteredUser admin = createSeller();
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Seller");
         long categoryId = createCategory(admin, "Plumbing");
         long otherCategoryId = createCategory(admin, "Electrical");
         long cityId = createCity(admin, "Kyiv");
@@ -126,7 +126,7 @@ class AdvertisementPaginationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void categoryAndCityTogether_returnsOnlyTheEntitiesWithBoth() throws Exception {
-        RegisteredUser admin = createSeller();
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Seller");
         long categoryX = createCategory(admin, "Plumbing");
         long categoryY = createCategory(admin, "Electrical");
         long categoryUnused = createCategory(admin, "Roofing");

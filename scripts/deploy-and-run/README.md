@@ -4,7 +4,7 @@ The local prod-simulation deploy pipeline: starts the application alongside Post
 so the full stack runs the same way locally as it would in a real deployment (production Vaadin
 bundle, real Postgres, real S3-compatible storage) — without needing a hosted environment. Also
 owns this project's shared local infrastructure (the raw `docker-compose*.yml` files for DB/SeaweedFS/
-app, usable independently of the deploy pipeline itself) and the database-truncate script
+app, usable independently of the deploy pipeline itself) and the database-reset script
 ([`reset.sh`](reset.sh)).
 
 ## Administrator account for automation
@@ -14,7 +14,7 @@ The repo-root [`.env`](../../.env) holds `ADMIN_EMAIL` and `ADMIN_PASSWORD`: the
 ## Flow
 
 Two independent entry points: [`run.sh`](run.sh) (full deploy pipeline) and
-[`reset.sh`](reset.sh) (standalone DB truncate) — [`reset.sh`](reset.sh) is also invoked internally by
+[`reset.sh`](reset.sh) (standalone DB reset) — [`reset.sh`](reset.sh) is also invoked internally by
 [`run.sh`](run.sh) itself (`--reset-only-db`) and by [`playwright/run.sh`](../../playwright/run.sh), but
 it's a real, independently runnable entry point on its own too, not just an internal helper.
 
@@ -54,7 +54,7 @@ flowchart TD
     R2 -->|running| R4[docker exec psql -f reset-clean.sql]
     R2 -->|exists, stopped| R3a[docker start, wait pg_isready] --> R4
     R2 -->|no container at all| R3b[docker compose up -d, wait pg_isready] --> R4
-    R4 --> R5[all application tables truncated]
+    R4 --> R5[public schema recreated empty]
 ```
 
 ### Raw docker-compose files (no script entry point)

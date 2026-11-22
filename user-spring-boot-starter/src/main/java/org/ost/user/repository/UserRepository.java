@@ -116,7 +116,7 @@ public class UserRepository {
         return jdbcClient.sql(sql).paramSource(params).query(Long.class).single();
     }
 
-    /** Serializes registrations until the transaction ends, so two concurrent sign-ups on an empty table cannot both see no user. */
+    /** Serializes registrations until the transaction ends, so the hourly limit check and its record are one critical section. */
     public void lockRegistrations() {
         jdbcClient.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(:key)) AS t")
                 .param("key", REGISTRATION_LOCK_KEY)

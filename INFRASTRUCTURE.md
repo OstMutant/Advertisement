@@ -147,7 +147,7 @@ environment — real Postgres, real SeaweedFS, a real production-mode build, and
 end-to-end suite — with no extra setup.
 
 To reset application data without restarting anything: `bash scripts/reset.sh` /
-`scripts\reset.bat` (truncates all tables via `scripts/deploy-and-run/reset.sh`, ~1s, doesn't touch
+`scripts\reset.bat` (recreates the empty schema via `scripts/deploy-and-run/reset.sh`, the app applies every changelog again at its next start, doesn't touch
 SeaweedFS volumes).
 
 To bring the Docker host to a clean state before a full run: `bash scripts/docker-clean.sh` /
@@ -178,7 +178,8 @@ Key variables used by the application.
 | `S3_REGION` | S3 region | `us-east-1` / `auto` |
 | `S3_PUBLIC_URL` | Public base URL for file access | `http://localhost:9000/advertisement` |
 | `APP_PUBLIC_URL` | Public base URL of the app itself — used to build absolute deep-link/OG/sitemap URLs; required in the `prod` profile (the app does not start without it) | `http://localhost:8080` |
-| `ADMIN_EMAIL` | The only address whose registration becomes the administrator; required in the `prod` profile (the app does not start without it). With no value set (dev profile, tests) the first registered account becomes the administrator | `admin.en@example.com` |
+| `ADMIN_EMAIL` | The address of the administrator the application creates once, on a database with no accounts, together with `ADMIN_PASSWORD_HASH`; required in the `prod` profile (the app does not start without it). Registration never creates an administrator, a further one is made by an administrator | `admin.en@example.com` |
+| `ADMIN_PASSWORD_HASH` | The bcrypt hash of that administrator's password, never the password itself; required in the `prod` profile. Make it with `htpasswd -bnBC 10 "" '<password>' \| tr -d ':\n'`; in the repo-root `.env` put the hash in single quotes, in a Compose file write each `$` as `$$` | the bcrypt hash of the `.env` development password |
 | `MARKETPLACE_REGISTRATION_MAXPERHOUR` | Optional. Successful registrations allowed per client address per hour (`marketplace.registration.max-per-hour`); `run.sh` sets it to 100000 on the container it starts | `10` |
 
 ---

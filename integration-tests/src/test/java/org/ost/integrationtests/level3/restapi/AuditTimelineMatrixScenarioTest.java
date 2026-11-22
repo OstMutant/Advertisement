@@ -27,7 +27,7 @@ class AuditTimelineMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_readsTimeline_isOk() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         mockMvc.perform(get(TIMELINE).header(HttpHeaders.AUTHORIZATION, bearer(admin)))
                 .andExpect(status().isOk());
@@ -35,7 +35,7 @@ class AuditTimelineMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void moderator_readsTimeline_isOk() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = moderatorOf(admin);
 
         mockMvc.perform(get(TIMELINE).header(HttpHeaders.AUTHORIZATION, bearer(moderator)))
@@ -44,7 +44,7 @@ class AuditTimelineMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void timeline_sortByUnknownField_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         mockMvc.perform(get(TIMELINE).param("sort", "bogus,asc").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
                 .andExpect(status().isBadRequest());
@@ -52,7 +52,7 @@ class AuditTimelineMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void timeline_unknownEntityType_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         mockMvc.perform(get(TIMELINE).param("entityTypes", "FOO").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
                 .andExpect(status().isBadRequest());
@@ -60,7 +60,7 @@ class AuditTimelineMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void timeline_unknownActionType_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         mockMvc.perform(get(TIMELINE).param("actionTypes", "FOO").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
                 .andExpect(status().isBadRequest());
@@ -68,7 +68,7 @@ class AuditTimelineMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void timeline_nonNumericActorId_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         mockMvc.perform(get(TIMELINE).param("actorIds", "abc").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
                 .andExpect(status().isBadRequest());
@@ -76,7 +76,7 @@ class AuditTimelineMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void timeline_fromDateAfterToDate_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         mockMvc.perform(get(TIMELINE)
                         .param("fromDate", "2030-01-02T00:00:00Z")
@@ -87,7 +87,7 @@ class AuditTimelineMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void timeline_negativePage_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         mockMvc.perform(get(TIMELINE).param("page", "-1").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
                 .andExpect(status().isBadRequest())

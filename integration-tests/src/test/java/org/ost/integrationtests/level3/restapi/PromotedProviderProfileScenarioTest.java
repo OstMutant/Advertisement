@@ -29,7 +29,7 @@ class PromotedProviderProfileScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void list_nobodyPromoted_marksNoProfile() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         profileWithReviews("Plain", 0);
 
         mockMvc.perform(get(PROFILES))
@@ -39,7 +39,7 @@ class PromotedProviderProfileScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void list_fourReviews_isNotPromoted() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         profileWithReviews("Four", 4);
 
         mockMvc.perform(get(PROFILES))
@@ -51,7 +51,7 @@ class PromotedProviderProfileScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void list_fifthReview_putsThePromotedProfileFirstAndMarksIt() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         ProfileWithReviews promoted = profileWithReviews("Promoted", 5);
         ProfileWithReviews newer = profileWithReviews("Newer", 0);
 
@@ -67,7 +67,7 @@ class PromotedProviderProfileScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void list_promotedFilter_keepsOnlyThePromotedAndTheirCount() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         ProfileWithReviews promoted = profileWithReviews("Promoted", 5);
         profileWithReviews("Newer", 0);
 
@@ -80,7 +80,7 @@ class PromotedProviderProfileScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void promotedAndCategory_returnsOnlyThePromotedProfilesOfThatCategory() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long categoryId = createCategory(admin, "Plumbing");
         ProfileWithReviews promotedInCategory = profileWithReviews("PromotedInCategory", 5, categoryId);
         profileWithReviews("PromotedWithoutCategory", 5, null);
@@ -95,7 +95,7 @@ class PromotedProviderProfileScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void list_promotedSortAscending_listsThePromotedLast() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         ProfileWithReviews promoted = profileWithReviews("Promoted", 5);
         ProfileWithReviews newer = profileWithReviews("Newer", 0);
 
@@ -107,7 +107,7 @@ class PromotedProviderProfileScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void list_sortWithoutPromoted_mergesThePromotedIntoTheOrdinaryOrder() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         ProfileWithReviews promoted = profileWithReviews("Promoted", 5);
         ProfileWithReviews newer = profileWithReviews("Newer", 0);
 
@@ -120,7 +120,7 @@ class PromotedProviderProfileScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void list_reviewReportedAsViolation_dropsThePromotionAtOnce() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         ProfileWithReviews promoted = profileWithReviews("Promoted", 5);
 
         mockMvc.perform(post("/api/feedback/" + promoted.firstReviewId() + "/flags")
@@ -134,7 +134,7 @@ class PromotedProviderProfileScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void list_profileDeleted_removesItAtOnce() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         ProfileWithReviews promoted = profileWithReviews("Promoted", 5);
         String profileUrl = PROFILES + "/" + promoted.profileId();
         String etag = mockMvc.perform(get(profileUrl)).andExpect(status().isOk())
@@ -152,7 +152,7 @@ class PromotedProviderProfileScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void get_promotedProfile_carriesThePromotionFields() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         ProfileWithReviews promoted = profileWithReviews("Promoted", 5);
 
         mockMvc.perform(get(PROFILES + "/" + promoted.profileId()))
@@ -163,7 +163,7 @@ class PromotedProviderProfileScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void update_ofAPromotedProfile_answersWithThePromotionFields() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         ProfileWithReviews promoted = profileWithReviews("Promoted", 5);
         String profileUrl = PROFILES + "/" + promoted.profileId();
         String etag = mockMvc.perform(get(profileUrl)).andExpect(status().isOk())

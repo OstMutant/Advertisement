@@ -33,7 +33,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Sign-ups are serialized: on an empty table the one that waits is not promoted to administrator, and concurrent sign-ups from one address never exceed the hourly cap. */
+/** Sign-ups are serialized: a registration waits while another one holds the registration lock, and concurrent sign-ups from one address never exceed the hourly cap. */
 @SpringBootTest(classes = {
         UserAutoConfiguration.class,
         RepositoryTestSupport.class
@@ -55,18 +55,17 @@ class UserRegistrationRaceTest extends AbstractPostgresIntegrationTest {
     }
 
     @Test
-    void register_whileAnotherFirstRegistrationIsInFlight_waitsForItAndBecomesAUser() throws Exception {
+    void register_whileAnotherRegistrationHoldsTheLock_waitsForItAndThenSucceeds() throws Exception {
         String waitingEmail = "waiting-" + UUID.randomUUID() + "@example.com";
         CountDownLatch lockHeld = new CountDownLatch(1);
         ExecutorService executor = Executors.newFixedThreadPool(2);
         try {
             Future<?> firstRegistration = executor.submit(() -> new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
                 userRepository.lockRegistrations();
-                assertThat(userRepository.countByFilter(UserFilterDto.empty())).isZero();
                 lockHeld.countDown();
                 awaitRegistrationWaitingForTheLock();
                 userRepository.save(User.builder().name("First").email("first-" + UUID.randomUUID() + "@example.com")
-                        .passwordHash("hash").role(Role.ADMIN).build());
+                        .passwordHash("hash").role(Role.USER).build());
             }));
             assertThat(lockHeld.await(WAIT_SECONDS, TimeUnit.SECONDS)).isTrue();
 
@@ -78,7 +77,7 @@ class UserRegistrationRaceTest extends AbstractPostgresIntegrationTest {
             executor.shutdownNow();
         }
 
-        assertThat(userRepository.findByEmail(new EmailAddress(waitingEmail)).orElseThrow().getRole()).isEqualTo(Role.USER);
+        assertThat(userRepository.findByEmail(new EmailAddress(waitingEmail))).isPresent();
     }
 
     @Test

@@ -26,8 +26,8 @@ public class UserTools {
 
     @McpTool(name = "registerUser",
             description = "Registers a new user account with a name, email and password. No API key is needed. "
-                    + "Registration is rate limited per client address to 5 failed attempts per 15 minutes; the first account ever "
-                    + "registered becomes the administrator. Afterwards issue a bearer API key with issueApiKey, using Basic authentication "
+                    + "Registration is rate limited per client address to 5 failed attempts per 15 minutes; a new account is always "
+                    + "a plain user. Afterwards issue a bearer API key with issueApiKey, using Basic authentication "
                     + "with the email and password. The result has status and item of the new user; no location is returned.",
             annotations = @McpTool.McpAnnotations(title = "Register a user", readOnlyHint = false,
                     destructiveHint = false, idempotentHint = false, openWorldHint = false))

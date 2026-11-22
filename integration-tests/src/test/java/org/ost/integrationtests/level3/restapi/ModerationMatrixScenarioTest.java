@@ -38,7 +38,7 @@ class ModerationMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void queue_admin_isOk() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         mockMvc.perform(get(QUEUE).header(HttpHeaders.AUTHORIZATION, bearer(admin)))
                 .andExpect(status().isOk());
@@ -46,7 +46,7 @@ class ModerationMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void queue_moderator_isOk() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = registerUserAndIssueApiKey("Moderator");
         promoteToModerator(admin, moderator);
 
@@ -56,7 +56,7 @@ class ModerationMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void queue_negativePage_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         mockMvc.perform(get(QUEUE)
                         .header(HttpHeaders.AUTHORIZATION, bearer(admin))
@@ -66,7 +66,7 @@ class ModerationMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void queue_unknownSortField_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         mockMvc.perform(get(QUEUE)
                         .header(HttpHeaders.AUTHORIZATION, bearer(admin))
@@ -76,7 +76,7 @@ class ModerationMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void queue_unknownType_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         mockMvc.perform(get(QUEUE)
                         .header(HttpHeaders.AUTHORIZATION, bearer(admin))
@@ -86,7 +86,7 @@ class ModerationMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void queue_unknownStatus_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         mockMvc.perform(get(QUEUE)
                         .header(HttpHeaders.AUTHORIZATION, bearer(admin))
@@ -96,7 +96,7 @@ class ModerationMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void queue_createdAtStartAfterEnd_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         mockMvc.perform(get(QUEUE)
                         .header(HttpHeaders.AUTHORIZATION, bearer(admin))
@@ -107,7 +107,7 @@ class ModerationMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void queue_authorNameLongerThan255_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         mockMvc.perform(get(QUEUE)
                         .header(HttpHeaders.AUTHORIZATION, bearer(admin))
@@ -117,7 +117,7 @@ class ModerationMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void queue_reasonTextLongerThan255_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         mockMvc.perform(get(QUEUE)
                         .header(HttpHeaders.AUTHORIZATION, bearer(admin))
@@ -135,7 +135,7 @@ class ModerationMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void approveFeedback_unknownId_isNotFound() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         decide("/api/moderation/feedback/" + UNKNOWN_ID + "/approve", admin)
                 .andExpect(status().isNotFound());
@@ -143,7 +143,7 @@ class ModerationMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void approveFeedback_moderatorApprovesFlaggedReview_isNoContent() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = registerUserAndIssueApiKey("Moderator");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
@@ -157,7 +157,7 @@ class ModerationMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void approveFeedback_adminApprovesConfirmedViolation_isNoContent() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
@@ -179,7 +179,7 @@ class ModerationMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void confirmFeedbackViolation_plainUser_isForbidden() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
 
         decide("/api/moderation/feedback/" + UNKNOWN_ID + "/confirm-violation", stranger)
@@ -188,7 +188,7 @@ class ModerationMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void confirmFeedbackViolation_unknownId_isNotFound() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         decide("/api/moderation/feedback/" + UNKNOWN_ID + "/confirm-violation", admin)
                 .andExpect(status().isNotFound());
@@ -196,7 +196,7 @@ class ModerationMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void confirmFeedbackViolation_moderatorConfirmsFlaggedReview_isNoContent() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = registerUserAndIssueApiKey("Moderator");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
@@ -218,7 +218,7 @@ class ModerationMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void approveFeedbackReply_plainUser_isForbidden() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
 
         decide("/api/moderation/replies/" + UNKNOWN_ID + "/approve", stranger)
@@ -227,7 +227,7 @@ class ModerationMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void approveFeedbackReply_unknownId_isNotFound() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         decide("/api/moderation/replies/" + UNKNOWN_ID + "/approve", admin)
                 .andExpect(status().isNotFound());
@@ -235,7 +235,7 @@ class ModerationMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void approveFeedbackReply_unflaggedReply_isConflict() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long feedbackId = createReview(owner, reviewer);
@@ -247,7 +247,7 @@ class ModerationMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void approveFeedbackReply_moderatorApprovesFlaggedReply_isNoContent() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = registerUserAndIssueApiKey("Moderator");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");

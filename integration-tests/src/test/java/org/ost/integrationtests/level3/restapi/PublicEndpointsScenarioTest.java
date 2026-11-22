@@ -31,7 +31,7 @@ class PublicEndpointsScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void health_isOkWithValidKey() throws Exception {
-        RegisteredUser user = registerUserAndIssueApiKey("Admin");
+        RegisteredUser user = registerAdministratorAndIssueApiKey("Admin");
 
         mockMvc.perform(get("/health").header(HttpHeaders.AUTHORIZATION, bearer(user)))
                 .andExpect(status().isOk())
@@ -48,7 +48,7 @@ class PublicEndpointsScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void sitemap_listsAdsAndProfiles_andDropsDeletedAd() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         long profileId = createProviderProfile(owner);
         long adId = createAdvertisement(owner);

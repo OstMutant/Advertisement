@@ -35,7 +35,10 @@ class ProviderProfilePaginationScenarioTest extends AbstractRestApiScenarioTest 
     }
 
     private CreatedProvider createProvider(String namePrefix, String kind, Long categoryId, Long cityTaxonId) throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey(namePrefix);
+        return createProvider(registerUserAndIssueApiKey(namePrefix), namePrefix, kind, categoryId, cityTaxonId);
+    }
+
+    private CreatedProvider createProvider(RegisteredUser owner, String namePrefix, String kind, Long categoryId, Long cityTaxonId) throws Exception {
         String categoryPart = categoryId != null ? "\"categoryIds\":[%d],".formatted(categoryId) : "";
         String cityPart = cityTaxonId != null ? "\"cityTaxonId\":%d,".formatted(cityTaxonId) : "";
         String body = """
@@ -50,8 +53,8 @@ class ProviderProfilePaginationScenarioTest extends AbstractRestApiScenarioTest 
 
     @Test
     void filterByKinds_returnsOnlyMatchingKind() throws Exception {
-        // Support1 registers first -- the first-ever user in a clean DB becomes ADMIN, required for kind=SUPPORT.
-        createProvider("Support1", "SUPPORT", null, null);
+        // A SUPPORT profile can only be created by an administrator.
+        createProvider(registerAdministratorAndIssueApiKey("Support1"), "Support1", "SUPPORT", null, null);
         createProvider("Master1", "MASTER", null, null);
         createProvider("Shop1", "SHOP", null, null);
 
@@ -81,7 +84,7 @@ class ProviderProfilePaginationScenarioTest extends AbstractRestApiScenarioTest 
 
     @Test
     void filterByCategoryIdsAndCityTaxonId_returnsOnlyMatching() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long categoryId = createCategory(admin, "Plumbing");
         long otherCategoryId = createCategory(admin, "Electrical");
         long cityId = createCity(admin, "Kyiv");
@@ -101,7 +104,7 @@ class ProviderProfilePaginationScenarioTest extends AbstractRestApiScenarioTest 
 
     @Test
     void categoryAndCityTogether_returnsOnlyTheEntitiesWithBoth() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long categoryX = createCategory(admin, "Plumbing");
         long categoryY = createCategory(admin, "Electrical");
         long categoryUnused = createCategory(admin, "Roofing");
@@ -129,7 +132,7 @@ class ProviderProfilePaginationScenarioTest extends AbstractRestApiScenarioTest 
 
     @Test
     void combinedFilters_applyAsAnd() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long cityId = createCity(admin, "Lviv");
 
         createProvider("MasterInLviv", "MASTER", null, cityId);
@@ -190,7 +193,7 @@ class ProviderProfilePaginationScenarioTest extends AbstractRestApiScenarioTest 
     void realDataVolume_pagesAndSorts() throws Exception {
         // One profile per actor (unique actor_id index), so the 12 providers each need their own
         // owner -- a separate reader actor exercises the real page-size-from-settings resolution.
-        RegisteredUser reader = registerUserAndIssueApiKey("Reader");
+        RegisteredUser reader = registerAdministratorAndIssueApiKey("Reader");
         String settingsBody = """
                 {"adsPageSize":20,"usersPageSize":20,"timelinePageSize":20,"providerProfilesPageSize":5}""";
         mockMvc.perform(patch("/api/users/me/settings").header("If-Match", "\"0\"")

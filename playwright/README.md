@@ -58,11 +58,9 @@ installs inside `pw-runner` (the last two serve the architecture-map page lint) 
 
 ## Test accounts
 
-Tests do not rely on pre-seeded accounts — spec `02-marketplace-authentication-flow` signs up all
+Apart from the administrator, tests do not rely on pre-seeded accounts — spec `02-marketplace-authentication-flow` signs up all
 accounts used by later specs via the normal sign-up flow (see
-[`e2e/_helpers.js`](e2e/_helpers.js)'s own header for the account list). The first account to sign up is auto-promoted to `ADMIN` by the app itself; the
-other two moderator/admin accounts start as `USER` in spec 02 and are promoted to their final role
-in spec 03.
+[`e2e/_helpers.js`](e2e/_helpers.js)'s own header for the account list). The administrator is not signed up: the application creates it at its first start and the setup project logs it in; the moderator account and any further administrator start as `USER` and are promoted in spec 03.
 
 ---
 
