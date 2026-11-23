@@ -2,6 +2,24 @@
 
 ---
 
+## ADR-097: The sign-in server lives inside the application and issues standard passes, so people, the REST API and assistants share one login and the issuer can be replaced
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Also affects:** user-spring-boot-starter, apikey-spring-boot-starter, marketplace-rest-api, marketplace-mcp
+
+**Context:** There were three ways in: the Vaadin session, an API key issued through HTTP Basic, and the same key forwarded by the MCP module. Web-chat assistants accept only a standard OAuth sign-in, so serving them as they were would add a fourth way, with failure limits, sessions, passwords and rights spread over four places. An API key is long-lived and carries every right of its owner.
+
+**Decision:** An authorization server built on Spring Security (OAuth 2.1 and OpenID Connect) runs inside the application, in a starter made from the API-key starter; its login and consent pages are server-rendered outside Vaadin, and the site signs in as an OIDC client of the same server. An assistant receives a 15-minute pass for this site only, limited to the person's own content and never allowed an administrator or moderator operation; its renewal pass lasts 30 days and is rotated on each use with reuse detection. Clients register by dynamic client registration or by client ID metadata documents (own resolver with an SSRF guard). The REST API and the MCP module only validate standard tokens, with the issuer and every other setting taken from one group `marketplace.auth.*` driven by `AUTH_*` variables. One table maps an issuer and a subject to the local user id, and the security context carries that id, so the domain code sees only the local id. API keys keep working beside passes; their fate is decided separately.
+
+**Consequences:** ADR-078, ADR-087 and ADR-092 change in place in the commits that make them untrue. The starter owns four tables (clients, issued passes, consents, use of renewal passes) and the signing key comes from configuration, so a restart disconnects nobody. Renewal passes for public clients are own code (Spring issues none and has no reuse detection) and need their own tests; open registration needs cleanup of unused clients. A later move to Keycloak or another issuer replaces the server, the pages and the migration of users and nothing past the mapping table.
+
+**Rejected alternatives:** Keycloak now (a second service with its own database, CIMD experimental and unusable with one major chat client, no bcrypt import without an extension; kept as a later move); a managed service (users and login pages at a vendor, a per-user cost); Ory Hydra (CIMD only in the enterprise licence, a second service for the same hand-written pages); the community library for client ID metadata documents (a security hook skipped on a newer Spring Boot, classes inside Spring's own package names, one active maintainer, not endorsed); a shared form-login session for the site (two paths in for people and assistants; the written fallback only if the first proof on the real Vaadin version fails).
+
+---
+
 ## ADR-096: The administrator is created once by the user changelog from a configured address and password hash, and registration always creates a plain user
 
 **Status:** Accepted

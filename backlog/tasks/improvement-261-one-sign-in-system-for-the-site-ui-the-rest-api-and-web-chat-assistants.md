@@ -1,73 +1,653 @@
 # improvement-261: One sign-in system for the site's own UI, the REST API and web-chat assistants
 
 **Type:** improvement
-**Module:** `marketplace-app/src/main/java/org/ost/marketplace/config/SecurityConfig.java`, `marketplace-app/src/main/java/org/ost/marketplace/services/auth/AuthService.java`, `marketplace-app/src/main/java/org/ost/marketplace/ui/views/main/header/dialogs/LoginDialog.java`, `marketplace-rest-api/src/main/java/org/ost/restapi/config/ApiSecurityConfig.java`, `marketplace-rest-api/src/main/java/org/ost/restapi/api/ApiKeyController.java`, `marketplace-mcp/src/main/java/org/ost/mcp/config/McpSecurityConfig.java`, `user-spring-boot-starter`
+**Module:** `auth-spring-boot-starter` (new, made from `apikey-spring-boot-starter`), `user-spring-boot-starter`, `marketplace-app` (`config/SecurityConfig.java`, `services/auth/`, the login and consent pages, `ui/views/main/header/dialogs/LoginDialog.java`), `marketplace-rest-api` (`config/ApiSecurityConfig.java`, `api/ApiKeyController.java`), `marketplace-mcp` (`config/McpSecurityConfig.java`), `marketplace-orchestrator` (`AuthorizationService`), `platform-commons`
 **Priority:** high
-**When:** the design starts now; web-chat access in [improvement-257](../completed/tasks/improvement-257-mcp-tool-layer-duplicates-the-rest-api-find-the-simplest-way-to-remove-it.md) depends on it (its sign-in decisions 5 to 8 of the first research are handled here)
+**When:** execution starts with phase 0 (the plan below is complete and its decisions are accepted); web-chat access in [improvement-257](../completed/tasks/improvement-257-mcp-tool-layer-duplicates-the-rest-api-find-the-simplest-way-to-remove-it.md) depends on it; [improvement-262](improvement-262-assistant-created-content-is-limited-marked-and-reviewable-spam-and-abuse-protection.md) is blocked on it
 
-## Current state (checked on 2026-11-15)
+## Current state (checked on 2026-11-23)
 
-- The site's UI signs in through its own code: `AuthService.login()` runs behind a Vaadin dialog (`LoginDialog`). Spring's form login is disabled.
-- The server keeps a session. Failed sign-ins are limited per IP address and per e-mail (5 attempts in 15 minutes). The session id is rotated after a successful sign-in.
-- The REST API has two security chains. The first accepts HTTP Basic and is used to issue an API key. The others accept the bearer API key.
+- The site's UI signs in through its own code: `AuthService.login()` (`marketplace-app/.../services/auth/AuthService.java`) runs behind a Vaadin dialog (`LoginDialog`). Spring's form login is disabled and `SecurityConfig` permits every request.
+- The server keeps a session. Failed sign-ins are limited per address and per e-mail (5 in 15 minutes, `FailureRateLimiter`). The session id is rotated after a successful sign-in. The language chosen at sign-in travels in the principal (`UserPrincipal`).
+- The REST API has two security chains: HTTP Basic only for issuing an API key, and a bearer-key chain for the rest of `/api/**`.
 - An API key is long-lived and carries all rights of its owner.
-- The MCP module has no sign-in of its own. It forwards the caller's API key unchanged.
-- No OAuth authorization server is set up in the project. This is taken from the first research (`backlog/research/mcp-simplify/plan-human.md`); the investigation of this task confirms it.
+- The MCP module has no sign-in of its own; it forwards the caller's key unchanged and permits every request to `/mcp`.
+- No OAuth authorization server exists in the project.
+- Users and `{bcrypt}` password hashes live in `user-spring-boot-starter`; registration goes through `UserAccountPort.register`.
 
 ## Why change
 
-- There are three separate ways in today: the UI session, the API key issued through HTTP Basic, and the API key forwarded by the MCP module.
-- Web-chat assistants (Claude, ChatGPT and Gemini in a browser) accept only a standard sign-in flow (OAuth). Supporting them as they are would add a fourth way in.
-- Then the same rules (failure limits, sessions, passwords, rights) would live in four places and could drift apart.
-- One sign-in system keeps those rules in one place.
+- There are three separate ways in: the UI session, the API key issued through HTTP Basic, and the key forwarded by the MCP module.
+- Web-chat assistants (Claude, ChatGPT, Gemini in a browser) accept only a standard OAuth sign-in. Supporting them as they are would add a fourth way in, and the same rules (failure limits, sessions, passwords, rights) would live in four places.
+- One sign-in system keeps those rules in one place and lets later clients (a mobile application, another site) reuse the same login page.
 
-## Expected benefit
+## Goal and requirements
 
-- One login page and one consent page, used by the site's UI and by web-chat assistants.
-- Short-lived passes with limited rights for assistants, instead of a long-lived key with all rights.
-- The rules for failed sign-ins, sessions and rights are written once.
-- Measured by the number of places that check credentials (today three security chains; the target is one authorization server plus the resource checks of the REST API) and by whether the scenario of improvement-257 works in a web chat.
+One authorization server inside the application, one login page and one consent page for people and assistants, built so that a later move to Keycloak or another issuer changes only the pages and the migration of users.
 
-## Approach
+Requirements every part of the design meets:
+- One login for people and assistants; reading the public catalogue works without signing in and sign-in is asked at the first write.
+- An assistant's pass is short-lived, issued for this site only and limited to the person's own content; it never allows an administrator or moderator operation, even for an administrator.
+- Client registration works both through dynamic client registration (DCR) and through client ID metadata documents (CIMD).
+- Clients and passes are stored, so a restart disconnects nobody.
+- Social login (Google, Facebook, others), registration with e-mail and password recovery can be added later without a second sign-in system.
+- The domain code (controllers, orchestrator, starters) sees only a local user id and does not change when the issuer changes; no starter gains a dependency on another module.
 
-The following proposals come from the conversation of 2026-11-15. The investigation confirms or rejects each one.
+Measured by: the number of places that check credentials (three security chains today; target one authorization server plus the resource checks of the REST API), and by the scenario of the last phase passing with a real client.
 
-Agreed with the user on 2026-11-15: (a) how the person lets the assistant in: sign-in works like a "log in with ..." button: the person pastes the site's address in the chat, the chat opens the site's login page, the person signs in and presses allow; public reading works without signing in and sign-in is asked at the first write; the site's own UI signs in through the same system, so there is one login for people and assistants (decision 5, with the user's addition about the UI); (b) the assistant carries a short-lived pass issued for this site only, not the person's permanent key; if it is stolen the harm is small because it expires quickly, and the REST API learns to accept such passes (decision 7); (c) for a start the pass allows only what the person can do with their own content: create, change and delete their own profile and advertisements and read; no administrator or moderator operation even if the person is an administrator; the list may be widened later (decision 6). Still proposals, not yet confirmed: where the passes are issued (the main application, stored in the database; decision 8). Which actions the assistant sees (decision 4) is tracked in [improvement-258](improvement-258-mcp-prompts-and-resources-carry-the-site-filters-and-the-creation-checklists-pilot.md).
+## Decisions taken (owner, 2026-11-23)
 
-Recorded with their details on 2026-11-15 as the working direction; the user decided to write everything here and to correct what turns out wrong as the work goes on (decision 8 of the first research):
-- Decision 8, where passes are issued: the main application (`marketplace-app`), because it already has the users, the passwords and the login page, which the "allow" page needs. The REST API and the MCP module only check the passes. The list of connected chat applications and of issued passes is kept in the database, otherwise every restart would disconnect all people and they would have to connect again. Cost: a few tables and a migration. The alternative (issuing passes from the REST module or from a separate service) would give that service its own login and users, which duplicates what exists.
+- **Path A:** the authorization server is built on Spring Security 7.1.x (already brought by Spring Boot 4.1.2; no vendor, no extra service, users and `{bcrypt}` hashes stay where they are). Keycloak, Zitadel, Ory Hydra and managed services were compared and are not chosen now (see "Options compared").
+- **One new starter** (working name `auth-spring-boot-starter`, package root `org.ost.auth`) is made by renaming `apikey-spring-boot-starter` (phase 1, a pure move) and then extended with the authorization server's configuration, its tables and the renewal-pass rotation. The issuer+subject mapping lives in `user-spring-boot-starter`. The login and consent pages and the site's OIDC client live in `marketplace-app`. The ports and DTOs of the keys stay in `platform-commons`.
+- **Pages outside Vaadin:** the login and consent pages are server-rendered (Thymeleaf, brought by Spring Boot; it adds the CSRF token to forms and reads the site's existing translation files). The site's Vaadin UI only redirects to them. Using Thymeleaf for other purposes (for example an export of advertisements) is a separate later idea and is not part of this task.
+- **The site signs in as an OIDC client of its own server (U2).** Phase 4 starts with a proof on the real Vaadin version; the shared form-login session (U1) is the written fallback if the proof fails.
+- **Passes:** 15 minutes; renewal passes 30 days, rotated on each use with reuse detection (own code, with a fourth table); the REST API accepts exactly two audiences (its own address and the `/mcp` address) and refuses any other.
+- **Rights:** a pass carries the scope `marketplace.own` only; a new forwarder hook `CredentialScopeHook` and a marker authority make `AuthorizationService.isAdmin` and `isModerator` answer "no" for a restricted pass.
+- **A social account whose verified e-mail matches an existing user** is linked only after the person signs in once with the password; an unverified provider e-mail is refused; the mapping table allows several rows per user.
+- **Records of decisions:** ADR-078, ADR-087, ADR-088 and ADR-092 and the rule files named under "Differences" change in place, through `/record-decision`, in the commit that makes them untrue; the new record for the sign-in server is written when the first phase of the server lands.
+- **Open, not blocking:** the fate of the API keys (question 3: keep them for scripts, or issue them through the same system). They keep working through every phase; the decision decides only what stays inside the new starter.
+- Out of scope: spam and abuse protection ([improvement-262](improvement-262-assistant-created-content-is-limited-marked-and-reviewable-spam-and-abuse-protection.md)); the generic MCP engine ([improvement-259](improvement-259-generic-openapi-mcp-engine-no-per-operation-code-serves-several-rest-apis.md)); the self-description of the REST API ([improvement-260](improvement-260-rest-api-describes-itself-completely-and-writes-its-catalog-file-at-build.md)); social login, registration with e-mail, password recovery and passkeys (later tasks).
 
-These three, together with the unconfirmed parts of decision 8, are confirmed or corrected while the work goes on.
+## Design
 
-1. One authorization server inside the application that already owns the users and the login (`marketplace-app`), with one login page and one consent page.
-2. The site's own UI signs in through that same server, using a standard browser login flow. People and assistants then share one login.
-3. Assistants receive a short-lived pass issued for this site only. The REST API accepts such passes. The pass allows only what a person can do with their own content: create, change and delete their own provider profile and advertisements, and read. It never allows administrator or moderator operations. The MCP module no longer forwards a long-lived key as the sign-in.
-4. Reading the public catalogue works without signing in. Sign-in is asked at the first write ("lazy sign-in"). Both ways for a client to register itself are supported: dynamic client registration (DCR) and client ID metadata documents (CIMD). A protected call without a pass gets HTTP 401 before the MCP layer is reached.
-5. Clients and passes are stored in the database, so a restart of the application does not disconnect people.
+- **Seam (first functional step under any choice):** the REST API validates standard JWT passes with the issuer address from configuration; one table maps issuer and `sub` to the local user id; the security context carries the same `Long` as today (`Authentication.getName()` is the decimal actor id on every chain). `AuthContextService` stops branching on the principal's runtime type. Controllers, orchestrator use cases and starters keep seeing a local user id.
+- **What a person sees in a web chat:** the person pastes the site's address; reading works at once; at the first write the chat shows a sign-in button; the person signs in on the site's login page, sees the assistant's name and web address on the consent page and presses "Allow". A person already signed in on the site presses only "Allow".
+- **Move to Keycloak later changes:** the issuer address in configuration; the site's sign-in client points to Keycloak; the starter's server code, pages and four tables are removed; users are exported (e-mail, name, password hash without the `{bcrypt}` prefix) and imported into Keycloak with a bcrypt hash extension; one mapping row per user is added. Assistants connect once more (their passes are not moved). It does not change controllers, the orchestrator, the starters, the mapping lookup, the REST and MCP checks.
+- **Rules that keep the move cheap:** a person is identified by a stable subject id, never by e-mail; the subject the server puts into a pass is a random id kept in the mapping table; the REST API and the MCP module use no classes of the Spring authorization server; clients and passes are treated as reissuable.
 
-The investigation must answer these questions:
+## Options considered
 
-1. How the Vaadin UI signs in through the same server, and what happens to `LoginDialog`, the failure limits, the session rotation and the locale handling.
-2. What happens to existing users, passwords and sessions.
-3. What happens to API keys: keep them for scripts and Claude Code, or issue them through the same system.
-4. Which Spring Security parts exist for an authorization server, and what must be written by hand. The first research found that dynamic client registration is opt-in and that CIMD is not supported yet.
-5. Which database tables are needed for clients, passes and consent.
-6. The rights model (scopes) and how the REST API checks them.
-7. Tests, rollout in stages, and the risk to the site's front door (the normal sign-in of people).
-8. A plan in plain words: steps, the model that executes each step, the order, and the estimated cost. The task is complete when the target scenario has been walked through with at least one real web-chat client: connect, sign in, create a provider profile, create an advertisement, hit one validation error and recover (locally only Claude Code against a local app can be driven; see "Testing locally" in [improvement-258](improvement-258-mcp-prompts-and-resources-carry-the-site-filters-and-the-creation-checklists-pilot.md)).
+| | A: in the application (chosen) | Keycloak | Ory Hydra | Managed (Auth0, Clerk, WorkOS) |
+|---|---|---|---|---|
+| Ready | Sign-in server, PKCE, consent hook, DCR, token checks, resource metadata, social login (Spring) | Login, registration, e-mail check, recovery, social login, passkeys, DCR | OAuth server, DCR | Everything, including CIMD |
+| Hand-written | Pages, own CIMD resolver, renewal passes with reuse detection, mapping, failure limit on the new page, the rights rule | Page theme, user import, mapping | Pages, mapping | Mapping |
+| CIMD | Own code adapted from an MIT sample | Experimental (`--features=cimd`), ChatGPT's CIMD unsupported per its guide | Enterprise licence only | Yes |
+| Users and `{bcrypt}` | Stay | Need a third-party hash extension | Stay | Imported (Auth0 accepts bcrypt) |
+| Extra service | None | Server, its own database, upgrades | Server, database | None, paid per user |
+| First build (estimate) | 11 to 15 days with all gates | 5 to 8 days | 8 to 12 days | 3 to 5 days |
 
-Out of scope: protection against spam and abuse ([improvement-262](improvement-262-assistant-created-content-is-limited-marked-and-reviewable-spam-and-abuse-protection.md)); the generic MCP engine ([improvement-259](improvement-259-generic-openapi-mcp-engine-no-per-operation-code-serves-several-rest-apis.md)); the self-description of the REST API ([improvement-260](improvement-260-rest-api-describes-itself-completely-and-writes-its-catalog-file-at-build.md)).
+Ranking by quality, then effort: A, managed, Keycloak, Hydra. A meets every requirement today and adds no service; managed moves users and pages to a vendor (against the decision that pages are the site's own); Keycloak brings the most ready features for later but its CIMD is experimental and unusable with ChatGPT and it cannot read `{bcrypt}` without an extension; Hydra needs the same pages as A plus a second service.
+
+## Risks
+
+- **The site as an OIDC client in the same process (largest).** A shared HTTP session needs separate security-context keys; the client registration is built by hand (issuer discovery at start would call the not-yet-running application); the principal in views and logout with `oauth2Login` are unproven on Vaadin 25.3.5, so step 4.1 is a proof that must pass before phase 4 continues; U1 is the written fallback.
+- **Renewal passes are own code.** Spring refuses refresh tokens for public clients and has no reuse detection; a mistake here is a security bug. Tests include audience not growing on refresh and `resource` on refresh matching the original.
+- **Own CIMD resolver** fetches an address supplied by a stranger: SSRF guard (no redirects, no internal addresses, short timeout, size cap), exact `client_id` equals the URL, exact `redirect_uri` match.
+- **The site's front door changes.** A fault stops every sign-in. The old dialog is removed last, after Playwright covers the new sign-in.
+- **Open DCR fills the client table** with junk; cleanup of unused clients is in the plan; flooding itself belongs to improvement-262.
+- **A chat client that sends no scope** skips the consent page; the rule that a pass without the scope can only read is made and tested.
+- **Gemini's callback** was reported to stop after the sign-in by one developer; unverified (step 7.2).
+- **Cost:** about 11 to 18 million tokens and 11 to 15 working days with the review, documentation sync and full CI of every phase; estimates, not measured.
+
+## Phases
+
+Execution order: **0, 1, 2, 5, 3, 4, 6, 7, 8** (the rights of a pass come before the sign-in server so that no pass ever exists without the restriction). Every phase ends with its own review (`/deep-review` for phases 3, 4 and 5), documentation sync, architecture-map check when a module, port or hook changed, and full CI.
+
+| Phase | Content | Done when |
+|---|---|---|
+| 0. Preparation | Fix the settings (one group `marketplace.auth.*`, driven by `AUTH_*` variables in dev and prod); rewrite the change logs in place and reset the dev and CI databases once; pin the library facts that remain | Decisions and the setting names recorded here |
+| 1. Module | Rename `apikey-spring-boot-starter` to `auth-spring-boot-starter`, a pure move | Build, tests and architecture rules green |
+| 2. Seam | Mapping table in `user-spring-boot-starter`; REST accepts standard JWT next to API keys; one principal shape, no type branching | Nothing changed for users, tests green |
+| 5. Pass rights | `CredentialScopeHook` and the marker authority; every administrator and moderator decision point refuses a restricted pass | Tests for an administrator and a moderator with a restricted pass |
+| 3. Sign-in server | Four tables and the protocol configuration in the new starter; DCR, own CIMD, renewal passes with reuse detection, signing key, pass content | Integration tests for DCR and CIMD; a restart disconnects nobody |
+| 4. Pages and the site's sign-in | Proof against Vaadin 25.3.5 first; login and consent pages; the site as an OIDC client; Playwright; old dialog removed last | Full Playwright run green |
+| 6. `/mcp` | `/mcp` validates passes and describes itself; sign-in at the first write; the two audiences | Any other audience is refused |
+| 7. End to end | Scenario and restart tests; a local walk-through with Claude Code, then a real web-chat client (connect, sign in, create a provider profile, create an advertisement, hit a validation error, recover) | The scenario of this task passes |
+| 8. Documentation and close | New record, ADR-078, 087, 092 changed with their code, rule files, sync, review, full CI | Task closed |
+
+The executable steps of every phase (executor model, exact files, tests) follow in "Executor steps".
+
+## Executor steps
+
+Rules for every step (they bind each executor; not repeated per step):
+
+- Before its first edit the executor reads `/app/CLAUDE.md`, `/app/.claude/rules.md`, the rule file of every module it touches, and `.claude/rules/java-no-type-branching.md`. Before any `scripts/*.sh` it reads `.claude/rules/scripts.md` and checks `.claude/nav/flows.md`.
+- The main thread presents each step with the Approval Rule's two layers (plain-language, then Summary/Agent/Model/Input/Result). It also writes the step into the task file first and waits for a literal "yes". Agents never commit.
+- Code rules: Lombok first, `@NonNull` on public parameters, no `Optional` parameters, one-line comments without task or ADR numbers, `JdbcClient` only, `remarks` on every Liquibase table and column, no starter imports another starter.
+- Execution order: **0 → 1 → 2 → 5 → 3 → 4 → 6 → 7 → 8**. Phase 5 needs only the marker that phase 2 sets, and it must be merged before phase 3 can issue a real pass.
+- Phase gate (the same for every phase, after its last step): the main thread runs `/code-review` at its default level, or `/deep-review` for phases 3, 4 and 5 (security), and states the level. It then runs `/sync-docs` on the phase's diff, `/check-architecture-map` when a module, port or hook changed, and `bash scripts/ci.sh` (unit → integration → e2e → Sonar). It records the Coverage lines in the task file. Phases 4, 6 and 7 also need the full Playwright run (`e2e --full --ux`) green, which `ci.sh` includes.
+
+Settings: one home. Every value below is defined once as `marketplace.auth.*` and is driven by a variable of the repo-root `.env` (the same way `ADMIN_PASSWORD_HASH` is): `application-dev.yml` reads `${VARIABLE:dev default}` (the variable overrides the default), `application-prod.yml` reads `${VARIABLE}` and the application refuses to start without it, and `docker-compose.app.yml`, `run.sh`, `scripts/run-local.bat`, the local CI scripts and the "Environment Variables" table of `INFRASTRUCTURE.md` carry the same names. The REST, MCP and application modules cannot import the starter's class, so each reads the same `marketplace.auth.*` keys with its own small record; there are no separate `marketplace.rest-api.auth.*`, `marketplace.mcp.auth.*` or `marketplace.site-login.*` groups.
+
+| Key | Variable | Dev default | Prod |
+|---|---|---|---|
+| `marketplace.auth.issuer` | `AUTH_ISSUER` | `http://localhost:8080` | required, no default (the public address; it is inside every pass and in the mapping table, so it is fixed before the first real pass) |
+| `marketplace.auth.internal-base-url` | `AUTH_INTERNAL_BASE_URL` | `http://localhost:${server.port}` | same default; the token and JWKS URLs the application itself calls are derived from it (no hairpin through the public address) |
+| `marketplace.auth.signing-key`, `marketplace.auth.signing-key-id` | `AUTH_SIGNING_KEY`, `AUTH_SIGNING_KEY_ID` | a fixed development key and `kid` | required (RSA private key PEM and a stable `kid`) |
+| `marketplace.auth.access-token-ttl` / `refresh-token-ttl` | `AUTH_ACCESS_TOKEN_TTL`, `AUTH_REFRESH_TOKEN_TTL` | `15m` / `30d` | same defaults, overridable |
+| `marketplace.auth.audiences` | `AUTH_AUDIENCES` | `<issuer>/api`, `<issuer>/mcp` | same default, overridable |
+| `marketplace.auth.site-client.client-id` / `secret` / `redirect-uri` | `AUTH_SITE_CLIENT_ID`, `AUTH_SITE_CLIENT_SECRET`, `AUTH_SITE_REDIRECT_URI` | `marketplace-site`, a development secret, `{baseUrl}/login/oauth2/code/site` | secret required; the others default as in dev |
+
+Readers: `AuthServerProperties` (starter, the full set), `RestApiAuthProperties` (rest-api: `issuer`, `internal-base-url`, `audiences`; the JWT path is off when `issuer` is unset), `McpAuthProperties` (mcp: `issuer`, `internal-base-url`, resource URI `<issuer>/mcp`), `SiteLoginProperties` (app: `issuer`, `internal-base-url`, the site client).
+
+Scope names: `marketplace.own` (the only scope a third-party client can be granted; any write by a
+pass needs it; reads need none) and `openid` (site client only).
+
+---
+
+### Phase 0 — Preparation
+
+**0.1 Change logs are rewritten in place.** Executor: main thread. The application is not in production, so no identity of an existing change set is preserved: the change log of the keys moves into the new starter, every table of this task goes into the `01` change file of its starter (see 1.1, 2.1 and 3.1), and the dev and CI databases are reset once after the edits (`bash scripts/deploy-and-run.sh --reset-only-db`, and the same reset for the CI database) because their `databasechangelog` rows record the old file and checksum. No `logicalFilePath`. Result: a note here that the reset was done.
+
+**0.2 Settings and the decisions.** Executor: main thread with the owner. It records the settings table above (variables, dev defaults, prod required) and the owner's answers to D1–D11 below in the task file. The public host is not needed now: in dev the issuer is `http://localhost:8080`, in prod `AUTH_ISSUER` is set when the application goes live. It records the new decision "sign-in server inside the application" through `/record-decision` once the owner accepts the design (owner's rule). ADR-078/087/092 change later, in the commits that make them untrue.
+
+**0.3 Library check, only if D1 = A1.** Executor: sonnet. It pins `org.springaicommunity:mcp-authorization-server:0.1.14`
+as a version property in the root `pom.xml` (no range), confirms Apache-2.0 and Boot 4.1 / Security 7.1.2 in its pom,
+and records in the task file the open issues #125, #126, #127, #134 and how each is avoided (see D1).
+
+Gate: decisions recorded; no code, so no CI.
+
+---
+
+### Phase 1 — Module (pure move)
+
+**1.1 Rename `apikey-spring-boot-starter` to `auth-spring-boot-starter`.** Executor: **haiku**. Every file and
+edit is fixed by the facts collected on 2026-11-23. Depends on 0.1, D7, D8.
+- `git mv apikey-spring-boot-starter auth-spring-boot-starter`. In its `pom.xml:16-18`: artifactId `auth-spring-boot-starter`,
+  name `Auth Spring Boot Starter`, and a description naming API keys and the sign-in server.
+- Java package `org.ost.apikey.*` → `org.ost.auth.apikey.*` for `entity`, `repository`, `security`, `services`, `spi`.
+  `org.ost.apikey.config.ApiKeyAutoConfiguration` → `org.ost.auth.config.AuthAutoConfiguration` with
+  `@ComponentScan({"org.ost.auth.apikey.spi","org.ost.auth.apikey.services","org.ost.auth.apikey.repository","org.ost.auth.apikey.security"})`
+  and `@EnableJdbcRepositories("org.ost.auth.apikey.repository")`. The Liquibase bean becomes `authLiquibase`
+  (`@ConditionalOnMissingBean(name="authLiquibase")`) with change log `classpath:db/auth-changelog/auth-changelog-master.xml`.
+- `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports:1` → `org.ost.auth.config.AuthAutoConfiguration`.
+- Liquibase (D7): move `db/apikey-changelog/changes/01-apikey-schema.xml` to `db/auth-changelog/changes/01-auth-schema.xml`
+  (change set id `01-auth-schema`, same author; the `api_key` table and its index unchanged; no `logicalFilePath`). Replace
+  `apikey-changelog-master.xml` with `db/auth-changelog/auth-changelog-master.xml` including that file, with a one-line header
+  comment. Phase 3 adds the sign-in server's tables to this same `01` file.
+- References (checked on 2026-11-23): root `pom.xml:33` and `:158`; `marketplace-orchestrator/pom.xml:61`; `integration-tests/pom.xml:75`;
+  `scripts/clean.bat:81`; `scripts/build-and-test/build.sh:129`; `scripts/sonar/sonar-project.properties:25,45`; `.gitignore:20`;
+  `docs/architecture/scripts/model/spi-map.sh:23,37,46` (subsystem key `auth`, label `Auth Subsystem`). Imports in
+  `integration-tests/.../support/Level3ScenarioTest.java:8,26`, `level1/apikey/ApiKeyHasherTest.java:4`,
+  `ApiKeyRepositoryTest.java:5-7,28`, `ApiKeyServiceTest.java:5-6,39`, `level3/mcp/McpEndToEndTest.java:6,64`;
+  `OptionalStarterAbsenceTest.java:68` → `new Starter("auth", "org.ost.auth", ...)`;
+  `OptionalStarterRestAbsenceTest.java:57` → `"org.ost.auth."`. In `ArchitectureRulesTest.java:111`, replace `"org.ost.apikey.."` with `"org.ost.auth.."`.
+- Move the test folder `integration-tests/src/test/java/org/ost/integrationtests/level1/apikey/` to `level1/auth/` (package rename).
+- The existing `ApiKeyRepositoryTest` (moved to `level1/auth/`) already runs the change log on a fresh Testcontainers database and proves that
+  `api_key` is created by the new file; no identity test is written.
+- `platform-commons` `org.ost.platform.apikey.*` is unchanged; only the Javadoc of `ApiKeyPort.java:9-12` names the new module.
+- Verify: `bash scripts/build-and-test.sh --unit --integration --sandbox`; then `bash scripts/deploy-and-run.sh --reset-only-db`
+  (the databases are reset once, see 0.1) and check that the application starts and creates `api_key`.
+
+**1.2 Documentation of the move.** Executor: **haiku**, given the exact list. Rename `.claude/rules/apikey-spring-boot-starter.md` → `auth-spring-boot-starter.md`
+(frontmatter `paths: ["auth-spring-boot-starter/**"]`, package root `org.ost.auth`, change log path, bean `authLiquibase`), then
+run `bash .claude/nav/scripts/check-rule-path-globs.sh`. Also edit `.claude/nav/rules-loading.md:32`, `README.md:150,190,235`,
+`platform-commons/README.md:27`, `integration-tests/README.md:90-92` and the module's own `README.md:1,43`. The main thread does
+the edits of `CLAUDE.md:31,49,122` itself after their own approval, and runs
+`bash docs/architecture/scripts/generate-architecture-model.sh` (which regenerates `architecture-model.json`, `architecture-map.html` and the pointer `DECISIONS.md`).
+ADR-088's `**Also affects:**` (`marketplace-app/DECISIONS.md:237`) is changed through `/record-decision`.
+
+Gate as above. Done when the build, the tests and `ArchitectureRulesTest` are green and the application starts on a reset database.
+
+---
+
+### Phase 2 — Seam
+
+**2.1 Mapping table, port and orchestrator service.** Executor: sonnet. Depends on 1.
+- `user-spring-boot-starter/src/main/resources/db/user-changelog/changes/01-user-schema.xml`: a new change set in this file (all tables
+  go into the `01` file while the application is not in production). Table `user_external_identity`: `id` BIGSERIAL PK; `issuer`
+  VARCHAR(255) not null; `subject` VARCHAR(255) not null; `actor_id` BIGINT not null (no FK, the project convention as in
+  `user_preferences`); `created_at` TIMESTAMPTZ default now(). Unique (`issuer`,`subject`), unique (`issuer`,`actor_id`), index
+  (`actor_id`). Several rows per user are allowed, one per issuer. `remarks`: the only link between an issuer's subject
+  and the local user; the site's own issuer uses a random UUID subject, never the e-mail or the numeric id.
+- `platform-commons/src/main/java/org/ost/platform/user/spi/UserIdentityPort.java` (Javadoc purpose paragraph):
+  `Optional<Long> findActorId(@NonNull String issuer, @NonNull String subject)`;
+  `String subjectFor(@NonNull String issuer, @NonNull Long actorId)` (returns the stored subject, or inserts a random UUID once with
+  `INSERT ... ON CONFLICT (issuer, actor_id) DO NOTHING` and re-reads);
+  `void link(@NonNull String issuer, @NonNull String subject, @NonNull Long actorId)` (later social login; a duplicate fails).
+- `user-spring-boot-starter`: `repository/UserExternalIdentityRepository` (JdbcClient), `services/UserIdentityService`,
+  `spi/UserIdentityPortImpl` (pure delegation), registered in `UserAutoConfiguration` like `UserPreferencesPortImpl`.
+- `marketplace-orchestrator/.../services/ActorIdentityService` over `ComponentFactory<UserIdentityPort>` (one port), with the
+  same three methods. Add a `@Bean @ConditionalOnMissingBean ComponentFactory<UserIdentityPort>` in `OrchestratorAutoConfiguration`
+  (rule `component_factory_consumers_declare_their_own_factory`).
+- Tests: `integration-tests/.../level1/user/UserExternalIdentityRepositoryTest` (find; create once; two concurrent `subjectFor`
+  calls return one subject; duplicate `link` fails; a second issuer gives a second row); orchestrator unit `ActorIdentityServiceTest`.
+
+**2.2 One principal shape, no type branching.** Executor: sonnet (the design is fixed here; the edits span four modules). Depends on 2.1, D4.
+- Contract, written once in the Javadoc of `AuthContextService`: on every authenticated request of the Vaadin and REST
+  chains, `Authentication.getName()` is the decimal local actor id.
+- `marketplace-app/.../services/auth/AuthService.java:48-56`: after `authenticationManager.authenticate(...)`, store
+  `UsernamePasswordAuthenticationToken.authenticated(actorId, null, auth.getAuthorities())`, with `actorId` taken from the returned
+  `AuthenticatedPrincipal.toUserDto().id()`. The limiter, `changeSessionId` and repository save stay unchanged (this class goes away in phase 4).
+- `AuthContextService` (`:42-75`): `getCurrentActorId()` = `Optional.ofNullable(auth).filter(trustResolver::isAuthenticated).map(Authentication::getName).map(Long::valueOf)`,
+  with `AuthenticationTrustResolverImpl`, so there is no `instanceof`. `getCurrentUser()` = `getCurrentActorId().flatMap(actorLookupService::findActiveById)`, memoised per
+  HTTP request in a request attribute (D4 option b). `getCurrentUserLocale()` = `getCurrentActorId().flatMap(userProfileService::findLocale)`.
+  Remove `currentPrincipal()`.
+- Remove the stale-principal refresh path: `LocaleSelectorComponent.java:77`, `UserProfileService.java:127-128`,
+  `UserAccountPort.java:21`, `UserAccountPortImpl.java:41-43` and `UserService.java:184-196`. After this, `user-spring-boot-starter` writes no
+  security context. Remove `AuthenticatedPrincipal.locale()` (`AuthenticatedPrincipal.java:11`) only if a grep shows no reader after this
+  step. `UserPrincipal` stays for the Basic chain and the sign-in server's login.
+- Vaadin's `AuthenticationContext.getAuthenticatedUser(Class)` casts the principal to the given class (`ClassCastException` on a mismatch), and after the
+  site logs in through OIDC the principal is `ActorOidcUser`. Grep `marketplace-app` for `getAuthenticatedUser(` and for any cast or `instanceof` to
+  `UserPrincipal` or `AuthenticatedPrincipal`; every reader switches to `AuthContextService` or `AuthenticationContext.getPrincipalName()`.
+- Update the Javadoc of `CurrentUserHook.java` and the `CurrentUserHook` row of `.claude/rules/marketplace-orchestrator.md:212`; `/sync-docs` catches the rest.
+- Tests: `AuthContextServiceTest` covers a `Long`-principal token, a `PreAuthenticatedAuthenticationToken(Long)`, an anonymous token (empty),
+  no authentication (empty), and the memo (one lookup per request). It also asserts that `getName()` of both token types is the id. Run the existing
+  `SettingsPaginationServiceTest`, `CurrentLocaleServiceTest` and the Playwright language-switch flow (locale after a change, without the refresh).
+- Also a test: a user renames their own account in the account overlay and the new name shows at once in the header and the overlay, with no refresh of the principal (the stale name after a rename is removed by this step).
+- Risk: the number of user lookups per page. Measure it once with a SQL log on the main view (owner-visible number in the task file).
+
+**2.3 REST accepts standard JWT passes next to API keys.** Executor: sonnet. Depends on 2.1, 2.2.
+- `marketplace-rest-api/pom.xml`: `spring-boot-starter-security-oauth2-resource-server`.
+- New `config/RestApiAuthProperties` (record, reads the shared `marketplace.auth.*` keys, see the settings table).
+- New `config/ApiKeyAuthenticationProvider` (`AuthenticationProvider` for `BearerTokenAuthenticationToken` without a dot). It calls
+  `ApiKeyManagementService.resolveActorId` and returns `PreAuthenticatedAuthenticationToken(actorId, null, List.of())`. This replaces
+  `ApiKeyAuthenticationFilter.java`, which is deleted.
+- New `config/JwtActorAuthenticationConverter implements Converter<Jwt, AbstractAuthenticationToken>`: it maps (`iss`,`sub`) through
+  `ActorIdentityService.findActorId`; an unknown subject gives `InvalidBearerTokenException` (401 `invalid_token`). It returns
+  `PreAuthenticatedAuthenticationToken(actorId, jwt, authorities)` with authorities `SCOPE_<s>` for each scope plus
+  `CredentialScopeHook.DELEGATED_PASS_AUTHORITY` (constant introduced in 5.1; in this step define it as
+  `public static final String DELEGATED_PASS_AUTHORITY = "CREDENTIAL_DELEGATED_PASS"` in a new
+  `marketplace-orchestrator/.../spi/CredentialScopeHook.java` with only that constant and its Javadoc).
+- `ApiSecurityConfig.java:45-72` (the `@Order(2)` chain): `oauth2ResourceServer(o -> o.authenticationManagerResolver(resolver))`. The resolver picks the JWT
+  `AuthenticationManager` (decoder: `NimbusJwtDecoder.withJwkSetUri(jwkSetUri)` wrapped in `SupplierJwtDecoder`, so the decoder is built
+  lazily; validators: issuer, audience ∈ `audiences`, timestamps) for a token that contains a dot, and the API-key provider otherwise. When
+  `issuer` is unset, only the API-key provider runs. Use Spring's `BearerTokenAuthenticationEntryPoint` with realm `api`
+  (delete `BearerChallengeEntryPoint.java`). Put `ApiWriteRateLimitFilter` after `BearerTokenAuthenticationFilter`. Writes (POST, PUT, PATCH,
+  DELETE) of a request carrying `DELEGATED_PASS_AUTHORITY` need `SCOPE_marketplace.own`, through a new
+  `config/DelegatedWriteAuthorizationManager`; a missing scope gives 403 `insufficient_scope`. The `@Order(1)` Basic chain is unchanged.
+- `OpenApiConfig`: keep `bearerKey`; the description says a key or a pass.
+- Tests (`integration-tests/.../level2/restapi/RestJwtAuthenticationTest`, JWTs signed in the test with a test RSA key served by a
+  stub JWKS on loopback): a valid pass reads and writes its own content; a pass without the scope gets 403 on writes; a wrong audience, a wrong issuer
+  or an expiry gives 401; an unknown subject gives 401; an API key still works; a 401 carries a Bearer challenge; the write limit
+  counts JWT writes. All existing REST and Level 3 tests pass.
+- ADR-087 changes in this commit through `/record-decision` (bearer chain shape, the entry point).
+
+Gate as above; done when nothing changed for users and the tests are green.
+
+---
+
+### Phase 5 — Pass rights (executed right after phase 2)
+
+**5.1 Delivering the granted scopes to where rights are decided.** Executor: sonnet (the design is fixed here). Depends on 2.3, D2.
+- `marketplace-orchestrator/.../spi/CredentialScopeHook.java` (forwarder SPI, orchestrator-only like `SessionActorHook`):
+  `Optional<Set<String>> getDelegatedScopes()`. It is empty when the current credential is not a delegated pass (site session, API key,
+  no authentication); otherwise it holds the pass's scopes. The constant from 2.3 stays.
+- `marketplace-app/.../services/auth/CredentialScopeReader.java` (`@Service`, **no constructor dependencies**, which avoids the cycle
+  AuthorizationService → hook → AuthContextService → UserProfileService → AuthorizationService): it reads
+  `SecurityContextHolder`; present iff the authorities contain `DELEGATED_PASS_AUTHORITY`; the scopes are the `SCOPE_`-prefixed
+  authorities without the prefix.
+- `marketplace-app/.../spi/CredentialScopeHookImpl.java`: pure delegation to `CredentialScopeReader` (rule
+  `port_and_hook_impl_classes_are_pure_delegation` forbids streams in a `*HookImpl`).
+- `AuthorizationService.java:14-23`: add field `CredentialScopeHook credentialScopeHook`. Change only
+  `isAdmin(UserDto)` → `roleRightsApply() && authorizationPort.isAdmin(user)` and `isModerator(UserDto)` → `roleRightsApply() && authorizationPort.isModerator(user)`,
+  with `private boolean roleRightsApply() { return credentialScopeHook.getDelegatedScopes().isEmpty(); }`. Every other public
+  method composes these two, so all 21 change behaviour together, with no other edit.
+- `ArchitectureRulesTest.java:126-127`: add `"CredentialScopeHook"` to `ORCHESTRATOR_HOOK_ALLOWLIST`, plus the forwarder table
+  in `.claude/rules/marketplace-orchestrator.md:206-212` (new row: `CredentialScopeHook` | `AuthorizationService` |
+  `CredentialScopeHookImpl` | `CredentialScopeReader`).
+- `integration-tests/src/main/java/org/ost/integrationtests/support/RestApiTestSupport.java:44-45`: add a `CredentialScopeHook` bean
+  that delegates to a `CredentialScopeReader` instance, so the tests see the real rule.
+- The architecture holds: no persistence in the orchestrator, and `AuthorizationService`'s domain ports via `ComponentFactory` stay unchanged
+  (a direct `UserAuthorizationPort` plus `ActorLookupService`, one hook).
+- Tests: `AuthorizationServiceTest` (orchestrator unit): an admin and a moderator with delegated scopes get `isAdmin`/`isModerator` false,
+  `canOperate(other)` false, `canOperate(own)` true, `canEditRole` false and `canEditAccount(self)` true, and `requireIsPrivileged` throws. With an empty
+  hook the results equal today's. `CredentialScopeReaderTest`.
+
+**5.2 Every administrator and moderator decision point refuses a pass.** Executor: sonnet. Depends on 5.1.
+New `integration-tests/.../level3/restapi/PassRightsScenarioTest` (`@Level3ScenarioTest`, passes minted as in 2.3), with an admin and
+a moderator each calling with a pass with `marketplace.own` (expected 403) and then with an API key (expected today's status):
+`GET /api/users` (`UserApiController.list:105`, check `:107`); `GET /api/users/{other}` (`getById:127`, `:129`) and their own id → 200;
+`ModerationApiController.getModerationQueue:54` and `approveFeedback:71` → `FeedbackAccessService:150,179`; `TaxonApiController.create:76`
+and `softDelete:147` → `TaxonCatalogService:44-59`; `AuditApiController.timeline:50` → `AuditQueryService:58,65`;
+`GET /api/provider-profiles/{others}/contact/views` (`ContactApiController:84` → `ContactAccessService:52`); `PUT /api/users/{other}`
+(role change, `UserProfileService:51`); `DELETE /api/users/{other}` (`UserDeleteService:28`); an advertisement of another user
+(`AdvertisementSaveService:58`); `ProviderProfileSaveService:72` (an admin cannot set the SUPPORT type with a pass); the own
+advertisement, profile and account → 2xx. Add the new operations to the coverage records only if `OperationCoverageTest` asks.
+
+Gate as above (`/deep-review`). ADR-078 is not yet untrue (no server), so it is not changed here.
+
+---
+
+### Phase 3 — Sign-in server (in `auth-spring-boot-starter`)
+
+**3.1 Tables.** Executor: sonnet. Depends on 1.
+`auth-spring-boot-starter/src/main/resources/db/auth-changelog/changes/01-auth-schema.xml` (new change sets in the file of step 1.1): `oauth2_registered_client`,
+`oauth2_authorization` and `oauth2_authorization_consent`, column for column from the 7.1.2 jar's
+`oauth2-registered-client-schema.sql`, `oauth2-authorization-schema.sql` and `oauth2-authorization-consent-schema.sql`, with every `blob` → `TEXT` and every
+`timestamp` → `TIMESTAMPTZ`. And `oauth2_refresh_token_use` (`token_hash` CHAR(64) PK, SHA-256 hex;
+`authorization_id` VARCHAR(100) not null; `used_at` TIMESTAMPTZ not null default now()), index (`authorization_id`), no FK
+(row cleanup in 3.6). `remarks` on every table and column. All of them are in the one `01` file included from `auth-changelog-master.xml`.
+Test: `level1/auth/AuthorizationServerSchemaTest` saves and reads one `RegisteredClient` and one `OAuth2Authorization` through
+`JdbcRegisteredClientRepository`/`JdbcOAuth2AuthorizationService`.
+
+**3.2 Protocol configuration.** Executor: opus (security design inside the given frame). Depends on 3.1.
+- `auth-spring-boot-starter/pom.xml`: `spring-boot-starter-security-oauth2-authorization-server`.
+- `org.ost.auth.server.config.AuthServerProperties` (record over the `marketplace.auth.*` keys of the settings table; `prod` fails to start without `issuer` and `signing-key`).
+- Variables wiring (same path as `ADMIN_PASSWORD_HASH`): the `AUTH_*` names in the repo-root `.env`; `application-dev.yml` with dev defaults and `application-prod.yml` without; `scripts/deploy-and-run/docker-compose.app.yml` and `run.sh` pass them into the container and check the required ones; `scripts/run-local.bat`; the local CI scripts under `scripts/ci/` (read how they pass `ADMIN_*` and do the same); the "Environment Variables" table of `INFRASTRUCTURE.md`.
+- `org.ost.auth.server.config.AuthorizationServerConfig` (imported by `AuthAutoConfiguration`): a `SecurityFilterChain` at
+  `Ordered.HIGHEST_PRECEDENCE` matching only `OAuth2AuthorizationServerConfigurer.getEndpointsMatcher()` (no overlap with
+  `/oauth2/authorization/*` or `/login/oauth2/code/*`, which the site client uses). It enables OIDC and DCR with open registration,
+  sets the consent page to `/oauth2/consent`, and on an unauthenticated HTML request sends `LoginUrlAuthenticationEntryPoint("/login")`. Its security
+  context lives in its own repository, `HttpSessionSecurityContextRepository` with key `SPRING_SECURITY_CONTEXT_AUTH_SERVER` (not a bean),
+  so the site's `oauth2Login` context, which uses the default key, never overwrites it.
+- Beans: `JdbcOAuth2AuthorizationService` wrapped as in 3.4, `JdbcOAuth2AuthorizationConsentService`, `JWKSource` from the PEM with
+  `signing-key-id` (never a key generated at start), and `AuthorizationServerSettings` with `issuer`.
+- `ClientSettingsPolicy`: every DCR and CIMD client gets auth method `none`, PKCE required, consent required, grant types
+  `authorization_code` and `refresh_token`, access TTL 15 min, refresh TTL 30 days, `reuseRefreshTokens(false)`, and scopes ⊆ {`marketplace.own`}.
+- `ResourceAudienceTokenCustomizer implements OAuth2TokenCustomizer<JwtEncodingContext>` for access tokens: `aud` = the requested
+  `resource` if it is in `audiences`, otherwise the `/mcp` entry when no resource was sent, and a refusal with `invalid_target` for any other value. It
+  adds `client_id` = the client's id. It puts no role and no e-mail in the pass.
+- `AuthorizationRequestValidator` (registered through `authorizationEndpoint(e -> e.authenticationProviders(...))` on
+  `OAuth2AuthorizationCodeRequestAuthenticationProvider.setAuthenticationValidator`, Spring's own API): it refuses a
+  `resource` outside `audiences` and requires an exact `redirect_uri` match, also for CIMD clients.
+- The metadata advertises `client_id_metadata_document_supported: true` and `code_challenge_methods_supported: [S256]`,
+  and `authorization_response_iss_parameter_supported` only if the executor proves in the 7.1.2 source that `iss` is sent.
+- Tests (3.7).
+
+**3.3 CIMD (D1 = A2, own code).** Executor: opus. Depends on 3.2.
+- `org.ost.auth.server.client.CimdDocumentFetcher`: Apache HttpClient 5 (Boot-managed) with a `DnsResolver` that drops loopback,
+  site-local, link-local, any-local, multicast, `fc00::/7` and IPv4-mapped forms of these at connect time, which also closes DNS rebinding.
+  It allows HTTPS only (`http://127.0.0.1` only when `marketplace.auth.cimd.allow-loopback=true`, set only in the test
+  profile), follows no redirects, uses 3 s connect and read timeouts, accepts 64 KiB at most and treats any non-200 as an error.
+- `CimdClientResolver`: it parses the document, requires `client_id` equal to the URL, requires `redirect_uris` to be present and
+  `token_endpoint_auth_method` absent or `none`, builds a `RegisteredClient` with `ClientSettingsPolicy`, and caches it in Caffeine for 5 min.
+- `CimdRegisteredClientRepository implements RegisteredClientRepository`, the only `RegisteredClientRepository` bean, defined in one
+  configuration class `RegisteredClientRepositoryConfig`. A URL-shaped `clientId` is resolved (fresh, through the cache) and upserted into the
+  JDBC table (D11), so that `findById` after a restart (the token endpoint, refresh) works from the stored row. Every other id goes to
+  `JdbcRegisteredClientRepository`.
+- Source to adapt: `lukas-grigis/spring-oauth2-mcp-cimd` (MIT); record its commit in the class Javadoc's `@see`, not as a ticket.
+
+**3.4 Renewal passes: public clients, rotation, reuse detection.** Executor: opus. Depends on 3.2.
+Design (documented in the starter rule file and in the new decision record):
+- `PublicClientRefreshTokenGenerator implements OAuth2TokenGenerator<OAuth2RefreshToken>` issues a refresh token for
+  `authorization_code` and `refresh_token` grants when the client has the `refresh_token` grant type, whatever its auth method.
+  It replaces the default generator in the `DelegatingOAuth2TokenGenerator`; Spring's default refuses method `none`.
+- `PublicClientRefreshAuthenticationConverter` and `PublicClientRefreshAuthenticationProvider` authenticate a method-`none`
+  client on `grant_type=refresh_token` by its `client_id` only, which must equal the authorization's client. A request
+  without `client_id` is refused. The maintainers' thread (spring-authorization-server#1430, closed 2023) shows that the stock
+  providers reject a public client's refresh (the client authentication provider assumes PKCE and the refresh provider does not pick the
+  token up), so this is own code and not a drop-in recipe; `mcp-security` has the same feature open (#100, #85).
+- `RefreshTokenReuseGuard`, an `AuthenticationProvider` that wraps Spring's `OAuth2RefreshTokenAuthenticationProvider` (registered
+  through `tokenEndpoint(t -> t.authenticationProviders(...))`). Before delegating, it runs
+  `INSERT INTO oauth2_refresh_token_use(token_hash, authorization_id) VALUES (...) ON CONFLICT DO NOTHING` through
+  `RefreshTokenUseRepository` (JdbcClient). If the insert writes 1 row, the token is used for the first time: it delegates, and Spring rotates
+  because of `reuseRefreshTokens(false)`. If it writes 0 rows, the token is being reused: it removes the whole `OAuth2Authorization` (every refresh
+  token of that grant dies), logs a security warning and answers `invalid_grant`. The unique key makes two
+  concurrent uses race-safe. Access passes already issued stay valid until they expire (at most 15 min); this is accepted and documented.
+  There is no grace window (0 s).
+- Tests: `RefreshRotationIntegrationTest` covers these cases. A refresh returns a new refresh token and the old one fails. A reuse of the old one revokes
+  the new one too. Two parallel refreshes with one token give one success and a revoked grant. A public client without `client_id` is refused.
+  The refresh of another client's token is refused. The audience of the new access pass never exceeds the audience of the original grant
+  (the audience escalation on refresh reported as `mcp-security` #112), and a `resource` sent on refresh must equal the original one (#32).
+
+**3.5 Login principal = subject (temporary default page).** Executor: sonnet. Depends on 2.1, 3.2.
+- `marketplace-app/.../config/auth/AuthServerLoginConfig`: an `@Order(4)` `SecurityFilterChain` matching `/login`, `/oauth2/consent` and
+  `/auth-assets/**`, with `formLogin(loginPage("/login"))` (Spring's default page in this phase) and the same
+  `SPRING_SECURITY_CONTEXT_AUTH_SERVER` repository as 3.2. That key is the one constant `AuthServerSessionKeys.CONTEXT_KEY` in the starter,
+  which the app reads through the starter's public API package `org.ost.auth.server.api`. See the "Differences" section.
+- `marketplace-app/.../services/auth/SubjectAuthenticationProvider`: it delegates the password check to the user starter's
+  `AuthenticationManager` bean and returns `UsernamePasswordAuthenticationToken.authenticated(subject, null, authorities)` with
+  `subject = ActorIdentityService.subjectFor(issuer, actorId)`. Spring then uses the subject as the principal name and `sub`, and the
+  stored principal is a plain `String` (no custom type in the JDBC JSON allowlist).
+
+**3.6 Clean-up job.** Executor: sonnet. Depends on 3.1, 3.4. `org.ost.auth.server.services.AuthorizationServerCleanup`
+`@Scheduled(cron = "${marketplace.auth.cleanup-cron:0 30 3 * * *}")`, following the scheduling precedent in `AdvertisementAutoConfiguration`.
+It deletes DCR clients (not a URL id, not the site client) with no `oauth2_authorization` row issued in the last 30 days, expired
+`oauth2_authorization` rows, and `oauth2_refresh_token_use` rows older than the refresh TTL. The SQL lives in `AuthorizationServerCleanupRepository`. Flooding is out of scope
+(improvement-262). Test: `level1/auth/AuthorizationServerCleanupRepositoryTest`.
+
+**3.7 Server tests.** Executor: sonnet. Depends on 3.2–3.6. `integration-tests/.../level3/auth/AuthorizationServerScenarioTest`
+(full app context on a random port, Testcontainers):
+- The metadata shows `registration_endpoint`, `client_id_metadata_document_supported: true` and `S256`.
+- DCR without a token gives 201.
+- CIMD with a document served by a loopback stub (test profile) resolves. A document whose `client_id` differs from its URL is refused, and so is a document served through a redirect. A private address (`10.0.0.1`, `169.254.169.254`) is refused before a connection.
+- Authorization code + PKCE + consent issues a pass with `sub` = the stored UUID, `aud`, `client_id` and `scope`.
+- **Regression guard for library issue #134 and for any Boot upgrade:** a `redirect_uri` that is not listed and a `resource` that is not allowed each give an error response, never a code.
+- After a restart (a second context on the same database and the same key), the client, the refresh token and the old pass still work.
+- The pass is accepted by REST (2.3) and refused for admin operations (5.2 shape).
+
+ADR-078 changes in the commit of 3.2/3.7 (the pass now exists) through `/record-decision`. Gate as above (`/deep-review`).
+
+---
+
+### Phase 4 — Pages and the site's sign-in (U2)
+
+**4.1 Proof against Vaadin 25.3.5 (first step).** Executor: opus. Depends on 3.
+This is a branch-local proof whose result is recorded in the task file before 4.2. It adds `oauth2Login` to the catch-all chain of
+`SecurityConfig.java:25-40` with a hand-built `ClientRegistration` (4.3), and proves:
+(a) the round trip `/oauth2/authorization/site` → `/login` → `/oauth2/authorize` → `/login/oauth2/code/site` → `/` works, with
+the site client's token call going to the internal URL, with no issuer discovery at startup, and with the ID token's `iss` checked against the public issuer;
+(b) inside a Vaadin view, `AuthContextService.getCurrentActorId()` returns the id, which proves the principal-to-view path;
+(c) logout through the existing `LogoutDialog` (session invalidation plus a reload, `LogoutDialog.java:32-39`) ends both the site and
+the sign-in server session (one `HttpSession`), with no broken UIDL 302;
+(d) whether the plain chain is enough or `VaadinSecurityConfigurer.vaadin().oauth2LoginPage(...)` is needed. The project does not use the configurer today
+(`SecurityConfig` is a plain chain with `vaadinInternalRequestMatcher`).
+(e) logout: Vaadin's configurer builds an `OidcClientInitiatedLogoutSuccessHandler` when only a post-logout redirect URI is given
+(`VaadinSecurityConfigurer.java:779-782,815-818` in 25.3.5), and that handler needs an `end_session_endpoint` in the client registration's
+provider metadata. Prove that the server's OIDC logout endpoint is enabled and that the registration carries it, or that the plain
+session-invalidation logout of (c) is enough.
+The proof uses `@SpringBootTest` with MockMvc for (a) and a throw-away Playwright spec for (b) and (c). If (a)–(c) fail, stop and
+present D3 option U1 to the owner.
+
+**4.2 Login and consent pages.** Executor: sonnet. Depends on 3.5.
+- `marketplace-app/pom.xml`: `spring-boot-starter-thymeleaf`.
+- `templates/auth/login.html`, `templates/auth/consent.html`, `static/auth-assets/auth.css` (Lumo colours as plain values).
+- `marketplace-app/.../ui/auth/AuthPagesController` (`@Controller`, outside the Vaadin `ui.views` package): GET `/login` and GET `/oauth2/consent`. The
+  consent page shows the client name, the host of its `client_id` (CIMD) or `redirect_uri` (DCR), and the scope in plain words, with Allow
+  and Deny, posting to Spring's authorization endpoint in Spring's consent shape. The texts come from `#{...}` through the existing `messageSource`
+  bean (`I18nConfig.java:13`), and the controller does not inject `MessageSource` (rule `message_source_only_used_in_i18n_service_impl`).
+- `AuthPageLocaleResolver` (a `LocaleResolver` for these pages only). Its order: the `ui_locales` value of the saved authorization request
+  (from the `HttpSessionRequestCache` of the AS chain), then `lang`, then `Accept-Language`, then English.
+- `LoginRateLimitFilter` before `UsernamePasswordAuthenticationFilter` on the 3.5 chain, the same shape as
+  `BasicLoginRateLimitFilter.java:24-51`. It uses `FailureRateLimiter(5, 15 min)` with key `remoteAddr + "|" + new EmailAddress(email).value()`
+  and clears the counter on success. A blocked attempt redirects to `/login?error=too_many` without a password check. The failure page is `/login?error`.
+- New message keys in `i18n/messages_en.properties` and `messages_uk.properties` (re-use `LOGIN_ERROR` and `LOGIN_ERROR_TOO_MANY_ATTEMPTS`).
+- Tests: `AuthPagesControllerTest` (MockMvc) checks that both pages render in en and uk, that the form carries CSRF, and that the 6th failure is blocked. `ArchitectureRulesTest` stays green.
+
+**4.3 The site as an OIDC client.** Executor: sonnet (frame fixed by 4.1). Depends on 4.1, 4.2.
+- Starter: `org.ost.auth.server.services.SiteClientRegistrar` upserts `marketplace-site` at startup (confidential,
+  `client_secret_basic`, `{bcrypt}` hash of `site-client.secret` made with the `PasswordEncoder` bean, redirect `site-client.redirect-uri`, scope
+  `openid`, no consent).
+- App: `config/auth/SiteClientRegistrationConfig` builds an `InMemoryClientRegistrationRepository` with one hand-built `ClientRegistration`
+  `site`: `issuerUri` = public issuer (always set: `OidcIdTokenValidator` skips the `iss` check when it is null, `OidcIdTokenValidator.java:78-81`),
+  authorization URI = public, token and JWKS URIs derived from `marketplace.auth.internal-base-url` (read by `SiteLoginProperties`), the `end_session_endpoint` in the provider
+  configuration metadata (4.1 (e)), `userNameAttributeName("sub")`. This avoids Boot's discovery on `issuer-uri`, which would call the not-yet-started app.
+- `services/auth/SiteOidcUserService extends OidcUserService`: it maps (`iss`,`sub`) through `ActorIdentityService.findActorId` and returns
+  `ActorOidcUser` (wraps `DefaultOidcUser` with Lombok `@Delegate`, `getName()` = actor id, authorities `ROLE_<role>` read through
+  `ActorLookupService`). This keeps the 2.2 contract, and an unknown subject fails the login.
+- `config/auth/SiteAuthorizationRequestResolver` (Spring's `DefaultOAuth2AuthorizationRequestResolver` plus a customizer): it copies the
+  `ui_locales` and `continue` request parameters into the authorization request and the session target.
+- `SecurityConfig.java:25-40`: `.oauth2Login(o -> o.loginPage("/oauth2/authorization/site").authorizationEndpoint(resolver).userInfoEndpoint(u -> u.oidcUserService(...)))`.
+  Spring's session-fixation protection stays on.
+- `HeaderBar` login button: `ui.getPage().setLocation("/oauth2/authorization/site?ui_locales=" + locale.toLanguageTag() + "&continue=" + currentRoute)`.
+  `SignUpDialog` after registration does the same.
+- Remove `LoginDialog.java`, `AuthService.login` and the `loginLimiter` of `AuthService` once 4.4 is green. `AuthService.logout` stays
+  (renamed only if the review asks). `AuthService` loses its `SecurityContextHolder` set lines `:53,:55`.
+- Tests: `SiteOidcUserServiceTest`, `SiteAuthorizationRequestResolverTest`, and an integration round trip in `level3/auth/SiteLoginScenarioTest`.
+
+**4.4 Playwright.** Executor: sonnet. Depends on 4.3.
+- `playwright/e2e/_flows/auth.flow.js`: `runFillLoginFormFlow(page, user)` clicks the header button, waits for the `/login` page and fills
+  `getByLabel` e-mail and password; `runSubmitLoginFlow` submits and waits for the settings button as today (`:47-62`). The signatures are
+  unchanged, so `_fixtures.js:117-132` (`pageAs`, storage state of the one `JSESSIONID`), `global.setup.js:23-36` and the seven specs need
+  no change.
+- `02-marketplace-authentication-flow.spec.js` gets new tests: a wrong password shows the error, the 6th attempt is blocked, the person returns to the original route, the Ukrainian
+  page is shown when the UI is Ukrainian, and sign-out ends the session (the settings button is gone and a second sign-in asks for the password).
+- Verify: the full `e2e --full --ux` through `bash scripts/ci.sh` (or `bash scripts/run-all-tests.sh`).
+
+Gate as above (`/deep-review`). Done when the full Playwright run is green.
+
+---
+
+### Phase 6 — `/mcp`
+
+**6.1 `/mcp` validates passes and describes itself.** Executor: sonnet. Depends on 3.
+- `marketplace-mcp/pom.xml`: `spring-boot-starter-security-oauth2-resource-server` (no project module).
+- `config/McpAuthProperties` (record over the shared `marketplace.auth.*` keys, see the settings table).
+- `McpSecurityConfig.java:19-30`: the security matcher becomes `/mcp` plus `/.well-known/oauth-protected-resource/mcp`. JWT validation uses issuer, audience
+  ∋ `resource-uri`, and a lazy JWKS decoder. The `protectedResourceMetadata` customizer sets `resource` = `resource-uri`, `authorization_servers` =
+  [issuer], `scopes_supported` = [`marketplace.own`] and `bearer_methods_supported` = [`header`]. A `BearerTokenResolver` returns null for a value
+  without a dot (an API key keeps reaching REST through forwarding). Anonymous requests stay allowed (6.2 decides when to challenge).
+  `McpOriginFilter` stays first. `RestApiClient.java:65` forwarding is unchanged.
+- Tests in the module plus `level3/mcp`: the metadata document has these fields; an invalid or expired pass gets 401 with `resource_metadata`; a pass for a
+  foreign audience gets 401; `ArchitectureTest` and `ToolNamesTest` pass.
+
+**6.2 Sign-in at the first write.** Executor: opus. Depends on 6.1.
+`config/McpLazySignInFilter` in the `/mcp` chain, after the bearer filter. When `tools/call` names a tool outside the public read set and
+there is no authentication, it answers 401 with `WWW-Authenticate: Bearer resource_metadata="...", scope="marketplace.own"`. It reads `Mcp-Method`/`Mcp-Name`
+when present (they must match the body) and otherwise reads the JSON-RPC body once through a caching wrapper. A request with an API key is not challenged. There is one source
+for the public set, and a `level3/mcp` test checks it against the live OpenAPI security requirements (public GET operations only).
+Tests for each case. Locally, Claude Code shows the sign-in at the first write.
+
+**6.3 REST accepts the two audiences.** Already in 2.3 (`audiences`). Here it only adds `RestJwtAuthenticationTest` cases: `aud=/mcp` is accepted,
+`aud=/api` is accepted, and any other audience is refused. ADR-092 and `.claude/rules/marketplace-mcp.md:19-20,44-45,52-53` change in this
+commit (`/record-decision` for the ADR).
+
+Gate as above.
+
+---
+
+### Phase 7 — End to end
+
+**7.1** Executor: sonnet. Depends on 3–6. `level3/auth/WebChatScenarioTest`: DCR or CIMD client → `/mcp` read without a pass →
+401 at the first write → code+PKCE+consent → create a provider profile and an advertisement through `/mcp` → one validation error
+and a recovery → refresh → restart of the context → the session continues. Also a check that a scopeless pass cannot write. Verify with `bash scripts/ci.sh`.
+**7.2** Main thread with the owner: a local walk-through with Claude Code against `bash scripts/deploy-and-run.sh`
+(connect, read, sign in at the first write, profile, advertisement, validation error, recovery). The result goes in the task file.
+
+---
+
+### Phase 8 — Documentation and close
+
+**8.1** Executor: sonnet. Rule files `.claude/rules/auth-spring-boot-starter.md` (server, tables, refresh design, CIMD guard),
+`user-spring-boot-starter.md:38-39` (five ports), `marketplace-app.md`, `marketplace-rest-api.md:77-89,116-127`,
+`marketplace-mcp.md`, `platform-commons.md:95` (port list), module READMEs per `module-readme-standards`, `INFRASTRUCTURE.md`
+"Environment Variables" (`AUTH_ISSUER`, `AUTH_SIGNING_KEY`, `AUTH_SIGNING_KEY_ID`, `AUTH_SITE_CLIENT_SECRET`). Current state only,
+no task or ADR numbers.
+**8.2** Main thread: check that ADR-078, 087 and 092 were changed in their commits; `/sync-docs` full diff of the task; `/check-architecture-map`;
+review; `bash scripts/ci.sh`; close the task per `.claude/rules/backlog-tasks.md`.
+
+## Decisions D1 to D11 (accepted 2026-11-23)
+
+Options, recommendation and reason of each decision; the owner accepted the recommendations. A step that says "if D1 = A1" or "option U1" is the written alternative, not the plan.
+
+| # | Question | Options | Recommendation and reason |
+|---|---|---|---|
+| D1 | CIMD: library or own code | **A1**: `mcp-authorization-server` 0.1.14 pinned, wired only inside `RegisteredClientRepositoryConfig` behind `RegisteredClientRepository`, plain artifact without its auto-configuration (#126 backs off anyway), the configurer given an explicit security matcher (#125), token settings stamped by our `ClientSettingsPolicy` (#127), and the request validator registered through Spring's `authorizationEndpoint(...)` (the #134 workaround). **A2**: own `CimdDocumentFetcher`/`CimdClientResolver`/`CimdRegisteredClientRepository`, about 200–300 lines adapted from the MIT sample | **A2.** DCR is built into Spring Security 7.1 and the audience customizer is own code in both options (the two-audience rule), so the library would bring only the CIMD resolver. In exchange it would put classes in `org.springframework.security.*` packages (split-package risk on any Spring upgrade), have one active maintainer, not be endorsed by Spring, and already break a security hook on Boot 4.2 (#134, validators silently skipped). ADR-078 rejected its sibling for the same reasons. Either way, the 3.7 regression test (unlisted `redirect_uri`, foreign `resource` → error) fails on a Boot upgrade that skips the validator. |
+| D2 | How pass rights reach the decisions | (a) new forwarder `CredentialScopeHook` plus a marker authority, changing `isAdmin`/`isModerator` only; (b) a method on `CurrentUserHook`; (c) URL rules in `ApiSecurityConfig` only | **(a).** It is one interface, two small classes and two changed methods, and it covers every path (REST, MCP via REST). (b) creates the bean cycle AuthorizationService → hook → `AuthContextService` → `UserProfileService` → AuthorizationService, and that hook is empty for REST today. (c) cannot cover owner-or-moderator rules (`canOperate`). |
+| D3 | U2 or a shared form-login session (U1) | **U2** (phase 4 as written). **U1**: the Vaadin chain and the server share one context key; 4.3 shrinks to `SecurityConfig.formLogin(loginPage("/login"))` reading the same `SPRING_SECURITY_CONTEXT`, the login principal becomes the actor id as in 2.2 (not the subject; the customizer 3.5 then sets `sub` from the mapping), no site client, no `SiteOidcUserService`, no second context key, no `ui_locales` hand-over (the `lang` parameter suffices), and 4.1 is not needed | **U2, not clearly worse.** It costs about 1.5–2 more days: a second context key, a hand-built client registration (the discovery trap), an internal token URL, `SiteOidcUserService` and `ui_locales`. It meets the owner's Keycloak rule ("only pages and users change"); under U1 a move would also rewrite the site's sign-in. Every site login also exercises the authorization flow, which is a continuous regression check. U1 becomes the choice if proof 4.1 fails (a)–(c). |
+| D4 | Principal shape and the UI's current user | (a) fresh lookup by id on every call; (b) the same with a per-request memo; (c) keep a `UserDto` snapshot in the principal and keep the refresh path | **(b).** It removes the type branching and the refresh path (security code in the user starter), and a deleted or demoted user loses UI rights at once, as on REST. Cost: one primary-key read per HTTP request, measured in 2.2. |
+| D5 | Reuse detection needs a fourth table | (a) `oauth2_refresh_token_use` claim-on-use table; (b) a history column inside `oauth2_authorization` | **(a).** The unique key makes a race and a reuse the same event, and Spring's own tables stay untouched. The owner said "three tables", so this adds one. |
+| D6 | Phase order | 0,1,2,**5**,3,4,6,7,8 or the task's 0–8 | **Move 5 before 3**, so no pass can be issued while it still carries admin rights. |
+| D7 | Moving the keys' change log | (a) move the file with `logicalFilePath`; (b) keep the old path; (c) rewrite in place | **(c).** The application is not in production, so no identity of an existing change set is preserved: the log moves into the new starter, all tables of this task go into the `01` file of their starter, and the dev and CI databases are reset once (0.1). |
+| D8 | Package root | `org.ost.auth.apikey.*` + `org.ost.auth.server.*`, or keep `org.ost.apikey` | **`org.ost.auth`.** The starter-package discovery in `ArchitectureRulesTest` (`:60-66`) needs one root per module. |
+| D9 | Principal stored by the server | the subject string (3.5) or `UserPrincipal` | **Subject string.** `sub` then needs no customizer, and no custom class enters the JDBC JSON allowlist. |
+| D10 | Refresh grace window | 0 s or a few seconds | **0 s**, documented. A client that races its own refresh signs in again. |
+| D11 | CIMD clients after a restart | upsert into `oauth2_registered_client` on resolution, or re-fetch on every cache miss | **Upsert.** The token endpoint and refresh do not depend on the document host being up; authorization requests always use a fresh document (≤5 min). |
+
+## Differences from the code and the recorded decisions
+
+- `marketplace-app/DECISIONS.md:785` ADR-078 ("long-lived bearer API-key, not OAuth2"; it rejects the community `mcp-server-security`). Untrue from phase 3; changed in place there. A1 would contradict its rejection reasoning (D1).
+- `marketplace-app/DECISIONS.md:255` ADR-087 (the bearer chain "keeps the bearer-key filter", the custom Bearer challenge). Changed in 2.3.
+- `marketplace-app/DECISIONS.md:114` ADR-092 (`/mcp` `permitAll`, the forwarded key checked by REST). Changed in 6.3.
+- `marketplace-app/DECISIONS.md:237` ADR-088 `**Also affects:** apikey-spring-boot-starter`. Changed in 1.2.
+- `.claude/rules/apikey-spring-boot-starter.md:42-47`: "keys authenticate only `marketplace-rest-api` ... never a Vaadin session". The new starter hosts the server the site signs in through; rewritten in 1.2 and 8.1.
+- `.claude/rules/marketplace-mcp.md:19-20,44-45,52-53` (`/mcp` permits all; forwards and holds no credential). Forwarding stays, `permitAll` goes.
+- `.claude/rules/marketplace-rest-api.md:84-89,116-127` (`ApiKeyAuthenticationFilter`, `BearerChallengeEntryPoint`, the bearer-key-only chain). Both classes are deleted in 2.3.
+- `.claude/rules/java-no-type-branching.md:7` against `AuthContextService.java:48,51,67` (`instanceof`). Removed in 2.2.
+- `.claude/rules/marketplace-orchestrator.md:212` (`CurrentUserHook` = "full `UserDto` + locale" from the principal). Becomes a lookup by id (2.2), and a new forwarder row is added (5.1).
+- `marketplace-app/src/test/java/org/ost/marketplace/architecture/ArchitectureRulesTest.java:111` (hard-coded `org.ost.apikey..`), `:126-127` (hook allow-list) and `:216-227` (no streams in `*HookImpl`, hence `CredentialScopeReader`).
+- `.claude/rules/user-spring-boot-starter.md:38-44` ("split into 4 narrow ports"). This adds a fifth, `UserIdentityPort` (a separate concern with separate callers, per the evidence rule in `platform-commons.md:95`). The refresh method of `UserAccountPort` is removed.
+- 3.5 needs one constant shared by the starter (3.2) and the app (the context key). Exposing it in a starter's public `api` package is new; the alternative is a property `marketplace.auth.session-context-key` read by both sides, which is chosen if the review finds the package exception unacceptable (`ArchitectureRulesTest.marketplace_must_not_import_starter_internals` blocks only `util`/`services`/`repository`).
+- `CLAUDE.md` guideline 7 / the starters' "no UI code": met. The starter holds security configuration only, and the pages stay in the app. `user-spring-boot-starter` already carries Spring Security, which is the precedent.
+
+## Cost
+
+Estimates, not measurements.
+
+| Executor | Steps | Tokens (estimate) |
+|---|---|---|
+| haiku | 1.1, 1.2 | 0.2–0.4 M |
+| sonnet | 0.3*, 2.1, 2.2, 2.3, 5.1, 5.2, 3.1, 3.5, 3.6, 3.7, 4.2, 4.3, 4.4, 6.1, 6.3, 7.1, 8.1 | 5–8 M (about 0.3–0.5 M each) |
+| opus | 3.2, 3.3, 3.4, 4.1, 6.2 | 3–4.5 M (about 0.6–0.9 M each) |
+| reviews and sync per phase (9 gates, deep at 3, 4, 5) | main thread + agents | 3–5 M |
+| **Total** | 25 steps | **about 11–18 M tokens; 11–15 working days** including the full CI per phase (U1 instead of U2: about 1.5–2 days and 1 M tokens less; A1 instead of A2: about 1 day less) |
+
+*0.3 only if D1 = A1.
+
+## Verified on 2026-11-23 against sources
+
+Read in the 7.1.2 sources of Spring Security from Maven Central, the 4.1.2 sources of Spring Boot, the 25.3.5 sources of Vaadin, the 5.5.1 sources of Apache HttpClient and the GitHub issue lists:
+
+- `OAuth2ClientRegistrationAuthenticationProvider.setOpenRegistrationAllowed(boolean)` (`:195`), `OAuth2AuthorizationCodeRequestAuthenticationProvider.setAuthenticationValidator(...)` (`:382`) and `OAuth2AuthorizationServerConfigurer.getEndpointsMatcher()` (in `spring-security-config`, `:332`) exist.
+- The authorization-code provider does not handle the RFC 8707 `resource` parameter (only the token-exchange converter mentions it); the audience is own code, as planned.
+- `AbstractAuthenticationToken.getName()` returns `principal.toString()` for a `Long` principal (`:94`); `OAuth2AuthenticationToken` inherits it and the principal's `getName()` is used for an `AuthenticatedPrincipal`.
+- Public clients get no refresh token on the authorization-code grant (`OAuth2RefreshTokenGenerator.java:55,76-82`); `reuseRefreshTokens` defaults to `true` (`TokenSettings.java:142`); there is no reuse detection.
+- `JdbcOAuth2AuthorizationService` supports Jackson 3 (`tools.jackson` and `SecurityJacksonModules` imports); the runtime serialization of the stored attributes is still to be tested.
+- Boot's `issuer-uri` calls `ClientRegistrations.fromIssuerLocation(...)` at startup (`OAuth2ClientPropertiesMapper.java:87`); `OidcIdTokenValidator` compares `iss` only when the registration's `issuerUri` is set (`:78-81`).
+- Vaadin 25.3.5: `VaadinSecurityConfigurer.oauth2LoginPage(String, String)` exists; `AuthenticationContext.getAuthenticatedUser(Class)` casts the principal, `getPrincipalName()` uses `Principal.getName`, `logout()` invalidates the session and notifies the handlers; an OIDC logout success handler is built when only a post-logout redirect URI is set (`VaadinSecurityConfigurer.java:779-782,815-818`).
+- Apache HttpClient 5.5.1 has `DnsResolver` and `setDnsResolver(...)` on its pooling connection-manager builders; that a filter there closes DNS rebinding is not yet shown.
+- `mcp-security` has 48 open issues (the full list was read): none about SSRF on the server side; relevant: #100 and #85 (refresh for public clients not shipped), #112 (audience escalation on refresh), #32 (`resource` on refresh), #134 and #135 (validator skipped on newer Spring), #125 to #127 and #130.
+- The maintainers' thread spring-authorization-server#1430 (closed 2023) shows that the stock providers reject a public client's refresh; it is not a drop-in recipe.
+- `UserAuthorizationPortImpl` only delegates to `RoleChecker` and `OwnershipChecker`.
+
+## Unverified
+
+- Vaadin 25.3.5 at run time inside one process: the principal in views, the logout with `oauth2Login`, and the OIDC logout through `end_session_endpoint` (proof 4.1).
+- That an Apache HttpClient 5 `DnsResolver` filter closes DNS rebinding for HTTPS with the right SNI and certificate checks (a test in 3.3).
+- The Jackson 3 serialization of the stored principal and attributes by `JdbcOAuth2AuthorizationService` at run time (D9 lowers the risk).
+- The concurrent-refresh race in Spring (issue 20018, page gone). The claim table makes the plan independent of it.
+- Whether web chats accept `/mcp` as the resource address, and Gemini's callback behaviour (first research; step 7.2 with a real client).
+- The number of user lookups per page after D4 (measured in 2.2).
+- The token and day estimates.
+
+## Sources
+
+The links the research used (link, what was taken); the evidence for each claim of this task.
+
+- https://spring.io/blog/2025/09/11/spring-authorization-server-moving-to-spring-security-7-0 - Spring Authorization Server moved into Spring Security 7.0; same artifact org.springframework.security:spring-security-oauth2-authorization-server, version follows Spring Security
+- https://docs.spring.io/spring-security/reference/7.0/whats-new.html - 7.0: Authorization Server part of Spring Security, PKCE on by default, OAuth 2.0 Dynamic Registration Protocol added, MFA added, password grant removed
+- https://docs.spring.io/spring-security/reference/7.1/servlet/oauth2/authorization-server/protocol-endpoints.html - 7.1: OAuth2 (RFC 7591) client registration endpoint disabled by default; needs client.create token unless OAuth2ClientRegistrationAuthenticationProvider.setOpenRegistrationAllowed(true); consentPage(uri) for a custom consent page; no mention of the RFC 8707 resource parameter
+- https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization - MCP 2026-07-28: AS SHOULD support CIMD, MAY support DCR (deprecated, kept for compatibility); MCP server MUST serve RFC 9728 metadata, MUST validate token audience (RFC 8707), MUST NOT accept or transit other tokens; 401 with resource_metadata, 403 insufficient_scope; AS SHOULD send iss (RFC 9207)
+- https://docs.spring.io/spring-security/reference/7.1/servlet/oauth2/resource-server/protected-resource-metadata.html - Resource server serves RFC 9728 metadata through oauth2ResourceServer().protectedResourceMetadata(...) with a customizer (OAuth2ProtectedResourceMetadataFilter); the page does not say whether the 401 challenge carries resource_metadata
+- https://github.com/spring-projects/spring-security/issues/16605 - RFC 8707 resource indicators are an open request on the Spring client side; no built-in handling of the resource parameter found for the authorization server
+- https://github.com/lukas-grigis/spring-oauth2-mcp-cimd - Sample (MIT, created 2026-07-24, last push 2026-11-10, 1 star, Boot 4.1.0, Java 25): CIMD through mcp-authorization-server-spring-boot 0.1.14 (ClientIdMetadataDocumentRegisteredClientRepository + DelegatingRegisteredClientRepository with JdbcRegisteredClientRepository), SSRF-guarded RestClient (Boot InetAddressFilter, no redirects, non-200 is an error), JDBC authorization and consent services, OAuth2TokenCustomizer setting aud from the resource parameter; human login federated to Keycloak
+- https://github.com/spring-ai-community/mcp-security/releases - mcp-security: CIMD support added in v0.1.11 (2026-05-20) for both authorization server and client; v0.1.14 (2026-08-06) tested with Boot 4.1.0, Spring AI 2.0.0, MCP SDK 2.0.0; dynamicClientRegistrationValidator in 0.1.12
+- https://github.com/spring-ai-community/mcp-security/pull/71 - PR 'Add CIMD support' (merged 2026-05-20): CIMD for the MCP authorization server and the MCP client, without auto-configuration
+- https://github.com/spring-ai-community/mcp-security - README: mcp-authorization-server adds DCR (on by default) and resource indicators to Spring's authorization server; CIMD enabled with mcp.cimd(true) plus a ClientIdMetadataDocumentRegisteredClientRepository bean, no Boot property; 0.1.x only for Spring AI 2.0.x; community project, not endorsed by Spring AI or MCP; mcp-server-security validates aud only when validateAudienceClaim(true)
+- https://www.keycloak.org/securing-apps/mcp-authz-server - Keycloak MCP guide (selector 26.6.4-26.8.2): CIMD experimental (--features=cimd), may break; resource indicators experimental (--features=resource-indicators), otherwise an audience mapper; DCR supported with anonymous policies and trusted hosts; MCP 2025-06-18 onward experimental; 'Keycloak does not support ChatGPT's Client ID Metadata Document'
+- https://www.keycloak.org/2026/04/keycloak-2660-released - Keycloak 26.6.0 release (April 2026) introduces experimental CIMD
+- https://github.com/vymalo/keycloak-bcrypt - Community bcrypt hash provider for Keycloak is archived; author recommends a user storage SPI calling an external service; no native bcrypt in Keycloak mentioned
+- https://forum.keycloak.org/t/how-to-import-users-from-another-system-or-idm/22257 - Importing bcrypt hashes into Keycloak needs a bcrypt password-hash provider jar; new passwords need a hashing policy
+- https://www.keycloak.org/docs-api/26.7.3/javadocs/org/keycloak/credential/hash/package-summary.html - Keycloak 26.7 built-in hash providers: Argon2 (default since 25) and PBKDF2 variants; no bcrypt provider listed
+- https://github.com/inventage/keycloak-password-hashprovider-extension - Third-party Keycloak extension that verifies Argon2 and bcrypt hashes for migration
+- https://www.ory.com/docs/hydra/guides/oauth2-clients - Ory Hydra: OpenID DCR (oidc.dynamic_client_registration.enabled); CIMD (draft-02, oauth2.client_id_metadata_document.mode) only on the Enterprise plan / Ory Enterprise License; resource parameter matched to a configured audience; headless (login and consent UI provided by the application)
+- https://zitadel.com/docs/guides/integrate/dynamic-client-registration - Zitadel implements RFC 7591 DCR and RFC 7592; no CIMD found in its documentation
+- https://clerk.com/changelog/2026-09-17-client-id-metadata-documents-ga - Clerk: CIMD generally available 2026-09-17 (managed service)
+- https://www.ory.com/docs/hydra/concepts/login - Hydra has no end-user database; the login endpoint is written by the application, which accepts or rejects the login_challenge
+- https://auth0.com/docs/manage-users/user-migration/bulk-user-import-database-schema-and-examples - Auth0 bulk import accepts bcrypt hashes (password_hash a/b, or custom_password_hash with algorithm bcrypt); so a move to a managed service keeps passwords
+- https://auth0.com/blog/cimd-vs-dcr-mcp-registration/ - CIMD risks: SSRF on the fetch (block internal and loopback, short timeout, size cap), localhost redirect ambiguity, domain proof is not trust; DCR risks: unbounded client growth, registration flooding, name spoofing
+- https://raw.githubusercontent.com/spring-projects/spring-security/7.1.2/oauth2/oauth2-authorization-server/src/main/resources/org/springframework/security/oauth2/server/authorization/oauth2-authorization-schema.sql - Spring Security 7.1.2 ships oauth2-authorization-schema.sql, oauth2-authorization-consent-schema.sql and client/oauth2-registered-client-schema.sql; for PostgreSQL every blob becomes text and timestamp becomes timestamptz
+- https://docs.spring.io/spring-security/reference/7.1/servlet/oauth2/authorization-server/core-model-components.html - JdbcRegisteredClientRepository, JdbcOAuth2AuthorizationService, JdbcOAuth2AuthorizationConsentService persist clients, authorizations and consents; in-memory defaults are for development only; OAuth2TokenCustomizer<JwtEncodingContext> shapes access-token claims
+- https://docs.spring.io/spring-security/reference/7.1/servlet/authentication/passkeys.html - Passkeys: webAuthn(...) DSL with spring-security-webauthn; in-memory by default; JdbcPublicKeyCredentialUserEntityRepository and JdbcUserCredentialRepository beans for persistence
+- https://vaadin.com/docs/v25/flow/integrations/spring/oauth2 - Vaadin 25: VaadinSecurityConfigurer.oauth2LoginPage(...) for OAuth2 login; no documented recipe found for a non-Vaadin form login page with the configurer
+- https://www.ory.com/blog/secure-account-linking-iam-sso-oidc-saml - Never auto-link on a matching e-mail alone; require current proof of ownership (password or second factor) at link time; automatic linking only for providers meeting strict requirements
+- https://workos.com/blog/oauth-auto-link-email-account-takeover - An absent or false email_verified never links; do not assume a provider's e-mail is verified; auto-link enables account takeover
+- https://supertokens.com/docs/post-authentication/account-linking/security-considerations - Pre-account hijacking: an existing account whose e-mail was never verified is not linkable; require an e-mail proof step before linking
+- https://docs.spring.io/spring-security/reference/7.1/servlet/exploits/csrf.html - Thymeleaf forms get the CSRF token automatically (RequestDataValueProcessor); FreeMarker and Mustache are not listed and need the token added by hand
+- https://docs.spring.io/spring-boot/reference/web/servlet.html - Boot auto-configures FreeMarker, Groovy, Thymeleaf and Mustache; templates from src/main/resources/templates; avoid JSP
+- https://github.com/spring-projects/spring-security/issues/18375 - Spring Security issue 'Support for OAuth Client ID Metadata Document' still open on 2026-11-23, no milestone: CIMD is not built into Spring Security
+- https://github.com/spring-projects/spring-security/issues/18793 - Refresh tokens for public clients: not issued by default; maintainer says enable via customization (duplicate of spring-authorization-server#1430)
+- https://github.com/spring-attic/spring-authorization-server/issues/1430 - Recipe for public-client refresh: a custom refresh-token generator plus an AuthenticationConverter returning an authenticated OAuth2ClientAuthenticationToken for the refresh grant, matching client_id to the token
+- https://docs.spring.io/spring-authorization-server/reference/guides/how-to-pkce.html - Spring Authorization Server does not issue refresh tokens to public clients (1.x guide; no 7.x reversal found); PKCE required by default
+- https://github.com/spring-ai-community/mcp-security/blob/main/mcp-authorization-server/src/main/java/org/springaicommunity/mcp/security/authorizationserver/config/McpAuthorizationServerConfigurer.java - mcp-authorization-server configurer (268 lines): open DCR via the built-in openRegistrationAllowed(true), empty-scope registration converter, client_id_metadata_document_supported metadata claim, aud from the resource parameter (ResourceIdentifierAudienceTokenCustomizer), skips consent for scopeless requests (McpNoScopeClientConsentNotRequired), default OAuth2RefreshTokenGenerator (no public-client refresh); several classes live in org.springframework.security.* packages
+- https://raw.githubusercontent.com/spring-projects/spring-security/7.1.2/oauth2/oauth2-authorization-server/src/main/java/org/springframework/security/oauth2/server/authorization/token/OAuth2RefreshTokenGenerator.java - 7.1.2 source: OAuth2RefreshTokenGenerator returns null for a public client on the authorization-code grant ('Do not issue refresh token to public client')
+- https://raw.githubusercontent.com/spring-projects/spring-security/7.1.2/oauth2/oauth2-resource-server/src/main/java/org/springframework/security/oauth2/server/resource/web/BearerTokenAuthenticationEntryPoint.java - 7.1.2 source: BearerTokenAuthenticationEntryPoint puts resource_metadata (default /.well-known/oauth-protected-resource) into the WWW-Authenticate challenge
+- https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http - MCP 2026-07-28 Streamable HTTP: Mcp-Method and Mcp-Name headers REQUIRED for clients and must match the body; Origin must be validated; sessions removed
+- https://docs.spring.io/spring-security/reference/7.1/servlet/oauth2/login/core.html - CommonOAuth2Provider pre-defines Google, GitHub, Facebook, X and Okta; social login is oauth2Login on the same login page chain
 
 ## Related
 
 - [improvement-257](../completed/tasks/improvement-257-mcp-tool-layer-duplicates-the-rest-api-find-the-simplest-way-to-remove-it.md): the web-chat scenario. Its sign-in decisions 5 to 8 are handled here.
+- [improvement-262](improvement-262-assistant-created-content-is-limited-marked-and-reviewable-spam-and-abuse-protection.md): needs the client identity and the restricted rights of the pass; blocked on this task.
 - [improvement-259](improvement-259-generic-openapi-mcp-engine-no-per-operation-code-serves-several-rest-apis.md) and [improvement-260](improvement-260-rest-api-describes-itself-completely-and-writes-its-catalog-file-at-build.md): the tool-layer and REST description lines that run next to this task.
-- [`backlog/research/mcp-simplify/plan-human.md`](../research/mcp-simplify/plan-human.md): the web-chat section of the first research plan.
-- [`.claude/rules/marketplace-mcp.md`](../../.claude/rules/marketplace-mcp.md), [`.claude/rules/marketplace-rest-api.md`](../../.claude/rules/marketplace-rest-api.md) and [`.claude/rules/marketplace-app.md`](../../.claude/rules/marketplace-app.md).
+- [improvement-258](improvement-258-mcp-prompts-and-resources-carry-the-site-filters-and-the-creation-checklists-pilot.md): which actions the assistant sees, and "Testing locally" with Claude Code.
+- [improvement-100](improvement-100-forgot-password-flow-missing.md): password recovery; social login and e-mail infrastructure come later and touch it.
+- [`.claude/rules/marketplace-mcp.md`](../../.claude/rules/marketplace-mcp.md), [`.claude/rules/marketplace-rest-api.md`](../../.claude/rules/marketplace-rest-api.md), [`.claude/rules/marketplace-app.md`](../../.claude/rules/marketplace-app.md), [`.claude/rules/apikey-spring-boot-starter.md`](../../.claude/rules/apikey-spring-boot-starter.md).
 
 ## Operational notes
 - token_cost_review: n/a
-- token_cost_research: n/a
+- token_cost_research: 918355
 - token_cost_verification: n/a
 - review_signal_ratio: n/a
 - context_loading_task_type: n/a
@@ -79,4 +659,12 @@ Out of scope: protection against spam and abuse ([improvement-262](improvement-2
 - haiku_decomposition_used: n/a
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
-- adrs_referenced: none
+- adrs_referenced: ADR-078 (marketplace-app), ADR-087 (marketplace-app), ADR-088 (marketplace-app), ADR-092 (marketplace-app), ADR-097 (marketplace-app)
+
+### Agent calls
+- deep research of the sign-in design and the plan | subagent_type=deep-researcher | tokens=253236 | tool_uses=108 | duration_s=5902 | mode=background | batch=solo
+- facts about the API key starter (read only) | subagent_type=general-purpose (haiku) | tokens=93307 | tool_uses=10 | duration_s=92 | mode=background | batch=readers
+- facts about the site's sign-in (read only) | subagent_type=general-purpose (haiku) | tokens=123513 | tool_uses=21 | duration_s=221 | mode=background | batch=readers
+- facts about the authorization rules (read only) | subagent_type=general-purpose (haiku) | tokens=127599 | tool_uses=20 | duration_s=217 | mode=background | batch=readers
+- web check of four open points | subagent_type=general-purpose (sonnet) | tokens=88395 | tool_uses=40 | duration_s=371 | mode=background | batch=readers
+- machine plan rewrite against the code | subagent_type=general-purpose (fable) | tokens=232305 | tool_uses=36 | duration_s=697 | mode=background | batch=solo

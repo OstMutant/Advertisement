@@ -98,7 +98,8 @@ ADR-007. Unblocks `improvement-073`'s external API scope. See `completed/BACKLOG
 
 | Priority | Tier | Tasks (in execution order) | One pass = |
 |---|---|---|---|
-| Top | 🟡 | 261 | improvement-261 — one sign-in system for the site's UI, the REST API and web-chat assistants; unifies login for people and assistants; web-chat access depends on it |
+| Top | 🟡 | 267 | improvement-267 — six small review fixes (no enrichment for an empty REST page, `@Min(0)` on `page` everywhere, the MCP reply-deletion description, a tab not switched for a deleted profile, no redundant gallery refresh, no second lookup in `UserProfileService.save`) and one open design question about the `promoted` sort display |
+| Top | 🟡 | 261 | improvement-261 — one sign-in system for the site's UI, the REST API and web-chat assistants; unifies login for people and assistants; web-chat access depends on it; the design is decided and an executable 9-phase plan is in the task, execution starts with phase 0 |
 | Top | 🟡 | 262 | improvement-262 — assistant-created content is limited, marked and reviewable: a stricter creation limit per assistant pass, a mark "created through an assistant", the chat client's confirmation of writes; blocked on improvement-261 |
 | Top | 🟡 | 259 | improvement-259 — generic OpenAPI-driven MCP engine with no per-operation code that can serve several REST APIs; plan ready, waiting for decisions |
 | Top | 🟡 | 260 | improvement-260 — the REST API describes itself completely (headers, descriptions) and writes its catalog file during its own build; supports improvement-259 |
@@ -114,11 +115,12 @@ ADR-007. Unblocks `improvement-073`'s external API scope. See `completed/BACKLOG
 
 Details, links, and per-batch rationale below.
 
-### Top priority — improvement-261, improvement-262, improvement-259, improvement-260, improvement-248
+### Top priority — improvement-267, improvement-261, improvement-262, improvement-259, improvement-260, improvement-248
 
 | Task | Origin | What |
 |---|---|---|
-| [improvement-261](tasks/improvement-261-one-sign-in-system-for-the-site-ui-the-rest-api-and-web-chat-assistants.md) | New (sign-in route of improvement-257) | One sign-in system for the site's UI, the REST API and web-chat assistants; unifies login for people and assistants; web-chat access depends on it |
+| [improvement-267](tasks/improvement-267-minor-review-fixes-rest-list-enrichment-page-validation-mcp-description-ui-cleanups.md) | New (codebase review, checked against the code 2026-11-23; the user asked for the top of the backlog) | Six small fixes: no enrichment for an empty page in two REST lists, `@Min(0)` on `page` in five controllers, the edit window in the MCP `deleteFeedbackReply` description, `MainView` switches the tab only when the profile opens, `AttachmentGallery.loadFromSnapshotId` without a redundant refresh, no second lookup in `UserProfileService.save`; plus one open question about the `promoted` sort display |
+| [improvement-261](tasks/improvement-261-one-sign-in-system-for-the-site-ui-the-rest-api-and-web-chat-assistants.md) | New (sign-in route of improvement-257) | One sign-in system for the site's UI, the REST API and web-chat assistants; unifies login for people and assistants; web-chat access depends on it; the design is decided and an executable 9-phase plan is in the task, execution starts with phase 0 |
 | [improvement-262](tasks/improvement-262-assistant-created-content-is-limited-marked-and-reviewable-spam-and-abuse-protection.md) | New (split from improvement-257, former decision 9 of its first research) | Assistant-created content is limited, marked and reviewable: a stricter creation limit per assistant pass, a mark "created through an assistant", the chat client's confirmation of writes; blocked on improvement-261 |
 | [improvement-259](tasks/improvement-259-generic-openapi-mcp-engine-no-per-operation-code-serves-several-rest-apis.md) | New (refines line A of improvement-257) | Generic OpenAPI-driven MCP engine with no per-operation code that can serve several REST APIs; investigation first, then a plan |
 | [improvement-260](tasks/improvement-260-rest-api-describes-itself-completely-and-writes-its-catalog-file-at-build.md) | New (REST side of improvement-259) | The REST API describes itself completely (headers, descriptions) and writes its catalog file during its own build; supports improvement-259 |
