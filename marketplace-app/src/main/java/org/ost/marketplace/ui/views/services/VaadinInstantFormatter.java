@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 
+/** InstantFormatter implementation that delegates to TimeZoneUtil.formatInstantHuman. */
 @Service
 public class VaadinInstantFormatter implements InstantFormatter {
 

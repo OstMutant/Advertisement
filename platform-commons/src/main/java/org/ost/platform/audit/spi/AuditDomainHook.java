@@ -12,7 +12,7 @@ import java.util.Set;
 /**
  * Combines actor name resolution, entity existence checks, and snapshot type casting —
  * all are domain lookups that audit-starter delegates to marketplace.
- * Marketplace implements this against its own user and entity repositories.
+ * marketplace-orchestrator implements this through its EntityExistenceService and UserActorNameService.
  * Injected via {@code ObjectProvider} — gracefully absent when not registered.
  */
 public interface AuditDomainHook {

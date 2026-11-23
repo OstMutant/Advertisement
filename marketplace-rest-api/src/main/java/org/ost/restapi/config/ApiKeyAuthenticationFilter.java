@@ -10,19 +10,12 @@ import org.ost.orchestrator.services.ApiKeyManagementService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.preauth.PreAuthenticatedAuthenticationToken;
-import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
 
-/**
- * Resolves an {@code Authorization: Bearer <key>} header into a plain {@code Long} user-id
- * principal on the security context, via {@link ApiKeyManagementService}. Never touches an
- * authentication already established by another mechanism (e.g. HTTP Basic on the key-issuance
- * endpoint).
- */
-@Component
+/** Resolves a Bearer key into a {@code Long} user-id principal; leaves an existing authentication (e.g. HTTP Basic) untouched. */
 @RequiredArgsConstructor
 public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
 

@@ -4,6 +4,7 @@ import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import lombok.NonNull;
 
+/** Trash-icon action button in the error colour; click propagation is stopped by BaseActionButton. */
 public class DeleteActionButton extends BaseActionButton {
 
     public DeleteActionButton(@NonNull String tooltip, @NonNull Runnable onClick) {

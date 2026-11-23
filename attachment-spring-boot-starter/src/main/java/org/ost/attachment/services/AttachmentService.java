@@ -15,6 +15,8 @@ import org.ost.platform.core.model.EntityType;
 import org.ost.platform.core.spi.CurrentActorHook;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -24,11 +26,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/**
- * Uploads, deletes, restores, and lists attachments -- coordinates {@link StorageService} (the
- * file bytes) with {@link AttachmentRepository} (the row) and {@link AttachmentSnapshotService}
- * (the audit/restore trail) behind every mutating call.
- */
+/** Uploads, deletes, restores and lists attachments; snapshots are captured on upload, video add, temp commit and explicit capture, not by `uploadWithoutSnapshot` or `commitTempUploadsQuiet`. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -66,21 +64,34 @@ public class AttachmentService {
     @Transactional
     public AttachmentItemDto upload(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull String filename,
                                     @NonNull InputStream inputStream, long contentLength, @NonNull String contentType) {
+        return store(entityType, entityId, filename, inputStream, contentLength, contentType, true);
+    }
+
+    @Transactional
+    public AttachmentItemDto uploadWithoutSnapshot(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull String filename,
+                                                   @NonNull InputStream inputStream, long contentLength, @NonNull String contentType) {
+        return store(entityType, entityId, filename, inputStream, contentLength, contentType, false);
+    }
+
+    private AttachmentItemDto store(EntityType entityType, Long entityId, String filename, InputStream inputStream,
+                                    long contentLength, String contentType, boolean captureSnapshot) {
         log.info("Attachment upload: entityType={}, entityId={}, filename={}, size={}",
                 entityType, entityId, filename, contentLength);
-        InputStream validated = AttachmentContentTypeValidator.validate(inputStream, filename, contentType);
-        String url = storageService.upload(folder(entityType, entityId), filename, validated, contentLength, contentType);
-        closeQuietly(validated);
+        AttachmentContentTypeValidator.Validated validated = AttachmentContentTypeValidator.validate(inputStream, filename, contentType);
+        String storedType = validated.contentType();
+        String url = uploadAndClose(folder(entityType, entityId), filename, validated, contentLength, storedType);
         try {
             Attachment saved = attachmentRepository.save(Attachment.builder()
                     .entityType(entityType)
                     .entityId(entityId)
                     .url(url)
                     .filename(filename)
-                    .contentType(contentType)
+                    .contentType(storedType)
                     .size(contentLength)
                     .build());
-            captureMediaChanges(entityType, entityId);
+            if (captureSnapshot) {
+                captureMediaChanges(entityType, entityId);
+            }
             return saved.toDto();
         } catch (Exception e) {
             storageService.delete(url);
@@ -120,10 +131,10 @@ public class AttachmentService {
     public TempAttachmentDto uploadTemp(@NonNull String tempSessionId, @NonNull String filename,
                                         @NonNull InputStream inputStream, long contentLength,
                                         @NonNull String contentType) {
-        InputStream validated = AttachmentContentTypeValidator.validate(inputStream, filename, contentType);
-        String tempUrl = storageService.upload("temp/%s".formatted(tempSessionId), filename, validated, contentLength, contentType);
-        closeQuietly(validated);
-        return new TempAttachmentDto(tempUrl, filename, contentType, contentLength);
+        AttachmentContentTypeValidator.Validated validated = AttachmentContentTypeValidator.validate(inputStream, filename, contentType);
+        String storedType = validated.contentType();
+        String tempUrl = uploadAndClose("temp/%s".formatted(tempSessionId), filename, validated, contentLength, storedType);
+        return new TempAttachmentDto(tempUrl, filename, storedType, contentLength);
     }
 
     public void commitTempUploads(@NonNull EntityType entityType, @NonNull Long entityId,
@@ -132,6 +143,7 @@ public class AttachmentService {
         captureMediaChanges(entityType, entityId);
     }
 
+    /** Copies the temp files into the entity's folder and saves their rows; the temp objects go after the surrounding transaction commits (at once without one), so a rolled-back save leaves them for a retry. */
     public void commitTempUploadsQuiet(@NonNull EntityType entityType, @NonNull Long entityId,
                                        @NonNull List<TempAttachmentDto> temps) {
         String folder = folder(entityType, entityId);
@@ -140,7 +152,7 @@ public class AttachmentService {
             for (TempAttachmentDto t : temps) {
                 String finalUrl = AttachmentMediaContentType.isEmbedded(t.contentType())
                         ? t.tempUrl()
-                        : storageService.move(t.tempUrl(), folder, t.filename());
+                        : storageService.copy(t.tempUrl(), folder, t.filename());
                 toSave.add(Attachment.builder()
                         .entityType(entityType)
                         .entityId(entityId)
@@ -156,6 +168,25 @@ public class AttachmentService {
                     .filter(a -> !AttachmentMediaContentType.isEmbedded(a.getContentType()))
                     .forEach(a -> storageService.delete(a.getUrl()));
             throw e;
+        }
+        Runnable deleteTemps = () -> temps.stream()
+                .filter(t -> !AttachmentMediaContentType.isEmbedded(t.contentType()))
+                .forEach(t -> {
+                    try {
+                        storageService.delete(t.tempUrl());
+                    } catch (Exception e) {
+                        log.warn("Failed to delete temp upload {}", t.tempUrl(), e);
+                    }
+                });
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    deleteTemps.run();
+                }
+            });
+        } else {
+            deleteTemps.run();
         }
     }
 
@@ -194,6 +225,16 @@ public class AttachmentService {
     }
 
     // ── internals ────────────────────────────────────────────────────────────
+
+    // Uploads the validated stream and closes it whether or not the upload succeeds.
+    private String uploadAndClose(String folder, String filename, AttachmentContentTypeValidator.Validated validated,
+                                  long contentLength, String storedType) {
+        try {
+            return storageService.upload(folder, filename, validated.stream(), contentLength, storedType);
+        } finally {
+            closeQuietly(validated.stream());
+        }
+    }
 
     // Logged, not thrown -- a close failure shouldn't turn a successful upload into a reported one.
     private static void closeQuietly(InputStream inputStream) {

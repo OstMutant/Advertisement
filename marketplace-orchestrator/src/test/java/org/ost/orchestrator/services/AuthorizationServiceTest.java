@@ -40,7 +40,7 @@ class AuthorizationServiceTest {
     }
 
     private void stubActor(UserDto actor) {
-        when(actorLookupService.findById(ACTING_ID)).thenReturn(Optional.of(actor));
+        when(actorLookupService.findActiveById(ACTING_ID)).thenReturn(Optional.of(actor));
     }
 
     private void stubRole(UserDto actor, boolean admin, boolean moderator) {
@@ -175,7 +175,7 @@ class AuthorizationServiceTest {
 
     @Test
     void canEditRole_missingActor_false() {
-        when(actorLookupService.findById(ACTING_ID)).thenReturn(Optional.empty());
+        when(actorLookupService.findActiveById(ACTING_ID)).thenReturn(Optional.empty());
 
         assertThat(service.canEditRole(ACTING_ID, OWNER_ID)).isFalse();
     }
@@ -300,7 +300,7 @@ class AuthorizationServiceTest {
 
     @Test
     void canOperate_missingActor_false() {
-        when(actorLookupService.findById(ACTING_ID)).thenReturn(Optional.empty());
+        when(actorLookupService.findActiveById(ACTING_ID)).thenReturn(Optional.empty());
 
         assertThat(service.canOperate(ACTING_ID, OWNER_ID)).isFalse();
     }
@@ -336,7 +336,7 @@ class AuthorizationServiceTest {
 
     @Test
     void canEditAccount_missingActor_false() {
-        when(actorLookupService.findById(ACTING_ID)).thenReturn(Optional.empty());
+        when(actorLookupService.findActiveById(ACTING_ID)).thenReturn(Optional.empty());
 
         assertThat(service.canEditAccount(ACTING_ID, OWNER_ID)).isFalse();
     }

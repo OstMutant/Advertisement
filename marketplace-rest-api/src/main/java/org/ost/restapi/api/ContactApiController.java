@@ -36,14 +36,14 @@ public class ContactApiController {
     private final ContactAccessService contactAccessService;
 
     @Operation(operationId = "getAdvertisementContact", summary = "List the contact channels set for an advertisement",
-            description = "Public. Only which channels exist, never their values; an advertisement shows its owner's provider-profile contact. Empty when none is set.")
+            description = "Public. Only which channels exist, never their values; an advertisement shows its owner's provider-profile contact. Empty when none is set; 404 when the advertisement is unknown.")
     @GetMapping("/advertisements/{id}/contact")
     public ChannelsResponse advertisementContact(@PathVariable @NonNull Long id) {
         return new ChannelsResponse(contactRevealService.availableChannels(EntityType.ADVERTISEMENT, id));
     }
 
     @Operation(operationId = "getProviderProfileContact", summary = "List the contact channels set for a provider profile",
-            description = "Public. Only which channels exist, never their values. Empty when none is set.")
+            description = "Public. Only which channels exist, never their values. Empty when none is set; 404 when the profile is unknown.")
     @GetMapping("/provider-profiles/{id}/contact")
     public ChannelsResponse providerProfileContact(@PathVariable @NonNull Long id) {
         return new ChannelsResponse(contactRevealService.availableChannels(EntityType.PROVIDER_PROFILE, id));

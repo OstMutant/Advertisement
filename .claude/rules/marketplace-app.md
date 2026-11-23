@@ -45,7 +45,7 @@ public class MyPanel extends Div
 }
 ```
 
-Instantiation via `UiComponentFactory<MyPanel>` (declared as a bean in `ComponentFactoryConfig`):
+Instantiation via `UiComponentFactory<MyPanel, MyPanel.Parameters>` (declared as a bean in `ComponentFactoryConfig`):
 ```java
 componentFactory.build(MyPanel.Parameters.builder().entityId(id).onSave(onSave).build());
 ```
@@ -69,12 +69,193 @@ componentFactory.build(MyPanel.Parameters.builder().entityId(id).onSave(onSave).
 
 ---
 
-## Overlay, View, and Query Layer Rules
+## Overlay Pattern
 
-Detailed cross-cutting rules for the Overlay pattern (OverlaySession, switchTo vs launchSession,
-currentFormHandler reset, afterSave update), View pattern (init() structure, refresh() guard),
-Query Layer (FilterMeta/SortMeta Fields.* constants), Form Handler pattern (buildBinder, history
-button), and Breadcrumb pattern (BreadcrumbStep) are documented in: @../.claude/rules.md
+### OverlaySession — immutable state machine
+Every overlay uses a private `record OverlaySession` holding its `mode`, the domain DTO being shown, the save/close callbacks and an `enteredFromView` flag; the exact fields differ per overlay (see `AdvertisementOverlay`).
+Mode transitions return new instances — never mutate fields directly:
+```java
+session = session.toEdit();          // correct
+session = session.toView();          // correct
+session = session.withEntity(fresh); // correct — after save
+session.mode = Mode.EDIT;            // wrong — record, mutation is impossible
+```
+
+### switchTo() — the only way to transition between modes
+Always call `switchTo()` to transition between overlay modes. Never call `launchSession()`
+for transitions — `launchSession()` resets the entire layout and triggers an unnecessary
+JS scroll-reset. `launchSession()` is only for the initial overlay open.
+
+```java
+// correct — transitioning between modes
+session = session.toEdit();
+switchTo();
+
+// wrong — resets layout
+session = session.toEdit();
+launchSession(this::switchTo);
+```
+
+### currentFormHandler — reset before switchTo()
+At the start of `switchTo()` always reset `currentFormHandler = null` before the switch expression.
+Without this, after VIEW→EDIT→VIEW the handler remains non-null and `hasUnsavedChanges()`
+returns `true` even though the form is already closed.
+
+```java
+@Override
+protected void switchTo() {
+    currentFormHandler = null;  // always the first line
+    OverlayModeHandler handler = switch (session.mode()) { ... };
+    ...
+}
+```
+
+### proceed() — update entity in session
+After a successful save `handleSave()` of `AbstractEntityOverlay` calls `afterSave(true)` and then `proceed()`.
+In EDIT mode `proceed()` always updates the entity in the session via `withEntity()`:
+```java
+if (session.mode() == Mode.EDIT) {
+    XxxDto fresh = currentFormHandler.getSavedXxxDto();   // e.g. getSavedInfoDto() in AdvertisementOverlay
+    if (fresh != null) session = session.withEntity(fresh);
+} else {
+    closeToList();
+}
+```
+
+### discardChanges() — the only name for resetting a form
+The method for resetting form state in FormOverlayModeHandler is always named `discardChanges()`.
+In `doCancel()` of the overlay always call it before transitioning:
+```java
+if (currentFormHandler != null) currentFormHandler.discardChanges();
+```
+
+---
+
+## View Pattern
+
+### init() — structure and visibility
+The `@PostConstruct init()` method in all View classes is always `protected`, never `public`.
+The order inside init() is fixed:
+
+```java
+@PostConstruct
+protected void init() {
+    // 1. CSS class and sizing
+    // 2. Build main component (grid / container)
+    // 3. Build contentWrapper
+    // 4. add(contentWrapper, overlay)
+    // 5. Subscriptions (queryBar, pagination, shortcuts)
+    // 6. settingsPaginationBinding.register(...)
+    // 7. refresh()
+}
+```
+
+Do not split init() into small `initXxx()` methods if each does 1–2 lines.
+Extract into a separate method only when logic is complex (e.g. Grid column configuration
+via a dedicated `*GridConfigurator` class).
+
+### refresh() — always with try/catch
+The `refresh()` method in all View classes is always `private` and always guarded:
+
+```java
+private void refresh() {
+    try {
+        // fetch + render logic
+    } catch (ConstraintViolationException ex) {
+        log.warn("Validation error: {}", ex.getMessage(), ex);
+        showValidationErrors(ex);
+        clearContent();
+        paginationBar.setTotalCount(0);
+    } catch (Exception ex) {
+        log.error("Failed to refresh view", ex);
+        notificationService.error(...);
+        clearContent();
+        paginationBar.setTotalCount(0);
+    } finally {
+        queryStatusBar.update(); // if queryStatusBar is present in this view
+    }
+}
+```
+
+Never leave `refresh()` without try/catch — an unhandled exception means a blank screen for the user.
+
+### Refresh method name
+The data refresh method in a View is always named `refresh()`, never `refreshGrid()`,
+`refreshData()`, or any other variant.
+
+---
+
+## Query Layer Pattern
+
+### FilterMeta and SortMeta — Fields.* constants only
+In `*SortMeta` and `*FilterMeta` classes, fields always reference typed `Fields.*` constants
+from the DTO, never raw strings:
+
+```java
+// correct — compiler catches renames
+SortFieldMeta.of(AdvertisementInfoDto.Fields.updatedAt, ADVERTISEMENT_SORT_UPDATED_AT)
+
+// wrong — silent failure on refactoring
+SortFieldMeta.of("updatedAt", ADVERTISEMENT_SORT_UPDATED)
+```
+
+---
+
+## Form Handler Pattern
+
+### buildBinder() — separate method
+Binder creation and field binding logic is always extracted into a separate `buildBinder(<Dto> dto)`
+method, never inlined into `activate()`.
+
+### History access — an icon button opening EntityActivityOverlay, not a tab
+`AbstractFormOverlayModeHandler` has no tab machinery (see `.claude/nav/adr-index.md`).
+`layout.setContent(...)` is called unconditionally;
+history/restore is a header-action icon button (`.{domain}-history-button`) that opens the shared
+`EntityActivityOverlay` (`ui/views/components/audit/`) stacked on top via `BaseOverlay.openNested()`:
+
+```java
+private UiIconButton buildHistoryButton() {
+    UiIconButton historyBtn = new UiIconButton(getValue(USER_ACTIVITY_BUTTON), VaadinIcon.CLOCK.create());
+    historyBtn.addClassName("user-history-button");
+    historyBtn.addClickListener(_ -> entityActivityOverlay.openFor(EntityActivityOverlay.Parameters.builder()
+            .entityRef(new EntityRef(EntityType.USER, params.getUser().id()))
+            .parentSteps(params.getBreadcrumbSteps())
+            .parentFormLabel(params.getUser().name())
+            .currentLabelKey(USER_ACTIVITY_BUTTON)
+            .onRestoreRequested(this::handleRestoreFromActivity)
+            .build()));
+    return historyBtn;
+}
+```
+
+---
+
+## Breadcrumb Pattern
+
+### BreadcrumbStep — a growing stack, not a fixed back-link
+`record BreadcrumbStep(String label, Runnable onClick)` (`ui/views/components/overlay/`) — `label`
+is an already-resolved `String` (not an `I18nKey`), so it also fits dynamic labels (e.g.
+the user name passed as `parentFormLabel` to `EntityActivityOverlay`). `AbstractEntityOverlay.buildBreadcrumbSteps()` returns the
+list-tab step by default, plus a "View" step (`OVERLAY_BREADCRUMB_VIEW`) whenever
+`isEditMode() && enteredFromView()` — never rewrite existing segments when navigating deeper, only
+append. `OverlayLayout.setBreadcrumbLinks(List<Component>)` renders the chain with `›` separators
+only *between* links. `EntityActivityOverlay.openFor(...)` extends the calling overlay's own
+`buildBreadcrumbSteps()` (passed as `parentSteps`) with one more segment (`parentFormLabel`), so
+the nested history overlay's breadcrumb reflects the real navigation path taken, not a fixed
+2-segment pair. See `.claude/nav/adr-index.md` for the full history of this design.
+
+---
+
+## Reference Implementations
+
+When adding a new domain, use these as reference:
+- View: `AdvertisementsView` (init structure) + `UserView` (refresh guard)
+- Overlay: `AdvertisementOverlay` (OverlaySession, afterSave, mode switching)
+- ViewModeHandler: `AdvertisementViewOverlayModeHandler` (AbstractViewOverlayModeHandler)
+- FormModeHandler: `AccountNameFormModeHandler` (buildBinder separate)
+- QueryBlock: `AdvertisementQueryBlock` and `UserQueryBlock` (identical structure)
+- FilterMeta: `AdvertisementFilterMeta` (Fields.* constants)
+- SortMeta: `AdvertisementSortMeta` (Fields.* constants)
 
 ---
 
@@ -87,9 +268,8 @@ Translation keys — single consolidated enum:
 
 **Rules:**
 - Never use raw `MessageSource` directly in UI components — use `I18nService.get(I18nKey)`.
-- Never use `msg(String key, String fallback)` — missing keys must fail fast, not silently fall back.
 - Never build keys dynamically: `"changes.field." + fieldName` — use typed enum with explicit mapping. `AuditTimelineRowRenderer`'s `labelFor(EntityType, String rawFieldKey)` is the one place resolving a raw DTO field-name constant to its label — a `switch` on the already-compiler-checked `Fields.*` constant, not a dynamically-built key, so it already follows this rule rather than needing an exception.
-- `I18nParams` interface: implement `getI18nService()` to get `getValue(I18nKey, ...)` and `formatAction(ActionType)` as defaults.
+- `I18nParams` interface: implement `getI18nService()` to get `getValue(I18nKey, ...)` as a default.
 
 ---
 
@@ -98,7 +278,7 @@ Translation keys — single consolidated enum:
 `@EnableMethodSecurity` is active. **Never put `@PreAuthorize` at class level on service beans.** Vaadin initializes view beans on the first HTTP request before the user authenticates; a class-level annotation causes an `AuthorizationDeniedException` during view wiring, preventing any view from loading.
 
 - Method-level `@PreAuthorize` is fine for REST controller endpoints.
-- Services (`AdvertisementService`, `ActivityService`, etc.) intentionally have no `@PreAuthorize`.
+- Services (e.g. `AuthService`) intentionally have no `@PreAuthorize`.
 - Non-Vaadin REST controllers live in the sibling `marketplace-rest-api` module, not here — see
   `.claude/rules/marketplace-rest-api.md`. `GET /health` and `GET /sitemap.xml` (both routed from
   that module) still need their own explicit `permitAll()` rule in *this* module's own
@@ -125,15 +305,15 @@ Translation keys — single consolidated enum:
 - `*Overlay` — full-screen Vaadin overlay (extends `AbstractEntityOverlay` or `BaseOverlay`).
 - `*Config` — Spring `@Configuration` class. Infrastructure-level configs live in `config/`. Feature-scoped factory configs stay next to the components they configure.
 
-→ SPI interface naming (`*Port`, `*Hook`): @platform-commons/CLAUDE.md
+→ SPI interface naming (`*Port`, `*Hook`): `.claude/rules/platform-commons.md`
 
 ### Package structure
 - `config/` — app-level Spring configuration (`config/db/`, `config/ui/`, `config/seo/` for sub-domains)
 - `services/auth/` — authentication (`AuthService` — login/logout + rate limiting, `AuthContextService` — current-user context)
 - `services/i18n/` — `I18nKey` enum, `I18nService`, `I18nServiceImpl`, `LocaleProvider`, `InstantFormatter`
-- `services/security/` — `AccessEvaluator` (role/ownership checks live in `user-spring-boot-starter` — see this module's own `README.md` "Responsibilities" section)
-- `spi/` — thin, dedicated forwarders over a UI-shell resource, implementing the `UiLabelHook`/`SessionActorHook` SPIs that `marketplace-orchestrator`'s own `AuditDomainHookImpl`/`CurrentActorHookImpl`/`ActivityEnrichHookImpl` call through — see `.claude/rules/marketplace-orchestrator.md`'s "Forwarder SPI pattern" for the full table. `UiLabelHookImpl` wraps `I18nService` (`translateActorDeletedSuffix`, `labelFor(AdKind)`, `markDeleted(String)` — wraps a name in strikethrough markup, `noMediaPlaceholder()` — one interface, since all four wrap the same resource or produce presentation output); `SessionActorHookImpl` wraps `AuthContextService`. Three more forwarder SPIs are implemented directly by an existing class in its own natural package instead of a dedicated `spi/` wrapper, since each already owns the wrapped resource: `UiLocaleHookImpl` (`ui/views/services/`) implements `UiLocaleHook` over the UI-scoped `LocaleProvider`, the only locale class importing Vaadin; `SettingsPaginationService` (`ui/views/services/pagination/`) implements `SettingsChangeHook`; `AuthContextService` (`services/auth/`) implements `CurrentUserHook` against `SecurityContextHolder`. `AuditActivityEnrichHook`'s only real implementation, `ActivityEnrichHookImpl`, now lives in `marketplace-orchestrator` (not here) — see `.claude/rules/marketplace-orchestrator.md`.
-- `ui/core/` — `Configurable<T,P>`, `Initialization<T>`, `UiComponentFactory<T>`, `PaginationDefaults`
+- `services/security/` — `AccessEvaluator` (delegates role/ownership checks to `marketplace-orchestrator`'s `AuthorizationService` — see `.claude/rules/marketplace-orchestrator.md`)
+- `spi/` — thin, dedicated forwarders over a UI-shell resource, implementing the `UiLabelHook`/`SessionActorHook` SPIs that `marketplace-orchestrator`'s own `AuditDomainHookImpl`/`CurrentActorHookImpl`/`ActivityEnrichHookImpl` call through — see `.claude/rules/marketplace-orchestrator.md`'s "Forwarder SPI pattern" for the full table. `UiLabelHookImpl` wraps `I18nService` (`translateActorDeletedSuffix`, `labelFor(AdKind)`, `noMediaPlaceholder()` — one interface, since all three wrap the same resource); `SessionActorHookImpl` wraps `AuthContextService`. Three more forwarder SPIs are implemented directly by an existing class in its own natural package instead of a dedicated `spi/` wrapper, since each already owns the wrapped resource: `UiLocaleHookImpl` (`ui/views/services/`) implements `UiLocaleHook` over the UI-scoped `LocaleProvider`, the only locale class importing Vaadin; `SettingsPaginationService` (`ui/views/services/pagination/`) implements `SettingsChangeHook`; `AuthContextService` (`services/auth/`) implements `CurrentUserHook` against `SecurityContextHolder`. `AuditActivityEnrichHook`'s implementation, `ActivityEnrichHookImpl`, lives in `marketplace-orchestrator` — see `.claude/rules/marketplace-orchestrator.md`.
+- `ui/core/` — `Configurable<T,P>`, `Initialization<T>`, `UiComponentFactory<T, P>`, `PaginationDefaults`
 - `ui/dto/` — `Identifiable` and other shared UI DTOs
 - `ui/mappers/` — UI-form ↔ DTO mappers (`AdvertisementMapper`, `UserMapper`, `*FilterMapper`)
 - `ui/query/` — query-bar infrastructure (`QueryBlock`, `QueryStatusBar`, `filter/`, `sort/`, `elements/`, `utils/`)

@@ -13,6 +13,9 @@ Vaadin's server-push UI. No persistence, no Vaadin dependency, same shape as
   language switch — the same `marketplace-orchestrator`
   services `marketplace-app`'s own Vaadin forms call, so a REST write and a UI write go through
   identical validation/authorization/audit behavior.
+- Promoted provider profiles inside the one list: the list and the single read carry `promoted`,
+  `promotionReason`; `promoted=true`
+  keeps only promoted profiles, and the default order lists them first (`sort=promoted,asc` last).
 - Bearer API-key authentication (issuance gated by HTTP Basic) for every write; reads are public
   (mirroring the existing public Vaadin browsing experience) except the history, which needs a key. The caller's own key list hides revoked
   keys unless `includeRevoked=true` is passed, which returns them with a non-null `revokedAt`.
@@ -34,7 +37,7 @@ Vaadin's server-push UI. No persistence, no Vaadin dependency, same shape as
   is restored with `POST /api/taxons/{id}/restore`, which answers `409` when the taxon is not deleted.
 - Contacts: a public list of which channels (phone, Telegram, Viber) an advertisement or provider
   profile has, and a public reveal of one channel that records the view and, for Telegram and Viber,
-  returns a deep link that opens the chat; reveals are rate-limited per client address and viewer.
+  returns a deep link that opens the chat; reveals are rate-limited per client address and viewer. The channel list of an unknown advertisement or profile answers `404`.
   View counts per channel for the current month are readable by the owner, administrators and
   moderators.
 - Advertisement gallery: a public list of an advertisement's photos and video links, and bearer-authenticated upload of photos (JPEG, PNG, WebP, GIF, MP4, WebM; at most 50 MB per file), addition of a YouTube or Vimeo link, and removal of one item. At most 10 items per advertisement. Only the owner, administrators and moderators may change it, and every change is recorded on the advertisement's history.
@@ -73,8 +76,8 @@ the property above, outside the `/api/**` chains. `AuditApiController` serves th
 controllers read through `ActivityHistorySupport` (`api.audit`) instead of mapping audit data
 themselves. A write endpoint builds its save DTO from a nested request record carrying no `id`/`version` field at all
 (`id` from the path variable on update, `version` parsed from the `If-Match` header via
-`concurrency.ETagUtil`); a read endpoint attaches the resource's version as an `ETag` response
-header the same way. Any exception a controller or the orchestrator service throws is caught
+`concurrency.ETagUtil`); a read endpoint, and a write endpoint that returns the resource, attaches
+the resource's version as an `ETag` response header the same way. Any exception a controller or the orchestrator service throws is caught
 centrally by `ApiExceptionHandler` (`api.error`, `@RestControllerAdvice` scoped to
 `org.ost.restapi.api`) and mapped to the matching HTTP status. `OpenApiConfig` declares the two auth
 schemes Swagger UI's "Authorize" button offers, matching `ApiSecurityConfig`'s real dual-auth shape;
@@ -84,8 +87,7 @@ to keep in sync.
 ## Dependencies
 
 - `marketplace-orchestrator` — every controller composes results from this module's services only,
-  never a domain `*Port` directly (`AuthenticatedPrincipal` is the one allow-listed
-  `platform-commons` exception, same as `marketplace-app`).
+  never a domain `*Port` directly.
 - `springdoc-openapi-starter-webmvc-ui` — generates `/v3/api-docs`/`/swagger-ui/index.html` live
   from the controllers/DTOs already here; no hand-written endpoint descriptions to keep in sync.
 - No dependency on any starter's internal `util`/`services`/`repository` package — enforced by

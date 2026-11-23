@@ -26,15 +26,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * Covers improvement-045 item 3: the login-attempt rate-limiting counter in {@link AuthService}
- * (5 attempts / 15 min, keyed on {@code remoteAddr|email}). Scoped to the threshold/key/reset
- * logic that is actually ours to get wrong — not to Caffeine's own time-based expiry, which would
- * require either a real 15-minute wait or refactoring production code to accept an injectable
- * {@code Ticker} (out of scope for a test-only change). See {@code UserServiceTest} in
- * {@code integration-tests} for the equivalent coverage of {@code UserService.register()}'s
- * asymmetric counter (no key-on-email, no invalidate-on-success).
- */
+/** Tests the login rate limiter in {@link AuthService} (5 attempts per 15 minutes, keyed on remote address and email); Caffeine time-based expiry is not exercised. */
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
 
@@ -65,10 +57,7 @@ class AuthServiceTest {
         SecurityContextHolder.clearContext();
     }
 
-    // doReturn/doThrow, not when(...).thenReturn/thenThrow — these two helpers re-stub the same
-    // mock method back and forth within a single test; when(...) would invoke the mock to record
-    // the stub, which re-triggers whatever throwing behavior is already configured, before the
-    // new stub can be attached.
+    // doReturn/doThrow avoid invoking the mock while re-stubbing it within one test.
     private void stubSuccess() {
         Authentication authentication = mock(Authentication.class);
         doReturn(authentication).when(authenticationManager).authenticate(any());
@@ -130,9 +119,7 @@ class AuthServiceTest {
         stubSuccess();
         assertThat(authService.login(email, "correct")).isTrue();
 
-        // If the earlier success hadn't reset the counter, it would already be at 4 here and this
-        // second post-success failure would push it to 5 and the *next* call would throw — instead
-        // of asserting that indirectly, drive it past where a non-reset counter would have blocked.
+        // Without the reset, the earlier four failures would still count and the final call would throw.
         stubBadCredentials();
         for (int i = 0; i < 4; i++) {
             assertThat(authService.login(email, "wrong")).isFalse();
@@ -154,5 +141,17 @@ class AuthServiceTest {
 
         // Same IP, different email — must not be blocked by blockedEmail's attempts.
         assertThat(authService.login(otherEmail, "wrong")).isFalse();
+    }
+
+    @Test
+    void login_sameEmailInAnotherLetterCaseOrWithSpaces_sharesTheFailureCounter() {
+        stubBadCredentials();
+        String[] spellings = {"user@example.com", "USER@example.com", " User@Example.com ", "user@example.com", "USER@EXAMPLE.COM"};
+        for (String spelling : spellings) {
+            authService.login(spelling, "wrong");
+        }
+
+        assertThatThrownBy(() -> authService.login("user@example.com", "wrong"))
+                .isInstanceOf(TooManyAttemptsException.class);
     }
 }

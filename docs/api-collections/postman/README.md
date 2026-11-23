@@ -86,10 +86,8 @@ run:
 
 | Variable | Set by | Holds |
 |---|---|---|
-| `userId` | `registerUser` (step `auth.admin`) | id of the administrator's account, stored only when the registration answers 201 |
 | `userEmail` | `registerUser` (step `auth.user`) | e-mail of the ordinary user registered in this run, used as the basic-auth username of step `auth.userkey` |
-| `adminExists` | `issueApiKey` (step `auth.key`) | `yes` when the administrator's login answers 201, `no` when it answers 401; drives the `when` condition of steps `auth.admin` and `auth.adminkey` |
-| `adminKey` | `issueApiKey` (steps `auth.key` and `auth.adminkey`) | raw API key of the administrator; `auth.key` stores it only when the login succeeds, `auth.adminkey` after the registration |
+| `adminKey` | `issueApiKey` (step `auth.key`) | raw API key of the administrator, which the application creates when it first starts |
 | `adminId` | `listUsers` (step `users.admin`) | id of the default administrator |
 | `adminVersion` | `listUsers` (step `users.admin`) | version of the default administrator, sent as If-Match by step `users.adminrole` |
 | `userKey` | `issueApiKey` (step `auth.userkey`) | raw API key of the ordinary user |
@@ -98,6 +96,7 @@ run:
 | `adminRights` | `getMe` (step `auth.rights`) | `yes` when the role of the default account is administrator, `no` otherwise; drives the flow-level `when` of the flows that need an administrator |
 | `moderatorId`, `moderatorVersion`, `moderatorKey` | `registerUser`, `getUser`, `issueApiKey` (steps `modreg`, `modget`, `modkey` of the Taxons and Moderation flows) | id, version and raw API key of the moderator the flow registers and promotes |
 | `otherId`, `otherKey` | `registerUser`, `issueApiKey` (steps `feedback.other`, `feedback.otherkey`) | id and API key of the second ordinary user the Feedback flow registers |
+| `modOtherId`, `modOtherKey` | `registerUser`, `issueApiKey` (steps `moderation.other`, `moderation.otherkey`) | id and API key of the ordinary user the Moderation flow registers to write the review, since the profile owner cannot review their own profile |
 
 The flows after Authentication each create their own category and city (with the administrator's key)
 and their own data, use the ordinary user's key for user actions and delete what they created at the
@@ -117,7 +116,7 @@ end. They store the ids and versions they need under names that start with the f
 
 ## The MCP collection
 
-[`marketplace-mcp.postman_collection.json`](marketplace-mcp.postman_collection.json) runs the MCP server (`POST {{host}}/mcp`) through plain HTTP requests, so the same runner and the same coverage check cover it. Every tool of the server has a step in its flows; the allow-list file [`mcp-coverage-allowlist.txt`](../scripts/mcp-coverage-allowlist.txt) is empty and exists for a future gap. The flows are Setup, Account, Advertisements, Media, Provider profiles, Contacts, Feedback, Users, API keys, Infrastructure, Taxons, Moderation, Administration and Close. Setup makes sure the default administrator exists (a login that registers the account when it is missing, so the flow user is never the first account of an empty database and therefore a plain user), keeps its key as `adminKey`, registers the flow user, issues its API key, opens a session, lists the tools and then checks the administrator's rights with the step `setup.rights`, which sets `adminRights`. Taxons and Moderation register a moderator themselves (helper steps that promote it with the administrator's key) and start with the condition `when: adminRights=yes` (see [Roles](#roles-and-running-without-an-administrator)); the moderator's key is called `moderatorKey` as in the REST collection, because the role of a flow comes from the name of the key its steps use. The Administration flow does the administrator's work on a target user that the flow registers and deletes, mirroring the REST Users flow, and starts with the same flow condition. The other flows call the tools and delete what they create at the end. Feedback registers a second user and Users a throwaway user, both through `registerUser`, and issue their keys through `issueApiKey` with Basic authentication.
+[`marketplace-mcp.postman_collection.json`](marketplace-mcp.postman_collection.json) runs the MCP server (`POST {{host}}/mcp`) through plain HTTP requests, so the same runner and the same coverage check cover it. Every tool of the server has a step in its flows; the allow-list file [`mcp-coverage-allowlist.txt`](../scripts/mcp-coverage-allowlist.txt) is empty and exists for a future gap. The flows are Setup, Account, Advertisements, Media, Provider profiles, Contacts, Feedback, Users, API keys, Infrastructure, Taxons, Moderation, Administration and Close. Setup logs in as the default administrator (the application creates that account at its first start), keeps its key as `adminKey`, registers the flow user, issues its API key, opens a session, lists the tools and then checks the administrator's rights with the step `setup.rights`, which sets `adminRights`. Taxons and Moderation register a moderator themselves (helper steps that promote it with the administrator's key) and start with the condition `when: adminRights=yes` (see [Roles](#roles-and-running-without-an-administrator)); the moderator's key is called `moderatorKey` as in the REST collection, because the role of a flow comes from the name of the key its steps use. The Administration flow does the administrator's work on a target user that the flow registers and deletes, mirroring the REST Users flow, and starts with the same flow condition. The other flows call the tools and delete what they create at the end. Feedback registers a second user and Users a throwaway user, both through `registerUser`, and issue their keys through `issueApiKey` with Basic authentication.
 
 Naming rule: a `tools/call` request is named after the tool, the other MCP requests after their JSON-RPC method (`initialize`, `notifications/initialized`, `tools/list`), the session-closing DELETE `endSession`, and the REST setup requests after their REST `operationId`. Every MCP request carries `Content-Type: application/json` and `Accept: application/json, text/event-stream`; after `initialize` it also carries `Mcp-Session-Id` and `MCP-Protocol-Version`.
 
@@ -152,7 +151,6 @@ Variables captured at run time:
 
 | Variable | Set by | Holds |
 |---|---|---|
-| `adminExists` | `issueApiKey` (step `setup.adminlogin`) | `yes` when the default administrator could log in, `no` when the next step has to register it |
 | `mcpEmail` | `registerUser` (step `setup.user`) | e-mail of the user registered in this run |
 | `mcpKey` | `issueApiKey` (step `setup.key`) | raw API key sent as the bearer token |
 | `mcpSession` | `initialize` (step `setup.init`) | the `Mcp-Session-Id` of the session |
@@ -163,11 +161,12 @@ Variables captured at run time:
 | `mcpProfileId`, `mcpProfileVersion` | `createProviderProfile` and the steps that change it (Provider profiles flow) | id and version of the provider profile |
 | `mcpContactProfileId`, `mcpContactProfileVersion`, `mcpContactAdId`, `mcpContactAdVersion` | the Contacts flow | id and version of its provider profile and advertisement |
 | `mcpOtherId`, `mcpOtherKey` | `registerUser`, `issueApiKey` (Feedback flow) | id and API key of the second user |
+| `mcpModOtherId`, `mcpModOtherKey` | `registerUser`, `issueApiKey` (Moderation flow) | id and API key of the user who writes the review there |
 | `mcpFbProfileId`, `mcpFbProfileVersion`, `mcpReviewId`, `mcpReviewVersion`, `mcpReplyVersion` | the Feedback flow | its provider profile, the review and the reply |
 | `mcpSelfId`, `mcpSelfKey`, `mcpSelfVersion` | the Users flow | id, API key and version of its throwaway user |
 | `mcpSecondKeyId` | `listApiKeys` (step `keys.list`) | the id of the second key of the flow user |
 | `taxonExists`, `mcpTaxonId` | `listTaxons` (step `taxons.list`) | `yes` or `no` (drives step `taxons.get`) and the id of the first taxon when there is one |
-| `adminKey` | `issueApiKey` (steps `setup.adminlogin`, `setup.adminkey`) | raw API key of the default administrator |
+| `adminKey` | `issueApiKey` (step `setup.adminlogin`) | raw API key of the default administrator |
 | `adminRights` | `getMe` (step `setup.rights`) | `yes` when the role of the default account is administrator, `no` otherwise |
 | `mcpModId`, `mcpModVersion`, `moderatorKey` | the helper steps of the Taxons and Moderation flows | id, version and raw API key of the moderator the flow makes |
 | `mcpTaxCategoryId`, `mcpTaxCategoryVersion`, `mcpTaxCityId`, `mcpTaxCityVersion`, `mcpTaxSnapshotId` | the Taxons flow | its category and city, their versions and the first snapshot of the category history |

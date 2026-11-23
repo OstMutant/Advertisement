@@ -34,7 +34,7 @@ class MyAccountMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void user_onGetMe_returnsOwnIdAndEtag() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser user = registerUserAndIssueApiKey("User");
 
         mockMvc.perform(get(ME_URL).header(HttpHeaders.AUTHORIZATION, bearer(user)))
@@ -54,7 +54,7 @@ class MyAccountMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void user_changesLocaleToUkrainian_isNoContent() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser user = registerUserAndIssueApiKey("User");
 
         mockMvc.perform(put(LOCALE_URL)
@@ -66,7 +66,7 @@ class MyAccountMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void user_changesLocaleWithoutLocaleField_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser user = registerUserAndIssueApiKey("User");
 
         mockMvc.perform(put(LOCALE_URL)
@@ -77,7 +77,7 @@ class MyAccountMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void user_changesLocaleToUnsupported_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser user = registerUserAndIssueApiKey("User");
 
         mockMvc.perform(put(LOCALE_URL)
@@ -89,7 +89,7 @@ class MyAccountMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void user_changesLocaleWithoutBody_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser user = registerUserAndIssueApiKey("User");
 
         mockMvc.perform(put(LOCALE_URL)
@@ -101,7 +101,7 @@ class MyAccountMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_onUpdateSettings_isUnauthorized() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser user = registerUserAndIssueApiKey("User");
 
         mockMvc.perform(patch(SETTINGS_URL)
@@ -112,7 +112,7 @@ class MyAccountMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void settings_adsPageSizeBelowMinimum_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser user = registerUserAndIssueApiKey("User");
 
         patchSettings(user, settingsBody("4", "20", "20", "20"))
@@ -121,7 +121,7 @@ class MyAccountMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void settings_adsPageSizeAboveMaximum_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser user = registerUserAndIssueApiKey("User");
 
         patchSettings(user, settingsBody("101", "20", "20", "20"))
@@ -130,7 +130,7 @@ class MyAccountMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void settings_usersPageSizeBelowMinimum_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser user = registerUserAndIssueApiKey("User");
 
         patchSettings(user, settingsBody("20", "4", "20", "20"))
@@ -139,7 +139,7 @@ class MyAccountMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void settings_usersPageSizeAboveMaximum_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser user = registerUserAndIssueApiKey("User");
 
         patchSettings(user, settingsBody("20", "101", "20", "20"))
@@ -148,7 +148,7 @@ class MyAccountMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void settings_timelinePageSizeBelowMinimum_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser user = registerUserAndIssueApiKey("User");
 
         patchSettings(user, settingsBody("20", "20", "4", "20"))
@@ -157,7 +157,7 @@ class MyAccountMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void settings_timelinePageSizeAboveMaximum_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser user = registerUserAndIssueApiKey("User");
 
         patchSettings(user, settingsBody("20", "20", "101", "20"))
@@ -166,7 +166,7 @@ class MyAccountMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void settings_providerProfilesPageSizeBelowMinimum_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser user = registerUserAndIssueApiKey("User");
 
         patchSettings(user, settingsBody("20", "20", "20", "4"))
@@ -175,7 +175,7 @@ class MyAccountMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void settings_providerProfilesPageSizeAboveMaximum_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser user = registerUserAndIssueApiKey("User");
 
         patchSettings(user, settingsBody("20", "20", "20", "101"))
@@ -184,7 +184,7 @@ class MyAccountMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void settings_missingField_keepsItsValue() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser user = registerUserAndIssueApiKey("User");
 
         patchSettings(user, """
@@ -194,7 +194,7 @@ class MyAccountMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void settings_nonNumericField_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser user = registerUserAndIssueApiKey("User");
 
         patchSettings(user, settingsBody("\"abc\"", "20", "20", "20"))
@@ -203,7 +203,7 @@ class MyAccountMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void settings_staleIfMatchAfterSave_isPreconditionFailed() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser user = registerUserAndIssueApiKey("User");
         patchSettings(user, VALID_SETTINGS).andExpect(status().isOk());
 
@@ -216,7 +216,7 @@ class MyAccountMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void settings_missingIfMatch_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser user = registerUserAndIssueApiKey("User");
 
         // missing If-Match must be a bad request
@@ -228,7 +228,7 @@ class MyAccountMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void settings_mergePatchOfOneField_keepsTheOtherFive() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser user = registerUserAndIssueApiKey("User");
         patchSettings(user, """
                 {"adsPageSize":21,"usersPageSize":22,"timelinePageSize":23,"providerProfilesPageSize":24,"feedbackPageSize":25,"moderationPageSize":26}""")
@@ -250,7 +250,7 @@ class MyAccountMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void settings_mergePatchMissingIfMatch_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser user = registerUserAndIssueApiKey("User");
 
         // missing If-Match must be a bad request
@@ -263,7 +263,7 @@ class MyAccountMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void settings_mergePatchStaleIfMatch_isPreconditionFailed() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser user = registerUserAndIssueApiKey("User");
         mergePatchSettings(user, etagOf(user), """
                 {"adsPageSize":30}""")
@@ -276,7 +276,7 @@ class MyAccountMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void settings_mergePatchNullPageSize_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser user = registerUserAndIssueApiKey("User");
 
         mergePatchSettings(user, etagOf(user), """
@@ -286,7 +286,7 @@ class MyAccountMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void settings_mergePatchUnknownMember_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser user = registerUserAndIssueApiKey("User");
 
         mergePatchSettings(user, etagOf(user), """
@@ -296,7 +296,7 @@ class MyAccountMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void settings_mergePatchOutOfRange_isBadRequest() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser user = registerUserAndIssueApiKey("User");
 
         mergePatchSettings(user, etagOf(user), """
@@ -334,9 +334,5 @@ class MyAccountMatrixScenarioTest extends AbstractRestApiScenarioTest {
         return mockMvc.perform(get(SETTINGS_URL).header(HttpHeaders.AUTHORIZATION, bearer(user)))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getHeader(HttpHeaders.ETAG);
-    }
-
-    private static String bearer(RegisteredUser user) {
-        return "Bearer " + user.rawApiKey();
     }
 }

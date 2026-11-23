@@ -40,9 +40,7 @@ public class AccessEvaluator {
         return currentUser().map(u -> authorizationService.canOperate(u, ownerUserId)).orElse(false);
     }
 
-    /** Strict ownership only -- no admin/moderator override, unlike {@link #canOperate}. Used
-     *  where the rule itself excludes privileged bypass (e.g. only the reviewed provider
-     *  profile's owner may reply to its own feedback). */
+    /** Strict ownership with no admin or moderator override, unlike {@link #canOperate}. */
     public boolean isStrictOwner(Long ownerUserId) {
         return currentUser().map(u -> authorizationService.isOwner(u, ownerUserId)).orElse(false);
     }
@@ -52,20 +50,17 @@ public class AccessEvaluator {
         return canOperate(targetUserId);
     }
 
-    /** Only self or admin may edit any account tab -- a moderator viewing another user's account
-     *  gets read-only across all tabs, never partial edit rights. */
+    /** Only self or admin may edit any account tab; a moderator gets read-only access to other accounts. */
     public boolean canEditUserAccount(Long targetUserId) {
         return currentUser().map(u -> authorizationService.canEditAccount(u, targetUserId)).orElse(false);
     }
 
-    /** Role is a more privileged sub-permission than the rest of the Name tab: only an admin
-     *  editing someone *else's* account may change it -- never their own role (even an admin's),
-     *  and never a moderator's at all. */
+    /** Only an admin editing another user's account may change its role, never their own or a moderator's. */
     public boolean canEditRole(Long targetUserId) {
         return currentUser().map(u -> authorizationService.canEditRole(u, targetUserId)).orElse(false);
     }
 
-    /** Delete follows the role rule: an administrator may remove any account except their own. */
+    /** Delete follows the edit rule (self or admin), except that an administrator may not delete their own account. */
     public boolean canDeleteUserAccount(Long targetUserId) {
         return currentUser().map(u -> authorizationService.canDeleteAccount(u, targetUserId)).orElse(false);
     }

@@ -12,6 +12,8 @@ import org.ost.platform.apikey.spi.ApiKeyPort;
 import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.providerprofile.dto.ProviderProfileDto;
 import org.ost.platform.user.spi.UserAccountPort;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
 import java.util.Optional;
@@ -22,6 +24,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -41,12 +44,18 @@ class UserDeleteServiceTest {
     @Mock private ProviderProfileSaveService providerProfileSaveService;
     @Mock private UserAccountPort accountPort;
     @Mock private AuthorizationService authorizationService;
+    @Mock private TransactionTemplate tx;
 
     private UserDeleteService service;
 
     @BeforeEach
     void setUp() {
-        service = new UserDeleteService(advertisementPortFactory, apiKeyPortFactory, advertisementSaveService, providerProfileSaveService, accountPort, authorizationService);
+        service = new UserDeleteService(advertisementPortFactory, apiKeyPortFactory, advertisementSaveService, providerProfileSaveService, accountPort, authorizationService, tx);
+        lenient().doAnswer(inv -> {
+            Consumer<TransactionStatus> callback = inv.getArgument(0);
+            callback.accept(mock(TransactionStatus.class));
+            return null;
+        }).when(tx).executeWithoutResult(any());
     }
 
     private void stubAdvertisementPortAvailable() {

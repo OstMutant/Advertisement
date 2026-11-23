@@ -1,9 +1,13 @@
 package org.ost.integrationtests.level3.restapi;
 
 import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.Filter;
 import org.junit.jupiter.api.Test;
 import org.ost.integrationtests.support.AbstractRestApiScenarioTest;
 import org.ost.integrationtests.support.Level3ScenarioTest;
+import org.ost.restapi.config.ApiKeyAuthenticationFilter;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationContext;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 
@@ -26,9 +30,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Level3ScenarioTest
 class ApiAuthenticationChainScenarioTest extends AbstractRestApiScenarioTest {
 
+    @Autowired private ApplicationContext applicationContext;
+
+    @Test
+    void apiKeyFilter_isNoServletFilterBean_soItRunsOnlyInsideTheApiSecurityChains() {
+        assertThat(applicationContext.getBeansOfType(Filter.class).values())
+                .noneMatch(ApiKeyAuthenticationFilter.class::isInstance);
+    }
+
     @Test
     void basicCredentials_onABearerOnlyEndpoint_getUnauthorizedWithBearerChallenge_notServerError() throws Exception {
-        RegisteredUser user = registerUserAndIssueApiKey("Basic Caller");
+        RegisteredUser user = registerAdministratorAndIssueApiKey("Basic Caller");
 
         mockMvc.perform(get("/api/api-keys").header(HttpHeaders.AUTHORIZATION, basic(user.email(), user.password())))
                 .andExpect(status().isUnauthorized())
@@ -38,7 +50,7 @@ class ApiAuthenticationChainScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void basicCredentials_onABearerOnlyWrite_getUnauthorized() throws Exception {
-        RegisteredUser user = registerUserAndIssueApiKey("Basic Writer");
+        RegisteredUser user = registerAdministratorAndIssueApiKey("Basic Writer");
 
         mockMvc.perform(post("/api/advertisements")
                         .header(HttpHeaders.AUTHORIZATION, basic(user.email(), user.password()))
@@ -50,7 +62,7 @@ class ApiAuthenticationChainScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void basicCredentials_onAPublicRead_areIgnored() throws Exception {
-        RegisteredUser user = registerUserAndIssueApiKey("Basic Reader");
+        RegisteredUser user = registerAdministratorAndIssueApiKey("Basic Reader");
 
         mockMvc.perform(get("/api/advertisements").header(HttpHeaders.AUTHORIZATION, basic(user.email(), user.password())))
                 .andExpect(status().isOk());
@@ -58,7 +70,7 @@ class ApiAuthenticationChainScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void missingBearerKey_getsBareBearerChallenge_andAFailedOneGetsInvalidToken() throws Exception {
-        registerUserAndIssueApiKey("Challenge");
+        registerAdministratorAndIssueApiKey("Challenge");
 
         mockMvc.perform(get("/api/api-keys"))
                 .andExpect(status().isUnauthorized())
@@ -70,7 +82,7 @@ class ApiAuthenticationChainScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void bearerKey_onKeyIssuance_getsUnauthorizedWithBasicChallenge_notServerError() throws Exception {
-        RegisteredUser user = registerUserAndIssueApiKey("Bearer Issuer");
+        RegisteredUser user = registerAdministratorAndIssueApiKey("Bearer Issuer");
 
         mockMvc.perform(post("/api/api-keys").header(HttpHeaders.AUTHORIZATION, "Bearer " + user.rawApiKey()))
                 .andExpect(status().isUnauthorized())
@@ -78,8 +90,21 @@ class ApiAuthenticationChainScenarioTest extends AbstractRestApiScenarioTest {
     }
 
     @Test
+    void passwordWithEdgeSpaces_isKeptAsTyped_soOnlyTheExactTextSignsIn() throws Exception {
+        String email = "spaces-" + System.nanoTime() + "@example.com";
+        mockMvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"name":"Spaces","email":"%s","password":" secret1 "}""".formatted(email)))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/api-keys").header(HttpHeaders.AUTHORIZATION, basic(email, " secret1 ")))
+                .andExpect(status().isCreated());
+        mockMvc.perform(post("/api/api-keys").header(HttpHeaders.AUTHORIZATION, basic(email, "secret1")))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void validBasic_onKeyIssuance_returnsTheKey_withoutCaching() throws Exception {
-        RegisteredUser user = registerUserAndIssueApiKey("Key Owner");
+        RegisteredUser user = registerAdministratorAndIssueApiKey("Key Owner");
 
         mockMvc.perform(post("/api/api-keys").header(HttpHeaders.AUTHORIZATION, basic(user.email(), user.password())))
                 .andExpect(status().isCreated())
@@ -89,7 +114,7 @@ class ApiAuthenticationChainScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void wrongPasswords_areLimitedPerEmail_andOtherEmailsAreUnaffected() throws Exception {
-        RegisteredUser victim = registerUserAndIssueApiKey("Victim");
+        RegisteredUser victim = registerAdministratorAndIssueApiKey("Victim");
         RegisteredUser bystander = registerUserAndIssueApiKey("Bystander");
 
         for (int attempt = 1; attempt <= 5; attempt++) {
@@ -112,7 +137,7 @@ class ApiAuthenticationChainScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void revokingAKeyTwice_secondAttemptIsConflict() throws Exception {
-        RegisteredUser user = registerUserAndIssueApiKey("Revoke Twice");
+        RegisteredUser user = registerAdministratorAndIssueApiKey("Revoke Twice");
         long firstKeyId = firstKeyId(user.rawApiKey());
         String secondRawKey = JsonPath.read(mockMvc.perform(post("/api/api-keys").header(HttpHeaders.AUTHORIZATION, basic(user.email(), user.password())))
                 .andExpect(status().isCreated())
@@ -127,7 +152,7 @@ class ApiAuthenticationChainScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void revokingAnotherUsersKey_isNotFound_andTheOwnersKeyKeepsWorking() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Key Holder");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Key Holder");
         RegisteredUser intruder = registerUserAndIssueApiKey("Intruder");
         long ownersKeyId = firstKeyId(owner.rawApiKey());
 
@@ -141,7 +166,7 @@ class ApiAuthenticationChainScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void revokedKey_isHiddenFromTheList_unlessRequested() throws Exception {
-        RegisteredUser user = registerUserAndIssueApiKey("Hidden Key");
+        RegisteredUser user = registerAdministratorAndIssueApiKey("Hidden Key");
         long revokedKeyId = firstKeyId(user.rawApiKey());
         String activeRawKey = JsonPath.read(mockMvc.perform(post("/api/api-keys").header(HttpHeaders.AUTHORIZATION, basic(user.email(), user.password())))
                 .andExpect(status().isCreated())

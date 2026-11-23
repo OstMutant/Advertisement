@@ -22,6 +22,15 @@ public class HtmlSanitizer {
         return sanitized;
     }
 
+    /** Like {@link #sanitize}, for a required text: refuses a result with no visible characters, such as a text that held only a script or empty paragraphs. */
+    public static String sanitizeRequired(String html, int maxVisibleTextLength) {
+        String sanitized = sanitize(html, maxVisibleTextLength);
+        if (sanitized == null || Jsoup.parse(sanitized).text().isBlank()) {
+            throw new IllegalArgumentException("Text must contain visible characters");
+        }
+        return sanitized;
+    }
+
     private static void validateVisibleTextLength(String html, int maxVisibleTextLength) {
         int textLength = Jsoup.parse(html).text().length();
         if (textLength > maxVisibleTextLength) {

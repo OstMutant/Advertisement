@@ -14,13 +14,9 @@ import org.springframework.stereotype.Service;
 
 import java.io.InputStream;
 import java.util.List;
+import java.util.Optional;
 
-/**
- * Full attachment gallery lifecycle ({@link AttachmentPort}) plus audit-diff media state
- * ({@link AttachmentAuditPort}), reused by every marketplace-app adapter. Reuses
- * {@link AttachmentSnapshotReaderService} internally for {@code getLatestSnapshotId} instead of
- * re-wrapping that port call again.
- */
+/** Full attachment gallery lifecycle ({@link AttachmentPort}) and audit-diff media state ({@link AttachmentAuditPort}), reused by every marketplace-app adapter. */
 @Service
 @RequiredArgsConstructor
 public class AttachmentMediaService {
@@ -43,10 +39,9 @@ public class AttachmentMediaService {
                 .orElse(List.of());
     }
 
-    public String[] getUrlsBySnapshotId(@NonNull Long snapshotId) {
+    public Optional<String[]> getUrlsBySnapshotId(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull Long snapshotId) {
         return attachmentPortFactory.findIfAvailable()
-                .map(p -> p.getUrlsBySnapshotId(snapshotId))
-                .orElse(new String[0]);
+                .flatMap(p -> p.getUrlsBySnapshotId(entityType, entityId, snapshotId));
     }
 
     public Long getLatestSnapshotId(@NonNull EntityType entityType, @NonNull Long entityId) {
@@ -65,6 +60,12 @@ public class AttachmentMediaService {
                                     @NonNull String filename, @NonNull InputStream inputStream,
                                     long contentLength, @NonNull String contentType) {
         return attachmentPortFactory.get().upload(entityType, entityId, filename, inputStream, contentLength, contentType);
+    }
+
+    public AttachmentItemDto uploadWithoutSnapshot(@NonNull EntityType entityType, @NonNull Long entityId,
+                                                   @NonNull String filename, @NonNull InputStream inputStream,
+                                                   long contentLength, @NonNull String contentType) {
+        return attachmentPortFactory.get().uploadWithoutSnapshot(entityType, entityId, filename, inputStream, contentLength, contentType);
     }
 
     public TempAttachmentDto addVideoTemp(@NonNull String url) {

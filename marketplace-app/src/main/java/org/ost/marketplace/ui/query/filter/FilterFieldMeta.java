@@ -8,6 +8,7 @@ import java.util.function.Function;
 
 import static org.ost.marketplace.ui.query.utils.TimeZoneUtil.formatInstant;
 
+/** Describes one filter field: its name, how to read and write it on the filter DTO, and how to validate it. */
 public record FilterFieldMeta<I, F, R>(
         String name,
         Function<F, R> getter,

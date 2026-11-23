@@ -15,11 +15,11 @@ each one below is its `SKILL.md` frontmatter `description:` reproduced verbatim,
   files.
 - **`infra-readme-standards`** — README and Flow-diagram conventions for a script-group
   directory's own `README.md` -- what the tool is, the Mermaid Flow section, ISO 5807 decision
-  diamonds, the root `scripts/README.md`, and nested library/support folders.
+  diamonds, the root [`scripts/README.md`](../../scripts/README.md), and nested library/support folders.
 - **`module-doc-standards`** — Comment conventions for Java source files, `pom.xml`, and
   Liquibase changelogs -- Javadoc on classes/methods (including the mechanically-required SPI
   interface convention), inline comments, `pom.xml` dependency comments. Sibling to
   `module-readme-standards` (module-level `README.md`).
 - **`module-readme-standards`** — Conventions for a Java module's own `README.md` -- what it
-  provides, its key classes, its dependencies -- for facts that don't fit inside any single
-  file's own Javadoc/comments.
+  provides, its data flow (input -> processing -> output/persistence), its dependencies -- for
+  facts that don't fit inside any single file's own Javadoc/comments.

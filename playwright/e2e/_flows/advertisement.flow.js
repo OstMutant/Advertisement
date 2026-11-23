@@ -6,7 +6,7 @@
  *   edit (discard, text/media/category/city/ad-kind edits with activity-diff assertions, rich-text
  *   formatting), restore from a past version, and a cross-user media replace scenario.
  * Usage: None -- a library only, required by spec files (see Input).
- * Uses: Node's fs module; ../_helpers (test, screenshot, downloadPng, closeNotification,
+ * Uses: Node's fs module; ../_helpers (test, screenshot, writeAvatarPng, closeNotification,
  *   assertCardHasText, assertOverlayHasText, assertComputedColor, assertRightAligned, YT_URL);
  *   ./attachment.flow, ./category.flow, ./city.flow, ./entity-activity.flow.
  * Env: None.
@@ -14,14 +14,14 @@
  *   switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList) and
  *   05-marketplace-advertisement-flow.spec.js (all remaining exports); selectAdKind is also
  *   required internally by seed.flow.js.
- * Outputs: exports MINIMAL_WEBM, RICH_TAGS, assertAllRichTags, runCreateAdvertisementFlow,
+ * Outputs: exports setUploadFiles, MINIMAL_WEBM, RICH_TAGS, assertAllRichTags, assertRichTextShownAsPlainText, runCreateAdvertisementFlow,
  *   runEditAdvertisementFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow,
  *   cardByTitle, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle,
  *   closeOverlayToList, deleteAllGalleryItems, selectAdKind.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
 const fs = require('fs');
-const { test, screenshot, downloadPng, closeNotification, assertCardHasText, assertOverlayHasText, assertComputedColor, assertRightAligned, YT_URL } = require('../_helpers');
+const { test, screenshot, writeAvatarPng, closeNotification, assertCardHasText, assertOverlayHasText, assertComputedColor, assertRightAligned, YT_URL } = require('../_helpers');
 const { clickLightboxThumb, getVideoSrc, waitForVideoWrapperVisible } = require('./attachment.flow');
 const { selectCategoryInAdForm, assertCardHasCategories, assertViewOverlayHasCategories } = require('./category.flow');
 const { selectCityInAdForm, assertCardHasCity, assertViewOverlayHasCity } = require('./city.flow');
@@ -74,9 +74,6 @@ async function assertViewOverlayHasAdKind(page, expect, overlay, labelText, scre
   }
 }
 
-const avatar = seed =>
-  `https://api.dicebear.com/9.x/adventurer/png?seed=${seed}&size=256&backgroundColor=b6e3f4`;
-
 // Minimal valid WebM container — passes MIME type check and uploads without validation errors
 const MINIMAL_WEBM = Buffer.from([
   0x1A, 0x45, 0xDF, 0xA3, 0x9F,
@@ -118,6 +115,16 @@ async function openCardOverlay(page, card, screenshotPrefix) {
   await overlay.waitFor({ timeout: 5000 });
   await screenshot(page, `${screenshotPrefix}-view-opened`);
   return overlay;
+}
+
+/**
+ * Stages files in the open advertisement form through its hidden upload input.
+ * @param {import('@playwright/test').Locator} overlay
+ * @param {string|string[]|{name: string, mimeType: string, buffer: Buffer}} files file path(s) or an in-memory file.
+ * @returns {Promise<void>}
+ */
+async function setUploadFiles(overlay, files) {
+  await overlay.locator('vaadin-upload input[type="file"]').setInputFiles(files);
 }
 
 /**
@@ -275,6 +282,24 @@ function assertAllRichTags(expect, html, context) {
   }
 }
 
+const RICH_TEXT_WORDS = ['bold', 'italic', 'underline', 'strike', 'quote', 'ordered', 'bullet', 'h1', 'h2', 'h3', 'link'];
+
+/**
+ * Asserts an HTML string shows the rich text of {@link typeAllFormats} as its visible words only: every word is present and no rich tag is.
+ * @param {import('@playwright/test').Expect} expect
+ * @param {string} html
+ * @param {string} context label used in the failure message (e.g. 'activity diff').
+ * @returns {void}
+ */
+function assertRichTextShownAsPlainText(expect, html, context) {
+  for (const word of RICH_TEXT_WORDS) {
+    expect(html, `${context} should show the word ${word}`).toContain(word);
+  }
+  for (const tag of RICH_TAGS) {
+    expect(html, `${context} should not contain ${tag}`).not.toContain(tag);
+  }
+}
+
 async function typeAllFormats(page, overlay) {
   const editor = overlay.getByTestId('advertisement-overlay-field-description').locator('.ql-editor');
   await editor.click();
@@ -337,7 +362,7 @@ async function typeAllFormats(page, overlay) {
 async function runCreateAdvertisementFlow(page, expect, { title, description, screenshotPrefix, categories = [], city = null, adKind = null, locale = 'en' }) {
   const defaultAdKindLabel = DEFAULT_AD_KIND_LABEL[locale];
   const imagePath = `/tmp/${screenshotPrefix}-image.png`;
-  await downloadPng(avatar(screenshotPrefix), imagePath);
+  writeAvatarPng(screenshotPrefix, imagePath);
 
   await page.getByRole('button', { name: /add advertisement|додати оголошення/i }).click();
   const overlay = page.locator('.advertisement-overlay');
@@ -366,11 +391,11 @@ async function runCreateAdvertisementFlow(page, expect, { title, description, sc
   await overlay.locator('.attachment-gallery__item').first().waitFor({ timeout: 10000 });
   await screenshot(page, `${screenshotPrefix}-youtube-added`);
 
-  await overlay.locator('vaadin-upload input[type="file"]').setInputFiles(imagePath);
+  await setUploadFiles(overlay, imagePath);
   await overlay.locator('.attachment-gallery__item').nth(1).waitFor({ timeout: 10000 });
   await screenshot(page, `${screenshotPrefix}-image-added`);
 
-  await overlay.locator('vaadin-upload input[type="file"]').setInputFiles({
+  await setUploadFiles(overlay, {
     name: 'test-video.webm',
     mimeType: 'video/webm',
     buffer: MINIMAL_WEBM,
@@ -548,7 +573,7 @@ async function runEditAdvertisementFlow(page, expect, { originalTitle, originalD
       const n = await items.count();
       let allHtml = '';
       for (let i = 0; i < n; i++) allHtml += await items.nth(i).innerHTML();
-      assertAllRichTags(expect, allHtml, 'activity diff');
+      assertRichTextShownAsPlainText(expect, allHtml, 'activity diff');
       await screenshot(page, `${screenshotPrefix}-v3-activity-rich`);
     }
   });
@@ -571,7 +596,7 @@ async function runEditAdvertisementFlow(page, expect, { originalTitle, originalD
       const fmtItemCount = await fmtItems.count();
       let fmtHtml = '';
       for (let i = 0; i < fmtItemCount; i++) fmtHtml += await fmtItems.nth(i).innerHTML();
-      expect(fmtHtml, 'format-only edit should record description change with <em>').toContain('<em>');
+      assertRichTextShownAsPlainText(expect, fmtHtml, 'format-only edit description change');
       await screenshot(page, `${screenshotPrefix}-format-only-activity`);
     });
   }
@@ -730,12 +755,10 @@ async function runEditAdvertisementFlow(page, expect, { originalTitle, originalD
  * @param {number} [params.rowsBeforeRestore=3] history rows visible before restoring.
  * @param {number} [params.targetRestoredVersion] expected version number after saving the
  *   restored form, if different from rowsBeforeRestore + 1.
- * @param {number} [params.restoreCountAfterRestore] expected restore-button count after restoring,
- *   if different from (rowsBeforeRestore + 1) - 1.
  * @param {string} params.screenshotPrefix
  * @returns {Promise<void>}
  */
-async function runRestoreAdvertisementFlow(page, expect, { currentTitle, restoredTitle, restoredDescription, rowsBeforeRestore = 3, targetRestoredVersion = null, restoreCountAfterRestore = null, screenshotPrefix }) {
+async function runRestoreAdvertisementFlow(page, expect, { currentTitle, restoredTitle, restoredDescription, rowsBeforeRestore = 3, targetRestoredVersion = null, screenshotPrefix }) {
   const overlay = await openCardOverlay(page, cardByTitle(page, currentTitle), screenshotPrefix);
 
   await switchToEditMode(page, overlay, null);
@@ -765,7 +788,7 @@ async function runRestoreAdvertisementFlow(page, expect, { currentTitle, restore
   const restoredVersionNum  = targetRestoredVersion ?? restoredRowCount;
   const activityListAfter = await openActivityTab(overlay);
   await expect(activityListAfter.locator('.entity-activity-row')).toHaveCount(restoredRowCount, { timeout: 5000 });
-  await expect(activityListAfter.locator('.entity-activity-restore-btn')).toHaveCount(restoreCountAfterRestore ?? (restoredRowCount - 1), { timeout: 5000 });
+  await expect(activityListAfter.locator('.entity-activity-restore-btn')).toHaveCount(restoredRowCount - 1, { timeout: 5000 });
 
   const row0 = activityListAfter.locator('.entity-activity-row').nth(0);
   await expect(row0.locator('.entity-activity-action')).toContainText(/updated|оновлено/i);
@@ -806,14 +829,14 @@ async function runCrossUserMediaReplaceFlow(page, expect, { adTitle, startingVer
 
   const img1 = `/tmp/${screenshotPrefix}-media-a.png`;
   const img2 = `/tmp/${screenshotPrefix}-media-b.png`;
-  await downloadPng(avatar(`${screenshotPrefix}-a`), img1);
-  await downloadPng(avatar(`${screenshotPrefix}-b`), img2);
+  writeAvatarPng(`${screenshotPrefix}-a`, img1);
+  writeAvatarPng(`${screenshotPrefix}-b`, img2);
 
   const overlay = await openCardOverlay(page, cardByTitle(page, adTitle), screenshotPrefix);
   await switchToEditMode(page, overlay, null);
 
   await test.step(`cross-user adds image — v${addVersion}`, async () => {
-    await overlay.locator('vaadin-upload input[type="file"]').setInputFiles(img1);
+    await setUploadFiles(overlay, img1);
     await overlay.locator('.attachment-gallery__item').first().waitFor({ timeout: 10000 });
     await screenshot(page, `${screenshotPrefix}-image-added`);
     await saveAndWaitForIdle(page, expect, overlay, `${screenshotPrefix}-add`);
@@ -827,7 +850,7 @@ async function runCrossUserMediaReplaceFlow(page, expect, { adTitle, startingVer
 
     await overlay.locator('.attachment-gallery__item').getByRole('button', { name: /^(remove|видалити)$/i }).first().click();
     await expect(overlay.locator('.attachment-gallery__item')).toHaveCount(0, { timeout: 5000 });
-    await overlay.locator('vaadin-upload input[type="file"]').setInputFiles(img2);
+    await setUploadFiles(overlay, img2);
     await overlay.locator('.attachment-gallery__item').first().waitFor({ timeout: 10000 });
     await screenshot(page, `${screenshotPrefix}-image-replaced`);
     await saveAndWaitForIdle(page, expect, overlay, `${screenshotPrefix}-replace`);
@@ -842,4 +865,4 @@ async function runCrossUserMediaReplaceFlow(page, expect, { adTitle, startingVer
   [img1, img2].forEach(p => { try { fs.unlinkSync(p); } catch (_) {} });
 }
 
-module.exports = { MINIMAL_WEBM, RICH_TAGS, assertAllRichTags, runCreateAdvertisementFlow, runEditAdvertisementFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow, cardByTitle, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList, deleteAllGalleryItems, selectAdKind };
+module.exports = { setUploadFiles, MINIMAL_WEBM, RICH_TAGS, assertAllRichTags, assertRichTextShownAsPlainText, runCreateAdvertisementFlow, runEditAdvertisementFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow, cardByTitle, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList, deleteAllGalleryItems, selectAdKind };

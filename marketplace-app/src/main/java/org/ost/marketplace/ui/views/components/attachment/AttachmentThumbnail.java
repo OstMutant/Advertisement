@@ -19,6 +19,7 @@ import org.springframework.context.annotation.Scope;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
+/** Thumbnail tile whose delete button removes it from its parent before running the callback. */
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor

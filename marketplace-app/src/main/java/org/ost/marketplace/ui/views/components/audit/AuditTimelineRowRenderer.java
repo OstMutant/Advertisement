@@ -14,10 +14,13 @@ import org.ost.platform.audit.dto.AuditTimelineItemDto;
 import org.ost.platform.audit.dto.AuditActivityItemDto;
 import org.ost.marketplace.services.i18n.I18nService;
 import org.ost.marketplace.services.i18n.InstantFormatter;
+import org.ost.marketplace.ui.views.utils.HtmlExcerptUtil;
 import org.ost.platform.core.model.ActionType;
 import org.ost.platform.core.model.ChangeEntry;
 import org.ost.platform.core.model.EntityRef;
 import org.ost.platform.core.model.EntityType;
+import org.ost.platform.feedback.dto.FeedbackCommentSnapshotDto;
+import org.ost.platform.feedback.dto.FeedbackSnapshotDto;
 import org.ost.platform.providerprofile.dto.ProviderProfileSnapshotDto;
 import org.ost.platform.taxon.dto.TaxonSnapshotDto;
 import org.ost.platform.user.dto.SettingsSnapshotDto;
@@ -25,12 +28,12 @@ import org.ost.platform.user.dto.UserSnapshotDto;
 import org.springframework.context.annotation.Scope;
 
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 /** Renders audit timeline rows with entity/action/time/field-change labels. */
 @SpringComponent
@@ -41,11 +44,13 @@ public class AuditTimelineRowRenderer implements Initialization<AuditTimelineRow
     private static final String CSS_CHANGES         = "activity-feed-changes";
     private static final String CSS_HISTORY_CHANGES = "entity-activity-changes";
 
-    // Entity types with a real field-name-to-label mapping below -- everything else falls back
-    // to changeFormatter.buildChangesList() (raw, unexpanded changes, no label translation).
+    // Entity types in this set get field-label translation; all others render raw changes via changeFormatter.buildChangesList().
     private static final Set<EntityType> LABELED_ENTITY_TYPES =
             EnumSet.of(EntityType.ADVERTISEMENT, EntityType.TAXON, EntityType.USER, EntityType.USER_SETTINGS,
-                    EntityType.PROVIDER_PROFILE);
+                    EntityType.PROVIDER_PROFILE, EntityType.FEEDBACK, EntityType.FEEDBACK_COMMENT);
+
+    private static final List<String> RICH_TEXT_FIELDS =
+            List.of(AdvertisementSnapshotDto.Fields.description, ProviderProfileSnapshotDto.Fields.about);
 
     private final I18nService          i18n;
     private final InstantFormatter     formatter;
@@ -57,6 +62,7 @@ public class AuditTimelineRowRenderer implements Initialization<AuditTimelineRow
         return this;
     }
 
+    /** Actor names plus the set of entity refs still existing, used to mark rows whose entity was deleted. */
     record RowContext(
             Map<Long, String> actorNames,
             Set<EntityRef>    existingRefs) {}
@@ -121,12 +127,8 @@ public class AuditTimelineRowRenderer implements Initialization<AuditTimelineRow
         Div container = new Div();
         container.addClassName(CSS_CHANGES);
         for (ChangeEntry entry : entries) {
-            ChangeEntry resolved = applyLabel(entry, entityType);
-            boolean unchanged = switch (resolved) {
-                case ChangeEntry.FieldChange(_, var from, _) -> from == null || from.isBlank();
-                case ChangeEntry.MediaChange(var before, _)  -> before == null || before.isBlank();
-            };
-            addEntry(container, resolved, unchanged, CSS_CHANGES);
+            ChangeEntry resolved = applyLabel(visibleText(entry), entityType);
+            addEntry(container, resolved, !resolved.hasPrevious(), CSS_CHANGES);
         }
         return container;
     }
@@ -141,11 +143,20 @@ public class AuditTimelineRowRenderer implements Initialization<AuditTimelineRow
                 ref.entityType());
     }
 
+    // A rich-text field is shown as its visible text, never as markup.
+    private static ChangeEntry visibleText(ChangeEntry entry) {
+        ChangeEntry result = entry;
+        for (String field : RICH_TEXT_FIELDS) {
+            result = result.replaceIfField(field, HtmlExcerptUtil::plainText, HtmlExcerptUtil::plainText);
+        }
+        return result;
+    }
+
     private ChangeEntry applyLabel(ChangeEntry entry, EntityType entityType) {
         return entry.mapField(field -> labelFor(entityType, field));
     }
 
-    // rawFieldKey is always a DTO's own @FieldNameConstants-generated Fields.* constant, never a hand-typed string.
+    // Returns the label of rawFieldKey for entityType, or rawFieldKey itself when no label exists.
     private String labelFor(EntityType entityType, String rawFieldKey) {
         I18nKey key = switch (entityType) {
             case ADVERTISEMENT -> switch (rawFieldKey) {
@@ -188,6 +199,16 @@ public class AuditTimelineRowRenderer implements Initialization<AuditTimelineRow
                 case ProviderProfileSnapshotDto.Fields.viber       -> I18nKey.CHANGES_FIELD_VIBER;
                 default                                            -> null;
             };
+            case FEEDBACK -> switch (rawFieldKey) {
+                case FeedbackSnapshotDto.Fields.moderationStatus -> I18nKey.CHANGES_FIELD_MODERATION_STATUS;
+                case FeedbackSnapshotDto.Fields.moderationReason -> I18nKey.CHANGES_FIELD_MODERATION_REASON;
+                default                                          -> null;
+            };
+            case FEEDBACK_COMMENT -> switch (rawFieldKey) {
+                case FeedbackCommentSnapshotDto.Fields.moderationStatus -> I18nKey.CHANGES_FIELD_MODERATION_STATUS;
+                case FeedbackCommentSnapshotDto.Fields.moderationReason -> I18nKey.CHANGES_FIELD_MODERATION_REASON;
+                default                                                 -> null;
+            };
             default -> null;
         };
         return key != null ? i18n.get(key) : rawFieldKey;
@@ -199,23 +220,15 @@ public class AuditTimelineRowRenderer implements Initialization<AuditTimelineRow
         Div container = new Div();
         container.addClassName(cssBase);
 
-        List<ChangeEntry> mediaChanges = new ArrayList<>();
-        List<ChangeEntry> textChanges  = new ArrayList<>();
-        for (ChangeEntry entry : changes) {
-            switch (entry) {
-                case ChangeEntry.MediaChange _ -> mediaChanges.add(entry);
-                case ChangeEntry.FieldChange _ -> textChanges.add(entry);
-            }
-        }
+        Map<Boolean, List<ChangeEntry>> byHavingField = changes.stream()
+                .collect(Collectors.partitioningBy(entry -> entry.fieldName().isPresent()));
+        List<ChangeEntry> mediaChanges = byHavingField.get(false);
+        List<ChangeEntry> textChanges  = byHavingField.get(true);
 
         List<ChangeEntry> expanded = expandTextFields(snapshotData, textChanges);
         for (ChangeEntry rawEntry : expanded) {
-            ChangeEntry entry = applyLabel(rawEntry, entityType);
-            boolean unchanged = switch (entry) {
-                case ChangeEntry.FieldChange(_, var from, _) -> from == null || from.isBlank();
-                case ChangeEntry.MediaChange _               -> false;
-            };
-            addEntry(container, entry, unchanged, cssBase);
+            ChangeEntry entry = applyLabel(visibleText(rawEntry), entityType);
+            addEntry(container, entry, !entry.hasPrevious(), cssBase);
         }
 
         if (!mediaChanges.isEmpty()) {
@@ -242,7 +255,7 @@ public class AuditTimelineRowRenderer implements Initialization<AuditTimelineRow
         Div item = new Div();
         item.addClassName(cssBase + "-item");
         if (unchanged) item.addClassName(cssBase + "-item--unchanged");
-        item.getElement().setProperty("innerHTML", i18n.get(I18nKey.AUDIT_CHANGES_BULLET, text));
+        item.setText(i18n.get(I18nKey.AUDIT_CHANGES_BULLET, text));
         container.add(item);
     }
 }

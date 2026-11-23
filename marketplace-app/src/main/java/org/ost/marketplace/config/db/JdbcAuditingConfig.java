@@ -10,6 +10,7 @@ import org.springframework.data.jdbc.repository.config.EnableJdbcRepositories;
 
 import java.util.Optional;
 
+/** Supplies the current actor id as the JDBC auditor for @CreatedDate and @LastModifiedDate. */
 @Configuration
 @EnableJdbcAuditing
 @EnableJdbcRepositories(basePackages = "org.ost.marketplace.repository")

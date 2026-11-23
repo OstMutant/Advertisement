@@ -14,9 +14,11 @@ import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.core.EditWindowClosedException;
 import org.ost.platform.core.FailureRateLimiter;
 import org.ost.platform.core.SelfActionNotAllowedException;
+import org.ost.platform.feedback.model.FeedbackHiddenException;
 import org.ost.platform.feedback.model.FeedbackNotFlaggableException;
 import org.ost.platform.feedback.model.FeedbackNotModeratableException;
 import org.ost.platform.core.model.EntityType;
+import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.feedback.dto.FeedbackAggregateDto;
 import org.ost.platform.feedback.dto.FeedbackCommentDto;
 import org.ost.platform.feedback.dto.FeedbackCommentSaveDto;
@@ -27,8 +29,6 @@ import org.ost.platform.feedback.dto.ModerationQueueItemDto;
 import org.ost.platform.feedback.model.FeedbackEditPolicy;
 import org.ost.platform.feedback.model.FeedbackModerationStatus;
 import org.ost.platform.feedback.model.ModerationQueueItemType;
-import org.ost.platform.user.dto.UserDto;
-import org.ost.platform.user.dto.UserFilterDto;
 import org.ost.platform.user.spi.UserPort;
 import org.ost.sanitizer.HtmlSanitizer;
 import org.springframework.data.domain.PageRequest;
@@ -40,13 +40,15 @@ import org.springframework.validation.annotation.Validated;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /** Feedback entries and their single reply: sanitization, edit window, per-day rate limits, aggregate upkeep, and flag/approve/confirm/reject moderation with its queue. */
 @Slf4j
@@ -57,7 +59,6 @@ public class FeedbackService {
 
     private static final int MAX_FEEDBACK_PER_DAY = 10;
     private static final int MAX_COMMENTS_PER_DAY = 30;
-    private static final int AUTHOR_SEARCH_PAGE_SIZE = 500;
 
     private final FeedbackRepository repository;
     private final ComponentFactory<UserPort> userPortFactory;
@@ -79,9 +80,13 @@ public class FeedbackService {
         return repository.count(entityType, entityId);
     }
 
+    public boolean existsByAuthor(@NonNull Long authorId, @NonNull EntityType entityType, @NonNull Long entityId) {
+        return repository.findByAuthorAndEntity(authorId, entityType, entityId).isPresent();
+    }
+
     @Transactional
-    public FeedbackDto save(@NonNull @Valid FeedbackSaveDto dto) {
-        String sanitizedText = HtmlSanitizer.sanitize(dto.feedbackText(), FeedbackSaveDto.TEXT_MAX_LENGTH);
+    public FeedbackDto save(@NonNull @Valid FeedbackSaveDto dto, SqlPredicate entityExists) {
+        String sanitizedText = HtmlSanitizer.sanitizeRequired(dto.feedbackText(), FeedbackSaveDto.TEXT_MAX_LENGTH);
         Feedback saved;
         Long contentId;
         EntityType effectiveEntityType;
@@ -89,6 +94,7 @@ public class FeedbackService {
         if (dto.id() != null) {
             FeedbackView existing = repository.findViewById(dto.id())
                     .orElseThrow(() -> new NoSuchElementException(FEEDBACK_PREFIX + dto.id() + NOT_FOUND_SUFFIX));
+            requireNotHidden(existing.moderationStatus(), FEEDBACK_PREFIX + existing.id());
             checkWithinEditWindow(existing.createdAt());
             FeedbackContent content = repository.saveContent(FeedbackContent.builder()
                     .id(existing.contentId())
@@ -117,12 +123,16 @@ public class FeedbackService {
             contentId = content.getId();
             effectiveEntityType = dto.entityType();
             effectiveEntityId = dto.entityId();
-            saved = repository.saveLink(Feedback.builder()
+            Feedback link = Feedback.builder()
                     .entityType(dto.entityType())
                     .entityId(dto.entityId())
                     .authorId(dto.authorId())
                     .contentId(contentId)
-                    .build());
+                    .build();
+            saved = entityExists == null
+                    ? repository.saveLink(link)
+                    : repository.saveLinkIfEntityExists(link, entityExists)
+                            .orElseThrow(() -> new NoSuchElementException(dto.entityType() + " " + dto.entityId() + NOT_FOUND_SUFFIX));
             feedbackRateLimiter.recordAttempt(dto.authorId().toString());
         }
         repository.upsertRating(saved.getId(), dto.rating());
@@ -137,6 +147,10 @@ public class FeedbackService {
                 .orElseGet(() -> new FeedbackAggregateDto(entityType, entityId, 0, 0));
     }
 
+    public Set<Long> findEntityIdsWithRatingAtLeast(@NonNull EntityType entityType, double minAverage, int minReviews) {
+        return repository.findEntityIdsWithRatingAtLeast(entityType, minAverage, minReviews);
+    }
+
     public Optional<FeedbackDto> findFeedbackById(@NonNull Long feedbackId) {
         return repository.findViewById(feedbackId).map(FeedbackService::toDto);
     }
@@ -147,17 +161,31 @@ public class FeedbackService {
         return repository.findCommentByFeedback(feedbackId).map(FeedbackService::toCommentDto);
     }
 
+    public Map<Long, FeedbackCommentDto> findCommentsByFeedbackIds(@NonNull Collection<Long> feedbackIds) {
+        return repository.findCommentsByFeedbackIds(feedbackIds).entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, entry -> toCommentDto(entry.getValue())));
+    }
+
     public Optional<FeedbackCommentDto> findCommentById(@NonNull Long commentId) {
         return repository.findCommentViewById(commentId).map(FeedbackService::toCommentDto);
     }
 
+    public Set<Long> findExistingFeedbackIds(@NonNull Set<Long> ids) {
+        return Set.copyOf(repository.findExistingFeedbackIds(ids.toArray(new Long[0])));
+    }
+
+    public Set<Long> findExistingCommentIds(@NonNull Set<Long> ids) {
+        return Set.copyOf(repository.findExistingCommentIds(ids.toArray(new Long[0])));
+    }
+
     @Transactional
-    public FeedbackCommentDto saveComment(@NonNull @Valid FeedbackCommentSaveDto dto) {
-        String sanitizedText = HtmlSanitizer.sanitize(dto.commentText(), FeedbackCommentSaveDto.TEXT_MAX_LENGTH);
+    public FeedbackCommentDto saveComment(@NonNull @Valid FeedbackCommentSaveDto dto, SqlPredicate entityExists) {
+        String sanitizedText = HtmlSanitizer.sanitizeRequired(dto.commentText(), FeedbackCommentSaveDto.TEXT_MAX_LENGTH);
         FeedbackComment saved;
         if (dto.id() != null) {
             FeedbackCommentView existing = repository.findCommentViewById(dto.id())
                     .orElseThrow(() -> new NoSuchElementException(FEEDBACK_COMMENT_PREFIX + dto.id() + NOT_FOUND_SUFFIX));
+            requireNotHidden(existing.moderationStatus(), FEEDBACK_COMMENT_PREFIX + existing.id());
             checkWithinEditWindow(existing.createdAt());
             repository.saveContent(FeedbackContent.builder()
                     .id(existing.contentId())
@@ -179,11 +207,15 @@ public class FeedbackService {
                     .contentText(sanitizedText)
                     .moderationStatus(FeedbackModerationStatus.NEW)
                     .build());
-            saved = repository.saveCommentLink(FeedbackComment.builder()
+            FeedbackComment link = FeedbackComment.builder()
                     .contentId(content.getId())
                     .authorId(dto.authorId())
                     .feedbackId(dto.feedbackId())
-                    .build());
+                    .build();
+            saved = entityExists == null
+                    ? repository.saveCommentLink(link)
+                    : repository.saveCommentLinkIfEntityExists(link, entityExists)
+                            .orElseThrow(() -> new NoSuchElementException(FEEDBACK_PREFIX + dto.feedbackId() + NOT_FOUND_SUFFIX));
             commentRateLimiter.recordAttempt(dto.authorId().toString());
         }
         FeedbackCommentView savedView = repository.findCommentViewById(saved.getId())
@@ -195,6 +227,7 @@ public class FeedbackService {
     public void deleteComment(@NonNull Long commentId) {
         FeedbackCommentView existing = repository.findCommentViewById(commentId)
                 .orElseThrow(() -> new NoSuchElementException(FEEDBACK_COMMENT_PREFIX + commentId + NOT_FOUND_SUFFIX));
+        requireNotHidden(existing.moderationStatus(), FEEDBACK_COMMENT_PREFIX + existing.id());
         checkWithinEditWindow(existing.createdAt());
         repository.deleteCommentHard(commentId, existing.contentId());
     }
@@ -287,6 +320,11 @@ public class FeedbackService {
         repository.deleteCommentHard(commentId, existing.contentId());
     }
 
+    @Transactional
+    public void deleteByEntity(@NonNull EntityType entityType, @NonNull Long entityId) {
+        repository.deleteByEntity(entityType, entityId);
+    }
+
     @Transactional(readOnly = true)
     public List<FeedbackDto> findHiddenFeedback(@NonNull Pageable pageable) {
         return toDtoPage(repository.findHiddenFeedback(pageable), FeedbackService::toDto);
@@ -324,22 +362,12 @@ public class FeedbackService {
         return (int) repository.countModerationQueue(filter, authorIdsFilter.orElse(null));
     }
 
-    /** Mirrors {@code AdvertisementService.resolveTaxonFilter}'s Optional semantics: empty Optional means "no filter requested" (unrestricted), a present-but-possibly-empty Set means "filter requested, these are the matches". Pages through all matches rather than capping at one page, so a broad name search never silently drops genuine matches. */
+    /** Empty Optional means no author restriction (blank name); a present Set holds the id of every account whose name matches, deleted accounts included, and is empty when no user starter is present. */
     private Optional<Set<Long>> resolveAuthorIdsFilter(String authorName) {
         if (authorName == null || authorName.isBlank()) return Optional.empty();
-        return userPortFactory.findIfAvailable().map(p -> resolveAllMatchingAuthorIds(p, authorName));
-    }
-
-    private static Set<Long> resolveAllMatchingAuthorIds(UserPort userPort, String authorName) {
-        Set<Long> ids = new HashSet<>();
-        int page = 0;
-        List<UserDto> batch;
-        do {
-            batch = userPort.getFiltered(UserFilterDto.builder().name(authorName).build(), page, AUTHOR_SEARCH_PAGE_SIZE, Sort.unsorted());
-            batch.forEach(u -> ids.add(u.id()));
-            page++;
-        } while (batch.size() == AUTHOR_SEARCH_PAGE_SIZE);
-        return ids;
+        return Optional.of(userPortFactory.findIfAvailable()
+                .map(p -> p.findIdsByName(authorName))
+                .orElseGet(Set::of));
     }
 
     private static ModerationQueueItemDto toQueueItemDto(FeedbackRepository.ModerationQueueRow row) {
@@ -362,6 +390,12 @@ public class FeedbackService {
     }
 
     // ── Shared helpers ───────────────────────────────────────────────────────
+
+    private static void requireNotHidden(FeedbackModerationStatus status, String subject) {
+        if (status.isHidden()) {
+            throw new FeedbackHiddenException(subject + " is hidden and cannot be changed");
+        }
+    }
 
     private static void checkWithinEditWindow(Instant createdAt) {
         if (createdAt != null && Instant.now().isAfter(createdAt.plus(FeedbackEditPolicy.MAX_EDIT_AGE))) {

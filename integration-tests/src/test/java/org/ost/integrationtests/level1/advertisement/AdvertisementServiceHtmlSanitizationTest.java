@@ -1,6 +1,8 @@
 package org.ost.integrationtests.level1.advertisement;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
@@ -16,23 +18,12 @@ import org.ost.platform.taxon.spi.TaxonPort;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * Covers improvement-027 Batch 2: {@link AdvertisementService}'s HTML sanitization policy —
- * OWASP {@code Sanitizers.FORMATTING.and(LINKS).and(BLOCKS)} plus a Jsoup visible-text-length
- * check (two distinct limits: {@link AdvertisementSaveDto#DESCRIPTION_MAX_LENGTH} for the
- * sanitized visible text, {@link AdvertisementSaveDto#DESCRIPTION_RAW_MAX_LENGTH} for the raw
- * HTML payload — see {@code .claude/nav/adr-index.md} for the two-limit split rationale). Both {@code
- * sanitizeHtml()} and {@code buildEntity()} are {@code private static} — tested through the real
- * public {@link AdvertisementService#save} entry point instead, per the private-method-testing
- * policy in {@code .claude/nav/adr-index.md}.
- *
- * <p>No Spring context, no Testcontainers — {@link AdvertisementRepository} and every {@code
- * ComponentFactory} dependency are mocked directly (same shape as {@code UserServiceTest} in this
- * module); the sanitizer itself has no DB dependency, so a real Postgres would only add cost here,
- * not confidence.</p>
- */
+/** Covers the HTML sanitization policy and both description length limits of {@link AdvertisementService#save}, with a mocked repository. */
 @ExtendWith(MockitoExtension.class)
 class AdvertisementServiceHtmlSanitizationTest {
 
@@ -60,6 +51,19 @@ class AdvertisementServiceHtmlSanitizationTest {
         assertThat(captor.getValue().getDescription())
                 .doesNotContain("<script>")
                 .contains("<b>Bold</b>");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"<script>alert(1)</script>", "<p><br></p>", "<p> </p>"})
+    void save_descriptionWithNoVisibleTextAfterSanitizing_isRefusedAndNothingIsSaved(String description) {
+        AdvertisementService service = newService();
+        AdvertisementSaveDto dto = new AdvertisementSaveDto(null, "Title", description, AdKind.OFFER, null, null, null);
+
+        assertThatThrownBy(() -> service.save(dto))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("visible characters");
+
+        verify(repository, never()).save(any());
     }
 
     @Test
@@ -93,8 +97,7 @@ class AdvertisementServiceHtmlSanitizationTest {
         ArgumentCaptor<Advertisement> captor = ArgumentCaptor.forClass(Advertisement.class);
         when(repository.save(captor.capture()))
                 .thenReturn(Advertisement.builder().id(1L).build());
-        // Visible text is well under the limit; the HTML markup padding it out is not counted,
-        // since validateDescriptionLength() measures Jsoup's parsed .text(), not raw HTML length.
+        // The length cap counts Jsoup's parsed text, so the markup padding is not counted.
         String visibleText = "a".repeat(AdvertisementSaveDto.DESCRIPTION_MAX_LENGTH - 10);
         String html = "<b>" + visibleText + "</b>" + "<i></i>".repeat(50);
         AdvertisementSaveDto dto = new AdvertisementSaveDto(null, "Title", html, AdKind.OFFER, null, null, null);

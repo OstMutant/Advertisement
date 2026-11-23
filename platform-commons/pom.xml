@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- Description: Shared kernel holding the DTOs, models, domain events and SPI port/hook contracts used across all starters and marketplace modules. -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
@@ -21,14 +22,10 @@
     </properties>
 
     <dependencies>
-        <!-- 2.x: audit-snapshot DTOs, serialized via audit-spring-boot-starter's own "auditObjectMapper" bean. -->
+        <!-- 2.x annotations (shared by Jackson 3): audit-snapshot DTOs, serialized via audit-spring-boot-starter's own "auditObjectMapper" bean. -->
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-annotations</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.fasterxml.jackson.core</groupId>
-            <artifactId>jackson-databind</artifactId>
         </dependency>
         <!-- 3.x: UserSettingsDto, serialized via Spring Boot's own auto-configured ObjectMapper. -->
         <dependency>

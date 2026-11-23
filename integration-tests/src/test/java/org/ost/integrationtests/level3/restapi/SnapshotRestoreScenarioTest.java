@@ -28,7 +28,7 @@ class SnapshotRestoreScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void advertisement_restoredToItsFirstSnapshot() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String adUrl = "/api/advertisements/" + createAdvertisement(owner, "Original");
         mockMvc.perform(put(adUrl).header("If-Match", "\"0\"")
@@ -53,7 +53,7 @@ class SnapshotRestoreScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void advertisement_restoreWithStaleVersion_isPreconditionFailed() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String adUrl = "/api/advertisements/" + createAdvertisement(owner, "Original");
         mockMvc.perform(put(adUrl).header("If-Match", "\"0\"")
@@ -72,7 +72,7 @@ class SnapshotRestoreScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void restore_someoneElsesSnapshot_isForbidden() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
         String adUrl = "/api/advertisements/" + createAdvertisement(owner, "Original");
@@ -85,8 +85,24 @@ class SnapshotRestoreScenarioTest extends AbstractRestApiScenarioTest {
     }
 
     @Test
+    void advertisement_restoreFromSnapshotOfAnotherAdvertisement_isNotFoundAndLeavesTheTargetUnchanged() throws Exception {
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
+        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        String adUrl = "/api/advertisements/" + createAdvertisement(owner, "Target");
+        String otherUrl = "/api/advertisements/" + createAdvertisement(owner, "Other");
+        long otherSnapshotId = snapshotIdOf(historyEntries(owner, otherUrl + "/history").getLast());
+
+        mockMvc.perform(post(adUrl + "/history/" + otherSnapshotId + "/restore")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin.rawApiKey())
+                        .header(HttpHeaders.IF_MATCH, etagOf(owner, adUrl)))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(get(adUrl)).andExpect(jsonPath("$.title").value("Target"));
+    }
+
+    @Test
     void taxon_deletedThenRestored() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         String createResponse = mockMvc.perform(post("/api/taxons")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin.rawApiKey())
                         .contentType(MediaType.APPLICATION_JSON).content(TAXON_BODY))
@@ -116,7 +132,7 @@ class SnapshotRestoreScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void user_restoredToPreviousName() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser target = registerUserAndIssueApiKey("Target");
         String userUrl = "/api/users/" + target.id();
 
@@ -142,7 +158,7 @@ class SnapshotRestoreScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void getUserHistorySnapshot_adminReadsOldestSnapshot() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser target = registerUserAndIssueApiKey("Target");
         String userUrl = "/api/users/" + target.id();
         renameUser(admin, userUrl, "Renamed");
@@ -156,7 +172,7 @@ class SnapshotRestoreScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void getUserHistorySnapshot_moderatorReadsOldestSnapshot() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser target = registerUserAndIssueApiKey("Target");
         RegisteredUser moderator = registerUserAndIssueApiKey("Moderator");
         String userUrl = "/api/users/" + target.id();
@@ -170,7 +186,7 @@ class SnapshotRestoreScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void getUserHistorySnapshot_targetHimself_isForbidden() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser target = registerUserAndIssueApiKey("Target");
         String userUrl = "/api/users/" + target.id();
         renameUser(admin, userUrl, "Renamed");
@@ -182,7 +198,7 @@ class SnapshotRestoreScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void getUserHistorySnapshot_otherPlainUser_isForbidden() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser target = registerUserAndIssueApiKey("Target");
         RegisteredUser other = registerUserAndIssueApiKey("Other");
         String userUrl = "/api/users/" + target.id();
@@ -195,7 +211,7 @@ class SnapshotRestoreScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void getUserHistorySnapshot_anonymous_isUnauthorized() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser target = registerUserAndIssueApiKey("Target");
         String userUrl = "/api/users/" + target.id();
         renameUser(admin, userUrl, "Renamed");
@@ -207,7 +223,7 @@ class SnapshotRestoreScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void getUserHistorySnapshot_unknownSnapshot_isNotFound() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser target = registerUserAndIssueApiKey("Target");
         String userUrl = "/api/users/" + target.id();
         renameUser(admin, userUrl, "Renamed");

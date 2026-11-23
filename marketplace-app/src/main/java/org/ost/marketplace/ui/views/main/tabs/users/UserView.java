@@ -104,6 +104,14 @@ public class UserView extends VerticalLayout {
     }
 
     private void refresh() {
+        if (!access.canView()) {
+            currentItems = new ArrayList<>();
+            lastKnownTotal = 0;
+            refreshButton.setVisible(false);
+            grid.setItems(List.of());
+            paginationBar.setTotalCount(0);
+            return;
+        }
         int page = paginationBar.getCurrentPage();
         int size = paginationBar.getPageSize();
 

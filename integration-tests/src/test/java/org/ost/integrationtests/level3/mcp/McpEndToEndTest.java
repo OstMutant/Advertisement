@@ -17,6 +17,7 @@ import org.ost.integrationtests.support.TestDataCleaner;
 import org.ost.mcp.config.McpAutoConfiguration;
 import org.ost.orchestrator.config.OrchestratorAutoConfiguration;
 import org.ost.provider.config.ProviderProfileAutoConfiguration;
+import org.ost.promotion.config.PromotionAutoConfiguration;
 import org.ost.restapi.config.RestApiAutoConfiguration;
 import org.ost.taxon.config.TaxonAutoConfiguration;
 import org.ost.user.config.UserAutoConfiguration;
@@ -68,6 +69,7 @@ import static org.assertj.core.api.Assertions.assertThat;
                 ProviderProfileAutoConfiguration.class,
                 ContactAutoConfiguration.class,
                 FeedbackAutoConfiguration.class,
+                PromotionAutoConfiguration.class,
                 OrchestratorAutoConfiguration.class,
                 RestApiAutoConfiguration.class,
                 RestApiTestSupport.class,
@@ -80,7 +82,8 @@ import static org.assertj.core.api.Assertions.assertThat;
                 "spring.ai.mcp.server.version=0.0.1",
                 "spring.ai.mcp.server.type=SYNC",
                 "spring.ai.mcp.server.protocol=STREAMABLE",
-                "spring.ai.mcp.server.streamable-http.mcp-endpoint=/mcp"
+                "spring.ai.mcp.server.streamable-http.mcp-endpoint=/mcp",
+                "marketplace.registration.max-per-hour=100000"
         })
 @RestApiTestAutoConfig
 @ImportAutoConfiguration({
@@ -123,6 +126,7 @@ class McpEndToEndTest extends AbstractPostgresIntegrationTest {
     void registerUserAndOpenSession() throws Exception {
         TestDataCleaner.cleanAll(jdbcClient);
         Account first = registerAccount("Mcp User");
+        jdbcClient.sql("UPDATE user_information SET role = 'ADMIN' WHERE id = :id").param("id", first.id()).update();
         userId = first.id();
         rawKey = first.key();
 

@@ -100,12 +100,12 @@ public class TimelineView extends VerticalLayout {
         TimelineQueryBlock queryBlock = (TimelineQueryBlock) queryStatusBar.getQueryBlock();
         AuditTimelineFilterDto filter = queryBlock.getFilterProcessor().getOriginalFilter();
 
+        // single-tier by design: AuditPort's timeline methods carry no @Valid, so no ConstraintViolationException reaches here
         try {
             List<AuditTimelineItemDto<AuditableSnapshot>> items = auditQueryService.getTimelinePage(
                     currentUserId, filter, queryBlock.getSortProcessor().getOriginalSort().getSort(), page, size);
             paginationBar.setTotalCount(auditQueryService.countTimeline(currentUserId, filter));
             renderFeed(items);
-        // single-tier by design -- AuditPort's timeline methods carry no @Valid, so ConstraintViolationException can't reach here
         } catch (Exception ex) {
             log.error("Failed to load timeline page", ex);
             feed.removeAll();

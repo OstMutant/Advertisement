@@ -2,6 +2,7 @@ package org.ost.marketplace.ui.views.components.overlay;
 
 import com.vaadin.flow.component.html.Div;
 
+/** View-mode handler; activate() sets the primary content and header actions on the layout. */
 public abstract class AbstractViewOverlayModeHandler implements OverlayModeHandler {
 
     @Override

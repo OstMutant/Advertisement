@@ -32,7 +32,7 @@ class ModerationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void flaggedReview_appearsInQueue_andApprovalMakesItVisibleAgain() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
@@ -63,7 +63,7 @@ class ModerationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void confirmedViolation_staysHidden_andCannotBeConfirmedAgain() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
@@ -89,7 +89,7 @@ class ModerationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void approvingAnUnflaggedReview_isConflict() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long profileId = createProviderProfile(owner);
@@ -100,7 +100,7 @@ class ModerationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void replyFlaggedAndApproved() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
@@ -133,7 +133,7 @@ class ModerationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void regularUser_cannotReadQueueOrModerate() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long profileId = createProviderProfile(owner);
@@ -147,7 +147,7 @@ class ModerationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_isUnauthorized() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
 
         mockMvc.perform(get(QUEUE_PATH))
                 .andExpect(status().isUnauthorized())
@@ -156,7 +156,7 @@ class ModerationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void confirmFeedbackReplyViolation_hidesReply_andCannotBeConfirmedTwice() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
@@ -182,7 +182,7 @@ class ModerationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void moderator_confirmsFeedbackReplyViolation() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = registerUserAndIssueApiKey("Moderator");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
@@ -196,7 +196,7 @@ class ModerationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void plainUser_confirmingFeedbackReplyViolation_isForbidden() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
@@ -208,7 +208,7 @@ class ModerationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_confirmingFeedbackReplyViolation_isUnauthorized() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
@@ -220,14 +220,14 @@ class ModerationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void unknownReply_confirmViolation_isNotFound() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         decide("/api/moderation/replies/999999/confirm-violation", admin).andExpect(status().isNotFound());
     }
 
     @Test
     void unflaggedReply_confirmViolation_isConflict() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         PostedReply reply = postReply(owner, reviewer);
@@ -325,9 +325,5 @@ class ModerationScenarioTest extends AbstractRestApiScenarioTest {
 
     private static String feedbackPath(long profileId) {
         return "/api/provider-profiles/" + profileId + "/feedback";
-    }
-
-    private static String bearer(RegisteredUser user) {
-        return "Bearer " + user.rawApiKey();
     }
 }

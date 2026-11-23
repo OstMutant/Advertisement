@@ -56,14 +56,14 @@ class AdvertisementMediaMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void unknownAd_upload_isNotFound() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         uploadPng(admin, UNKNOWN_MEDIA).andExpect(status().isNotFound());
     }
 
     @Test
     void admin_uploadsMedia_isCreated() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String mediaUrl = adUrl(owner) + "/media";
 
@@ -72,7 +72,7 @@ class AdvertisementMediaMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void moderator_uploadsMedia_isCreated() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = moderatorOf(admin);
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String mediaUrl = adUrl(owner) + "/media";
@@ -82,7 +82,7 @@ class AdvertisementMediaMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void upload_missingFilesPart_isBadRequest() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         String mediaUrl = adUrl(owner) + "/media";
 
         mockMvc.perform(multipart(mediaUrl)
@@ -94,7 +94,7 @@ class AdvertisementMediaMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_onAddVideo_isUnauthorized() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
 
         mockMvc.perform(post(adUrl(owner) + "/media/videos")
                         .contentType(MediaType.APPLICATION_JSON).content(videoBody(VIDEO_URL)))
@@ -103,21 +103,21 @@ class AdvertisementMediaMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void unknownAd_addVideo_isNotFound() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         postVideo(admin, ADS + "/999999", VIDEO_URL).andExpect(status().isNotFound());
     }
 
     @Test
     void blankUrl_addVideo_isBadRequest() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
 
         postVideo(owner, adUrl(owner), "").andExpect(status().isBadRequest());
     }
 
     @Test
     void urlLongerThan2048_addVideo_isBadRequest() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         String longUrl = "https://www.youtube.com/watch?v=" + "a".repeat(2100);
 
         postVideo(owner, adUrl(owner), longUrl).andExpect(status().isBadRequest());
@@ -125,7 +125,7 @@ class AdvertisementMediaMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_addsVideo_isCreated() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
 
         postVideo(admin, adUrl(owner), VIDEO_URL).andExpect(status().isCreated());
@@ -133,7 +133,7 @@ class AdvertisementMediaMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void moderator_addsVideo_isCreated() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = moderatorOf(admin);
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
 
@@ -144,7 +144,7 @@ class AdvertisementMediaMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_onDeleteMedia_isUnauthorized() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         String mediaUrl = adUrl(owner) + "/media";
         long mediaId = firstMediaId(uploadPng(owner, mediaUrl).andExpect(status().isCreated()));
 
@@ -154,7 +154,7 @@ class AdvertisementMediaMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_deletesMedia_isNoContent() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String mediaUrl = adUrl(owner) + "/media";
         long mediaId = firstMediaId(uploadPng(owner, mediaUrl).andExpect(status().isCreated()));
@@ -165,7 +165,7 @@ class AdvertisementMediaMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void moderator_deletesMedia_isNoContent() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = moderatorOf(admin);
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String mediaUrl = adUrl(owner) + "/media";
@@ -227,9 +227,5 @@ class AdvertisementMediaMatrixScenarioTest extends AbstractRestApiScenarioTest {
         return mockMvc.perform(get(url).header(HttpHeaders.AUTHORIZATION, bearer(viewer)))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getHeader(HttpHeaders.ETAG);
-    }
-
-    private static String bearer(RegisteredUser user) {
-        return "Bearer " + user.rawApiKey();
     }
 }

@@ -60,6 +60,9 @@ public abstract class AbstractTaxonManagementView extends Div {
     private void refresh() {
         try {
             listContainer.removeAll();
+            if (!getAccess().canView()) {
+                return;
+            }
 
             UiPrimaryButton addBtn = new UiPrimaryButton(getSupport().getI18n().get(REFERENCE_DATA_BUTTON_ADD), VaadinIcon.PLUS.create());
             addBtn.addClassName(getCssPrefix() + "-add-button");

@@ -17,6 +17,8 @@
 ## ADR-010: JaCoCo coverage wired reactor-wide; `sonar.sh` now runs real tests, not `--no-unit --no-integration`
 **Status:** Accepted -- with `SONAR_JACOCO_FROM` set the tests are skipped and reports imported (see ADR-016 in `scripts/ci`)
 
+**Verified:** 2026-11-15
+
 **Context:** `new_coverage` always read `0.0%` on every quality-gate run regardless of real test
 quality — no JaCoCo agent was ever attached to any test JVM, so Sonar never received coverage data
 for any module. Two compounding causes: (1) no `jacoco-maven-plugin` anywhere in the reactor, and
@@ -28,7 +30,7 @@ coverage only exists via `integration-tests`' Testcontainers-based tests — so 
 `jacoco:report` would report `0%` for every starter regardless of real coverage, since `report`
 only attributes exec hits to classes present in the *same* module's own `target/classes`.
 
-**Decision:** `jacoco-maven-plugin` (0.8.14, the first version with official Java 25 support) added
+**Decision:** `jacoco-maven-plugin` (0.8.16; 0.8.14 was the first version with official Java 25 support) added
 to root `pom.xml`'s `<build><plugins>` (inherited reactor-wide, not `pluginManagement` — every
 module needs it applied, none opts in individually), `prepare-agent` + `report` bound to the `test`
 phase. `integration-tests/pom.xml` additionally runs `report-aggregate` instead of plain `report` —
@@ -138,17 +140,20 @@ avoids that side effect entirely.
 
 **Status:** Accepted
 
+**Applied:** 1
+
 **Context:** `run.sh`'s server-container logic only acted when the API health check
 (`curl .../api/system/status`) failed — if the container was already running, `run.sh` never
 checked whether its image was current, and never explicitly handled "container doesn't exist" as
-its own case. The scanner container (`sonarsource/sonar-scanner-cli:latest`, a second
-Docker-pulled image this same script manages) had the same gap: it only got recreated on "missing
-or not running," never checked whether a newer `:latest` had been published, so it could drift
-stale indefinitely once created.
+its own case. The scanner container (`sonarsource/sonar-scanner-cli`, a second Docker-pulled image this same
+script manages) had the same gap: it only got recreated on "missing or not running," never checked
+whether its image differed from the one the container was created from, so a version change could
+go unnoticed indefinitely.
 
 **Decision:**
-- Server container: an unconditional `docker compose pull -q` followed by `docker compose up -d`
-  runs on every invocation. `pull` only downloads when the registry image digest differs from
+- Server container: `docker compose pull -q` (only when the image is absent locally or
+  `--pull-latest` is passed) followed by an unconditional `docker compose up -d` on every
+  invocation. `pull` only downloads when the registry image digest differs from
   what's cached locally — a near-instant no-op on every run where nothing changed upstream. `up -d`
   then covers all three real container states in one call: creates the container from scratch if
   it doesn't exist yet, recreates it in place if `pull` just fetched a newer image, or leaves an
@@ -162,13 +167,13 @@ stale indefinitely once created.
   followed by `up -d` to start fresh on the new image, then keeps polling. Accepted data loss:
   local scan history/dashboards only — a fresh baseline analysis re-establishes them within the
   same `run.sh` invocation.
-- Scanner container: since it isn't Compose-managed, there's no `up -d` reconciliation to lean on
-  — `docker pull -q` followed by comparing `docker image inspect -f '{{.Id}}'` (the freshly pulled
-  image) against `docker inspect -f '{{.Image}}'` (the running container's actual image id) decides
-  by hand whether a recreate is needed, recreating only on an actual mismatch (or a
-  missing/non-running container) rather than unconditionally every run.
-- Both freshness checks can leave a now-untagged image behind (the replaced `sonarqube:community`
-  or `sonar-scanner-cli:latest`) — `docker image prune -f` runs once after both checks, same
+- Scanner container: the image is pinned to an explicit version tag (`SCANNER_IMAGE` in `run.sh`),
+  bumped on purpose. It isn't Compose-managed, so there's no `up -d` reconciliation to lean on —
+  `docker pull -q` (only when the image is absent locally or `--pull-latest` is passed) followed by
+  comparing `docker image inspect -f '{{.Id}}'` (the local image) against `docker inspect -f '{{.Image}}'`
+  (the running container's actual image id) decides by hand whether a recreate is needed, recreating
+  only on an actual mismatch (or a missing/non-running container), so a version bump replaces the container. Both pulls retry up to three times (`scripts/utils/docker-pull-retry.sh`), so one transient Docker layer-extraction failure does not abort the run.
+- Both freshness checks can leave a now-untagged image behind (the replaced server or scanner image) — `docker image prune -f` runs once after both checks, same
   reasoning `deploy.sh` documents for its own post-build prune: only dangling (untagged) images are
   removed, by definition unreferenced by any tag/container, so this can never touch another
   stack's active image.
@@ -229,15 +234,17 @@ output to the real file. Also ran a full end-to-end `bash scripts/sonar/run.sh -
 
 **Status:** Accepted
 
+**Verified:** 2026-11-15
+
 **Context:** SonarQube requires logging in (default `admin`/`admin`, which itself forces a
 password-change prompt on first UI login) before the dashboard is viewable at all, out of the box.
 For a purely local, single-user dev instance this is friction with no real security benefit.
 `sonar.forceAuthentication=false` is the setting that allows anonymous browsing — but it stopped
 being settable via `sonar.properties`/environment variable as of SonarQube 9.0 (confirmed via web
-search); on a current version (this instance runs 26.8.0) it's a database-persisted setting,
+search); on a current version (this instance runs 26.11.0) it's a database-persisted setting,
 changeable only through the web UI or the REST API (`POST /api/settings/set`).
 
-**Decision:** `run.sh` calls `POST /api/settings/set -d "key=sonar.forceAuthentication&value=false"`
+**Decision:** `run.sh` calls `ensure_sonar_token` (`scripts/utils/ensure-sonar-token.sh`), which calls `POST /api/settings/set -d "key=sonar.forceAuthentication&value=false"`
 (via `admin:admin` Basic Auth, same credentials the token-generation step already uses) once per
 run, right after the server is confirmed `UP`. Deliberately every run, not a one-time manual API
 call: this setting lives in the server's own database, which `docker-compose.sonar.yml down -v`

@@ -7,6 +7,7 @@ import org.ost.platform.audit.dto.AuditTimelineItemDto;
 
 import static org.ost.marketplace.services.i18n.I18nKey.TIMELINE_SORT_CREATED_AT;
 
+/** Sort field metadata for the audit timeline; the only sortable column is createdAt. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class TimelineSortMeta {
 

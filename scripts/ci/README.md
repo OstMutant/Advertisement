@@ -17,7 +17,7 @@ module-coupling export), isolated from the normal dev stack and safe to run alon
 ## Flow
 
 Entry point: [`run.sh`](run.sh). Once `ci-runner` is running, a DAG run can also be triggered
-directly from Dagu's own web UI, bypassing `run.sh` entirely for that one step.
+directly from Dagu's own web UI, bypassing [`run.sh`](run.sh) entirely for that one step.
 
 ```mermaid
 flowchart TD
@@ -25,7 +25,9 @@ flowchart TD
     B --> B1{flags recognized?}
     B1 -->|no| Z0[print error, exit 1]
     B1 -->|yes| C{--sync-artifacts only?}
-    C -->|yes| C1[docker cp metrics files onto host] --> Z1[exit 0]
+    C -->|yes| C1[sync_artifacts: docker cp metrics, docs files, adr-index, test reports and sonar report onto host] --> C2{sync succeeded?}
+    C2 -->|yes| Z1[exit 0]
+    C2 -->|no| Z6[exit 1]
     C -->|no| D{Dockerfile/entrypoint changed, image missing, or --rebuild?}
     D -->|yes| E[docker build Dockerfile] --> E1{build succeeded?}
     E1 -->|no| Z4[exit non-zero]
@@ -38,27 +40,31 @@ flowchart TD
     H -->|no| F
     H -->|yes| S
     G --> S[wipe ci-runner:/app, re-extract git ls-files set]
-    S --> I[dagu start ci.yaml -- params]
+    S --> S2[copy ci.yaml into the Dagu DAG directory outside /app] --> R{a ci DAG run already active?}
+    R -->|yes| Z7[exit 1, refuse to start]
+    R -->|no| I[dagu start ci.yaml -- params]
     I --> J{--foreground?}
-    J -->|yes| K[stream output, block until done] --> L[sync_artifacts] --> Z2[exit: 0 if PASSED, non-zero if FAILED]
+    J -->|yes| K[stream output, block until done] --> L[sync_artifacts] --> L1{DAG passed and artifact sync succeeded?}
+    L1 -->|yes| Z2[exit 0]
+    L1 -->|no| Z8[exit non-zero]
     J -->|no| M[trigger detached] --> Z3[return immediately, exit 0 -- watch progress at :8082]
 ```
 
 Once `ci-runner` is up, the same DAG run can be triggered a second way, entirely independent of
-`run.sh`:
+[`run.sh`](run.sh):
 
 ```mermaid
 flowchart LR
     U[open http://localhost:8082] --> S["Start" button on the ci DAG] --> P[fill in params dialog] --> T[dagu executes ci.yaml]
 ```
 
-`run.sh` replaces `ci-runner:/app` with the working tree before every run — it wipes `/app` and
+[`run.sh`](run.sh) replaces `ci-runner:/app` with the working tree before every run — it wipes `/app` and
 re-extracts the `git ls-files` set (tracked + untracked-not-`.gitignored`), piped through `tar`
 (wiping first, so a file *deleted* from the working tree doesn't linger in the container and break
 the compile) — and rebuilds the image only when
 [`Dockerfile`](Dockerfile)/[`docker-entrypoint.sh`](docker-entrypoint.sh) changed — the image's
 own baked-in `COPY . .` is not trusted, since Docker's layer cache can serve a stale copy of it.
-**The UI "Start" path does not stream the working tree** — it runs against whatever source `run.sh`
+**The UI "Start" path does not stream the working tree** — it runs against whatever source [`run.sh`](run.sh)
 last synced in; a bind mount isn't used instead (it doesn't work when the caller invoking
 `docker run` is itself inside a container — see [`DECISIONS.md`](DECISIONS.md)).
 
@@ -95,8 +101,8 @@ containers on different host ports (15432/19000/19333/18081) and a separate Dock
 (`ci-advertisement`) from the persistent dev stack — safe to run concurrently with normal dev work.
 They're left running after the run by default, for debugging (`--teardown-e2e-after` to tear them
 down instead). Since the containers (and their DB/SeaweedFS volumes) can persist across runs, the
-stage's own deploy always applies `--reset-only-db` first (fast truncate — clears leftover data
-from a prior run without touching the schema/migration history) unless `--reset-e2e-stack` asks for a
+stage's own deploy always applies `--reset-only-db` first (recreates the empty schema — clears leftover data
+from a prior run, and the next app start applies every changelog again, the administrator included) unless `--reset-e2e-stack` asks for a
 full `--reset` instead (only needed when the DB schema itself changed since the stack was last
 brought up). The stage deploys with `--dev-tools`, so the API flow runner page spec runs there instead of
 skipping itself. The API collection flows for every role (REST and MCP) run in their own `api_flows` stage on a second isolated stack
@@ -110,7 +116,8 @@ dynamically-assigned-port problem regardless of host machine.
 ## Can I develop and run the app/tests myself while this runs?
 
 Yes — genuinely, not just "probably fine":
-- The `build`/`unit`/`integration`/`sonar` steps' own Maven builds run through `scripts/build-and-test.sh`, which — via `ci-runner`'s Docker-outside-of-Docker access to the host socket — spins up a separate nested build container. `scripts/ci/dagu/ci.yaml` gives every step the CI's own volumes (`ci-maven-cache`, `ci-vaadin-cache`, `ci-test-reports`), its own build and scanner container names (`advertisement-build-only-ci-build`, `advertisement-build-only-ci-sonar`, `sonar-scanner-ci`) and, for the Sonar stage's own tests, its own Postgres port (25434; the `integration` stage uses 25433, manual runs 25432). The `ci-m2-cache` volume mounted into `ci-runner` itself is not touched by these steps. A manual build or test run can therefore go beside a CI run: it cannot replace the jars or reports of the CI run and cannot remove its containers. The one thing both share is the SonarQube server and its project `advertisement`: do not run the CI Sonar stage and a manual `sonar.sh` at the same time. The first run after a cache volume is created downloads every dependency. Inside the CI, parallel steps still share the CI's volumes: `scripts/build-and-test/build.sh` takes a lock file inside `/root/.m2` to serialize concurrent `mvn` invocations, so two builds queue rather than race. `integration-tests` always spins up its own ephemeral Postgres via Testcontainers regardless.
+- The `build`/`unit`/`integration`/`sonar` steps' own Maven builds run through [`scripts/build-and-test.sh`](../build-and-test.sh), which — via `ci-runner`'s Docker-outside-of-Docker access to the host socket — spins up a separate nested build container. [`scripts/ci/dagu/ci.yaml`](dagu/ci.yaml) gives every step the CI's own volumes (`ci-maven-cache`, `ci-vaadin-cache`, `ci-test-reports`), its own build and scanner container names (`advertisement-build-only-ci-build`, `advertisement-build-only-ci-sonar`, `sonar-scanner-ci`) and, for the Sonar stage's own tests, its own Postgres port (25434; the `integration` stage uses 25433, manual runs 25432). The `ci-m2-cache` volume mounted into `ci-runner` itself is not touched by these steps. A manual build or test run can therefore go beside a CI run: it cannot replace the jars or reports of the CI run and cannot remove its containers. The one thing both share is the SonarQube server and its project `advertisement`: do not run the CI Sonar stage and a manual [`sonar.sh`](../sonar.sh) at the same time. The first run after a cache volume is created downloads every dependency. Inside the CI, parallel steps still share the CI's volumes: [`scripts/build-and-test/build.sh`](../build-and-test/build.sh) takes a lock file inside `/root/.m2` to serialize concurrent `mvn` invocations, so two builds queue rather than race. `integration-tests` always spins up its own ephemeral Postgres via Testcontainers regardless.
+- The `build`, `unit`, `integration`, `archunit_metrics` and `sonar` stages run their containers with a low relative CPU weight (`--cpu-shares`, 128 against Docker's default of 1024; `CI_LOW_PRIORITY_CPU_SHARES` in the DAG), so while the CPU is busy the timing-sensitive e2e and api_flows stacks are served first; the weight does not cap a stage that runs alone.
 - The e2e stage's `ci-*` stack (see "Isolation" above) never touches the persistent dev stack's
   containers, ports, network, or database.
 

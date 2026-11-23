@@ -41,7 +41,9 @@ public class ProviderProfileCardView extends HorizontalLayout
         implements Configurable<ProviderProfileCardView, ProviderProfileCardView.Parameters>, I18nParams, Initialization<ProviderProfileCardView> {
 
     private static final String CLICK_EVENT = "click";
+    private static final String DATA_TESTID = "data-testid";
 
+    /** All three fields are @NonNull, so the card is never built without its profile or its list-change and close callbacks. */
     @Value @lombok.Builder
     public static class Parameters {
         @NonNull ProviderProfileDto profile;
@@ -101,7 +103,7 @@ public class ProviderProfileCardView extends HorizontalLayout
         if (categoriesLine != null) content.add(categoriesLine);
         Div cityLine = createCityLine(profile);
         if (cityLine != null) content.add(cityLine);
-        content.add(createKindBadge(profile));
+        content.add(createBadges(profile));
         content.add(bottom);
         return content;
     }
@@ -113,6 +115,7 @@ public class ProviderProfileCardView extends HorizontalLayout
     private H3 createTitle(ProviderProfileDto profile) {
         H3 title = new H3(profile.getActorName() != null ? profile.getActorName() : getValue(forProviderKind(profile.getKind())));
         title.addClassName("provider-profile-card-title");
+        title.getElement().setAttribute(DATA_TESTID, "provider-profile-card-title");
         return title;
     }
 
@@ -126,6 +129,22 @@ public class ProviderProfileCardView extends HorizontalLayout
         Div wrapper = new Div(about);
         wrapper.addClassName("provider-profile-card-about-wrapper");
         return wrapper;
+    }
+
+    private Div createBadges(ProviderProfileDto profile) {
+        Div badges = new Div(createKindBadge(profile));
+        badges.addClassName("provider-profile-badges");
+        if (profile.isPromoted()) {
+            badges.add(createPromotionBadge(profile));
+        }
+        return badges;
+    }
+
+    private Span createPromotionBadge(ProviderProfileDto profile) {
+        Span badge = new Span(getValue(forPromotionReason(profile.getPromotionReason())));
+        badge.addClassName("provider-profile-promotion-badge");
+        badge.getElement().setAttribute(DATA_TESTID, "provider-profile-promotion-badge");
+        return badge;
     }
 
     private Span createKindBadge(ProviderProfileDto profile) {

@@ -70,6 +70,15 @@ class AdvertisementMediaToolsTest extends AbstractToolTest {
     }
 
     @Test
+    void uploadAdvertisementMediaMissingFieldSendsNothingAndAnswersAnError() {
+        CallToolResult result = tools.uploadAdvertisementMedia(5L, List.of(new MediaFile("a.png", "image/png", null)));
+
+        assertThat(result.isError()).isTrue();
+        assertThat(errorText(result)).startsWith("Every file needs");
+        server.verify();
+    }
+
+    @Test
     void uploadAdvertisementMediaForbiddenBecomesErrorResult() {
         server.expect(requestTo("http://api.test/api/advertisements/5/media")).andRespond(withStatus(HttpStatus.FORBIDDEN));
 

@@ -36,6 +36,12 @@ public class AdvertisementMediaTools {
             @McpToolParam(description = "One or more files, each with fileName, contentType (for example image/png or video/mp4) and contentBase64 (the file bytes as base64 text)") @NonNull List<MediaFile> files) {
         List<FilePart> parts = new ArrayList<>();
         for (MediaFile file : files) {
+            if (file.fileName() == null || file.contentType() == null || file.contentBase64() == null) {
+                return CallToolResult.builder()
+                        .addTextContent("Every file needs fileName, contentType and contentBase64")
+                        .isError(true)
+                        .build();
+            }
             try {
                 byte[] bytes = Base64.getDecoder().decode(file.contentBase64());
                 parts.add(new FilePart(file.fileName(), file.contentType(), new ByteArrayResource(bytes)));

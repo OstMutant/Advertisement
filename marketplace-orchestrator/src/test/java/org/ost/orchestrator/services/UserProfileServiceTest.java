@@ -24,13 +24,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * {@link UserProfileService#save} enforces service-boundary authorization: self-or-admin to edit
- * at all, and admin-editing-someone-else (never self, even an admin's own role) specifically to
- * change {@code role} -- the same single write path handles both name and role, so a missing
- * server-side role check would otherwise let the role field bypass the UI's read-only guard.
- * A self-edit reuses the one actor fetch instead of fetching the same row twice.
- */
+/** Pins {@link UserProfileService#save}'s server-side role guard, so the role field cannot bypass the UI's read-only check. */
 @ExtendWith(MockitoExtension.class)
 class UserProfileServiceTest {
 
@@ -59,13 +53,13 @@ class UserProfileServiceTest {
     void save_selfEdit_noRoleChange_reusesActorFetchAndSkipsRoleCheck() {
         UserDto self = user(ACTOR_ID, Role.USER);
         UserProfileDto dto = new UserProfileDto(ACTOR_ID, "New Name", Role.USER, 1L);
-        when(userPort.findById(ACTOR_ID)).thenReturn(Optional.of(self));
+        when(userPort.findActiveById(ACTOR_ID)).thenReturn(Optional.of(self));
 
         service.save(dto, ACTOR_ID);
 
         verify(authorizationService).requireCanEditAccount(self, ACTOR_ID);
         verify(authorizationService, never()).requireCanEditRole(any(UserDto.class), any());
-        verify(userPort).findById(ACTOR_ID);
+        verify(userPort).findActiveById(ACTOR_ID);
         verify(accountPort).save(dto, ACTOR_ID);
     }
 
@@ -73,12 +67,12 @@ class UserProfileServiceTest {
     void save_selfEdit_roleChanged_invokesRequireCanEditRoleWithoutSecondFetch() {
         UserDto self = user(ACTOR_ID, Role.USER);
         UserProfileDto dto = new UserProfileDto(ACTOR_ID, "New Name", Role.ADMIN, 1L);
-        when(userPort.findById(ACTOR_ID)).thenReturn(Optional.of(self));
+        when(userPort.findActiveById(ACTOR_ID)).thenReturn(Optional.of(self));
 
         service.save(dto, ACTOR_ID);
 
         verify(authorizationService).requireCanEditRole(self, ACTOR_ID);
-        verify(userPort).findById(ACTOR_ID);
+        verify(userPort).findActiveById(ACTOR_ID);
         verify(accountPort).save(dto, ACTOR_ID);
     }
 
@@ -86,7 +80,7 @@ class UserProfileServiceTest {
     void save_selfEdit_roleChanged_deniedByRequireCanEditRole_throwsAndNeverSaves() {
         UserDto self = user(ACTOR_ID, Role.USER);
         UserProfileDto dto = new UserProfileDto(ACTOR_ID, "New Name", Role.ADMIN, 1L);
-        when(userPort.findById(ACTOR_ID)).thenReturn(Optional.of(self));
+        when(userPort.findActiveById(ACTOR_ID)).thenReturn(Optional.of(self));
         doThrow(new AccessDeniedException("denied")).when(authorizationService).requireCanEditRole(self, ACTOR_ID);
 
         assertThatThrownBy(() -> service.save(dto, ACTOR_ID))
@@ -101,7 +95,7 @@ class UserProfileServiceTest {
         UserDto actor = user(ACTOR_ID, Role.ADMIN);
         UserDto target = user(TARGET_ID, Role.USER);
         UserProfileDto dto = new UserProfileDto(TARGET_ID, "New Name", Role.USER, 1L);
-        when(userPort.findById(ACTOR_ID)).thenReturn(Optional.of(actor));
+        when(userPort.findActiveById(ACTOR_ID)).thenReturn(Optional.of(actor));
         when(userPort.findById(TARGET_ID)).thenReturn(Optional.of(target));
 
         service.save(dto, ACTOR_ID);
@@ -116,7 +110,7 @@ class UserProfileServiceTest {
         UserDto actor = user(ACTOR_ID, Role.ADMIN);
         UserDto target = user(TARGET_ID, Role.USER);
         UserProfileDto dto = new UserProfileDto(TARGET_ID, "New Name", Role.MODERATOR, 1L);
-        when(userPort.findById(ACTOR_ID)).thenReturn(Optional.of(actor));
+        when(userPort.findActiveById(ACTOR_ID)).thenReturn(Optional.of(actor));
         when(userPort.findById(TARGET_ID)).thenReturn(Optional.of(target));
 
         service.save(dto, ACTOR_ID);
@@ -129,7 +123,7 @@ class UserProfileServiceTest {
     void save_editingOther_targetNotFound_skipsRoleCheckButStillSaves() {
         UserDto actor = user(ACTOR_ID, Role.ADMIN);
         UserProfileDto dto = new UserProfileDto(TARGET_ID, "Name", Role.ADMIN, 1L);
-        when(userPort.findById(ACTOR_ID)).thenReturn(Optional.of(actor));
+        when(userPort.findActiveById(ACTOR_ID)).thenReturn(Optional.of(actor));
         when(userPort.findById(TARGET_ID)).thenReturn(Optional.empty());
 
         service.save(dto, ACTOR_ID);
@@ -142,7 +136,7 @@ class UserProfileServiceTest {
     void save_deniedByRequireCanEditAccount_throwsAndNeverSaves() {
         UserDto actor = user(ACTOR_ID, Role.USER);
         UserProfileDto dto = new UserProfileDto(TARGET_ID, "New Name", Role.USER, 1L);
-        when(userPort.findById(ACTOR_ID)).thenReturn(Optional.of(actor));
+        when(userPort.findActiveById(ACTOR_ID)).thenReturn(Optional.of(actor));
         doThrow(new AccessDeniedException("denied")).when(authorizationService).requireCanEditAccount(actor, TARGET_ID);
 
         assertThatThrownBy(() -> service.save(dto, ACTOR_ID))
@@ -156,7 +150,7 @@ class UserProfileServiceTest {
     @Test
     void save_actorNotFound_failsClosedAndNeverSaves() {
         UserProfileDto dto = new UserProfileDto(TARGET_ID, "New Name", Role.USER, 1L);
-        when(userPort.findById(ACTOR_ID)).thenReturn(Optional.empty());
+        when(userPort.findActiveById(ACTOR_ID)).thenReturn(Optional.empty());
         doThrow(new AccessDeniedException("denied")).when(authorizationService).requireCanEditAccount(ACTOR_ID, TARGET_ID);
 
         assertThatThrownBy(() -> service.save(dto, ACTOR_ID))

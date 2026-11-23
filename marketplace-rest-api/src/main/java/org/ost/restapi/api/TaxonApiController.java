@@ -72,11 +72,12 @@ public class TaxonApiController {
             }""")))
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
     @SecurityRequirement(name = "bearerKey")
-    public TaxonDto create(@AuthenticationPrincipal Long actorId, @Valid @RequestBody TaxonCreateRequest request) {
+    public ResponseEntity<TaxonDto> create(@AuthenticationPrincipal Long actorId, @Valid @RequestBody TaxonCreateRequest request,
+            @RequestParam(defaultValue = SupportedLocales.DEFAULT_TAG) String locale) {
         Long id = taxonCatalogService.create(request.type(), toTranslations(request.translations()), actorId);
-        return taxonCatalogService.findById(id, SupportedLocales.DEFAULT).orElseThrow();
+        TaxonDto created = taxonCatalogService.findById(id, Locale.forLanguageTag(locale)).orElseThrow();
+        return ETagUtil.withVersion(ResponseEntity.status(HttpStatus.CREATED), created.getVersion()).body(created);
     }
 
     @Operation(operationId = "listTaxons", summary = "List categories/cities", description = "cityTaxonId/categoryIds used elsewhere (e.g. POST /api/advertisements, POST /api/provider-profiles) come from this endpoint's own \"id\" field. type=CATEGORY or type=CITY narrows to one; omitted returns both. Reference data only -- always returns the full matching set, no pagination.")
@@ -131,10 +132,11 @@ public class TaxonApiController {
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PutMapping("/{id}")
     @SecurityRequirement(name = "bearerKey")
-    public TaxonDto update(@AuthenticationPrincipal Long actorId, @PathVariable Long id, @Valid @RequestBody TaxonUpdateRequest request,
-            @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch) {
+    public ResponseEntity<TaxonDto> update(@AuthenticationPrincipal Long actorId, @PathVariable Long id, @Valid @RequestBody TaxonUpdateRequest request,
+            @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch, @RequestParam(defaultValue = SupportedLocales.DEFAULT_TAG) String locale) {
         taxonCatalogService.update(id, toTranslations(request.translations()), actorId, ETagUtil.requireIfMatch(ifMatch));
-        return taxonCatalogService.findById(id, SupportedLocales.DEFAULT).orElseThrow();
+        TaxonDto updated = taxonCatalogService.findById(id, Locale.forLanguageTag(locale)).orElseThrow();
+        return ETagUtil.withVersion(ResponseEntity.ok(), updated.getVersion()).body(updated);
     }
 
     @Operation(operationId = "deleteTaxon", summary = "Soft-delete a category or city", description = "If-Match must carry the version from the last GET/create/update response for this id; admin/moderator only.")
@@ -148,15 +150,18 @@ public class TaxonApiController {
 
     @Operation(operationId = "restoreTaxon", summary = "Restore a soft-deleted category or city",
             description = "Clears the deletion mark and records the restore in the audit log; admin/moderator only.")
-    @ApiResponse(responseCode = "200", description = "Taxon restored and returned")
+    @ApiResponse(responseCode = "200", description = "Taxon restored and returned",
+            headers = @Header(name = "ETag", description = "Version to send back via If-Match on update/delete"))
     @ApiResponse(responseCode = "404", description = "Taxon not found")
     @ApiResponse(responseCode = "409", description = "Taxon is not deleted")
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PostMapping("/{id}/restore")
     @SecurityRequirement(name = "bearerKey")
-    public TaxonDto restore(@AuthenticationPrincipal Long actorId, @PathVariable Long id) {
+    public ResponseEntity<TaxonDto> restore(@AuthenticationPrincipal Long actorId, @PathVariable Long id,
+            @RequestParam(defaultValue = SupportedLocales.DEFAULT_TAG) String locale) {
         taxonCatalogService.restore(id, actorId);
-        return taxonCatalogService.findById(id, SupportedLocales.DEFAULT).orElseThrow();
+        TaxonDto restored = taxonCatalogService.findById(id, Locale.forLanguageTag(locale)).orElseThrow();
+        return ETagUtil.withVersion(ResponseEntity.ok(), restored.getVersion()).body(restored);
     }
 
     @Operation(operationId = "restoreTaxonFromSnapshot", summary = "Restore a category or city to a recorded state",
@@ -164,11 +169,13 @@ public class TaxonApiController {
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PostMapping("/{id}/history/{snapshotId}/restore")
     @SecurityRequirement(name = "bearerKey")
-    public TaxonDto restoreFromSnapshot(@AuthenticationPrincipal @NonNull Long actorId, @PathVariable @NonNull Long id,
+    public ResponseEntity<TaxonDto> restoreFromSnapshot(@AuthenticationPrincipal @NonNull Long actorId, @PathVariable @NonNull Long id,
             @PathVariable @NonNull Long snapshotId,
-            @Parameter(description = "Current version from the last GET response's ETag") @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch) {
+            @Parameter(description = "Current version from the last GET response's ETag") @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch,
+            @RequestParam(defaultValue = SupportedLocales.DEFAULT_TAG) String locale) {
         snapshotRestoreService.restoreTaxon(actorId, id, snapshotId, ETagUtil.requireIfMatch(ifMatch));
-        return taxonCatalogService.findById(id, SupportedLocales.DEFAULT).orElseThrow();
+        TaxonDto restored = taxonCatalogService.findById(id, Locale.forLanguageTag(locale)).orElseThrow();
+        return ETagUtil.withVersion(ResponseEntity.ok(), restored.getVersion()).body(restored);
     }
 
     private static Map<Locale, TaxonTranslationDto> toTranslations(List<TaxonTranslationRequest> translations) {

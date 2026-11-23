@@ -24,20 +24,17 @@ import java.util.List;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
-/**
- * Public catalog overlay for a provider profile -- View and Edit, mirroring
- * {@code AdvertisementOverlay}'s own single-purpose overlay shape (no unrelated Name/Settings
- * chrome). Edit reuses {@code ProviderProfileFormOverlayModeHandler} wholesale, the same form
- * bean {@code AccountOverlay}'s own Provider Profile tab uses -- no duplicated form.
- */
+/** Public catalog overlay for a provider profile with View and Edit modes; Edit reuses ProviderProfileFormOverlayModeHandler. */
 @SpringComponent
 @UIScope
 @RequiredArgsConstructor
 @SuppressWarnings("java:S110")
 public class ProviderProfileCatalogOverlay extends AbstractEntityOverlay<ProviderProfileFormOverlayModeHandler> {
 
+    /** VIEW or EDIT only, unlike the advertisement overlay, which also has CREATE. */
     private enum Mode {VIEW, EDIT}
 
+    /** Immutable per-open state holding the profile and its list-change callback for the current VIEW or EDIT mode. */
     private record OverlaySession(
             Mode mode,
             ProviderProfileDto profile,
@@ -90,10 +87,9 @@ public class ProviderProfileCatalogOverlay extends AbstractEntityOverlay<Provide
 
     @Override
     protected void proceed() {
-        applyFreshOrFallback(
-                providerProfileSaveService.findById(session.profile().getId()).map(this::enrichSingle),
+        providerProfileSaveService.findById(session.profile().getId()).map(this::enrichSingle).ifPresentOrElse(
                 fresh -> { session = session.withProfile(fresh).toView(); switchTo(); session.onListChanged().run(); },
-                this::closeToList);
+                () -> onPostSaveRefetchMissing(this::closeToList));
     }
 
     private ProviderProfileDto enrichSingle(ProviderProfileDto profile) {

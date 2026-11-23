@@ -73,6 +73,14 @@ class ContactApiControllerTest {
                 .andExpect(jsonPath("$.channels[0]").value("TELEGRAM"));
     }
 
+    @Test
+    void channels_unknownProfile_returnsNotFound() throws Exception {
+        when(contactRevealService.availableChannels(EntityType.PROVIDER_PROFILE, PROFILE_ID)).thenThrow(new NoSuchElementException("not found"));
+
+        mockMvc.perform(get("/api/provider-profiles/7/contact"))
+                .andExpect(status().isNotFound());
+    }
+
     // ── reveal (public, bearer key optional) ─────────────────────────────────
 
     @Test

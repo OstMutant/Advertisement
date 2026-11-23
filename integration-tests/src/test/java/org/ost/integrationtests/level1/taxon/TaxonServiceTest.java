@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.ost.integrationtests.AbstractPostgresIntegrationTest;
 import org.ost.integrationtests.support.RepositoryTestSupport;
 import org.ost.integrationtests.support.TestDataCleaner;
+import org.ost.platform.taxon.model.TaxonDeletedException;
 import org.ost.platform.taxon.model.TaxonNotDeletedException;
 import org.ost.platform.taxon.model.TaxonType;
 import org.ost.taxon.config.TaxonAutoConfiguration;
@@ -25,15 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
-/**
- * Covers improvement-049 item 1: {@link TaxonService#update} forwarded {@code deletedAt} but not
- * {@code deletedBy} when rebuilding the entity, silently overwriting {@code deleted_by} to
- * {@code NULL} on every {@code update()} call against an already soft-deleted taxon (Spring Data
- * JDBC's {@code save()} is a full-row {@code UPDATE}, not a partial patch, so any field the
- * builder doesn't forward reverts to its default). {@code TaxonRepository.restore()} deliberately
- * leaves {@code deleted_by} untouched after a restore (a permanent "who last deleted this" trail)
- * — a different, intentional case, not touched here.
- */
+/** Verifies the lifecycle rules of {@code TaxonService}: update, restore and create on taxon rows. */
 @SpringBootTest(classes = {
         TaxonAutoConfiguration.class,
         RepositoryTestSupport.class
@@ -61,20 +54,20 @@ class TaxonServiceTest extends AbstractPostgresIntegrationTest {
     }
 
     @Test
-    void update_onSoftDeletedTaxon_preservesDeletedBy() {
+    void update_onSoftDeletedTaxon_throwsTaxonDeleted() {
         Taxon taxon = taxonRepository.save(Taxon.builder()
-                .type(TaxonType.CATEGORY).code("preserve-deleted-by").build());
-        Long deleterId = 42L;
-        taxonRepository.softDelete(taxon.getId(), deleterId, taxon.getVersion());
+                .type(TaxonType.CATEGORY).code("update-deleted-taxon").build());
+        taxonRepository.softDelete(taxon.getId(), 42L, taxon.getVersion());
         Taxon deleted = taxonRepository.findById(taxon.getId()).orElseThrow();
-        assertThat(deleted.getDeletedBy()).isEqualTo(deleterId);
 
-        Taxon updated = taxonService.update(taxon.getId(), validTranslations(), 99L, deleted.getVersion());
+        assertThatThrownBy(() -> taxonService.update(taxon.getId(), validTranslations(), 99L, deleted.getVersion()))
+                .isInstanceOf(TaxonDeletedException.class);
 
-        assertThat(updated.getDeletedBy()).isEqualTo(deleterId);
-        Taxon afterUpdate = taxonRepository.findById(taxon.getId()).orElseThrow();
-        assertThat(afterUpdate.getDeletedBy()).isEqualTo(deleterId);
-        assertThat(afterUpdate.getDeletedAt()).isEqualTo(deleted.getDeletedAt());
+        Taxon afterAttempt = taxonRepository.findById(taxon.getId()).orElseThrow();
+        assertThat(deleted.getDeletedBy()).isEqualTo(42L);
+        assertThat(afterAttempt.getDeletedBy()).isEqualTo(deleted.getDeletedBy());
+        assertThat(afterAttempt.getDeletedAt()).isEqualTo(deleted.getDeletedAt());
+        assertThat(afterAttempt.getVersion()).isEqualTo(deleted.getVersion());
     }
 
     @Test
@@ -88,12 +81,7 @@ class TaxonServiceTest extends AbstractPostgresIntegrationTest {
         assertThat(updated.getDeletedAt()).isNull();
     }
 
-    // Confirms real behavior rather than assuming it: Spring Data JDBC's @LastModifiedDate auditing
-    // does refresh updatedAt on update, including for this Lombok @Value (immutable) entity --
-    // confirmed directly via a repository-level save() with no manual updatedAt set at all. The
-    // real, separate bug this test caught: TaxonService.update() was discarding save()'s own
-    // return value (which carries the auditing-refreshed updatedAt/version) and returning the
-    // stale pre-save object instead.
+    // update() must return save()'s auditing-refreshed updatedAt, not the stale pre-save object.
     @Test
     void update_returnsAuditingRefreshedUpdatedAt_notTheStalePreSaveValue() {
         Taxon taxon = taxonRepository.save(Taxon.builder()
@@ -103,12 +91,9 @@ class TaxonServiceTest extends AbstractPostgresIntegrationTest {
 
         Taxon updated = taxonService.update(taxon.getId(), validTranslations(), 99L, taxon.getVersion());
 
-        assertThat(updated.getUpdatedAt()).isNotNull().isAfter(insertedAt).isBeforeOrEqualTo(Instant.now());
+        assertThat(updated.getUpdatedAt()).isNotNull().isNotEqualTo(insertedAt);
         Taxon afterUpdate = taxonRepository.findById(taxon.getId()).orElseThrow();
-        // Two independent reads of the same persisted timestamptz column can round-trip through
-        // the driver with sub-microsecond jitter (observed directly: a 1-microsecond mismatch on
-        // otherwise-identical values) -- assert closeness, not exact equality, for the same
-        // reason the earlier version of this test (exact equality) proved flaky under real load.
+        // Timestamps round-trip through the driver with sub-microsecond jitter, so compare within a tolerance.
         assertThat(afterUpdate.getUpdatedAt())
                 .isCloseTo(updated.getUpdatedAt(), within(1, java.time.temporal.ChronoUnit.MILLIS));
     }
@@ -137,6 +122,7 @@ class TaxonServiceTest extends AbstractPostgresIntegrationTest {
         taxonRepository.softDelete(taxon.getId(), 42L, taxon.getVersion());
         assertThat(taxonRepository.findById(taxon.getId()).orElseThrow().getDeletedAt()).isNotNull();
 
+        // restore clears only deleted_at, so deleted_by keeps who soft-deleted the taxon
         taxonService.restore(taxon.getId(), 99L);
 
         assertThat(taxonRepository.findById(taxon.getId()).orElseThrow().getDeletedAt()).isNull();

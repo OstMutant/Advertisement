@@ -2,6 +2,79 @@
 paths: ["scripts/**"]
 ---
 
+# Project scripts: how to run, deploy, test, analyse and run the local CI
+
+## Scripts
+Always use project scripts — never raw docker/mvn commands:
+- `bash scripts/build-and-test.sh` — build the reactor (+ optional unit/integration tests), no local Java needed
+- `bash scripts/deploy-and-run.sh` — full rebuild (~7-10 min)
+- `bash scripts/playwright.sh [scenario]` — Playwright tests
+
+**Script-group directory structure:** when a script's own logic needs supporting files (a
+Dockerfile, `.properties`, fixtures, multiple scenarios) and gets its own subdirectory under
+`scripts/`, that subdirectory owns all of the logic — the corresponding top-level
+`scripts/<name>.sh` is a thin entry point only, forwarding arguments to `scripts/<name>/run.sh`
+with no logic of its own. A script that stays self-contained, with no subdirectory of its own,
+carries its full logic directly in the top-level `scripts/<name>.sh` file — no artificial
+subdirectory split for something that doesn't need one.
+
+A script-group's own subdirectory may itself contain further nested subdirectories that group
+related supporting/config/library content logically — not a new entry point, e.g. `scripts/ci/dagu/`'s
+own workflow-definition folder, or `playwright/e2e/_flows/`'s shared helper files reused by
+multiple spec files. Nested content like this stays purely organizational: only the script-group's
+own top-level entry point (`scripts/<name>.sh`/`run.sh`, or `playwright/run.sh` for `playwright/`)
+is a real entry point — a nested subfolder never gets its own root-level thin delegator.
+
+A shared library sourced by multiple different script-groups, owned by none of them individually,
+gets its own dedicated folder (e.g. `scripts/utils/`) — distinct from a script-group's own
+subdirectory, which belongs to that one group alone.
+
+**Run all scripts backgrounded, watched by Monitor — never a bare `tail -f`:**
+0. For any of the 7 top-level scripts `scripts/activity-monitor/README.md` covers
+   (`build-and-test.sh`, `ci.sh`, `deploy-and-run.sh`, `playwright.sh`, `reset.sh`,
+   `run-all-tests.sh`, `sonar.sh`), background `bash scripts/activity-monitor.sh -- <script>
+   [args...]` instead of tee-ing the script's own raw output directly, and point `Monitor` at
+   `/tmp/activity-monitor/<script-basename>/tree.txt` instead of a raw log — that file only
+   changes on a real step transition (mechanically recognized `agentic-output.sh` markers), not
+   per raw line, so token cost scales with real signal instead of log volume. Steps 1-5 below still
+   apply, just against that compact tree file; when asked for status, print the tree directly
+   rather than paraphrasing it, and on a real error read the pointer it names (`docker logs
+   <container>` or the wrapped script's own raw log) for the actual diagnosis before answering. A
+   standalone run triggered from a shell whose own filesystem state isn't reliably visible from
+   here (see `scripts/activity-monitor/README.md`'s "Running in a container" section) can add
+   `--in-container` right after `scripts/activity-monitor.sh` so its live state lives in
+   Docker-daemon state instead. For
+   anything not covered by an activity-monitor profile (a script outside that list, or a bare
+   command like the dev-infra `docker-compose` invocation), steps 1-5 below apply directly, without
+   this wrapper.
+1. Start the target command with `run_in_background: true`, output redirected to a real log file,
+   as one Bash call — never nest a second `&` inside that same call to background it a second way;
+   that loses reliable track of which process is actually the live one.
+2. Immediately attach `Monitor` with a command that waits for the log to exist/have content before
+   tailing it: `until [ -s <log> ]; do sleep 0.5; done; tail -f <log>`. A bare `tail -f` on a file
+   that doesn't exist yet fails immediately and stops watching — the underlying process is
+   unaffected, but the live view is lost. The same wait-then-tail wrapper applies when the output
+   lives inside a Docker container (`docker exec <container> sh -c 'until [ -s <path> ]; do sleep
+   0.5; done; tail -f <path>'`) or via `docker logs -f <container>` — same mechanism regardless of
+   where the stream originates.
+3. Stay silent on routine per-event progress (a passing test, a completed build step) — don't add
+   chat commentary to every one; the streamed event itself is the update. Speak up only for a real
+   signal: an error, a stall (no new output far longer than that step normally takes), the final
+   result, or when explicitly asked for the current status — answer with the real current state
+   then, never with continued silence. "Stay silent" means exactly that — no reply at all to a
+   routine notification, not a placeholder acknowledgment ("...", "still running", "no change")
+   either; a placeholder is still unwanted chat noise on every tick. Do not stop/restart the Monitor task to chase a quieter
+   filter when it's firing on routine ticks — the Monitor keeps running regardless of whether a
+   given notification gets a reply; responding to a routine tick with nothing is a valid, complete
+   turn, not a gap that needs filling.
+4. Always pass `--ux` when running Playwright — never run a scenario without it.
+5. Once the Monitor's target process reaches its final result (pass/fail line, completion
+   marker) — or once its notification has already delivered the answer being waited for, even
+   before that marker — call `TaskStop` on that Monitor task immediately. A `tail -f`-based
+   Monitor never exits on its own; left running, it keeps emitting notifications until it hits its
+   own `timeout_ms`, creating stale-looking events for a result already reported. Do this for
+   every Monitor call site, not just the one whose result happened to matter most.
+
 ## Deployment
 
 ### Prod deploy (local dev-loop, no image build by default)
@@ -24,7 +97,7 @@ host-wide, not scoped to this app's own containers/volumes, so they will remove 
 container / unused volume on the machine too (see `.claude/nav/adr-index.md` for the incident that
 made this explicit instead of automatic).
 
-Use `--reset` to wipe DB/SeaweedFS volumes. Use `--restart-infra` to restart containers only. Use `--reset-only-db` to truncate app tables (`reset-clean.sql`) before starting the app, without touching volumes. Use `--no-cache` to force a rebuild ignoring the Docker layer cache (only meaningful with `--from-scratch`). Use `--prune-all` for a deliberate, whole-machine deep clean (see warning above).
+Use `--reset` to wipe DB/SeaweedFS volumes. Use `--restart-infra` to restart containers only. Use `--reset-only-db` to recreate the empty `public` schema (`reset-clean.sql`) before starting the app, without touching volumes; the app then applies every Liquibase changelog again, the configured administrator included. Use `--no-cache` to force a rebuild ignoring the Docker layer cache (only meaningful with `--from-scratch`). Use `--prune-all` for a deliberate, whole-machine deep clean (see warning above).
 
 **Streaming output requirement — BuildKit + buildx:**
 Docker Engine must have BuildKit enabled AND the `buildx` CLI plugin must be installed at
@@ -35,8 +108,8 @@ fallback). The `--progress=plain` flag in `deploy-and-run.sh` then enables line-
 BuildKit is active.
 
 **`docker compose` CLI plugin** — needed by `scripts/deploy-and-run/reset.sh` (starting dev DB when no
-container exists yet) and `scripts/sonar/run.sh` (starting the SonarQube stack). Not present by
-default in this sandbox.
+container exists yet) and `scripts/sonar/run.sh` (starting the SonarQube stack). The sandbox image
+built from `Dockerfile.claude` installs both through the script below; an older image lacks them.
 
 **Both plugins are installed automatically, not manually — `scripts/utils/ensure-docker-plugins.sh`.**
 `deploy-and-run.sh` (`ensure_buildx`, before its build step), `scripts/deploy-and-run/reset.sh` and
@@ -48,16 +121,6 @@ to pre-warm a fresh sandbox, or troubleshoot outside any script) is still possib
 file directly — it installs both when not sourced:
 ```bash
 bash scripts/utils/ensure-docker-plugins.sh
-```
-Or individually, mirroring what each function does:
-```bash
-mkdir -p ~/.docker/cli-plugins
-curl -Lo ~/.docker/cli-plugins/docker-buildx \
-  https://github.com/docker/buildx/releases/download/v0.21.0/buildx-v0.21.0.linux-amd64
-chmod +x ~/.docker/cli-plugins/docker-buildx
-curl -Lo ~/.docker/cli-plugins/docker-compose \
-  https://github.com/docker/compose/releases/download/v2.32.4/docker-compose-linux-x86_64
-chmod +x ~/.docker/cli-plugins/docker-compose
 ```
 Verify: `docker buildx version` / `docker compose version`.
 
@@ -79,7 +142,7 @@ has neither an image nor a build context specified" — confirmed by direct test
 This is documented, version-independent Compose behavior — the same fix applies on any machine,
 not just this sandbox.
 
-**How to run deploy-and-run.sh:** per `.claude/rules.md`'s "Scripts" section, step 0 — background
+**How to run deploy-and-run.sh:** per the "Scripts" section of this file, step 0 — background
 `bash scripts/activity-monitor.sh -- scripts/deploy-and-run.sh [args]`, then attach `Monitor`
 against `/tmp/activity-monitor/deploy-and-run.sh/tree.txt`; stay quiet on routine step transitions,
 surface a real error (with its named pointer's detail) or a stall well past normal build time.
@@ -109,9 +172,30 @@ scripts\sonar.bat                  # Windows -- same
 bash scripts/sonar.sh --no-gate    # informational only, always exits 0
 ```
 
-The script starts SonarQube automatically if not running, builds all modules and runs the unit and integration tests via `scripts/build-and-test.sh` (no local Java needed) unless `SONAR_JACOCO_FROM` names finished test runs whose JaCoCo reports it imports instead (a report folder without XML, or without the `tests.passed` marker a fully passed test run writes, stops it with an error), copies source files into the scanner container via `docker cp`, mounts the Maven cache volume (`maven-cache`, or the one `MAVEN_CACHE_VOLUME` names) directly into the scanner container for compiled classes, and runs `sonar-scanner-cli`. Results: `http://localhost:9099/dashboard?id=advertisement`. The scanner always waits for server-side report processing (`-Dsonar.qualitygate.wait=true`, unconditional — needed so the HTML-report step below doesn't query the issues API before the server finishes indexing); `--no-gate` only changes whether a failed gate makes the script itself exit non-zero, not whether it waits. See `scripts/sonar/DECISIONS.md` for the quality-gate-blocking history (a `tee`d exit-code bug meant the flag alone wouldn't have blocked anything).
+The script starts SonarQube automatically if not running, builds all modules and runs the unit and integration tests via `scripts/build-and-test.sh` (no local Java needed) unless `SONAR_JACOCO_FROM` names finished test runs whose JaCoCo reports it imports instead (a report folder without XML, or without the `tests.passed` marker a fully passed test run writes, stops it with an error), copies source files into the scanner container via `docker cp`, mounts the Maven cache volume (`maven-cache`, or the one `MAVEN_CACHE_VOLUME` names) directly into the scanner container for compiled classes, and runs `sonar-scanner-cli`. Results: `http://localhost:9099/dashboard?id=advertisement`. The scanner always waits for server-side report processing (`-Dsonar.qualitygate.wait=true`, unconditional — needed so the HTML-report step below doesn't query the issues API before the server finishes indexing); `--no-gate` only changes whether a failed gate makes the script itself exit non-zero, not whether it waits. See `scripts/sonar/DECISIONS.md` for the quality-gate-blocking history.
 
 **IMPORTANT:** Same Docker socket constraint as Playwright for host-path bind mounts (`-v /host/path:/container/path`) — never use those, the script uses `docker cp` for host-to-container file transfer instead. This does NOT apply to named-volume mounts (`-v maven-cache:/root/.m2`), which the scanner container itself now uses directly — those aren't host paths and don't hit the same bug.
+
+**A confirmed SonarQube false positive gets marked in both places, never just one.** Before
+treating any SonarQube finding as a false positive, verify it directly against the actual flagged
+line and the rule's own real definition (pulled from the server, not assumed) — never take the
+rule's name at face value. Once genuinely confirmed:
+1. Mark the issue false positive in SonarQube itself, so it stops failing the quality gate.
+2. Add `@SuppressWarnings("<rule-key>")` at the flagged code, so the suppression survives even if
+   the local SonarQube instance's own data is ever wiped (its embedded DB is already known to
+   reset on certain image upgrades — an issue marked false-positive only in SonarQube's own state
+   resurfaces as new on the next scan once that state is gone). No inline comment alongside it —
+   the rule key in the annotation is already self-documenting and searchable on its own.
+Never suppress a finding in code without also confirming it's genuinely false first — a suppression
+is only legitimate when the finding truly doesn't apply, never a shortcut to silence a real one.
+
+**Never mutate SonarQube's own server-side state without a separate, explicit approval for that
+specific call.** This includes `do_transition` (false-positive/won't-fix/reopen) and any other
+write call against the SonarQube API — approval to add a code-side `@SuppressWarnings` annotation
+is not itself approval for the matching server-side transition, and general approval to "fix
+Sonar findings" is not approval for a server-side write either. Ask for that one action by name
+before making it, every time — a shared analysis server's own state is not local, reversible
+project state the standing code-edit approval flow already covers.
 
 ---
 
@@ -146,7 +230,7 @@ and `scripts/logs/build-and-test/` (the full raw console log for whichever phase
 `unit-tests.log`/`integration-tests.log`/`archunit-metrics.log` — persists the real failure detail
 past this run's own terminal output/scrollback).
 
-**How to run it:** per `.claude/rules.md`'s "Scripts" section, step 0 — background
+**How to run it:** per the "Scripts" section of this file, step 0 — background
 `bash scripts/activity-monitor.sh -- scripts/build-and-test.sh --unit --integration`, then attach
 `Monitor` against `/tmp/activity-monitor/build-and-test.sh/tree.txt`; stay quiet on routine step
 transitions, surface a real error (with its named pointer's detail) or a stall.
@@ -173,17 +257,17 @@ Streams full Maven/Testcontainers output live via `tee`. After the run:
 - `integration-tests/reports/surefire/` — one `.txt`/`.xml` pass/fail report per test class
   (copied from Maven's own `target/surefire-reports/`)
 
-`run.sh` auto-detects whether `platform-commons`/`advertisement`/`user`/`taxon`/`audit`/`attachment`/
-`provider-profile-spring-boot-starter` changed since their last `~/.m2` install (comparing each
-module's newest `.java` file's mtime against its installed JAR) and only reinstalls those before
-testing, instead of rebuilding all 9 non-`integration-tests` reactor modules every run (measured
+`run.sh` auto-detects which modules `integration-tests` depends on changed since their last `~/.m2`
+install (comparing each module's newest `.java` file's mtime against its installed JAR; the module
+list and detection rule are in `.claude/rules/integration-tests.md`) and only reinstalls those before
+testing, instead of rebuilding every reactor module every run (measured
 ~1:47-3:35 total when nothing needed
 reinstalling vs. 3-7 min walking the full reactor, dominated by ~100s of "nothing to compile"
 Maven overhead across those modules in this sandbox). No manual flag needed — confirmed the
 detection correctly triggers a reinstall when a starter file actually changes, not just when
 nothing changed. `--no-check` bypasses the detection entirely (test against whatever's in `~/.m2`
 right now) — only for deliberately reproducing behavior against an older build. See
-`integration-tests/CLAUDE.md` and `.claude/nav/adr-index.md` for the full rule.
+`.claude/rules/integration-tests.md` and `.claude/nav/adr-index.md` for the full rule.
 
 Raw `mvn`, no reports folder: `mvn -pl integration-tests -am test` (or, in this sandbox only,
 prefixed with `TESTCONTAINERS_RYUK_DISABLED=true INTEGRATION_TESTS_POSTGRES_FIXED_PORT=25432`).
@@ -216,13 +300,23 @@ simpler, single-level case.
 
 ## Running Playwright Tests
 
-**How to run playwright.sh:** per `.claude/rules.md`'s "Scripts" section, step 0. `playwright/run.sh`
+**How to run playwright.sh:** per the "Scripts" section of this file, step 0. `playwright/run.sh`
 already kills any stale Playwright process left inside `pw-runner` itself, so no manual step is
 needed here.
 1. Background `bash scripts/activity-monitor.sh -- scripts/playwright.sh [scenario]`, then attach
    `Monitor` against `/tmp/activity-monitor/playwright.sh/tree.txt`.
 2. Stay quiet on routine step transitions; surface a real error (with its named pointer's detail)
    or a stall.
+
+---
+
+## Cleaning the Docker host
+
+```bash
+bash scripts/docker-clean.sh --dry-run --all     # plan only, nothing removed
+bash scripts/docker-clean.sh --caches            # containers + rebuildable caches
+```
+Containers only by default; every volume or cache scope is a flag named by what it loses, and a scope that is not a pure cache asks for the typed word `DELETE` (or `--yes`). The working session's container is recognised by a host-bound `/app` together with the host-bound Docker socket and is never removed, nor is a volume a surviving container still mounts. Nothing calls it automatically; `/docker-clean` wraps it with a plan and a question. The flags and the exact lists are in the script's own header.
 
 ---
 
@@ -275,9 +369,6 @@ bash scripts/ci.sh --rebuild                                         # force an 
                                                                        # container recreation even
                                                                        # when the Dockerfile is
                                                                        # unchanged
-bash scripts/ci.sh --refresh-tools                                    # force re-download of
-                                                                        # buildx/compose/dagu even
-                                                                        # if already cached
 bash scripts/ci.sh --no-archunit-metrics                                # skip ArchUnit's
                                                                           # module-coupling export
                                                                           # (on by default)
@@ -298,9 +389,8 @@ bash scripts/ci.sh --sync-artifacts                                      # pull 
 through a small `alpine/socat` proxy sidecar (`ci-runner-dagu-proxy`) rather than directly, since a
 `--network host` container's bound ports (needed so `ci-runner`'s own DAG steps reach sibling
 `ci-*` containers at plain `localhost:PORT`) aren't reachable from a real browser in this sandbox —
-see `.claude/nav/adr-index.md`. There is no `progress.txt` or
-`--report-dir`/`--keep-reports` flag anymore — Dagu's UI and run history (backed by the
-`ci-dagu-home` named volume) replace them. `scripts/ci/reports/` holds only
+see `.claude/nav/adr-index.md`. Run status and history live in Dagu's UI (backed by the
+`ci-dagu-home` named volume). `scripts/ci/reports/` holds only
 `pipeline-metrics.json` (synced after a run) and, after `/ci --metrics`, `dagu-metrics.md`. Once the container is running, a DAG run can also
 be triggered directly from that UI ("Start" on the `ci` DAG opens a dialog with a field per
 `scripts/ci/dagu/ci.yaml` param). `bash scripts/ci.sh` replaces `/app` in the
@@ -318,8 +408,8 @@ cached via `ci-tools-cache` (downloaded once, reused across image rebuilds — s
 overrides (container/network names, ports, volume names — default to the exact values already in
 use, so normal dev usage is unaffected) for the isolated e2e stack.
 
-**How to run it — `ci.sh` is now an 8th `activity-monitor.sh`-wrappable script, same mechanism as
-the other 7, not a separate one:**
+**How to run it — `ci.sh` is wrapped by `activity-monitor.sh` like the other covered
+scripts:**
 
 ```bash
 bash scripts/activity-monitor.sh -- bash scripts/ci.sh --foreground
@@ -340,8 +430,8 @@ one-step-at-a-time sequence view. Steps backed by one well-known container
 (`unit`/`integration`/`e2e`/`api_flows`/`archunit_metrics`) get the same live `docker inspect`-based
 container-state warning `deploy-and-run.sh`/`playwright.sh` already have.
 
-`bash scripts/ci.sh` (default, no `--foreground`) is unaffected — still triggers in the background
-and returns immediately, exactly as before; check on it later via Dagu's own web UI
+`bash scripts/ci.sh` (default, no `--foreground`) triggers in the background
+and returns immediately; check on it later via Dagu's own web UI
 (`http://localhost:8082`) or by running `python3 -u scripts/ci/dagu-rest-run-monitor.py` directly
 (prints the same real per-step transitions, as raw `AGENTIC_*_BLOCK` marker lines rather than a
 rendered tree, when nothing is wrapping it).

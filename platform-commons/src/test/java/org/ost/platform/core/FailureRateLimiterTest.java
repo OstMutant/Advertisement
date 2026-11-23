@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+/** Covers the threshold, per-key isolation, the retry-after window and clear() of FailureRateLimiter. */
 class FailureRateLimiterTest {
 
     @Test

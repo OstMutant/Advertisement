@@ -20,6 +20,7 @@ import org.springframework.context.annotation.Scope;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
+/** Full-screen lightbox for one attachment; closing restores focus to the element that opened it. */
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor
@@ -28,6 +29,7 @@ public class AttachmentLightbox extends Div implements Configurable<AttachmentLi
     private static final String CLICK_EVENT      = "click";
     private static final String STOP_PROPAGATION = "event.stopPropagation()";
 
+    /** The one attachment the lightbox displays; Parameters is its only configuration input. */
     public record Parameters(AttachmentItemDto attachment) {
     }
 

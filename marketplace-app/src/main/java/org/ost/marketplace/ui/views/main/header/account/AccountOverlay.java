@@ -26,28 +26,21 @@ import java.util.function.Consumer;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
-/**
- * Replaces {@code SettingsOverlay} -- unified Name/Settings/Provider Profile/API keys account view for
- * both self-service and admin/moderator viewing another user's account. Reuses
- * {@code AbstractEntityOverlay}'s existing single-active-handler pattern with a 4-value
- * {@code Section} switched via a {@code Tabs} component; Name and Provider
- * Profile each keep their own {@code NameMode}/{@code ProviderProfileMode} {@code VIEW,EDIT}
- * sub-state, mirroring the Advertisement/Taxon/City domains' own View/Edit split -- Edit button
- * visible only for self/admin per {@link org.ost.marketplace.services.security.AccessEvaluator#canEditUserAccount}.
- * Settings has no such split since it's pure preferences with no content to view separately from
- * editing. API keys is a self-only, view-only section: its tab exists only on the signed-in
- * user's own account and only when the API-key module is present.
- */
+/** Account overlay for Name, Settings, Provider Profile and API keys; the API keys tab appears only on the signed-in user's own account. */
 @SpringComponent
 @UIScope
 @RequiredArgsConstructor
 @SuppressWarnings({"java:S110", "java:S2065"})
 public class AccountOverlay extends AbstractEntityOverlay<AbstractFormOverlayModeHandler<?>> {
 
+    /** Account overlay tabs; OverlaySession keeps one active section and the view/edit mode of the NAME and PROVIDER_PROFILE sections. */
     private enum Section {NAME, SETTINGS, PROVIDER_PROFILE, API_KEYS}
+    /** Whether the NAME section shows its read-only view or its edit form. */
     private enum NameMode {VIEW, EDIT}
+    /** Whether the PROVIDER_PROFILE section shows its read-only view or its edit form. */
     private enum ProviderProfileMode {VIEW, EDIT}
 
+    /** Immutable account overlay state; each transition method returns a new session, and enteredFromView records whether an edit began from a view. */
     private record OverlaySession(Section section, NameMode nameMode, ProviderProfileMode providerProfileMode,
                                    boolean enteredFromView, Long targetUserId,
                                    Consumer<UserDto> onUpdated, Runnable onClosed) {
@@ -107,7 +100,7 @@ public class AccountOverlay extends AbstractEntityOverlay<AbstractFormOverlayMod
 
     @Override
     protected void proceed() {
-        // Name/Settings stay open after save -- nothing to close, same as the SettingsOverlay Name/Settings replaced.
+        // Name and Settings stay open after save; there is nothing to close.
         if (session.section() == Section.NAME && session.nameMode() == NameMode.EDIT) {
             UserDto fresh = ((AccountNameFormModeHandler) currentFormHandler).getSavedUser();
             if (fresh != null) session.onUpdated().accept(fresh);
@@ -131,23 +124,21 @@ public class AccountOverlay extends AbstractEntityOverlay<AbstractFormOverlayMod
         }
     }
 
-    /** {@code onUpdated} splices the freshly-saved user into the caller's own row/list data in place instead of forcing a full refresh. */
+    /** Opens the Name section in View mode, storing onUpdated and onClosed in the session. */
     public void openFor(Long targetUserId, Consumer<UserDto> onUpdated, Runnable onClosed) {
         ensureInitialized();
         session = new OverlaySession(Section.NAME, NameMode.VIEW, ProviderProfileMode.VIEW, false, targetUserId, onUpdated, onClosed);
         launchSession(this::switchTo);
     }
 
-    /** Opens directly in Name Edit mode -- used by the Users grid's own Edit row action, which
-     *  skips the View screen entirely (mirrors the deleted {@code UserOverlay}'s two entry points). */
+    /** Opens the Name section directly in Edit mode, storing onUpdated and onClosed in the session. */
     public void openForEdit(Long targetUserId, Consumer<UserDto> onUpdated, Runnable onClosed) {
         ensureInitialized();
         session = new OverlaySession(Section.NAME, NameMode.EDIT, ProviderProfileMode.VIEW, false, targetUserId, onUpdated, onClosed);
         launchSession(this::switchTo);
     }
 
-    /** Opens directly on the Settings tab -- used by {@code HeaderBar}'s own Settings button
-     *  (mirrors the deleted {@code SettingsOverlay}'s own entry point). */
+    /** Opens the Settings section directly, storing onClosed in the session. */
     public void openForSettings(Long targetUserId, @NonNull Runnable onClosed) {
         ensureInitialized();
         session = new OverlaySession(Section.SETTINGS, NameMode.VIEW, ProviderProfileMode.VIEW, false, targetUserId, _ -> { }, onClosed);
@@ -251,19 +242,7 @@ public class AccountOverlay extends AbstractEntityOverlay<AbstractFormOverlayMod
         };
     }
 
-    /**
-     * Builds a fresh Tabs bar reflecting the current session's section, rebuilt on every
-     * {@link #switchTo()} call rather than kept persistent -- {@code OverlayLayout} has no slot
-     * for anything besides breadcrumbs/header-actions/content, so each section handler's own
-     * {@code activate()} places this bar at the top of its own content Div (see the
-     * {@code tabBar} Parameter each handler takes).
-     * <p>
-     * Switching tabs with unsaved changes discards them silently rather than prompting -- a
-     * deliberate choice: tab switching stays inside the same overlay, not a real navigation-away
-     * event, and {@code BeforeUnloadUtil} already guards the one navigation-away moment that
-     * genuinely risks losing work. Switching tabs while the Name section is in Edit mode also
-     * resets it back to View, same as clicking Cancel there would.
-     */
+    /** Rebuilds the section Tabs on every switchTo(); selecting another tab discards unsaved changes without prompting. */
     private Tabs buildTabs() {
         Tab nameTab = new Tab(i18n().get(ACCOUNT_OVERLAY_TAB_NAME));
         Tab settingsTab = new Tab(i18n().get(ACCOUNT_OVERLAY_TAB_SETTINGS));

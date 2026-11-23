@@ -46,6 +46,7 @@ import java.util.function.Consumer;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
+/** Advertisement list card: a click opens the ad overlay, and nested action buttons stop click propagation. */
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
@@ -55,6 +56,7 @@ public class AdvertisementCardView extends HorizontalLayout
     private static final String CLICK_EVENT      = "click";
     private static final String STOP_PROPAGATION = "event.stopPropagation()";
 
+    /** Every field is @NonNull: the card cannot be built without its advertisement or the callbacks it fires on update and list change. */
     @Value @lombok.Builder
     public static class Parameters {
         @NonNull AdvertisementInfoDto             ad;

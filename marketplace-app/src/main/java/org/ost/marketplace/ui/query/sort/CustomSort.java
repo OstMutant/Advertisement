@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
+/** Mutable Spring Sort wrapper that replaces the order of one property per update. */
 @AllArgsConstructor
 @Getter
 public class CustomSort {

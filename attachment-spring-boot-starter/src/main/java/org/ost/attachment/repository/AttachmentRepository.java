@@ -30,8 +30,8 @@ public class AttachmentRepository {
     /** The entity's main (earliest-created, non-deleted) attachment url/content-type plus its total active count. */
     public record MediaStats(String mainUrl, String mainContentType, int count) {}
 
-    /** A soft-deleted attachment row's url/content-type, as returned to the cleanup sweep for the matching S3 delete. */
-    public record DeletableAttachment(String url, String contentType) {}
+    /** A soft-deleted attachment row's id and url/content-type, as returned to the cleanup sweep for the matching S3 delete. */
+    public record DeletableAttachment(long id, String url, String contentType) {}
 
     private static final RowMapper<Attachment> ROW_MAPPER = (rs, _) -> {
         String typeName = rs.getString("entity_type");
@@ -52,7 +52,7 @@ public class AttachmentRepository {
     };
 
     private static final RowMapper<DeletableAttachment> DELETABLE_ATTACHMENT_ROW_MAPPER =
-            (rs, _) -> new DeletableAttachment(rs.getString("url"), rs.getString("content_type"));
+            (rs, _) -> new DeletableAttachment(rs.getLong("id"), rs.getString("url"), rs.getString("content_type"));
 
     private static final RowMapper<MediaStats> MEDIA_STATS_ROW_MAPPER =
             (rs, _) -> new MediaStats(rs.getString("url"), rs.getString("content_type"), rs.getInt("total_count"));
@@ -141,6 +141,7 @@ public class AttachmentRepository {
                                created_at, deleted_at, deleted_by_actor_id
                         FROM attachment
                         WHERE entity_type = :entityType AND entity_id = :entityId AND deleted_at IS NULL
+                        ORDER BY created_at ASC, id ASC
                         """)
                          .paramSource(new MapSqlParameterSource()
                                  .addValue("entityType", entityType.name())
@@ -153,6 +154,7 @@ public class AttachmentRepository {
         return jdbcClient.sql("""
                         SELECT url FROM attachment
                         WHERE entity_type = :entityType AND entity_id = :entityId AND deleted_at IS NULL
+                        ORDER BY created_at ASC, id ASC
                         """)
                          .paramSource(new MapSqlParameterSource()
                                  .addValue("entityType", entityType.name())
@@ -164,7 +166,7 @@ public class AttachmentRepository {
     // includes videos too -- cleanup service decides which get an S3 delete
     public List<DeletableAttachment> findUrlsDeletedOlderThan(int days) {
         return jdbcClient.sql("""
-                        SELECT url, content_type FROM attachment
+                        SELECT id, url, content_type FROM attachment
                         WHERE deleted_at < NOW() - MAKE_INTERVAL(days => :days)
                         """)
                          .paramSource(new MapSqlParameterSource("days", days))
@@ -172,11 +174,17 @@ public class AttachmentRepository {
                          .list();
     }
 
-    // re-checks deleted_at + RETURNING url so a concurrently-restored row survives
-    public List<String> deleteByUrls(@NonNull List<String> urls) {
+    // re-checks age by id so a concurrently restored or younger row survives
+    public List<String> deleteByIds(@NonNull List<Long> ids, int days) {
         // Array bind, not a List -- avoids IN(:list)'s unbounded placeholder expansion.
-        return jdbcClient.sql("DELETE FROM attachment WHERE url = ANY(:urls) AND deleted_at IS NOT NULL RETURNING url")
-                         .paramSource(new MapSqlParameterSource("urls", urls.toArray(new String[0])))
+        return jdbcClient.sql("""
+                        DELETE FROM attachment
+                        WHERE id = ANY(:ids) AND deleted_at < NOW() - MAKE_INTERVAL(days => :days)
+                        RETURNING url
+                        """)
+                         .paramSource(new MapSqlParameterSource()
+                                 .addValue("ids", ids.toArray(new Long[0]))
+                                 .addValue("days", days))
                          .query(String.class)
                          .list();
     }

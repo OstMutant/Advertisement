@@ -7,6 +7,7 @@ import org.ost.integrationtests.support.RepositoryTestSupport;
 import org.ost.integrationtests.support.TestDataCleaner;
 import org.ost.platform.user.dto.SignUpDto;
 import org.ost.platform.user.dto.UserSettingsDto;
+import org.ost.platform.user.model.EmailAddress;
 import org.ost.platform.user.model.Role;
 import org.ost.platform.user.spi.UserPreferencesPort;
 import org.ost.user.config.UserAutoConfiguration;
@@ -25,7 +26,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-// Settings optimistic locking lives inside the JSONB column itself, not a separate SQL column.
+/** Verifies UserPreferencesRepository, whose settings optimistic locking lives inside the JSONB column. */
 @SpringBootTest(classes = {
         UserAutoConfiguration.class,
         RepositoryTestSupport.class
@@ -73,7 +74,7 @@ class UserPreferencesRepositoryTest extends AbstractPostgresIntegrationTest {
 
         userService.register(signUp, "203.0.113.5");
 
-        Long actorId = userRepository.findByEmail(email).orElseThrow().getId();
+        Long actorId = userRepository.findByEmail(new EmailAddress(email)).orElseThrow().getId();
         assertThat(preferencesRepository.findLocaleByActorId(actorId)).isNull();
         assertThat(preferencesRepository.loadSettings(actorId).getAdsPageSize()).isEqualTo(20);
     }
@@ -98,6 +99,27 @@ class UserPreferencesRepositoryTest extends AbstractPostgresIntegrationTest {
         assertThat(loaded.getTimelinePageSize()).isEqualTo(20);
         // providerProfilesPageSize is absent from this legacy row's JSONB -- @Builder.Default fills it in.
         assertThat(loaded.getProviderProfilesPageSize()).isEqualTo(20);
+        assertThat(loaded.getSchemaVersion()).isEqualTo(UserSettingsDto.SCHEMA_VERSION);
+    }
+
+    @Test
+    void loadSettings_unreadableStoredJson_returnsDefaults() {
+        Long actorId = userRepository.save(User.builder()
+                .name("Unreadable Row User")
+                .email("unreadable-" + UUID.randomUUID() + "@example.com")
+                .passwordHash("hash")
+                .role(Role.USER)
+                .build()).getId();
+        jdbcClient.sql("""
+                        INSERT INTO user_preferences (actor_id, settings)
+                        VALUES (:actorId, '{"adsPageSize":"abc","version":0}'::jsonb)
+                        """)
+                .paramSource(new MapSqlParameterSource("actorId", actorId))
+                .update();
+
+        UserSettingsDto loaded = preferencesRepository.loadSettings(actorId);
+
+        assertThat(loaded.getAdsPageSize()).isEqualTo(UserSettingsDto.defaultSettings().getAdsPageSize());
         assertThat(loaded.getSchemaVersion()).isEqualTo(UserSettingsDto.SCHEMA_VERSION);
     }
 

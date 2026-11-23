@@ -47,10 +47,21 @@ public abstract class AbstractRestApiScenarioTest extends AbstractPostgresIntegr
                 }).build();
     }
 
+    /** Test user together with the raw bearer key issued for it, which tests send in the Authorization header. */
     protected record RegisteredUser(long id, String email, String password, String rawApiKey) {
     }
 
+    /** Registers a plain user through the API (registration never creates an administrator) and issues its bearer key. */
     protected RegisteredUser registerUserAndIssueApiKey(String namePrefix) throws Exception {
+        return registerAccount(namePrefix, false);
+    }
+
+    /** Registers a user through the API, makes it an administrator with one update, and issues its bearer key. */
+    protected RegisteredUser registerAdministratorAndIssueApiKey(String namePrefix) throws Exception {
+        return registerAccount(namePrefix, true);
+    }
+
+    private RegisteredUser registerAccount(String namePrefix, boolean administrator) throws Exception {
         String email = namePrefix.toLowerCase().replace(" ", "") + "-" + System.nanoTime() + "@example.com";
         String password = "password123";
         String registerBody = """
@@ -59,6 +70,9 @@ public abstract class AbstractRestApiScenarioTest extends AbstractPostgresIntegr
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         long userId = JsonScenarioUtils.extractId(registerResponse);
+        if (administrator) {
+            jdbcClient.sql("UPDATE user_information SET role = 'ADMIN' WHERE id = :id").param("id", userId).update();
+        }
 
         String basicAuth = Base64.getEncoder().encodeToString((email + ":" + password).getBytes());
         String apiKeyResponse = mockMvc.perform(post("/api/api-keys").header(HttpHeaders.AUTHORIZATION, "Basic " + basicAuth))
@@ -66,5 +80,29 @@ public abstract class AbstractRestApiScenarioTest extends AbstractPostgresIntegr
                 .andReturn().getResponse().getContentAsString();
         String rawKey = JsonScenarioUtils.extractStringField(apiKeyResponse, "rawKey");
         return new RegisteredUser(userId, email, password, rawKey);
+    }
+
+    protected long createCategory(RegisteredUser admin, String name) throws Exception {
+        return createTaxon(admin, "CATEGORY", name);
+    }
+
+    protected long createCity(RegisteredUser admin, String name) throws Exception {
+        return createTaxon(admin, "CITY", name);
+    }
+
+    /** Creates a taxon of the given type with one name as the administrator and returns its id. */
+    protected long createTaxon(RegisteredUser admin, String type, String name) throws Exception {
+        String response = mockMvc.perform(post("/api/taxons")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"type":"%s","translations":[{"locale":"en","name":"%s","description":"%s"},{"locale":"uk","name":"%s","description":"%s"}]}"""
+                                .formatted(type, name, name, name, name)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return JsonScenarioUtils.extractId(response);
+    }
+
+    protected static String bearer(RegisteredUser user) {
+        return "Bearer " + user.rawApiKey();
     }
 }

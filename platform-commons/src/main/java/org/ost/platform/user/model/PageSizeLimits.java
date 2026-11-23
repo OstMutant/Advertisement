@@ -3,7 +3,7 @@ package org.ost.platform.user.model;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
-/** Shared page-size bounds for per-user paginated settings (advertisements/users lists). */
+/** Shared page-size bounds for every per-user paginated setting in UserSettingsDto. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class PageSizeLimits {
 

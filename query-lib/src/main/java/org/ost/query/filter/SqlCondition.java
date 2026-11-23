@@ -8,15 +8,7 @@ import java.util.Collection;
 import java.util.Set;
 import java.util.function.Function;
 
-/**
- * A single, resolved WHERE condition: the SQL expression to test, the named parameter,
- * its value, and the comparison operator. Null-safe factory methods return {@code null}
- * so {@link SqlFilterBuilder} can skip the condition silently: {@code like}/{@code equalsTo}/
- * {@code after}/{@code before} when the value is absent; {@code inSet}/{@code anyOf} when the
- * collection is absent or empty.
- *
- * @param <R> the parameter value type after any necessary conversion
- */
+/** A resolved WHERE condition; factory methods return null for an absent value (for like(), also a blank text) or an empty collection so SqlFilterBuilder skips it. */
 public record SqlCondition<R>(
         String sqlExpression,
         String filterProperty,
@@ -32,8 +24,11 @@ public record SqlCondition<R>(
         return operator.formatClause(sqlExpression, filterProperty);
     }
 
-    // Escapes LIKE metacharacters before wrapping, backslash first -- see .claude/nav/adr-index.md.
+    // A blank value filters nothing; LIKE metacharacters are escaped before wrapping, backslash first -- see .claude/nav/adr-index.md.
     public static SqlCondition<String> like(SqlFilterMapping filterMapping, String value) {
+        if (value != null && value.isBlank()) {
+            return null;
+        }
         return applyIfPresent(filterMapping, value, SqlOperator.LIKE_IGNORE_CASE, v -> {
             String escaped = v.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
             return "%" + escaped + "%";
@@ -69,8 +64,7 @@ public record SqlCondition<R>(
         return applyIfNotEmpty(filterMapping, values, SqlOperator.IN, v -> v.stream().map(Enum::name).toList());
     }
 
-    // Array bind via = ANY(), not IN(:set) -- avoids unbounded placeholder expansion for
-    // potentially large id sets (unlike inSet() above, whose enum cardinality is always small).
+    // Array bind via = ANY() instead of IN(:set) to avoid unbounded placeholder expansion for large id sets.
     public static SqlCondition<Long[]> anyOf(SqlFilterMapping filterMapping, Set<Long> values) {
         return applyIfNotEmpty(filterMapping, values, SqlOperator.ANY_OF, v -> v.toArray(new Long[0]));
     }

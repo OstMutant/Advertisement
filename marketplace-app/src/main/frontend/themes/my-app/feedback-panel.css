@@ -238,3 +238,8 @@
 }
 
 }
+
+.feedback-entry-text,
+.feedback-reply-text {
+    white-space: pre-line;
+}

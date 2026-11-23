@@ -10,12 +10,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Batch 1 plain-unit-test exemplar (no Spring context, no DB) — {@link AdvertisementSnapshotDto
- * #diff(org.ost.platform.audit.api.AuditableSnapshot)} is pure field comparison with zero side
- * effects, exactly the kind of logic {@code integration-tests} hosts even though it never touches
- * a database — see {@code integration-tests/CLAUDE.md}.
- */
+/** Plain unit test of {@code AdvertisementSnapshotDto}'s diff, expandWithChanges and constructor, with no Spring context and no database. */
 class AdvertisementSnapshotDtoTest {
 
     @Test
@@ -161,6 +156,23 @@ class AdvertisementSnapshotDtoTest {
 
         assertThat(changes).containsExactly(
                 new FieldChange(AdvertisementSnapshotDto.Fields.categoryIds, "", "1"));
+    }
+
+    @Test
+    void expandWithChanges_listChangeForCategoryIds_replacesTheRawCategoryRow() {
+        AdvertisementSnapshotDto snapshot = new AdvertisementSnapshotDto(
+                "Title", "Desc", AdKind.OFFER, List.of(1L, 2L), null, null);
+        ChangeEntry.ListChange listChange = new ChangeEntry.ListChange(
+                AdvertisementSnapshotDto.Fields.categoryIds,
+                List.of(),
+                List.of(new ChangeEntry.ListChange.Item("A", false), new ChangeEntry.ListChange.Item("B", true)));
+
+        List<ChangeEntry> expanded = snapshot.expandWithChanges(List.of(listChange));
+
+        assertThat(expanded).contains(listChange);
+        assertThat(expanded)
+                .noneMatch(c -> c instanceof FieldChange fc && AdvertisementSnapshotDto.Fields.categoryIds.equals(fc.field()));
+        assertThat(expanded).anyMatch(c -> c instanceof FieldChange fc && AdvertisementSnapshotDto.Fields.title.equals(fc.field()));
     }
 
     @Test

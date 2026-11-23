@@ -27,7 +27,7 @@ class ProviderProfileAuthorizationScenarioTest extends AbstractRestApiScenarioTe
 
     @Test
     void nonOwner_cannotUpdateSomeoneElsesProfile() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
         String profileUrl = "/api/provider-profiles/" + createProviderProfile(owner);
@@ -45,7 +45,7 @@ class ProviderProfileAuthorizationScenarioTest extends AbstractRestApiScenarioTe
 
     @Test
     void owner_canUpdateOwnProfile() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String profileUrl = "/api/provider-profiles/" + createProviderProfile(owner);
 
@@ -63,7 +63,7 @@ class ProviderProfileAuthorizationScenarioTest extends AbstractRestApiScenarioTe
 
     @Test
     void administrator_canUpdateAnotherUsersProfile() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String profileUrl = "/api/provider-profiles/" + createProviderProfile(owner);
 
@@ -82,7 +82,7 @@ class ProviderProfileAuthorizationScenarioTest extends AbstractRestApiScenarioTe
 
     @Test
     void nonOwner_cannotDeleteSomeoneElsesProfile() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
         String profileUrl = "/api/provider-profiles/" + createProviderProfile(owner);
@@ -98,7 +98,7 @@ class ProviderProfileAuthorizationScenarioTest extends AbstractRestApiScenarioTe
 
     @Test
     void nonOwner_cannotRestoreSomeoneElsesProfileSnapshot() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
         String profileUrl = "/api/provider-profiles/" + createProviderProfile(owner);
@@ -117,7 +117,7 @@ class ProviderProfileAuthorizationScenarioTest extends AbstractRestApiScenarioTe
 
     @Test
     void owner_readsProfileHistorySnapshot() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String profileUrl = "/api/provider-profiles/" + createProviderProfile(owner);
 
@@ -130,7 +130,7 @@ class ProviderProfileAuthorizationScenarioTest extends AbstractRestApiScenarioTe
 
     @Test
     void administrator_readsProfileHistorySnapshot() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String profileUrl = "/api/provider-profiles/" + createProviderProfile(owner);
 
@@ -141,7 +141,7 @@ class ProviderProfileAuthorizationScenarioTest extends AbstractRestApiScenarioTe
 
     @Test
     void moderator_readsProfileHistorySnapshot() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = registerUserAndIssueApiKey("Moderator");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         promoteToModerator(admin, moderator, "Moderator");
@@ -154,7 +154,7 @@ class ProviderProfileAuthorizationScenarioTest extends AbstractRestApiScenarioTe
 
     @Test
     void stranger_readingProfileHistorySnapshot_isForbidden() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
         String profileUrl = "/api/provider-profiles/" + createProviderProfile(owner);
@@ -166,7 +166,7 @@ class ProviderProfileAuthorizationScenarioTest extends AbstractRestApiScenarioTe
 
     @Test
     void anonymous_readingProfileHistorySnapshot_isUnauthorized() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String profileUrl = "/api/provider-profiles/" + createProviderProfile(owner);
 
@@ -176,7 +176,7 @@ class ProviderProfileAuthorizationScenarioTest extends AbstractRestApiScenarioTe
 
     @Test
     void unknownProfileSnapshot_isNotFound() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         String profileUrl = "/api/provider-profiles/" + createProviderProfile(owner);
 
@@ -230,9 +230,5 @@ class ProviderProfileAuthorizationScenarioTest extends AbstractRestApiScenarioTe
         return mockMvc.perform(get(url).header(HttpHeaders.AUTHORIZATION, bearer(viewer)))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getHeader(HttpHeaders.ETAG);
-    }
-
-    private static String bearer(RegisteredUser user) {
-        return "Bearer " + user.rawApiKey();
     }
 }

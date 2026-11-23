@@ -114,7 +114,7 @@ to guess where it ends from context (a blank line, the next line of code, or not
 #   --restart-infra  restart infra containers only (no rebuild)
 #   --file           filtered console output + full log to /tmp/deploy.log
 #   --no-cache       force rebuild ignoring Docker layer cache
-#   --reset-only-db       truncate app tables (reset-clean.sql) before starting the app
+#   --reset-only-db       recreate the empty schema (reset-clean.sql) before starting the app
 #   --prune-all      also prune stopped containers/volumes HOST-WIDE (see .claude/nav/adr-index.md)
 # Uses: bash, docker buildx, docker compose.
 # Env: NETWORK (default advertisement), DB_CONTAINER (advertisement-db), SEAWEEDFS_CONTAINER
@@ -196,9 +196,9 @@ running instance directly, without first opening the script to find out what it'
 ## Header fields follow the same "no real file as pointer" discipline as README/SKILL/rules/commands
 
 A header field (`Description`/`Usage`/`Env`/`Outputs`, etc.) never names a real file elsewhere in
-the repo as a pointer — the same discipline `.claude/rules.md`'s "name a real file only when
+the repo as a pointer — the same discipline `.claude/rules/ai-instructions.md`'s "name a real file only when
 unavoidable" rule already applies to `SKILL.md`/commands/`rules.md`/`README.md`. The one sanctioned
-exception, matching `.claude/rules.md`'s ADR-citation rule: a generic "see `.claude/nav/adr-index.md`"
+exception, matching `.claude/rules/comments-and-docs.md`'s ADR-citation rule: a generic "see `.claude/nav/adr-index.md`"
 (never a specific `ADR-NNN` number) — no other real file name belongs in a header field.
 
 ## `Env` field distinguishes "set automatically by a caller" from "set directly by you"
@@ -361,14 +361,14 @@ get a short `same as <file>` instead of restating the content — only fields wi
 
 ```bat
 @echo off
-REM ── Header ──────────────────────────────────────────────────────────────────
+REM --- Header ---------------------------------------------------------------
 REM Description: Full prod deploy -- builds Docker image from scratch, starts all services on port 8081.
 REM Usage:
 REM   scripts\deploy-and-run.bat                    -- full image rebuild + start
 REM   scripts\deploy-and-run.bat --no-cache         -- force rebuild ignoring Docker layer cache
 REM   scripts\deploy-and-run.bat --reset            -- wipe DB/SeaweedFS volumes, then rebuild
 REM   scripts\deploy-and-run.bat --restart-infra    -- restart infra containers only (no rebuild)
-REM   scripts\deploy-and-run.bat --reset-only-db         -- truncate app tables before starting the app
+REM   scripts\deploy-and-run.bat --reset-only-db         -- recreate the empty schema before starting the app
 REM Uses: WSL (wsl bash scripts/deploy-and-run.sh).
 REM Env: same as scripts/deploy-and-run.sh.
 REM Input: None.
@@ -376,7 +376,7 @@ REM Outputs:
 REM   Filtered console output (WSL/Git Bash): bash scripts/deploy-and-run.sh 2>&1 | tee /tmp/deploy.log | grep -E "BUILD|ERROR|Started|Waiting|ready|FAILED"
 REM   Stream full app log after deploy: docker logs -f marketplace-app
 REM Returns: same as scripts/deploy-and-run.sh (0 = success, non-zero = build/startup failure).
-REM ────────────────────────────────────────────────────────────────────────────
+REM ---------------------------------------------------------------------------
 ```
 
 Why this example: `Usage`/`Outputs` keep full text here instead of `same as scripts/deploy-and-run.sh`

@@ -14,15 +14,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
-/**
- * The app's only server-side authorization chokepoint — every overlay/view calls
- * {@link AccessEvaluator} instead of {@code @PreAuthorize} (intentionally absent, see
- * {@code marketplace-app/CLAUDE.md} "Security"). No Spring context needed:
- * {@link AuthorizationService} and {@link CurrentUserService} are mocked directly.
- * {@link AccessEvaluator} resolves the current session {@link UserDto} then delegates the actual
- * rule composition to {@link AuthorizationService}'s {@code UserDto}-taking overloads — so every
- * stub here targets those overloads directly, not the lower-level isAdmin/isModerator/isOwner.
- */
+/** Unit tests for {@link AccessEvaluator}, the app's only server-side authorization chokepoint; collaborators are mocked without a Spring context. */
 @ExtendWith(MockitoExtension.class)
 class AccessEvaluatorTest {
 

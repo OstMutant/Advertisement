@@ -1,23 +1,9 @@
 #!/bin/bash
 # ── Header ──────────────────────────────────────────────────────────────────
-# Description: Regenerates the architecture documentation model -- runs the whole generation
-#   pipeline (generate-architecture-model.sh) inside a fresh, disposable container built from
-#   scripts/Dockerfile (Node.js + Python 3, both baked into the image at build time -- no runtime
-#   `apt-get`). Every run: removes any leftover container from a prior run, starts a new one,
-#   tar-pipes repo source in, runs the generation, docker-cp's results back out, then removes the
-#   container again -- same tar-pipe/docker-cp core mechanism scripts/build-and-test/run.sh already
-#   uses for the same reason (avoids depending on host node/python being installed, avoids the
-#   "-v mount resolves empty when the caller is itself a container" nested-Docker problem, and
-#   avoids a real, confirmed Windows/WSL Permission Denied class of issue this same tar-pipe
-#   pattern already works around elsewhere in this repo -- see build-and-test/run.sh's own header
-#   comment on the identical symptom). The upload step excludes the two generator output files
-#   (architecture-map.html, architecture-model.json) from the tar-pipe -- pure outputs, never read
-#   as input, and observed left mode 600 by a prior container run, which then made the *next*
-#   run's own upload fail with `tar: Permission denied` trying to read them; `docker cp`'d results
-#   get `chmod 644`'d on the host afterward for the same reason, regardless of what mode they had
-#   inside the container. Unless --no-screenshot, finishes by running screenshot-architecture-map.sh
-#   (this file's own sibling), which already uses its own separate, long-lived Playwright
-#   container -- unchanged.
+# Description: Regenerates the architecture documentation model in a fresh, disposable container built
+#   from docs/architecture/scripts/Dockerfile, then screenshots architecture-map.html unless --no-screenshot.
+#   Repo source is tar-piped in and results are docker-cp'd out, so the host needs no Node/Python.
+#   The generator's own output files are excluded from the upload and chmod'd 644 afterward.
 # Usage: bash docs/architecture/architecture-doc.sh [--no-screenshot] [--rebuild-image]
 #   (no flags)        regenerate the architecture model, then screenshot every screen of
 #                      architecture-map.html
@@ -25,27 +11,26 @@
 #   --rebuild-image   force-rebuild the arch-doc-tools image even if one already exists and the
 #                      Dockerfile hasn't changed -- picks up new base-image/package versions
 #                      (e.g. a newer node:22-bookworm-slim or python3 patch release)
-# Uses: bash, docker, tar, scripts/Dockerfile's own arch-doc-tools image (built once, rebuilt only
-#   when the Dockerfile itself changes or --rebuild-image is passed -- same staleness check
-#   scripts/build-and-test/run.sh's own image build already uses), scripts/screenshot-architecture-map.sh
-#   (own separate Playwright container).
+# Uses: bash, docker, tar, docs/architecture/scripts/Dockerfile's own arch-doc-tools image (built once,
+#   rebuilt only when the Dockerfile itself changes or --rebuild-image is passed), docs/architecture/scripts/
+#   screenshot-architecture-map.sh (own separate Playwright container), scripts/utils/docker-pull-retry.sh's
+#   docker_pull_missing_bases.
 # Env: None.
 # Input: repo source (every Java module, Liquibase changelog, ADR, backlog file the generator
 #   scans).
 # Outputs: docs/architecture/data/architecture-model.json, docs/architecture/architecture-map.html
 #   (this file's own siblings), and any regenerated module DECISIONS.md pointer file, all chmod'd
-#   644 on the host after copy-back; with the reproducibility check enabled, an ERROR naming which
-#   file differs between two consecutive regenerations, if any; with screenshots enabled, PNG files
+#   644 on the host after copy-back; with screenshots enabled, PNG files
 #   under the screenshot script's own output directory. Progress echoes to stdout bracket every
 #   phase (image build/reuse, container start, upload, generation, copy-back, cleanup,
 #   screenshots). The generation container itself never persists past this script's own exit.
-# Returns: 0 on success; non-zero if generation fails, the reproducibility check finds drift, or
-#   the screenshot step fails.
+# Returns: 0 on success; non-zero if generation or the screenshot step fails.
 # ────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$DIR/../.." && pwd)"
+source "$ROOT/scripts/utils/docker-pull-retry.sh"
 NO_SCREENSHOT=false
 REBUILD_IMAGE=false
 for arg in "$@"; do
@@ -72,15 +57,18 @@ POINTER_MODULES=(user-spring-boot-starter advertisement-spring-boot-starter prov
 # itself hasn't changed), defeating the point of picking up newer base-image/package versions. ──
 if $REBUILD_IMAGE; then
   echo "Rebuilding $GEN_IMAGE image (--rebuild-image, ignoring Docker layer cache)..."
+  docker_pull_missing_bases "$DOCKERFILE"
   docker build --no-cache -f "$DOCKERFILE" -t "$GEN_IMAGE" "$ROOT" >/dev/null
 elif ! docker image inspect "$GEN_IMAGE" >/dev/null 2>&1; then
   echo "Building $GEN_IMAGE image..."
+  docker_pull_missing_bases "$DOCKERFILE"
   docker build -f "$DOCKERFILE" -t "$GEN_IMAGE" "$ROOT" >/dev/null
 else
   IMAGE_CREATED_EPOCH=$(date -d "$(docker image inspect -f '{{.Created}}' "$GEN_IMAGE")" +%s)
   DOCKERFILE_EPOCH=$(date -r "$DOCKERFILE" +%s)
   if [ "$DOCKERFILE_EPOCH" -gt "$IMAGE_CREATED_EPOCH" ]; then
     echo "Dockerfile changed since last build -- rebuilding $GEN_IMAGE image..."
+    docker_pull_missing_bases "$DOCKERFILE"
     docker build -f "$DOCKERFILE" -t "$GEN_IMAGE" "$ROOT" >/dev/null
   else
     echo "$GEN_IMAGE image is up to date -- skipping rebuild."

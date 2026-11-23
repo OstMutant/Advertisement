@@ -3,6 +3,7 @@ package org.ost.integrationtests.level1.attachment;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.ost.attachment.entities.Attachment;
@@ -28,24 +29,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * Covers improvement-049 item 2: {@link AttachmentService#commitTempUploadsQuiet} used to run
- * {@code storageService.move()} inside the {@code .stream().map()} building {@code toSave}, i.e.
- * outside the {@code try} block whose {@code catch} exists specifically to delete whatever moved
- * successfully before a failure. A mid-batch {@code move()} failure meant files that had already
- * physically moved were orphaned: not in the DB, not cleaned up by this method's own error path.
- *
- * <p>No Spring context, no Testcontainers — {@link StorageService}/{@link AttachmentRepository}/
- * {@link AttachmentSnapshotService}/{@link CurrentActorHook} are mocked directly, same shape as
- * {@code UserServiceTest} in this module. Lives in {@code integration-tests} because {@link
- * AttachmentService} belongs to {@code attachment-spring-boot-starter}, a domain starter that
- * never carries its own test code (see {@code integration-tests/CLAUDE.md}).</p>
- */
+/** Verifies {@code AttachmentService} upload, temp-upload and snapshot behaviour, including cleanup of already-copied files when a mid-batch storage copy or the row save fails, that temp objects are deleted only after the rows are saved and a failed temp delete does not fail the commit, and that {@code uploadWithoutSnapshot} captures no snapshot. */
 @ExtendWith(MockitoExtension.class)
 class AttachmentServiceTest {
 
@@ -69,6 +60,7 @@ class AttachmentServiceTest {
             'i', 's', 'o', 'm', 'i', 's', 'o', '2', 'a', 'v', 'c', '1', 'm', 'p', '4', '1'
     };
 
+    /** Input stream that records whether close() was called. */
     private static final class TrackingInputStream extends FilterInputStream {
         private boolean closed = false;
 
@@ -105,14 +97,14 @@ class AttachmentServiceTest {
     }
 
     @Test
-    void commitTempUploadsQuiet_moveFailsMidBatch_cleansUpAlreadyMovedFiles() {
+    void commitTempUploadsQuiet_copyFailsMidBatch_deletesCopiedFinalsAndKeepsTemps() {
         TempAttachmentDto temp1 = new TempAttachmentDto("temp/1.jpg", "1.jpg", "image/jpeg", 100);
         TempAttachmentDto temp2 = new TempAttachmentDto("temp/2.jpg", "2.jpg", "image/jpeg", 100);
         TempAttachmentDto temp3 = new TempAttachmentDto("temp/3.jpg", "3.jpg", "image/jpeg", 100);
 
-        when(storageService.move(eq("temp/1.jpg"), anyString(), eq("1.jpg"))).thenReturn("final/1.jpg");
-        when(storageService.move(eq("temp/2.jpg"), anyString(), eq("2.jpg"))).thenReturn("final/2.jpg");
-        when(storageService.move(eq("temp/3.jpg"), anyString(), eq("3.jpg")))
+        when(storageService.copy(eq("temp/1.jpg"), anyString(), eq("1.jpg"))).thenReturn("final/1.jpg");
+        when(storageService.copy(eq("temp/2.jpg"), anyString(), eq("2.jpg"))).thenReturn("final/2.jpg");
+        when(storageService.copy(eq("temp/3.jpg"), anyString(), eq("3.jpg")))
                 .thenThrow(new RuntimeException("storage failure on file 3"));
 
         assertThatThrownBy(() ->
@@ -120,27 +112,68 @@ class AttachmentServiceTest {
                 .isInstanceOf(RuntimeException.class)
                 .hasMessage("storage failure on file 3");
 
-        // files 1 and 2 physically moved before file 3 failed -- must be cleaned up
+        // files 1 and 2 physically copied before file 3 failed -- must be cleaned up
         verify(storageService).delete("final/1.jpg");
         verify(storageService).delete("final/2.jpg");
-        // file 3 never moved, nothing to delete for it
+        // file 3 never copied, nothing to delete for it
         verify(storageService, never()).delete("temp/3.jpg");
+        // the temps stay untouched when the batch fails
+        verify(storageService, never()).delete("temp/1.jpg");
+        verify(storageService, never()).delete("temp/2.jpg");
         // the batch never reached the DB save step
         verify(attachmentRepository, never()).saveAll(any());
     }
 
     @Test
-    void commitTempUploadsQuiet_allMovesSucceed_savesAllAndNoCleanupCalled() {
+    void commitTempUploadsQuiet_allCopiesSucceed_deletesTempsOnlyAfterTheRowsAreSaved() {
         TempAttachmentDto temp1 = new TempAttachmentDto("temp/1.jpg", "1.jpg", "image/jpeg", 100);
         TempAttachmentDto temp2 = new TempAttachmentDto("temp/2.jpg", "2.jpg", "image/jpeg", 100);
 
-        when(storageService.move(eq("temp/1.jpg"), anyString(), eq("1.jpg"))).thenReturn("final/1.jpg");
-        when(storageService.move(eq("temp/2.jpg"), anyString(), eq("2.jpg"))).thenReturn("final/2.jpg");
+        when(storageService.copy(eq("temp/1.jpg"), anyString(), eq("1.jpg"))).thenReturn("final/1.jpg");
+        when(storageService.copy(eq("temp/2.jpg"), anyString(), eq("2.jpg"))).thenReturn("final/2.jpg");
+
+        service.commitTempUploadsQuiet(EntityType.ADVERTISEMENT, 1L, List.of(temp1, temp2));
+
+        InOrder order = inOrder(attachmentRepository, storageService);
+        order.verify(attachmentRepository).saveAll(any());
+        order.verify(storageService).delete("temp/1.jpg");
+        order.verify(storageService).delete("temp/2.jpg");
+        verify(storageService, never()).delete("final/1.jpg");
+        verify(storageService, never()).delete("final/2.jpg");
+    }
+
+    @Test
+    void commitTempUploadsQuiet_saveAllFails_deletesCopiedFinalsAndKeepsTemps() {
+        TempAttachmentDto temp1 = new TempAttachmentDto("temp/1.jpg", "1.jpg", "image/jpeg", 100);
+        TempAttachmentDto temp2 = new TempAttachmentDto("temp/2.jpg", "2.jpg", "image/jpeg", 100);
+
+        when(storageService.copy(eq("temp/1.jpg"), anyString(), eq("1.jpg"))).thenReturn("final/1.jpg");
+        when(storageService.copy(eq("temp/2.jpg"), anyString(), eq("2.jpg"))).thenReturn("final/2.jpg");
+        when(attachmentRepository.saveAll(any())).thenThrow(new RuntimeException("db down"));
+
+        assertThatThrownBy(() ->
+                service.commitTempUploadsQuiet(EntityType.ADVERTISEMENT, 1L, List.of(temp1, temp2)))
+                .hasMessage("db down");
+
+        verify(storageService).delete("final/1.jpg");
+        verify(storageService).delete("final/2.jpg");
+        verify(storageService, never()).delete("temp/1.jpg");
+        verify(storageService, never()).delete("temp/2.jpg");
+    }
+
+    @Test
+    void commitTempUploadsQuiet_tempDeleteFailsAfterSave_doesNotFailTheCommit() {
+        TempAttachmentDto temp1 = new TempAttachmentDto("temp/1.jpg", "1.jpg", "image/jpeg", 100);
+        TempAttachmentDto temp2 = new TempAttachmentDto("temp/2.jpg", "2.jpg", "image/jpeg", 100);
+
+        when(storageService.copy(eq("temp/1.jpg"), anyString(), eq("1.jpg"))).thenReturn("final/1.jpg");
+        when(storageService.copy(eq("temp/2.jpg"), anyString(), eq("2.jpg"))).thenReturn("final/2.jpg");
+        doThrow(new RuntimeException("storage down")).when(storageService).delete("temp/1.jpg");
 
         service.commitTempUploadsQuiet(EntityType.ADVERTISEMENT, 1L, List.of(temp1, temp2));
 
         verify(attachmentRepository, times(1)).saveAll(any());
-        verify(storageService, never()).delete(anyString());
+        verify(storageService).delete("temp/2.jpg");
     }
 
     @Test
@@ -157,6 +190,75 @@ class AttachmentServiceTest {
         service.upload(EntityType.ADVERTISEMENT, 1L, "photo.jpg", stream, JPEG_BYTES.length, "image/jpeg");
 
         assertThat(stream.closed).isTrue();
+    }
+
+    @Test
+    void upload_closesInputStreamWhenTheS3UploadThrows() {
+        TrackingInputStream stream = new TrackingInputStream(JPEG_BYTES);
+        when(storageService.upload(anyString(), eq("photo.jpg"), any(InputStream.class), eq((long) JPEG_BYTES.length), eq("image/jpeg")))
+                .thenThrow(new RuntimeException("storage down"));
+
+        assertThatThrownBy(() -> service.upload(EntityType.ADVERTISEMENT, 1L, "photo.jpg", stream, JPEG_BYTES.length, "image/jpeg"))
+                .hasMessageContaining("storage down");
+
+        assertThat(stream.closed).isTrue();
+    }
+
+    @Test
+    void upload_declaredTypeDiffersFromTheContent_storesAndSavesTheDetectedType() {
+        when(storageService.upload(anyString(), eq("photo.jpg"), any(InputStream.class), eq((long) JPEG_BYTES.length), eq("image/jpeg")))
+                .thenReturn("final/photo.jpg");
+        when(attachmentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(currentActorHook.getCurrentActorId()).thenReturn(Optional.of(1L));
+
+        AttachmentItemDto stored = service.upload(EntityType.ADVERTISEMENT, 1L, "photo.jpg",
+                new ByteArrayInputStream(JPEG_BYTES), JPEG_BYTES.length, "image/png");
+
+        verify(storageService).upload(anyString(), eq("photo.jpg"), any(InputStream.class), eq((long) JPEG_BYTES.length), eq("image/jpeg"));
+        assertThat(stored.contentType()).isEqualTo("image/jpeg");
+    }
+
+    @Test
+    void uploadTemp_closesInputStreamWhenTheS3UploadThrows() {
+        TrackingInputStream stream = new TrackingInputStream(MP4_BYTES);
+        when(storageService.upload(anyString(), eq("clip.mp4"), any(InputStream.class), eq((long) MP4_BYTES.length), eq("video/mp4")))
+                .thenThrow(new RuntimeException("storage down"));
+
+        assertThatThrownBy(() -> service.uploadTemp("session-1", "clip.mp4", stream, MP4_BYTES.length, "video/mp4"))
+                .hasMessageContaining("storage down");
+
+        assertThat(stream.closed).isTrue();
+    }
+
+    @Test
+    void uploadWithoutSnapshot_storesTheFileAndCapturesNoSnapshot() {
+        when(storageService.upload(anyString(), eq("photo.jpg"), any(InputStream.class), eq((long) JPEG_BYTES.length), eq("image/jpeg")))
+                .thenReturn("final/photo.jpg");
+        when(attachmentRepository.save(any())).thenReturn(Attachment.builder()
+                .id(1L).entityType(EntityType.ADVERTISEMENT).entityId(1L)
+                .url("final/photo.jpg").filename("photo.jpg").contentType("image/jpeg").size((long) JPEG_BYTES.length)
+                .build());
+
+        AttachmentItemDto saved = service.uploadWithoutSnapshot(EntityType.ADVERTISEMENT, 1L, "photo.jpg",
+                new TrackingInputStream(JPEG_BYTES), JPEG_BYTES.length, "image/jpeg");
+
+        assertThat(saved.url()).isEqualTo("final/photo.jpg");
+        verify(attachmentSnapshotService, never()).capture(any(), any(), any());
+    }
+
+    @Test
+    void upload_capturesOneSnapshotForTheFile() {
+        when(storageService.upload(anyString(), eq("photo.jpg"), any(InputStream.class), eq((long) JPEG_BYTES.length), eq("image/jpeg")))
+                .thenReturn("final/photo.jpg");
+        when(attachmentRepository.save(any())).thenReturn(Attachment.builder()
+                .id(1L).entityType(EntityType.ADVERTISEMENT).entityId(1L)
+                .url("final/photo.jpg").filename("photo.jpg").contentType("image/jpeg").size((long) JPEG_BYTES.length)
+                .build());
+        when(currentActorHook.getCurrentActorId()).thenReturn(Optional.of(7L));
+
+        service.upload(EntityType.ADVERTISEMENT, 1L, "photo.jpg", new TrackingInputStream(JPEG_BYTES), JPEG_BYTES.length, "image/jpeg");
+
+        verify(attachmentSnapshotService, times(1)).capture(EntityType.ADVERTISEMENT, 1L, 7L);
     }
 
     @Test

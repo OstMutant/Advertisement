@@ -14,8 +14,6 @@ import org.ost.platform.core.model.EntityRef;
 import org.ost.platform.core.model.EntityType;
 import org.ost.platform.taxon.dto.TaxonDto;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
@@ -25,13 +23,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 
-/**
- * Application-level use case: save/delete an advertisement in one transaction, including its
- * category/city assignments, attachment gallery commit, audit capture, and owner-or-privileged
- * authorization. 2 direct domain ports (Advertisement + Audit) plus shared collaborators for the
- * Taxon/Attachment steps — see {@code .claude/rules/marketplace-orchestrator.md}'s "≤2 domain *Port
- * types per class" constraint.
- */
+/** Saves or deletes an advertisement in one transaction: assignments, gallery commit, audit capture and owner-or-privileged authorization. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -46,10 +38,15 @@ public class AdvertisementSaveService {
     private final AttachmentSoftDeleteService            attachmentSoftDeleteService;
     private final SitemapService                        sitemapService;
     private final AuthorizationService                  authorizationService;
+    private final ActorLookupService                    actorLookupService;
+    private final StorageOrphanWarning                  storageOrphanWarning;
 
     @SuppressWarnings("java:S4276")
     public Long save(@NonNull AdvertisementSaveDto dto, @NonNull Long actorId,
                      @NonNull Function<EntityRef, Long> commitGallery) {
+        if (dto.id() == null) {
+            actorLookupService.requireActive(actorId);
+        }
         Long savedId = tx.execute(status -> {
             boolean isNew = dto.id() == null;
             AdvertisementInfoDto existing = isNew ? null : advertisementPortFactory.get().findById(dto.id()).orElse(null);
@@ -66,14 +63,15 @@ public class AdvertisementSaveService {
 
             Set<Long> catIds = dto.categoryIds() != null ? dto.categoryIds() : Set.of();
             Long cityId = dto.cityTaxonId();
-            taxonAssignmentWriteService.replace(EntityType.ADVERTISEMENT, id,
-                    TaxonAssignmentWriteService.unionAssignmentIds(catIds, cityId));
+            taxonAssignmentWriteService.replace(EntityType.ADVERTISEMENT, id, catIds, cityId);
 
             // Last mutation before commit -- shrinks the window for a post-move rollback to orphan S3 files.
             EntityRef entityRef = new EntityRef(EntityType.ADVERTISEMENT, id);
             Long gallerySnapshotId = commitGallery.apply(entityRef);
             Long attachmentSnapshotId = resolveAttachmentSnapshotId(gallerySnapshotId, before);
-            registerOrphanWarningOnRollback(entityRef, gallerySnapshotId);
+            if (gallerySnapshotId != null) {
+                storageOrphanWarning.registerOnRollback(entityRef);
+            }
 
             AdvertisementInfoDto saved = advertisementPortFactory.get().findById(id).orElseThrow();
             List<Long> sortedCatIds = catIds.stream().sorted().toList();
@@ -136,24 +134,7 @@ public class AdvertisementSaveService {
         sitemapService.invalidate();
     }
 
-    // isSynchronizationActive() guard is required -- registerSynchronization() throws outside a real transaction.
-    private void registerOrphanWarningOnRollback(EntityRef entityRef, Long gallerySnapshotId) {
-        if (gallerySnapshotId == null || !TransactionSynchronizationManager.isSynchronizationActive()) {
-            return;
-        }
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCompletion(int status) {
-                if (status == TransactionSynchronization.STATUS_ROLLED_BACK) {
-                    log.error("Advertisement save rolled back after attachment gallery commit for {} — "
-                            + "S3 files may be orphaned (no attachment row was persisted); "
-                            + "AttachmentCleanupService's scheduled sweep will reap them", entityRef);
-                }
-            }
-        });
-    }
-
-    // Takes the already-fetched row, not an id -- callers already hold it, avoiding a second fetch.
+    // Builds the editable snapshot of the given row: its category ids, city id and latest attachment snapshot id included.
     private AdvertisementSnapshotDto buildCurrentSnapshot(@NonNull AdvertisementInfoDto ad) {
         List<TaxonDto> assignments = taxonLookupService.getForEntity(EntityType.ADVERTISEMENT, ad.getId(), Locale.ENGLISH);
         CategoryAndCitySplit split = CategoryAndCitySplit.of(assignments);

@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- Description: creates the user_information and user_preferences tables with their index, the role check constraint, the email check constraint and the foreign key, then once, on an empty user table with an administrator configured, the first administrator account. -->
 <databaseChangeLog
         xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -6,18 +7,17 @@
                             http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
 
     <changeSet id="01-user-schema" author="ostap">
-        <validCheckSum>ANY</validCheckSum>
 
         <!-- ── user_information ────────────────────────────────────────────── -->
         <createTable tableName="user_information"
-                      remarks="First registered user auto-promoted to ADMIN. locale/settings moved out to user_preferences -- see marketplace-app/DECISIONS.md ADR-070.">
+                      remarks="Registration always creates a USER; the one ADMIN account is inserted by changeSet 02-bootstrap-administrator from the configured address and password hash, and a later administrator is made by an administrator. locale/settings moved out to user_preferences -- see marketplace-app/DECISIONS.md ADR-070.">
             <column name="id" type="BIGSERIAL" remarks="Auto-increment">
                 <constraints primaryKey="true" nullable="false"/>
             </column>
             <column name="name" type="VARCHAR(100)" remarks="User's display name">
                 <constraints nullable="false"/>
             </column>
-            <column name="email" type="VARCHAR(255)" remarks="Login email">
+            <column name="email" type="VARCHAR(255)" remarks="Login email, stored trimmed and lower-cased (EmailAddress); chk_user_information_email_lowercase keeps ASCII capitals out, so the unique constraint is case-insensitive for them">
                 <constraints nullable="false" unique="true"/>
             </column>
             <column name="password_hash" type="VARCHAR(255)" remarks="Hash of password (delegating encoder, {bcrypt}-prefixed)"/>
@@ -28,7 +28,7 @@
                 <constraints nullable="false"/>
             </column>
             <column name="updated_at" type="TIMESTAMP WITH TIME ZONE" remarks="Last profile update"/>
-            <column name="version" type="BIGINT" defaultValueNumeric="0" remarks="Optimistic-lock counter (checked manually in UserRepository.updateProfile() -- User's edit path bypasses CrudRepository; see marketplace-app/DECISIONS.md ADR-029)">
+            <column name="version" type="BIGINT" defaultValueNumeric="0" remarks="Optimistic-lock counter, checked by Spring Data via @Version on UserEditableFields (profile edits save through editableFieldsCrud)">
                 <constraints nullable="false"/>
             </column>
             <column name="deleted_at" type="TIMESTAMP WITH TIME ZONE" remarks="Soft-delete timestamp"/>
@@ -39,6 +39,13 @@
             ALTER TABLE user_information
             ADD CONSTRAINT chk_user_role
             CHECK (role IN ('ADMIN', 'USER', 'MODERATOR'));
+        </sql>
+
+        <!-- ASCII capitals only: the case rules of other scripts differ between Java and the database, so they are not compared here -->
+        <sql>
+            ALTER TABLE user_information
+            ADD CONSTRAINT chk_user_information_email_lowercase
+            CHECK (email !~ '[A-Z]');
         </sql>
 
         <addForeignKeyConstraint
@@ -56,7 +63,6 @@
     </changeSet>
 
     <changeSet id="01-user-preferences-schema" author="ostap">
-        <validCheckSum>ANY</validCheckSum>
 
         <!-- ── user_preferences ────────────────────────────────────────────── -->
         <createTable tableName="user_preferences"
@@ -68,7 +74,7 @@
                 <constraints nullable="false" unique="true"/>
             </column>
             <column name="locale" type="VARCHAR(10)" remarks="BCP-47 language tag (e.g., 'en', 'uk')"/>
-            <column name="settings" type="JSONB" defaultValue='{"adsPageSize":20,"usersPageSize":20,"timelinePageSize":20,"providerProfilesPageSize":20,"version":0}'
+            <column name="settings" type="JSONB" defaultValue='{"adsPageSize":20,"usersPageSize":20,"timelinePageSize":20,"providerProfilesPageSize":20,"feedbackPageSize":20,"moderationPageSize":20,"version":0}'
                     remarks="Pagination defaults; own optimistic-lock version embedded in the JSONB, not a SQL column -- see marketplace-app/DECISIONS.md ADR-044 (superseded by ADR-070)">
                 <constraints nullable="false"/>
             </column>
@@ -78,6 +84,24 @@
             <column name="updated_at" type="TIMESTAMP WITH TIME ZONE" remarks="Last settings update"/>
         </createTable>
 
+    </changeSet>
+
+    <!-- Inserts the account only while the user table is empty; runOnChange lets a changed address or hash re-run the check without a checksum error, and a table with accounts is left untouched. The changelog parameters come from marketplace.registration.bootstrap-admin-email and bootstrap-admin-password-hash (UserAutoConfiguration). -->
+    <changeSet id="02-bootstrap-administrator" author="ostap" runOnChange="true">
+        <preConditions onFail="MARK_RAN">
+            <changeLogPropertyDefined property="bootstrapAdminEmail"/>
+            <sqlCheck expectedResult="0">SELECT count(*) FROM user_information</sqlCheck>
+        </preConditions>
+
+        <insert tableName="user_information">
+            <column name="name" value="Administrator"/>
+            <column name="email" value="${bootstrapAdminEmail}"/>
+            <column name="password_hash" value="{bcrypt}${bootstrapAdminPasswordHash}"/>
+            <column name="role" value="ADMIN"/>
+        </insert>
+
+        <!-- The user table was empty, so the one account is the administrator just inserted; the settings come from the column default. -->
+        <sql>INSERT INTO user_preferences (actor_id) SELECT id FROM user_information</sql>
     </changeSet>
 
 </databaseChangeLog>

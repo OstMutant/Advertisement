@@ -34,6 +34,10 @@ vaadin:
 
 # Developer-only pages (API flow runner) served by marketplace-rest-api
 marketplace:
+  # The development administrator, created once on an empty database; the hash is the bcrypt hash of the .env ADMIN_PASSWORD.
+  registration:
+    bootstrap-admin-email: ${ADMIN_EMAIL:admin.en@example.com}
+    bootstrap-admin-password-hash: ${ADMIN_PASSWORD_HASH:$2b$10$2JpoU3mnss4UdSvUsOPjeeJsN3cTnhmg17FDYy0zri3wb0qMp817C}
   dev-tools:
     enabled: true
   # Seed scripts and API flows send hundreds of writes a minute with one account.

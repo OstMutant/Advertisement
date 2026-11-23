@@ -4,12 +4,8 @@ import lombok.NonNull;
 import org.ost.platform.user.dto.UserSettingsDto;
 
 /**
- * Hook: marketplace-orchestrator -> marketplace-app.
- * Forwards {@code UserSettingsChangedHook} events (fired by user-spring-boot-starter after a
- * settings save) to marketplace-app, which resets any cached UI state derived from settings
- * (e.g. pagination defaults) for the affected user's active session -- pure Vaadin UI-push work,
- * so it stays entirely in marketplace-app rather than being split like
- * {@code AdvertisementAuditEnrichService}.
+ * Receives user settings changes forwarded by UserSettingsChangedHookImpl, so the UI can apply the new page size
+ * to the affected user's open pagination bars. Implemented by marketplace-app's SettingsPaginationService.
  */
 @FunctionalInterface
 public interface SettingsChangeHook {

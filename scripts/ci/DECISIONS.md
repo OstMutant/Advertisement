@@ -2,6 +2,22 @@
 
 ---
 
+## ADR-017: The build, test and Sonar stages run at a low CPU weight so the e2e and api_flows stacks are served first
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Context:** The DAG starts `unit`, `integration`, `archunit_metrics`, `api_flows` and `e2e` together on one 4-core host. The application started in 21 s alone, 71 s beside one other stage and 128 to 143 s beside the whole set, and the first page loads of `e2e` (8 s and 10 s expectations) failed in three full runs. A warm-up in the setup test did not remove it: the setup test passed and the next tests still failed.
+
+**Decision:** `scripts/ci/dagu/ci.yaml` sets `CI_LOW_PRIORITY_CPU_SHARES=128` and passes it as `BUILD_CPU_SHARES` to the `build`, `unit`, `integration` and `archunit_metrics` steps and as `BUILD_CPU_SHARES` and `SONAR_CPU_SHARES` to `sonar`; `scripts/build-and-test/run.sh` adds `--cpu-shares` to its build container and `scripts/sonar/run.sh` runs `docker update --cpu-shares` on the scanner container. The e2e and api_flows stacks keep Docker's default of 1024 (on cgroup v2 the weights become `cpu.weight` 21 against 100). A weight acts only while the CPU is busy, so a stage that runs alone is not capped.
+
+**Consequences:** The application start in the e2e stage fell to 57 s and two full runs were green on every stage (the first took 1453 s against 1490 to 1744 s before); `unit` and `integration` take about a third longer while `e2e` runs. Two runs are a small sample. A new CPU-heavy stage that runs beside `e2e` takes the same weight.
+
+**Rejected alternatives:** Ordering `e2e` after `unit`, `integration` and `sonar` (deterministic, about 12 minutes longer); `--cpuset-cpus` (exclusive cores cannot be given to every stage on 4 cores, and it was not measured); a cheaper application start through class data sharing (not measured here); raising the test timeouts (hides the cause).
+
+---
+
 ## ADR-016: The DAG builds the reactor once; Sonar runs after unit and integration and imports their JaCoCo reports
 
 **Status:** Accepted
@@ -37,7 +53,7 @@
 **Status:** Accepted
 
 **Context:** Investigating (2026-09-10) odd behavior while running `ci.sh --foreground` a second
-time during item 10/23 verification, with an earlier `ci` DAG run still in its e2e stage, surfaced
+time during a verification run, with an earlier `ci` DAG run still in its e2e stage, surfaced
 three separate defects. First, `dagu-rest-run-monitor.py`'s `await_fresh_run_id()` starts polling
 only after `run.sh`'s detached `dagu start`, then picks "the newest run that isn't terminal"; a
 several-second registration lag meant a still-in-flight earlier run was the newest non-terminal
@@ -259,17 +275,20 @@ container replacement and to network-namespace mismatches, not the kill itself.
 ## ADR-001: ci-runner container via Docker-outside-of-Docker, not Docker-in-Docker
 **Status:** Accepted
 
+**Changed:** 2026-11-15
+
+**Verified:** 2026-11-15
+
 **Context:** This project needed a single, isolated, parameterized way to run
 unit/integration/e2e/sonar stages without colliding with the persistent dev stack
-(`marketplace-app`/`advertisement-db`/`advertisement-minio`/`pw-runner`), while staying migratable
+(`marketplace-app`/`advertisement-db`/`advertisement-seaweedfs`/`pw-runner`), while staying migratable
 to GitHub Actions later. Two mechanisms were considered for "one container, nothing leaks out":
 - **DinD** (nested `dockerd` inside the CI-runner container, `--privileged`): rejected. GitHub
   Actions itself does not run jobs this way — its `services:` mechanism spins up *sibling*
   containers on the runner VM's own daemon, not a nested one — so building on DinD now would be
   throwaway work at GitHub-migration time. It also adds a second layer of network indirection on
   top of an already-fragile one: this sandbox's Testcontainers/Ryuk already need
-  `TESTCONTAINERS_RYUK_DISABLED`/a fixed port to reach dynamically-published ports at all (see
-  `integration-tests/CLAUDE.md`), and nesting another daemon inside that was assessed as more
+  `TESTCONTAINERS_RYUK_DISABLED`/a fixed port to reach dynamically-published ports at all, and nesting another daemon inside that was assessed as more
   likely to make this worse, not better.
 - **DooD** (host's `/var/run/docker.sock` mounted into the one CI-runner container): accepted.
   Matches how GitHub Actions' own `services:` model actually works, so the migration path stays
@@ -277,39 +296,36 @@ to GitHub Actions later. Two mechanisms were considered for "one container, noth
   `actions/cache`, no rewrite of stage logic). "Nothing leaks out" is
   satisfied in the sense that matters: sibling containers created during a run are named uniquely
   (`ci-*`) so they never collide with the dev stack, and are torn down via a `trap ... EXIT` in
-  `scripts/ci/entrypoint.sh` regardless of success/failure — not that zero sibling containers ever
+  the e2e step of `scripts/ci/dagu/ci.yaml` regardless of success/failure — not that zero sibling containers ever
   transiently exist.
 
 **Decision:** `scripts/ci.sh` (thin wrapper) → `scripts/ci/run.sh` (host-side entry point) builds
-`scripts/ci/Dockerfile` from the current source tree and runs it with `/var/run/docker.sock`
+`scripts/ci/Dockerfile` (only when the Dockerfile or its entrypoint changed) and runs it with `/var/run/docker.sock`
 mounted, `--network host` (so ports its own sibling containers publish are reachable at
 `localhost:PORT` exactly like a non-containerized run — no bridge-network DNS indirection to design
-around), and a `ci-m2-cache` named volume at `/root/.m2`. `scripts/ci/entrypoint.sh` runs inside
-that container and, per requested stage, calls the **existing, unmodified-in-substance**
-`scripts/unit-tests.sh` / `scripts/integration-tests.sh --sandbox` / (`scripts/deploy-and-run.sh` +
-`playwright/run.sh`, both env-overridable — see below) / `scripts/sonar.sh` — no stage logic is
-reimplemented, only wrapped. (Superseded on the unit/integration point by ADR-008 below: those two
-scripts were later merged into one `build_and_test` stage calling `scripts/build-and-test.sh`, and
-both standalone scripts were deleted — this ADR-001 passage describes the original wiring at the
-time of this decision, not current behavior for that part.)
+around), and a `ci-m2-cache` named volume at `/root/.m2`. Before every run it replaces `/app` inside
+the running container with the current working tree. Dagu's DAG (`scripts/ci/dagu/ci.yaml`) runs inside
+that container and, per requested stage, calls the **existing** `scripts/build-and-test.sh` /
+(`scripts/deploy-and-run.sh` + `playwright/run.sh`, both env-overridable — see below) /
+`scripts/sonar.sh` — no stage logic is reimplemented, only wrapped.
 
 **e2e isolation reuses `deploy-and-run.sh`'s own env-var overrides, not a new compose file.** An earlier
 draft of this design planned a dedicated `scripts/infra/docker-compose.ci.yml` for isolated
-Postgres/MinIO. Rejected once it became clear `deploy-and-run.sh` doesn't use `docker-compose.*.yml` at
+Postgres/SeaweedFS. Rejected once it became clear `deploy-and-run.sh` doesn't use `docker-compose.*.yml` at
 all (those exist only for IDE-only dev-mode infra) — it already does raw `docker run` for
-everything. So instead, `NETWORK`/`DB_CONTAINER`/`MINIO_CONTAINER`/`APP_CONTAINER`/`APP_IMAGE`/
-`DB_PORT`/`MINIO_PORT`/`MINIO_CONSOLE_PORT`/`APP_PORT`/`DB_VOLUME`/`MINIO_VOLUME` in
-`scripts/deploy-and-run.sh`, and `APP_CONTAINER`/`PW_CONTAINER`/`DB_PORT`/`DB_USER`/`DB_NAME` in
+everything. So instead, `NETWORK`/`DB_CONTAINER`/`SEAWEEDFS_CONTAINER`/`APP_CONTAINER`/`APP_IMAGE`/
+`DB_PORT`/`SEAWEEDFS_PORT`/`SEAWEEDFS_CONSOLE_PORT`/`APP_PORT`/`DB_VOLUME`/`SEAWEEDFS_VOLUME` in
+`scripts/deploy-and-run/run.sh`, and `APP_CONTAINER`/`PW_CONTAINER`/`DB_PORT`/`DB_USER`/`DB_NAME` in
 `playwright/run.sh`, were all made overridable via the already-established `"${VAR:-default}"`
-idiom (`playwright/run.sh`'s own `APP_URL` already used this). `entrypoint.sh` calls both scripts
+idiom (`playwright/run.sh`'s own `APP_URL` already used this). the e2e step of `scripts/ci/dagu/ci.yaml` calls both scripts
 with a `ci-*`-prefixed set of overrides (distinct network/container names, host ports
-15432/19000/19001/18081, distinct volume names) — zero duplicated e2e orchestration logic, and the
+15432/19000/19333/18081, distinct volume names) — zero duplicated e2e orchestration logic, and the
 normal dev workflow (`bash scripts/deploy-and-run.sh`, no env vars set) is byte-for-byte unchanged, verified
 directly (full `deploy-and-run.sh` + `playwright.sh e2e --ux` run, 35/48 passed, matching the pre-change
 baseline exactly).
 
-**`ci-pw-runner` is deliberately excluded from the post-run teardown.** Unlike `ci-db`/`ci-minio`/
-`ci-app` (which hold run-specific state and must be torn down for isolation), the Playwright runner
+**`ci-pw-runner` is deliberately excluded from the post-run teardown.** Unlike `ci-advertisement-db`/`ci-advertisement-seaweedfs`/
+`ci-marketplace-app` (which hold run-specific state and must be torn down for isolation), the Playwright runner
 container is stateless tooling — it only caches its own `npm install`. Removing it every run would
 defeat the "cached artifacts, not re-fetched" goal for no isolation benefit, so it persists across
 `ci/run.sh` runs exactly like the dev `pw-runner` already does.
@@ -335,20 +351,23 @@ defeat the "cached artifacts, not re-fetched" goal for no isolation benefit, so 
   `APP_URL` (the isolated stack's `18081`) was actually needed. Fixed by adding `APP_URL=$APP_URL`
   to `PW_ENV`. (3) `scripts/sonar/run.sh` called the system `mvn` binary directly, which doesn't
   exist inside the minimal `ci-runner` image (only the Maven wrapper `./mvnw` is copied in) —
-  invisible on a normal dev machine where `mvn` is installed system-wide. Fixed by switching to
-  `/app/mvnw`, matching every other script in the project.
+  invisible on a normal dev machine where `mvn` is installed system-wide. Fixed by routing the
+  build through `scripts/build-and-test.sh`, matching every other script in the project.
 - Surfaced a real, unrelated latent bug in `scripts/deploy-and-run.sh` during this verification: its
   post-build `docker container prune -f` / `docker volume prune -f` act host-wide, not scoped to
   this app's own resources. Running `deploy-and-run.sh` from inside `scripts/ci/run.sh` (via the mounted
   `docker.sock`) while the dev `marketplace-app`/`pw-runner`/`sonarqube` containers happened to be
   stopped (for an unrelated diagnostic) deleted all three outright — confirmed directly, not
-  theoretical. Underlying data survived (Postgres/MinIO/SonarQube state all live in named volumes
-  that were never touched, since `advertisement-db`/`advertisement-minio` were never stopped), but
+  theoretical. Underlying data survived (Postgres/SeaweedFS/SonarQube state all live in named volumes
+  that were never touched, since `advertisement-db`/`advertisement-seaweedfs` were never stopped), but
   the containers themselves had to be manually recreated. Fixed by making both prune calls opt-in
   via a new `deploy-and-run.sh --prune-all` flag (explicit host-wide-effect warning printed before running),
   no longer part of the automatic post-build step. Explicit, scoped cleanup of this app's own
   containers/volumes already exists via `deploy-and-run.sh --reset`; `--prune-all` is for a deliberate,
   whole-machine deep clean when that's actually wanted.
+
+**History:**
+- 2026-11-15: was an in-container `scripts/ci/entrypoint.sh` orchestrating the stages, with the image built from the source tree on every run; now Dagu's DAG orchestrates them and the image is rebuilt only on a Dockerfile change, with the working tree synced in per run; reason: Dagu replaced the `progress.txt`-polled orchestrator, and a cached `COPY . .` layer served a stale source tree
 
 ---
 
@@ -365,8 +384,7 @@ or restart.
 something's wrong with the Dockerfile itself), then detaches: `docker run -d` starts the container,
 a background subshell (`&` + `disown`) polls `docker inspect .State.Running` and copies out the
 whole report tree (not just `progress.txt` — see the report-tree note below) via `docker cp` every
-5 seconds — bind mounts don't work from inside this sandbox (same constraint `playwright/CLAUDE.md`
-documents), so periodic `docker cp` is the only way to surface live progress on the host while the
+5 seconds — bind mounts don't work from inside this sandbox, so periodic `docker cp` is the only way to surface live progress on the host while the
 container is still running. The script itself returns control (prints the background PID, the
 `progress.txt` path, and the full `run.log` path) within seconds, not minutes. `--foreground` opts
 back into the old blocking, streaming behavior — this is what an AI-driven Monitor+tee-style
@@ -409,13 +427,15 @@ within one 5s cycle of that stage finishing, not after the whole run.
 ## ADR-003: Default stage selection is the most extensive run, not the narrowest
 **Status:** Accepted
 
+**Verified:** 2026-11-15
+
 **Context:** The original design required at least one explicit stage flag (`--unit`, `--e2e`,
 etc.) and errored with no flags at all ("No stage selected"). In practice, the most useful default
 for "just run the CI checks" is the most thorough one, not an error — mirroring how
 `playwright.sh e2e --full --ux` (not the bare, narrower default) is what actually gets reached for
 when someone wants a real answer to "did I break anything."
 
-**Decision:** No stage flag at all now means `--unit --integration --e2e --api-flows --sonar`, and the e2e
+**Decision:** No stage flag at all now means `--unit --integration --e2e --api-flows --sonar` plus `archunit_metrics`, `lint`, `shellcheck` and `docs`, and the e2e
 stage's own Playwright invocation defaults to `"e2e --full --ux"` (overridable via
 `--playwright-args "..."`) rather than Playwright's own bare default. Explicit stage flags (e.g.
 `bash scripts/ci.sh --unit`) still scope the run to only what's asked, unchanged.
@@ -529,9 +549,13 @@ with `--unit`/`--no-unit` and `--integration`/`--no-integration` set accordingly
 
 ---
 
-## ADR-009: `progress.txt` polling replaced by a persistent Dagu server; three problems only found by running it for real
+## ADR-009: `progress.txt` polling replaced by a persistent Dagu server; problems only found by running it for real
 
-**Status:** Accepted -- the stage graph statement is revised by ADR-016
+**Status:** Accepted
+
+**Changed:** 2026-11-15
+
+**Applied:** 1
 
 **Context:** ADR-002's `docker cp`-polled `progress.txt` gives no live per-stage view, no clickable
 trigger, and no run history beyond one text file per run. Dagu (https://github.com/dagucloud/dagu)
@@ -542,33 +566,33 @@ this project's existing container model.
 
 **Decision:** `ci-runner` stops being a one-shot "build image, run once, exit" container (ADR-002's
 shape) and becomes persistent, with Dagu's own web server (`dagu start-all`) as its long-running
-process — `scripts/ci/run.sh` (re)builds the image and (re)starts the container fresh (same
-"always fresh" discipline `deploy-and-run.sh` already applies), then fires a DAG run inside it via
-`docker exec`, instead of waiting on the whole container to exit. `scripts/ci/entrypoint.sh` (the
+process — `scripts/ci/run.sh` rebuilds the image only when the Dockerfile or its entrypoint changed (or `--rebuild`
+is passed) and keeps the running container otherwise, then syncs the working tree into it and fires a DAG run
+inside it via `docker exec`, instead of waiting on the whole container to exit. `scripts/ci/entrypoint.sh` (the
 in-container orchestrator `progress.txt` polling depended on) is deleted; `scripts/ci/dagu/ci.yaml`
-defines the same stage sequence as a real DAG (`build` → `unit`/`integration`/`e2e`/`sonar` in
-parallel → `docs`), each step calling the exact same existing scripts
+defines the same stage sequence as a real DAG (`build` first; then `unit`, `integration`, `e2e`,
+`api_flows`, `archunit_metrics`, `lint` and `shellcheck` in parallel, each depending on `build`; `sonar` depends on `unit` and
+`integration`; `pipeline_metrics` depends on all of those; `docs` depends on `pipeline_metrics`), each step calling the exact same existing scripts
 (`build-and-test.sh`/`deploy-and-run.sh`+`playwright/run.sh`/`sonar.sh`) `entrypoint.sh` used to —
 Dagu replaces only the orchestration/UI layer, none of the actual build/test logic.
 
-**Why `ci-runner` rebuilds (`COPY . .`) instead of a live bind mount of the source tree:** a host-path
+**Why `ci-runner` receives the source by a per-run sync instead of a live bind mount of the source tree:** a host-path
 bind mount doesn't work reliably when the caller invoking `docker run` is itself running inside a
 container (this project's claude-dev sandbox) — the same root cause `scripts/build-and-test/run.sh`'s
 own comment already documents (confirmed directly there: an earlier `-v` attempt left the mount
 empty). `ci-runner` follows the same already-established pattern for the identical reason, not a
-separate decision: `bash scripts/ci.sh` (re-)builds the image to pick up source changes; the
-container never sees a live-edited file without that rebuild — including changes made *after*
-`ci-runner` is already running and its Dagu web UI's own "Start" button is used directly (that
-button only re-triggers a run against whatever code the image was last built from, it never
-rebuilds).
+separate decision: `bash scripts/ci.sh` replaces `/app` in the running container with the current working
+tree before every run; the container never sees a live-edited file without that sync — including changes made
+*after* `ci-runner` is already running and its Dagu web UI's own "Start" button is used directly (that
+button only re-triggers a run against whatever code was last synced, it never syncs).
 
 **Three problems only surfaced by actually running it, not by reading Dagu's docs:**
 1. **`dagu start <name>` resolves against `$DAGU_HOME/dags`, not the `--dags` directory the server
-   was started with.** `dagu start-all --dags scripts/ci/dagu` makes the web UI/scheduler watch
-   that directory, but a *separate* `dagu start ci` CLI invocation (used to trigger a run) looks
-   for a DAG named `ci` under `$DAGU_HOME/dags` instead — confirmed directly (`Error: failed to
-   load DAG from ci: ... no such file or directory`). Fixed by triggering via the DAG's file path
-   (`dagu start scripts/ci/dagu/ci.yaml -- ...`) instead of its bare name.
+   was started with.** `dagu start-all --dags <dir>` makes the web UI/scheduler watch that
+   directory, but a *separate* `dagu start ci` CLI invocation (used to trigger a run) looks for a
+   DAG named `ci` under `$DAGU_HOME/dags` instead — confirmed directly (`Error: failed to load DAG
+   from ci: ... no such file or directory`). Fixed by triggering via the DAG's file path
+   (`dagu start <dir>/ci.yaml -- ...`) instead of its bare name.
 2. **Each step runs in an isolated `DAG_RUN_WORK_DIR` by default, not the process's own cwd.**
    `bash scripts/build-and-test.sh` inside a step failed with `No such file or directory` even
    though the server itself was launched from `/app` (the image's `WORKDIR`) — Dagu's own docs
@@ -601,14 +625,21 @@ container's real `ENTRYPOINT` now) — it downloads each binary only if missing 
 `ci-tools-cache` named volume (mounted at `/root/.ci-tools`), the same pattern already used for
 `ci-m2-cache`/`ci-dagu-home`. Since this volume survives independently of image rebuilds, a rebuild
 never re-triggers these downloads regardless of what else invalidated the image's layer cache.
-`scripts/ci/run.sh --refresh-tools` forces a re-download of all three regardless of cache state
-(e.g. after bumping `DAGU_VERSION`).
+The Dagu binary is installed into a folder named after `DAGU_VERSION` and linked into the tools directory, so a version change downloads the new binary at the next container start; buildx and compose stay cached until the `ci-tools-cache` volume is removed.
+
+**A fifth problem, found when Dagu moved to 2.26: the watched DAG directory must live outside `/app`.** `run.sh` wipes and re-extracts `/app`
+before every run; Dagu 2.26's scheduler stops with `failed to watch directory ... no such file
+or directory` when its watched directory disappears, which ends the container mid-sync (Dagu
+2.16 did not). `DAGU_DAGS_DIR` (`/dagu-dags`, set in the Dockerfile) holds a copy of `ci.yaml`:
+the entrypoint creates it at container start, `run.sh` refreshes it after every sync, and the
+run starts from that path. The steps still run in `/app` (`working_dir`) and call
+`scripts/ci/dagu/pipeline-metrics.py` from there.
 
 **Consequences:**
 - `scripts/ci/run.sh` no longer produces a `scripts/ci/reports/<timestamp>/` tree at all — Dagu's
   own run history (backed by the `ci-dagu-home` volume) and web UI replace ADR-002 through ADR-004
-  in full. `--keep-reports`/`--report-dir` are gone; `--refresh-tools` and `--no-rebuild` (trigger
-  a new DAG run against the already-running container instead of rebuilding it) are new.
+  in full. `--keep-reports`/`--report-dir` are gone; `--rebuild` (force an image rebuild and
+  container recreation) is new.
 - The container name is fixed (`ci-runner`, `ci-runner-dagu-proxy`), not templated per run
   (ADR-002's `ci-runner-<timestamp>`) — concurrent invocations now queue through Dagu's own
   scheduler rather than through separate containers; no new isolation problem observed, but not
@@ -616,12 +647,18 @@ never re-triggers these downloads regardless of what else invalidated the image'
 - Verified end to end: image build → container start → Dagu web UI reachable from a real browser
   (not just `curl` inside the sandbox) → DAG trigger → `unit` stage genuinely passing (53/53).
 
+**History:**
+- 2026-11-15: was an image rebuilt and a container started fresh on every run, with `--no-rebuild` to reuse them; now the image is rebuilt only on a Dockerfile change and the working tree is synced into the running container before each run; reason: a cached `COPY . .` layer served a stale source tree
+- 2026-11-15: was `build` → `unit`/`integration`/`e2e`/`sonar` in parallel → `docs`; now `build` → `unit`/`integration`/`e2e`/`api_flows`/`archunit_metrics`/`lint`/`shellcheck` in parallel, `sonar` after `unit` and `integration`, then `pipeline_metrics`, then `docs`; reason: `sonar` imports the JaCoCo reports of `unit` and `integration` instead of running the tests again
+
 ---
 
 ## ADR-010: CI pipeline metrics + ArchUnit export as DAG steps; three more real bugs; a genuine
 build-speed fix along the way
 
 **Status:** Accepted -- the statement that every stage writes into one shared `maven-cache` volume is revised by ADR-015
+
+**Verified:** 2026-11-15
 
 **Context:** Follow-up to ADR-009, same day. Wanted real CI-run data (per-step status/duration)
 and the existing ArchUnit module-coupling export both feeding into
@@ -631,7 +668,7 @@ command.
 
 **Decision:** `scripts/ci/dagu/ci.yaml` gets a new `archunit_metrics` param (default `false`) +
 step, parallel to `unit`/`integration`/`e2e`/`sonar`, and a new `pipeline_metrics` step that runs
-after all five and before `docs`. `scripts/ci/dagu/pipeline-metrics.py` (a real file, not inline
+after all eight stages and before `docs`. `scripts/ci/dagu/pipeline-metrics.py` (a real file, not inline
 YAML) queries Dagu's own local API (`GET /api/v1/dag-runs/{name}/{run-id}`, `$DAG_NAME`/
 `$DAG_RUN_ID` auto-injected into every step) for the run's own per-step data.
 `generate-architecture-model.sh` gets `--with-ci-metrics` + `ci_pipeline_metrics_json()` (passive
@@ -690,7 +727,7 @@ steps only — never `build` (primes the cache `e2e` needs) or `sonar`/`e2e` the
   `scripts/build-and-test/reports/architecture-metrics.json` and
   `scripts/ci/reports/pipeline-metrics.json` confirmed fresh on the host with real content;
   `marketplace-app` confirmed healthy throughout.
-- `scripts/CLAUDE.md`'s Local CI Runner section, `scripts/ci/run.sh`'s own usage comment, and
+- `.claude/rules/scripts.md`'s Local CI Runner section, `scripts/ci/run.sh`'s own usage comment, and
   `scripts/build-and-test/run.sh`'s own usage comment all updated with the new flags in the same
   change.
 
@@ -710,7 +747,7 @@ flipped `ci.yaml`'s `archunit_metrics` param default and `scripts/ci/run.sh`'s o
 `ARCHUNIT_METRICS` default to `true`; the CLI flag became the opt-out `--no-archunit-metrics`,
 matching the existing `--no-docs` shape rather than a new positive flag.
 
-**Addendum: `scripts/ci/watch-run.py`, a Monitor-backed replacement for manual API polling.**
+**Addendum: `scripts/ci/dagu-rest-run-monitor.py`, a Monitor-backed replacement for manual API polling.**
 `ci.sh` (backgrounded, the default) returns as soon as a run is triggered — there's no single
 streaming log file the way `deploy.sh`/`playwright.sh` have, so the Monitor+log-tail pattern used
 for those doesn't apply directly. This script polls Dagu's REST API instead and prints one line per
@@ -743,7 +780,7 @@ start-of-run reset-before-deploy) — surfaced while investigating a real e2e CI
 
 Flipping the default surfaced a real, pre-existing gap it exposed rather than caused: the `e2e`
 step's own `deploy-and-run.sh` call passed **no reset flag at all**, unlike `run-all-tests.sh`
-(which always applies `--reset-only-db` before Playwright, per `playwright/CLAUDE.md`'s "Always
+(which always applies `--reset-only-db` before Playwright, per `.claude/rules/playwright.md`'s "Always
 deploy with a clean database" rule). With the stack's containers/volumes now persisting by default
 across runs, a stale prior run's leftover data could bleed into the next one — confirmed live: a
 run right after this change failed `05-seed-filter-sort-pagination.spec.js`'s category-filter

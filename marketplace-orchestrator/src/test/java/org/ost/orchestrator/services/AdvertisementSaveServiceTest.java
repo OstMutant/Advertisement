@@ -29,12 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
-/**
- * {@link AdvertisementSaveService#save} orchestrates the create/update transaction: it decides
- * {@code captureCreation} vs {@code captureUpdate}, and has a non-obvious
- * {@code attachmentSnapshotId} fallback that preserves the previous media-snapshot reference when
- * the gallery itself wasn't touched during this save.
- */
+/** {@link AdvertisementSaveService#save} picks captureCreation or captureUpdate and keeps the previous media-snapshot reference when the gallery was not touched. */
 @ExtendWith(MockitoExtension.class)
 class AdvertisementSaveServiceTest {
 
@@ -51,6 +46,8 @@ class AdvertisementSaveServiceTest {
     @Mock private AttachmentSoftDeleteService attachmentSoftDeleteService;
     @Mock private SitemapService sitemapService;
     @Mock private AuthorizationService authorizationService;
+    @Mock private ActorLookupService actorLookupService;
+    @Mock private StorageOrphanWarning storageOrphanWarning;
 
     private AdvertisementSaveService service;
 
@@ -58,7 +55,7 @@ class AdvertisementSaveServiceTest {
     void setUp() {
         service = new AdvertisementSaveService(tx, advertisementPortFactory, auditPortFactory,
                 taxonLookupService, taxonAssignmentWriteService, attachmentSnapshotReaderService, attachmentSoftDeleteService,
-                sitemapService, authorizationService);
+                sitemapService, authorizationService, actorLookupService, storageOrphanWarning);
         lenient().when(tx.execute(this.<Long>callback())).thenAnswer(inv -> {
             TransactionCallback<Long> callback = inv.getArgument(0);
             return callback.doInTransaction(mock(TransactionStatus.class));
@@ -103,6 +100,16 @@ class AdvertisementSaveServiceTest {
         AdvertisementSnapshotDto after = (AdvertisementSnapshotDto) afterCaptor.getValue();
         assertThat(after.title()).isEqualTo("Title");
         assertThat(after.categoryIds()).containsExactly(1L, 2L);
+    }
+
+    @Test
+    void save_newAdvertisementByAnInactiveActor_isRefusedBeforeAnythingIsWritten() {
+        AdvertisementSaveDto dto = new AdvertisementSaveDto(null, "Title", "Desc", AdKind.OFFER, Set.of(1L), null, null);
+        doThrow(new AccessDeniedException("User " + ACTOR_ID + " is not active")).when(actorLookupService).requireActive(ACTOR_ID);
+
+        assertThatThrownBy(() -> service.save(dto, ACTOR_ID, ref -> null)).isInstanceOf(AccessDeniedException.class);
+
+        verifyNoInteractions(tx, advertisementPort, taxonAssignmentWriteService, auditPort);
     }
 
     @Test

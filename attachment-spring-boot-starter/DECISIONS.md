@@ -4,6 +4,7 @@
 
 ## ADR-015: Server-side attachment content-type validation via Apache Tika
 **Status:** Accepted
+**Changed:** 2026-11-18
 
 **Context:** Attachment upload content-type was never validated server-side — `AttachmentService
 .upload()`/`uploadTemp()` passed the client-declared `Content-Type` straight through to
@@ -19,12 +20,17 @@ before any upload reaches `S3StorageService`: the declared `Content-Type` must b
 see `platform-commons/DECISIONS.md`), and the real bytes must independently resolve to an allowed
 type too, via Apache Tika (`tika-core`) magic-byte detection — this is what catches a file whose
 declared header is an allowed type but whose actual content is not (e.g. HTML mislabeled as
-`image/jpeg`). Detection is called with the original filename alongside the byte stream
+`image/jpeg`). The detected type, not the declared one, is the content type stored with the S3 object and the
+attachment row, so an allowed file labelled with another allowed type (a PNG sent as `image/jpeg`) is stored under its
+real type; a detected type outside the whitelist is refused with a message naming it. Detection is called with the original filename alongside the byte stream
 (`Tika#detect(InputStream, String)`), not bytes alone — confirmed directly that `tika-core`'s own
 magic patterns cannot resolve to `video/webm` (glob-only, no magic bytes registered for it) or to
 `video/mp4` for the common `isom`-branded case (its magic pattern only matches literal
 `mp41`/`mp42`) without the filename extension as a tiebreaker; verified the filename hint doesn't
 weaken the check since HTML content named `a.mp4`/`a.webm` still detects as `text/html` regardless.
+
+**History:**
+- 2026-11-18: was the declared content type stored once both checks passed; now the detected type is stored; reason: a file whose detected type differed from the declared one, both allowed, was stored under the wrong label while the refusal message claimed a mismatch check.
 
 **Also affects:** platform-commons
 
@@ -43,7 +49,7 @@ as part of UI monolith consolidation (2026-06-13). The starter owns only domain 
 JdbcClient persistence — no Vaadin UI. Internal package is `org.ost.attachment.services`
 (plural), matching `audit-spring-boot-starter`'s convention. The starter carries no i18n
 infrastructure of its own — attachment i18n keys live in the single consolidated
-`org.ost.marketplace.services.i18n.I18nKey` enum, per `marketplace-app/CLAUDE.md`'s "single
+`org.ost.marketplace.services.i18n.I18nKey` enum, per the "single
 consolidated enum" rule. `DefaultAttachmentPort` is discovered via `@Component` ComponentScan,
 not an explicit `@Bean` in `AttachmentAutoConfiguration`. `AttachmentGalleryPort` does not
 exist — all UI logic lives in marketplace-app; do not re-introduce it.

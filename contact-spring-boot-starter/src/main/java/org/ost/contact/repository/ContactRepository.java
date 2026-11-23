@@ -83,16 +83,26 @@ public class ContactRepository {
 
     public List<ContactViewCountDto> countViewsThisMonth(@NonNull EntityType entityType, @NonNull Long entityId) {
         return jdbcClient.sql("""
-                        SELECT channel, COUNT(*) AS cnt
-                        FROM contact_view
-                        WHERE entity_type = :entityType AND entity_id = :entityId
-                          AND created_at >= date_trunc('month', NOW())
-                        GROUP BY channel
+                        SELECT v.channel, COUNT(*) AS cnt
+                        FROM contact_view v
+                        JOIN contact_info i ON i.entity_type = v.entity_type AND i.entity_id = v.entity_id
+                        WHERE v.entity_type = :entityType AND v.entity_id = :entityId
+                          AND v.created_at >= date_trunc('month', NOW())
+                          AND v.revealed_value = CASE v.channel
+                                WHEN 'PHONE' THEN i.phone WHEN 'TELEGRAM' THEN i.telegram WHEN 'VIBER' THEN i.viber END
+                        GROUP BY v.channel
                         """)
                 .paramSource(new MapSqlParameterSource()
                         .addValue("entityType", entityType.name())
                         .addValue("entityId", entityId))
                 .query(COUNT_ROW_MAPPER)
                 .list();
+    }
+
+    /** Deletes every contact_view row older than the given number of days and returns how many were removed. */
+    public int deleteViewsOlderThan(int days) {
+        return jdbcClient.sql("DELETE FROM contact_view WHERE created_at < NOW() - MAKE_INTERVAL(days => :days)")
+                .paramSource(new MapSqlParameterSource("days", days))
+                .update();
     }
 }

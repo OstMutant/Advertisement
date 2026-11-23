@@ -11,11 +11,7 @@ import org.ost.platform.providerprofile.dto.ProviderProfileDto;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
-/**
- * Shared delete-confirmation flow for a provider profile in the public Providers catalog --
- * reused by both the catalog card and the catalog overlay, which offer the same delete action
- * from two different entry points into the same flow.
- */
+/** Delete-confirmation flow for a provider profile, shared by the catalog card and the catalog overlay. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class ProviderProfileDeleteUtil {
 

@@ -24,6 +24,7 @@ import static org.ost.platform.audit.dto.AuditTimelineFilterDto.Fields.fromDate;
 import static org.ost.platform.audit.dto.AuditTimelineFilterDto.Fields.toDate;
 import static org.ost.marketplace.ui.query.utils.TimeZoneUtil.toInstant;
 
+/** Filter field metadata for the audit timeline; the from/to date fields are validated as a range pair. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class TimelineFilterMeta {
 

@@ -21,7 +21,7 @@ class ApiWriteRateLimitScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void sixtyFirstWriteInAMinute_isTooManyRequests_whileReadsAndOtherAccountsPass() throws Exception {
-        RegisteredUser writer = registerUserAndIssueApiKey("Heavy Writer");
+        RegisteredUser writer = registerAdministratorAndIssueApiKey("Heavy Writer");
         String bearer = "Bearer " + writer.rawApiKey();
 
         for (int write = 1; write <= WRITES_PER_MINUTE; write++) {

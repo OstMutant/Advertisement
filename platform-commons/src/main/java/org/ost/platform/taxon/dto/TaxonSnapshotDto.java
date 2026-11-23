@@ -14,6 +14,7 @@ import static org.ost.platform.audit.api.AuditableSnapshot.diffField;
 import static org.ost.platform.audit.api.AuditableSnapshot.field;
 import static org.ost.platform.core.model.ChangeEntry.FieldChange;
 
+/** Audit snapshot of a taxon's English and Ukrainian names and descriptions. */
 @JsonTypeName("taxon_state")
 @FieldNameConstants
 public record TaxonSnapshotDto(

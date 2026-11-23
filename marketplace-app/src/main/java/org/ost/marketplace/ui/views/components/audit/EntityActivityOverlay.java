@@ -22,12 +22,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.LongConsumer;
 
+/** Shows an entity's audit activity with breadcrumb links back to each parent step. */
 @SpringComponent
 @UIScope
 @RequiredArgsConstructor
 @SuppressWarnings("java:S2065")
 public class EntityActivityOverlay extends BaseOverlay {
 
+    /** Entity and user scope plus breadcrumb steps; parentSteps and parentFormLabel extend the calling overlay's breadcrumb chain. */
     @lombok.Value
     @lombok.Builder
     public static class Parameters {

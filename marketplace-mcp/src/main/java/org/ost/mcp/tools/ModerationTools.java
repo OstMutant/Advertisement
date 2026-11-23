@@ -77,24 +77,24 @@ public class ModerationTools {
     @McpTool(name = "approveFeedbackReply",
             description = "Restores a flagged (HIDDEN) or confirmed (CONFIRMED_HIDDEN) reply to visible. "
                     + "Only administrators and moderators may call it, with their API key. "
-                    + "id is the reply's review id as listed by getModerationQueue; the call answers HTTP 409 when the reply is not awaiting that decision. "
+                    + "id is the reply's own id as listed by getModerationQueue (not the id of its review); the call answers HTTP 409 when the reply is not awaiting that decision. "
                     + "The result has status (204); no item, location or etag is returned.",
             annotations = @McpTool.McpAnnotations(title = "Approve a flagged reply", readOnlyHint = false,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
     public CallToolResult approveFeedbackReply(
-            @McpToolParam(description = "Review id of the reply, as listed by getModerationQueue") @NonNull Long id) {
+            @McpToolParam(description = "Id of the reply itself, as listed by getModerationQueue (not the id of its review)") @NonNull Long id) {
         return ToolResults.written(restApi.send(HttpMethod.POST, RestPath.of("/api/moderation/replies/{id}/approve", id).build(), null, null, null));
     }
 
     @McpTool(name = "confirmFeedbackReplyViolation",
             description = "Keeps a flagged (HIDDEN) reply hidden for good. "
                     + "Only administrators and moderators may call it, with their API key. "
-                    + "id is the reply's review id as listed by getModerationQueue; the call answers HTTP 409 when the reply is not flagged. "
+                    + "id is the reply's own id as listed by getModerationQueue (not the id of its review); the call answers HTTP 409 when the reply is not flagged. "
                     + "The result has status (204); no item, location or etag is returned.",
             annotations = @McpTool.McpAnnotations(title = "Confirm a reply violation", readOnlyHint = false,
                     destructiveHint = true, idempotentHint = true, openWorldHint = false))
     public CallToolResult confirmFeedbackReplyViolation(
-            @McpToolParam(description = "Review id of the reply, as listed by getModerationQueue") @NonNull Long id) {
+            @McpToolParam(description = "Id of the reply itself, as listed by getModerationQueue (not the id of its review)") @NonNull Long id) {
         return ToolResults.written(restApi.send(HttpMethod.POST, RestPath.of("/api/moderation/replies/{id}/confirm-violation", id).build(), null, null, null));
     }
 }

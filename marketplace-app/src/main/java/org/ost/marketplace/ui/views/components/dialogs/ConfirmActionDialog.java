@@ -8,6 +8,7 @@ import com.vaadin.flow.component.icon.VaadinIcon;
 import org.ost.marketplace.ui.views.components.buttons.UiPrimaryButton;
 import org.ost.marketplace.ui.views.components.buttons.UiTertiaryButton;
 
+/** Confirmation dialog whose confirm button runs the callback and always closes the dialog, even on failure. */
 public final class ConfirmActionDialog extends BaseDialog {
 
     public ConfirmActionDialog(String title, String message, String confirmLabel, String cancelLabel, Runnable onConfirm) {

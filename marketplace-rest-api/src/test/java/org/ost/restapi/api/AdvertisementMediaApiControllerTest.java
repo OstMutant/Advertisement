@@ -11,16 +11,23 @@ import org.ost.orchestrator.services.AdvertisementMediaService;
 import org.ost.platform.attachment.dto.AttachmentItemDto;
 import org.ost.platform.attachment.model.AttachmentLimits;
 import org.springframework.http.MediaType;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 
+import java.io.ByteArrayInputStream;
+import java.io.FilterInputStream;
+import java.io.IOException;
 import java.util.List;
 import java.util.NoSuchElementException;
 
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.ost.restapi.api.support.RestApiMockMvcTestSupport.authenticateAs;
@@ -90,9 +97,10 @@ class AdvertisementMediaApiControllerTest {
     }
 
     @Test
-    void upload_withoutFiles_returnsBadRequest() throws Exception {
+    void upload_withoutFiles_returnsBadRequestWithoutCallingTheService() throws Exception {
         mockMvc.perform(multipart(MEDIA_PATH))
                 .andExpect(status().isBadRequest());
+        verifyNoInteractions(mediaService);
     }
 
     @Test
@@ -133,6 +141,56 @@ class AdvertisementMediaApiControllerTest {
 
         mockMvc.perform(multipart(MEDIA_PATH).file(new MockMultipartFile("files", "a.png", "image/png", PNG_BYTES)))
                 .andExpect(status().isNotFound());
+    }
+
+    /** Input stream that records whether close() was called. */
+    private static final class TrackingStream extends FilterInputStream {
+        private boolean closed;
+
+        private TrackingStream() {
+            super(new ByteArrayInputStream(PNG_BYTES));
+        }
+
+        @Override
+        public void close() throws IOException {
+            closed = true;
+            super.close();
+        }
+    }
+
+    private static MultipartFile fileWith(String name, String contentType, TrackingStream stream) throws IOException {
+        MultipartFile file = mock(MultipartFile.class);
+        when(file.getOriginalFilename()).thenReturn(name);
+        when(file.getContentType()).thenReturn(contentType);
+        when(file.getInputStream()).thenReturn(stream);
+        return file;
+    }
+
+    @Test
+    void upload_aLaterFileLacksATypeAfterAnEarlierStreamWasOpened_closesTheOpenedStream() throws Exception {
+        TrackingStream first = new TrackingStream();
+        MultipartFile ok = fileWith("a.png", "image/png", first);
+        MultipartFile noType = mock(MultipartFile.class);
+        when(noType.getOriginalFilename()).thenReturn("b.png");
+
+        assertThatThrownBy(() -> new AdvertisementMediaApiController(mediaService).upload(ACTOR_ID, AD_ID, List.of(ok, noType)))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(first.closed).isTrue();
+    }
+
+    @Test
+    void upload_theServiceRejectsTheBatch_closesEveryOpenedStream() throws Exception {
+        TrackingStream first = new TrackingStream();
+        TrackingStream second = new TrackingStream();
+        when(mediaService.uploadAll(eq(ACTOR_ID), eq(AD_ID), anyList())).thenThrow(new AccessDeniedException("not the owner"));
+
+        assertThatThrownBy(() -> new AdvertisementMediaApiController(mediaService).upload(ACTOR_ID, AD_ID,
+                List.of(fileWith("a.png", "image/png", first), fileWith("b.png", "image/png", second))))
+                .isInstanceOf(AccessDeniedException.class);
+
+        assertThat(first.closed).isTrue();
+        assertThat(second.closed).isTrue();
     }
 
     @Test

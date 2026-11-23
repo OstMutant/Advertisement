@@ -20,10 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * Sole implementation of {@link AuditPort}: pure delegation from every write/read method to
- * {@link AuditLogRepository}/{@link AuditReadService}, resolving a null actor id via {@link CurrentActorHook}.
- */
+/** Sole {@link AuditPort} implementation: delegates to the repository and read service, resolving null actor ids via {@link CurrentActorHook}. */
 @Slf4j
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -76,8 +73,8 @@ public class DefaultAuditPort implements AuditPort {
 
     @Override
     public <T extends AuditableSnapshot> Optional<AuditSnapshotContentDto<T>> getSnapshotContent(
-            @NonNull Long snapshotId, @NonNull EntityType entityType, @NonNull Class<T> targetClass) {
-        return auditLogRepository.getSnapshotContent(snapshotId, entityType)
+            @NonNull EntityType entityType, @NonNull Long entityId, @NonNull Long snapshotId, @NonNull Class<T> targetClass) {
+        return auditLogRepository.getSnapshotContent(entityType, entityId, snapshotId)
                 .flatMap(content -> auditDomainHook.castIfKnown(content, targetClass));
     }
 

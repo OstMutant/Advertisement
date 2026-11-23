@@ -48,6 +48,7 @@ class AdvertisementMediaServiceTest {
     @Mock private AdvertisementSaveService advertisementSaveService;
     @Mock private AuthorizationService authorizationService;
     @Mock private TransactionTemplate tx;
+    @Mock private StorageOrphanWarning storageOrphanWarning;
 
     private AdvertisementMediaService service;
 
@@ -59,7 +60,7 @@ class AdvertisementMediaServiceTest {
             return null;
         }).when(tx).executeWithoutResult(any());
         service = new AdvertisementMediaService(attachmentMediaService, advertisementReadService,
-                advertisementSaveService, authorizationService, tx);
+                advertisementSaveService, authorizationService, tx, storageOrphanWarning);
     }
 
     // ── uploadAll ────────────────────────────────────────────────────────
@@ -68,10 +69,10 @@ class AdvertisementMediaServiceTest {
     void uploadAll_byOwner_savesEveryFileAndRecordsOneMediaChange() {
         stubAdvertisement();
         when(attachmentMediaService.getByEntityId(EntityType.ADVERTISEMENT, AD_ID)).thenReturn(List.of());
-        when(attachmentMediaService.upload(eq(EntityType.ADVERTISEMENT), eq(AD_ID), eq("a.png"), any(InputStream.class),
+        when(attachmentMediaService.uploadWithoutSnapshot(eq(EntityType.ADVERTISEMENT), eq(AD_ID), eq("a.png"), any(InputStream.class),
                 eq(3L), eq("image/png")))
                 .thenReturn(new AttachmentItemDto(1L, "http://storage/a.png", "a.png", "image/png"));
-        when(attachmentMediaService.upload(eq(EntityType.ADVERTISEMENT), eq(AD_ID), eq("b.png"), any(InputStream.class),
+        when(attachmentMediaService.uploadWithoutSnapshot(eq(EntityType.ADVERTISEMENT), eq(AD_ID), eq("b.png"), any(InputStream.class),
                 eq(3L), eq("image/png")))
                 .thenReturn(new AttachmentItemDto(2L, "http://storage/b.png", "b.png", "image/png"));
 
@@ -80,6 +81,8 @@ class AdvertisementMediaServiceTest {
 
         assertThat(result).hasSize(2);
         verify(authorizationService).requireCanOperate(OWNER_ID, OWNER_ID);
+        verify(attachmentMediaService, times(1)).captureSnapshot(EntityType.ADVERTISEMENT, AD_ID);
+        verify(attachmentMediaService, never()).upload(any(), any(), any(), any(), anyLong(), any());
         verify(advertisementSaveService, times(1)).recordMediaChange(AD_ID, OWNER_ID);
     }
 
@@ -90,7 +93,7 @@ class AdvertisementMediaServiceTest {
 
         assertThatThrownBy(() -> service.uploadAll(OWNER_ID, AD_ID, List.of(item("a.png", 3L), item("b.png", 3L))))
                 .isInstanceOf(IllegalArgumentException.class);
-        verify(attachmentMediaService, never()).upload(any(), any(), any(), any(), anyLong(), any());
+        verify(attachmentMediaService, never()).uploadWithoutSnapshot(any(), any(), any(), any(), anyLong(), any());
         verifyNoInteractions(advertisementSaveService);
     }
 
@@ -102,7 +105,7 @@ class AdvertisementMediaServiceTest {
         assertThatThrownBy(() -> service.uploadAll(OWNER_ID, AD_ID,
                 List.of(item("small.png", 3L), item("big.png", AttachmentLimits.MAX_FILE_SIZE + 1))))
                 .isInstanceOf(IllegalArgumentException.class);
-        verify(attachmentMediaService, never()).upload(any(), any(), any(), any(), anyLong(), any());
+        verify(attachmentMediaService, never()).uploadWithoutSnapshot(any(), any(), any(), any(), anyLong(), any());
         verifyNoInteractions(advertisementSaveService);
     }
 

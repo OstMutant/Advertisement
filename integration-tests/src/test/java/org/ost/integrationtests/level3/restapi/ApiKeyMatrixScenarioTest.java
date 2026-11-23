@@ -32,7 +32,7 @@ class ApiKeyMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void basic_withWrongPassword_isUnauthorized() throws Exception {
-        RegisteredUser user = registerUserAndIssueApiKey("Wrong Password");
+        RegisteredUser user = registerAdministratorAndIssueApiKey("Wrong Password");
 
         mockMvc.perform(post(API_KEYS).header(HttpHeaders.AUTHORIZATION, basic(user.email(), "wrong-password")))
                 .andExpect(status().isUnauthorized());
@@ -40,7 +40,7 @@ class ApiKeyMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void basic_withoutBody_isCreated() throws Exception {
-        RegisteredUser user = registerUserAndIssueApiKey("No Body");
+        RegisteredUser user = registerAdministratorAndIssueApiKey("No Body");
 
         mockMvc.perform(post(API_KEYS).header(HttpHeaders.AUTHORIZATION, basic(user.email(), user.password())))
                 .andExpect(status().isCreated());
@@ -48,7 +48,7 @@ class ApiKeyMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void basic_withLabel_isCreated() throws Exception {
-        RegisteredUser user = registerUserAndIssueApiKey("With Label");
+        RegisteredUser user = registerAdministratorAndIssueApiKey("With Label");
 
         mockMvc.perform(post(API_KEYS)
                         .header(HttpHeaders.AUTHORIZATION, basic(user.email(), user.password()))
@@ -59,7 +59,7 @@ class ApiKeyMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void basic_withLabelLongerThan100_isBadRequest() throws Exception {
-        RegisteredUser user = registerUserAndIssueApiKey("Long Label");
+        RegisteredUser user = registerAdministratorAndIssueApiKey("Long Label");
 
         mockMvc.perform(post(API_KEYS)
                         .header(HttpHeaders.AUTHORIZATION, basic(user.email(), user.password()))
@@ -84,7 +84,7 @@ class ApiKeyMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void list_withNonBooleanIncludeRevoked_isBadRequest() throws Exception {
-        RegisteredUser user = registerUserAndIssueApiKey("Owner");
+        RegisteredUser user = registerAdministratorAndIssueApiKey("Owner");
 
         mockMvc.perform(get(API_KEYS + "?includeRevoked=abc").header(HttpHeaders.AUTHORIZATION, bearer(user)))
                 .andExpect(status().isBadRequest());
@@ -92,7 +92,7 @@ class ApiKeyMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void list_showsOnlyTheCallersOwnKeys() throws Exception {
-        RegisteredUser userA = registerUserAndIssueApiKey("User A");
+        RegisteredUser userA = registerAdministratorAndIssueApiKey("User A");
         RegisteredUser userB = registerUserAndIssueApiKey("User B");
         mockMvc.perform(post(API_KEYS).header(HttpHeaders.AUTHORIZATION, basic(userB.email(), userB.password())))
                 .andExpect(status().isCreated());
@@ -112,7 +112,7 @@ class ApiKeyMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void revoke_nonNumericId_isBadRequest() throws Exception {
-        RegisteredUser user = registerUserAndIssueApiKey("Owner");
+        RegisteredUser user = registerAdministratorAndIssueApiKey("Owner");
 
         mockMvc.perform(delete(API_KEYS + "/abc").header(HttpHeaders.AUTHORIZATION, bearer(user)))
                 .andExpect(status().isBadRequest());
@@ -120,17 +120,13 @@ class ApiKeyMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void revoke_unknownId_isNotFound() throws Exception {
-        RegisteredUser user = registerUserAndIssueApiKey("Owner");
+        RegisteredUser user = registerAdministratorAndIssueApiKey("Owner");
 
         mockMvc.perform(delete(API_KEYS + "/" + UNKNOWN_ID).header(HttpHeaders.AUTHORIZATION, bearer(user)))
                 .andExpect(status().isNotFound());
     }
 
     // ── helpers ──────────────────────────────────────────────────────────
-
-    private static String bearer(RegisteredUser user) {
-        return "Bearer " + user.rawApiKey();
-    }
 
     private static String basic(String email, String password) {
         return "Basic " + Base64.getEncoder().encodeToString((email + ":" + password).getBytes(StandardCharsets.UTF_8));

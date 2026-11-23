@@ -14,7 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class UserRegistrationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
-    void registrationResponse_tellsTheCallerWhichRoleItGot() throws Exception {
+    void registrationResponse_reportsTheUserRoleForEveryNewAccount() throws Exception {
         String first = """
                 {"name":"First User","email":"first-%d@example.com","password":"password123"}""".formatted(System.nanoTime());
         String second = """
@@ -22,7 +22,7 @@ class UserRegistrationScenarioTest extends AbstractRestApiScenarioTest {
 
         mockMvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON).content(first))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.role").value("ADMIN"));
+                .andExpect(jsonPath("$.role").value("USER"));
         mockMvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON).content(second))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.role").value("USER"));

@@ -12,7 +12,6 @@ import lombok.Getter;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.Value;
-import org.jsoup.Jsoup;
 import org.ost.orchestrator.services.AuditQueryService;
 import org.ost.orchestrator.services.ContactAccessService;
 import org.ost.orchestrator.services.ProviderProfileSaveService;
@@ -40,6 +39,7 @@ import org.ost.marketplace.ui.views.components.overlay.OverlayFormBinder;
 import org.ost.marketplace.ui.views.components.overlay.OverlayLayout;
 import org.ost.marketplace.ui.views.services.NotificationService;
 import org.ost.marketplace.ui.views.utils.BeforeUnloadUtil;
+import org.ost.marketplace.ui.views.utils.HtmlExcerptUtil;
 import org.ost.platform.core.model.EntityRef;
 import org.ost.platform.core.model.EntityType;
 import org.ost.marketplace.ui.core.UiComponentFactory;
@@ -56,14 +56,14 @@ import java.util.stream.Collectors;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
-/** {@code AccountOverlay}'s Provider Profile section, Edit mode -- re-checks
- *  {@code canEditUserAccount} itself, same defensive shape as Name/Settings. */
+/** Provider Profile section in Edit mode; re-checks canEditUserAccount itself rather than relying on the View gate. */
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor
 public class ProviderProfileFormOverlayModeHandler extends AbstractFormOverlayModeHandler<ProviderProfileEditDto>
         implements Configurable<ProviderProfileFormOverlayModeHandler, ProviderProfileFormOverlayModeHandler.Parameters>, I18nParams {
 
+    /** All three inputs are @NonNull, so the form cannot be configured without a target user or its save and cancel callbacks. */
     @Value
     @lombok.Builder
     public static class Parameters {
@@ -125,21 +125,14 @@ public class ProviderProfileFormOverlayModeHandler extends AbstractFormOverlayMo
         aboutField.setMaxLength(ProviderProfileSaveDto.ABOUT_MAX_LENGTH);
         aboutField.addClassName("overlay__description-rich-editor");
 
+        boolean taxonAvailable = taxonCatalogService.isAvailable();
         List<TaxonDto> availableCategories = taxonCatalogService.getAllByType(TaxonType.CATEGORY, localeProvider.getCurrentLocale());
-        categoryComboBox = new MultiSelectComboBox<>();
-        categoryComboBox.setLabel(getValue(PROVIDER_PROFILE_OVERLAY_FIELD_CATEGORIES));
-        categoryComboBox.setItemLabelGenerator(TaxonDto::getName);
-        categoryComboBox.setItems(availableCategories);
-
         List<TaxonDto> availableCities = taxonCatalogService.getAllByType(TaxonType.CITY, localeProvider.getCurrentLocale());
-        cityComboBox = new ComboBox<>();
-        cityComboBox.setLabel(getValue(PROVIDER_PROFILE_OVERLAY_FIELD_CITY));
-        cityComboBox.setItemLabelGenerator(TaxonDto::getName);
-        cityComboBox.setItems(availableCities);
-        cityComboBox.setClearButtonVisible(true);
+        categoryComboBox = taxonAvailable && !availableCategories.isEmpty() ? buildCategoryComboBox(availableCategories) : null;
+        cityComboBox = taxonAvailable && !availableCities.isEmpty() ? buildCityComboBox(availableCities) : null;
 
         phoneField = new UiTextField(getValue(PROVIDER_PROFILE_OVERLAY_FIELD_PHONE), "+380 XX XXX XX XX", 32, false, "provider-profile-phone-field");
-        telegramField = new UiTextField(getValue(PROVIDER_PROFILE_OVERLAY_FIELD_TELEGRAM), "@username", 64, false, "provider-profile-telegram-field");
+        telegramField = new UiTextField(getValue(PROVIDER_PROFILE_OVERLAY_FIELD_TELEGRAM), "username", 64, false, "provider-profile-telegram-field");
         viberField = new UiTextField(getValue(PROVIDER_PROFILE_OVERLAY_FIELD_VIBER), "+380 XX XXX XX XX", 32, false, "provider-profile-viber-field");
 
         ProviderProfileEditDto dto = currentProfile != null
@@ -152,16 +145,24 @@ public class ProviderProfileFormOverlayModeHandler extends AbstractFormOverlayMo
 
         kindField.setReadOnly(!canEdit);
         aboutField.setReadOnly(!canEdit);
-        categoryComboBox.setReadOnly(!canEdit);
-        cityComboBox.setReadOnly(!canEdit);
+        if (categoryComboBox != null) {
+            categoryComboBox.setReadOnly(!canEdit);
+        }
+        if (cityComboBox != null) {
+            cityComboBox.setReadOnly(!canEdit);
+        }
         phoneField.setReadOnly(!canEdit);
         telegramField.setReadOnly(!canEdit);
         viberField.setReadOnly(!canEdit);
 
         kindField.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
         aboutField.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
-        categoryComboBox.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
-        cityComboBox.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
+        if (categoryComboBox != null) {
+            categoryComboBox.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
+        }
+        if (cityComboBox != null) {
+            cityComboBox.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
+        }
         phoneField.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
         telegramField.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
         viberField.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
@@ -169,7 +170,13 @@ public class ProviderProfileFormOverlayModeHandler extends AbstractFormOverlayMo
         Div cardHeader = new Div(VaadinIcon.BRIEFCASE.create(), new Span(getValue(PROVIDER_PROFILE_OVERLAY_SECTION_LABEL)));
         cardHeader.addClassName("overlay__form-card-header");
 
-        Div fieldsCard = new Div(cardHeader, kindField, aboutField, categoryComboBox, cityComboBox);
+        Div fieldsCard = new Div(cardHeader, kindField, aboutField);
+        if (categoryComboBox != null) {
+            fieldsCard.add(categoryComboBox);
+        }
+        if (cityComboBox != null) {
+            fieldsCard.add(cityComboBox);
+        }
         fieldsCard.addClassName("overlay__form-fields-card");
 
         Div contactsHeader = new Div(VaadinIcon.PHONE.create(), new Span(getValue(CONTACT_SECTION_LABEL)));
@@ -198,13 +205,30 @@ public class ProviderProfileFormOverlayModeHandler extends AbstractFormOverlayMo
         updateButtons(false);
     }
 
+    private MultiSelectComboBox<TaxonDto> buildCategoryComboBox(List<TaxonDto> availableCategories) {
+        MultiSelectComboBox<TaxonDto> comboBox = new MultiSelectComboBox<>();
+        comboBox.setLabel(getValue(PROVIDER_PROFILE_OVERLAY_FIELD_CATEGORIES));
+        comboBox.setItemLabelGenerator(TaxonDto::getName);
+        comboBox.setItems(availableCategories);
+        return comboBox;
+    }
+
+    private ComboBox<TaxonDto> buildCityComboBox(List<TaxonDto> availableCities) {
+        ComboBox<TaxonDto> comboBox = new ComboBox<>();
+        comboBox.setLabel(getValue(PROVIDER_PROFILE_OVERLAY_FIELD_CITY));
+        comboBox.setItemLabelGenerator(TaxonDto::getName);
+        comboBox.setItems(availableCities);
+        comboBox.setClearButtonVisible(true);
+        return comboBox;
+    }
+
     private UiIconButton buildHistoryButton() {
         UiIconButton historyBtn = new UiIconButton(getValue(PROVIDER_PROFILE_ACTIVITY_BUTTON), VaadinIcon.CLOCK.create());
         historyBtn.addClassName("provider-profile-history-button");
         historyBtn.addClickListener(_ -> entityActivityOverlay.openFor(EntityActivityOverlay.Parameters.builder()
                 .entityRef(new EntityRef(EntityType.PROVIDER_PROFILE, currentProfile.getId()))
                 .userId(access.getCurrentUserId())
-                .canOperate(true)
+                .canOperate(access.canEditUserAccount(params.getTargetUserId()))
                 .parentSteps(params.getBreadcrumbSteps())
                 .parentFormLabel(getValue(PROVIDER_PROFILE_OVERLAY_SECTION_LABEL))
                 .currentLabelKey(PROVIDER_PROFILE_ACTIVITY_BUTTON)
@@ -242,7 +266,7 @@ public class ProviderProfileFormOverlayModeHandler extends AbstractFormOverlayMo
     }
 
     private void handleRestoreFromActivity(Long snapshotId) {
-        auditQueryService.getSnapshotContent(access.getCurrentUserId(), currentProfile.getId(), snapshotId, EntityType.PROVIDER_PROFILE, ProviderProfileSnapshotDto.class)
+        auditQueryService.getSnapshotContent(access.getCurrentUserId(), EntityType.PROVIDER_PROFILE, currentProfile.getId(), snapshotId, ProviderProfileSnapshotDto.class)
                 .map(AuditSnapshotContentDto::snapshotData)
                 .ifPresent(snapshot -> loadRestored(mapper.fromSnapshot(snapshot, currentProfile.getId(), currentProfile.getVersion())));
     }
@@ -302,23 +326,27 @@ public class ProviderProfileFormOverlayModeHandler extends AbstractFormOverlayMo
                 .bind(ProviderProfileEditDto::getKind, ProviderProfileEditDto::setKind);
         binder.getBinder().forField(aboutField)
                 .withValidator(
-                        html -> html == null || Jsoup.parse(html).text().length() <= ProviderProfileSaveDto.ABOUT_MAX_LENGTH,
+                        html -> html == null || HtmlExcerptUtil.plainText(html).length() <= ProviderProfileSaveDto.ABOUT_MAX_LENGTH,
                         getValue(PROVIDER_PROFILE_OVERLAY_VALIDATION_ABOUT_LENGTH))
                 .bind(ProviderProfileEditDto::getAbout, ProviderProfileEditDto::setAbout);
-        binder.getBinder().forField(categoryComboBox)
-                .withConverter(
-                        selected -> selected.stream().map(TaxonDto::getId).collect(Collectors.toSet()),
-                        ids -> ids == null ? Set.of() : availableCategories.stream()
-                                .filter(t -> ids.contains(t.getId()))
-                                .collect(Collectors.toSet()))
-                .bind(ProviderProfileEditDto::getCategoryIds, ProviderProfileEditDto::setCategoryIds);
-        binder.getBinder().forField(cityComboBox)
-                .withConverter(
-                        selected -> selected == null ? null : selected.getId(),
-                        id -> id == null ? null : availableCities.stream()
-                                .filter(t -> t.getId().equals(id))
-                                .findFirst().orElse(null))
-                .bind(ProviderProfileEditDto::getCityTaxonId, ProviderProfileEditDto::setCityTaxonId);
+        if (categoryComboBox != null) {
+            binder.getBinder().forField(categoryComboBox)
+                    .withConverter(
+                            selected -> selected.stream().map(TaxonDto::getId).collect(Collectors.toSet()),
+                            ids -> ids == null ? Set.of() : availableCategories.stream()
+                                    .filter(t -> ids.contains(t.getId()))
+                                    .collect(Collectors.toSet()))
+                    .bind(ProviderProfileEditDto::getCategoryIds, ProviderProfileEditDto::setCategoryIds);
+        }
+        if (cityComboBox != null) {
+            binder.getBinder().forField(cityComboBox)
+                    .withConverter(
+                            selected -> selected == null ? null : selected.getId(),
+                            id -> id == null ? null : availableCities.stream()
+                                    .filter(t -> t.getId().equals(id))
+                                    .findFirst().orElse(null))
+                    .bind(ProviderProfileEditDto::getCityTaxonId, ProviderProfileEditDto::setCityTaxonId);
+        }
         binder.getBinder().forField(phoneField)
                 .withNullRepresentation("")
                 .withValidator(v -> v == null || v.matches(ContactInfoDto.PHONE_PATTERN), getValue(PROVIDER_PROFILE_OVERLAY_VALIDATION_PHONE_FORMAT))

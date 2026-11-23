@@ -5,6 +5,7 @@ import com.vaadin.flow.component.ShortcutRegistration;
 import com.vaadin.flow.component.Shortcuts;
 import com.vaadin.flow.component.html.Div;
 
+/** Overlay base that locks body scroll, traps Tab focus while open and closes on Esc. */
 public abstract class BaseOverlay extends Div {
 
     private ShortcutRegistration escShortcut;

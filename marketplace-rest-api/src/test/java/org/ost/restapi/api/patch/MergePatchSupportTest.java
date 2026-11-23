@@ -21,6 +21,7 @@ class MergePatchSupportTest {
     private final MergePatchSupport support = new MergePatchSupport(Validation.buildDefaultValidatorFactory().getValidator());
     private final Sample current = new Sample("title", 5L, Set.of(1L, 2L));
 
+    /** Patch target whose @NotBlank title and @Size(max = 2) ids give the merged result real constraints to validate. */
     record Sample(@NotBlank String title, Long cityId, @Size(max = 2) Set<Long> ids) {
     }
 

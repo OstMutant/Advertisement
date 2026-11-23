@@ -46,11 +46,10 @@ a typo or a DTO field rename would silently drop that sort option with no compil
 bindings off a `*FilterDto` and a `SortField` list off the corresponding `*InfoDto`/entity — both
 commonly share names like `title`/`createdAt`).
 
-It is used by every current repository (`AdvertisementRepository`, `ProviderProfileRepository`,
-`TaxonRepository`, `UserRepository`, `AuditLogRepository`) so paginated results stay deterministic even
+It is used by every repository with a sortable list, so paginated results stay deterministic even
 when rows tie on the caller's own sort field. Each `SortField.of(...)` entry pairs a `Fields.*` property
 with its SQL expression, same typed-constant rule as above; a
-field prone to ties (`createdAt`/`updatedAt`) additionally names a nested `SortField` tiebreaker
+field prone to ties (`createdAt`/`updatedAt`, and text or enum columns such as a title, a name or a role) additionally names a nested `SortField` tiebreaker
 (typically the row's own `id`), appended with a default `DESC` direction unless overridden — skipped
 automatically when that tiebreaker's own property is already present elsewhere in the caller's `Sort`:
 
@@ -62,7 +61,7 @@ private static final List<SortField> SORT_FIELDS = List.of(
                 SortField.of(AdvertisementInfoDto.Fields.id, "a.id")));
 ```
 
-An empty `Sort` falls back to the first `SortField` in the list, using that field's own explicit
-`direction`, only when one was set via the 3-arg `SortField.of(property, expression, direction,
-tiebreakers...)` factory — a plain `SortField.of(property, expression)` entry (no direction) yields
-no `ORDER BY` clause when nothing was requested.
+After the requested `Sort` fields, every `SortField` entry that carries an explicit direction (the
+factory overload taking a `Sort.Direction`) is applied in list order, skipping properties already
+claimed; a plain `SortField.of(property, expression)` entry (no direction) is never applied on its
+own. With no `Sort` and no direction-carrying entry, no `ORDER BY` clause is produced.

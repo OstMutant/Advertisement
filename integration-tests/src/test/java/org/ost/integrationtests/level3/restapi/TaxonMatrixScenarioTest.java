@@ -38,7 +38,7 @@ class TaxonMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void moderator_createsTaxon_isCreated() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = moderatorOf(admin);
 
         postTaxon(moderator, VALID_BODY).andExpect(status().isCreated());
@@ -46,7 +46,7 @@ class TaxonMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void create_missingType_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         postTaxon(admin, """
                 {"translations":[{"locale":"en","name":"Plumbing","description":"Plumbing services"},{"locale":"uk","name":"Сантехніка","description":"Сантехнічні послуги"}]}""")
                 .andExpect(status().isBadRequest());
@@ -54,7 +54,7 @@ class TaxonMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void create_unknownType_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         postTaxon(admin, """
                 {"type":"FOO","translations":[{"locale":"en","name":"Plumbing","description":"Plumbing services"},{"locale":"uk","name":"Сантехніка","description":"Сантехнічні послуги"}]}""")
                 .andExpect(status().isBadRequest());
@@ -62,7 +62,7 @@ class TaxonMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void create_missingTranslations_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         postTaxon(admin, """
                 {"type":"CATEGORY"}""")
                 .andExpect(status().isBadRequest());
@@ -70,7 +70,7 @@ class TaxonMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void create_onlyEnglishTranslation_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         postTaxon(admin, """
                 {"type":"CATEGORY","translations":[{"locale":"en","name":"Plumbing","description":"Plumbing services"}]}""")
                 .andExpect(status().isBadRequest());
@@ -78,7 +78,7 @@ class TaxonMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void create_blankEnglishName_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         postTaxon(admin, """
                 {"type":"CATEGORY","translations":[{"locale":"en","name":"","description":"Plumbing services"},{"locale":"uk","name":"Сантехніка","description":"Сантехнічні послуги"}]}""")
                 .andExpect(status().isBadRequest());
@@ -86,7 +86,7 @@ class TaxonMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void create_blankEnglishDescription_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         postTaxon(admin, """
                 {"type":"CATEGORY","translations":[{"locale":"en","name":"Plumbing","description":""},{"locale":"uk","name":"Сантехніка","description":"Сантехнічні послуги"}]}""")
                 .andExpect(status().isBadRequest());
@@ -94,7 +94,7 @@ class TaxonMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void create_englishTranslationWithoutName_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         postTaxon(admin, """
                 {"type":"CATEGORY","translations":[{"locale":"en","description":"Plumbing services"},{"locale":"uk","name":"Сантехніка","description":"Сантехнічні послуги"}]}""")
                 .andExpect(status().isBadRequest());
@@ -102,7 +102,7 @@ class TaxonMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void create_duplicateEnglishEntries_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         postTaxon(admin, """
                 {"type":"CATEGORY","translations":[{"locale":"en","name":"Plumbing","description":"Plumbing services"},{"locale":"en","name":"Plumbers","description":"Plumber services"},{"locale":"uk","name":"Сантехніка","description":"Сантехнічні послуги"}]}""")
                 .andExpect(status().isBadRequest());
@@ -118,7 +118,7 @@ class TaxonMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void get_withUkrainianLocale_returnsUkrainianName() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long taxonId = createTaxon(admin);
 
         mockMvc.perform(get(taxonUrl(taxonId)).param("locale", "uk"))
@@ -128,7 +128,7 @@ class TaxonMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void get_withUnsupportedLocale_fallsBackToEnglishName() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long taxonId = createTaxon(admin);
 
         mockMvc.perform(get(taxonUrl(taxonId)).param("locale", "xx"))
@@ -140,7 +140,7 @@ class TaxonMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_onDelete_isUnauthorized() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long taxonId = createTaxon(admin);
 
         mockMvc.perform(delete(taxonUrl(taxonId))
@@ -150,7 +150,7 @@ class TaxonMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void plainUser_onDelete_isForbidden() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser plain = registerUserAndIssueApiKey("Plain");
         long taxonId = createTaxon(admin);
 
@@ -159,7 +159,7 @@ class TaxonMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_deletesTaxon_isNoContent() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long taxonId = createTaxon(admin);
 
         deleteTaxon(admin, taxonId, etagOf(admin, taxonUrl(taxonId))).andExpect(status().isNoContent());
@@ -167,7 +167,7 @@ class TaxonMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void moderator_deletesTaxon_isNoContent() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = moderatorOf(admin);
         long taxonId = createTaxon(admin);
 
@@ -176,7 +176,7 @@ class TaxonMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void delete_staleIfMatchAfterUpdate_isPreconditionFailed() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long taxonId = createTaxon(admin);
         updateTaxon(admin, taxonId, etagOf(admin, taxonUrl(taxonId)), UPDATE_BODY).andExpect(status().isOk());
 
@@ -185,14 +185,14 @@ class TaxonMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void unknownTaxon_onDelete_isPreconditionFailed() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         deleteTaxon(admin, Long.parseLong(UNKNOWN_ID), STALE_IF_MATCH).andExpect(status().isPreconditionFailed());
     }
 
     @Test
     void delete_missingIfMatch_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long taxonId = createTaxon(admin);
 
         // missing If-Match must be a bad request
@@ -203,7 +203,7 @@ class TaxonMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void admin_deletesAlreadyDeletedTaxon_isPreconditionFailed() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long taxonId = createTaxon(admin);
         String etag = etagOf(admin, taxonUrl(taxonId));
         deleteTaxon(admin, taxonId, etag).andExpect(status().isNoContent());
@@ -215,7 +215,7 @@ class TaxonMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymous_onRestore_isUnauthorized() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long taxonId = createDeletedTaxon(admin);
 
         mockMvc.perform(post(taxonUrl(taxonId) + "/restore"))
@@ -224,7 +224,7 @@ class TaxonMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void plainUser_onRestore_isForbidden() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser plain = registerUserAndIssueApiKey("Plain");
         long taxonId = createDeletedTaxon(admin);
 
@@ -233,7 +233,7 @@ class TaxonMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void moderator_restoresDeletedTaxon_isOk() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = moderatorOf(admin);
         long taxonId = createDeletedTaxon(admin);
 
@@ -244,7 +244,7 @@ class TaxonMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void update_missingIfMatch_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long taxonId = createTaxon(admin);
 
         // missing If-Match must be a bad request
@@ -256,7 +256,7 @@ class TaxonMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void update_missingTranslations_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long taxonId = createTaxon(admin);
 
         updateTaxon(admin, taxonId, etagOf(admin, taxonUrl(taxonId)), "{}").andExpect(status().isBadRequest());
@@ -264,7 +264,7 @@ class TaxonMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void update_duplicateEnglishEntries_isBadRequest() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long taxonId = createTaxon(admin);
         String body = """
                 {"translations":[{"locale":"en","name":"Electrics","description":"Electrics services"},{"locale":"en","name":"Electrical","description":"Electrical services"},{"locale":"uk","name":"Електрика2","description":"Електро"}]}""";
@@ -339,9 +339,5 @@ class TaxonMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     private static String taxonUrl(long taxonId) {
         return TAXONS + "/" + taxonId;
-    }
-
-    private static String bearer(RegisteredUser user) {
-        return "Bearer " + user.rawApiKey();
     }
 }

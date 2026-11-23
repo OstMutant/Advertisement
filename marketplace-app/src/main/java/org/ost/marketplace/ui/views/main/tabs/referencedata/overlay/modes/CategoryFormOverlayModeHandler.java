@@ -19,6 +19,7 @@ import org.springframework.context.annotation.Scope;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
+/** Edit/new-mode form for a category taxon, with the EN and UK locale fields over CategoryEditDto. */
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor

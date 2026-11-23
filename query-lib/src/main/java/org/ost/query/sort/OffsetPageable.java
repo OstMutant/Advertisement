@@ -4,13 +4,7 @@ import lombok.NonNull;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
-/**
- * A {@link Pageable} carrying an arbitrary row offset, not one derived from {@code page * size}.
- * {@link org.springframework.data.domain.PageRequest} always computes {@link #getOffset()} as
- * {@code page * size} — unusable for a caller (e.g. Vaadin's {@code CallbackDataProvider}) that
- * already has a raw, possibly non-page-aligned offset and would otherwise have to
- * (incorrectly) round-trip it through a page number via integer division.
- */
+/** A Pageable with an arbitrary row offset, unlike PageRequest whose offset is always page * size. */
 public record OffsetPageable(long offset, int limit, @NonNull Sort sort) implements Pageable {
 
     @Override

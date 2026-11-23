@@ -1,7 +1,6 @@
 package org.ost.marketplace.ui.views.main;
 
 import com.vaadin.flow.component.Component;
-import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.datepicker.DatePicker;
 import com.vaadin.flow.component.dependency.Uses;
 import com.vaadin.flow.component.html.Div;
@@ -34,7 +33,6 @@ import org.ost.orchestrator.services.TaxonCatalogService;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import static org.ost.marketplace.services.i18n.I18nKey.MAIN_TAB_ADVERTISEMENTS;
@@ -156,11 +154,7 @@ public class MainView extends VerticalLayout {
         pendingDeepLinkCheckers.entrySet().stream()
                 .filter(e -> e.getValue().get())
                 .findFirst()
-                .ifPresent(e -> {
-                    tabs.setSelectedTab(e.getKey());
-                    // Resyncs the URL after forwardTo("") so later relative resource URLs (e.g. uploads) don't miscompute.
-                    UI.getCurrent().getPage().getHistory().replaceState(null, "");
-                });
+                .ifPresent(e -> tabs.setSelectedTab(e.getKey()));
     }
 
     private Tabs buildTabs(Tab initialTab) {

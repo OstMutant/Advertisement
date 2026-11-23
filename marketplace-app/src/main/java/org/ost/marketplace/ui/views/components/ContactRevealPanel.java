@@ -37,6 +37,7 @@ import static org.ost.marketplace.services.i18n.I18nKey.*;
 public class ContactRevealPanel extends Div
         implements Configurable<ContactRevealPanel, ContactRevealPanel.Parameters>, Initialization<ContactRevealPanel>, I18nParams {
 
+    /** Carries only the EntityRef; configure() resolves the contact details from it. */
     @Value
     @lombok.Builder
     public static class Parameters {

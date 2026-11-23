@@ -2,6 +2,60 @@
 
 ---
 
+## ADR-096: The administrator is created once by the user changelog from a configured address and password hash, and registration always creates a plain user
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Also affects:** user-spring-boot-starter
+
+**Context:** Registration made the first account on an empty database the administrator, so on a public instance whoever registered first owned it, and every test, script and collection that needed an administrator relied on being first. A secret typed into the sign-up form was tried and rejected: it burdened every sign-up for something one operator does once, and the refusal showed which address is the administrator's.
+
+**Decision:** Changeset `02-bootstrap-administrator` in `01-user-schema.xml` inserts the administrator and its preferences once, when the properties `marketplace.registration.bootstrap-admin-email` and `bootstrap-admin-password-hash` are set and the user table is empty (otherwise it is recorded as run and creates nothing); it is `runOnChange`, so a changed address or hash re-checks the table without a checksum error. The hash is a bcrypt hash set together with the address and validated by `RegistrationProperties`. The `prod` profile requires `ADMIN_EMAIL` and `ADMIN_PASSWORD_HASH` with no default; development has the same pair in `application-dev.yml` and `.env`. `UserService.register` always saves a `USER`; a further administrator is made by an administrator, and the last active one cannot be removed.
+
+**Consequences:** A database reset must recreate the schema, because truncating the tables leaves the changeset marked as run; `reset-clean.sql` drops and recreates `public`. The seeded account has no audit record (SQL cannot call the audit port). Scenario tests need an administrator after the per-test table clean, so they promote an account through SQL. The Postman collections, the flow runner and Playwright log in as the seeded administrator and register none. The hash in `.env` is single-quoted, because Dagu expands `$` in an unquoted value.
+
+**Rejected alternatives:** Promoting the first registrant (capturable on a public instance); a secret on the sign-up form (see Context); a start-up runner instead of a changeset (a check on every start for something done once, with the same configuration); a new changelog file (the application is not in production, the existing change file was edited).
+
+---
+
+## ADR-095: An invariant that a statement snapshot cannot protect is guarded by a transaction-scoped advisory lock taken before the statement that reads it
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Also affects:** user-spring-boot-starter, feedback-spring-boot-starter
+
+**Context:** Under READ COMMITTED a statement reads the data as it was when the statement started, so two overlapping transactions each see the state before the other commits. A check or recount computed from that state, or an `INSERT ... SELECT ... ON CONFLICT` whose snapshot is taken before the conflict wait, is lost or violated when the second transaction commits. Three places met this: two sign-ups on an empty table both became administrators, two writes to one entity's feedback overwrote each other's aggregate, and two administrators could remove each other and leave none.
+
+**Decision:** A rule over data that several transactions can change at once takes `pg_advisory_xact_lock` as its own statement first and reads or recounts in a later statement, so the later statement's snapshot is taken after every earlier holder of the lock has committed. The lock is as narrow as the invariant: one key per owning entity for the feedback aggregate, one key for the set of administrators, one for registrations. A transaction takes one such lock only, so no lock order can cycle. The lock is taken in the repository or service method that owns the rule, never in a caller, and a test proves it by holding one transaction open until the second is seen blocked.
+
+**Consequences:** The aggregate always equals the stored reviews, the last active administrator cannot be deleted or demoted (`LastAdministratorException`, REST 409), and registrations stay serialized. Writers of the guarded data wait for each other briefly. A new rule of this kind adds its own key and its own race test.
+
+**Rejected alternatives:** `SERIALIZABLE` isolation: every caller needs retries and the failure reaches the user as an error. A row lock on the aggregate row: the row may not exist yet, and the stale snapshot is taken before the row lock is waited on. A trigger or constraint: it cannot express "at least one administrator remains" across rows without the same lock.
+
+---
+
+## ADR-094: User emails are stored and compared in lower case
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Also affects:** user-spring-boot-starter, marketplace-rest-api
+
+**Context:** The email column had a plain unique constraint and the lookup compared exactly, so two spellings of one address made two accounts and a user could not sign in with another letter case. The REST login limiter already trimmed and lower-cased the email for its key while the interactive one did not, so a changed letter case gave a fresh counter.
+
+**Decision:** An email is one value type, `EmailAddress` in `platform-commons`, that trims and lower-cases its text when it is built; registration builds one for the stored text, and `UserPort.findByEmail` takes one, so a lookup cannot receive an unnormalized string. The user schema carries a check constraint that forbids ASCII capital letters in the stored email, so the plain unique constraint is case-insensitive for them and a writer that skips the normalization fails loudly; other scripts are not compared there, because their case rules differ between Java and the database. Both login limiters (the interactive one and the REST one) build their key from an `EmailAddress`, so the rule is written once.
+
+**Consequences:** An address typed in any letter case reaches the same account at registration, sign-in and every lookup. The schema is changed in its first change file, not in a new one, because no database holds data to migrate.
+
+**Rejected alternatives:** A unique index on `LOWER(email)` with the typed case kept: the stored address would differ from the one looked up and every comparison would need `LOWER`. A case-insensitive column type (`citext`): an extension the schema does not otherwise depend on. A separate change file that lower-cases stored rows: there is no stored data to convert before a first release.
+
+---
+
 ## ADR-093: External REST API carries no hypermedia — no per-resource links, no action list; agents learn the caller from `getMe` and the operations from the MCP tool list
 
 **Status:** Accepted
@@ -61,7 +115,9 @@ not hypermedia-driven REST.
 
 **Status:** Accepted
 
-**Verified:** 2026-11-01
+**Changed:** 2026-11-15
+
+**Verified:** 2026-11-15
 
 **Applied:** 2
 
@@ -87,8 +143,7 @@ checks the `Origin` header with the MCP SDK's `DefaultServerTransportSecurityVal
 (`McpOriginFilter`, added before `CsrfFilter`): a request without `Origin` passes (non-browser
 agents), one whose `Origin` is not in `marketplace.mcp.allowed-origins` gets 403 before any session
 opens. The default list is `http://localhost:*` and `http://127.0.0.1:*`; the allowed origins are
-never derived from the request's `Host`. The first release is read-only (11 tools); writes are a
-later wave.
+never derived from the request's `Host`. The tool surface is 71 tools, read and write.
 
 **Rejected alternatives:**
 - **Tools generated from the OpenAPI specification** — no generator reads springdoc output
@@ -108,6 +163,9 @@ later wave.
 
 **Consequences:** A REST contract change is an MCP change. Tool names are stable by contract.
 Extending the module with write tools or an admin page does not change this shape.
+
+**History:**
+- 2026-11-15: was a read-only first release of 11 tools with writes planned for a later wave; now 71 tools including write tools
 
 ---
 
@@ -133,6 +191,8 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Status:** Accepted
 
+**Changed:** 2026-11-19
+
 **Applied:** 1
 
 **Also affects:** marketplace-orchestrator, marketplace-rest-api
@@ -141,9 +201,12 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Decision:** Deleting an account follows the same rule as changing a role: an administrator never deletes their own account. It is a plain authorization rule, `AuthorizationService.canDeleteAccount` (the account-edit rule, and not an administrator acting on their own id), required first by `UserDeleteService.delete`. The user list hides the delete button on the administrator's own row and the delete confirmation checks the rule again; the REST delete answers 403. Any other administrator can still delete that account.
 
-**Rejected alternatives:** a "last administrator" guard that counts active administrators before a delete (needs locking, and two requests at the same moment can still both pass).
+**Rejected alternatives:** a "last administrator" guard that only counts active administrators before a delete, without a lock: two requests at the same moment can both pass.
 
-**Consequences:** Two administrators acting at the same moment can still remove each other, by delete or by demotion; that limit is accepted and a guard against it would need locking. A test that deletes or demotes an administrator does so only to one it created itself.
+**Consequences:** Two administrators acting at the same moment cannot remove each other either: deleting or demoting the last active administrator is refused with `LastAdministratorException` (REST 409), under a lock taken before the count (see `.claude/nav/adr-index.md` for the lock rule). A test that deletes or demotes an administrator does so only to one it created itself.
+
+**History:**
+- 2026-11-19: was a plain self-delete rule with the same-moment removal of two administrators accepted as a limit; now `UserService.delete` and `UserService.save` also refuse to remove the last active administrator under an advisory lock; reason: two administrators removing each other at once could leave none.
 
 ---
 
@@ -193,6 +256,8 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Status:** Accepted
 
+**Verified:** 2026-11-15
+
 **Applied:** 4
 
 **Also affects:** marketplace-rest-api
@@ -203,20 +268,22 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Rejected alternatives:** One chain with Basic kept and a custom entry point: Basic would still authenticate every path, so the principal-type mismatch would remain. A request-rate library (Bucket4j, Resilience4j, Guava): they count requests, not failed logins, and cannot know the outcome before consuming; the existing limiter already is the failure counter. Three counters (address and email, email, address): more moving parts than this size needs; the accepted limits are that a changed address gives a fresh counter and that any lockout can delay a victim's key issuance, never their bearer-key requests. A 401 without any challenge header: HTTP requires a challenge on 401.
 
-**Consequences:** Deferred, not decided here: equal response time for an unknown email and a wrong password, an audit log of key issuance and failures, HTTPS on the key endpoint, trusted-proxy configuration for the client address once a reverse proxy exists, progressive lockout, and API-key hygiene (expiry, last use, per-user cap).
+**Consequences:** Deferred, not decided here: equal response time for an unknown email and a wrong password, an audit log of key issuance and failures, HTTPS on the key endpoint, trusted-proxy configuration for the client address once a reverse proxy exists, progressive lockout, and API-key hygiene (expiry, per-user cap; last use is tracked in `ApiKey.lastUsedAt`).
 
 ---
 
-## ADR-086: `AbstractEntityOverlay.applyFreshOrFallback` — defined fallback for a post-save refetch that races a concurrent delete; skip the refetch where a caller doesn't need fresh data
+## ADR-086: `AbstractEntityOverlay.onPostSaveRefetchMissing` — defined fallback for a post-save refetch that races a concurrent delete; skip the refetch where a caller doesn't need fresh data
 
 **Status:** Accepted
+
+**Changed:** 2026-11-18
 
 **Context:** Three save-flow call sites (`AbstractTaxonOverlay.proceed()`, `AdvertisementOverlay.proceed()`'s
 EDIT branch, `ProviderProfileFormOverlayModeHandler.save()`) each re-read the just-saved entity by
 id purely to hand fresh data to a caller (splice into a parent row, or track the DB-assigned
 `version` for the next save's optimistic-lock check), with no defined behavior when that re-read
 comes back empty — reachable via a narrow but real race (the row deleted by someone else between
-commit and this synchronous re-read). Found and sized as `improvement-201` Part 5:
+commit and this synchronous re-read). Found during review:
 `AbstractTaxonOverlay`'s case left the overlay silently frozen on a stale, button-disabled form
 after a "success" toast — the user sees "Saved" but the overlay never closes, the list never
 refreshes, and the only way out is the overlay's own Close button. `AdvertisementOverlay`'s EDIT
@@ -226,17 +293,19 @@ stale locally-tracked `version`/`id` causes a false-positive "someone else chang
 the time of the original save at all.
 
 **Decision:**
-1. New `AbstractEntityOverlay.applyFreshOrFallback(Optional<T> fresh, Consumer<T> onFresh, Runnable
-   onMissing)` — runs `onFresh` when the refetch succeeded; otherwise logs a warning, shows a
+1. New `AbstractEntityOverlay.onPostSaveRefetchMissing(Runnable onMissing)` — the caller resolves the
+   refetch `Optional` with `ifPresentOrElse`, runs its fresh-data branch when the refetch succeeded and
+   calls this method otherwise; it logs a warning, shows a
    generic `OVERLAY_POST_SAVE_REFRESH_FAILED` notification ("Saved, but the latest state couldn't
    be reloaded — please reload the page"), and runs `onMissing` as the defined fallback, instead of
    silently doing nothing. Used by `AbstractTaxonOverlay.proceed()`'s EDIT branch and
    `AdvertisementOverlay.proceed()`'s EDIT branch, both falling back to `closeToList()` — the user
    sees the warning and the overlay closes to the list instead of staying stuck.
-2. `AbstractTaxonOverlay.proceed()`'s CREATE branch skips the refetch entirely —
-   `session.onListChanged().run()` (which re-queries the whole list from the DB) makes the refetch
-   redundant, mirroring `AdvertisementOverlay`'s own CREATE branch, which already never attempted
-   one.
+2. `AbstractTaxonOverlay.proceed()`'s CREATE branch refreshes the list through
+   `session.onListChanged().run()` (which re-queries the whole list from the DB) and keeps the form
+   open on the created entity: it takes the entity the form handler read once after its save and
+   moves the session and the form to EDIT mode, so a second save updates instead of creating a
+   duplicate; when the handler read nothing the CREATE session stays unchanged.
 3. `ProviderProfileFormOverlayModeHandler.save()` — no `AbstractEntityOverlay` fallback available
    here (this class isn't one; `AccountOverlay`'s own `proceed()` has no branch for this section by
    design, since the overlay intentionally stays open after any save). On an empty refetch: shows
@@ -252,18 +321,25 @@ atomic with the save (e.g. having the `*Port.save()` call return the fresh entit
 of scope, a larger `*Port` contract change affecting every domain, not just this narrow race's
 fallback behavior.
 
+**History:**
+- 2026-11-18: was a second `findById` in the overlay after the form handler had already read the saved entity; now the overlay takes the handler's entity through `getSavedEntity()`, so a save reads the taxon once; reason: a duplicate query for the same row.
+- 2026-11-18: was a CREATE branch that skipped the refetch and left the form in CREATE mode; now it refetches the created entity and moves the session and form to EDIT; reason: a second save on the still-open form created a duplicate.
+- 2026-11-15: was a helper `applyFreshOrFallback(Optional<T>, Consumer<T>, Runnable)` that also ran the fresh-data branch; now `onPostSaveRefetchMissing(Runnable)`, with the caller resolving the `Optional` itself
+
 ---
 
 ## ADR-085: `AbstractTaxonManagementView`/`AbstractTaxonOverlay`/`AbstractTaxonViewOverlayModeHandler`/`AbstractTaxonFormOverlayModeHandler` — shared City/Category admin-screen logic behind still-separate bean classes; `TaxonOverlay`/`TaxonManagementView`/`TaxonViewOverlayModeHandler`/`TaxonFormOverlayModeHandler`/`TaxonEditDto` renamed to `Category*`
 
 **Status:** Accepted
 
+**Verified:** 2026-11-18
+
 **Context:** `CityManagementView`/`TaxonManagementView`, `CityOverlay`/`TaxonOverlay`,
 `CityViewOverlayModeHandler`/`TaxonViewOverlayModeHandler`, and
 `CityFormOverlayModeHandler`/`TaxonFormOverlayModeHandler` were four near-identical class pairs
 (~500+ duplicated lines total), differing only in `TaxonType.CATEGORY` vs `TaxonType.CITY`,
 i18n keys, and CSS class prefixes — the largest single duplication in the codebase (see
-`improvement-201` Part 2). This entry covers all four steps: the management-view pair, the overlay
+the duplication entries in the backlog archive). This entry covers all four steps: the management-view pair, the overlay
 pair, the view-mode-handler pair, and the form-mode-handler pair.
 
 **Decision:**
@@ -316,7 +392,7 @@ pair, the view-mode-handler pair, and the form-mode-handler pair.
    `openForView`/`openForCreate`/`openForEdit`/`openSession`, `isEditMode()`/`enteredFromView()`/
    `afterDiscard()`/`switchToEdit()`, and the `proceed()`/`switchTo()` bodies — moved over verbatim
    apart from routing through new abstract methods for what genuinely differs:
-   `getTaxonCatalogService()`, `getSavedEntityId()` (delegates to each form handler's own
+   `getSavedEntityId()` (delegates to each form handler's own
    differently-named accessor), `buildViewHandler(TaxonDto, Runnable, Runnable)`,
    `buildFormHandler(TaxonDto, Mode, List<BreadcrumbStep>)`, `getTitleEdit()`, `getTitleNew()`.
    `TaxonManagementOverlay` is now `implements`ed once on `AbstractTaxonOverlay` itself instead of
@@ -360,7 +436,7 @@ pair, the view-mode-handler pair, and the form-mode-handler pair.
    AbstractFormOverlayModeHandler<?>` to `H extends AbstractTaxonFormOverlayModeHandler<?>`, and its
    own `getSavedEntityId()` abstract method (each leaf delegating to a differently-named
    `getSavedCityId()`/`getSavedTaxonId()`) deleted entirely — `proceed()` now calls
-   `currentFormHandler.getSavedEntityId()` directly, since both leaves now share one uniformly-named
+   `currentFormHandler.getSavedEntity()` directly, since both leaves now share one uniformly-named
    implementation. `CityFormOverlayModeHandler`/`CategoryFormOverlayModeHandler` shrink to ~55 lines
    each (was ~226).
 
@@ -380,7 +456,7 @@ pair, the view-mode-handler pair, and the form-mode-handler pair.
   `getOverlay()` signature, step 1) reviewed and kept as-is, consistent with ADR-082's own
   cast-avoidance precedent. Step 2's review surfaced one pre-existing, unrelated finding
   (`proceed()`'s silent no-op when the post-save refetch returns empty) — confirmed pre-existing via
-  `git show` before this refactor, not introduced by it; tracked separately in `improvement-201`,
+  `git show` before this refactor, not introduced by it; tracked separately,
   not fixed here. Step 4's review surfaced one small duplication (the `Mode`-translation ternary
   still repeated in `CityOverlay`/`CategoryOverlay`'s `buildFormHandler()`) — fixed directly via a
   shared `AbstractTaxonOverlay.toHandlerMode()` helper.
@@ -511,11 +587,13 @@ cast; verified it was real and genuinely not already closed by ADR-058, which on
 
 **Status:** Accepted
 
+**Verified:** 2026-11-15
+
 **Also affects:** marketplace-rest-api, taxon-spring-boot-starter, platform-commons
 
 **Context:** ADR-080 added filter/sort/pagination to all three REST list endpoints (Advertisement,
 ProviderProfile, Taxon) in one pass, applying "REST parity with UI" uniformly without confirming
-each domain's own UI actually has these features. Taxon's UI (`TaxonManagementView`/
+each domain's own UI actually has these features. Taxon's UI (`CategoryManagementView`/
 `CityManagementView`) has never had a filter box, a sort control, or a `PaginationBar` — both just
 call `listAllByType(type, locale, true)` and split active/deleted client-side in Java. Confirmed by
 grepping the whole repository: `TaxonCatalogService.getPage()` and `count(TaxonType,
@@ -553,6 +631,8 @@ untouched. Only ADR-080's Taxon-specific mandate (its decision item 4) is revers
 ## ADR-080: External REST API list endpoints — filter/sort bind onto the existing domain DTOs, pagination uses RFC 8288 `Link` + `X-Total-Count` headers, never an envelope or Spring HATEOAS
 
 **Status:** Accepted (Taxon-specific portion reversed by ADR-081; Advertisement/ProviderProfile portions remain Accepted)
+
+**Verified:** 2026-11-15
 
 **Applied:** 2
 
@@ -606,7 +686,7 @@ precedent and industry practice (researched directly, not assumed):
    `Fields.*` constants (`AdvertisementInfoDto`, `ProviderProfileDto`, `TaxonDto` — the latter
    gained `@FieldNameConstants` for this) — an unknown field is a 400
    (`ApiExceptionHandler` gained an `IllegalArgumentException` → 400 mapping for this). Taxon's own
-   allow-list is deliberately narrower (`id` only) than what the repository's `SORT_ALIASES` map
+   allow-list is deliberately narrower (`id` only) than what the repository's `SORT_FIELDS` list
    technically supports (`id`/`createdAt`/`updatedAt`) — `TaxonDto` itself carries no
    `createdAt`/`updatedAt` field, so exposing them as sort keys would let a caller sort by a field
    it can never see in the response body.
@@ -754,6 +834,10 @@ is authorized, rate-limited and audited as that account.
 ## ADR-001: All Vaadin UI consolidated in marketplace-app
 **Status:** Accepted
 
+**Changed:** 2026-11-15
+
+**Verified:** 2026-11-15
+
 **Context:** Two phases — (1) UI extracted from individual starters into a short-lived
 `marketplace-ui` module; (2) `marketplace-ui` merged back into `marketplace-app` (no second
 consumer existed, Maven module boundary added cost with no benefit) and domain logic moved to
@@ -762,10 +846,13 @@ dedicated starters.
 **Decision:** All Vaadin UI lives in `marketplace-app` (`org.ost.marketplace.ui.*`). No starter
 contains UI code. `marketplace-app` imports starters only via platform-commons contracts
 (`UserPort`, `AdvertisementPort`, `AuditPort`, `AttachmentPort`, `UserDto`, etc.).
-`*HookImpl` and `*PortImpl` orchestrators live in `marketplace-app`.
+The audit and activity `*HookImpl` implementations live in `marketplace-orchestrator`; `marketplace-app`'s `spi/` holds only `SessionActorHookImpl` and `UiLabelHookImpl`.
 
 **Consequences:** CSS rule: all CSS lives in `marketplace-app/src/main/frontend/themes/my-app/`
 — Vaadin 25 Vite build does not include CSS from `@CssImport` in JAR starters.
+
+**History:**
+- 2026-11-15: was `*HookImpl` and `*PortImpl` orchestrators living in `marketplace-app`; now the audit and activity hook implementations live in `marketplace-orchestrator` and `marketplace-app` keeps only `SessionActorHookImpl` and `UiLabelHookImpl`
 
 ---
 
@@ -785,6 +872,12 @@ conflicts with the "explicit over implicit" architecture principle.
 ## ADR-003: Inline SQL repository style — no descriptor layer
 **Status:** Accepted
 
+**Changed:** 2026-11-15
+
+**Verified:** 2026-11-15
+
+**Applied:** 1
+
 **Context:** A prior `SqlEntityDescriptor` / `SqlCommand` descriptor layer required jumping to
 constants classes to read any query.
 
@@ -794,12 +887,18 @@ otherwise. No `TABLE`, `ALIAS`, `SOURCE`, or single-use SQL string constants.
 - `MapSqlParameterSource` constructed inline per method.
 - Dynamic SQL assembled with `.formatted()`, never `+` concatenation.
 - `SqlFilterBuilder.build(params, filter, prefix)` — prefix is part of the call.
-- `OrderByBuilder.build(sort, map)` returns `" ORDER BY ..."` with leading space.
+- No `WHERE 1=1`: `WHERE` is written only when at least one condition exists; the prefix passed to
+  `SqlFilterBuilder.build` is `" WHERE "` or `" AND "`, and several optional conditions are collected
+  in a list and joined with `" AND "`.
+- `OrderByBuilder.build(sort, fields)` (the second parameter is a `List<SortField>`) returns `" ORDER BY ..."` with leading space.
 
 **Consequences:** The Descriptor layer (`SqlEntityDescriptor`, `SqlCommand`, `SqlDescriptorField`,
 `SqlEntityProjection`, `SqlFixedQuery`, `RepositoryCustom`) fully removed from the codebase.
 When adding a new repository method, write the full SQL inline. Never extract a SQL fragment to
-a constant unless shared across 3+ methods and genuinely non-trivial.
+a constant unless genuinely reused across 2+ methods.
+
+**History:**
+- 2026-11-15: was a fragment becoming a constant when shared across 3+ methods and genuinely non-trivial; now when genuinely reused across 2+ methods
 
 ---
 
@@ -828,7 +927,7 @@ would couple business logic to audit infrastructure.
 All Vaadin audit UI lives in `marketplace-app`. Domain services call `AuditPort` (contract interface).
 The starter contains zero advertisement-specific knowledge — all domain coupling expressed through
 SPIs (`AuditDomainHook`, `AuditActivityEnrichHook`), both now implemented in
-`marketplace-orchestrator` (`org.ost.orchestrator.spi`) — see `marketplace-orchestrator/CLAUDE.md`'s
+`marketplace-orchestrator` (`org.ost.orchestrator.spi`) — see `.claude/rules/marketplace-orchestrator.md`'s
 "Forwarder SPI pattern" for why the two implementations that still need a UI-shell resource go
 through a forwarder SPI instead of living directly in `marketplace-app`.
 
@@ -877,7 +976,7 @@ description.
 **Status:** Accepted
 
 **Context:** Jakarta Bean Validation 3.0 spec says container annotations should carry
-`@Constraint(validatedBy = {})`, but Hibernate Validator (Spring Boot 4.0.6) does NOT support
+`@Constraint(validatedBy = {})`, but Hibernate Validator (confirmed on Spring Boot 4.0.6) does NOT support
 this for class-level (`ElementType.TYPE`) constraints — adding it causes `HV000030: No validator
 could be found` at runtime.
 
@@ -893,15 +992,18 @@ confirmed broken at runtime via smoke tests.
 ## ADR-010: Restore semantics — restore TO snapshot, not BEFORE snapshot
 **Status:** Accepted
 
+**Verified:** 2026-11-19
+
 **Context:** The previous behavior restored to the state *before* a change, not *to* that
 snapshot — inverting the UX expectation.
 
 **Decision:** Clicking a restore button restores the entity to the state captured in the clicked
-entry's snapshot, via `AuditPort.getSnapshotContent(snapshotId, entityType)`. Diff display works
+entry's snapshot, via `AuditPort.getSnapshotContent(entityType, entityId, snapshotId, targetClass)`. Diff display works
 directly from snapshot pairs, with no separate "previous snapshot" lookup. Every restore entry
-point — `AdvertisementFormOverlayModeHandler.handleRestoreFromActivity`,
-`UserFormOverlayModeHandler`'s equivalent, `SettingsFormModeHandler.handleRestoreFromActivity`,
-`TaxonFormOverlayModeHandler`'s own restore flow, and `CityFormOverlayModeHandler`'s — maps the
+point — `handleRestoreFromActivity` in `AdvertisementFormOverlayModeHandler`,
+`AccountNameFormModeHandler`, `ProviderProfileFormOverlayModeHandler` and `SettingsFormModeHandler`, and the
+restore flow of `AbstractTaxonFormOverlayModeHandler` (shared by `CategoryFormOverlayModeHandler` and
+`CityFormOverlayModeHandler`) — maps the
 snapshot directly into its own `*EditDto` and calls `loadRestored(dto)`; the actual persistence
 happens only once the user explicitly saves the form.
 
@@ -936,6 +1038,8 @@ binder) was removed for the same reason — no second consumer ever existed — 
 **Status:** Superseded by current code, corrected 2026-07-27 (see ADR-057, which already removed
 this class's secondary/tertiary-tab machinery — this entry hadn't been updated to match)
 
+**Changed:** 2026-11-15
+
 **Context:** `AdvertisementViewOverlayModeHandler` and `UserViewOverlayModeHandler` had identical
 tab-switching and lazy-loading boilerplate (~15 lines each).
 
@@ -946,20 +1050,26 @@ tab-switching and lazy-loading boilerplate (~15 lines each).
 **Current reality:** `AbstractViewOverlayModeHandler` now has exactly two abstract methods —
 `buildPrimaryContent()` and `buildHeaderActions()` — and no tab machinery at all (confirmed by
 reading the class directly; this shrinking is ADR-057's doing, "dead since the Timeline-tab
-extraction"). The tabbed-content pattern this ADR originally described now lives on
-`AbstractFormOverlayModeHandler.buildTabbedContent(Tabs, Tab, Div, Supplier<Component>)` instead —
-a different base class, used by *form* handlers (the Edit/Activity tab pair), not view handlers.
+extraction"). The tabbed-content pattern this ADR originally described no longer exists: it moved to
+`AbstractFormOverlayModeHandler.buildTabbedContent(Tabs, Tab, Div, Supplier<Component>)` (a different base class,
+used by *form* handlers, the Edit/Activity tab pair) and was later removed (see
+`.claude/rules/marketplace-app.md`, "History access").
 
 **Consequences:** Rejected (still applies): `TabbedOverlayContent` as a Spring `@Prototype`
 `Configurable` bean — passing live UI components as `Parameters` violates the convention that
 Parameters carry data/config, not pre-built component trees.
+
+**History:**
+- 2026-11-15: was a tabbed-content pattern living on `AbstractFormOverlayModeHandler.buildTabbedContent`; now removed from the code
 
 ---
 
 ## ADR-014: Audit writes belong in the service layer, not the UI
 **Status:** Accepted
 
-**Context:** `SettingsOverlay.handleSave()` was calling `auditPortFactory.captureUpdate(...)`
+**Verified:** 2026-11-15
+
+**Context:** `AccountOverlay.handleSave()` was calling `auditPortFactory.captureUpdate(...)`
 directly — the only place in the entire UI layer that fired an audit write. All other entities
 correctly placed audit calls inside the service.
 
@@ -977,7 +1087,9 @@ layer calls the service; the service handles persistence + audit atomically.
 ## ADR-015: *HookImpl — no snapshot inspection, pure delegation
 **Status:** Accepted
 
-**Context:** `AuditDomainHookImpl.resolveDisplayName()` was directly accessing `ad.title()` and
+**Verified:** 2026-11-15
+
+**Context:** A display-name resolution method of `AuditDomainHookImpl` (now `resolveNames`, `findExisting` and `castIfKnown` in `marketplace-orchestrator`) was directly accessing `ad.title()` and
 `u.name()` from snapshot DTOs and applying a null guard — business logic embedded in a hook.
 
 **Decision:** `*HookImpl` methods must not access fields of snapshot DTOs or apply any
@@ -992,19 +1104,21 @@ corresponding `*Service` and delegate.
 ## ADR-016: Full user decoupling — marketplace no longer imports org.ost.user.* internals
 **Status:** Accepted
 
+**Verified:** 2026-11-15
+
 **Context:** marketplace-app previously imported `User` entity, `UserService`, `UserSettingsService`,
 and `UserPrincipal` directly — violating the module import rule.
 
 **Decision:**
-- `AuthenticatedPrincipal` SPI added to `platform-commons` (`org.ost.platform.user.spi`).
+- `AuthenticatedPrincipal` added to `platform-commons` (`org.ost.platform.user.model`, a data contract rather than a Port or Hook, so it needs no ArchUnit allow-list entry).
 - `UserPrincipal` (user-starter) implements `AuthenticatedPrincipal.toUserDto()`.
 - `AuthContextService` rewritten: reads `AuthenticatedPrincipal` via pattern matching; returns `Optional<UserDto>`.
-- `UserPort` gains `save(UserProfileDto, Long actingUserId)` and `refreshCurrentUserInContext(Long userId)`.
+- `UserAccountPort` (split out of `UserPort`) gains `save(UserProfileDto, Long actingUserId)` and `refreshCurrentUserInContext(Long userId)`.
 - All 22 files now use `UserDto`/`UserPort` from platform-commons exclusively.
 
-Key design — `refreshCurrentUserInContext` in `UserPort`: updating the Spring Security principal
+Key design — `refreshCurrentUserInContext` in `UserAccountPort`: updating the Spring Security principal
 requires `UserPrincipal(User)` — which needs the password hash (not in `UserDto`). Moving this
-responsibility into `UserPortImpl` avoids exposing the `User` entity or password hash across the
+responsibility into the port implementation avoids exposing the `User` entity or password hash across the
 module boundary.
 
 **Consequences:** `UserSortMeta` and `UserQueryConfig`: `User.Fields.*` replaced with string
@@ -1036,6 +1150,8 @@ USER role: only own activity (actor filter forced server-side by `AccessEvaluato
 ## ADR-019: Taxon/Category domain extracted as standalone starter
 **Status:** Accepted (done 2026-06-26)
 
+**Changed:** 2026-11-15
+
 **Context:** Advertisement categories (and future tags) are a classification taxonomy that:
 - spans multiple entity types (`ADVERTISEMENT`, potentially `USER`, etc.)
 - requires soft-delete + restore (same as advertisement/user)
@@ -1056,7 +1172,7 @@ SPI contracts in `platform-commons`:
 - `TaxonPort` (marketplace → starter) — CRUD, assignment management, batched queries
 
 Marketplace-app additions:
-- `TaxonManagementView` + `TaxonOverlay` + `TaxonFormOverlayModeHandler` + `TaxonViewOverlayModeHandler`
+- `AbstractTaxonManagementView` (with `CategoryManagementView` and `CityManagementView`) + `AbstractTaxonOverlay` + `AbstractTaxonFormOverlayModeHandler` + `AbstractTaxonViewOverlayModeHandler`
 - `ReferenceDataView` — tab container for taxon management (nested sub-tabs)
 - **Resolved 2026-07-17:** this ADR originally required a dedicated
   `TaxonAuditHook` → `TaxonAuditHookImpl` → `TaxonActivityService` chain recording category
@@ -1068,7 +1184,7 @@ Marketplace-app additions:
   own audit snapshot capturing the before/after category set
   (`AdvertisementSnapshotDto.categoryIds`). The actual, narrower bug was that the Timeline tab
   rendered raw taxon ids instead of resolved names in that diff (the Activity tab already resolved
-  them) — fixed in `AdvertisementEnrichService`. `TaxonAuditHook` was removed entirely rather than
+  them) — fixed in `AdvertisementAuditEnrichService`. `TaxonAuditHook` was removed entirely rather than
   implemented, along with the unused `TaxonPort.assign()`/`unassign()`/`findByCode()` methods
   (zero callers).
 
@@ -1076,9 +1192,9 @@ Marketplace-app additions:
 written; **`CITY` was added since (F-02, ADR-065)**, confirming the "release-level change" this
 paragraph warned about did happen, with UI/audit/seed-entry work exactly as anticipated.
 
-Advertisement filtering by category: `AdvertisementRepository` calls
-`TaxonPort.findEntityIdsWithAnyTaxon()` to translate taxon ids into entity ids — no direct
-join to `taxon_assignment` table from advertisement code.
+Advertisement filtering by category: `AdvertisementRepository` appends the `SqlPredicate` built by
+`TaxonPort.categoryAndCityPredicate(...)` to its own statement — no `taxon_assignment` SQL in
+advertisement code.
 
 **Consequences:**
 - `EntityType.TAXON` added to `platform-commons` for audit records of taxon entity changes.
@@ -1087,6 +1203,9 @@ join to `taxon_assignment` table from advertisement code.
   DTO assembly) because the alternative would require exposing TaxonTranslation internals
   to marketplace-app — that would be a worse boundary violation.
 
+**History:**
+- 2026-11-15: was category filtering translating taxon ids into entity ids through `TaxonPort.findEntityIdsWithAnyTaxon()`; now `AdvertisementRepository` appends the `SqlPredicate` from `TaxonPort.categoryAndCityPredicate(...)`
+
 ---
 
 ---
@@ -1094,8 +1213,10 @@ join to `taxon_assignment` table from advertisement code.
 ## ADR-020: AbstractEntityOverlay<H> — currentFormHandler and save/cancel lifecycle in base class
 **Status:** Accepted (done 2026-07-01)
 
-**Context:** Concrete overlay classes (`AdvertisementOverlay`, `UserOverlay`, `TaxonOverlay`,
-`SettingsOverlay`) each duplicated the same `currentFormHandler` field, `handleSave()` try/catch
+**Verified:** 2026-11-15
+
+**Context:** Concrete overlay classes (`AdvertisementOverlay`, `AccountOverlay` — then the separate `UserOverlay`
+and `SettingsOverlay` — and `AbstractTaxonOverlay` — then `TaxonOverlay`) each duplicated the same `currentFormHandler` field, `handleSave()` try/catch
 block, `doCancel()` dispatch, and `hasUnsavedChanges()` check. Any fix in one overlay had to be
 applied to all others.
 
@@ -1117,7 +1238,11 @@ Concrete overlays implement abstract hooks: `saveConfig()`, `proceed()`, `afterD
 ---
 
 ## ADR-021: QuillEditor — custom Vaadin web component for rich-text editing
-**Status:** Accepted (done 2026-07-01)
+**Status:** Accepted
+
+**Changed:** 2026-07-04
+
+**Verified:** 2026-11-15
 
 **Context:** Advertisement descriptions require rich-text formatting (bold, italic, links, paragraph
 blocks). Vaadin's built-in `TextArea` is plain-text only; embedding Quill as a web component
@@ -1130,40 +1255,17 @@ Quill initialization and bidirectional value sync.
 
 **Consequences:**
 - `quill-editor.js` lives in `marketplace-app/src/main/frontend/` (Vaadin Vite entry).
-- HTML output is sanitized server-side in `AdvertisementService` using OWASP HTML Sanitizer
+- HTML output is sanitized server-side in `AdvertisementService` through `HtmlSanitizer.sanitize(...)` (`html-sanitizer-lib`) using OWASP HTML Sanitizer
   (`Sanitizers.FORMATTING.and(LINKS).and(BLOCKS)`) — server never trusts raw HTML from the client.
-- Used in `AdvertisementFormOverlayModeHandler` and `TaxonFormOverlayModeHandler` for description fields.
+- Used in `AdvertisementFormOverlayModeHandler` and `ProviderProfileFormOverlayModeHandler` for description fields.
+- All programmatic content loads (`connectedCallback()` initial load, `set value()`) go through
+  `quill.setContents(delta, 'silent')`, so a stored value never dispatches a spurious `value-changed`
+  that `Binder` (which has no `fromClient`-aware guard) would take as an edit. The `text-change`
+  listener needs no source filter: anything reaching it is a genuine change, including an external
+  `quill.setContents(delta)` call, which Quill tags `'api'`, not `'user'`.
 
-**Update (2026-07-04) — false-dirty-state bug and its proper fix:** editing an advertisement
-whose description contained rich HTML made Save/Discard appear active immediately on opening
-the form, with no actual edit. Root cause: `quill-editor.js` loaded/restored content via direct
-`this.__quill.root.innerHTML = ...` assignment, bypassing Quill's API entirely. Quill's own
-MutationObserver-based change detection treats any DOM mutation it didn't originate through its
-own API as an external, `'user'`-sourced change — so loading a value re-triggered Quill's HTML
-serializer (`getSemanticHTML()`), which normalizes rich HTML (quotes/attributes/tag structure)
-differently byte-for-byte from what was stored, and dispatched a spurious `value-changed` event
-that Vaadin's `Binder` picked up as a real edit (`Binder` has no `fromClient`-aware guard against
-this — confirmed against decompiled `flow-data` bytecode).
-
-An earlier, undocumented attempt to fix this (`awaitingNormalization` flag + `setPresentationValue`/
-`setModelValue` overrides in `QuillEditor.java`, added 2026-07-03 in commit `94647d9e` under an
-unrelated "docs sync" commit message) did not work, because it assumed `Binder` inspects
-`fromClient` on the changed binding — it doesn't.
-
-**Proper fix:** use Quill's own native `source` parameter instead of custom bookkeeping. All
-programmatic content loads (`connectedCallback()` initial load, `set value()`) now go through
-`quill.setContents(delta, 'silent')` — Quill's `'silent'` source never fires `text-change` at
-all, so there is no echo to filter. The `text-change` listener needs no source check: since our
-own writes never reach it, anything that does fire there is a genuine change (real typing,
-toolbar clicks, or an external API call like `quill.setContents(delta)` without an explicit
-source — which Quill tags `'api'`, not `'user'`; an earlier draft of this fix filtered on
-`source === 'user'` and broke Playwright's rich-text test helper, which calls `setContents`
-directly without a source argument). The dead `awaitingNormalization` mechanism in
-`QuillEditor.java` was removed as part of this fix — see the corresponding commit for both files.
-Confirmed this is also how Vaadin's own (commercial, CVALv3-licensed) `RichTextEditor` add-on
-solves the identical problem internally (its Quill-wrapping mixin uses the same `source`
-tagging), validating the approach against a production-proven precedent without needing the
-paid component itself.
+**History:**
+- 2026-07-04: was content loaded by direct `this.__quill.root.innerHTML = ...` assignment, which Quill treats as a `'user'` change and re-serializes differently, firing a spurious `value-changed` that `Binder` took as an edit (Save/Discard active on open); now every programmatic load goes through `quill.setContents(delta, 'silent')`; reason: Quill's `'silent'` source never fires `text-change`, so there is no echo to filter
 
 ---
 
@@ -1196,6 +1298,10 @@ row-hiding machinery.
 ## ADR-023: TransactionTemplate orchestrator — preferred pattern for multi-step backend operations
 **Status:** Accepted
 
+**Changed:** 2026-11-15
+
+**Verified:** 2026-11-15
+
 **Context:** Some save flows require calling multiple ports in a specific order within one
 transaction. The canonical example: `advertisementPort.save()` → `captureSnapshot` →
 `taxonPort.replaceAssignments()`. With `@Transactional` on service methods, the order is
@@ -1203,7 +1309,7 @@ controlled by implementation details buried inside each starter's service — in
 caller. Self-invocation tricks (inner `@Component`, self-injection) work but obscure intent.
 
 **Decision:** Use `TransactionTemplate` in a dedicated `*SaveService` (or `*Orchestrator`) class
-in `marketplace-app` whenever a save flow requires:
+in `marketplace-orchestrator` whenever a save flow requires:
 - calling two or more ports in a controlled order, AND/OR
 - mixing non-transactional work (S3, external calls) with transactional DB writes
 
@@ -1242,10 +1348,15 @@ existing TX via default `REQUIRED` propagation.
 - Rejected: self-injection (`@Lazy @Autowired FooService self`) — same workaround category.
 - Rejected: two separate `@Transactional` service classes — atomicity not guaranteed across calls.
 
+**History:**
+- 2026-11-15: was the `*SaveService` living in `marketplace-app`; now it lives in `marketplace-orchestrator`
+
 ---
 
 ## ADR-024: Jsoup-based, defense-in-depth description length validation
 **Status:** Accepted (done 2026-07-04)
+
+**Changed:** 2026-11-15
 
 **Also affects:** advertisement-spring-boot-starter
 
@@ -1264,26 +1375,28 @@ description.
    dependency, bounds worst-case payload size before any parsing.
 2. **UI content check** — `AdvertisementFormOverlayModeHandler`'s binder validator replaced
    the regex with `Jsoup.parse(html).text().length() <= DESCRIPTION_MAX_LENGTH`.
-3. **Service-level guard** — `AdvertisementService.sanitizeHtml()` calls a new
-   `validateDescriptionLength()` using the same Jsoup check on the *sanitized* HTML, throwing
+3. **Service-level guard** — `AdvertisementService` calls `HtmlSanitizer.sanitize(html, DESCRIPTION_MAX_LENGTH)`
+   (`html-sanitizer-lib`), which applies the same Jsoup check to the *sanitized* HTML, throwing
    `IllegalArgumentException` on overflow. No new exception-handling plumbing was needed:
    `AbstractEntityOverlay.handleSave()` already has a generic `catch (Exception e)` that shows
    `e.getMessage()` via `NotificationService`.
 
-`org.jsoup:jsoup:${jsoup.version}` (`1.22.1`, new root-pom property, same pattern as
-`aws-s3-sdk.version`) was added directly to `marketplace-app` and
-`advertisement-spring-boot-starter` — **not** to `platform-commons`, keeping the shared kernel
+`org.jsoup:jsoup:${jsoup.version}` (`1.24.1`, a root-pom property, same pattern as
+`aws-s3-sdk.version`) is declared in `marketplace-app` and `html-sanitizer-lib` — **not** in
+`platform-commons`, keeping the shared kernel
 dependency-free per its governance rules. The one-line Jsoup check is intentionally duplicated
-in both layers (UI for fast feedback, service for real enforcement) rather than factored into
-a shared utility — a single line of logic does not justify a cross-module abstraction, and the
-two layers have no natural common module to live in without violating the starter/UI
-boundary.
+in both layers (UI binder for fast feedback, `HtmlSanitizer` for real enforcement) rather than
+factored into a shared utility called from the UI — a single line of logic does not justify a
+cross-module abstraction.
 
 **Consequences:**
 - The Quill UI character counter and `advertisement.description` DB column limit were unblocked
   by this ADR and have since been added.
 - Any future field with the same "rich HTML but bounded visible text" shape should follow the
   same three-layer pattern rather than reaching for `@Size` directly on the HTML string.
+
+**History:**
+- 2026-11-15: was a service-level guard in `AdvertisementService.sanitizeHtml()` calling a new `validateDescriptionLength()`, with jsoup added to `advertisement-spring-boot-starter`; now `HtmlSanitizer.sanitize(...)` in `html-sanitizer-lib` carries the check and jsoup is declared in `marketplace-app` and `html-sanitizer-lib`
 
 ---
 
@@ -1325,9 +1438,11 @@ catch-all, as a discipline/process rule rather than a global switch.
 
 **Status:** Accepted
 
+**Verified:** 2026-11-15
+
 **Applied:** 1
 
-**Context:** Caffeine-based rate limiting was added to `AuthService.login()`
+**Context:** Rate limiting (a Caffeine cache wrapped by `FailureRateLimiter` in `platform-commons`) was added to `AuthService.login()`
 (`org.ost.marketplace.services.auth` — corrected 2026-07-13; `AuthService` lives in
 marketplace-app, not `org.ost.user.services`) and `UserService.register()` (`org.ost.user.services`,
 correct as originally written). The first version incremented the attempt counter on *every* call
@@ -1345,7 +1460,7 @@ masking the real cause.
   already rejects duplicate emails before `register()` is ever called, so this path is rare by
   design. Successful registrations never count toward the limit.
 
-Both dialogs (`LoginDialog`, `SignUpDialog`) catch `IllegalStateException` (thrown when the
+Both dialogs (`LoginDialog`, `SignUpDialog`) catch `TooManyAttemptsException` (`platform-commons`, thrown when the
 limit is exceeded) separately from the generic exception handler, showing a dedicated
 "too many attempts, try again later" notification (`LOGIN_ERROR_TOO_MANY_ATTEMPTS`,
 `SIGNUP_ERROR_TOO_MANY_ATTEMPTS`) instead of a misleading generic error.
@@ -1423,7 +1538,7 @@ call.
 **Consequences:**
 - `SettingsPaginationBinding` and the three call sites (`AdvertisementsView`, `TimelineView`,
   `UserView`) are unchanged — same `register`/`unregister` signatures.
-- e2e coverage: extended `05-seed-filter-sort-pagination.spec.js` — `adminEn changes page
+- e2e coverage: extended `06-seed-filter-sort-pagination.spec.js` — `adminEn changes page
   sizes...` test now opens a second browser context logged in as `userEn` right after `adminEn`
   changes their own page size, and asserts `userEn`'s Advertisements grid still shows the
   default page size (unaffected).
@@ -1433,6 +1548,10 @@ call.
 ## ADR-029: Optimistic locking via a stored version column — no auto-reload on conflict
 
 **Status:** Accepted
+
+**Changed:** 2026-07-14
+
+**Verified:** 2026-11-15
 
 **Context:** No entity carried a version field; two concurrent edits of the same advertisement,
 user, or taxon resulted in silent last-write-wins — the second save overwrote the first with no
@@ -1466,25 +1585,19 @@ forward the version from the incoming DTO / port parameter (the value the caller
 **not** a version re-fetched inside the same save method (which would just match itself and
 detect nothing).
 
-`User`'s real edit path (`UserService.save()` → `UserRepository.updateProfile()`) originally
-bypassed `CrudRepository` entirely via hand-written SQL, so `@Version` alone did nothing there.
-`updateProfile()` did the check by hand: `SET ..., version = version + 1 WHERE id = :id AND
-version = :version`, throwing `OptimisticLockingFailureException` manually when zero rows match.
-
-**Update (2026-07-14) — `User` moved onto native `CrudRepository.save()` too:** a second, narrower
-entity, `UserProfileUpdate` (later renamed `UserEditableFields`, and its repository
-`UserProfileCrudRepository` renamed `UserEditableFieldsCrudRepository` — see
-`user-spring-boot-starter/CLAUDE.md`; `id`, `name`, `role`, `updatedAt`, `version` — deliberately
-excludes `email`/`passwordHash`), mapped to the same `user_information` table via its own
-dedicated repository, replaces the hand-written SQL in `UserRepository.updateProfile()`.
-This was chosen over mirroring `AdvertisementService.buildEntity()`/`TaxonService.update()`
-(rebuild the full entity via `Builder`, forwarding every unedited field from `before`) precisely
-because that pattern's known failure mode — forgetting to forward a field — is far more dangerous
-for `User` than for `Advertisement`/`Taxon`: dropping `passwordHash` or `email` silently breaks
-login or notifications, not just a lock-check regression. Since `passwordHash`/`email` are not
-mapped properties on `UserProfileUpdate`, the generated `UPDATE` cannot reference them regardless
-of builder mistakes — the risk is closed at the type level, not by discipline. See
-`user-spring-boot-starter/CLAUDE.md`.
+`User`'s edit path (`UserService.save()` → `UserRepository.updateProfile()`) also goes through a
+native `CrudRepository.save()`, via a second, narrower entity, `UserEditableFields` (`id`, `name`,
+`role`, `updatedAt`, `version` — deliberately excludes `email`/`passwordHash`), mapped to the same
+`user_information` table through its own `UserEditableFieldsCrudRepository`; `updateProfile()`
+translates an `OptimisticLockingFailureException` into `StaleWriteException`. This was chosen over
+mirroring `AdvertisementService.buildEntity()`/`TaxonService.update()` (rebuild the full entity via
+`Builder`, forwarding every unedited field from `before`) precisely because that pattern's known
+failure mode — forgetting to forward a field — is far more dangerous for `User` than for
+`Advertisement`/`Taxon`: dropping `passwordHash` or `email` silently breaks login or notifications,
+not just a lock-check regression. Since `passwordHash`/`email` are not mapped properties on
+`UserEditableFields`, the generated `UPDATE` cannot reference them regardless of builder mistakes —
+the risk is closed at the type level, not by discipline. See
+`.claude/rules/user-spring-boot-starter.md`.
 
 `softDelete` on `Advertisement` and `Taxon` also got the same manual guard (an admin/owner
 deleting a listing while someone else is mid-edit should not silently win); `updateMedia`,
@@ -1500,7 +1613,7 @@ parameter since they had no DTO to carry it (see platform-commons ADR-019).
 `AbstractEntityOverlay.handleSave()` gained a `catch (OptimisticLockingFailureException)` before
 the generic `catch (Exception)`, showing a dedicated conflict notification
 (`*_NOTIFICATION_CONFLICT` i18n keys, one per domain) instead of the generic save-error message.
-`SaveConfig` record gained a fourth `conflict` component; `SettingsOverlay` (which has no version
+`SaveConfig` record gained a fourth `conflict` component; `AccountOverlay` (which has no version
 field) passes `null` for it, same as its existing `null` validation/save-error keys.
 
 **Deliberately not done:** no automatic form reload on conflict. Silently replacing the editor's
@@ -1510,9 +1623,12 @@ user sees the conflict notification and must manually cancel/reopen to get a fre
 retry — safer than a clever auto-merge for a first version of this feature.
 
 **Consequences:**
-- e2e coverage: new test in `04-marketplace-advertisement-flow.spec.js` — two browser contexts
+- e2e coverage: new test in `05-marketplace-advertisement-flow.spec.js` — two browser contexts
   (`userEn`, `moderatorEn`) open the same advertisement for edit before either saves; the first
   save succeeds, the second (stale) save shows the conflict notification instead of overwriting.
+
+**History:**
+- 2026-07-14: was `User`'s `UserRepository.updateProfile()` a hand-written `UPDATE ... WHERE id = :id AND version = :version` throwing `OptimisticLockingFailureException` manually when zero rows match; now `updateProfile()` saves a narrower `UserEditableFields` entity through `CrudRepository.save()` and Spring Data JDBC's native `@Version` handling does the check; reason: a full-entity rebuild risks silently dropping `passwordHash`/`email`, which the narrower entity cannot reference
 
 ---
 
@@ -1575,6 +1691,10 @@ correlate.
 
 **Status:** Accepted
 
+**Changed:** 2026-11-15
+
+**Applied:** 1
+
 **Context:** `AttachmentGalleryService`, `AttachmentGallery`, and `AuditActivityPanel` inject
 `AttachmentPort`/`AuditPort` directly as hard constructor parameters. In a genuinely optional
 future starter (payment-, telegram-, ai-spring-boot-starter per the roadmap), this would crash
@@ -1602,13 +1722,11 @@ merely tried to log in as those never-created users. One bug looked like five.
 class (marketplace-app) that depends on a bean registered by a starter's `@AutoConfiguration`
 class — the ordering is not guaranteed and the failure mode is silent (no exception, just an
 absent tab/feature). Reverted all three `@ConditionalOnBean` additions. Instead, applied the
-already-established pattern from `marketplace-app/CLAUDE.md` ("Use `ComponentFactory<T>` for
+already-established pattern from `.claude/rules/marketplace-app.md` ("Use `ComponentFactory<T>` for
 optional singleton services/ports"):
-- `AuditActivityPanel`: hard field `AuditPort auditPort` → `ComponentFactory<AuditPort>
-  auditPortFactory`, resolved via `.get()` inside `configure()`.
-- `AttachmentGalleryService` / `AttachmentGallery`: hard field `AttachmentPort attachmentPort` →
-  `ComponentFactory<AttachmentPort> attachmentPortFactory`; `AttachmentGallery` resolves it once in
-  `@PostConstruct init()` into a cached field (kept the rest of its ~15 call sites unchanged).
+- `AuditActivityPanel` holds no `AuditPort` field; it injects `ComponentFactory<AuditActivityListRenderer>
+  listRendererFactory`.
+- `AttachmentGalleryService` / `AttachmentGallery` reference no `AttachmentPort` at all.
   `ObjectProvider<T>` (which `ComponentFactory<T>` wraps) is always injectable regardless of
   whether a `T` bean exists — Spring never fails constructor injection on it, deferring the
   "is it actually there" check to whenever `.get()`/`.ifAvailable()`/`.findIfAvailable()` is
@@ -1617,32 +1735,33 @@ optional singleton services/ports"):
   checking the **port's own** `ComponentFactory` — because once the component classes above no
   longer carry `@ConditionalOnBean`, their own `UiComponentFactory<X>.findIfAvailable()` would
   always resolve non-empty regardless of whether the port truly exists, silently defeating
-  graceful degradation. Fixed in every call site that previously gated on the wrapping factory:
-  `SettingsFormModeHandler`, `UserFormOverlayModeHandler`, `TaxonFormOverlayModeHandler` (gate
-  changed from `auditActivityPanelFactory.findIfAvailable()` to `auditPortFactory.findIfAvailable()`
-  — `auditPortFactory` already existed as a field in all three, just unused for this purpose), and
-  `AdvertisementFormOverlayModeHandler`, `AdvertisementViewOverlayModeHandler`,
-  `AdvertisementCardView` (gate changed from `galleryServiceFactory.ifAvailable(...)` to a new
-  `ComponentFactory<AttachmentPort> attachmentPortFactory` field's `.ifAvailable(...)`/
-  `.findIfAvailable()`).
+  graceful degradation. No `ComponentFactory<AttachmentPort>` or `ComponentFactory<AuditPort>` gate remains in
+  `marketplace-app/src/main/java`: the form and view handlers no longer reference those ports directly.
 
 **Consequences:**
 - No `@ConditionalOnBean` remains on any marketplace-app UI component class targeting a
   starter-provided port — establishes the pattern for future genuinely-optional starters.
 - Two pre-existing instances of the *same* wrong-level gate (`auditActivityPanelFactory
   .findIfAvailable()` instead of `auditPortFactory.findIfAvailable()`) were found and fixed in
-  `TaxonFormOverlayModeHandler` and `UserFormOverlayModeHandler` during this pass — they had not
+  the Taxon and User form mode handlers (classes since renamed or replaced) during this pass — they had not
   yet caused a visible failure only because `AuditActivityPanel` had never carried a conditional
   annotation before, so `findIfAvailable()` on it always happened to resolve
   correctly by accident, not by design.
 - Full e2e suite verified 48/48 green after the corrected fix (was 8/48 with the
   `@ConditionalOnBean` approach).
 
+**History:**
+- 2026-11-15: was `AuditActivityPanel`, `AttachmentGallery` and `AttachmentGalleryService` holding `ComponentFactory<AuditPort>`/`ComponentFactory<AttachmentPort>` fields, with the form and view handlers gating the Activity tab and the gallery on them; now none of these classes references those ports and no such gate remains
+
 ---
 
 ## ADR-034: No raw cross-starter SQL joins — bulk-lookup port + service-level enrichment; actor-reference columns follow Taxon's naming convention
 
 **Status:** Accepted
+
+**Verified:** 2026-11-15
+
+**Applied:** 2
 
 **Also affects:** advertisement-spring-boot-starter
 
@@ -1673,10 +1792,10 @@ for no functional reason, unlike `taxon`'s already-established `created_by`/`upd
   `enrichWithCategories()`) merges `createdByUserName`/`createdByUserEmail` into
   `AdvertisementInfoDto` after the repository call, in `getFiltered()` and `findById()`.
   `UserPortImpl`/`AdvertisementPortImpl` stay pure delegation — the merge logic lives only in the
-  service, per `platform-commons/CLAUDE.md`'s `*PortImpl` rule. **Later relocated:** this
+  service, per `.claude/rules/platform-commons.md`'s `*PortImpl` rule. **Later relocated:** this
   enrichment step now lives in `marketplace-orchestrator`'s
   `AdvertisementDisplayEnrichmentService.enrichWithActorInfo()` — see
-  `marketplace-orchestrator/CLAUDE.md`; `advertisement-spring-boot-starter`'s own
+  `.claude/rules/marketplace-orchestrator.md`; `advertisement-spring-boot-starter`'s own
   `AdvertisementService` no longer performs display enrichment at all.
 - Renamed `advertisement`'s actor-reference columns to match `taxon`: `created_by_user_id` →
   `created_by`, `last_modified_by_user_id` → `updated_by`, `deleted_by_user_id` → `deleted_by`
@@ -1696,7 +1815,7 @@ any page beyond the first). The correct fix is the same pattern already used for
 via a typed hook fired on user name changes — not a query-time join.
 
 **Explicitly not touched:** the FK constraints in `01-advertisement-schema.xml`
-(`referencedTableName="user_information"`) still reference the other starter's table by name —
+(`referencedTableName="user_information"`) referenced the other starter's table by name when this ADR was written (they have since been removed) —
 this is a deeper, separate schema-level coupling (referential integrity inherently requires
 knowing the referenced table) that this ADR does not attempt to resolve.
 
@@ -1712,6 +1831,10 @@ knowing the referenced table) that this ADR does not attempt to resolve.
 ## ADR-035: `advertisement` stores no denormalized attachment columns — media summary enriched at read time via a bulk `AttachmentPort` lookup
 
 **Status:** Accepted
+
+**Changed:** 2026-07-22
+
+**Verified:** 2026-11-15
 
 **Context:** `advertisement` had three columns — `media_url`, `media_content_type`, `media_count`
 — caching a summary of the entity's attachments, written by
@@ -1737,14 +1860,14 @@ lookup replaces the denormalized cache.
   unchanged, still used by the single-entity path). **Later removed:** the port-level single-entity
   `getMediaSummary(EntityRef)` was dropped once every real caller was confirmed to use the bulk
   variant — `AttachmentRepository.loadMediaStats(EntityType, Long)` itself stays, since it has its
-  own direct repository-level test coverage. See `attachment-spring-boot-starter/CLAUDE.md`.
+  own direct repository-level test coverage. See `.claude/rules/attachment-spring-boot-starter.md`.
 - `AdvertisementService.enrichWithMediaSummary(ads)` (new at the time, same shape as
   `enrichWithCategories()`/`enrichWithActorInfo()`) merges `mediaUrl`/`mediaContentType`/
   `mediaCount` into `AdvertisementInfoDto` at read time in `getFiltered()`/`findById()`, using the
   already-existing `ComponentFactory<AttachmentPort> attachmentPortFactory` field. Entities with
   zero attachments fall back to `AttachmentMediaSummaryDto.empty()`. **Later relocated:** this
   enrichment step now lives in `marketplace-orchestrator`'s
-  `AdvertisementDisplayEnrichmentService` — see `marketplace-orchestrator/CLAUDE.md`;
+  `AdvertisementDisplayEnrichmentService` — see `.claude/rules/marketplace-orchestrator.md`;
   `advertisement-spring-boot-starter`'s own `AdvertisementService` no longer performs display
   enrichment at all.
 - The three columns were removed from `advertisement` (`01-advertisement-schema.xml`, direct
@@ -1755,19 +1878,11 @@ lookup replaces the denormalized cache.
   (the only implementation of `AttachmentMediaChangeHook`), `AdvertisementService
   .onMediaChanged(Long)`, and `AdvertisementPort.onMediaChanged(Long)` (confirmed unused by any
   marketplace-app call site) are all gone — there is nothing left to update once no column caches
-  the data. `AttachmentService` still fires `AttachmentMediaChangeHook` on every media change (the
-  interface itself stays in `platform-commons` as a generic, still-meaningful extension point for
-  any future starter that wants to react to media changes) — it now simply has zero listeners,
-  which is the same valid, gracefully-degraded state every other optional SPI in this codebase
-  already tolerates.
-
-**Update (2026-07-22):** the "zero listeners is fine" call above did not hold up
-against `platform-commons/CLAUDE.md`'s own governance rule ("random abstractions without ≥2
-cross-module consumers are not allowed there") — carrying a permanently-unimplemented hook cost
-comprehension on every read of `AttachmentService` with no concrete future consumer named. Removed
-entirely: `AttachmentMediaChangeHook` (interface), the `ObjectProvider` field and all 7
-`notifyMediaChanged()` call sites in `AttachmentService`. Git history preserves the shape if a real
-consumer ever appears.
+  the data. `AttachmentMediaChangeHook` itself (the interface, the `ObjectProvider` field and all 7
+  `notifyMediaChanged()` call sites in `AttachmentService`) is removed too: a permanently
+  unimplemented hook with no named future consumer breaks `platform-commons`'s rule against
+  abstractions without at least two cross-module consumers and costs comprehension on every read
+  of `AttachmentService`. Git history preserves its shape if a real consumer ever appears.
 
 **Tradeoff accepted explicitly:** one more bulk `AttachmentPort` query per advertisement list
 render — the same cost class already accepted twice (Taxon categories, User author info) for the
@@ -1779,13 +1894,18 @@ same real decoupling benefit.
   detector; behavior is unchanged since `AdvertisementInfoDto` still carries these fields, just
   populated by enrichment instead of a stored column.
 
+**History:**
+- 2026-07-22: was `AttachmentMediaChangeHook` kept in `platform-commons` and fired by `AttachmentService` with zero listeners; now the hook and its call sites are removed; reason: it broke `platform-commons`'s rule against abstractions without at least two cross-module consumers and had no concrete future consumer
+
 ---
 
 ## ADR-036: `AdvertisementRepository.buildIdClause()` binds a plain array, not a `Set`, for the category-filter id list
 
-**Status:** Accepted
+**Status:** Superseded by ADR-006 (taxon-spring-boot-starter)
 
-**Context:** `AdvertisementService.resolveCategoryFilter()` calls
+**Verified:** 2026-11-15
+
+**Context:** `AdvertisementService.resolveCategoryFilter()` called
 `TaxonPort.findEntityIdsWithAnyTaxon()` to get the set of advertisement ids matching the selected
 categories — the bulk-lookup pattern ADR-034 already established. One level down,
 `AdvertisementRepository.buildIdClause()` bound that `Set<Long>` directly to
@@ -1833,6 +1953,8 @@ TOAST cap, ~1 GB) allows tens of millions of `bigint` elements before it would m
 
 **Status:** Accepted
 
+**Verified:** 2026-11-15
+
 **Context:** Several dependency-hygiene rules were convention-only, checked by human review: no
 direct starter→starter Maven dependencies (the module import rule from `.claude/rules.md`), no
 guard against conflicting transitive dependency versions across the reactor, no enforced minimum
@@ -1870,7 +1992,7 @@ match. Full rationale in `scripts/ci/DECISIONS.md` ADR-001.
 **Consequences:**
 - A future starter→starter Maven dependency (optional or not) now fails the build immediately,
   not just a code-review catch.
-- Verified via full `deploy.sh --no-cache` (all 5 starters + marketplace-app rebuild from empty
+- Verified via full `scripts/deploy-and-run.sh --no-cache` (all 5 starters + marketplace-app rebuild from empty
   cache, exercising every enforcer rule) + `bash scripts/playwright.sh e2e --full --ux`, 48/48.
 
 ---
@@ -1878,6 +2000,8 @@ match. Full rationale in `scripts/ci/DECISIONS.md` ADR-001.
 ## ADR-041: ArchUnit codifies cross-module architecture rules — lives in `marketplace-app/src/test`, not a new module
 
 **Status:** Accepted
+
+**Verified:** 2026-11-15
 
 **Context:** Every cross-module and intra-module architecture rule in this project (module import
 restrictions, no-Vaadin-in-starters, Port/Hook placement, `@PreAuthorize` placement, `Optional`-
@@ -1887,7 +2011,7 @@ as prose in `CLAUDE.md`/`rules.md`, checked by human review only. Two real viola
 `refresh()` pattern) reached working code before being caught by manual audit rather than a build
 failure.
 
-**Decision:** Added ArchUnit (`com.tngtech.archunit:archunit-junit5:1.4.2`, test-scope) directly to
+**Decision:** Added ArchUnit (`com.tngtech.archunit:archunit-junit5:1.5.1`, test-scope) directly to
 `marketplace-app`'s existing test tree — `marketplace-app/src/test/java/org/ost/marketplace/
 architecture/ArchitectureRulesTest.java` — rather than a new dedicated module. `marketplace-app`
 depended on every starter + `platform-commons` + `query-lib` at the time (confirmed directly), so
@@ -1900,7 +2024,7 @@ the classpath instead, and `marketplace-app`'s test classpath still sees those c
 transitively. This also means these checks run automatically as part of the existing
 `scripts/build-and-test.sh --unit`/`scripts/ci.sh --unit` stage, with zero new script/CI plumbing.
 
-Seven rules implemented, mapping directly to the seven prose rules identified earlier:
+Seven rules implemented first, mapping directly to the seven prose rules identified earlier (the test class now holds 26 `@ArchTest` members):
 UI-must-not-call-repositories, no-Vaadin-in-starters, Ports/Hooks-live-only-in-platform-commons
 (split into two separate rules, one per suffix, rather than one combined `.or()` rule — simpler
 and less error-prone than chaining ArchUnit's fluent predicate combinators), no-class-level-
@@ -1918,17 +2042,18 @@ suffix. The existing `Default*Port` vs. `*PortImpl` naming convention
 line this rule needs, for free.
 
 **Consequences:**
-- All 7 rules (8 `@ArchTest` fields — Port/Hook split into two) pass cleanly against the current
+- All 7 rules (8 `@ArchTest` fields — Port/Hook split into two) passed cleanly against the current
   codebase on first run — the rules describe discipline already actually followed, now enforced by
-  a build failure instead of a code-review judgment call. Verified via `bash scripts/unit-tests.sh
-  ArchitectureRulesTest` (8/8 passed) and a full `bash scripts/unit-tests.sh` run (all suites still
-  green) to confirm the new test-scope dependency didn't disturb anything else.
+  a build failure instead of a code-review judgment call. Verified via the unit-test script of the time (`ArchitectureRulesTest`, 8/8 passed) and a full unit-test run (all suites still
+  green; now `scripts/build-and-test.sh --unit`) to confirm the new test-scope dependency didn't disturb anything else.
 
 ---
 
 ## ADR-042: `UserPickerField` gains an offset-based lookup (`OffsetPageable`) instead of deriving a page number from Vaadin's raw offset
 
 **Status:** Accepted
+
+**Verified:** 2026-11-15
 
 **Context:** `UserPickerField` is the only place in `marketplace-app` using Vaadin's native lazy
 `CallbackDataProvider`/`DataProvider.fromFilteringCallbacks` — every other grid uses the app's own
@@ -1964,7 +2089,7 @@ for Vaadin's `LUMO_TERTIARY_INLINE` (the suffix/prefix-slot button treatment).
   search button now goes through `UiIconButton` with `inline(true)`.
 
 **Verification:** the existing Playwright seed volume (50 users) could never have exercised the
-bug (see Context) — bumped `05-seed-filter-sort-pagination.spec.js`'s `SEED_COUNT` from 50 to 60
+bug (see Context) — bumped `06-seed-filter-sort-pagination.spec.js`'s `SEED_COUNT` from 50 to 60
 specifically so the picker's underlying grid needs a second Vaadin-internal data-provider page,
 and retargeted the timeline actor-filter test to pick a name-sorted user past the first page
 (`'Seed User 60'` instead of `adminEn`, who previously sorted within the first page and never
@@ -1987,7 +2112,9 @@ of 20 rather than 50's partial third page of 10).
 **Status:** Superseded by ADR-070 — `locale`/`settings` moved off `user_information` into their own
 `user_preferences` table; the repository is now `UserPreferencesRepository`, not
 `UserSettingsRepository`. The version-inside-JSONB mechanism this ADR decided is otherwise still
-current — see `user-spring-boot-starter/CLAUDE.md`.
+current — see `.claude/rules/user-spring-boot-starter.md`.
+
+**Verified:** 2026-11-15
 
 **Context:** `UserSettingsRepository.save()` had no conflict detection at all — a bare
 `UPDATE user_information SET settings = :settings::jsonb WHERE id = :userId`, unlike every other
@@ -2046,7 +2173,7 @@ user's own concurrent tabs.
 **Consequences:**
 - No new SQL column, no new Liquibase changeset (see rejected alternative above — a real gap, not
   an oversight, tracked for whenever this app approaches a production deploy).
-- `integration-tests/.../user/UserSettingsRepositoryTest` (new) covers fresh-user version-0 start,
+- `integration-tests/.../user/UserPreferencesRepositoryTest` covers fresh-user version-0 start,
   stale-version save throwing `OptimisticLockingFailureException`, and current-version save
   succeeding + incrementing — verified against real Postgres.
 
@@ -2054,7 +2181,7 @@ user's own concurrent tabs.
 
 ## ADR-046: `AbstractFormOverlayModeHandler.buildContentWithActivity()` unifies the Edit/Activity tab choreography across Advertisement/Taxon/User form handlers; fixes `UserFormOverlayModeHandler`'s viewer/subject `userId` bug
 
-**Status:** Accepted
+**Status:** Superseded by ADR-067
 
 **Context:** `AdvertisementFormOverlayModeHandler`, `TaxonFormOverlayModeHandler`, and
 `UserFormOverlayModeHandler` each independently built the same "Edit tab + lazily-loaded Activity
@@ -2165,7 +2292,7 @@ sufficient to eventually clean up any orphan, but only on its next nightly run):
 navigation and reduce Git merge conflicts.
 
 **Decision:** Keep the single consolidated `I18nKey` enum (`services/i18n/I18nKey.java`), as
-already codified in `marketplace-app/CLAUDE.md` ("Translation keys — single consolidated enum").
+already codified in `.claude/rules/marketplace-app.md` ("I18n" section).
 
 **Why the split loses on inspection:**
 - A split requires a common type for `I18nService.get(...)` — a `sealed interface I18nKey
@@ -2175,11 +2302,11 @@ already codified in `marketplace-app/CLAUDE.md` ("Translation keys — single co
 - `I18nKey.forAction(ActionType)` and similar exhaustive mappings are simplest against one enum.
 - The Git-conflict argument assumes parallel team edits; this is a single-developer repo.
 - Navigation inside one sectioned enum is an IDE structure-view away; 400 lines is large but
-  cohesive (same conclusion as `docs/architecture/08-scorecard.md`'s cohesion note).
+  cohesive.
 
 **Revisit trigger:** a new large domain landing (which would push the enum well past its current
 size), or i18n infrastructure appearing in starters — currently explicitly excluded ("Starters
-have no i18n infrastructure of their own", `marketplace-app/CLAUDE.md`). If revisited, the
+have no i18n infrastructure of their own", `.claude/rules/marketplace-app.md`). If revisited, the
 sealed-interface design above is the starting point, with a startup-time uniqueness check over
 all member enums' keys as a hard requirement.
 
@@ -2187,8 +2314,14 @@ all member enums' keys as a hard requirement.
 
 **Status:** Accepted — `UserDeleteService`, `UserActorNameService`, and `AuditDomainHookImpl`
 (described below as living in `marketplace-app`) all later relocated to `marketplace-orchestrator`
-(see ADR-073 and `marketplace-orchestrator/CLAUDE.md`); this decision's reasoning still applies to
+(see ADR-073 and `.claude/rules/marketplace-orchestrator.md`); this decision's reasoning still applies to
 those classes in their new location.
+
+**Changed:** 2026-11-15
+
+**Verified:** 2026-11-15
+
+**Applied:** 1
 
 **Context:** `UserService.delete()` was a hard `DELETE`, the only hard-delete lifecycle mutation in the system
 and the only one with no audit capture. User picked Option A: soft-delete, aligning with
@@ -2212,13 +2345,12 @@ advertisement/taxon.
   then soft-deletes the user. Lives in marketplace-app, not in `UserService` (the starter), because
   `AdvertisementSaveService` (where advertisement audit capture lives) isn't reachable from a
   starter.
-- **Retention purge job:** `UserService.cleanup(retentionDays)` + a `UserAutoConfiguration`
-  `SchedulingConfigurer` bean, same `CleanupProperties`/cron shape as advertisement/attachment/
-  audit. Deliberately **not** one bulk `DELETE` (unlike advertisement's `deleteOlderThan`) — loops
-  per-id with `try/catch` around `DataIntegrityViolationException`, so a row still FK-blocked by
-  some other reference (a race between this job and the ad-cleanup job, or any future domain
-  adding its own reference to `user_information`) is skipped and retried the next run instead of
-  aborting the whole batch.
+- **Retention purge job:** `UserCleanupService.cleanup(retentionDays)` in `marketplace-orchestrator`,
+  scheduled through a `SchedulingConfigurer` bean in `OrchestratorAutoConfiguration` with the shared
+  `CleanupProperties`. It clears advertisement actor references, asks `UserPurgeEligibilityService`
+  which candidates are still referenced (owners of an advertisement or provider profile) and purges the
+  rest through `UserAccountPort.purge`; a row skipped as still referenced is retried the next run
+  instead of aborting the batch.
 - **Actor-name annotation:** historical audit rows must still show a deleted actor's name (not a
   raw unresolved id), but visibly marked. New marketplace-app `UserActorNameService` combines
   `UserPort.findActorNames()` + a new `UserPort.findDeletedIds()`, appending an i18n suffix
@@ -2233,6 +2365,9 @@ advertisement/taxon.
   without a starter-to-starter dependency.
 - No "restore a deleted user" UI was added — out of scope for this issue; the soft-delete only
   exists to preserve the audit trail and support the cascade/cleanup ordering above.
+
+**History:**
+- 2026-11-15: was `UserService.cleanup(retentionDays)` plus a `SchedulingConfigurer` in `UserAutoConfiguration`, looping per id with a `DataIntegrityViolationException` catch; now `UserCleanupService` in `marketplace-orchestrator` with `UserPurgeEligibilityService` deciding which ids are still referenced
 
 ---
 
@@ -2249,7 +2384,7 @@ advertisement/taxon.
 `QueryMultiSelectComboField<T>`) were `@SpringComponent @Scope("prototype")` beans implementing
 `Configurable`/`Initialization`, even though their only real dependency was `I18nService`, used
 solely to resolve a label/tooltip string at construction time — exactly the case
-`marketplace-app/CLAUDE.md`'s "When NOT to use Configurable" rule already calls out. Every parent
+`.claude/rules/marketplace-app.md`'s "When NOT to use Configurable" rule already calls out. Every parent
 `ModeHandler`/`View`/`QueryBlock` had to constructor-inject a `UiComponentFactory<T>` per widget
 just for this, and `MarketplaceUiConfiguration`/`ComponentFactoryConfig` carried a matching
 now-pointless `@Bean` for each one.
@@ -2358,6 +2493,8 @@ i18n key (both locales).
 
 **Status:** Superseded by ADR-082 (item 1's "cast unavoidable" claim only; items 2-3 — ten-consumer migration, OverlayFormBinder four-beans split — remain current)
 
+**Verified:** 2026-11-15
+
 **Context:** `UiComponentFactory<T>.build(params)` cast `get()` to `Configurable<T, P>` under
 `@SuppressWarnings("unchecked")` because `UiComponentFactory<T>` had no compile-time guarantee `T`
 was actually `Configurable`. Ten beans in `ComponentFactoryConfig` (`AuditActivityListRenderer`,
@@ -2366,7 +2503,7 @@ was actually `Configurable`. Ten beans in `ComponentFactoryConfig` (`AuditActivi
 `viewerFactory`, `AttachmentThumbnail`, `UserPickerField`, and `AdvertisementCardView`'s/
 `AdvertisementFormOverlayModeHandler`'s/`AdvertisementViewOverlayModeHandler`'s `galleryServiceFactory`)
 were declared `UiComponentFactory<X>` and used only via the inherited `.get()` — none of those `X`
-types implement `Configurable`, contradicting `marketplace-app/CLAUDE.md`'s own rule.
+types implement `Configurable`, contradicting the `UiComponentFactory` vs `ComponentFactory` rule in `.claude/rules/marketplace-app.md`.
 
 **Decision:**
 1. `UiComponentFactory<T extends Configurable<T, ?>> extends ComponentFactory<T>` — the bound is
@@ -2388,15 +2525,15 @@ types implement `Configurable`, contradicting `marketplace-app/CLAUDE.md`'s own 
    satisfy `Configurable<OverlayFormBinder<?>, ?>`, since `OverlayFormBinder<?> != OverlayFormBinder<CAP#1>`
    from the bound-checker's perspective). Split the one shared bean into four concrete beans in
    `ComponentFactoryConfig` — `advertisementFormBinderFactory`, `userFormBinderFactory`,
-   `taxonFormBinderFactory`, `settingsFormBinderFactory` — one per `EditDto` subtype actually
-   consumed (`AdvertisementEditDto`, `UserEditDto`, `TaxonEditDto`, `SettingsEditDto`), each properly
-   bounded. The four existing consumer fields (`AdvertisementFormOverlayModeHandler`,
-   `UserFormOverlayModeHandler`, `TaxonFormOverlayModeHandler`, `SettingsFormModeHandler`) already
+   `categoryFormBinderFactory`, `settingsFormBinderFactory` — one per `EditDto` subtype actually
+   consumed (`AdvertisementEditDto`, `UserEditDto`, `CategoryEditDto`, `SettingsEditDto`), each properly
+   bounded. The four existing consumer fields (in `AdvertisementFormOverlayModeHandler`, the user
+   form handler, the category form handler and `SettingsFormModeHandler`) already
    declared their own concrete `UiComponentFactory<OverlayFormBinder<XEditDto>>` type and needed no
    change — Spring resolves each to its matching new bean by exact generic type.
 
 **Consequences:**
-- `marketplace-app/CLAUDE.md`'s `UiComponentFactory<T>` vs `ComponentFactory<T>` usage rule is now
+- The `UiComponentFactory<T>` vs `ComponentFactory<T>` usage rule in `.claude/rules/marketplace-app.md` is now
   actually enforced by the compiler, not just documentation — a future consumer that mistakenly
   injects `UiComponentFactory<X>` for a non-`Configurable` `X` fails to compile instead of silently
   working via the old unbounded generic.
@@ -2409,6 +2546,11 @@ types implement `Configurable`, contradicting `marketplace-app/CLAUDE.md`'s own 
 ## ADR-059: F-01 deep links + Open Graph meta tags, Share button, sitemap.xml, and browser History sync
 
 **Status:** Accepted
+
+**Changed:** 2026-11-20
+
+**Verified:** 2026-11-16
+**Applied:** 1
 
 **Context:** The app was a pure single-route Vaadin SPA (`MainView` at `@Route("")`); opening an
 advertisement was entirely session-state-driven
@@ -2425,8 +2567,9 @@ overlay's open/closed state.
    `HasUrlParameter<Long>`) — a trivial, dependency-free view that, on `/ads/{id}`, stores a
    `PendingAdvertisementDeepLink(Long adId)` record in `VaadinSession` and calls
    `event.forwardTo("")` (same-navigation-cycle reroute, not a client-side redirect — the
-   `AdvertisementDeepLinkView` itself is never actually rendered). `MainView.init()` calls
-   `AdvertisementsView.openPendingDeepLinkIfAny()` after building tabs, which reads and clears the
+   `AdvertisementDeepLinkView` itself is never actually rendered). `MainView.init()` runs its
+   `pendingDeepLinkCheckers` map after building tabs (the advertisement tab's entry is
+   `AdvertisementsView.openPendingDeepLinkIfAny()`), which reads and clears the
    session attribute and opens the overlay via the existing `AdvertisementPort.findById()` +
    `AdvertisementOverlay.openForView()` path — no new opening mechanism, reuses what card-click
    already does.
@@ -2445,7 +2588,8 @@ overlay's open/closed state.
    `property=`; Twitter's own spec falls back to `og:title`/`og:description`/`og:image` for
    anything not `twitter:`-prefixed, so no other `twitter:*` tags are needed. `og:image` carries a
    cache-busting `?v=<updatedAt-epoch-second>` suffix (`versionedImageUrl(ad)`, appends `&v=...`
-   if the URL already has a query string) — editing an ad's photo changes `updatedAt`, changes the
+   if the URL already has a query string; no `og:image` at all when the lead media is an uploaded
+   video file, and no suffix when `updatedAt` is unknown) — editing an ad's photo changes `updatedAt`, changes the
    query string, and FB/Telegram's per-URL preview cache treats it as a new image, with no manual
    cache-buster step needed after an edit. A `<script type="application/ld+json">` `Product` block
    (`@context`, `@type`, `name`, `description`, `url`, `image`) is appended alongside the meta
@@ -2460,14 +2604,14 @@ overlay's open/closed state.
    `AdvertisementCardView.createDescription()`'s inline Jsoup call — a second real consumer (the
    OG listener needs the same HTML→plain-text excerpt for `og:description`), following this
    project's "shared file only once two or more consumers need it" rule.
-4. `app.public-base-url` (config key, `application.yml`, defaults to `http://localhost:8080`,
-   overridable via `APP_PUBLIC_URL` env var in prod) — the absolute base every `/ads/{id}` URL is
-   built from. `deploy-and-run.sh` passes `-e APP_PUBLIC_URL="http://localhost:$APP_PORT"` to the
+4. `app.public-base-url` (config key; `application.yml` defaults it to `http://localhost:8080` for
+   the `dev` profile, `application-prod.yml` has no default and the production start fails without
+   `APP_PUBLIC_URL`) — the absolute base every `/ads/{id}` URL is
+   built from. `scripts/deploy-and-run/run.sh` passes `-e APP_PUBLIC_URL="http://localhost:$APP_PORT"` to the
    app container (mirroring the existing `S3_PUBLIC_URL` pattern), since the app container's
    internal port 8080 is published to host port 8081 by default (`APP_PORT`, 8080 reserved for
-   local IntelliJ dev server) — the config's own `http://localhost:8080` default would otherwise
-   point at an unreachable port for local runs. Any real deployment (Render, etc.) still needs its
-   own `APP_PUBLIC_URL` pointing at the actual public domain.
+   local IntelliJ dev server). Any real deployment (Render, etc.) needs its own `APP_PUBLIC_URL`
+   pointing at the actual public domain.
 5. **Share button:** `AppLinkService.advertisementUrl(Long id)` (`ui/views/services/`) is the
    single place that builds the `{app.public-base-url}/ads/{id}` shape. `ShareUtil.share(Component,
    String url, String title, Runnable onCopied)` (`ui/views/utils/`) tries
@@ -2479,8 +2623,8 @@ overlay's open/closed state.
    row; the view overlay (`AdvertisementViewOverlayModeHandler`) uses a plain `UiIconButton`
    instead (icon-only header action, matching its existing edit/close buttons), calling the same
    `ShareUtil.share()`.
-6. **`sitemap.xml`:** `SitemapController` (`rest/`) — `@GetMapping("/sitemap.xml")`, `produces =
-   MediaType.APPLICATION_XML_VALUE`. Builds the standard sitemaps.org `<urlset>` XML by paging
+6. **`sitemap.xml`:** `SitemapController` (`marketplace-rest-api`) — `@GetMapping("/sitemap.xml")`, `produces =
+   MediaType.APPLICATION_XML_VALUE`, delegating to `SitemapService` (`marketplace-orchestrator`), which builds the standard sitemaps.org `<urlset>` XML by paging
    through the existing `AdvertisementPort.getFiltered()` (empty filter, `Sort.by(Fields.id)` —
    registered as a valid sort alias at the repository level even though not exposed in the UI's
    `AdvertisementSortMeta`, giving a stable, gap-free pagination key) until an empty page is
@@ -2491,8 +2635,8 @@ overlay's open/closed state.
    needed no `SecurityConfig` change — `/ads/**` is already covered by the existing
    `anyRequest().permitAll()`).
 7. **History API sync:** `AdvertisementOverlay.openForView()` calls
-   `UI.getCurrent().getPage().getHistory().pushState(null, "ads/" + id)`; `closeToList()` is
-   overridden to `pushState(null, "")` before delegating to `BaseOverlay`'s real close logic (this
+   `BrowserHistoryUtil.pushStateWithBaseSync("ads/" + id)`; `closeToList()` is
+   overridden to push the list path through the same call before delegating to `BaseOverlay`'s real close logic (this
    correctly intercepts every path that closes the overlay, including the breadcrumb back button,
    which is wired via `this::closeToList` and resolves virtually to the override). Browser
    Back/Forward is handled via a handler registered through the shared `OverlayNavigationRegistry`
@@ -2522,9 +2666,15 @@ predicted would be needed.
   that was never automatable — it needs a public URL this sandbox doesn't have, and remains a
   manual check for whoever deploys this.
 
+**History:**
+- 2026-11-15: was history sync through `UI.getCurrent().getPage().getHistory().pushState(...)` and `SitemapController` in `marketplace-app`; now `BrowserHistoryUtil.pushStateWithBaseSync(...)` and `SitemapController` in `marketplace-rest-api` over `SitemapService` in `marketplace-orchestrator`
+- 2026-11-20: was app.public-base-url defaulting to http://localhost:8080 in every profile, so a production start without APP_PUBLIC_URL ran with localhost links; now the prod profile has no default and refuses to start without it; reason: links, Open Graph tags and the sitemap must never carry localhost in production.
+
 ## ADR-063: List stability after edit — splice-in-place instead of full refresh (Advertisement, User, Taxon)
 
 **Status:** Accepted
+
+**Verified:** 2026-11-15
 
 **Context:** `AdvertisementsView`/`UserView` both sort `updatedAt DESC, createdAt DESC` and paginate with plain
 OFFSET. Editing a row on page 2+ changes its `updatedAt`, so the next `refresh()` (fired
@@ -2560,11 +2710,11 @@ Per-domain implementation:
   latter package has no such type; `FlexLayout` gets the interface via `FlexComponent`).
   Deprecated-for-removal in this Vaadin version but still fully functional — not addressed here,
   same as the existing `@Theme` deprecation tracked separately in the backlog.
-- **User** (`UserOverlay`, `UserView`): a local `List<UserDto> currentItems` field tracks the
+- **User** (`AccountOverlay`, `UserView`): a local `List<UserDto> currentItems` field tracks the
   currently-rendered page; `updateRowInPlace(UserDto)` replaces the matching entry by `id()` and
   re-calls `grid.setItems(currentItems)` — no ordering API needed since `Grid`/`ListDataProvider`
   render directly from the list's own order.
-- **Taxon** (`TaxonOverlay`, `TaxonManagementView`): converted for consistency of approach only —
+- **Taxon** (`AbstractTaxonOverlay`, `AbstractTaxonManagementView`): converted for consistency of approach only —
   Taxon has no pagination (`listAllByType()` loads the whole list at once), so the "wrong page"
   symptom this issue exists for cannot occur here. `updateRowInPlace(TaxonDto)` finds the row `Div`
   by a `data-taxon-id` attribute and replaces it via `Div`'s own `HasOrderedComponents`
@@ -2574,7 +2724,7 @@ Per-domain implementation:
 - Delete/restore (all three domains) still call a full `refresh()` directly — row count or
   active/deleted section membership changes there regardless, so splicing doesn't apply.
 
-**Corrected mid-implementation:** the first `TaxonOverlay.proceed()` pass had CREATE call
+**Corrected mid-implementation:** the first `AbstractTaxonOverlay.proceed()` pass had CREATE call
 `closeToList()` immediately after save, mirroring Advertisement's CREATE behavior. This broke 3
 Playwright tests (`03-marketplace-promotion-flow.spec.js`'s category-create/discard-after-save
 test, plus two tests cascading from the missing "Electronics" category) — Taxon's CREATE overlay
@@ -2612,20 +2762,24 @@ Taxon still has neither). Re-verified: unit-tests 73/73, Playwright `e2e --full 
 
 **Status:** Accepted
 
+**Changed:** 2026-11-15
+
+**Verified:** 2026-11-15
+
 **Also affects:** advertisement-spring-boot-starter
 
 **Context:** `01-advertisement-schema.xml` had three physical `addForeignKeyConstraint` blocks from
 `advertisement` to `user_information` (`created_by` `ON DELETE RESTRICT`, `updated_by`/`deleted_by`
 `ON DELETE SET NULL`) — confirmed the sole such constraint anywhere in the codebase; `taxon`,
 `audit`, and `attachment` all store actor references as plain `BIGINT` with no DB-level FK, exactly
-matching the Java-level decoupling `advertisement-spring-boot-starter/CLAUDE.md` already documents
+matching the Java-level decoupling `.claude/rules/advertisement-spring-boot-starter.md` already documents
 (`AdvertisementRepository` never joins `user_information`). Found during F-02 planning review, not
 originally sought out.
 
 Traced both real consumers before touching anything, since the constraint turned out to be
 load-bearing, not dead weight: `UserDeleteService.delete()` (interactive admin delete) already
-cascades correctly and never hits the FK. `UserService.cleanup(retentionDays)` (the retention-purge
-`@Scheduled` job) does a genuine hard `deleteById()` and was the one path actually relying on the
+cascades correctly and never hits the FK. the retention-purge `@Scheduled` job (at the time
+`UserService.cleanup(retentionDays)`, now `UserCleanupService` in `marketplace-orchestrator`) did a genuine hard `deleteById()` and was the one path actually relying on the
 constraint — catching `DataIntegrityViolationException` to skip a user still referenced by an
 `advertisement` row, since `AdvertisementService.cleanup()` is a *separate*, independently-scheduled
 job in a different starter with no cross-starter ordering guarantee.
@@ -2641,8 +2795,8 @@ job in a different starter with no cross-starter ordering guarantee.
    and `clearActorReferences(Set<Long> userIds)` (nulls `updated_by`/`deleted_by` — mirrors the old
    SET NULL). Both pure-delegation through `AdvertisementService`/`AdvertisementPortImpl`, per the
    project's `*PortImpl` convention.
-3. `UserService.cleanup()` now calls `clearActorReferences()` unconditionally first, then skips
-   `deleteById()` only for ids still in `findOwnerIds()`'s result — same observable retry-next-cycle
+3. `UserCleanupService` (`marketplace-orchestrator`) calls `UserPurgeEligibilityService.clearAdvertisementReferences()`
+   unconditionally first, then purges only ids not in `findStillReferencedIds()`'s result (built on `findOwnerIds()`) — same observable retry-next-cycle
    behavior as before, no longer dependent on a DB constraint to enforce it.
 4. **Verified no UI regression, not assumed** — confirmed `AdvertisementInfoDto` has no
    `updatedBy`/`deletedBy` fields at all and `AdvertisementMapper` doesn't map them, so nulling those
@@ -2664,12 +2818,15 @@ job in a different starter with no cross-starter ordering guarantee.
   `BeanDefinitionOverrideException` the moment a test combines both, confirmed by hitting it
   directly during verification.
 - Local dev DBs that already had the old changeset applied fail Liquibase's checksum validation on
-  the next deploy — expected and handled by `deploy.sh`'s new auto-recovery (see
+  the next deploy — expected and handled by the auto-recovery in `scripts/deploy-and-run/run.sh` (see
   `.claude/nav/adr-index.md`), not a regression in this change itself.
 - Verified: unit-tests 74/74 (cascades through the full reactor since `AdvertisementPort` is a
   `platform-commons` interface change), integration-tests 126/126 (full suite, not just the
   touched classes), Playwright `e2e --full --ux` 50/50 (twice, including a final check after the
   `deploy.sh` auto-recovery fix landed).
+
+**History:**
+- 2026-11-15: was `UserService.cleanup()` in the user starter clearing actor references and skipping ids still in `findOwnerIds()`; now `UserCleanupService` and `UserPurgeEligibilityService` in `marketplace-orchestrator` do the same
 
 ---
 
@@ -2678,6 +2835,8 @@ job in a different starter with no cross-starter ordering guarantee.
 **Status:** Accepted — item 5's "no parameterized `Taxon*`" rejection still holds; see ADR-085 for a
 later, narrower change (shared base class behind two still-separate bean classes) that does not
 reopen it.
+
+**Verified:** 2026-11-15
 
 **Context:** Local service listings are geo-first ("плиточник у Луцьку" is a real query shape); without a city
 facet the catalog is unfilterable past one city. The issue's own research (see its `## Suggested
@@ -2700,12 +2859,13 @@ either, only ever created through the running admin UI).
    across *all* taxon types assigned to an entity in one call. `AdvertisementSaveService.save()`
    therefore unions category ids and the city id into one `Set<Long>` before the single
    `replaceAssignments()` call — two separate calls would have silently wiped whichever ran first.
-   The same file's `buildCurrentSnapshot()`, `AdvertisementService.enrichWithTaxons()` (renamed from
-   `enrichWithCategories()`), and `AdvertisementEnrichService`'s audit-diff resolution all had to
+   The same file's `buildCurrentSnapshot()`, `AdvertisementDisplayEnrichmentService.enrichWithCategoriesAndCity()` (originally
+   `AdvertisementService.enrichWithTaxons()`, renamed from `enrichWithCategories()`), and
+   `AdvertisementAuditEnrichService`'s audit-diff resolution all had to
    split `getForEntity(s)`'s *type-unfiltered* result by `TaxonDto.getType()` client-side for the
    same reason — none of these port methods take a `TaxonType` parameter.
 4. **Same expandWithChanges() raw-id fallback bug pre-empted for city from the start** (the bug
-   this session already root-caused and fixed for categories earlier): `AdvertisementEnrichService
+   this session already root-caused and fixed for categories earlier): `AdvertisementAuditEnrichService
    .resolveCity()` always appends a resolved `cityTaxonId` entry when the enriched snapshot has one
    to show — mirroring `resolveCategories()`'s shape exactly. Caught immediately in unit tests
    (below) that BOTH `resolveCity()` and the pre-existing `resolveCategories()` were appending a
@@ -2714,10 +2874,10 @@ either, only ever created through the running admin UI).
    prevId != null` (city) / non-empty `currIds`/`prevIds` (categories), not just "did we already
    attach an entry".
 5. **New `City*` classes by analogy, not a parameterized `Taxon*`** — matches the issue's explicit
-   rejection of a generalized `TaxonManagementView(TaxonType)`: `TaxonOverlay` is a `@UIScope`
+   rejection of a generalized `CategoryManagementView(TaxonType)` (then `TaxonManagementView`): `CategoryOverlay` (then `TaxonOverlay`) is a `@UIScope`
    singleton, so two simultaneous tabs (Categories, Cities) need two distinct bean instances, not
    one shared parameterized instance. Added `CityEditDto`, `CityManagementView`, `CityOverlay`,
-   `CityFormOverlayModeHandler`, `CityViewOverlayModeHandler` (same packages as their `Taxon*`
+   `CityFormOverlayModeHandler`, `CityViewOverlayModeHandler` (same packages as their `Category*`
    counterparts), each hardcoded to `TaxonType.CITY`. `ReferenceDataView` gained a second
    `Tab`/page pair ("Cities"). CSS classes deliberately reused where the shape is identical
    (`taxon-locale-content`, `taxon-row-wrapper`, `taxon-list-container`, ...) and deliberately
@@ -2735,19 +2895,19 @@ either, only ever created through the running admin UI).
 **Consequences:**
 - Zero schema changes anywhere in this feature — verified no new Liquibase changeset was needed in
   any of the three starters it touches.
-- A **real, unrelated bug was found and fixed as a side effect**: `TaxonManagementView`/
-  `TaxonOverlay`'s `listAllByType()`/`findById()` calls hardcode `Locale.ENGLISH` rather than the
+- A **real, unrelated bug was found and fixed as a side effect**: `AbstractTaxonManagementView`/
+  `AbstractTaxonOverlay`'s `listAllByType()`/`findById()` calls hardcode `Locale.ENGLISH` rather than the
   current UI locale — pre-existing, not introduced by this change, left as-is (out of scope; not
   yet filed as a separate issue at the time of this ADR).
 - Playwright: extended existing tests rather than adding new spec files, per explicit instruction —
   city admin creation/edit folded into spec 03's existing category-admin tests (`city.flow.js` new
   shared flow file, mirroring `category.flow.js`'s shape only where the UI shape actually matches
   single- vs. multi-select), a `city`/`cityToSet` param added to
-  `runCreateAdvertisementFlow`/`runEditAdvertisementFlow` (spec 04), and a city filter folded into
-  spec 05's existing seed/filter test (`fillCity()` in `filter.flow.js`, `SEED_CITIES`/`CITIES`
+  `runCreateAdvertisementFlow`/`runEditAdvertisementFlow` (spec 05), and a city filter folded into
+  spec 06's existing seed/filter test (`fillCity()` in `filter.flow.js`, `SEED_CITIES`/`CITIES`
   constants, distinct city names from spec 03's Lviv/Kyiv to avoid dupes in full-suite mode).
-- **Second real bug found via the Playwright run itself, not by inspection:** `openReferenceDataTab()`/
-  the spec-03-local `openRefDataTab()` only clicked the top-level "Reference Data" tab and assumed
+- **Second real bug found via the Playwright run itself, not by inspection:** `openReferenceDataTab()`
+  (and the spec-local `openRefDataTab()` it had at the time) only clicked the top-level "Reference Data" tab and assumed
   the "Categories" sub-tab was showing — but Vaadin's `Tabs` component retains its last selection
   across visibility toggles, so once a test visited the new "Cities" sub-tab, every later call to
   these helpers left `.taxon-management-view` hidden. Fixed by having both helpers explicitly
@@ -2757,41 +2917,19 @@ either, only ever created through the running admin UI).
   `cityTaxonId` diff tests), Playwright `e2e --full --ux` 50/50 (after fixing the sub-tab-selection
   bug and one activity-version off-by-one caused by the new `cityToSet` step adding an extra save
   to an existing edit-lifecycle test).
-
-**Update (2026-07-25, post-implementation SOLID/DRY review):** A repo-wide review pass (11 parallel
-read-only agents, one per module) surfaced two more real bugs in this feature, both fixed and
-covered:
-1. `AdvertisementActivityFieldsHookImpl.labelFor()` had no `case` for `cityTaxonId` — the Activity
-   tab showed the raw field key `"cityTaxonId"` instead of a translated "City" label. Fixed by
-   adding the missing case (new `CHANGES_FIELD_CITY` key), with a Playwright assertion
-   (`toContainText('City')` on the diff row) that fails against the pre-fix code.
-2. `AdvertisementService.findById()` re-implemented its own inline category/city split instead of
-   calling the existing `enrichWithTaxons()` — and its inline version never set
-   `categoryNames`/`cityName` at all (only `categoryIds`/`cityTaxonId`). Since `findById()` is what
-   refreshes a card in place after an edit save (`AdvertisementFormOverlayModeHandler` →
-   `savedInfoDto` → `AdvertisementOverlay.proceed()` → `updateCardInPlace()`), every edit save was
-   silently dropping the category/city text from that one card until the next full list refresh —
-   a real, user-visible regression, not just a DRY nit. Fixed by having `findById()` call
-   `enrichWithTaxons(List.of(dto), Locale.ENGLISH)` directly, and added a Playwright assertion
-   (`assertCardHasCity` on the card right after an edit-save) that fails against the pre-fix code.
-3. Also applied, lower-risk: extracted `AdvertisementEnrichService.resolveField()` (shared by
-   `resolveCategories()`/`resolveCity()`, replacing ~30 duplicated lines), `AdvertisementService
-   .resolveTaxonIdFilter()` (shared by `resolveCategoryFilter()`/`resolveCityFilter()`),
-   `AdvertisementViewOverlayModeHandler.buildChipRow()` (shared category/city chip rendering),
-   `AdvertisementCardView.createInfoLine()` (shared category/city card-line rendering), and
-   `AdvertisementSnapshotDto.idToString()`/`AdvertisementEnrichService.idToName()` now delegate to
-   their list-based siblings instead of duplicating the same null-check-and-format ternary.
-4. The same review surfaced a substantial list of **pre-existing** findings across every other
-   module (attachment-starter, audit-starter, platform-commons, query-lib, taxon-starter,
-   user-starter, and other marketplace-app areas) unrelated to this feature — reported to the user
-   for separate triage, not fixed here to keep this change's blast radius scoped to what F-02
-   actually touched.
-- Re-verified after this update: unit-tests 75/75, integration-tests 128/128, Playwright
-  `e2e --full --ux` 50/50 (including the two new regression assertions above).
+- The city field has its own audit-timeline label (`CHANGES_FIELD_CITY`, resolved in
+  `AuditTimelineRowRenderer`'s `labelFor`), so the Activity diff never shows the raw `cityTaxonId`
+  key; `AdvertisementAuditEnrichService.resolveField()` is the one helper shared by
+  `resolveCategories()`/`resolveCity()`, and `AdvertisementViewOverlayModeHandler.buildChipRow()`
+  renders the category and city chip rows.
 
 ## ADR-066: F-03 listing types (Offer/Request/Product) — new `ad_kind` column, `RadioButtonGroup` (first use in this codebase), multi-select filter
 
 **Status:** Accepted
+
+**Changed:** 2026-07-27
+
+**Verified:** 2026-11-15
 
 **Context:** The catalog had no way to distinguish "I'm offering X" from "I'm looking for X" from "selling a
 physical product X", collapsing three different user intents into one undifferentiated list.
@@ -2810,7 +2948,10 @@ column instead.
    (same as `User.role`), no custom converter.
 3. `AdvertisementInfoDto`/`SaveDto`/`FilterDto`/`SnapshotDto` each gained a `adKind` /
    `adKinds` (filter, `Set<AdKind>`) field, mirroring the existing field shapes;
-   `SnapshotDto.diff()`/`allFields()` updated the same way as every other field.
+   `SnapshotDto.diff()`/`allFields()` updated the same way as every other field; `diff()` compares
+   `adKind` through the shared `field()`/`diffField()` helpers like `title`/`description`, and
+   the null case it guards is a historical snapshot recorded before this column existed. The
+   field displays after City on the card, the edit form and the view overlay.
 4. **UI: `RadioButtonGroup<AdKind>` — first use of this Vaadin component in the codebase**
    (confirmed via grep before use), chosen over `ComboBox`/`MultiSelectComboBox` because this field
    is mandatory, always-visible, and has exactly one value from a small fixed set — the "pick
@@ -2826,7 +2967,7 @@ column instead.
 6. **Activity diff localization, the one real bug this feature's own Playwright run surfaced:**
    `AdvertisementSnapshotDto.diff()` stores the raw enum name (`"OFFER"`, `"PRODUCT"`) as the
    `FieldChange` value — correct for a stable, diffable representation, but wrong to show a user
-   directly. `AdvertisementEnrichService` gained `resolveAdKind()`, mirroring
+   directly. `AdvertisementAuditEnrichService` gained `resolveAdKind()`, mirroring
    `resolveCategories()`/`resolveCity()`'s shape but *not* reusing their shared `resolveField()`
    helper: those two manufacture a synthetic entry whenever the field currently has a value, even
    if `diff()` didn't include one for that specific update (deliberate, since category/city are
@@ -2838,9 +2979,11 @@ column instead.
    identity — when no such entry exists.
 7. Playwright: extended existing tests rather than adding new spec files, per established
    convention — `adKind`/`adKindToSet` params added to
-   `runCreateAdvertisementFlow`/`runEditAdvertisementFlow` (spec 04), a listing-type filter folded
-   into spec 05's existing seed/filter test, `selectAdKind()`/`assertCardHasAdKind()`/
-   `assertViewOverlayHasAdKind()` added to `advertisement.flow.js`.
+   `runCreateAdvertisementFlow`/`runEditAdvertisementFlow` (spec 05), a listing-type filter folded
+   into spec 06's existing seed/filter test, `selectAdKind()` and the AdKind assertions added to
+   `advertisement.flow.js`; those assertions use the shared `assertCardHasText`/`assertOverlayHasText`
+   helpers in `playwright/e2e/_helpers.js`, while `assertCardHasCity`/`assertViewOverlayHasCity`
+   stay defined in `playwright/e2e/_flows/city.flow.js`.
 
 **Consequences:**
 - **Playwright selector collision, caught by reasoning about existing selector scope before
@@ -2862,7 +3005,7 @@ column instead.
   `maxUk`/`maxEn` in spec 04's boundary tests — those names describe the *ad content's* language
   only; neither account's UI locale is ever actually switched in that describe block, so both
   correctly assert the English default.
-- **Fourth bug (test-only, not production): spec 05's exact per-type filter count.** Unlike
+- **Fourth bug (test-only, not production): spec 06's exact per-type filter count.** Unlike
   category/city (optional — a pre-existing test ad with no category/city never pollutes an
   exact-match filter count), every advertisement always has *some* listing type, so non-seed ads
   left behind by earlier specs always land in one of the three buckets and inflate whichever count
@@ -2874,333 +3017,108 @@ column instead.
   only — `AdvertisementRepositoryTest`'s shared `save()` fixture needed `.adKind(OFFER)` added
   to satisfy the new `NOT NULL` column), Playwright `e2e --full --ux` 50/50.
 
-**Update (2026-07-27, same-day rename):** renamed `ListingType`→`AdKind` end-to-end (enum, DTO
-fields, `listing_type`→`ad_kind` column/index, i18n keys, CSS classes, Playwright identifiers) —
-`ListingType listingType` read as an awkward stutter and the name didn't convey the concept well.
-Also moved the field to display after City on the card, edit form, and view overlay (was
-positioned right after Description). `AdvertisementSnapshotDto.diff()`'s `adKind` comparison now
-uses the shared `field()`/`diffField()` helpers (same as `title`/`description`) instead of a
-hand-rolled ternary + `Objects.equals` — the null case it still guards against is a historical
-snapshot recorded before this column existed, not a live/fresh save. Playwright's
-`assertCardHasCity`/`assertViewOverlayHasCity` (`city.flow.js`) and the `AdKind` equivalents
-(`advertisement.flow.js`) were unified into shared `assertCardHasText()`/`assertOverlayHasText()`
-helpers in `_helpers.js`. Re-verified after the rename: unit-tests 77/77, integration-tests
-130/130, Playwright `e2e --full --ux` 50/50.
+**History:**
+- 2026-07-27: was `ListingType`/`listing_type` shown right after Description; now `AdKind`/`ad_kind` shown after City; reason: `ListingType listingType` read as an awkward stutter and the name did not convey the concept well
 
 ---
 
 ## ADR-067: Activity/restore moved from an "Activity" tab to a stacked nested overlay
 
-**Status:** Accepted, rolled out to all five domains (Settings, Advertisement, Taxon, City, User)
+**Status:** Accepted
 
-**Context:** Every existing overlay (Advertisement, Taxon, City, User, Settings) pairs its one
-content tab with an "Activity" tab (`AbstractFormOverlayModeHandler.buildContentWithActivity()` /
-`buildTabbedContent()`) showing snapshot history with per-row Restore. While planning a
-unified "My Account" overlay (3 content tabs spanning 2 backing entities) for provider profiles,
-this 1-tab-content + 1-tab-activity pairing
+**Changed:** 2026-07-29
+
+**Verified:** 2026-11-15
+
+**Context:** Every entity overlay paired its one content tab with an "Activity" tab showing snapshot
+history with per-row Restore. While planning a unified "My Account" overlay (3 content tabs
+spanning 2 backing entities) for provider profiles, this 1-tab-content + 1-tab-activity pairing
 was found not to generalize — naively extending it would mean either 6 tabs or awkward asymmetric
-pairing. A redesign of this was filed, with Settings chosen as the smallest, self-contained pilot
-before rolling the pattern out to the other four overlays and the future Account overlay.
+pairing.
 
-**Decision:** History/restore no longer lives in a tab. It is a second, standard overlay
-(`SettingsActivityOverlay`, same `BaseOverlay`/`OverlayLayout`/breadcrumb shape as every other
-overlay in the app) that visually stacks on top of the already-open Settings overlay — Settings is
-never actually closed underneath, just covered. Consequence: since Activity was the *only* second
-tab, Settings' own content also stops being wrapped in a `Tabs` component — it renders directly.
+**Decision:** History/restore does not live in a tab. It is one shared, generic overlay,
+`EntityActivityOverlay` (`ui/views/components/audit/`, `@SpringComponent @UIScope`, registered once in
+`HeaderBar` since it must be reachable regardless of which routed View is showing), that visually
+stacks on top of the already-open form overlay — the form is never closed underneath, just covered.
+Every `*FormOverlayModeHandler` calls `layout.setContent(...)` unconditionally and adds a history
+icon button (`.{domain}-history-button`) to `headerActions`, guarded by the same
+`auditPortFactory.findIfAvailable()` + `canOperate`/`!isCreateMode` condition. `AbstractFormOverlayModeHandler`
+has no tab machinery. The overlay is parameterized through a `Parameters` builder (`entityRef`,
+`userId`, `canOperate`, `parentSteps`, `parentFormLabel`, `currentLabelKey`, `onRestoreRequested`).
 
-**X always means "go back to whatever screen opened this overlay" — not "exit to Home".** For
-every *existing* single-level overlay those two things are the same screen, which is why X there
-has always looked like it means "exit to Home" (e.g. `SettingsFormModeHandler`'s own close button
-tooltip was already `HEADER_HOME`). The nested history overlay is the first place in the codebase
-where the two meanings actually diverge — it was opened from Settings, not Home, so its X goes
-back to Settings. (An earlier draft of this ADR had this backwards — X was briefly wired to close
-all the way to Home — corrected after direct user testing; see "Update" below.)
+**X always means "go back to whatever screen opened this overlay" — not "exit to Home".** The
+nested history overlay's X (and ESC) closes only the nested overlay (`closeToParent()` →
+`closeNested()`), revealing the form overlay beneath. Restoring a snapshot closes back to that form
+too, since the point of restoring is to review and save it there.
 
-**Breadcrumb is a real, multi-segment chain — Home / Settings / Activity — not a single
-back-link.** Both "Home" and "Settings" are independently clickable; only "Activity" (the current
-page) is plain text. This is genuinely new: every existing overlay's `OverlayLayout` only ever had
-one back-link + one current-page label. `OverlayLayout.setBreadcrumbLinks(List<Component>)` (new,
-`setBreadcrumbButton(Component)` now delegates to it as the 1-link case) and a matching
-`EntityOverlaySupport.createLayout(List<Component>)` overload generalize this without touching any
-existing single-link overlay's behavior or call sites. Restoring a snapshot closes back to
-Settings (the "Settings" link's target), since the point of restoring is to review/save it there.
+**The breadcrumb is a growing stack, never a fixed back-link.** Going deeper never rewrites
+existing segments, only appends one:
+- List→View: `List(link) > View(current)`.
+- List→View→Edit: `List(link) > View(link) > Edit(current)`.
+- List→Edit (direct, no View): `List(link) > Edit(current)` — the View segment never appears.
+- ...→Edit→History: the form's own current-page label becomes a link too, and the history label
+  becomes the new current — extending the same chain, not recomputing it.
 
-**New, small, additive infrastructure — `BaseOverlay.openNested()` / `closeNested()`.** Every
-existing overlay assumes exactly one is ever open at a time, and `open()`/`closeToList()` couple
-CSS-class visibility toggling with **page-level** scroll-lock + focus-trap JS and a `ui`-level ESC
-`Shortcuts` registration. Stacking a second `BaseOverlay` on top and calling the existing
-`open()`/`closeToList()` unmodified would let the inner overlay's close release the *page* scroll
-lock the outer overlay still needs, and both overlays would independently react to Escape. Fix:
-`openNested()`/`closeNested()` toggle only the `overlay--visible` class + their own ESC listener,
-skip the `document.body` scroll/focus-trap JS entirely (owned solely by whichever overlay opened
-first via the original `open()`). Every existing single-level overlay keeps using `open()`/
-`closeToList()` unchanged. CSS: `.settings-activity-overlay.overlay--visible { z-index: 101; }` —
-one higher than the shared `.base-overlay`'s `z-index: 100` — so the nested overlay reliably paints
-above Settings rather than relying on DOM insertion order alone.
+`BreadcrumbStep(String label, Runnable onClick)` (`ui/views/components/overlay/`) carries an
+already-resolved label (so it also fits dynamic labels such as a user name).
+`AbstractEntityOverlay.buildBreadcrumbSteps()` returns the list-tab step (`closeToList`) plus, when
+`isEditMode() && enteredFromView()`, a "View" step (`OVERLAY_BREADCRUMB_VIEW`, action `handleCancel`);
+`buildBreadcrumbLinks(steps)` renders steps as links. Each overlay's `switchTo()` calls
+`layout.setBreadcrumbLinks(buildBreadcrumbLinks(steps))`; `launchSession()` creates the layout with an
+empty link list, so an overlay that skips this call loses its breadcrumb. View mode's
+breadcrumb-current text is `OVERLAY_BREADCRUMB_VIEW`, so every mode always has a non-empty label.
+`OverlayLayout.setBreadcrumbLinks(List<Component>)` renders the chain with the `›` separator only
+*between* links, and `.overlay__breadcrumb-back-slot` is a flex container with the same `gap: 4px`
+as its parent so every segment gap is uniform.
 
-**`SettingsActivityOverlay` is a plain `BaseOverlay`, not an `AbstractEntityOverlay`** — the latter
-carries Save/Discard/`OverlaySession`/form-handler machinery this read-only history panel doesn't
-need; it just needs the breadcrumb + layout + close-button shell every overlay already shares via
+The form handler's `Parameters.breadcrumbSteps` carries the calling overlay's own
+`buildBreadcrumbSteps()` output into `EntityActivityOverlay.Parameters.parentSteps`; `parentFormLabel`
+is the form's own current-page label. `openFor()` renders every parent step as a link
+(`.entity-activity-breadcrumb-step`) whose click runs `closeNested()` and then the step's own
+`onClick()` — so the list step closes all the way out in one click regardless of chain length, and
+the View step reverts the underlying Edit overlay to View — then appends one link for
+`parentFormLabel` (`.entity-activity-breadcrumb-parent`, action `closeNested()` alone). The current
+label is `currentLabelKey`, the domain's `*_ACTIVITY_BUTTON` key.
+
+**`BaseOverlay.openNested()` / `closeNested()`.** `open()`/`closeToList()` couple CSS-class
+visibility toggling with **page-level** scroll-lock + focus-trap JS and a `ui`-level ESC `Shortcuts`
+registration; stacking a second `BaseOverlay` and calling them would let the inner overlay's close
+release the page scroll lock the outer overlay still needs, and both overlays would react to
+Escape. `openNested()`/`closeNested()` toggle only the `overlay--visible` class and the overlay's
+own ESC listener, skipping the `document.body` scroll/focus-trap JS (owned solely by whichever
+overlay opened first via `open()`). CSS: `.entity-activity-overlay.overlay--visible { z-index: 101; }`
+— one higher than the shared `.base-overlay`'s `z-index: 100` — so the nested overlay reliably
+paints above the form rather than relying on DOM insertion order.
+
+**`EntityActivityOverlay` is a plain `BaseOverlay`, not an `AbstractEntityOverlay`** — the latter
+carries Save/Discard/`OverlaySession`/form-handler machinery this read-only history panel does not
+need; it needs only the breadcrumb + layout + close-button shell every overlay shares via
 `EntityOverlaySupport`.
 
-**Removed:** `SettingsFormModeHandler`'s `Tabs`/`Tab`/`buildTabbedContent()` usage, the
-`SETTINGS_ACTIVITY_TAB` i18n key (replaced with `SETTINGS_ACTIVITY_BUTTON`, since it now labels an
-icon button and the nested overlay's breadcrumb-current text, not a tab), and the now-orphaned
-`.user-view-tabs` CSS rule (verified zero other consumers before deleting).
+**Consequences:**
+- The `*_ACTIVITY_TAB`/`*_TAB_ACTIVITY` i18n keys became `*_ACTIVITY_BUTTON` (they label an icon
+  button and the nested overlay's breadcrumb-current text, not a tab); the `*_OVERLAY_TAB_EDIT`
+  keys and the tab-pane wrapper CSS rules are gone.
+- Playwright uses the shared `_flows/entity-activity.flow.js` helpers (`openEntityActivity`,
+  `closeEntityActivity(page, via)` with `'parent'`/`'x'`/`'outer'`, `restoreFromEntityActivity`);
+  `closeEntityActivity` is deliberately idempotent (no-op when the overlay is not open), since many
+  verification helpers must leave it closed regardless of what the calling test does next.
+- A rename of a shared CSS contract needs an explicit search for stale class references; a CSS
+  class typo does not fail a build.
+- The per-subclass `buildBreadcrumbSteps()` overrides collapsed into the two overridable
+  predicates `isEditMode()` / `enteredFromView()` plus the shared base method; a generic
+  `OverlaySession`/`Mode` type removing those overrides was considered and rejected.
 
-**Explicitly out of scope for this pass** (deferred to a later step once this
-experiment is validated): Advertisement/Taxon/City/User overlays still use the old tab pairing
-unchanged; `AbstractFormOverlayModeHandler`'s shared `buildTabbedContent()`/
-`buildContentWithActivity()` methods are untouched.
-
-**Playwright:** `settings.flow.js` gained `openHistory()`/`closeHistory(page, via)`, replacing the
-old tab-click helper; `restoreLatestFromActivity()` updated for the overlay-close (not tab-select)
-contract. `_helpers.js`'s shared `closeOverlay()` was scoped to `.base-overlay.overlay--visible
-.overlay__breadcrumb-back` (previously unscoped) — defensive fix, since a second always-present,
-occasionally-initialized overlay in the header now makes the old unscoped selector a latent
-multi-match risk for *any* spec that opens Settings' history at least once. `audit.flow.js`'s
-`runVerifySettingsAfterSignupFlow` repointed to the new overlay; its sibling
-`runVerifySettingsActivityFlow` was dead code (zero callers) and was deleted outright rather than
-fixed forward. Spec 05's "verify save from activity tab switches view back to settings form"
-sub-test — meaningless under the new design, since the history overlay now covers the Save button
-entirely — was replaced with an equivalent-purpose check: an unsaved field edit survives a trip
-into history and back out (via breadcrumb) before being saved.
-
-**Verified:** unit-tests 77/77, integration-tests 133/133 (no schema/repository changes — pure UI
-refactor), Playwright `e2e --full --ux` 50/50.
-
-**Update (2026-07-28, same day, after direct user review of the running app):** two real bugs
-found by manually exercising the feature, not by inspection:
-1. **X was wired to "exit to Home" instead of "back to the opening screen"** — corrected as
-   described above (`closeToHome()` renamed usage swapped for `closeToParent()` on the X button;
-   the breadcrumb's new "Home" link is the only path that actually exits to Home now).
-2. **Doubled-up "›" separator, then uneven spacing between segments.** First bug:
-   `OverlayLayout.setBreadcrumbLinks()` added a trailing separator after *every* link including
-   the last one, which collided with the outer, always-present separator before
-   `breadcrumbCurrent` — fixed by only inserting a separator *between* links, not after the last
-   one (`if (i < links.size() - 1)`). Second bug, found immediately after via visual review of the
-   rendered page: `.overlay__breadcrumb-back-slot` (the container holding the link chain) had no
-   `display: flex`, so its children had no consistent layout — the single-link case looked fine
-   only because it happened to be one element, but the fix's first pass (adding `display: flex;
-   align-items: center;` with no `gap`) still under-spaced the inner separator relative to the
-   outer one (which benefits from the parent `.overlay__breadcrumb`'s own `gap: 4px` in addition to
-   the separator's own `padding: 0 2px`). Fixed by giving `.overlay__breadcrumb-back-slot` the same
-   `gap: 4px` as its parent, so every segment gap in the chain is visually uniform regardless of
-   whether it's "inside" or "outside" the link-chain container. Both fixes covered by new Playwright
-   assertions on separator count (`toHaveCount(2)`) and absence of a doubled `››` substring, for
-   both the multi-link (history overlay) and single-link (Settings itself) cases. Re-verified:
-   unit-tests 77/77 (no Java logic changed by the CSS fix), Playwright `e2e --full --ux` 50/50.
-
-**Update (2026-07-28, same day): rolled out to Advertisement, Taxon, City, User — one shared,
-generic component, not five near-duplicate classes.** Per this ADR's own pilot-stage question
-("does this need a shared helper before rolling out further?") — yes. `SettingsActivityOverlay`
-(the Settings-only class from the pilot) was deleted; a single `EntityActivityOverlay`
-(`ui/views/components/audit/`, `@SpringComponent @UIScope`, registered once in `HeaderBar` since
-it must be reachable regardless of which routed View is currently showing) now backs all five
-domains, parameterized via a `Parameters` builder (`entityRef`, `userId`, `isPrivileged`,
-`canOperate`, `outerLabelKey`, `parentLabelKey`, `currentLabelKey`, `onCloseToOuter`,
-`onRestoreRequested`) instead of Settings-hardcoded values.
-
-**One correction to the pilot's own stated rule, caught by reading each domain's actual
-`*Overlay.getBreadcrumbLabelKey()` before generalizing:** the pilot's ADR text said "X always
-means exit to Home" — true only by coincidence for Settings, whose own outer breadcrumb link
-really is `HEADER_HOME`. Every other domain's own overlay breadcrumb says something else
-(`AdvertisementOverlay`/`TaxonOverlay`/`CityOverlay`/`UserOverlay.getBreadcrumbLabelKey()` return
-`MAIN_TAB_ADVERTISEMENTS`/`MAIN_TAB_REFERENCE_DATA`/`MAIN_TAB_REFERENCE_DATA`/`MAIN_TAB_USERS`).
-`EntityActivityOverlay`'s breadcrumb chain is genuinely two independently-labeled links —
-`outerLabelKey` (exits all the way, e.g. back to the Advertisements list) and `parentLabelKey`
-(one level up, back to the form overlay this was opened from) — supplied per call site, not a
-single hardcoded "Home" concept.
-
-**New, small, additive infrastructure for the multi-link breadcrumb —
-`OverlayLayout.setBreadcrumbLinks(List<Component>)`** (existing `setBreadcrumbButton(Component)`
-now delegates to it as the 1-link case) and a matching `EntityOverlaySupport.createLayout
-(List<Component>)` overload. No existing single-link overlay's call site or behavior changed.
-
-**`AbstractFormOverlayModeHandler` — dead tab machinery deleted once all five callers migrated:**
-`buildTabbedContent()`, `buildContentWithActivity()`, `ActivityTabParams`, and the
-`tabbedSecondaryContent`/`formTabs`/`editTab` protected fields are gone — verified zero remaining
-callers first. Every `*FormOverlayModeHandler` now does `layout.setContent(...)` unconditionally
-and adds a history icon button (`.advertisement-history-button` / `.taxon-history-button` /
-`.city-history-button` / `.user-history-button` / `.settings-history-button`) to `headerActions`,
-guarded by the same `auditPortFactory.findIfAvailable()` + `canOperate`/`!isCreateMode` condition
-`ActivityTabParams` used to gate on. Also deleted: the now-orphaned `*_ACTIVITY_TAB`/
-`*_TAB_ACTIVITY` i18n keys (renamed to `*_ACTIVITY_BUTTON`, same rename-not-reuse-in-place
-reasoning as the pilot), `*_OVERLAY_TAB_EDIT` keys (the "Edit" tab label, meaningless once there's
-no tab), and the `.activity-feed-content`/`.entity-activity-content` tab-pane wrapper CSS rules.
-
-**Playwright — extracted `_flows/entity-activity.flow.js`, the shared helper this ADR's pilot
-section deferred designing.** `openEntityActivity(page, buttonSelector)` /
-`closeEntityActivity(page, via)` (`'parent'`/`'x'`/`'outer'`) / `restoreFromEntityActivity(page,
-index)`. `closeEntityActivity` is deliberately idempotent (no-op if the overlay isn't open) —
-discovered necessary mid-rollout: several verification helpers (`assertSingleCurrentBadge`,
-`assertLatestActivityVersion` in `advertisement.flow.js`) needed to leave the overlay closed
-behind them regardless of what the calling test does next, and tracking "did the previous step
-already close it" by hand across ~30 call sites was too error-prone — an idempotent close made
-every call site correct regardless of ordering. `settings.flow.js` (the pilot's own helpers) was
-simplified to thin thin wrappers over the shared helper once Settings itself moved onto
-`EntityActivityOverlay` — it no longer duplicates the open/close/restore logic.
-`advertisement.flow.js`'s existing `openActivityTab(overlay)` kept its old name/signature
-(deriving `page` via `overlay.page()`) so its ~15 internal call sites and 3 external ones (spec 04)
-needed no changes beyond the function body itself.
-
-**A real, separate bug caught only by explicitly checking for stale references before running
-the suite (per direct user instruction mid-rollout):** `_flows/audit.flow.js` and the pilot's own
-`05-seed-filter-sort-pagination.spec.js` still referenced the deleted `.settings-activity-*` CSS
-classes (`.settings-activity-overlay`, `.settings-activity-close-button`,
-`.settings-activity-breadcrumb-home/-settings`) after Settings was retrofitted onto the generic
-`EntityActivityOverlay`'s `.entity-activity-*` classes — both fixed before running. A useful
-confirmation that a "check for duplicate/stale references" pass is worth doing explicitly on any
-change that renames a shared CSS contract, not just a compile-and-run pass (CSS class typos don't
-fail a build).
-
-**Verified (full rollout, all five domains):** unit-tests 77/77, integration-tests --sandbox
-133/133 (no schema/repository changes — pure UI refactor), Playwright `e2e --full --ux` 50/50.
-
-**Update (2026-07-28, same day): outer breadcrumb link fixed to close all the way to the list,
-not just cancel the edit — caught by direct user testing (List→View→Edit→History, then click the
-outer link).** `onCloseToOuter` had been wired to each `*FormOverlayModeHandler.Parameters
-.onCancel` — semantically wrong wherever a domain has a View mode with `enteredFromView` tracking
-(`AdvertisementOverlay`, `UserOverlay`, `TaxonOverlay`, `CityOverlay` all have this; only Settings,
-with no View mode at all, made `onCancel` and "close to list" coincide). `onCancel` triggers
-`afterDiscard()`, which reverts to VIEW (not the list) when the session was entered from View —
-so the outer link only worked on the second click, and only when it happened to already be back at
-VIEW. Fix: each affected `*FormOverlayModeHandler.Parameters` gained a distinct `@NonNull Runnable
-onCloseToList`, wired at each `*Overlay.switchTo()`'s EDIT/CREATE branch (and, for
-Taxon/City, also in `save()`'s post-save `Parameters` rebuild) to `this::closeToList` — a genuine,
-unconditional exit, never routed through `afterDiscard()`. `buildHistoryButton()` in all four
-handlers now passes `.onCloseToOuter(params.getOnCloseToList())` instead of `params.getOnCancel()`.
-Not caught by the rollout's own Playwright suite because no existing test exercised `via: 'outer'`
-for these four domains (only Settings' pilot tests did, where the bug happens not to exist) —
-new coverage added per domain for the List→View→Edit→History→outer-link path specifically.
-
-**Same pass: Advertisement's breadcrumb parent-label wording brought in line with the other
-domains.** Taxon/City/User/Settings all reuse their form card's own header text as the nested
-overlay's `parentLabelKey`, and that header text happens to read as "{Entity} details" in every
-one of them — except Advertisement, whose card header is `ADVERTISEMENT_OVERLAY_SECTION_BASIC`
-("Basic information", a field-section label, not an entity-name label), giving a
-`Advertisements › Basic information › Activity` breadcrumb that reads inconsistently with the
-other four domains' `{List} › {Entity} details › Activity` shape. Fixed with a new,
-breadcrumb-only key (`ADVERTISEMENT_ACTIVITY_PARENT_LABEL` = "Advertisement details" / "Деталі
-оголошення") used solely as `parentLabelKey` in `AdvertisementFormOverlayModeHandler
-.buildHistoryButton()` — the card header itself still reads "Basic information", unchanged, since
-that label is correct in its own context (a fields-section heading, not an entity name).
-
-**Update (2026-07-28, same day): the Edit overlay's own breadcrumb (not the nested History
-overlay's) now reflects the real navigation path — a "View" link appears only when the session
-was actually entered via View.** Before this, `AdvertisementOverlay`/`UserOverlay`/`TaxonOverlay`/
-`CityOverlay` each built a single, fixed breadcrumb link (`breadcrumbButton`, always the list tab,
-e.g. "Advertisements") once in `AbstractEntityOverlay.buildContent()` — identical whether Edit was
-entered directly from the list or via View, even though the two paths behave differently on
-Cancel (`afterDiscard()` reverts to View only for the latter, per the `onCloseToList` fix above).
-Per direct user feedback after testing the running app: the breadcrumb should show that extra step
-when it was actually taken, not hide it. `AbstractEntityOverlay` gained an overridable
-`buildBreadcrumbLinks()` (default: `List.of(breadcrumbButton)`), called via `layout
-.setBreadcrumbLinks(buildBreadcrumbLinks())` as the first line of every concrete `switchTo()` —
-each of the four overlays overrides it to insert a second link, labeled with the new shared
-`OVERLAY_BREADCRUMB_VIEW` i18n key ("View" / "Перегляд"), whenever `session.mode() == EDIT &&
-session.enteredFromView()`. That link's action is `this::handleCancel` — the exact call the X
-button already makes for a View-entered session — so no new transition logic was needed, only a
-second visible entry point to it. Reuses the already-existing `OverlayLayout.setBreadcrumbLinks`/
-`EntityOverlaySupport.createBreadcrumbButton` infrastructure from the nested-History-overlay work
-above; no CSS changes needed (multi-link spacing/separators were already fixed there).
-
-**Caught two real regressions from this change before it shipped, both by running the full
-Playwright suite, not by inspection:** (1) `TaxonOverlay.buildBreadcrumbLinks()` was never actually
-added — only the `switchTo()` call site was wired — so Taxon silently kept the old single-link
-behavior; caught by a `toHaveCount(2)` assertion actually failing (`Received: 1`). (2)
-`closeOverlayToList()` in `advertisement.flow.js` (`overlay.locator('.overlay__breadcrumb-back')
-.click()`, used throughout the suite as a generic "close whatever's open, straight to list"
-helper) started throwing a Playwright strict-mode violation ("resolved to 2 elements") the moment
-any test called it from a View-entered Edit session — fixed with `.first()`, which is also
-semantically correct since the outer list link is always index 0 in `buildBreadcrumbLinks()`'s
-returned list. Both fixed, then the full suite re-run clean. New Playwright coverage: breadcrumb
-link-count assertions (`toHaveCount(1)` direct-entry / `toHaveCount(2)` via-View) added at the
-existing View/direct-edit entry helpers for all four domains
-(`runOpenUserEditViaViewFlow`/`runOpenUserEditViaListFlow`, `openTaxonEdit`/the new taxon
-View→Edit step, `openCityEdit`/the new city View→Edit step, and the Advertisement outer-link step).
-
-**Verified (both changes together):** unit-tests 77/77, integration-tests --sandbox 133/133,
-Playwright `e2e --full --ux` 50/50.
-
-**Update (2026-07-29): the fixed "insert a View link" approach above was itself replaced with a
-genuine, growing breadcrumb stack — by further direct user feedback the same day.** The previous
-update inserted a *second, hardcoded* link only for the Edit-overlay's own breadcrumb; it didn't
-touch the nested History overlay's breadcrumb at all, which still only ever showed a fixed
-2-segment chain (`outerLabelKey`/`parentLabelKey`) regardless of how deep the actual navigation
-went. The user's correction: going deeper should never rewrite existing segments, only append one
-— by the same mechanism already used for Settings (a pre-built link chain handed to the nested
-overlay), generalized so the chain's length reflects the real path:
-- List→View: `Ads(link) > Details(current)`.
-- List→View→Edit: `Ads(link) > Details(link) > Edit(current)`.
-- List→Edit (direct, no View): `Ads(link) > Edit(current)` — the Details segment never appears at
-  all, not just collapsed/hidden.
-- ...→Edit→History: the current level's own current-page label ("Edit") becomes a link too, and
-  "Activity" becomes the new current — extending the exact same chain, not recomputing it.
-
-**New shared type — `BreadcrumbStep(String label, Runnable onClick)`** (`ui/views/components/
-overlay/`), a label already resolved to a string (not an `I18nKey`) so it also fits `UserOverlay`'s
-existing dynamic-name current-label, not just the other three domains' static title keys.
-`AbstractEntityOverlay.buildBreadcrumbSteps()` (default: one step, the list tab) replaces the
-previous update's `buildBreadcrumbLinks()`; `buildBreadcrumbLinks()` is now a `final`-in-spirit
-derived method that turns steps into rendered `OverlayBreadcrumbBackButton`s via
-`EntityOverlaySupport.createBreadcrumbButton(String, Runnable)` (new overload; the existing
-`I18nKey` overload now delegates to it). Each of the four domains' `buildBreadcrumbSteps()`
-override just appends the "View" step (unchanged from the previous update) — the growth logic
-lives entirely in how that list gets *consumed* downstream, not in how it's built.
-
-**`EntityActivityOverlay.Parameters` no longer takes `outerLabelKey`/`parentLabelKey`/
-`onCloseToOuter`.** It now takes `parentSteps` (`List<BreadcrumbStep>` — literally
-`*Overlay.buildBreadcrumbSteps()`'s own output, passed through the `*FormOverlayModeHandler
-.Parameters.breadcrumbSteps` field added for this purpose) and `parentFormLabel` (`String` — the
-Edit form's own current-page label: `getValue(*_OVERLAY_TITLE_EDIT)` for Advertisement/Taxon/City,
-`params.getUser().name()` for User, matching `*Overlay.switchTo()`'s own current-text logic
-exactly). `openFor()` renders every `parentStep` as a link whose click handler is `closeNested()`
-then the step's own `onClick()` — so the "List" step's action (`this::closeToList`, inherited from
-the base `buildBreadcrumbSteps()`) still closes all the way out in one click regardless of chain
-length, and a "View" step's action (`this::handleCancel`) still reverts the underlying Edit
-overlay to View — then appends one more link for `parentFormLabel` itself (action: `closeNested()`
-alone, revealing the still-open Edit form beneath, unchanged from before). CSS classes:
-`.entity-activity-breadcrumb-step` on every rendered parent-step link, `.entity-activity-
-breadcrumb-parent` on the trailing form-label link (same class name as before, same semantics).
-
-**View mode's own breadcrumb-current text changed from empty to `OVERLAY_BREADCRUMB_VIEW`
-("View"/"Перегляд")** in all four domains, so `List→View` alone now reads `Ads(link) >
-Details(current)` instead of just `Ads(link)` with no current segment — the `layout
-.getBreadcrumbCurrent().setVisible(...)` toggle tied to that empty-string case was removed
-entirely (no longer needed once every mode always has a non-empty label).
-
-**Found the fifth `AbstractEntityOverlay` subclass only by running the full suite, not by
-grep-before-editing:** `SettingsOverlay` (not just `SettingsFormModeHandler`) also extends
-`AbstractEntityOverlay`, and its own `switchTo()` never called `layout.setBreadcrumbLinks
-(buildBreadcrumbLinks())` — a line every other override now has. Under the old design that was
-harmless (the base class populated the layout's breadcrumb directly at `buildContent()` time via
-the now-removed `breadcrumbButton` field); under the new design, `launchSession()` creates the
-layout with an *empty* initial link list precisely because every override is expected to populate
-it in its own `switchTo()`. `SettingsOverlay` was the one caller that didn't, so its own top-level
-overlay silently lost its "Home" breadcrumb link entirely — caught by a Playwright timeout on
-`.overlay__breadcrumb-back` in an unrelated pagination test, not by any test targeting Settings'
-breadcrumb directly. Fixed with the same one-line addition every other override already has.
-
-**A second Playwright failure in the same full run turned out to be a pre-existing flake, not a
-regression** — confirmed by a full `scripts/deploy.sh --reset` (clean DB/MinIO volumes) followed
-by a full re-run, which passed 50/50 including the specific test that had failed
-(`userEn — locale persists across logout and re-login`, a `.header-settings-button` visibility
-timeout unrelated to any overlay/breadcrumb code touched in this change).
-
-**Verified (final, after the `SettingsOverlay` fix and a clean-DB re-run):** unit-tests 77/77,
-Playwright `e2e --full --ux` 50/50.
-
-**Duplication pass:** the four domain overlays' `buildBreadcrumbSteps()` overrides were
-byte-identical, so they collapsed into two one-line overrides each (`isEditMode()`/
-`enteredFromView()`), with the shared "append a View step" logic moved into
-`AbstractEntityOverlay.buildBreadcrumbSteps()`. A shared generic `OverlaySession`/`Mode` type
-(removing the per-subclass overrides entirely) was considered and rejected, tracked in the
-backlog with the full cost/risk comparison.
+**History:**
+- 2026-07-28: was X on the history overlay closing all the way to Home, with a trailing `›` after every link and uneven segment spacing; now X returns to the opening screen, separators sit only between links and the link slot uses a uniform gap
+- 2026-07-28: was a Settings-only `SettingsActivityOverlay` with Home / Settings / Activity labels and tab machinery still in the other domains; now one shared `EntityActivityOverlay` for every domain, with the tab machinery deleted
+- 2026-07-28: was the outer breadcrumb link wired to the form handler's `onCancel` (which reverts to View, not the list); now an unconditional close to the list, itself replaced by `parentSteps` on 2026-07-29
+- 2026-07-28: was one fixed list link on the Edit overlay's breadcrumb; now a "View" link appears when the session was entered via View
+- 2026-07-29: was a fixed two-segment chain (`outerLabelKey`/`parentLabelKey`/`onCloseToOuter`) on the history overlay and a hardcoded View link on Edit; now a growing `BreadcrumbStep` stack passed as `parentSteps`, with the View step built in the shared base class
 
 ---
 
-## ADR-068: `findById()` locale fix + `AdvertisementEnrichmentService` extraction (Batch A)
+## ADR-068: `findById()` locale fix + `AdvertisementEnrichmentService` extraction
 
 **Status:** Accepted — two later changes moved past what's described below: `AdvertisementPort
 .findById()`'s `Locale` parameter was subsequently removed again (category/city enrichment moved
@@ -3233,7 +3151,7 @@ concerns; `AdvertisementEnrichmentService` owns both the bulk (`getFiltered()`) 
 (`TaxonPort.getForEntity()`, `UserPort.findById()`) rather than wrapping the DTO in a
 `List.of(dto)` to reuse the bulk method and unwrapping via `.getFirst()` — except media, where
 `AttachmentPort` has no single-entity `getMediaSummary()` (removed as dead API surface,
-see `attachment-spring-boot-starter/CLAUDE.md`), so `enrichWithMedia()` calls the bulk `getMediaSummaries()` with
+see `.claude/rules/attachment-spring-boot-starter.md`), so `enrichWithMedia()` calls the bulk `getMediaSummaries()` with
 `Set.of(ad.getId())` instead.
 
 Renamed in the same pass for clarity (no remaining references to the old names):
@@ -3256,9 +3174,13 @@ now correct for `findById()` callers, matching `getFiltered()`. Any future split
 `*Service` (flagged for `AttachmentService`) now has this as a second
 concrete precedent alongside `AttachmentSnapshotService`.
 
-## ADR-070: F-04 Batch A — `locale`/`settings` split out of `user_information` into `user_preferences`
+## ADR-070: F-04 — `locale`/`settings` split out of `user_information` into `user_preferences`
 
 **Status:** Accepted
+
+**Changed:** 2026-11-15
+
+**Verified:** 2026-11-15
 
 **Context:** F-04 (provider profiles) originally planned to merge `locale`/
 `settings` together with the new provider-facing fields into one `actor_profile` table/module.
@@ -3266,7 +3188,7 @@ Discussed with the user before implementation: the provider-facing half behaves 
 catalog entity (OG/sitemap, categories, portfolio, future reviews) — closer in shape to
 `Advertisement` than to `User` — while `locale`/`settings` are private, auth-adjacent preferences
 with no such need for independent module toggling. Decision: 3 tables, 2 modules, not 1-and-1.
-This ADR covers only the first slice (Batch A) — preferences split out of `user_information`,
+This ADR covers only the first slice — preferences split out of `user_information`,
 still inside `user-spring-boot-starter`. The provider-facing half (new `provider-profile-spring-
 boot-starter` module) is tracked separately in the backlog.
 
@@ -3284,22 +3206,19 @@ boot-starter` module) is tracked separately in the backlog.
 - `UserPreferencesRepository` (replaces `UserSettingsRepository`) owns both concerns since they
   share one table row: `insertDefault()` (called from `UserService.register()`, same transaction
   as the `user_information` insert — every actor gets a preferences row eagerly, same as before),
-  `findLocaleByActorId`/`findLocalesByActorIds` (bulk, mirrors the existing bulk-lookup pattern
-  used elsewhere, e.g. `AttachmentPort.getMediaSummaries`), `updateLocale`, `deleteByActorId`
-  (called from `UserService.cleanup()`'s retention purge — no FK/cascade, so this call is the only
+  `findLocaleByActorId`, `updateLocale`, `deleteByActorId`
+  (called from `UserService.purge()`, the retention purge's per-id delete — no FK/cascade, so this call is the only
   thing preventing an orphaned row on hard-delete), `loadSettings`/`saveSettings` (unchanged
   JSONB-embedded-version optimistic lock, ADR-044 — this batch relocates the table, it does not
   change locking semantics).
-- `User.toDto()` (ADR-069) changed from a zero-arg method reading its own `locale` field to
-  `toDto(String locale)` — the entity no longer carries `locale` at all; `UserService` composes the
-  full `UserDto` by calling `UserPreferencesRepository` after the `User` read (bulk lookup for
-  list-returning methods, single lookup for `findById`/`findDtoByEmail`, funneled through one
-  private `toDto(User)`/`enrichWithLocale(List<User>)` pair — not hand-mixed per call site).
+- `User.toDto()` (ADR-069) stays zero-arg — the entity no longer carries `locale` at all and
+  `UserDto` carries none; the one place that reads the locale is the single-actor
+  `UserPreferencesRepository.findLocaleByActorId` lookup.
   `UserPrincipal` gained a second constructor component (`locale`) for the same reason; both
   construction sites (`UserAutoConfiguration`'s `UserDetailsService` bean, `UserService
   .refreshSecurityContext()`) now go through one `UserService.toPrincipal(User)` method rather than
   each independently resolving the locale.
-- `UserPort`'s external contract (`updateLocale`, `loadSettings`/`saveSettings`, `UserDto.locale()`)
+- `UserPort`'s external contract (`updateLocale`, `loadSettings`/`saveSettings`)
   is unchanged — marketplace-app (`VaadinLocaleProvider`, `LocaleSelectorComponent`) needed zero
   changes.
 
@@ -3307,11 +3226,11 @@ boot-starter` module) is tracked separately in the backlog.
 - `UserPreferencesRepository.updateLocale()` did a blind UPDATE with no rows-affected check —
   silently no-oped (no error, no persisted change) for any actor without a `user_preferences` row.
   Now throws `IllegalStateException` on 0 rows affected.
-- `UserService.cleanup()`'s hard-delete purge removed the `user_information` row but left the
+- The retention purge's hard delete removed the `user_information` row but left the
   `user_preferences` row permanently orphaned (no FK/cascade, since this table is deliberately
   FK-less) — a genuine storage leak on every scheduled retention run. Now calls
   `preferencesRepository.deleteByActorId()` first.
-- `findLocalesByActorIds`'s row mapper used `Map.entry(k, v)`, which throws `NullPointerException`
+- `findLocalesByActorIds`'s row mapper (a bulk method since removed) used `Map.entry(k, v)`, which throws `NullPointerException`
   on a null value (Java stdlib behavior) — `locale` is null until a user sets one, so this NPE'd on
   every freshly-registered actor. Fixed by accumulating into a plain `HashMap` instead (a second,
   related NPE from `Collectors.toMap()` — which *also* rejects null values internally — surfaced
@@ -3328,18 +3247,18 @@ boot-starter` module) is tracked separately in the backlog.
   `loadSettings_legacyRowWithNoSchemaVersionKey_stillLoadsCorrectly`.
 
 **Consequence:** `user_information` now holds only auth data (email, password hash, role, name).
-Provider-profile work (Batch B onward) attaches to its own table/module, never to this one.
-The `findLocaleByActorId`/`findLocalesByActorIds` duplication the code review flagged was resolved
-by having the single-id method delegate to the bulk one (`findLocalesByActorIds(Set.of(id))`) —
-one query implementation, not two to keep in sync.
+Provider-profile work attaches to its own table/module, never to this one.
 
-## ADR-071: `UserDto.locale` removed, `UserProfileUpdate` renamed, `UserPort` split (Batch A2)
+**History:**
+- 2026-11-15: was a bulk `findLocalesByActorIds`, `User.toDto(String locale)` and `UserService` helpers `toDto(User)`/`enrichWithLocale`, with the retention purge in `UserService.cleanup()`; now only `findLocaleByActorId`, a zero-arg `User.toDto()`, no composition helpers, and the per-id delete in `UserService.purge()`; reason: `UserDto` no longer carries `locale`
+
+## ADR-071: `UserDto.locale` removed, `UserProfileUpdate` renamed, `UserPort` split
 
 **Status:** Accepted
 
 **Also affects:** user-spring-boot-starter
 
-**Context:** Reviewing Batch A's diff, the user flagged that `UserDto` still carried `locale`
+**Context:** Reviewing the first slice's diff, the user flagged that `UserDto` still carried `locale`
 after the `user_information`/`user_preferences` table split — forcing every `UserDto` construction
 (`getFiltered`/`getFilteredByOffset`/`findByIds`/`findDtoByEmail`, used by the Users grid,
 `AdvertisementEnrichmentService`'s actor-name enrichment, `UserActorNameService`'s audit-actor
@@ -3354,14 +3273,14 @@ starter-module-level rationale for the port split itself.
 **Decision:**
 - `UserDto` (platform-commons) loses `locale`. The current session's locale is read from
   `AuthenticatedPrincipal.locale()` (new interface method; `UserPrincipal`, already a record with
-  a `locale` component since Batch A, satisfies it for free) via a new
+  a `locale` component since the first slice, satisfies it for free) via a new
   `AuthContextService.getCurrentUserLocale()`, which reads the already-resolved,
   session-cached `SecurityContextHolder` principal — no extra DB call versus before.
   `VaadinLocaleProvider` repointed accordingly. `User.toDto()` reverts to a plain no-arg method;
-  `UserService`'s `enrichWithLocale()`/private `toDto(User)` composition helpers (added in Batch A)
+  `UserService`'s `enrichWithLocale()`/private `toDto(User)` composition helpers (added in the first slice)
   are deleted entirely — `getFiltered`/`getFilteredByOffset`/`findById`/`findDtoByEmail`/`findByIds`
   all go back to a plain `User::toDto` method reference, touching `user_preferences` not at all.
-  `UserPreferencesRepository.findLocalesByActorIds()` (the bulk lookup Batch A added) is deleted as
+  `UserPreferencesRepository.findLocalesByActorIds()` (the bulk lookup added in the first slice) is deleted as
   dead code — the only remaining locale read is `UserService.toPrincipal()`'s single-actor lookup
   at login/`refreshSecurityContext()` time, confirmed via grep to be the sole call site left.
 - `UserProfileUpdate` → `UserEditableFields` (`user-spring-boot-starter` only — internal rename,
@@ -3396,9 +3315,13 @@ by more than the one place asking for it, or does it belong behind a narrower lo
 **Status:** Accepted — the "`AdvertisementAuditEnrichService` stays in `marketplace-app`" call below
 was itself reversed shortly after, see `marketplace-orchestrator/DECISIONS.md` ADR-005: its two
 real UI-shell touchpoints (current locale, an `AdKind` label) turned out to be single-value lookups
-rather than the HTML-diff formatting itself, so both moved behind the `CurrentLocaleHook`/
+rather than the HTML-diff formatting itself, so both moved behind the `UiLocaleHook`/
 `UiLabelHook` forwarder-SPI pair and `AdvertisementAuditEnrichService` now lives in
 `marketplace-orchestrator` too, not `marketplace-app`.
+
+**Changed:** 2026-11-15
+
+**Verified:** 2026-11-15
 
 **Context:** `AdvertisementSaveService` and `UserDeleteService` lived in `marketplace-app` but
 performed cross-domain application-level orchestration (multi-Port composition for one atomic use
@@ -3420,17 +3343,22 @@ now inject `AdvertisementSaveService`/`AdvertisementDisplayEnrichmentService` fr
 `org.ost.orchestrator.*` instead of composing `AdvertisementPort`/`TaxonPort`/`UserPort`/
 `AttachmentPort` directly for display data — `AdvertisementPort.getFiltered()`/`findById()` now
 return raw (unenriched) data; the calling UI code enriches explicitly via the orchestrator service.
-`UserView` injects `UserDeleteService` from the same new package. `UserService.cleanup()`
-(`user-spring-boot-starter`) gained a `ProviderProfilePort.findOwnerIds()` purge-guard check
+`UserView` injects `UserDeleteService` from the same new package. The retention purge
+(`UserCleanupService`, with `UserPurgeEligibilityService`, in `marketplace-orchestrator`) gained a `ProviderProfilePort.findOwnerIds()` purge-guard check
 alongside its existing `AdvertisementPort` one — found while designing `UserDeleteService`'s target
-shape, not previously wired despite `provider-profile-spring-boot-starter/CLAUDE.md` documenting
+shape, not previously wired despite `.claude/rules/provider-profile-spring-boot-starter.md` documenting
 the intent.
+
+**History:**
+- 2026-11-15: was the `ProviderProfilePort.findOwnerIds()` purge guard in `UserService.cleanup()` of `user-spring-boot-starter`; now in `UserCleanupService` and `UserPurgeEligibilityService` in `marketplace-orchestrator`
 
 ---
 
 ## ADR-074: `SettingsOverlay`/`UserOverlay` unified into `AccountOverlay`; Provider Profile gains a View/Edit split
 
 **Status:** Accepted
+
+**Verified:** 2026-11-16
 
 **Applied:** 1
 
@@ -3442,7 +3370,7 @@ split — Settings and the then-new Provider Profile section opened directly int
 with no read-only view first.
 
 **Decision:** `SettingsOverlay` and `UserOverlay` are replaced by one `AccountOverlay`, opened from
-both the header (self-service) and the Users grid (admin/moderator editing another user), with
+both the header (self-service) and the Users grid (an administrator editing another user), with
 three tabs: Name, Settings, Provider Profile. Provider Profile gains the same View/Edit split
 Advertisement/Taxon/City already have (`ProviderProfileViewModeHandler`/
 `ProviderProfileFormOverlayModeHandler`), so all three tabs — and every other domain overlay in the
@@ -3450,11 +3378,12 @@ app — now follow the same View-first, Edit-on-request shape. History/restore f
 ADR-067's shared `EntityActivityOverlay` stacked-overlay mechanism, opened via a
 `.{domain}-history-button` icon button rather than a tab.
 
-Both `AccountNameFormModeHandler`/`SettingsFormModeHandler` gained a defensive
-`AccessEvaluator.canEditUserAccount()` re-check inside `activate()` — the Users grid's Edit action
-reaches a form handler directly, bypassing the View mode's own Edit-button gate (which only blocks
-navigating *into* Edit, not the form's own field/button state once already there), and Settings has
-no View mode to gate at all.
+`AccountNameFormModeHandler` gained a defensive `AccessEvaluator.canEditUserAccount()` re-check
+inside `activate()` — the Users grid's Edit action reaches a form handler directly, bypassing the
+View mode's own Edit-button gate (which only blocks navigating *into* Edit, not the form's own
+field/button state once already there). `SettingsFormModeHandler` has no View mode to gate at all
+and re-checks `AccessEvaluator.isStrictOwner()` instead, since page-size settings are personal and
+the service refuses every other actor; the restore of a past revision follows the same rule.
 
 **Consequences:** the old `UserFormOverlayModeHandler`/`UserViewOverlayModeHandler` classes are
 gone, replaced by `AccountNameFormModeHandler`/`AccountNameViewModeHandler`. Landed in the same
@@ -3547,6 +3476,8 @@ current shape.
 
 **Status:** Accepted
 
+**Verified:** 2026-11-15
+
 **Context:** Verifying the Providers catalog against real running code (not just
 the plan) surfaced two real bugs, both directly caused by the pattern ADR-059/ADR-075 established
 for Advertisement being copied as-is for a second domain:
@@ -3570,7 +3501,7 @@ for Advertisement being copied as-is for a second domain:
   call `navigationRegistry.register(...)` instead of touching `UI.getCurrent().getPage().getHistory()`
   directly — this is the shared per-UI history dispatcher ADR-059 said the next domain would need,
   now built rather than deferred again for a third domain.
-- `SitemapController` (`marketplace-app`, `rest/`) is now a thin adapter over a new
+- `SitemapController` (`marketplace-rest-api`) is now a thin adapter over a new
   `marketplace-orchestrator` service, `SitemapService` — the cache, the `buildSitemap()` page-walk
   over both `AdvertisementReadService`/`ProviderProfileReadService`, and a new `invalidate()` method
   all moved there. `AdvertisementSaveService`/`ProviderProfileSaveService` (already living in the

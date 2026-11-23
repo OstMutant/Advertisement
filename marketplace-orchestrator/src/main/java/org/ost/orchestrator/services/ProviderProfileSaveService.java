@@ -19,13 +19,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-/**
- * Application-level use case: save/delete a provider profile in one transaction, including its
- * category/city assignment, contact-info upsert, audit capture, and owner-or-privileged
- * authorization. 2 direct domain ports (ProviderProfile + Audit) plus the shared
- * {@link TaxonAssignmentWriteService}/{@link ContactAccessService} collaborators -- see
- * .claude/rules/marketplace-orchestrator.md's "≤2 domain *Port types per class" constraint.
- */
+/** Saves or deletes a provider profile in one transaction: assignments, contact info, audit capture, owner-or-privileged authorization and the delete cascade. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -36,23 +30,24 @@ public class ProviderProfileSaveService {
     private final ComponentFactory<AuditPort>             auditPortFactory;
     private final TaxonAssignmentWriteService              taxonAssignmentWriteService;
     private final ContactAccessService                     contactAccessService;
+    private final FeedbackAccessService                    feedbackAccessService;
     private final ProviderProfileDisplayEnrichmentService  displayEnrichmentService;
     private final CurrentLocaleService                     currentLocaleService;
     private final SitemapService                           sitemapService;
     private final AuthorizationService                     authorizationService;
+    private final PromotionRefreshService                  promotionRefreshService;
 
     public Long save(@NonNull ProviderProfileSaveDto dto, @NonNull Long targetUserId, @NonNull Long actorId) {
         Long savedId = tx.execute(status -> {
             boolean isNew = dto.id() == null;
             ProviderProfileDto existing = isNew ? null : loadForEdit(dto.id());
             // An edit is authorized against the profile's real owner, never against the owner the caller names.
-            authorizationService.requireCanOperate(actorId, isNew ? targetUserId : existing.getActorId());
+            authorizationService.requireCanEditAccount(actorId, isNew ? targetUserId : existing.getActorId());
 
             Long id = saveThroughPort(dto, targetUserId, actorId);
 
             Set<Long> catIds = dto.categoryIds() != null ? dto.categoryIds() : Set.of();
-            taxonAssignmentWriteService.replace(EntityType.PROVIDER_PROFILE, id,
-                    TaxonAssignmentWriteService.unionAssignmentIds(catIds, dto.cityTaxonId()));
+            taxonAssignmentWriteService.replace(EntityType.PROVIDER_PROFILE, id, catIds, dto.cityTaxonId());
 
             ContactInfoDto contact = saveContact(id, dto);
 
@@ -125,11 +120,13 @@ public class ProviderProfileSaveService {
             ProviderProfileDto existing = fetchEnriched(id);
             ProviderProfileSnapshotDto snapshot = existing == null ? null : toSnapshot(existing);
             if (snapshot != null) {
-                authorizationService.requireCanOperate(actorId, existing.getActorId());
+                authorizationService.requireCanEditAccount(actorId, existing.getActorId());
                 taxonAssignmentWriteService.clear(EntityType.PROVIDER_PROFILE, id);
             }
             providerProfilePortFactory.get().delete(id, version);
             contactAccessService.delete(EntityType.PROVIDER_PROFILE, id);
+            feedbackAccessService.deleteByEntity(EntityType.PROVIDER_PROFILE, id);
+            promotionRefreshService.entityRemoved(EntityType.PROVIDER_PROFILE, id);
             if (snapshot != null) {
                 auditPortFactory.ifAvailable(p -> p.captureDeletion(id, snapshot, actorId));
             }
@@ -149,7 +146,7 @@ public class ProviderProfileSaveService {
                 contact.map(ContactInfoDto::viber).orElse(null));
     }
 
-    /** Upserts contact_info as part of the same transaction, keyed fresh by (entityType, entityId) -- returns null (skips the write) when neither an existing row nor any new field value exists. */
+    /** Upserts contact_info as part of the same transaction, reusing the existing row's id and version -- returns null (skips the write) when neither an existing row nor any new field value exists. */
     private ContactInfoDto saveContact(@NonNull Long profileId, @NonNull ProviderProfileSaveDto dto) {
         Optional<ContactInfoDto> existing = contactAccessService.find(EntityType.PROVIDER_PROFILE, profileId);
         boolean anyFieldSet = dto.phone() != null || dto.telegram() != null || dto.viber() != null;

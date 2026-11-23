@@ -5,6 +5,7 @@ import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import org.ost.marketplace.ui.query.elements.SortIcon;
 
+/** Horizontal row showing a label with an optional sort icon, followed by filter fields. */
 public class QueryInlineRow extends HorizontalLayout {
 
     public QueryInlineRow(String label, SortIcon sortIcon, Component... filterFields) {

@@ -8,6 +8,7 @@ import org.ost.orchestrator.spi.UiLabelHook;
 import org.ost.platform.advertisement.model.AdKind;
 import org.springframework.stereotype.Component;
 
+/** Supplies localized UI labels to orchestrator audit output. */
 @Component
 @RequiredArgsConstructor
 public class UiLabelHookImpl implements UiLabelHook {
@@ -22,11 +23,6 @@ public class UiLabelHookImpl implements UiLabelHook {
     @Override
     public String labelFor(@NonNull AdKind kind) {
         return i18nService.get(I18nKey.forAdKind(kind));
-    }
-
-    @Override
-    public String markDeleted(@NonNull String name) {
-        return "<s>" + name + "</s>";
     }
 
     @Override

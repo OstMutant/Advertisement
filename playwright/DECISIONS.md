@@ -4,8 +4,9 @@
 
 ## ADR-005: Isolated parallel e2e suite — setup project, own data per test, per-worker accounts with saved sessions
 **Status:** Accepted
+**Changed:** 2026-11-23
 
-**Applied:** 1
+**Applied:** 2
 
 **Context:** The suite ran one worker, in file order, over one shared database: each spec used the
 accounts, categories and cities the previous one left behind. A failed test could not be retried,
@@ -13,8 +14,7 @@ one spec could not run alone, nothing ran side by side, and the full run took 15
 config comment blamed Vaadin; the real causes were shared database rows and shared test accounts.
 
 **Decision:** Keep one shared database and make every test own its data.
-- A `setup` project (`e2e/global.setup.js`) signs up the first administrator on an empty database and
-  skips itself otherwise; the `e2e` project depends on it and runs fully parallel with one retry.
+- A `setup` project (`e2e/global.setup.js`) waits once for the rendered home page of a freshly started application, then logs in the administrator the application created at its start and checks its privileged settings; the `e2e` project depends on it and runs fully parallel with one retry.
 - Every test creates what it needs with unique names (`unique`, `createUser`, REST seeding through
   `_flows/seed.flow.js`) and checks only its own data: list, grid, timeline and count checks filter
   on the test's own title, e-mail or actor first.
@@ -42,6 +42,9 @@ config comment blamed Vaadin; the real causes were shared database rows and shar
   caches survive a truncate) and still runs one file at a time.
 - One shared account for every worker: tests change their own account, and parallel tests would wait on
   one Vaadin session.
+
+**History:**
+- 2026-11-23: was a setup project that signed up the first administrator on an empty database; now it logs in the administrator the application creates at its start, after waiting for the rendered home page; reason: registration never promotes anyone, and a freshly started application answers its first pages slowly.
 
 ---
 
@@ -75,20 +78,22 @@ already uses.
 ## ADR-001: data-testid convention for form field selectors
 **Status:** Accepted
 
+**Verified:** 2026-11-15
+
 **Applied:** 1
 
 **Context:** Vaadin's Shadow DOM makes CSS-class selectors fragile and theme-dependent.
 Stable, intent-expressing selectors are needed that survive theming changes.
 
 **Decision:** All `Ui*` field components (`UiTextField`, `UiPasswordField`, `UiEmailField`,
-`UiTextArea`, `UiComboBox`) set `data-testid` on their root element in `configure()`.
+`UiTextArea`, `UiComboBox`) set `data-testid` on their root element in their constructor.
 The value is the `I18nKey` name converted to kebab-case
 (e.g. `SIGNUP_EMAIL_LABEL` → `"signup-email-label"`).
 
 **Consequences:**
 - Playwright selects via `page.getByTestId('signup-email-label').locator('input')` —
   note the inner `input` selector due to Shadow DOM.
-- `data-testid` must be set in `configure()`, never in `init()`.
+- `data-testid` must be set in the constructor, never in `init()`.
 
 ---
 

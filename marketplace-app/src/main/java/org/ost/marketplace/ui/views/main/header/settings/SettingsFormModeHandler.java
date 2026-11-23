@@ -42,14 +42,14 @@ import java.util.List;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
-/** {@code AccountOverlay}'s Settings tab -- has no View mode, so re-checks
- *  {@code canEditUserAccount} itself. */
+/** Settings section in Edit mode, which has no View mode; page-size settings are personal, so only their owner can edit or restore them. */
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor
 public class SettingsFormModeHandler extends AbstractFormOverlayModeHandler<SettingsEditDto>
         implements Configurable<SettingsFormModeHandler, SettingsFormModeHandler.Parameters>, I18nParams {
 
+    /** The form is keyed by userId alone; its edit DTO is built from that id and the loaded settings, so no other identity is passed in. */
     @Value
     @lombok.Builder
     public static class Parameters {
@@ -91,7 +91,7 @@ public class SettingsFormModeHandler extends AbstractFormOverlayModeHandler<Sett
         SettingsEditDto dto = toEditDto(params.getUserId(), current);
 
         // Settings has no View mode to gate an Edit button on, unlike Name/Provider Profile.
-        boolean canEdit = access.canEditUserAccount(params.getUserId());
+        boolean canEdit = access.isStrictOwner(params.getUserId());
 
         saveButton = new UiPrimaryButton(getValue(SETTINGS_SAVE_BUTTON));
         saveButton.setVisible(canEdit);
@@ -142,12 +142,13 @@ public class SettingsFormModeHandler extends AbstractFormOverlayModeHandler<Sett
     }
 
     private UiIconButton buildHistoryButton() {
+        boolean canEdit = access.isStrictOwner(params.getUserId());
         UiIconButton historyBtn = new UiIconButton(getValue(SETTINGS_ACTIVITY_BUTTON), VaadinIcon.CLOCK.create());
         historyBtn.addClassName("settings-history-button");
         historyBtn.addClickListener(_ -> entityActivityOverlay.openFor(EntityActivityOverlay.Parameters.builder()
                 .entityRef(new EntityRef(EntityType.USER_SETTINGS, params.getUserId()))
                 .userId(params.getUserId())
-                .canOperate(true)
+                .canOperate(canEdit)
                 .parentSteps(params.getBreadcrumbSteps())
                 .parentFormLabel(getValue(SETTINGS_SECTION_TITLE))
                 .currentLabelKey(SETTINGS_ACTIVITY_BUTTON)
@@ -157,15 +158,18 @@ public class SettingsFormModeHandler extends AbstractFormOverlayModeHandler<Sett
     }
 
     public boolean save() {
-        return binder.save(dto -> userProfileService.saveSettings(access.getCurrentUserId(), dto.getId(), UserSettingsDto.builder()
-                .adsPageSize(dto.getAdsPageSize() != null ? dto.getAdsPageSize() : PaginationDefaults.DEFAULT_PAGE_SIZE)
-                .usersPageSize(dto.getUsersPageSize() != null ? dto.getUsersPageSize() : PaginationDefaults.DEFAULT_PAGE_SIZE)
-                .timelinePageSize(dto.getTimelinePageSize() != null ? dto.getTimelinePageSize() : PaginationDefaults.DEFAULT_PAGE_SIZE)
-                .providerProfilesPageSize(dto.getProviderProfilesPageSize() != null ? dto.getProviderProfilesPageSize() : PaginationDefaults.DEFAULT_PAGE_SIZE)
-                .feedbackPageSize(dto.getFeedbackPageSize() != null ? dto.getFeedbackPageSize() : PaginationDefaults.DEFAULT_PAGE_SIZE)
-                .moderationPageSize(dto.getModerationPageSize() != null ? dto.getModerationPageSize() : PaginationDefaults.DEFAULT_PAGE_SIZE)
-                .version(dto.getVersion())
-                .build()));
+        return binder.save(dto -> {
+            userProfileService.saveSettings(access.getCurrentUserId(), dto.getId(), UserSettingsDto.builder()
+                    .adsPageSize(dto.getAdsPageSize() != null ? dto.getAdsPageSize() : PaginationDefaults.DEFAULT_PAGE_SIZE)
+                    .usersPageSize(dto.getUsersPageSize() != null ? dto.getUsersPageSize() : PaginationDefaults.DEFAULT_PAGE_SIZE)
+                    .timelinePageSize(dto.getTimelinePageSize() != null ? dto.getTimelinePageSize() : PaginationDefaults.DEFAULT_PAGE_SIZE)
+                    .providerProfilesPageSize(dto.getProviderProfilesPageSize() != null ? dto.getProviderProfilesPageSize() : PaginationDefaults.DEFAULT_PAGE_SIZE)
+                    .feedbackPageSize(dto.getFeedbackPageSize() != null ? dto.getFeedbackPageSize() : PaginationDefaults.DEFAULT_PAGE_SIZE)
+                    .moderationPageSize(dto.getModerationPageSize() != null ? dto.getModerationPageSize() : PaginationDefaults.DEFAULT_PAGE_SIZE)
+                    .version(dto.getVersion())
+                    .build());
+            dto.setVersion(userProfileService.loadSettings(dto.getId()).getVersion());
+        });
     }
 
     public void afterSave(boolean success) {
@@ -179,7 +183,7 @@ public class SettingsFormModeHandler extends AbstractFormOverlayModeHandler<Sett
     }
 
     private void handleRestoreFromActivity(Long snapshotId) {
-        auditQueryService.getSnapshotContent(access.getCurrentUserId(), params.getUserId(), snapshotId, EntityType.USER_SETTINGS, SettingsSnapshotDto.class)
+        auditQueryService.getSnapshotContent(access.getCurrentUserId(), EntityType.USER_SETTINGS, params.getUserId(), snapshotId, SettingsSnapshotDto.class)
                 // Restore only stages values; save() checks the current DB version, which snapshots do not carry.
                 .map(c -> snapshotMapper.toSettings(c.snapshotData(),
                         userProfileService.loadSettings(params.getUserId()).getVersion()))

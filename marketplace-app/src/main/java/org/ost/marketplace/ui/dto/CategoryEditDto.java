@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/** Mutable category form model with English and Ukrainian name and description. */
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder

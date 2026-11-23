@@ -66,6 +66,8 @@ visibly; both containers are bumped and rebuilt the same way.
 
 **Status:** Accepted
 
+**Applied:** 1
+
 **Context:** MinIO Community Edition's GitHub repo was archived upstream 2026-04-25 after a
 maintenance wind-down — license changed Apache 2.0 → AGPLv3 (2025-05), Admin GUI removed, Docker
 Hub publishing stopped. No further upstream security fixes will land on it. The project needed a
@@ -73,7 +75,8 @@ replacement local S3-compatible storage backend for `scripts/deploy-and-run/`'s 
 `scripts/ci/dagu/ci.yaml`'s isolated e2e stack.
 
 **Decision:** Replaced MinIO with SeaweedFS (`chrislusf/seaweedfs` image) — Apache 2.0 licensed,
-actively maintained (36+ committers/12mo, 35.3k stars). `weed server -s3` runs
+actively maintained (36+ committers/12mo, 35.3k stars). The image is pinned to an explicit
+version tag, bumped on purpose, not left on `latest`. `weed server -s3` runs
 master+volume+filer+S3-gateway as one process; `s3.json` identities (admin write + anonymous
 bucket-scoped read) generated inline at container startup from `.env`-sourced credentials, passed
 as real container environment variables (not embedded in the generating shell string, to avoid
@@ -135,6 +138,8 @@ deterministic primitive for this exact class of problem.
 
 **Status:** Accepted
 
+**Changed:** 2026-11-15
+
 **Context:** The agent's `Monitor` tool tails a backgrounded script's raw stdout directly, so every
 raw log line (Testcontainers/Maven chatter especially) lands in the agent's own context regardless
 of whether it comments on it — cost scales with a script's log verbosity, not its actual signal.
@@ -155,16 +160,18 @@ Two real findings shaped the implementation, not assumptions: `jq` is not instal
 this sandbox and is not a dependency of any other script in this repo — confirmed directly before
 use, so `profiles/agentic.sh` parses the fixed-shape JSON via targeted `sed` instead (`jq` stays a
 real dependency only of the `generic` profile's model-narration fallback, guarded with a visible
-error instead of a silent failure if missing). `scripts/deploy-and-run.sh` has no execute bit in
-this checkout, and this project's own convention always invokes scripts via an explicit `bash
-scripts/X.sh` — `run.sh`'s script-name detection recognizes an interpreter prefix (`bash`/`sh`/
-`python3`) and reads the real script from the next argument instead of the interpreter's own name.
+error instead of a silent failure if missing). This project's own convention always invokes
+scripts via an explicit `bash scripts/X.sh` — `run.sh`'s script-name detection recognizes an
+interpreter prefix (`bash`/`sh`/`python3`) and reads the real script from the next argument
+instead of the interpreter's own name.
 
 `scripts/deploy-and-run/run.sh` gained 3 additional `emit_agentic_success_block` calls
 (infra/build/start-container, alongside its existing `start-application`) so the checklist reflects
-real step boundaries instead of one coarse marker per script. `ci.sh` is explicitly excluded — it
-keeps its own existing Dagu-API-based `watch-run.py` mechanism (already gives exact, mechanical,
-parallel-branch-aware step status for free; this tool would only duplicate it).
+real step boundaries instead of one coarse marker per script. `ci.sh` is wrapped too
+(`bash scripts/activity-monitor.sh -- bash scripts/ci.sh --foreground`, step labels in
+`scripts/activity-monitor/run.sh`): `--foreground` blocks on `scripts/ci/dagu-rest-run-monitor.py`,
+which polls Dagu's REST API and prints the same `AGENTIC_*_BLOCK` markers, so the tool adds no
+step-status mechanism of its own for `ci.sh`.
 
 **Rejected alternatives:**
 - A `PostToolUse` hook intercepting `Monitor`'s own tool-call result to redact/narrate before the
@@ -194,6 +201,9 @@ container-associated steps. A CPU-usage-based "is it actually working" signal wa
 rejected: this project's heaviest steps delegate real work into Docker containers, invisible to the
 wrapping script's own host process tree, so a CPU check would read near-zero exactly during the
 steps most worth watching.
+
+**History:**
+- 2026-11-15: was `ci.sh` excluded from the wrapper, keeping its own `watch-run.py` mechanism; now `ci.sh` runs wrapped with `--foreground` over `dagu-rest-run-monitor.py`.
 
 ---
 
@@ -278,43 +288,49 @@ commands as the canonical way to run it.
 ---
 
 ## ADR-002: scripts/ folder for all developer scripts
-**Status:** Accepted, with one carved-out exception — see the update note below.
+**Status:** Accepted
+
+**Changed:** 2026-11-15
 
 **Context:** Root-level scripts cluttered the project root. Scripts are developer tooling,
 not project artifacts.
 
 **Decision:** All root-level developer scripts (`.bat`, `.sh`) except `mvn.bat` live in `scripts/`.
 Each script resolves the project root via `cd /d "%~dp0.."` (bat) or `$(dirname "$0")/..` (sh).
+The one named exception is the two tooling groups that generate and verify docs, which sit beside
+their own output: `docs/architecture/scripts/` (`architecture-model.json`/`architecture-map.html`)
+and `.claude/nav/scripts/` (`adr-index.md`). Every other script-group directory (`scripts/ci/`,
+`scripts/sonar/`, `scripts/build-and-test/`, etc.) lives under `scripts/`.
 
 **Consequences:** `mvn.bat` stays at the root — invoked too frequently during development
-to be ergonomic elsewhere.
+to be ergonomic elsewhere. The two doc-tooling groups sit beside the docs they generate or verify
+because navigation convenience outweighs one home for every script in this narrow case.
 
-**Update (exception carved out):** `scripts/architecture/` and `scripts/ai/` moved to
-`docs/architecture/scripts/` and `.claude/nav/scripts/` respectively — a deliberate exception to this
-ADR's "all developer scripts live in `scripts/`" rule, chosen for navigation convenience: both
-directories exist purely to generate/verify the docs they now sit next to
-(`architecture-model.json`/`architecture-map.html`, `adr-index.md`), so keeping them beside their
-own output outweighs strict adherence to the original one-home-for-all-scripts rule for this one
-case. Every other script-group directory (`scripts/ci/`, `scripts/sonar/`, `scripts/build-and-test/`,
-etc.) still lives under `scripts/` per the original decision — this is a narrow, named exception,
-not a reversal.
+**History:**
+- 2026-11-15: was all developer scripts under `scripts/`, including `scripts/architecture/` and `scripts/ai/`; now those two groups live in `docs/architecture/scripts/` and `.claude/nav/scripts/`; reason: both exist only to generate or verify the docs next to them
 
 ---
 
 ## ADR-003: deploy-and-run.sh startup detection
 **Status:** Accepted
 
+**Verified:** 2026-11-15
+
 **Context:** Polling `docker logs` repeatedly wastes cycles and adds arbitrary sleep delays if
 done naively (e.g. tight-loop with no sleep, or re-reading the whole log unnecessarily often).
 
 **Decision:** `scripts/deploy-and-run/run.sh` waits for `"Started Application"` via a
-`while`/`sleep 2` polling loop against `docker logs` (non-streaming — re-reads the full log each
-iteration rather than following it with `-f`), with the timeout tracked via `$SECONDS`:
+`while`/`sleep 2` polling loop (`wait_for_app()`) against `docker logs` (non-streaming — re-reads
+the full log each iteration rather than following it with `-f`), with the timeout tracked via
+`$SECONDS`; it returns 0 on the marker, 1 on a Liquibase checksum mismatch and 2 on a stopped
+container or the timeout, and the caller prints the `=== FAILED` line:
 ```bash
 end=$((SECONDS + 180))
 while true; do
-  if docker logs "$APP_CONTAINER" 2>&1 | grep -q "Started Application"; then break; fi
-  if [ $SECONDS -ge $end ]; then echo "=== FAILED: startup timed out ==="; exit 1; fi
+  logs=$(docker logs "$APP_CONTAINER" 2>&1)
+  if grep -q "Started Application" <<<"$logs"; then return 0; fi
+  if grep -q "changesets check sum\|ValidationFailedException" <<<"$logs"; then return 1; fi
+  if [ $SECONDS -ge $end ]; then return 2; fi
   sleep 2
 done
 ```
@@ -326,6 +342,8 @@ polling interval (2s) and timeout (180s).
 
 ## ADR-004: run-all-tests.sh — real 3-way parallelism (unit, integration, Playwright)
 **Status:** Accepted
+
+**Verified:** 2026-11-15
 
 **Context:** Running unit tests, integration tests, and Playwright one at a time during daily
 iteration is slow. Naive full 3-way parallelism has a real hazard: unit and integration tests both
@@ -344,7 +362,7 @@ start, neither one writes to shared state anymore, only reads it, eliminating th
 parallel with that call, `run-all-tests/run.sh` runs `deploy-and-run.sh` (always clearing app data
 first — `--reset-only-db` by default, `--reset` when `--reset` is passed to `run-all-tests.sh`)
 sequentially, then `playwright.sh` once that succeeds. Each suite's own flags/scenario args are
-grouped behind `--unit "..."` / `--integration "..."` / `--playwright "..."` and forwarded
+grouped behind `--unit-test "..."` / `--integration-test "..."` / `--playwright "..."` and forwarded
 unchanged — no new flag vocabulary, no duplication of each script's own argument parsing.
 
 **Consequences:** Verified end to end: real 3-way parallelism (unit ‖ integration ‖ Playwright),
@@ -362,10 +380,12 @@ iteration outside `run-all-tests.sh` goes through `bash scripts/build-and-test.s
 
 **Status:** Accepted
 
+**Verified:** 2026-11-15
+
 **Context:** DB name/user/password (`experiments`/`experiments_user`/`experiments_user_password`)
-and MinIO/S3 credentials (`admin`/`admin12345`, bucket `advertisement`, region `us-east-1`) were
+and S3 credentials (`admin`/`admin12345`, bucket `advertisement`, region `us-east-1`) were
 each hardcoded independently across 4-5 files of different formats: `docker-compose.db.yml`,
-`docker-compose.minio.yml`, `docker-compose.app.yml`, `application-dev.yml`,
+`docker-compose.seaweedfs.yml`, `docker-compose.app.yml`, `application-dev.yml`,
 `scripts/deploy-and-run.sh`, `scripts/deploy-and-run/reset.sh` — the same class of duplication already closed
 for `POSTGRES_IMAGE` alone. Not a live bug (every copy still agreed), but a real drift risk:
 changing one copy and missing the others fails as a confusing "connection refused" at runtime,
@@ -373,8 +393,8 @@ not a build error.
 
 **Decision:** Extend the repo-root `.env` (Docker Compose's native mechanism, already used for
 `POSTGRES_IMAGE`) with `DB_NAME`/`DB_USER`/`DB_PASSWORD`/`DB_PORT`/`S3_ACCESS_KEY`/`S3_SECRET_KEY`/
-`S3_BUCKET`/`S3_REGION`/`S3_PORT`. Docker Compose files (`docker-compose.db.yml`/`.minio.yml`/
-`.app.yml`) reference `${VAR}` directly — including inside `minio-init`'s inline shell entrypoint,
+`S3_BUCKET`/`S3_REGION`/`S3_PORT`. Docker Compose files (`docker-compose.db.yml`/`.seaweedfs.yml`/
+`.app.yml`) reference `${VAR}` directly — including inside `seaweedfs-init`'s inline shell entrypoint,
 since Compose substitutes `${VAR}` in any string field, not just `environment:` blocks.
 `marketplace-app/application-dev.yml` uses `${VAR:default}` Spring placeholder syntax, with the
 default matching `.env`'s current value exactly — a deliberate safety net so an IDE dev run (which
@@ -383,15 +403,15 @@ second copy of the value, an acknowledged residual duplication Spring's inabilit
 `.env` files makes unavoidable without extra script plumbing IDE runs don't go through anyway.
 
 **`scripts/deploy-and-run.sh` / `scripts/deploy-and-run/reset.sh` — the tricky part:** both already had
-`VAR="${VAR:-literal-default}"` override variables (`DB_PORT`, `MINIO_PORT`, etc.) that
-`scripts/ci/entrypoint.sh` relies on for its isolated e2e stack (e.g. `DB_PORT=15432`). A naive
+`VAR="${VAR:-literal-default}"` override variables (`DB_PORT`, `SEAWEEDFS_PORT`, etc.) that
+`scripts/ci/docker-entrypoint.sh` relies on for its isolated e2e stack (e.g. `DB_PORT=15432`). A naive
 `set -a; source .env; set +a` would unconditionally overwrite any already-exported value —
 including a CI override — since plain shell assignment doesn't check whether a var came from a
 prior export. Instead, `.env` is parsed into `ENV_*`-prefixed variables (never exported directly),
 then used only as the *second* fallback tier: `DB_PORT="${DB_PORT:-${ENV_DB_PORT:-5432}}"`. This
 preserves the exact existing override precedence (explicit env var wins, `.env` is the new
 fallback default, the old hardcoded literal is now only the last-resort fallback if `.env` itself
-is missing) — confirmed via a full `bash scripts/deploy-and-run.sh --reset` (fresh DB/MinIO
+is missing) — confirmed via a full `bash scripts/deploy-and-run.sh --reset` (fresh DB/S3
 volumes+containers+image) and a full Playwright e2e run (48/48 green).
 
 `playwright/run.sh`'s DB/S3-flag `echo` lines (a printed usage-example message, not runtime logic)
@@ -408,13 +428,13 @@ issue's own item 5).
 DB_PORT=5432` both refer to the **container-internal** Docker-network port (`db`'s own listening
 port, always 5432 regardless of the host-side `${DB_PORT}` mapping) — conflating this with the
 host-facing `.env` value would be semantically wrong even though they share the same number today.
-Same reasoning for `S3_ENDPOINT: http://minio:9000` (minio's internal port). Only genuinely
+Same reasoning for `S3_ENDPOINT: http://seaweedfs:9000` (seaweedfs's internal port). Only genuinely
 host-facing occurrences (`S3_PUBLIC_URL`, the host port mappings themselves) were parameterized.
 
 **Consequences:**
-- Renaming a DB user or rotating a MinIO credential going forward is a one-line `.env` change
+- Renaming a DB user or rotating an S3 credential going forward is a one-line `.env` change
   instead of a 4-5-file hunt — the drift-risk class of bug this ADR closes.
-- `scripts/ci/entrypoint.sh`'s isolated e2e stack (port overrides via env vars) is unaffected —
+- `scripts/ci/docker-entrypoint.sh`'s isolated e2e stack (port overrides via env vars) is unaffected —
   verified its override precedence survives the `.env`-as-fallback change.
 - Explicitly out of scope, per the originating issue: secrets management (these remain committed,
   non-production dev credentials, same as before — moving them to `.env` is a pure refactor, not

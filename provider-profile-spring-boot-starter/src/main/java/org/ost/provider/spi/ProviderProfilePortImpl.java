@@ -2,9 +2,12 @@ package org.ost.provider.spi;
 
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
+import org.ost.platform.core.model.SqlColumn;
+import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.providerprofile.dto.ProviderProfileDto;
 import org.ost.platform.providerprofile.dto.ProviderProfileFilterDto;
 import org.ost.platform.providerprofile.dto.ProviderProfileSaveDto;
+import org.ost.platform.providerprofile.dto.ProviderProfileScope;
 import org.ost.platform.providerprofile.spi.ProviderProfilePort;
 import org.ost.provider.services.ProviderProfileService;
 import org.springframework.data.domain.Sort;
@@ -12,11 +15,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-/** Pure delegation to {@link ProviderProfileService} -- no business logic of its own, per this
- *  project's {@code *PortImpl} convention. */
+/** Pure delegation to {@link ProviderProfileService} -- no business logic of its own. */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -25,13 +28,13 @@ public class ProviderProfilePortImpl implements ProviderProfilePort {
     private final ProviderProfileService service;
 
     @Override
-    public List<ProviderProfileDto> getFiltered(@NonNull ProviderProfileFilterDto filter, int page, int size, @NonNull Sort sort) {
-        return service.getFiltered(filter, page, size, sort);
+    public List<ProviderProfileDto> getFiltered(@NonNull ProviderProfileFilterDto filter, int page, int size, @NonNull Sort sort, @NonNull ProviderProfileScope scope) {
+        return service.getFiltered(filter, page, size, sort, scope);
     }
 
     @Override
-    public int count(@NonNull ProviderProfileFilterDto filter) {
-        return service.count(filter);
+    public int count(@NonNull ProviderProfileFilterDto filter, @NonNull ProviderProfileScope scope) {
+        return service.count(filter, scope);
     }
 
     @Override
@@ -42,6 +45,16 @@ public class ProviderProfilePortImpl implements ProviderProfilePort {
     @Override
     public Optional<ProviderProfileDto> findByActorId(@NonNull Long actorId) {
         return service.findByActorId(actorId);
+    }
+
+    @Override
+    public Map<Long, ProviderProfileDto> findByIds(@NonNull Set<Long> ids) {
+        return service.findByIds(ids);
+    }
+
+    @Override
+    public Map<Long, ProviderProfileDto> findByActorIds(@NonNull Set<Long> actorIds) {
+        return service.findByActorIds(actorIds);
     }
 
     @Override
@@ -64,5 +77,10 @@ public class ProviderProfilePortImpl implements ProviderProfilePort {
     @Override
     public Set<Long> findOwnerIds(@NonNull Set<Long> userIds) {
         return service.findOwnerIds(userIds);
+    }
+
+    @Override
+    public SqlPredicate existsPredicate(@NonNull SqlColumn profileId) {
+        return service.existsPredicate(profileId);
     }
 }

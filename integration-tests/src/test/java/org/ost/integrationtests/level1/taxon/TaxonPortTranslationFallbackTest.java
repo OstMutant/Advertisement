@@ -25,24 +25,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Covers improvement-045 item 6: {@code DefaultTaxonPort.resolveTranslation()}'s three-tier
- * fallback (requested locale → configured default locale → first available → blank), which is
- * package-private and has no direct impact of its own — it only matters through the public
- * {@link TaxonPort#findById} contract that calls it. Tested through that public contract instead
- * of reaching into the package-private method directly, so this exercises real behavior (real SQL,
- * real service wiring) rather than an implementation detail in isolation — see the
- * private-method-testing policy in {@code .claude/nav/adr-index.md}.
- *
- * <p>Fixture setup goes through {@link TaxonRepository}/{@link TaxonTranslationRepository}
- * directly, not {@code TaxonPort.create()} — {@code TaxonService.create()}'s own validation
- * requires a translation for every configured {@code supportedLocales} entry, so the public
- * creation path can never actually produce the incomplete-translation state this fallback logic
- * exists to handle. That state is real nonetheless: e.g. a taxon created before a new locale was
- * added to {@code supportedLocales} would be missing a translation for it. Repository-level
- * fixture setup simulates exactly that, the same way {@code TaxonRepositoryTest} already builds
- * entities directly rather than through {@code TaxonService}.</p>
- */
+/** Verifies the three-tier translation fallback of {@code TaxonPort.findById} with translations missing for some locales. */
 @SpringBootTest(classes = {
         TaxonAutoConfiguration.class,
         RepositoryTestSupport.class
@@ -119,25 +102,7 @@ class TaxonPortTranslationFallbackTest extends AbstractPostgresIntegrationTest {
         assertThat(result.get().getName()).isEmpty();
     }
 
-    /**
-     * Covers improvement-050 item 3: anonymous visitors' browser locale can carry a region
-     * (e.g. {@code uk-UA}, via Vaadin's {@code ui.getSession().getLocale()}), unlike a logged-in
-     * user's saved locale which is always a plain language code. Before the fix,
-     * {@code resolveTranslation()} compared via {@code Locale.toLanguageTag()} ({@code "uk-UA"}),
-     * which never matches a stored {@code "uk"} translation on tier 1 even though one exists.
-     * Fixed by comparing via {@code Locale.getLanguage()} instead, matching
-     * {@code LocaleSelectorComponent}'s already-correct pattern.
-     *
-     * <p>Deliberately requests {@code uk-UA} (not {@code en-US}) against a taxon that has
-     * <em>both</em> a {@code uk} and an {@code en} translation, with {@code
-     * TaxonProperties.defaultLocale()} defaulting to {@code en}: this is the only shape that
-     * actually distinguishes "tier 1 matched" from "fell through to tier 2" — tier 2's own
-     * comparison (against the configured default locale, never region-qualified) was never buggy,
-     * so a same-language request (e.g. {@code en-US} against an {@code en} default) would return
-     * the same translation via tier 2 even with the bug present, silently passing either way. A
-     * mismatched-language request makes tier 1 and tier 2 resolve to different translations, so
-     * only the correct tier produces {@code "Електроніка"}.</p>
-     */
+    /** Verifies a region-qualified request (uk-UA) matches the exact-language translation on tier 1, not the default-locale tier. */
     @Test
     void findById_regionQualifiedRequestedLocale_stillMatchesExactLanguageOnTier1() {
         Long id = createTaxonWithTranslations(

@@ -18,6 +18,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/** Tests that ApiKeyManagementService delegates to ApiKeyPort and reports empty or false when the starter is absent. */
 @ExtendWith(MockitoExtension.class)
 class ApiKeyManagementServiceTest {
 

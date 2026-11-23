@@ -8,31 +8,27 @@ import org.ost.advertisement.repository.AdvertisementRepository;
 import org.ost.advertisement.services.AdvertisementService;
 import org.ost.integrationtests.support.AdvertisementServiceTestSupport;
 import org.ost.platform.advertisement.dto.AdvertisementFilterDto;
-import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
 import org.ost.platform.core.ComponentFactory;
+import org.ost.platform.core.OptionalComponentUnavailableException;
 import org.ost.platform.core.model.EntityType;
+import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.taxon.spi.TaxonPort;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
-import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/**
- * Covers {@link AdvertisementService#getFiltered}/{@code count}'s delegation to
- * {@link TaxonPort#resolveCategoryAndCityFilter} — the tri-state AND-combine logic itself (no
- * filter / match-nothing / match-these-ids) is covered directly against the real default method in
- * {@code TaxonPortResolveCategoryAndCityFilterTest}, not re-verified here.
- */
+/** Covers the delegation of {@link AdvertisementService}'s query and count to {@link TaxonPort#categoryAndCityPredicate}, including the no-restriction and starter-absent cases. */
 @ExtendWith(MockitoExtension.class)
 class AdvertisementServiceCategoryFilterTest {
 
@@ -48,61 +44,94 @@ class AdvertisementServiceCategoryFilterTest {
     }
 
     @Test
-    void getFiltered_taxonFilterResolvesToEmpty_appliesNoRestriction() {
+    void getFiltered_taxonPredicateResolved_passesPredicateToRepository() {
+        AdvertisementFilterDto filter = AdvertisementFilterDto.builder().categoryIds(Set.of(1L)).build();
+        SqlPredicate predicate = new SqlPredicate("a.id = :_one", Map.of("_one", 100L));
+        when(taxonPortFactory.get()).thenReturn(taxonPort);
+        when(taxonPort.categoryAndCityPredicate(EntityType.ADVERTISEMENT, AdvertisementRepository.ID, Set.of(1L), null)).thenReturn(Optional.of(predicate));
+
+        newService().getFiltered(filter, 0, 10, Sort.unsorted());
+
+        verify(repository).findByFilter(eq(filter), any(Pageable.class), eq(predicate));
+    }
+
+    @Test
+    void getFiltered_cityAndCategoriesRequested_passesBothToThePort() {
+        AdvertisementFilterDto filter = AdvertisementFilterDto.builder().categoryIds(Set.of(1L)).cityTaxonId(7L).build();
+        SqlPredicate predicate = new SqlPredicate("a.id = :_one", Map.of("_one", 100L));
+        when(taxonPortFactory.get()).thenReturn(taxonPort);
+        when(taxonPort.categoryAndCityPredicate(EntityType.ADVERTISEMENT, AdvertisementRepository.ID, Set.of(1L), 7L)).thenReturn(Optional.of(predicate));
+
+        newService().getFiltered(filter, 0, 10, Sort.unsorted());
+
+        verify(repository).findByFilter(eq(filter), any(Pageable.class), eq(predicate));
+    }
+
+    @Test
+    void getFiltered_taxonStarterAbsentAndCategoriesRequested_throwsUnavailableAndQueriesNothing() {
+        AdvertisementFilterDto filter = AdvertisementFilterDto.builder().categoryIds(Set.of(1L)).build();
+        when(taxonPortFactory.get()).thenThrow(new OptionalComponentUnavailableException(TaxonPort.class, new RuntimeException()));
+        AdvertisementService service = newService();
+
+        assertThatThrownBy(() -> service.getFiltered(filter, 0, 10, Sort.unsorted()))
+                .isInstanceOf(OptionalComponentUnavailableException.class);
+
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void getFiltered_taxonStarterAbsentAndCityRequested_throwsUnavailableAndQueriesNothing() {
+        AdvertisementFilterDto filter = AdvertisementFilterDto.builder().cityTaxonId(7L).build();
+        when(taxonPortFactory.get()).thenThrow(new OptionalComponentUnavailableException(TaxonPort.class, new RuntimeException()));
+        AdvertisementService service = newService();
+
+        assertThatThrownBy(() -> service.getFiltered(filter, 0, 10, Sort.unsorted()))
+                .isInstanceOf(OptionalComponentUnavailableException.class);
+
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void getFiltered_noTaxonFilterRequested_passesNullPredicateWithoutTouchingTheTaxonPort() {
         AdvertisementFilterDto filter = AdvertisementFilterDto.builder().categoryIds(null).build();
-        when(taxonPortFactory.findIfAvailable()).thenReturn(Optional.of(taxonPort));
-        when(taxonPort.resolveCategoryAndCityFilter(EntityType.ADVERTISEMENT, null, null)).thenReturn(Optional.empty());
-        when(repository.findByFilter(eq(filter), any(Pageable.class), isNull())).thenReturn(List.of());
 
         newService().getFiltered(filter, 0, 10, Sort.unsorted());
 
         verify(repository).findByFilter(eq(filter), any(Pageable.class), isNull());
+        verifyNoInteractions(taxonPortFactory);
     }
 
     @Test
-    void getFiltered_taxonFilterResolvesToEmptySet_returnsEmptyWithoutQueryingRepository() {
+    void count_taxonPredicateResolved_passesPredicateToRepository() {
         AdvertisementFilterDto filter = AdvertisementFilterDto.builder().categoryIds(Set.of(1L)).build();
-        when(taxonPortFactory.findIfAvailable()).thenReturn(Optional.of(taxonPort));
-        when(taxonPort.resolveCategoryAndCityFilter(EntityType.ADVERTISEMENT, Set.of(1L), null)).thenReturn(Optional.of(Set.of()));
+        SqlPredicate predicate = new SqlPredicate("a.id = :_one", Map.of("_one", 100L));
+        when(taxonPortFactory.get()).thenReturn(taxonPort);
+        when(taxonPort.categoryAndCityPredicate(EntityType.ADVERTISEMENT, AdvertisementRepository.ID, Set.of(1L), null)).thenReturn(Optional.of(predicate));
 
-        List<AdvertisementInfoDto> result = newService().getFiltered(filter, 0, 10, Sort.unsorted());
+        newService().count(filter);
 
-        assertThat(result).isEmpty();
-        verify(repository, never()).findByFilter(any(), any(), any());
+        verify(repository).countByFilter(eq(filter), eq(predicate));
     }
 
     @Test
-    void getFiltered_taxonFilterResolvesToIds_appliesResolvedIds() {
+    void count_taxonStarterAbsentAndCategoriesRequested_throwsUnavailableAndQueriesNothing() {
         AdvertisementFilterDto filter = AdvertisementFilterDto.builder().categoryIds(Set.of(1L)).build();
-        when(taxonPortFactory.findIfAvailable()).thenReturn(Optional.of(taxonPort));
-        when(taxonPort.resolveCategoryAndCityFilter(EntityType.ADVERTISEMENT, Set.of(1L), null)).thenReturn(Optional.of(Set.of(100L, 200L)));
-        when(repository.findByFilter(eq(filter), any(Pageable.class), eq(Set.of(100L, 200L)))).thenReturn(List.of());
+        when(taxonPortFactory.get()).thenThrow(new OptionalComponentUnavailableException(TaxonPort.class, new RuntimeException()));
+        AdvertisementService service = newService();
 
-        newService().getFiltered(filter, 0, 10, Sort.unsorted());
+        assertThatThrownBy(() -> service.count(filter))
+                .isInstanceOf(OptionalComponentUnavailableException.class);
 
-        verify(repository).findByFilter(eq(filter), any(Pageable.class), eq(Set.of(100L, 200L)));
+        verifyNoInteractions(repository);
     }
 
     @Test
-    void getFiltered_taxonStarterAbsent_appliesNoRestriction() {
-        AdvertisementFilterDto filter = AdvertisementFilterDto.builder().categoryIds(Set.of(1L)).build();
-        when(taxonPortFactory.findIfAvailable()).thenReturn(Optional.empty());
-        when(repository.findByFilter(eq(filter), any(Pageable.class), isNull())).thenReturn(List.of());
+    void count_noTaxonFilterRequested_passesNullPredicateWithoutTouchingTheTaxonPort() {
+        AdvertisementFilterDto filter = AdvertisementFilterDto.builder().categoryIds(null).build();
 
-        newService().getFiltered(filter, 0, 10, Sort.unsorted());
+        newService().count(filter);
 
-        verify(repository).findByFilter(eq(filter), any(Pageable.class), isNull());
-    }
-
-    @Test
-    void count_taxonFilterResolvesToEmptySet_returnsZeroWithoutQueryingRepository() {
-        AdvertisementFilterDto filter = AdvertisementFilterDto.builder().categoryIds(Set.of(1L)).build();
-        when(taxonPortFactory.findIfAvailable()).thenReturn(Optional.of(taxonPort));
-        when(taxonPort.resolveCategoryAndCityFilter(EntityType.ADVERTISEMENT, Set.of(1L), null)).thenReturn(Optional.of(Set.of()));
-
-        int result = newService().count(filter);
-
-        assertThat(result).isZero();
-        verify(repository, never()).countByFilter(any(), any());
+        verify(repository).countByFilter(eq(filter), isNull());
+        verifyNoInteractions(taxonPortFactory);
     }
 }

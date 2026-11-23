@@ -7,7 +7,8 @@
 #   are recognised mechanically, for free; anything else falls back to a single cheap-model
 #   narration call per batch (never a per-line call). Pass/fail is always the wrapped command's own
 #   real exit code -- narration never decides it.
-# Usage: scripts/activity-monitor.sh [--profile NAME] -- <command> [args...]
+# Usage: scripts/activity-monitor.sh [--profile NAME] [--in-container] -- <command> [args...]
+#   --in-container  runs the wrapped command inside the dev-shell container, so the live state lives in Docker-daemon state instead of a host path
 #   One command, one terminal: when run directly by a human (stdout is a real terminal), this
 #   same invocation redraws the live checklist in place every BATCH_SECONDS while the wrapped
 #   command runs -- no second command/pane needed for the common case. When backgrounded (stdout
@@ -22,7 +23,8 @@
 #   profiles/agentic.sh's header for why the agentic path itself deliberately avoids jq).
 #   ANTHROPIC_API_KEY likewise only needed on that same fallback path.
 # Env: ANTHROPIC_API_KEY (only used by the generic/unrecognized-content fallback path),
-#   BATCH_SECONDS (default 4), MAX_LINES (default 120), MAX_BYTES (default 12000).
+#   BATCH_SECONDS (default 4), MAX_LINES (default 120), MAX_BYTES (default 12000),
+#   STALL_THRESHOLD_SECONDS (default 120 -- silence past this marks a running step as stalled).
 # Input: the wrapped command's own stdout+stderr.
 # Outputs: $WORK_DIR/raw.log (full captured output), $WORK_DIR/tree.txt (latest rendered
 #   checklist, redrawable by --watch/--render), $WORK_DIR/exit_code.
@@ -80,12 +82,7 @@ declare -A STEP_LABELS=(
   ["playwright.sh:playwright-run"]="Playwright run"
 )
 
-# Steps associated with a running container, keyed the same way as STEP_LABELS -- value is the
-# real container name (not just a boolean flag), used for both the failure pointer ("docker logs
-# <name>" instead of the wrapping script's own raw log, see improvement-184's "Container-specific
-# error pointers") and the live container-state check in render_step_line (a container that
-# unexpectedly stopped/died while its step is still "running" is a stronger, more direct signal
-# than a silence timer -- see improvement-184's stall-detection follow-up).
+# Real container name per step; used for the "docker logs" failure pointer, and a container dying mid-step is a stronger stall signal than silence.
 declare -A STEP_IS_CONTAINER=(
   ["deploy-and-run.sh:start-container"]="${APP_CONTAINER:-marketplace-app}"
   ["deploy-and-run.sh:start-application"]="${APP_CONTAINER:-marketplace-app}"
@@ -106,8 +103,8 @@ declare -A STEP_DESCRIPTIONS=(
   ["deploy-and-run.sh:start-container"]="starts the marketplace-app container against the built jar/image"
   ["deploy-and-run.sh:start-application"]="waits for the app to log \"Started Application\""
   ["deploy-and-run.sh:deploy"]="generic fallback step name for a failure not attributed to a more specific step"
-  ["deploy-and-run.sh:reset"]="truncates app tables via reset-clean.sql against the dev DB"
-  ["reset.sh:reset"]="truncates app tables via reset-clean.sql against the dev DB"
+  ["deploy-and-run.sh:reset"]="recreates the empty schema via reset-clean.sql against the dev DB"
+  ["reset.sh:reset"]="recreates the empty schema via reset-clean.sql against the dev DB"
   ["build-and-test.sh:precondition-check"]="verifies the build container/cache prerequisites before compiling"
   ["build-and-test.sh:build-and-test"]="installs the reactor, then runs unit/integration tests if requested"
   ["ci.sh:arg-parsing"]="parses CLI flags before starting the CI run"

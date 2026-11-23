@@ -5,6 +5,7 @@ import lombok.NonNull;
 
 import java.util.List;
 
+/** Full-width combo box that rejects custom values and writes the testId to data-testid. */
 public class UiComboBox<T> extends ComboBox<T> {
 
     public UiComboBox(@NonNull String label, @NonNull List<T> items, boolean required, @NonNull String testId) {

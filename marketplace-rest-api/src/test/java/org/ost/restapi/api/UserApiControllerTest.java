@@ -22,6 +22,7 @@ import org.ost.platform.user.dto.UserDto;
 import org.ost.platform.user.dto.UserFilterDto;
 import org.ost.platform.user.dto.UserSettingsDto;
 import org.ost.platform.user.dto.UserSnapshotDto;
+import org.ost.platform.user.model.EmailAddress;
 import org.ost.platform.user.model.Role;
 import org.ost.restapi.api.audit.ActivityHistorySupport;
 import org.ost.restapi.api.patch.MergePatchSupport;
@@ -87,7 +88,7 @@ class UserApiControllerTest {
 
     @Test
     void register_validBody_registersThenResolvesIdByEmail() throws Exception {
-        when(userProfileService.findByEmail("new@example.com"))
+        when(userProfileService.findByEmail(new EmailAddress("new@example.com")))
                 .thenReturn(Optional.of(new UserDto(1L, "New User", "new@example.com", Role.ADMIN, null, null, 0L)));
         String body = """
                 {"name":"New User","email":"new@example.com","password":"password123"}""";
@@ -160,7 +161,7 @@ class UserApiControllerTest {
     void list_privilegedActor_delegatesToServiceAndSetsTotalCountHeader() throws Exception {
         UserDto user = new UserDto(1L, "Alice", "alice@example.com", Role.USER, null, null, 0L);
         UserFilterDto filter = UserFilterDto.empty();
-        when(userProfileService.getFiltered(eq(filter), eq(0), eq(20), eq(Sort.unsorted()))).thenReturn(List.of(user));
+        when(userProfileService.getFiltered(eq(filter), eq(0), eq(20), eq(Sort.by(Sort.Direction.DESC, "updatedAt", "createdAt", "id")))).thenReturn(List.of(user));
         when(userProfileService.count(eq(filter))).thenReturn(1);
 
         mockMvc.perform(get("/api/users"))
@@ -181,7 +182,7 @@ class UserApiControllerTest {
         when(userProfileService.getFiltered(eq(filter), eq(0), eq(50), any())).thenReturn(List.of());
         when(userProfileService.count(eq(filter))).thenReturn(0);
 
-        // "size=5" in the URL must have no effect -- there is no such request parameter anymore.
+        // A size request parameter is ignored: the page size comes from the caller's saved settings.
         mockMvc.perform(get("/api/users").param("size", "5")).andExpect(status().isOk());
 
         verify(userProfileService).getFiltered(eq(filter), eq(0), eq(50), any());
@@ -201,7 +202,7 @@ class UserApiControllerTest {
     @Test
     void getMe_returnsTheCallersOwnAccountWithoutPrivilegeCheck() throws Exception {
         UserDto user = new UserDto(ACTOR_ID, "Alice", "alice@example.com", Role.USER, null, null, 0L);
-        when(userProfileService.findById(ACTOR_ID)).thenReturn(Optional.of(user));
+        when(userProfileService.findActiveById(ACTOR_ID)).thenReturn(Optional.of(user));
 
         mockMvc.perform(get("/api/users/me"))
                 .andExpect(status().isOk())
@@ -216,7 +217,7 @@ class UserApiControllerTest {
     @Test
     void getById_privilegedActor_returnsIt() throws Exception {
         UserDto user = new UserDto(1L, "Alice", "alice@example.com", Role.USER, null, null, 0L);
-        when(userProfileService.findById(1L)).thenReturn(Optional.of(user));
+        when(userProfileService.findActiveById(1L)).thenReturn(Optional.of(user));
 
         mockMvc.perform(get("/api/users/1"))
                 .andExpect(status().isOk())
@@ -226,7 +227,7 @@ class UserApiControllerTest {
 
     @Test
     void getById_notFound_returns404() throws Exception {
-        when(userProfileService.findById(1L)).thenReturn(Optional.empty());
+        when(userProfileService.findActiveById(1L)).thenReturn(Optional.empty());
 
         mockMvc.perform(get("/api/users/1")).andExpect(status().isNotFound());
     }

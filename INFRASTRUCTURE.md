@@ -79,7 +79,7 @@ app, and waits for a real startup signal before returning.
 | App URL | [http://localhost:8081](http://localhost:8081) |
 | REST API docs (Swagger UI) | [http://localhost:8081/swagger-ui/index.html](http://localhost:8081/swagger-ui/index.html) — spec JSON at `/v3/api-docs` |
 
-An API key is issued once via `POST /api/api-keys` and cannot be shown again, because only its hash is stored. Swagger UI remembers the entered key in the browser, and unused keys are removed via `DELETE /api/api-keys/{id}`.
+An API key is issued once via `POST /api/api-keys` and cannot be shown again, because only its hash is stored. Swagger UI remembers the entered key in the browser, and a key is revoked via `DELETE /api/api-keys/{id}` (the row is kept, a revoked key no longer authenticates, and it is hidden from the list unless `includeRevoked=true`).
 
 ```bash
 bash scripts/deploy-and-run.sh                  # reuse the shared build, start everything
@@ -99,7 +99,7 @@ IDE with the `dev` Spring profile active — connects to `localhost:5432`/`local
 docker-compose -f scripts/deploy-and-run/docker-compose.db.yml -f scripts/deploy-and-run/docker-compose.seaweedfs.yml up -d
 ```
 
-See [`scripts/README.md`](scripts/README.md) and [`scripts/CLAUDE.md`](scripts/CLAUDE.md) for every
+See [`scripts/README.md`](scripts/README.md) for every
 flag and the raw
 [`docker-compose.app.yml`](scripts/deploy-and-run/docker-compose.app.yml) alternative (port 8080,
 no caching/pruning support).
@@ -147,8 +147,13 @@ environment — real Postgres, real SeaweedFS, a real production-mode build, and
 end-to-end suite — with no extra setup.
 
 To reset application data without restarting anything: `bash scripts/reset.sh` /
-`scripts\reset.bat` (truncates all tables via `scripts/deploy-and-run/reset.sh`, ~1s, doesn't touch
+`scripts\reset.bat` (recreates the empty schema via `scripts/deploy-and-run/reset.sh`, the app applies every changelog again at its next start, doesn't touch
 SeaweedFS volumes).
+
+To bring the Docker host to a clean state before a full run: `bash scripts/docker-clean.sh` /
+`scripts\docker-clean.bat` removes the project containers only; the volume and cache scopes are
+opt-in flags, and `--dry-run --all` prints what each would remove without removing anything. The
+working session's own container is never touched.
 
 ---
 
@@ -172,7 +177,10 @@ Key variables used by the application.
 | `S3_SECRET_KEY` | S3 secret key | — |
 | `S3_REGION` | S3 region | `us-east-1` / `auto` |
 | `S3_PUBLIC_URL` | Public base URL for file access | `http://localhost:9000/advertisement` |
-| `APP_PUBLIC_URL` | Public base URL of the app itself — used to build absolute deep-link/OG/sitemap URLs | `http://localhost:8080` |
+| `APP_PUBLIC_URL` | Public base URL of the app itself — used to build absolute deep-link/OG/sitemap URLs; required in the `prod` profile (the app does not start without it) | `http://localhost:8080` |
+| `ADMIN_EMAIL` | The address of the administrator the application creates once, on a database with no accounts, together with `ADMIN_PASSWORD_HASH`; required in the `prod` profile (the app does not start without it). Registration never creates an administrator, a further one is made by an administrator | `admin.en@example.com` |
+| `ADMIN_PASSWORD_HASH` | The bcrypt hash of that administrator's password, never the password itself; required in the `prod` profile. Make it with `htpasswd -bnBC 10 "" '<password>' \| tr -d ':\n'`; in the repo-root `.env` put the hash in single quotes, in a Compose file write each `$` as `$$` | the bcrypt hash of the `.env` development password |
+| `MARKETPLACE_REGISTRATION_MAXPERHOUR` | Optional. Successful registrations allowed per client address per hour (`marketplace.registration.max-per-hour`); `run.sh` sets it to 100000 on the container it starts | `10` |
 
 ---
 

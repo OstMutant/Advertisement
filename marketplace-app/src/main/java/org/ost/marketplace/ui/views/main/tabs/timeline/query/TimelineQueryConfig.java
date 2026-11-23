@@ -3,7 +3,6 @@ package org.ost.marketplace.ui.views.main.tabs.timeline.query;
 import com.vaadin.flow.spring.annotation.UIScope;
 import lombok.RequiredArgsConstructor;
 import org.ost.platform.audit.dto.AuditTimelineFilterDto;
-import org.ost.marketplace.services.i18n.I18nKey;
 import org.ost.marketplace.services.i18n.I18nService;
 import org.ost.marketplace.ui.mappers.TimelineFilterMapper;
 import org.ost.marketplace.ui.query.QueryStatusBar;
@@ -16,6 +15,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Scope;
 import org.springframework.data.domain.Sort;
 
+/** Wires the timeline filter, sort and status-bar beans; the default sort is newest first by createdAt. */
 @Configuration
 @RequiredArgsConstructor
 public class TimelineQueryConfig {

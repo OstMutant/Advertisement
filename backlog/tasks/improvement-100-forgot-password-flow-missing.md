@@ -33,7 +33,7 @@ excludes `passwordHash`, ADR-029).
 
 ## Related
 
-- `backlog/tasks/improvement-052-first-admin-registration-toctou-race.md` — same
+- `backlog/completed/tasks/improvement-052-first-admin-registration-toctou-race.md` — same
   "before public launch" trigger; natural companions in a pre-launch hardening pass with
   improvement-088.
 - `user-spring-boot-starter/CLAUDE.md` — `DelegatingPasswordEncoder` note: reset writes go

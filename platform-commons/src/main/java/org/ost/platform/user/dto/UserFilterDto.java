@@ -13,6 +13,7 @@ import org.ost.platform.user.model.Role;
 import java.time.Instant;
 import java.util.Set;
 
+/** User list filter; the created, updated and id windows are validated so each start is never after its end. */
 @FieldNameConstants
 @Data
 @AllArgsConstructor
@@ -23,7 +24,9 @@ import java.util.Set;
 @ValidRange(start = "startId",        end = "endId",        message = "startId must not be greater than endId")
 public class UserFilterDto {
 
-    @Size(max = 255, message = "Name must not exceed 255 characters")
+    public static final int NAME_MAX_LENGTH = 255;
+
+    @Size(max = NAME_MAX_LENGTH, message = "Name must not exceed 255 characters")
     private String name;
     @Size(max = 255, message = "Email must not exceed 255 characters")
     private String email;

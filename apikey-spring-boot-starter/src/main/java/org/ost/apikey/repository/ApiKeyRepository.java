@@ -13,10 +13,7 @@ import java.sql.Timestamp;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * JdbcClient-backed bespoke queries for {@code api_key} -- the trivial save/find lives in
- * {@link ApiKeyCrudRepository} instead.
- */
+/** JdbcClient-backed bespoke queries for {@code api_key} -- the trivial save/find lives in {@link ApiKeyCrudRepository} instead. */
 @Slf4j
 @Repository
 @RequiredArgsConstructor
@@ -78,8 +75,9 @@ public class ApiKeyRepository {
                 .list();
     }
 
-    public void revoke(@NonNull Long actorId, @NonNull Long keyId) {
-        jdbcClient.sql("UPDATE api_key SET revoked_at = NOW() WHERE id = :id AND actor_id = :actorId AND revoked_at IS NULL")
+    /** Revokes an active key of the actor; returns the number of changed rows, 0 when the key is unknown, foreign or already revoked. */
+    public int revoke(@NonNull Long actorId, @NonNull Long keyId) {
+        return jdbcClient.sql("UPDATE api_key SET revoked_at = NOW() WHERE id = :id AND actor_id = :actorId AND revoked_at IS NULL")
                   .paramSource(new MapSqlParameterSource()
                           .addValue("id", keyId)
                           .addValue(PARAM_ACTOR_ID, actorId))
@@ -92,10 +90,10 @@ public class ApiKeyRepository {
                   .update();
     }
 
-    // Failure here must never break the request the key is authenticating.
+    // Sets last_used_at at most once a minute, in one statement, and logs a warning instead of throwing on failure.
     public void touchLastUsed(@NonNull Long id) {
         try {
-            jdbcClient.sql("UPDATE api_key SET last_used_at = NOW() WHERE id = :id")
+            jdbcClient.sql("UPDATE api_key SET last_used_at = NOW() WHERE id = :id AND (last_used_at IS NULL OR last_used_at < NOW() - INTERVAL '1 minute')")
                       .paramSource(new MapSqlParameterSource("id", id))
                       .update();
         } catch (Exception ex) {

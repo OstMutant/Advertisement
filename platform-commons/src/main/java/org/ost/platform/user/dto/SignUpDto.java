@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+/** Sign-up form payload; its length and password bounds are the constants declared in this class. */
 @Data
 public class SignUpDto {
 

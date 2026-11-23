@@ -3,6 +3,7 @@ package org.ost.marketplace.ui.views.components.overlay;
 import org.ost.marketplace.ui.dto.EditDto;
 import org.ost.marketplace.ui.views.components.buttons.UiPrimaryButton;
 
+/** Form-mode handler; wireSaveGuard disables the save button on click before running the save. */
 public abstract class AbstractFormOverlayModeHandler<D extends EditDto> implements OverlayModeHandler {
 
     protected OverlayFormBinder<D> binder;

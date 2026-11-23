@@ -8,12 +8,14 @@ import org.ost.integrationtests.support.TestDataCleaner;
 import org.ost.platform.user.dto.UserDto;
 import org.ost.platform.user.dto.UserFilterDto;
 import org.ost.platform.user.dto.UserProfileDto;
+import org.ost.platform.user.model.EmailAddress;
 import org.ost.platform.user.model.Role;
 import org.ost.user.config.UserAutoConfiguration;
 import org.ost.user.entity.User;
 import org.ost.user.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.ost.platform.core.StaleWriteException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -25,20 +27,13 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Covers improvement-045 item 2: {@code UserRepository.updateProfile()} goes through the narrower
- * {@code UserEditableFields} entity (no {@code email}/{@code passwordHash} mapped properties) so
- * Spring Data JDBC's generated {@code UPDATE} cannot touch those fields even if a caller populates
- * the wrong DTO — see {@code user-spring-boot-starter/CLAUDE.md} and
- * {@code .claude/nav/adr-index.md}. Unlike {@code Advertisement} (covered in
- * improvement-027 Batch 1), this optimistic-locking + entity-boundary behavior had zero test
- * coverage before this class.
- */
+/** Verifies {@code UserRepository} optimistic locking, that {@code updateProfile} cannot change email or password hash, that soft-deleted users are excluded from filters and from {@code findActiveById}, the lookup of ids by name (which keeps soft-deleted accounts), the soft delete row count, and the retention lookup {@code findIdsDeletedOlderThan}. */
 @SpringBootTest(classes = {
         UserAutoConfiguration.class,
         RepositoryTestSupport.class
@@ -51,12 +46,7 @@ class UserRepositoryTest extends AbstractPostgresIntegrationTest {
     @Autowired
     private JdbcClient jdbcClient;
 
-    /** {@link TestDataCleaner#cleanAll}, not a hand-picked table subset — the singleton
-     *  Testcontainers Postgres instance (see .claude/nav/adr-index.md) is shared across every test
-     *  class in one {@code mvn test} run, so a row left behind by another domain's test class
-     *  (e.g. {@code AdvertisementRepositoryTest}'s last test method, FK to
-     *  {@code user_information}) can break a narrower cleanup this class has no reason to know
-     *  about — confirmed directly by this exact failure before {@code cleanAll} existed. */
+    /** Cleans all tables via TestDataCleaner.cleanAll so foreign-key rows left by other domain test classes cannot break cleanup. */
     @BeforeEach
     void cleanDatabase() {
         TestDataCleaner.cleanAll(jdbcClient);
@@ -137,6 +127,29 @@ class UserRepositoryTest extends AbstractPostgresIntegrationTest {
     }
 
     @Test
+    void findByEmail_matchesWhateverTheLetterCaseAndSpacesOfTheAddress() {
+        String email = "user-" + UUID.randomUUID() + "@example.com";
+        User saved = save("Case Test", email, "hash", Role.USER);
+
+        assertThat(userRepository.findByEmail(new EmailAddress(" " + email.toUpperCase(Locale.ROOT) + " "))).map(User::getId).contains(saved.getId());
+    }
+
+    @Test
+    void save_emailWithUpperCaseLetters_isRefusedByTheDatabase() {
+        assertThatThrownBy(() -> save("Upper Case", "Upper-" + UUID.randomUUID() + "@example.com", "hash", Role.USER))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void save_emailFoldedByJavaWithNonAsciiLetters_isAcceptedByTheDatabase() {
+        String email = new EmailAddress("ΟΔΟΣ-" + UUID.randomUUID() + "@example.com").value();
+
+        User saved = save("Greek", email, "hash", Role.USER);
+
+        assertThat(userRepository.findByEmail(new EmailAddress(email.toUpperCase(Locale.ROOT)))).map(User::getId).contains(saved.getId());
+    }
+
+    @Test
     void softDelete_setsDeletedAtAndDeletedBy_and_findByEmail_noLongerResolvesIt() {
         String email = "user-" + UUID.randomUUID() + "@example.com";
         User saved = save("To Delete", email, "hash", Role.USER);
@@ -144,9 +157,39 @@ class UserRepositoryTest extends AbstractPostgresIntegrationTest {
 
         userRepository.softDelete(saved.getId(), deleter.getId());
 
-        assertThat(userRepository.findByEmail(email)).isEmpty();
+        assertThat(userRepository.findByEmail(new EmailAddress(email))).isEmpty();
         assertThat(userRepository.findDeletedIds(new Long[] {saved.getId(), deleter.getId()}))
                 .containsExactly(saved.getId());
+    }
+
+    @Test
+    void findIdsByName_matchesAPartOfTheNameIgnoringCase_andKeepsSoftDeletedAccounts() {
+        User active = save("Olena Master", "olena-" + UUID.randomUUID() + "@example.com", "hash", Role.USER);
+        User deleted = save("Old OLENA", "old-" + UUID.randomUUID() + "@example.com", "hash", Role.USER);
+        save("Someone Else", "else-" + UUID.randomUUID() + "@example.com", "hash", Role.USER);
+        userRepository.softDelete(deleted.getId(), active.getId());
+
+        assertThat(userRepository.findIdsByName("olena")).containsExactlyInAnyOrder(active.getId(), deleted.getId());
+    }
+
+    @Test
+    void findActiveById_resolvesAnActiveUserAndNotASoftDeletedOne() {
+        User active = save("Active", "active-" + UUID.randomUUID() + "@example.com", "hash", Role.USER);
+        User deleted = save("Deleted", "deleted-" + UUID.randomUUID() + "@example.com", "hash", Role.USER);
+        userRepository.softDelete(deleted.getId(), active.getId());
+
+        assertThat(userRepository.findActiveById(active.getId())).map(User::getId).contains(active.getId());
+        assertThat(userRepository.findActiveById(deleted.getId())).isEmpty();
+        assertThat(userRepository.findById(deleted.getId())).isPresent();
+    }
+
+    @Test
+    void softDelete_returnsTheUpdatedRowCount_oneThenZeroForASecondDelete() {
+        User user = save("To Delete", "user-" + UUID.randomUUID() + "@example.com", "hash", Role.USER);
+        User deleter = save("Deleter", "deleter-" + UUID.randomUUID() + "@example.com", "hash", Role.ADMIN);
+
+        assertThat(userRepository.softDelete(user.getId(), deleter.getId())).isEqualTo(1);
+        assertThat(userRepository.softDelete(user.getId(), deleter.getId())).isZero();
     }
 
     @Test

@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.ost.platform.audit.spi.AuditPort;
 import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.core.model.EntityType;
+import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.feedback.dto.FeedbackAggregateDto;
 import org.ost.platform.feedback.dto.FeedbackCommentDto;
 import org.ost.platform.feedback.dto.FeedbackCommentSaveDto;
@@ -23,6 +24,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -30,7 +32,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** Wraps {@link FeedbackPort} for marketplace-app, degrading gracefully when feedback-spring-boot-starter is absent. */
+/** Wraps {@link FeedbackPort} for the UI and REST adapters; reads degrade gracefully when feedback-spring-boot-starter is absent, writes require it. */
 @Service
 @RequiredArgsConstructor
 public class FeedbackAccessService {
@@ -44,6 +46,7 @@ public class FeedbackAccessService {
     private final ComponentFactory<AuditPort>    auditPortFactory;
     private final UserActorNameService           userActorNameService;
     private final AuthorizationService           authorizationService;
+    private final PromotionRefreshService        promotionRefreshService;
 
     public List<FeedbackDto> findForEntity(@NonNull EntityType entityType, @NonNull Long entityId, int page, int size) {
         return feedbackPortFactory.findIfAvailable()
@@ -57,14 +60,22 @@ public class FeedbackAccessService {
                 .orElse(0);
     }
 
+    public boolean hasFeedbackBy(@NonNull Long authorId, @NonNull EntityType entityType, @NonNull Long entityId) {
+        return feedbackPortFactory.findIfAvailable()
+                .map(port -> port.existsByAuthor(authorId, entityType, entityId))
+                .orElse(false);
+    }
+
     public FeedbackAggregateDto getAggregate(@NonNull EntityType entityType, @NonNull Long entityId) {
         return feedbackPortFactory.findIfAvailable()
                 .map(port -> port.getAggregate(entityType, entityId))
                 .orElse(new FeedbackAggregateDto(entityType, entityId, 0, 0));
     }
 
-    public FeedbackDto save(@NonNull FeedbackSaveDto dto) {
-        return feedbackPortFactory.get().save(dto);
+    public FeedbackDto save(@NonNull FeedbackSaveDto dto, SqlPredicate entityExists) {
+        FeedbackDto saved = feedbackPortFactory.get().save(dto, entityExists);
+        promotionRefreshService.entityChanged(saved.entityType(), saved.entityId());
+        return saved;
     }
 
     public boolean isAvailable() {
@@ -79,16 +90,25 @@ public class FeedbackAccessService {
         return feedbackPortFactory.findIfAvailable().flatMap(port -> port.findCommentByFeedback(feedbackId));
     }
 
+    public Map<Long, FeedbackCommentDto> findCommentsByFeedbackIds(@NonNull Collection<Long> feedbackIds) {
+        return feedbackPortFactory.findIfAvailable().map(port -> port.findCommentsByFeedbackIds(feedbackIds)).orElse(Map.of());
+    }
+
     public Optional<FeedbackCommentDto> findCommentById(@NonNull Long commentId) {
         return feedbackPortFactory.findIfAvailable().flatMap(port -> port.findCommentById(commentId));
     }
 
-    public FeedbackCommentDto saveComment(@NonNull FeedbackCommentSaveDto dto) {
-        return feedbackPortFactory.get().saveComment(dto);
+    public FeedbackCommentDto saveComment(@NonNull FeedbackCommentSaveDto dto, SqlPredicate entityExists) {
+        return feedbackPortFactory.get().saveComment(dto, entityExists);
     }
 
     public void deleteComment(@NonNull Long commentId) {
         feedbackPortFactory.get().deleteComment(commentId);
+    }
+
+    /** Removes the entity's reviews, replies, ratings and rating summary without touching its promotion placements -- the caller removes those. */
+    public void deleteByEntity(@NonNull EntityType entityType, @NonNull Long entityId) {
+        feedbackPortFactory.ifAvailable(port -> port.deleteByEntity(entityType, entityId));
     }
 
     public Map<Long, String> resolveAuthorNames(@NonNull Set<Long> authorIds) {
@@ -145,6 +165,7 @@ public class FeedbackAccessService {
             feedbackPortFactory.get().flagFeedback(feedbackId, actorId, reason);
             auditPortFactory.ifAvailable(p -> p.captureUpdate(feedbackId, new FeedbackSnapshotDto(FeedbackModerationStatus.HIDDEN, reason), actorId));
         });
+        refreshPromotionOf(feedbackId);
     }
 
     public void flagComment(@NonNull Long commentId, @NonNull Long actorId, @NonNull String reason) {
@@ -160,6 +181,7 @@ public class FeedbackAccessService {
             feedbackPortFactory.get().approveFeedback(feedbackId);
             auditPortFactory.ifAvailable(p -> p.captureUpdate(feedbackId, new FeedbackSnapshotDto(FeedbackModerationStatus.NEW, null), actorId));
         });
+        refreshPromotionOf(feedbackId);
     }
 
     public void approveComment(@NonNull Long commentId, @NonNull Long actorId) {
@@ -174,27 +196,32 @@ public class FeedbackAccessService {
         authorizationService.requireIsPrivileged(actorId);
         tx.executeWithoutResult(status -> {
             feedbackPortFactory.get().confirmFeedbackViolation(feedbackId);
-            auditPortFactory.ifAvailable(p -> p.captureUpdate(feedbackId, new FeedbackSnapshotDto(FeedbackModerationStatus.CONFIRMED_HIDDEN, null), actorId));
+            String reason = feedbackPortFactory.get().findFeedbackById(feedbackId).map(FeedbackDto::moderationReason).orElse(null);
+            auditPortFactory.ifAvailable(p -> p.captureUpdate(feedbackId, new FeedbackSnapshotDto(FeedbackModerationStatus.CONFIRMED_HIDDEN, reason), actorId));
         });
+        refreshPromotionOf(feedbackId);
     }
 
     public void confirmCommentViolation(@NonNull Long commentId, @NonNull Long actorId) {
         authorizationService.requireIsPrivileged(actorId);
         tx.executeWithoutResult(status -> {
             feedbackPortFactory.get().confirmCommentViolation(commentId);
-            auditPortFactory.ifAvailable(p -> p.captureUpdate(commentId, new FeedbackCommentSnapshotDto(FeedbackModerationStatus.CONFIRMED_HIDDEN, null), actorId));
+            String reason = feedbackPortFactory.get().findCommentById(commentId).map(FeedbackCommentDto::moderationReason).orElse(null);
+            auditPortFactory.ifAvailable(p -> p.captureUpdate(commentId, new FeedbackCommentSnapshotDto(FeedbackModerationStatus.CONFIRMED_HIDDEN, reason), actorId));
         });
     }
 
     public void rejectFeedback(@NonNull Long feedbackId, @NonNull Long actorId) {
         authorizationService.requireIsPrivileged(actorId);
-        tx.executeWithoutResult(status -> {
+        FeedbackDto rejected = tx.execute(status -> {
             FeedbackDto existing = feedbackPortFactory.get().findFeedbackById(feedbackId)
                     .orElseThrow(() -> new NoSuchElementException(FEEDBACK_PREFIX + feedbackId + NOT_FOUND_SUFFIX));
             FeedbackSnapshotDto snapshot = new FeedbackSnapshotDto(existing.moderationStatus(), existing.moderationReason());
             feedbackPortFactory.get().rejectFeedback(feedbackId);
             auditPortFactory.ifAvailable(p -> p.captureDeletion(feedbackId, snapshot, actorId));
+            return existing;
         });
+        promotionRefreshService.entityChanged(rejected.entityType(), rejected.entityId());
     }
 
     public void rejectComment(@NonNull Long commentId, @NonNull Long actorId) {
@@ -206,5 +233,10 @@ public class FeedbackAccessService {
             feedbackPortFactory.get().rejectComment(commentId);
             auditPortFactory.ifAvailable(p -> p.captureDeletion(commentId, snapshot, actorId));
         });
+    }
+
+    private void refreshPromotionOf(Long feedbackId) {
+        feedbackPortFactory.get().findFeedbackById(feedbackId)
+                .ifPresent(feedback -> promotionRefreshService.entityChanged(feedback.entityType(), feedback.entityId()));
     }
 }

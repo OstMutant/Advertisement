@@ -47,6 +47,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -73,24 +74,30 @@ public class FeedbackApiController {
         List<FeedbackDto> entries = feedbackAccessService.findForEntity(EntityType.PROVIDER_PROFILE, id, page, size);
         Map<Long, String> authorNames = entries.isEmpty() ? Map.of()
                 : feedbackAccessService.resolveAuthorNames(entries.stream().map(FeedbackDto::authorId).collect(Collectors.toSet()));
+        Map<Long, FeedbackCommentDto> repliesByFeedbackId = entries.isEmpty() ? Map.of()
+                : feedbackAccessService.findCommentsByFeedbackIds(entries.stream().map(FeedbackDto::id).toList());
         Long ownerId = profile.getActorId();
         List<FeedbackEntryResponse> items = entries.stream()
-                .map(entry -> toEntry(entry, actorId, authorNames, replyFor(entry.id(), actorId, ownerId)))
+                .map(entry -> toEntry(entry, actorId, authorNames,
+                        Optional.ofNullable(repliesByFeedbackId.get(entry.id())).map(comment -> toReply(comment, actorId, ownerId)).orElse(null)))
                 .toList();
         int total = feedbackAccessService.count(EntityType.PROVIDER_PROFILE, id);
         return PagedResponseBuilder.build(httpRequest, page, size, total, items);
     }
 
     @Operation(operationId = "getProviderProfileFeedbackAggregate", summary = "Get a provider profile's rating summary",
-            description = "Public. The average rating and the number of reviews. Only visible reviews (not hidden by moderation) are counted; a profile without reviews returns 0 and 0.")
+            description = "Public. The average rating and the number of reviews. Only visible reviews (not hidden by moderation) are counted; a profile without reviews returns 0 and 0, an unknown profile is a 404.")
+    @ApiResponse(responseCode = "404", description = "The provider profile does not exist")
     @GetMapping("/provider-profiles/{id}/feedback/aggregate")
     public AggregateResponse providerProfileFeedbackAggregate(@PathVariable @NonNull Long id) {
+        providerProfileReadService.findById(id).orElseThrow(NoSuchElementException::new);
         FeedbackAggregateDto aggregate = feedbackAccessService.getAggregate(EntityType.PROVIDER_PROFILE, id);
         return new AggregateResponse(aggregate.avgRating(), aggregate.reviewCount());
     }
 
     @Operation(operationId = "createProviderProfileFeedback", summary = "Review a provider profile",
             description = "One review per user and profile (a second one is 409), at most 10 per day (429). The caller becomes the author.")
+    @ApiResponse(responseCode = "403", description = "The caller owns the reviewed profile")
     @ApiResponse(responseCode = "404", description = "The provider profile does not exist")
     @ApiResponse(responseCode = "409", description = "The caller has already reviewed this profile")
     @ApiResponse(responseCode = "429", description = "Daily review limit reached")

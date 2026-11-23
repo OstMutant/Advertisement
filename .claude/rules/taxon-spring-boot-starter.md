@@ -15,8 +15,8 @@ Java package root: `org.ost.taxon`
 - `Taxon` entity + `TaxonCrudRepository` + `TaxonRepository` — soft-deletable taxonomy entries
 - `TaxonTranslation` entity + `TaxonTranslationRepository` — locale-keyed translations per taxon
 - `TaxonAssignment` entity + `TaxonAssignmentRepository` — many-to-many: (entity_type, entity_id) → taxon_id
-- `TaxonService` — CRUD taxon entries, soft-delete/restore, translation management; `restore` throws `NoSuchElementException` for an unknown taxon and `TaxonNotDeletedException` (platform-commons) for one that is not deleted
-- `TaxonAssignmentService` — assign/unassign taxons to entities, batched lookup, usage counts
+- `TaxonService` — CRUD taxon entries, soft-delete/restore, translation management; `update` and `restore` throw `NoSuchElementException` for an unknown taxon, `update` throws `TaxonDeletedException` (platform-commons) for a soft-deleted one, `restore` throws `TaxonNotDeletedException` (platform-commons) for one that is not deleted, and `softDelete` throws `StaleWriteException` for a stale version or an already deleted taxon
+- `TaxonAssignmentService` — assign/unassign taxons to entities, batched lookup, usage counts; `replaceAssignments` takes the ids per `TaxonType` and, before writing, refuses an unknown taxon id and an id of another type than listed with `IllegalArgumentException`
 - `DefaultTaxonPort` — implements `TaxonPort`; coordinates TaxonService + TaxonAssignmentService
 - `TaxonFilter` — value object for repository filter conditions (active / all / deleted)
 - `TaxonTranslationData` — internal record for passing translation data to services
@@ -41,17 +41,14 @@ Partial unique index: `uidx_taxon_type_code ON taxon (type, code) WHERE code IS 
 
 ## Key constraints
 
-- UI (`TaxonManagementView`, `TaxonOverlay`) lives in `marketplace-app`.
+- UI (`AbstractTaxonManagementView`, `CategoryManagementView`, `CityManagementView`, `AbstractTaxonOverlay`, `CategoryOverlay`, `CityOverlay`, `TaxonManagementOverlay`) lives in `marketplace-app`.
 - `TaxonPort` lives in `platform-commons` (`org.ost.platform.taxon.spi`).
 - `TaxonType` enum lives in `platform-commons` (`org.ost.platform.taxon.model`). Adding a new type is a release-level change requiring UI, audit translations, and seed entries.
 - `@EnableJdbcRepositories(basePackages = "org.ost.taxon.repository")` declared in `TaxonAutoConfiguration`.
 - `DefaultTaxonPort` is a coordination layer, not pure delegation — it resolves translations, filters active records, and builds DTOs. Business logic stays in `TaxonService` and `TaxonAssignmentService`.
-- **`TaxonAuditHook` does not exist** — both of `TaxonAssignmentService.replaceAssignments()`'s
-  call sites (invoked only from an advertisement save or delete) already sit inside a flow that
-  produces its own audit snapshot. There is no standalone `TaxonAssignmentService.assign()`/
-  `unassign()` wrapper (distinct from the repository-level methods of the same name still used
-  internally by `replaceAssignments()`), and no `TaxonPort.findByCode()`. Category-name display in
-  audit diffs is handled by `AdvertisementAuditEnrichService` (`marketplace-app`) resolving raw
+- No audit hook: `TaxonAssignmentService.replaceAssignments()` is invoked only from an advertisement
+  save or delete, which already produce their own audit snapshot. Category-name display in audit
+  diffs is handled by `AdvertisementAuditEnrichService` (`marketplace-orchestrator`) resolving raw
   taxon ids via `TaxonPort.findByIds()` at read time — see `.claude/nav/adr-index.md`.
 - `Taxon.version` (`@Version`) enforces optimistic locking on `save()` and `softDelete()`.
   `TaxonService.update()` must always forward the caller-supplied `version` when rebuilding the
@@ -63,3 +60,6 @@ Partial unique index: `uidx_taxon_type_code ON taxon (type, code) WHERE code IS 
   port-level `findByIds()` can resolve their real name for audit-diff rendering instead of a bare
   id. Any *new* caller of `findByIds()`/`indexById()` must pass its own `activeOnly` filtering
   intent explicitly — see `.claude/nav/adr-index.md`.
+- The text `TaxonAssignmentRepository.categoryAndCityPredicate` builds runs inside other modules'
+  statements: its aliases (`_tac`, `_tay`) and parameters (`_taxon*`) follow the `SqlPredicate` naming
+  rule, and a change to `taxon_assignment` must keep it valid (pinned by `TaxonCategoryAndCityPredicateTest`).

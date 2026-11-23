@@ -12,6 +12,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.UUID;
 
+/** Puts a fresh random requestId into MDC for each request and clears it afterwards. */
 @Component
 public class RequestCorrelationFilter extends OncePerRequestFilter {
 

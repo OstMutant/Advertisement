@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.ost.feedback.config.FeedbackAutoConfiguration;
 import org.ost.integrationtests.AbstractPostgresIntegrationTest;
 import org.ost.integrationtests.UserTestFixtures;
+import org.ost.integrationtests.support.PromotionTestSupport;
 import org.ost.integrationtests.support.RepositoryTestSupport;
 import org.ost.integrationtests.support.TestDataCleaner;
 import org.ost.orchestrator.services.AccessDeniedException;
@@ -41,15 +42,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Level 2: {@link FeedbackCommentWriteService}'s owner-check, composing real
- * {@code FeedbackPort}/{@code ProviderProfilePort}/{@code UserAuthorizationPort} through the real
- * orchestrator service -- this check lives in the orchestrator, not in {@code FeedbackService}
- * itself, so it needs a real multi-starter Spring context to exercise, not a Level 1 repository
- * test. Lists only the exact orchestrator service classes this test needs directly (not
- * {@code OrchestratorAutoConfiguration}, whose package-wide component scan would pull in every
- * other orchestrator service and their own unrelated bean requirements).
- */
+/** Verifies the owner check of FeedbackCommentWriteService, composed through real domain starters in a multi-starter Spring context. */
 @SpringBootTest(classes = {
         FeedbackAutoConfiguration.class,
         ProviderProfileAutoConfiguration.class,
@@ -61,6 +54,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
         ProviderProfileReadService.class,
         AuthorizationService.class,
         FeedbackAccessService.class,
+        PromotionTestSupport.class,
         FeedbackCommentWriteService.class,
         FeedbackCommentWriteServiceTest.StubUiLabelHookConfig.class
 })
@@ -82,11 +76,6 @@ class FeedbackCommentWriteServiceTest extends AbstractPostgresIntegrationTest {
                 @Override
                 public String labelFor(AdKind kind) {
                     return kind.name();
-                }
-
-                @Override
-                public String markDeleted(String name) {
-                    return name;
                 }
 
                 @Override
@@ -130,7 +119,7 @@ class FeedbackCommentWriteServiceTest extends AbstractPostgresIntegrationTest {
     }
 
     private FeedbackDto newFeedback(Long authorId, Long providerProfileId) {
-        return feedbackPort.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, providerProfileId, authorId, 5, "Great!", null));
+        return feedbackPort.save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, providerProfileId, authorId, 5, "Great!", null), null);
     }
 
     @Test
@@ -214,6 +203,36 @@ class FeedbackCommentWriteServiceTest extends AbstractPostgresIntegrationTest {
 
         assertThatThrownBy(() -> feedbackCommentWriteService.deleteComment(reply.id(), reviewerId))
                 .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void saveComment_editBySoftDeletedAuthor_throwsAccessDeniedException() {
+        Long ownerId = newUser("Owner");
+        Long providerProfileId = newProviderProfile(ownerId);
+        Long reviewerId = newUser("Reviewer");
+        FeedbackDto feedback = newFeedback(reviewerId, providerProfileId);
+        FeedbackCommentDto reply = feedbackCommentWriteService.saveComment(
+                new FeedbackCommentSaveDto(null, feedback.id(), ownerId, "First reply.", null));
+        userRepository.softDelete(ownerId, reviewerId);
+
+        assertThatThrownBy(() -> feedbackCommentWriteService.saveComment(
+                new FeedbackCommentSaveDto(reply.id(), feedback.id(), ownerId, "Edit after delete.", reply.version())))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void deleteComment_bySoftDeletedAuthor_throwsAccessDeniedException() {
+        Long ownerId = newUser("Owner");
+        Long providerProfileId = newProviderProfile(ownerId);
+        Long reviewerId = newUser("Reviewer");
+        FeedbackDto feedback = newFeedback(reviewerId, providerProfileId);
+        FeedbackCommentDto reply = feedbackCommentWriteService.saveComment(
+                new FeedbackCommentSaveDto(null, feedback.id(), ownerId, "First reply.", null));
+        userRepository.softDelete(ownerId, reviewerId);
+
+        assertThatThrownBy(() -> feedbackCommentWriteService.deleteComment(reply.id(), ownerId))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThat(feedbackPort.findCommentByFeedback(feedback.id())).isPresent();
     }
 
     @Test

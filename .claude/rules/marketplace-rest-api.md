@@ -44,7 +44,8 @@ Java package root: `org.ost.restapi`
   response records, `ErrorResponse`/`ValidationErrorResponse` — kept in their own package rather
   than nested, since the advice maps exceptions from every controller in this module, not owned by
   any single one. `TooManyAttemptsException` maps to 429, with `Retry-After` taken from the
-  exception's window when it carries one.
+  exception's window when it carries one; `OptionalComponentUnavailableException` (a write to a feature
+  whose starter is not installed) maps to 503.
 - `org.ost.restapi.api.concurrency` — `ETagUtil`, the sole conversion point between a resource's
   `version` and the HTTP `ETag`/`If-Match` header representation: `withVersion()` sets a response's
   `ETag` (skipped when the version is null), `parseIfMatch()` reads the expected version back off an
@@ -62,7 +63,9 @@ Java package root: `org.ost.restapi`
   filter/sort/pagination query params, no dependency on this package.
 - `org.ost.restapi.api.audit` — `ActivityHistorySupport`, a Spring component over `AuditQueryService`
   that is the shared read side of every resource's history; its nested records `HistoryEntryResponse`
-  and `SnapshotResponse` are the history response shapes. Reused by the `/history` methods of
+  and `SnapshotResponse` are the history response shapes; its `plainChanges` turns a list-valued
+  change into plain text, so the history and timeline responses carry only field and media entries,
+  as their schema declares. Reused by the `/history` methods of
   `AdvertisementApiController`, `ProviderProfileApiController`, `TaxonApiController` and
   `UserApiController` (including `/me/settings/history`), so no resource maps audit data itself.
 - `org.ost.restapi.api.patch` — `MergePatchSupport`, a Spring component that applies a JSON Merge
@@ -103,8 +106,7 @@ Every authenticated endpoint carries `@SecurityRequirement(name = "bearerKey")` 
 ## Key constraints
 
 - Zero direct `*Port`/`*Hook` usage from `platform-commons` — cross-domain composition routes
-  through `marketplace-orchestrator` only, same rule `marketplace-app` follows (`AuthenticatedPrincipal`
-  is the one allow-listed exception, same as `marketplace-app`). Enforced by
+  through `marketplace-orchestrator` only, same rule `marketplace-app` follows. Enforced by
   `ArchitectureRulesTest.marketplace_app_must_not_depend_on_platform_commons_spi_directly`, scoped
   to also cover `org.ost.restapi..`.
 - Must not import a starter's internal `util`/`services`/`repository` package — only
@@ -114,6 +116,9 @@ Every authenticated endpoint carries `@SecurityRequirement(name = "bearerKey")` 
 - `ApiKeyAuthenticationFilter` only resolves a bearer key when no authentication already exists on
   the security context — it never overwrites an authentication another mechanism already
   established.
+- `ApiSecurityConfig` creates `ApiKeyAuthenticationFilter`, `ApiWriteRateLimitFilter` and
+  `BasicLoginRateLimitFilter` with `new`; none is a Spring component, so none joins the global
+  servlet chain outside the `/api/**` security chains.
 - HTTP Basic is accepted only by the key-issuance chain: `POST /api/api-keys` takes
   `@AuthenticationPrincipal AuthenticatedPrincipal` (HTTP Basic) while every other authenticated
   endpoint takes `@AuthenticationPrincipal Long actorId` (bearer key). A Basic header anywhere else

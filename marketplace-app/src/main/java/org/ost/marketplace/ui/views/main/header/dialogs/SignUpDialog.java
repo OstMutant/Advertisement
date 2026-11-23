@@ -20,10 +20,12 @@ import org.ost.marketplace.ui.views.components.fields.UiPasswordField;
 import org.ost.marketplace.ui.views.components.buttons.UiPrimaryButton;
 import org.ost.marketplace.ui.views.components.buttons.UiTertiaryButton;
 import org.ost.marketplace.ui.views.components.fields.UiTextField;
+import org.ost.platform.user.model.EmailAddress;
 import org.springframework.context.annotation.Scope;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
+/** Sign-up dialog with name, email and password fields bound to SignUpDto through a BeanValidationBinder. */
 @Slf4j
 @SpringComponent
 @Scope("prototype")
@@ -90,7 +92,7 @@ public class SignUpDialog extends BaseDialog implements I18nParams {
         binder.forField(emailField)
                 .withValidator(email -> {
                     try {
-                        return email != null && userProfileService.findByEmail(email.trim()).isEmpty();
+                        return email != null && userProfileService.findByEmail(new EmailAddress(email)).isEmpty();
                     } catch (Exception e) {
                         log.warn("Failed to check email uniqueness", e);
                         return false;

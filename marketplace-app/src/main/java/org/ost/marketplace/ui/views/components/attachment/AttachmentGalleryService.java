@@ -12,6 +12,7 @@ import org.ost.platform.core.model.EntityType;
 
 import java.util.List;
 
+/** Builds attachment galleries for view, create and edit modes, and opens the media lightbox for an entity. */
 @SpringComponent
 @RequiredArgsConstructor
 public class AttachmentGalleryService {
@@ -46,19 +47,25 @@ public class AttachmentGalleryService {
         }
     }
 
+    /** Form-facing gallery facade: commit() attaches pending temp uploads to an entity and completeCommit() forgets them once the save succeeded, discard() drops them, hasChanges() tells whether any are pending, loadFromSnapshotId() restores a snapshot. */
     public interface FormHandle {
         Component getComponent();
         Long commit(@NonNull EntityRef entity);
+        void completeCommit(@NonNull Long entityId);
+        boolean hasChanges();
         void discard();
         void setOnChangedListener(@NonNull Runnable onChanged);
         void loadFromSnapshotId(Long snapshotId);
     }
 
+    /** Delegates every FormHandle call straight to the wrapped AttachmentGallery. */
     private record Handle(AttachmentGallery gallery) implements FormHandle {
         @Override public Component getComponent() { return gallery; }
         @Override public Long commit(@NonNull EntityRef entity) {
             return gallery.commitTempUploads(entity.entityType(), entity.entityId());
         }
+        @Override public void completeCommit(@NonNull Long entityId) { gallery.completeCommit(entityId); }
+        @Override public boolean hasChanges() { return gallery.hasPendingChanges(); }
         @Override public void discard() { gallery.discardTempUploads(); }
         @Override public void setOnChangedListener(@NonNull Runnable onChanged) {
             gallery.setOnChangedListener(onChanged);

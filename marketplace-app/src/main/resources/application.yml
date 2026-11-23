@@ -37,9 +37,6 @@ spring:
   # Persistence settings
   datasource:
     driver-class-name: org.postgresql.Driver
-  jpa:
-    hibernate:
-      ddl-auto: none
 
 # Monitoring and Management
 management:
@@ -47,10 +44,6 @@ management:
     web:
       exposure:
         include: "*"
-
-vaadin:
-  whitelisted-packages:
-    - org.ost.attachment
 
 # Application settings
 app:

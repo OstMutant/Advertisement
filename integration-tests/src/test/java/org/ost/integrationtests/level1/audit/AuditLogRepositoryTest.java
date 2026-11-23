@@ -1,7 +1,5 @@
 package org.ost.integrationtests.level1.audit;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.annotation.PostConstruct;
 import lombok.NonNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,7 +16,6 @@ import org.ost.platform.core.model.EntityType;
 import org.ost.platform.core.spi.CurrentActorHook;
 import org.ost.platform.user.dto.UserSnapshotDto;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -35,47 +32,18 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Covers improvement-050 item 4: {@code AuditLogRepository.findTimeline()}'s and {@code
- * getSnapshotContent()}'s {@code version}-numbering subqueries counted rows via {@code
- * b.created_at <= f.created_at} with no {@code id} tiebreaker — two rows for the same entity
- * sharing an identical {@code created_at} (plausible: two audit writes in the same transaction/
- * millisecond, e.g. a user snapshot plus its default-settings snapshot) got the <em>same</em>
- * computed version number, which the "current state" badge logic (see {@code .claude/nav/adr-index.md})
- * relies on to distinguish timeline entries. Fixed by comparing {@code (created_at,
- * id)} tuples instead of {@code created_at} alone.
- *
- * <p>Rows are inserted directly via {@code jdbcClient}, not {@link
- * org.ost.audit.repository.AuditLogRepository#save}, specifically to force an identical {@code
- * created_at} — {@code save()} always uses the column's {@code NOW()} default, which two calls in
- * a test can never reliably tie.</p>
- *
- * <p>Own minimal {@code TestConfig} rather than {@code RepositoryTestSupport} — needs the real
- * {@link AuditAutoConfiguration} wired (not stubbed absent), same shape and same
- * {@link RepositoryTestAutoConfig} allow-list as {@code UserServiceRestoreTest} (see
- * {@code .claude/nav/adr-index.md}) — no {@code UserAutoConfiguration} needed here,
- * {@code audit_log.actor_id} has no FK.</p>
- */
+/** Verifies the audit timeline version numbering breaks created_at ties by id, using directly inserted rows with identical timestamps. */
 @SpringBootTest(classes = {
         AuditAutoConfiguration.class,
         AuditLogRepositoryTest.TestConfig.class
 })
 class AuditLogRepositoryTest extends AbstractPostgresIntegrationTest {
 
+    /** Context with the audit domain hook and current-actor hook; own config because RepositoryTestSupport's auditPortFactory clashes with AuditAutoConfiguration's. */
     @TestConfiguration
     @RepositoryTestAutoConfig
     @EnableJdbcAuditing
     static class TestConfig {
-
-        // registers UserSnapshotDto -- same gap UserServiceRestoreTest's TestConfig documents
-        @Autowired
-        @Qualifier("auditObjectMapper")
-        private ObjectMapper auditObjectMapper;
-
-        @PostConstruct
-        void registerAuditSnapshotSubtypes() {
-            auditObjectMapper.registerSubtypes(UserSnapshotDto.class);
-        }
 
         @Bean
         CurrentActorHook currentActorHook() {
@@ -123,6 +91,7 @@ class AuditLogRepositoryTest extends AbstractPostgresIntegrationTest {
         return insertRow(entityType, entityId, createdAt, 1L);
     }
 
+    // inserts an explicit created_at, which save() cannot set because its column defaults to NOW()
     private Long insertRow(EntityType entityType, Long entityId, Instant createdAt, Long actorId) {
         return jdbcClient.sql("""
                         INSERT INTO audit_log (entity_type, entity_id, action_type, actor_id, created_at)
@@ -180,12 +149,22 @@ class AuditLogRepositoryTest extends AbstractPostgresIntegrationTest {
         Long firstId = insertRow(EntityType.USER, 2L, tiedInstant);
         Long secondId = insertRow(EntityType.USER, 2L, tiedInstant);
 
-        int firstVersion = auditLogRepository.getSnapshotContent(firstId, EntityType.USER).orElseThrow().version();
-        int secondVersion = auditLogRepository.getSnapshotContent(secondId, EntityType.USER).orElseThrow().version();
+        int firstVersion = auditLogRepository.getSnapshotContent(EntityType.USER, 2L, firstId).orElseThrow().version();
+        int secondVersion = auditLogRepository.getSnapshotContent(EntityType.USER, 2L, secondId).orElseThrow().version();
 
         assertThat(firstVersion).isNotEqualTo(secondVersion);
         assertThat(firstVersion).isEqualTo(1);
         assertThat(secondVersion).isEqualTo(2);
+    }
+
+    @Test
+    void getSnapshotContent_anotherEntityOrAnotherTypeOrMissingId_returnsEmpty() {
+        Long id = insertRow(EntityType.USER, 2L, Instant.parse("2026-01-01T00:00:00Z"));
+
+        assertThat(auditLogRepository.getSnapshotContent(EntityType.USER, 2L, id)).isPresent();
+        assertThat(auditLogRepository.getSnapshotContent(EntityType.USER, 3L, id)).isEmpty();
+        assertThat(auditLogRepository.getSnapshotContent(EntityType.ADVERTISEMENT, 2L, id)).isEmpty();
+        assertThat(auditLogRepository.getSnapshotContent(EntityType.USER, 2L, id + 1000)).isEmpty();
     }
 
     @Test
@@ -244,8 +223,7 @@ class AuditLogRepositoryTest extends AbstractPostgresIntegrationTest {
         assertThat(userSnapshot.role()).isEqualTo("USER");
     }
 
-    // A later insert (higher id) can still land an earlier created_at than an earlier insert --
-    // real, observed clock behavior, not just a tie -- version/prevId must follow id, not created_at.
+    // A later insert can carry an earlier created_at, so version/prevId must follow id, not created_at.
     @Test
     void findTimeline_createdAtReversed_versionAndPrevIdFollowInsertionOrder() {
         Instant t = Instant.parse("2026-01-01T00:00:00Z");
@@ -263,8 +241,7 @@ class AuditLogRepositoryTest extends AbstractPostgresIntegrationTest {
         assertThat(secondRow.prevId()).isEqualTo(firstId);
     }
 
-    // Covers improvement-075: actorIds filter matches any of the selected actors via = ANY(),
-    // not just a single one.
+    // The actorIds filter matches any selected actor (= ANY), not just one.
     @Test
     void findTimeline_actorIdsFilter_matchesAnyOfSelectedActors() {
         Instant t = Instant.parse("2026-01-01T00:00:00Z");
@@ -277,5 +254,102 @@ class AuditLogRepositoryTest extends AbstractPostgresIntegrationTest {
         List<AuditLogProjection> rows = auditLogRepository.findTimeline(filter, Sort.by("createdAt").ascending(), 0, 10);
         assertThat(rows).extracting(AuditLogProjection::id).containsExactlyInAnyOrder(rowActor10, rowActor20);
         assertThat(auditLogRepository.countTimeline(filter)).isEqualTo(2);
+    }
+
+    @Test
+    void countTimeline_emptyFilter_countsAllRows() {
+        Instant t = Instant.parse("2026-01-01T00:00:00Z");
+        insertRow(EntityType.USER, 3L, t, 10L);
+        insertRow(EntityType.USER, 4L, t.plusSeconds(1), 20L);
+
+        assertThat(auditLogRepository.countTimeline(AuditTimelineFilterDto.empty())).isEqualTo(2);
+    }
+
+    private Map<Long, AuditLogProjection> unfilteredById() {
+        return auditLogRepository.findTimeline(AuditTimelineFilterDto.empty(), Sort.by("createdAt").ascending(), 0, 100).stream()
+                .collect(java.util.stream.Collectors.toMap(AuditLogProjection::id, r -> r));
+    }
+
+    private void assertSameVersionAndPredecessorAsUnfiltered(List<AuditLogProjection> filteredRows) {
+        Map<Long, AuditLogProjection> unfiltered = unfilteredById();
+        for (AuditLogProjection row : filteredRows) {
+            AuditLogProjection expected = unfiltered.get(row.id());
+            assertThat(row.version()).isEqualTo(expected.version());
+            assertThat(row.prevId()).isEqualTo(expected.prevId());
+            assertThat(row.prevSnapshot()).isEqualTo(expected.prevSnapshot());
+        }
+    }
+
+    @Test
+    void findTimeline_actorFilter_keepsVersionAndPredecessorOfEachRow() {
+        Instant t = Instant.parse("2026-01-01T00:00:00Z");
+        Long first = insertRow(EntityType.USER, 30L, t, 10L);
+        insertRow(EntityType.USER, 30L, t.plusSeconds(1), 20L);
+        Long third = insertRow(EntityType.USER, 30L, t.plusSeconds(2), 10L);
+
+        List<AuditLogProjection> rows = auditLogRepository.findTimeline(
+                AuditTimelineFilterDto.builder().actorIds(Set.of(10L)).build(), Sort.by("createdAt").ascending(), 0, 10);
+
+        assertThat(rows).extracting(AuditLogProjection::id).containsExactlyInAnyOrder(first, third);
+        AuditLogProjection thirdRow = rows.stream().filter(r -> r.id().equals(third)).findFirst().orElseThrow();
+        assertThat(thirdRow.version()).isEqualTo(3);
+        assertThat(thirdRow.prevId()).isNotEqualTo(first);
+        assertSameVersionAndPredecessorAsUnfiltered(rows);
+    }
+
+    @Test
+    void findTimeline_dateRangeFilter_keepsVersionAndPredecessorOfEachRow() {
+        Instant t = Instant.parse("2026-01-01T00:00:00Z");
+        Long first = insertRow(EntityType.USER, 31L, t);
+        Long second = insertRow(EntityType.USER, 31L, t.plusSeconds(60));
+        insertRow(EntityType.USER, 31L, t.plusSeconds(120));
+
+        List<AuditLogProjection> rows = auditLogRepository.findTimeline(
+                AuditTimelineFilterDto.builder().fromDate(t.plusSeconds(30)).toDate(t.plusSeconds(90)).build(),
+                Sort.by("createdAt").ascending(), 0, 10);
+
+        assertThat(rows).extracting(AuditLogProjection::id).containsExactly(second);
+        assertThat(rows.getFirst().version()).isEqualTo(2);
+        assertThat(rows.getFirst().prevId()).isEqualTo(first);
+        assertSameVersionAndPredecessorAsUnfiltered(rows);
+    }
+
+    @Test
+    void findTimeline_entityTypeFilter_keepsVersionAndPredecessorOfEachRow() {
+        Instant t = Instant.parse("2026-01-01T00:00:00Z");
+        insertRowWithSnapshot(EntityType.USER, 32L, t, "first");
+        insertRowWithSnapshot(EntityType.ADVERTISEMENT, 32L, t.plusSeconds(1), "other");
+        Long second = insertRowWithSnapshot(EntityType.USER, 32L, t.plusSeconds(2), "second");
+
+        List<AuditLogProjection> rows = auditLogRepository.findTimeline(
+                AuditTimelineFilterDto.builder().entityTypes(Set.of(EntityType.USER)).build(), Sort.by("createdAt").ascending(), 0, 10);
+
+        assertThat(rows).hasSize(2);
+        AuditLogProjection secondRow = rows.stream().filter(r -> r.id().equals(second)).findFirst().orElseThrow();
+        assertThat(secondRow.version()).isEqualTo(2);
+        assertThat(secondRow.prevSnapshot().displayName()).contains("first");
+        assertSameVersionAndPredecessorAsUnfiltered(rows);
+    }
+
+    @Test
+    void findTimeline_pages_togetherEqualTheFullOrderedResultWithTiesBrokenById() {
+        Instant tied = Instant.parse("2026-01-01T00:00:00Z");
+        insertRow(EntityType.USER, 40L, tied);
+        insertRow(EntityType.USER, 40L, tied);
+        insertRow(EntityType.USER, 41L, tied);
+        insertRow(EntityType.USER, 41L, tied.plusSeconds(1));
+        insertRow(EntityType.ADVERTISEMENT, 40L, tied.minusSeconds(1));
+
+        Sort sort = Sort.by("createdAt").ascending();
+        List<Long> full = auditLogRepository.findTimeline(AuditTimelineFilterDto.empty(), sort, 0, 10).stream()
+                .map(AuditLogProjection::id).toList();
+        List<Long> paged = new java.util.ArrayList<>();
+        for (int page = 0; page < 3; page++) {
+            auditLogRepository.findTimeline(AuditTimelineFilterDto.empty(), sort, page, 2)
+                    .forEach(r -> paged.add(r.id()));
+        }
+
+        assertThat(full).hasSize(5);
+        assertThat(paged).isEqualTo(full);
     }
 }

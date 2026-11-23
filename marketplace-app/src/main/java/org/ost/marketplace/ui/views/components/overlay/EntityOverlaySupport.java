@@ -15,6 +15,7 @@ import java.util.List;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
+/** UI-scoped helper that builds breadcrumb buttons and layouts and gates cancel behind an unsaved-changes confirm. */
 @SpringComponent
 @UIScope
 @RequiredArgsConstructor
