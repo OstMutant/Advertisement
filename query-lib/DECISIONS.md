@@ -139,6 +139,7 @@ an empty security-narrowing set is built for a non-privileged user at all.
 
 **Status:** Accepted
 **Changed:** 2026-11-23
+**Applied:** 1
 
 **Context:** `like()` wrapped the caller's raw value in `%…%` with no escaping. Postgres `ILIKE` treats `%`
 and `_` as wildcards and `\` as its escape character, so a search term containing any of them

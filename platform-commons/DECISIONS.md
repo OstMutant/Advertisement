@@ -409,6 +409,7 @@ compile time, only at runtime once the dependent starter is actually absent from
 **Status:** Accepted
 
 **Changed:** 2026-11-21
+**Applied:** 1
 
 **Context:** `Id.CLASS` embeds fully-qualified class names into stored JSON — any package rename
 or class move silently breaks deserialization of all existing snapshot rows.

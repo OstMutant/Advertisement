@@ -147,6 +147,7 @@ for restore flows; it returns a snapshot only when it belongs to that entity.
 
 **Changed:** 2026-11-21
 **Verified:** 2026-11-15
+**Applied:** 1
 
 **Context:** `Id.CLASS` embeds fully-qualified class names into stored JSON — any package rename
 silently breaks deserialization of all existing snapshot rows.
@@ -226,6 +227,7 @@ Rule: never store pre-computed diffs. Always derive changes from snapshot pairs 
 **Status:** Accepted
 
 **Changed:** 2026-11-20
+**Applied:** 1
 
 **Context:** `AuditLogRepository` previously depended on `AuditHistoryItemDto`, `AuditActivityItemDto`,
 and `EntityNameHook` — service-layer concerns bleeding into the persistence layer. Earlier query

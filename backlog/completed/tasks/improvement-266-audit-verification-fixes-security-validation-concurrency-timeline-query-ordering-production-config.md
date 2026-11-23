@@ -5,6 +5,10 @@
 **Priority:** 🟡 high — the first phase closes authorization and integrity gaps.
 **When:** independent, no blockers. Each phase ends with its tests, a review, a documentation sync and a full CI run; a commit only on request.
 
+## Closure
+
+Closed 2026-11-23: phases 1 to 15 are committed and the last full run was green on every stage (`ci-20261123T153608Z-131572-2136732463`). Phases 10 to 12 had no separate review and no separate documentation sync of their own; phases 13 to 15 did. The system clock of the development VM steps back by about 1.6 s every 28 s, which makes any test that orders objects created within a second by their stored time flaky; only the default-order test of the advertisement list was changed.
+
 ## Current state
 
 An external audit list was checked against the code on 2026-11-19. Six items were already fixed (the user delete transaction, the upload streams, email normalization, the limiter's read-only check, and the three small state cleanups), four were not defects, and the rest are below. Nothing in this task is speculative: every phase item names the code that shows it.
@@ -82,7 +86,7 @@ Then the full run, a review, a documentation sync (the port signatures are named
 
 Then the full run, a review, a documentation sync and a commit only on request.
 
-## Phase 3 — concurrency (implemented 2026-11-19; the new race tests failed on the old code and pass now; full run green 2026-11-20 with 213 unit and 1183 integration tests; review of the uncommitted diff 2026-11-20 found nothing; documentation sync 2026-11-20; commit pending)
+## Phase 3 — concurrency (implemented 2026-11-19; the new race tests failed on the old code and pass now; full run green 2026-11-20 with 213 unit and 1183 integration tests; review of the uncommitted diff 2026-11-20 found nothing; documentation sync 2026-11-20; committed)
 
 **Both races re-derived from the code.**
 - *Aggregate.* `FeedbackRepository.upsertAggregate` is one `INSERT ... SELECT ... ON CONFLICT DO UPDATE`. Under READ COMMITTED its `SELECT` snapshot is taken before the conflict wait, so when two writes of one entity overlap, the second recounts without the first's uncommitted row and then overwrites the aggregate with that count after the first commits: one review is lost from `review_count` and `avg_rating`. Every writer goes through this method (create, edit, flag, approve, reject).
@@ -103,7 +107,7 @@ Then the full run, a review, a documentation sync and a commit only on request.
 
 Then the full run, a review, a documentation sync and a commit only on request.
 
-## Phase 5 detail — queries and ordering (done 2026-11-20: items 1 and 3 implemented with tests, items 4, 5 and 6 dropped as not worth the change, item 2 tried and reverted; full run green with 297, 242 and 215 unit and 1192 integration tests; review found nothing; documentation sync done; commit pending)
+## Phase 5 detail — queries and ordering (done 2026-11-20: items 1 and 3 implemented with tests, items 4, 5 and 6 dropped as not worth the change, item 2 tried and reverted; full run green with 297, 242 and 215 unit and 1192 integration tests; review found nothing; documentation sync done; committed)
 
 Six items from the audit, re-judged on 2026-11-20 for whether the change is worth making: items 1 and 3 stay, items 2, 4, 5 and 6 are dropped with the reason given in each; the phase ends with the full run, a review, a documentation sync and a commit only on request.
 
@@ -116,7 +120,7 @@ Six items from the audit, re-judged on 2026-11-20 for whether the change is wort
 
 Open points for the owner: none that the recorded decisions and the quality criteria do not settle; item 5 changes visible behaviour on a database outage (an error instead of silently different settings), which is the stated finding.
 
-## Phase 6 detail — production configuration (steps 1 to 3 implemented 2026-11-20: the unit test of the required base URL is green; the image built with `deploy-and-run.sh --from-scratch` ran healthy as uid 10001 `app` with the `prod` profile, `GET /actuator/health` answered 200; the changed decision, documentation sync, full run (297, 242 and 215 unit, 1192 integration tests) and review (no findings) done 2026-11-20; commit pending)
+## Phase 6 detail — production configuration (steps 1 to 3 implemented 2026-11-20: the unit test of the required base URL is green; the image built with `deploy-and-run.sh --from-scratch` ran healthy as uid 10001 `app` with the `prod` profile, `GET /actuator/health` answered 200; the changed decision, documentation sync, full run (297, 242 and 215 unit, 1192 integration tests) and review (no findings) done 2026-11-20; committed)
 
 **What the code does today.** The runtime stage of the root `Dockerfile` has no `USER` (the process runs as root) and no profile, so `docker run` of the image starts the `dev` profile; the hosting provider builds from this file and ignores compose. `application.yml` gives `app.public-base-url: ${APP_PUBLIC_URL:http://localhost:8080}` and `application-prod.yml` does not override it, so a production start without `APP_PUBLIC_URL` runs and builds every deep link, OG tag and sitemap URL with `localhost`; the S3 variables of the same file have no default and already stop the start when missing. `scripts/deploy-and-run/run.sh` already passes `SPRING_PROFILES_ACTIVE=prod` and `APP_PUBLIC_URL`; `docker-compose.app.yml` passes the profile but not `APP_PUBLIC_URL`; `scripts/run-local.bat --prod` sets the profile but not `APP_PUBLIC_URL`.
 
@@ -208,7 +212,7 @@ Then the full run, a review, a documentation sync and a commit only on request.
 
 **Decided by the owner (2026-11-20).** A module's role is declared in its own `pom.xml` (option A of item 2, one new property in each of the 18 poms); item 3 follows it. The rule is recorded through `/record-decision` when the phase is implemented.
 
-## Phase 4 detail — the audit timeline query (implemented 2026-11-20: steps 1 to 5 done, step 3 dropped on the measurement; full run green with 242 and 213 unit and 1187 integration tests; review of the diff found two points, both fixed; commit pending)
+## Phase 4 detail — the audit timeline query (implemented 2026-11-20: steps 1 to 5 done, step 3 dropped on the measurement; full run green with 242 and 213 unit and 1187 integration tests; review of the diff found two points, both fixed; committed)
 
 `AuditLogRepository.findTimeline` builds a CTE from `NUMBERED_SELECT`: `ROW_NUMBER()`, `LAG(id)` and `LAG(snapshot_data::text)` over `PARTITION BY entity_type, entity_id ORDER BY id` on the whole `audit_log`, and filters, sorts and pages outside it. A filter on actor or date cannot move into the window without changing each row's version and previous snapshot, so every page computes and sorts the whole table; only an entity type filter can move down. Indexes today: `idx_audit_entity (entity_type, entity_id, created_at desc)`, `idx_audit_changed_by`, `idx_audit_created_at`; retention is 90 days.
 
@@ -286,7 +290,7 @@ Jackson 3 still uses the Jackson 2.x annotations package `com.fasterxml.jackson.
 5. **Other users.** `OgMetaRequestListener` moves to a Jackson 3 `JsonMapper`. The ArchUnit rule that `*PortImpl`/`*HookImpl` classes depend on no Jackson classes names both `com.fasterxml.jackson..` and `tools.jackson..`, with the shared annotations package `com.fasterxml.jackson.annotation..` left out of it. Implemented 2026-11-21 (not yet compiled or run).
 6. **Tests and checks.** Tests adapt to the new types; a test reads a snapshot JSON written in the stored shape back into each snapshot DTO (every `@type` name); the full run (unit, integration, end to end) checks everything together, then a review and a documentation sync. Tests adapted 2026-11-21 (`AuditableSnapshotSubtypesTest` replaces `JacksonConfigTest`); the full run, the review and the documentation sync are pending.
 
-## Phase 13 detail — findings of a fourth external review (plan approved 2026-11-23; steps 1 to 5 implemented and checked 2026-11-23 (step 4 as the batch query on the owner's decision), full runs green, review and documentation sync done, commit pending; each item read against the code 2026-11-22)
+## Phase 13 detail — findings of a fourth external review (plan approved 2026-11-23; steps 1 to 5 implemented and checked 2026-11-23 (step 4 as the batch query on the owner's decision), full runs green, review and documentation sync done, committed; each item read against the code 2026-11-22)
 
 1. **Restore button shown to a moderator who cannot save (done 2026-11-23: the Playwright test of spec 03 passes, with the same locator finding the button for the administrator).** `AccountNameFormModeHandler.buildHistoryButton` (line 148) and `ProviderProfileFormOverlayModeHandler.buildHistoryButton` (line 217) pass `.canOperate(true)` to `EntityActivityOverlay.Parameters`, while both handlers already set the form read-only and hide Save and Discard from `access.canEditUserAccount(params.getTargetUserId())`; `SettingsFormModeHandler` (line 151) passes its `canEdit`. Change: both `buildHistoryButton` methods pass `access.canEditUserAccount(params.getTargetUserId())`; in `ProviderProfileFormOverlayModeHandler` `canEdit` is a local of `activate` (line 111) and `buildHistoryButton` is a separate method (line 211), so it is called there again rather than carried in a field. Entry point of a moderator (read 2026-11-22): the row's edit button of `UserGridConfigurator` (line 91, visible to everyone who sees the Users tab) opens `AccountOverlay.openForEdit`, which reaches `AccountNameFormModeHandler` directly, and the history button sits in that form's header. Test: extend the Playwright step of spec 04 where the administrator opens the owner account from the Users grid with the same step for a moderator: edit button of the row, then the history button, and the history overlay shows no restore button, while for the administrator it still does (the test name lists the new check).
 2. **ETag on the settings write responses (done 2026-11-23: `AccountToolsTest` 17, `MyAccountMatrixScenarioTest` 26 and `UserSettingsScenarioTest` 17 pass, the two collections assert the ETag).** `UserApiController.updateSettings` (PATCH `/api/users/me/settings`) and `restoreMySettingsFromSnapshot` return a bare `UserSettingsDto`, while `getSettings`, `update` and `restoreFromSnapshot` of the same controller answer with `ETagUtil.withVersion(...)`; the tool descriptions of `AccountTools` (lines 48 and 93) say "no etag is returned". Same fix as step 7 of phase 10, which named three other controllers and not these two endpoints. Change: both methods return `ResponseEntity<UserSettingsDto>` with `ETagUtil.withVersion(ResponseEntity.ok(), dto.getVersion())`, `@ApiResponse` with the ETag header as on `getSettings`; `ToolResults.written` already copies the response's ETag into the tool result (line 85), so the two tool methods stay as they are and only their descriptions change (lines 48 and 93: the sentence "no etag is returned, so read the version with getMySettings before the next change" becomes the one `UserTools.updateUser` has). `saveSettings` raises the stored version by one (`UserPreferencesRepository` line 67) and the controller reads the saved settings afterwards, so the ETag it sends is the new version. Tests: `MyAccountMatrixScenarioTest` asserts the ETag of both responses, that it equals the version in the body and the version a following `GET /api/users/me/settings` returns, so the header describes the state actually returned; the MCP test asserts that the `etag` of each tool result equals the REST header of the same call, so the two contracts cannot diverge; `AccountToolsTest`; the Postman collections (REST and MCP) and `docs/api-collections/postman/README.md` are read for a step that GETs the settings only to read the version, and adjusted if one exists.
@@ -310,7 +314,7 @@ Jackson 3 still uses the Jackson 2.x annotations package `com.fasterxml.jackson.
 - S3 object deleted while another row uses the url: the purge deletes by id since phase 10 step 2; S3 urls are generated per upload, and the only urls shared between rows are embedded video urls, which the cleanup already excludes from the S3 delete. No path was found that gives two rows one S3 key; the reviewer is asked for one.
 - `messages_uk.properties` mixes `\uXXXX` escapes and plain UTF-8 (451 escaped lines against newer plain blocks): style only; proposed for the deferred bucket `improvement-133`, not written without the owner's answer.
 
-## Phase 14 detail — the CI end-to-end stage on a cold, loaded application (found 2026-11-22; steps 1 and 2 implemented 2026-11-23 and checked by one full run that was green on every stage; a second full run `ci-20261123T113104Z-40724-313558443` was also green on every stage with the generator running beside it; review and documentation sync done 2026-11-23; commit pending)
+## Phase 14 detail — the CI end-to-end stage on a cold, loaded application (found 2026-11-22; steps 1 and 2 implemented 2026-11-23 and checked by one full run that was green on every stage; a second full run `ci-20261123T113104Z-40724-313558443` was also green on every stage with the generator running beside it; review and documentation sync done 2026-11-23; committed)
 
 Two full runs (`ci-20261122T142906Z-851033-122539900`, `ci-20261122T151746Z-858945-1270016125`) passed every stage except `e2e`, which failed on the first page loads of the freshly started application: `.locale-combobox` not found in 8 s (`01-marketplace-empty-flow.spec.js:33`, twice in a row once), the first login click of `global.setup.js` timed out at 10 s, `GET /v3/api-docs` timed out at 10 s. Read 2026-11-22: the CI application needed 143 s to start (15:21:37 to 15:23:50) while `unit` and `integration` ran at the same time (`ci.yaml`: all four depend only on `build`), and its first login came about 80 s after it was ready. On a quiet machine, against a freshly built application with a clean database, the same spec passed 3 of 3 (4 to 11 s per test), so the failure follows the load, not the administrator change (the changeset ran in 71 ms and the administrator logged in).
 
@@ -326,7 +330,7 @@ Options found 2026-11-23 (web search; the sources are blog posts and vendor docu
 - **Make the start cheaper.** Class data sharing (AppCDS) with an unpacked jar is documented by Spring Boot for a faster start; published gains are 30 to 50 percent, none measured under a CPU limit. Not chosen without a measurement.
 - Rejected: raising test timeouts (hides the cause).
 
-## Phase 15 detail — findings of a fifth external review (plan written 2026-11-23; steps 1 to 3 committed 2026-11-23; steps 4 to 6 implemented and checked 2026-11-23: unit tests and the attachment integration tests green, a full run `ci-20261123T141715Z-124969-268822923` green on every stage; commit pending; each item read against the code 2026-11-23)
+## Phase 15 detail — findings of a fifth external review (plan written 2026-11-23; steps 1 to 3 committed 2026-11-23; steps 4 to 6 implemented and checked 2026-11-23: unit tests and the attachment integration tests green, a full run `ci-20261123T141715Z-124969-268822923` green on every stage; committed; each item read against the code 2026-11-23)
 
 1. **A deleted account can create an advertisement (written 2026-11-23: `AdvertisementSaveService.save` calls `actorLookupService.requireActive` for a new advertisement; a unit test in `AdvertisementSaveServiceTest`).** `AdvertisementSaveService.save` calls `authorizationService.requireCanOperate` only when the advertisement exists (`!isNew`); a new one reaches `advertisementPortFactory.get().save` with no check that the acting account is active, while `FeedbackWriteService`, `FeedbackCommentWriteService` (edits and deletes) and the other write services call `ActorLookupService.requireActive`. Change: a new advertisement first calls `actorLookupService.requireActive(actorId)`, as the review creation does. Test: an integration test at the orchestrator level, a soft-deleted actor is refused and no row is written, a live one saves (same shape as the existing test of the deleted actor and a review).
 2. **A blank text in a REST filter is applied (written 2026-11-23: `SqlCondition.like` adds no condition for a blank value; the only other string `equalsTo` is the e-mail lookup, not a typed filter, and stays; `SqlConditionTest`, two REST scenarios).** `SqlCondition.like` (`applyIfPresent`) tests only `value != null`; the Vaadin queries pass the text through `SupportUtil.nullIfBlank`, the REST controllers bind it as typed, so `GET /api/advertisements?title=%20` becomes `ILIKE '% %'` and hides every title without a space. `FeedbackService.resolveAuthorIdsFilter` already treats a blank as absent. Change: `SqlCondition.like` returns no condition for a blank value, the one place every filter of every starter passes through. Read first which other string conditions (`equalsTo(String)`) receive typed text from REST and decide for each whether a blank means no filter. Tests: `SqlConditionTest` (blank, spaces and a text with a space inside), and a REST scenario for each of the three filters named by the review.
@@ -352,8 +356,8 @@ Options found 2026-11-23 (web search; the sources are blog posts and vendor docu
 improvement-264 (the review rounds that found the first items; closed), [improvement-133](improvement-133-deferred-oversized-review-findings.md) (the older, lower-priority collection of deferred findings; this task does not replace it). The audit starter's decisions on the generic `findTimeline` projection and the id tiebreaker in window functions are found through `.claude/nav/adr-index.md`.
 
 ## Operational notes
-- token_cost_review: 246383
-- token_cost_research: n/a
+- token_cost_review: 320049
+- token_cost_research: 202217
 - token_cost_verification: n/a
 - review_signal_ratio: n/a
 - context_loading_task_type: Cross-module feature
@@ -363,8 +367,8 @@ improvement-264 (the review rounds that found the first items; closed), [improve
 - flows_chosen: /deep-review, /sync-docs, /record-decision
 - flows_matched: yes
 - haiku_decomposition_used: yes
-- haiku_decomposition_dispatch_count: 10
-- haiku_decomposition_rework_needed: 0 / 10
+- haiku_decomposition_dispatch_count: 18
+- haiku_decomposition_rework_needed: 1 / 18
 - adrs_referenced: ADR-095 (marketplace-app), ADR-015 (audit-spring-boot-starter), ADR-059 (marketplace-app), ADR-025 (scripts/architecture), ADR-009 (audit-spring-boot-starter), ADR-008 (platform-commons), ADR-004 (docs/api-collections), ADR-002 (docs/api-collections), ADR-005 (playwright), ADR-007 (query-lib), ADR-096 (marketplace-app), ADR-017 (scripts/ci)
 
 ### Agent calls
@@ -382,6 +386,20 @@ improvement-264 (the review rounds that found the first items; closed), [improve
 - documentation audit of the infra file headers (sync-docs, haiku) | subagent_type=general-purpose | tokens=108531 | tool_uses=10 | duration_s=118 | mode=background | batch=sync-docs-audit
 - ten documentation fixes from that audit (haiku) | subagent_type=general-purpose | tokens=103107 | tool_uses=30 | duration_s=90 | mode=background | batch=solo
 - review of the uncommitted diff of phases 5 and 6 (complete, 0 findings) | subagent_type=deep-review-orchestrator | tokens=63516 | tool_uses=12 | duration_s=185 | mode=background | batch=solo
+- review of the uncommitted diff of phases 13 to 15 (complete, 0 findings) | subagent_type=deep-review-orchestrator | tokens=73666 | tool_uses=17 | duration_s=507 | mode=background | batch=solo
+- documentation audit of the feedback starter (sync-docs, haiku) | subagent_type=general-purpose | tokens=75271 | tool_uses=7 | duration_s=91 | mode=background | batch=sync-docs-audit-13-15
+- documentation audit of platform-commons and query-lib (sync-docs, haiku) | subagent_type=general-purpose | tokens=88638 | tool_uses=10 | duration_s=145 | mode=background | batch=sync-docs-audit-13-15
+- documentation audit of the orchestrator (sync-docs, haiku) | subagent_type=general-purpose | tokens=86242 | tool_uses=6 | duration_s=105 | mode=background | batch=sync-docs-audit-13-15
+- documentation audit of the REST API and MCP modules (sync-docs, haiku) | subagent_type=general-purpose | tokens=79792 | tool_uses=9 | duration_s=134 | mode=background | batch=sync-docs-audit-13-15
+- documentation audit of marketplace-app (sync-docs, haiku) | subagent_type=general-purpose | tokens=81141 | tool_uses=9 | duration_s=147 | mode=background | batch=sync-docs-audit-13-15
+- documentation audit of integration-tests (sync-docs, haiku) | subagent_type=general-purpose | tokens=117113 | tool_uses=15 | duration_s=223 | mode=background | batch=sync-docs-audit-13-15
+- documentation audit of infra headers and READMEs (sync-docs, haiku) | subagent_type=general-purpose | tokens=141651 | tool_uses=20 | duration_s=210 | mode=background | batch=sync-docs-audit-13-15
+- removal of two lines of a Playwright spec (haiku; it asked for a confirmation instead of editing, the edit was done in the main thread) | subagent_type=general-purpose | tokens=50387 | tool_uses=2 | duration_s=27 | mode=background | batch=solo
+- reading the failing stage of a CI run (e2e) | subagent_type=dagu-analyst | tokens=37314 | tool_uses=7 | duration_s=52 | mode=background | batch=solo
+- reading the failing stage of a CI run (api_flows) | subagent_type=dagu-analyst | tokens=40924 | tool_uses=8 | duration_s=42 | mode=background | batch=solo
+- reading the failing stage of a CI run (e2e) | subagent_type=dagu-analyst | tokens=44467 | tool_uses=4 | duration_s=43 | mode=background | batch=solo
+- reading the failing stage of a CI run (e2e) | subagent_type=dagu-analyst | tokens=38273 | tool_uses=3 | duration_s=28 | mode=background | batch=solo
+- reading the failing stage of a CI run (integration) | subagent_type=dagu-analyst | tokens=41239 | tool_uses=7 | duration_s=35 | mode=background | batch=solo
 
 ### Script/command runs
 - scripts/build-and-test.sh --unit --integration --sandbox | duration_s=621 | mode=background | result=pass
@@ -395,11 +413,16 @@ improvement-264 (the review rounds that found the first items; closed), [improve
 - scripts/build-and-test.sh --unit-test ProductionPublicBaseUrlTest --no-integration | duration_s=170 | mode=foreground | result=pass
 - scripts/deploy-and-run.sh --from-scratch (image check: uid 10001, prod profile, health 200) | duration_s=342 | mode=background | result=pass
 - scripts/build-and-test.sh --unit --integration --sandbox (phase 5 and 6 full run: 297, 242 and 215 unit, 1192 integration tests) | duration_s=997 | mode=background | result=pass
+- scripts/ci.sh full runs of 2026-11-22 and 2026-11-23 (11 runs; the last green one took 1473 s, the green ones 1453 to 1870 s): 6 green, 5 with a failing stage: e2e four times (the removed auth.admin step, an assertion the runner shim does not support, the cold start twice), api_flows once (the same shim assertion), integration once (the system clock stepping back) | duration_s=1473 | mode=background | result=pass
+- scripts/build-and-test.sh --no-unit --integration-test FeedbackReplyLoadMeasurementTest --sandbox (temporary measurement class of the replies of a review page, deleted) | duration_s=57 | mode=background | result=pass
+- scripts/build-and-test.sh --no-unit --integration-test AdvertisementDefaultOrderProbeTest --sandbox (temporary probe, 400 repeats: 5 wrong orders before the test change, 0 after; deleted) | duration_s=199 | mode=background | result=pass
+- scripts/build-and-test.sh --unit --integration-test of the feedback, attachment and pagination classes --sandbox (targeted runs of phases 13 to 15, six of them) | duration_s=n/a | mode=background | result=pass
+- scripts/deploy-and-run.sh --reset-only-db (rebuild for the Playwright checks of phase 13) | duration_s=270 | mode=background | result=pass
 
 ### Commands used
-- /deep-review | uses=4 | failed=1 | note=the first run ended before its lenses reported and gave nothing usable; the three later runs were complete
-- /sync-docs | uses=2 | failed=0 | note=diff mode on the phase 3 changes (four comment problems) and on the phase 5 and 6 changes (ten documentation fixes)
-- /record-decision | uses=2 | failed=0 | note=in-place changes of the timeline query record and of the public base URL record
+- /deep-review | uses=5 | failed=1 | note=the first run ended before its lenses reported and gave nothing usable; the four later runs were complete, the last one found nothing
+- /sync-docs | uses=3 | failed=0 | note=diff mode on the phase 3 changes (four comment problems), on the phase 5 and 6 changes (ten documentation fixes) and on phases 13 to 15 (five comment and header fixes)
+- /record-decision | uses=3 | failed=0 | note=in-place changes of the timeline query record and of the public base URL record, then four in-place changes and two new records for the administrator, the blank filter text and the CI CPU weight
 
 ### Coverage
 - review | scope=current uncommitted changes (git diff HEAD) | in_scope=12 | covered=10 | not_covered=2 | not_covered_list=/app/docs/architecture/architecture-map.html (generated, exceeds read limit); /app/docs/architecture/data/architecture-model.json (generated, exceeds read limit) | confirmed=2 | rejected=0 | corrected=2 | level=default
@@ -407,3 +430,5 @@ improvement-264 (the review rounds that found the first items; closed), [improve
 - review | scope=uncommitted changes (git diff HEAD, 17 files) | in_scope=17 | covered=15 | not_covered=2 | not_covered_list=docs/architecture/architecture-map.html (generated, minified lines unreadable), docs/architecture/data/architecture-model.json (generated, minified lines unreadable) | confirmed=0 | rejected=0 | corrected=0 | level=default
 - review | scope=git diff HEAD (uncommitted, staged, phases 7-9 of improvement-266) | in_scope=71 | covered=69 | not_covered=2 | not_covered_list=docs/architecture/architecture-map.html (generated, far beyond a lens's context; hunks only), docs/architecture/data/architecture-model.json (generated, very long lines; hunks only) | confirmed=0 | rejected=2 | corrected=0 | level=default
 - sync-docs | scope=git diff HEAD | in_scope=8 audit groups | covered=84 | not_covered=21 | not_covered_list=pom comments of integration-tests (presence only), backlog/** (not audited), rest of attachment README and rules (grep only), INFRASTRUCTURE.md outside the env table (grep only), master changelog headers, see the audit files | confirmed=n/a | rejected=n/a | corrected=15 groups | level=n/a
+- review | scope=uncommitted changes (git diff HEAD, staged phases 13 to 15) | in_scope=43 | covered=35 | not_covered=8 | not_covered_list=documentation and data files without a lens (two rules and READMEs, both Postman collections, the task file); the precedent lens read only diff hunks of eight files | confirmed=0 | rejected=0 | corrected=0 | level=default
+- sync-docs | scope=uncommitted changes (git diff HEAD, phases 13 to 15) | in_scope=43 | covered=101 | not_covered=30 | not_covered_list=untouched comments outside the diff (old), the Vaadin Escape behaviour (checked by a run), the effect of cpu-shares (checked by a run) | confirmed=n/a | rejected=n/a | corrected=5 | level=n/a

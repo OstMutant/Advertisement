@@ -1456,6 +1456,7 @@ which source, and stop repeating it per module.
 **Status:** Accepted
 
 **Changed:** 2026-11-21
+**Applied:** 1
 
 **Context:** `marketplace-orchestrator` was added as a new module (a structural category — not a
 `*-spring-boot-starter`, not `platform-commons`/`marketplace-app`) but never appeared on the

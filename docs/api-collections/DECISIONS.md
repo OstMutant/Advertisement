@@ -7,7 +7,7 @@
 **Status:** Accepted
 **Changed:** 2026-11-23
 **Verified:** 2026-11-02
-**Applied:** 2
+**Applied:** 3
 
 **Also affects:** marketplace-mcp
 
@@ -53,7 +53,7 @@
 **Changed:** 2026-11-23
 **Verified:** 2026-11-02
 
-**Applied:** 5
+**Applied:** 6
 
 **Context:** The flow runner (the developer-only page and the headless scripts) runs the Postman
 collection's flows against a live developer app again and again, and the database is never

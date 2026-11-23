@@ -42,11 +42,11 @@ yet — not zero.
 | ADR-006 (audit-spring-boot-starter) | audit-spring-boot-starter | Superseded — see ADR-011's note on `AuditActivityFieldsHook`'s later removal |  |  | AuditActivityFieldsHook SPI — expanded field display in activity feed |
 | ADR-007 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted |  |  | Action badge — two CSS classes (base + modifier) |
 | ADR-008 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted |  |  | Restore semantics — getSnapshotContent is the restore source |
-| ADR-009 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted | 2026-11-15 |  | Jackson Id.NAME with the subtypes listed in AuditableSnapshot's @JsonSubTypes |
+| ADR-009 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted | 2026-11-15 | 1 | Jackson Id.NAME with the subtypes listed in AuditableSnapshot's @JsonSubTypes |
 | ADR-010 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted — see `platform-commons/DECISIONS.md` ADR-011 for the SPI-side counterpart of the same decision (corrected together, 2026-07-16) |  |  | Audit decoupled from attachment via AuditActivityEnrichHook |
 | ADR-011 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted **Verified:** 2026-11-15 |  |  | SPI consolidation — always-co-implemented pairs merged |
 | ADR-014 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted |  |  | changes_summary removed — diff computed dynamically on read |
-| ADR-015 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted |  |  | Generic AuditLogProjection — domain-free findRows/findTimeline repository design |
+| ADR-015 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted |  | 1 | Generic AuditLogProjection — domain-free findRows/findTimeline repository design |
 | ADR-016 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted |  |  | i18n consolidated into marketplace-app; no starter properties files |
 | ADR-017 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted **Verified:** 2026-11-16 |  |  | `audit.changes.*` field-label namespace convention |
 | ADR-018 (audit-spring-boot-starter) | audit-spring-boot-starter | Deprecated **Verified:** 2026-11-15 |  |  | AuditHistoryRowActionsHook — cancelled |
@@ -58,12 +58,12 @@ yet — not zero.
 | ADR-024 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted (done 2026-06-26) **Verified:** 2026-11-15 |  |  | captureRestore() — dedicated method for restore audit events |
 | ADR-002 (contact-spring-boot-starter) | contact-spring-boot-starter | Accepted **Applied:** 1 |  |  | Only a provider profile owns contact_info; an advertisement shows its owner's contact |
 | ADR-001 (contact-spring-boot-starter) | contact-spring-boot-starter | Accepted **Applied:** 1 **Verified:** 2026-10-27 |  |  | New contact-spring-boot-starter module owns contact_info/contact_view, generic over owning entity |
-| ADR-004 (docs/api-collections) | docs/api-collections | Accepted **Changed:** 2026-11-23 **Verified:** 2026-11-02 **Applied:** 2 |  |  | MCP flows are a separate Postman collection run by the shared runner, cover every tool of the server, and log in as the default administrator the application creates at start, and skip the flows that need an administrator when the account is not one |
-| ADR-004 (docs/api-collections) | marketplace-mcp | Accepted **Changed:** 2026-11-23 **Verified:** 2026-11-02 **Applied:** 2 |  |  | MCP flows are a separate Postman collection run by the shared runner, cover every tool of the server, and log in as the default administrator the application creates at start, and skip the flows that need an administrator when the account is not one |
+| ADR-004 (docs/api-collections) | docs/api-collections | Accepted **Changed:** 2026-11-23 **Verified:** 2026-11-02 **Applied:** 3 |  |  | MCP flows are a separate Postman collection run by the shared runner, cover every tool of the server, and log in as the default administrator the application creates at start, and skip the flows that need an administrator when the account is not one |
+| ADR-004 (docs/api-collections) | marketplace-mcp | Accepted **Changed:** 2026-11-23 **Verified:** 2026-11-02 **Applied:** 3 |  |  | MCP flows are a separate Postman collection run by the shared runner, cover every tool of the server, and log in as the default administrator the application creates at start, and skip the flows that need an administrator when the account is not one |
 | ADR-003 (docs/api-collections) | docs/api-collections | Accepted **Applied:** 3 |  |  | The flow runner page is served only behind a property, from the REST module's classpath, and is never switched on by a file a real deployment reuses |
 | ADR-003 (docs/api-collections) | marketplace-rest-api | Accepted **Applied:** 3 |  |  | The flow runner page is served only behind a property, from the REST module's classpath, and is never switched on by a file a real deployment reuses |
 | ADR-003 (docs/api-collections) | marketplace-mcp | Accepted **Applied:** 3 |  |  | The flow runner page is served only behind a property, from the REST module's classpath, and is never switched on by a file a real deployment reuses |
-| ADR-002 (docs/api-collections) | docs/api-collections | Accepted **Changed:** 2026-11-23 **Verified:** 2026-11-02 |  | 5 | API collection flows repeat on an empty or a used database, create what they need, never provoke a limiter, and run by role |
+| ADR-002 (docs/api-collections) | docs/api-collections | Accepted **Changed:** 2026-11-23 **Verified:** 2026-11-02 |  | 6 | API collection flows repeat on an empty or a used database, create what they need, never provoke a limiter, and run by role |
 | ADR-001 (docs/api-collections) | docs/api-collections | Superseded by ADR-002 **Applied:** 1 |  |  | API collection flows repeat without a reset, build unique values per run and never provoke a limiter |
 | ADR-038 (docs/architecture/scripts) | docs/architecture/scripts | Accepted |  | 1 | The generator's page and model code live in separate source files that the generator joins, not in one 4,900-line script |
 | ADR-037 (docs/architecture/scripts) | docs/architecture/scripts | Accepted |  | 2 | The architecture map shows each module's README on its module page, searches client-side with MiniSearch, and loads its four browser libraries from local files next to the page |
@@ -89,7 +89,7 @@ yet — not zero.
 | ADR-021 (docs/architecture/scripts) | docs/architecture/scripts | Accepted |  |  | Sonar/ArchUnit fetch made opt-in (default off); architecture-generation tooling — and this file — moved into `scripts/architecture/`, a sibling of `scripts/ai/` |
 | ADR-023 (docs/architecture/scripts) | docs/architecture/scripts | Accepted |  |  | System screen gains a flat ADRs screen — status-filterable, grouped by module, with a hand-maintained glossary at the bottom |
 | ADR-024 (docs/architecture/scripts) | docs/architecture/scripts | Accepted |  |  | SonarQube/ArchUnit metrics consolidated onto a dedicated System-level "Code Quality" screen, removed from Module pages |
-| ADR-025 (docs/architecture/scripts) | docs/architecture/scripts | Accepted |  |  | Bounded Contexts domain discovery is self-describing (pom.xml property), not a hardcoded module-name pattern |
+| ADR-025 (docs/architecture/scripts) | docs/architecture/scripts | Accepted |  | 1 | Bounded Contexts domain discovery is self-describing (pom.xml property), not a hardcoded module-name pattern |
 | ADR-028 (docs/architecture/scripts) | docs/architecture/scripts | Superseded by ADR-029 — the Mermaid-based Context Map/Shared Dependencies split was replaced by a single Cytoscape-rendered diagram; the `audited via` evidence-repair fix (item 4) remains current |  |  | Bounded Contexts splits into Context Map + Shared Dependencies; per-box item cap; tighter Mermaid spacing; audited-via evidence repaired |
 | ADR-029 (docs/architecture/scripts) | docs/architecture/scripts | Accepted |  |  | Bounded Contexts renders via Cytoscape as 4 category-split diagrams — flat domain nodes, per-edge evidence traced to its real caller |
 | ADR-032 (docs/architecture/scripts) | docs/architecture/scripts | Accepted — point 4's live Mermaid drawing of a README fence is superseded by ADR-036. **Verified:** 2026-08-21 |  |  | Every `SCRIPT_GROUP` script self-documents via a fixed 7-field header, plus a rendered `README.md` per directory — no hand-written prose describing what a script does anywhere in the tool |
@@ -188,7 +188,7 @@ yet — not zero.
 | ADR-052 (marketplace-app) | marketplace-app | Accepted |  |  | Leaf UI components converted from `@SpringComponent` prototype beans to plain classes |
 | ADR-057 (marketplace-app) | marketplace-app | Accepted |  |  | `AbstractViewOverlayModeHandler`'s secondary/tertiary-tab machinery removed — dead since the Timeline-tab extraction |
 | ADR-058 (marketplace-app) | marketplace-app | Superseded by ADR-082 (item 1's "cast unavoidable" claim only; items 2-3 — ten-consumer migration, OverlayFormBinder four-beans split — remain current) | 2026-11-15 |  | `UiComponentFactory<T>` bounded to `T extends Configurable<T, ?>`; non-`Configurable` consumers migrated to plain `ComponentFactory<T>` |
-| ADR-059 (marketplace-app) | marketplace-app | Accepted | 2026-11-16 |  | F-01 deep links + Open Graph meta tags, Share button, sitemap.xml, and browser History sync |
+| ADR-059 (marketplace-app) | marketplace-app | Accepted | 2026-11-16 | 1 | F-01 deep links + Open Graph meta tags, Share button, sitemap.xml, and browser History sync |
 | ADR-063 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | List stability after edit — splice-in-place instead of full refresh (Advertisement, User, Taxon) |
 | ADR-064 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | `advertisement` → `user_information` hard FK coupling removed — last one between starters |
 | ADR-064 (marketplace-app) | advertisement-spring-boot-starter | Accepted | 2026-11-15 |  | `advertisement` → `user_information` hard FK coupling removed — last one between starters |
@@ -243,7 +243,7 @@ yet — not zero.
 | ADR-003 (platform-commons) | platform-commons | Accepted **Verified:** 2026-11-15 |  |  | SPI naming convention — Port and Hook suffixes |
 | ADR-004 (platform-commons) | platform-commons | Accepted **Changed:** 2026-11-15 |  |  | Shared kernel — contracts only, no implementations |
 | ADR-006 (platform-commons) | platform-commons | Accepted **Applied:** 1 **Verified:** 2026-11-11 |  |  | ComponentFactory<T> — typed wrapper over ObjectProvider<T> |
-| ADR-008 (platform-commons) | platform-commons | Accepted |  |  | AuditableSnapshot uses Id.NAME polymorphism; subtypes listed on the interface |
+| ADR-008 (platform-commons) | platform-commons | Accepted |  | 1 | AuditableSnapshot uses Id.NAME polymorphism; subtypes listed on the interface |
 | ADR-009 (platform-commons) | platform-commons | Superseded (2026-07-03, snapshot-cleanup) |  |  | AuditableSnapshot.isRestorable() default method |
 | ADR-010 (platform-commons) | platform-commons | Accepted **Verified:** 2026-11-15 |  |  | Attachment lifecycle — SPI ports replace ApplicationEvents |
 | ADR-011 (platform-commons) | platform-commons | Accepted — see `audit-spring-boot-starter/DECISIONS.md` ADR-010 for the same decision from the audit starter's side (corrected together, 2026-07-16 — the two entries had drifted to describe different, both-inaccurate mechanisms with no cross-reference between them) **Verified:** 2026-11-15 |  |  | Audit decoupled from attachment via AuditActivityEnrichHook |
@@ -266,7 +266,7 @@ yet — not zero.
 | ADR-030 (platform-commons) | provider-profile-spring-boot-starter | Accepted | 2026-11-16 |  | `ProviderProfilePort.save()` gains `targetUserId`; category-assignment write and audit capture move to `marketplace-orchestrator` |
 | ADR-030 (platform-commons) | marketplace-orchestrator | Accepted | 2026-11-16 |  | `ProviderProfilePort.save()` gains `targetUserId`; category-assignment write and audit capture move to `marketplace-orchestrator` |
 | ADR-030 (platform-commons) | marketplace-app | Accepted | 2026-11-16 |  | `ProviderProfilePort.save()` gains `targetUserId`; category-assignment write and audit capture move to `marketplace-orchestrator` |
-| ADR-005 (playwright) | playwright | Accepted **Changed:** 2026-11-23 |  | 1 | Isolated parallel e2e suite — setup project, own data per test, per-worker accounts with saved sessions |
+| ADR-005 (playwright) | playwright | Accepted **Changed:** 2026-11-23 |  | 2 | Isolated parallel e2e suite — setup project, own data per test, per-worker accounts with saved sessions |
 | ADR-004 (playwright) | playwright | Accepted |  | 1 | ESLint via eslint-plugin-playwright, delegated to pw-runner not ci-runner |
 | ADR-001 (playwright) | playwright | Accepted | 2026-11-15 | 1 | data-testid convention for form field selectors |
 | ADR-002 (playwright) | playwright | Accepted | 2026-10-25 | 1 | No waitForTimeout — wait on Vaadin state attributes |
@@ -276,7 +276,7 @@ yet — not zero.
 | ADR-004 (query-lib) | query-lib | Accepted |  |  | Null-safe conditions — null filter value skips condition |
 | ADR-005 (query-lib) | query-lib | Accepted |  |  | `SqlOperator.ANY_OF` / `SqlCondition.anyOf(Set<Long>)` — a second `IN`-shaped operator, for id sets specifically |
 | ADR-006 (query-lib) | query-lib | Accepted |  |  | `anyOf`/`inSet` empty-input null (= "no restriction") must never back an access-narrowing predicate |
-| ADR-007 (query-lib) | query-lib | Accepted **Changed:** 2026-11-23 |  |  | `SqlCondition.like()` escapes `%`/`_`/`\` before wrapping and treats a blank text as no condition |
+| ADR-007 (query-lib) | query-lib | Accepted **Changed:** 2026-11-23 **Applied:** 1 |  |  | `SqlCondition.like()` escapes `%`/`_`/`\` before wrapping and treats a blank text as no condition |
 | ADR-017 (scripts) | scripts | Accepted |  | 1 | AI dev containers (Claude Code, opencode) install their CLI with an explicit tag and `--engine-strict`; versions are Dockerfile ARGs, Node 24 |
 | ADR-016 (scripts) | scripts | Accepted |  | 1 | MinIO → SeaweedFS local dev/CI storage backend swap |
 | ADR-015 (scripts) | scripts | Accepted |  |  | `--in-container` mode — sync reliability (no `exec`, container-internal directory restoration, OverlayFS `sync` before copy-out) |
