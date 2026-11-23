@@ -2853,6 +2853,10 @@
                   "pm.test(\"settings updated\", function () {",
                   "  pm.response.to.have.status(200);",
                   "});",
+                  "pm.test(\"the ETag is the version of the returned settings\", function () {",
+                  "  const expected = \"\\\"\" + pm.response.json().version + \"\\\"\";",
+                  "  if (pm.response.headers.get(\"ETag\") !== expected) { throw new Error(\"ETag \" + pm.response.headers.get(\"ETag\") + \" is not \" + expected); }",
+                  "});",
                   "pm.collectionVariables.set(\"settingsVersion\", pm.response.json().version);"
                 ]
               }
@@ -3004,6 +3008,10 @@
                 "exec": [
                   "pm.test(\"settings restored\", function () {",
                   "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"the ETag is the version of the returned settings\", function () {",
+                  "  const expected = \"\\\"\" + pm.response.json().version + \"\\\"\";",
+                  "  if (pm.response.headers.get(\"ETag\") !== expected) { throw new Error(\"ETag \" + pm.response.headers.get(\"ETag\") + \" is not \" + expected); }",
                   "});",
                   "pm.collectionVariables.set(\"settingsVersion\", pm.response.json().version);"
                 ]

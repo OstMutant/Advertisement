@@ -18,7 +18,9 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -67,9 +69,14 @@ public class FeedbackPortImpl implements FeedbackPort {
     }
 
     @Override
+    public Map<Long, FeedbackCommentDto> findCommentsByFeedbackIds(@NonNull Collection<Long> feedbackIds) {
+        return service.findCommentsByFeedbackIds(feedbackIds);
+    }
+
+    @Override
     @Transactional
-    public FeedbackCommentDto saveComment(@NonNull FeedbackCommentSaveDto dto) {
-        return service.saveComment(dto);
+    public FeedbackCommentDto saveComment(@NonNull FeedbackCommentSaveDto dto, SqlPredicate entityExists) {
+        return service.saveComment(dto, entityExists);
     }
 
     @Override

@@ -2,8 +2,9 @@
  * Description: Role promotion, user editing and Reference Data e2e coverage. An administrator
  *   promotes freshly registered users through the Users tab (activity diff, role badge in view and
  *   grid, outer breadcrumb), a user's first login in English switches to Ukrainian and keeps it on
- *   relogin, an administrator renames a user and restores the name from activity, and Reference
- *   Data category and city management is covered end to end: create, discard in create and edit,
+ *   relogin, an administrator renames a user and restores the name from activity (a moderator sees
+ *   that history without a restore button), the actor picker's search keeps 255 characters, and
+ *   Reference Data category and city management is covered end to end: create, discard in create and edit,
  *   edit with activity diff, restore from activity, outer breadcrumb, and delete/restore with the
  *   deleted category struck through in an advertisement's view overlay and activity diff. A
  *   `PW_FULL`-gated block signs up two users with 100-character names. Every test is independent:
@@ -17,8 +18,10 @@
  *   - "user logs in for the first time in English -- ...": login (EN) -> switch to Ukrainian -> logout
  *     -> relogin shows Ukrainian tabs.
  *   - "adminEn renames a user -- ...": rename -> grid (new name) -> activity (updated, restore button)
- *     -> restore -> activity (restore entry) -> grid (original name) -> timeline check -> the user
- *     logs in with the original password.
+ *     -> a moderator opens the same account from the grid: the history lists the new name and has no
+ *     restore button -> restore -> activity (restore entry) -> grid (original name) -> timeline check
+ *     -> the actor picker's search field keeps 255 of 300 typed characters -> the user logs in with
+ *     the original password.
  *   - "adminEn creates categories and cities -- ...": discard in create, discard after save, a second
  *     save updates the created category without a duplicate, two categories and two cities in their lists.
  *   - "adminEn edits a category -- ...": discard in edit, save with activity v2, restore from v1,
@@ -50,7 +53,7 @@ const { screenshot, closeNotification } = require('./_helpers');
 const { runFillLoginFormFlow, runSubmitLoginFlow, runLogoutFlow } = require('./_flows/auth.flow');
 const { runSwitchToUkrainianLoggedInFlow } = require('./_flows/language-switch.flow');
 const { runNavigateToUsersTabFlow, runPromoteUserFlow, runOpenUserEditViaListFlow, runOpenUserEditViaViewFlow, runFillUserRoleFlow, runSaveUserEditFlow, clearUserFilter, closeUserOverlay, closeUserOverlayFromEdit, runVerifyOuterLinkClosesToListFlow } = require('./_flows/user-management.flow');
-const { openTimelineTab, openTimelineFilter, closeTimelineFilter, fillEntityType, fillActorPicker, assertTimelineHasRows, TIMELINE_BLOCK } = require('./_flows/timeline.flow');
+const { openTimelineTab, openTimelineFilter, closeTimelineFilter, fillEntityType, fillActorPicker, runVerifyActorSearchLengthLimitFlow, assertTimelineHasRows, TIMELINE_BLOCK } = require('./_flows/timeline.flow');
 const { applyFilter } = require('./_flows/filter.flow');
 const { runSignUpFlow } = require('./_flows/signup.flow');
 const { issueApiKeyViaApi, postViaApi, seedTaxonsViaApi } = require('./_flows/seed.flow');
@@ -234,7 +237,7 @@ test.describe('Promotion flow', () => {
 
   // === Section 2b: Cross-actor user edit ===
 
-  test('adminEn renames a user — activity diff, grid updated, restore reverts name, timeline check, user relogin after edit', async ({ pageAs, adminAccount, createUser, unique }) => {
+  test('adminEn renames a user — activity diff, grid updated, a moderator sees the history with no restore button, restore reverts name, timeline check, actor search keeps 255 characters, user relogin after edit', async ({ pageAs, adminAccount, moderatorAccount, createUser, unique }) => {
     test.setTimeout(LONG_TEST_TIMEOUT);
     const target = await createUser();
     const originalName = target.name;
@@ -260,7 +263,18 @@ test.describe('Promotion flow', () => {
       await expect(latestRow.locator('.entity-activity-action')).toContainText(/updated|оновлено/i);
       await expect(latestRow.locator('.entity-activity-changes')).toContainText(editedName);
       await expect(activityList.locator('.entity-activity-restore-btn').first()).toBeVisible({ timeout: 5000 });
+      await expect(activityList.getByRole('button', { name: /restore this version|відновити цю версію/i }).first()).toBeVisible();
       await screenshot(page, 'cross-actor-02-profile-activity');
+    });
+
+    await test.step('a moderator opens the same account from the Users grid — the history lists the new name and offers no restore', async () => {
+      const moderatorPage = await pageAs(moderatorAccount);
+      await runNavigateToUsersTabFlow(moderatorPage, expect);
+      await runOpenUserEditViaListFlow(moderatorPage, target.email, editedName);
+      const moderatorActivity = await openEntityActivity(moderatorPage, '.user-history-button');
+      await expect(moderatorActivity.getByText(editedName).first()).toBeVisible({ timeout: 5000 });
+      await expect(moderatorActivity.getByRole('button', { name: /restore this version|відновити цю версію/i })).toHaveCount(0);
+      await screenshot(moderatorPage, 'cross-actor-02b-moderator-activity-no-restore');
     });
 
     await test.step('restore reverts name — activity records restore entry', async () => {
@@ -284,6 +298,12 @@ test.describe('Promotion flow', () => {
 
     await openTimelineOf(page, adminAccount.name, 'USER');
     await assertTimelineHasRows(page, expect, { action: 'updated', entityType: 'user', titleText: target.email, screenshotName: 'timeline-cross-actor-restore' });
+
+    await test.step('the actor picker search field keeps at most 255 characters', async () => {
+      await openTimelineFilter(page);
+      await runVerifyActorSearchLengthLimitFlow(page, expect);
+      await closeTimelineFilter(page);
+    });
 
     await test.step('the user logs in with the original password — profile edit and restore did not touch the password hash', async () => {
       const userPage = await pageAs(target);

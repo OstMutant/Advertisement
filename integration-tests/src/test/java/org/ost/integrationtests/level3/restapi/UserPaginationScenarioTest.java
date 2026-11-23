@@ -43,6 +43,18 @@ class UserPaginationScenarioTest extends AbstractRestApiScenarioTest {
     }
 
     @Test
+    void filterByBlankNameAndEmail_filtersNothing() throws Exception {
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
+        registerNamed("Alice", "alice-plain");
+        registerNamed("Bob", "bob-plain");
+
+        mockMvc.perform(get("/api/users").header(HttpHeaders.AUTHORIZATION, "Bearer " + admin.rawApiKey())
+                        .param("name", "  ").param("email", " "))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Total-Count", "3"));
+    }
+
+    @Test
     void filterByEmail_returnsOnlySubstringMatches() throws Exception {
         RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         registerNamed("User One", "unique-domain-a");

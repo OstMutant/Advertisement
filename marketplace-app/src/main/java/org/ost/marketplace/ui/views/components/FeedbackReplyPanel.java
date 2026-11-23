@@ -27,7 +27,6 @@ import org.ost.platform.feedback.model.FeedbackModerationStatus;
 import org.springframework.context.annotation.Scope;
 
 import java.util.Objects;
-import java.util.Optional;
 
 import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_BUTTON_REPORT;
 import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_COMMENT_BUTTON_REPLY;
@@ -53,8 +52,8 @@ import static org.ost.marketplace.services.i18n.I18nKey.USER_VIEW_BUTTON_DELETE;
 public class FeedbackReplyPanel extends Div
         implements Configurable<FeedbackReplyPanel, FeedbackReplyPanel.Parameters>, Initialization<FeedbackReplyPanel>, I18nParams {
 
-    /** Feedback entry being replied to, with its owner's user id; both are required. */
-    public record Parameters(@NonNull Long feedbackId, @NonNull Long ownerUserId) {
+    /** Feedback entry being replied to, its owner's user id and its stored reply (null when it has none); the first two are required. */
+    public record Parameters(@NonNull Long feedbackId, @NonNull Long ownerUserId, FeedbackCommentDto reply) {
     }
 
     private final FeedbackAccessService       feedbackAccessService;
@@ -82,9 +81,8 @@ public class FeedbackReplyPanel extends Div
         feedbackId = p.feedbackId();
         ownerUserId = p.ownerUserId();
 
-        Optional<FeedbackCommentDto> comment = feedbackAccessService.findCommentByFeedback(feedbackId);
-        if (comment.isPresent()) {
-            add(buildReplyNode(comment.get()));
+        if (p.reply() != null) {
+            add(buildReplyNode(p.reply()));
         } else if (access.isStrictOwner(ownerUserId)) {
             add(composerOpen ? buildComposer(null) : buildReplyTrigger());
         }
@@ -232,6 +230,6 @@ public class FeedbackReplyPanel extends Div
     }
 
     private void reload() {
-        configure(new Parameters(feedbackId, ownerUserId));
+        configure(new Parameters(feedbackId, ownerUserId, feedbackAccessService.findCommentByFeedback(feedbackId).orElse(null)));
     }
 }

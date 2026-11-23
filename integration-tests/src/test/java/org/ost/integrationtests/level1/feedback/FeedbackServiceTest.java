@@ -171,7 +171,7 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
         Long entityId = newEntityId();
         FeedbackDto feedback = feedbackService.save(newSaveDto(null, newAuthorId(), entityId, 5, "Root feedback.", null), null);
 
-        feedbackService.saveComment(new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), "A reply.", null));
+        feedbackService.saveComment(new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), "A reply.", null), null);
 
         Optional<FeedbackCommentDto> found = feedbackService.findCommentByFeedback(feedback.id());
         assertThat(found).isPresent();
@@ -203,7 +203,7 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
     void saveComment_textWithNoVisibleTextAfterSanitizing_isRefused(String text) {
         FeedbackDto review = feedbackService.save(newSaveDto(null, newAuthorId(), newEntityId(), 4, "Good.", null), null);
 
-        assertThatThrownBy(() -> feedbackService.saveComment(new FeedbackCommentSaveDto(null, review.id(), newAuthorId(), text, null)))
+        assertThatThrownBy(() -> feedbackService.saveComment(new FeedbackCommentSaveDto(null, review.id(), newAuthorId(), text, null), null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("visible characters");
     }
@@ -213,10 +213,10 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
         Long entityId = newEntityId();
         FeedbackDto feedback = feedbackService.save(newSaveDto(null, newAuthorId(), entityId, 5, "Root feedback.", null), null);
         FeedbackCommentDto comment = feedbackService.saveComment(
-                new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), "Original text.", null));
+                new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), "Original text.", null), null);
 
         FeedbackCommentDto updated = feedbackService.saveComment(
-                new FeedbackCommentSaveDto(comment.id(), feedback.id(), comment.authorId(), "Updated text.", comment.version()));
+                new FeedbackCommentSaveDto(comment.id(), feedback.id(), comment.authorId(), "Updated text.", comment.version()), null);
 
         assertThat(updated.id()).isEqualTo(comment.id());
         assertThat(updated.commentText()).isEqualTo("Updated text.");
@@ -227,11 +227,11 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
         Long entityId = newEntityId();
         FeedbackDto feedback = feedbackService.save(newSaveDto(null, newAuthorId(), entityId, 5, "Root feedback.", null), null);
         FeedbackCommentDto comment = feedbackService.saveComment(
-                new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), "Original text.", null));
+                new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), "Original text.", null), null);
         backdateCommentContentCreatedAt(comment.id(), Instant.now().minus(49, ChronoUnit.HOURS));
 
         assertThatThrownBy(() -> feedbackService.saveComment(
-                new FeedbackCommentSaveDto(comment.id(), feedback.id(), comment.authorId(), "Edit attempt.", comment.version())))
+                new FeedbackCommentSaveDto(comment.id(), feedback.id(), comment.authorId(), "Edit attempt.", comment.version()), null))
                 .isInstanceOf(EditWindowClosedException.class);
     }
 
@@ -240,7 +240,7 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
         Long entityId = newEntityId();
         FeedbackDto feedback = feedbackService.save(newSaveDto(null, newAuthorId(), entityId, 5, "Root feedback.", null), null);
         FeedbackCommentDto comment = feedbackService.saveComment(
-                new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), "A comment.", null));
+                new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), "A comment.", null), null);
 
         feedbackService.deleteComment(comment.id());
 
@@ -252,7 +252,7 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
         Long entityId = newEntityId();
         FeedbackDto feedback = feedbackService.save(newSaveDto(null, newAuthorId(), entityId, 5, "Root feedback.", null), null);
         FeedbackCommentDto comment = feedbackService.saveComment(
-                new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), "A comment.", null));
+                new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), "A comment.", null), null);
         backdateCommentContentCreatedAt(comment.id(), Instant.now().minus(49, ChronoUnit.HOURS));
 
         assertThatThrownBy(() -> feedbackService.deleteComment(comment.id()))
@@ -275,11 +275,11 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
     void saveComment_hiddenComment_throwsFeedbackHiddenException(FeedbackModerationStatus hiddenStatus) {
         FeedbackDto feedback = feedbackService.save(newSaveDto(null, newAuthorId(), newEntityId(), 5, "Root feedback.", null), null);
         FeedbackCommentDto comment = feedbackService.saveComment(
-                new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), "Original text.", null));
+                new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), "Original text.", null), null);
         hideComment(comment.id(), hiddenStatus);
 
         assertThatThrownBy(() -> feedbackService.saveComment(
-                new FeedbackCommentSaveDto(comment.id(), feedback.id(), comment.authorId(), "Edit attempt.", comment.version())))
+                new FeedbackCommentSaveDto(comment.id(), feedback.id(), comment.authorId(), "Edit attempt.", comment.version()), null))
                 .isInstanceOf(FeedbackHiddenException.class);
     }
 
@@ -288,7 +288,7 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
     void deleteComment_hiddenComment_throwsFeedbackHiddenExceptionAndKeepsTheComment(FeedbackModerationStatus hiddenStatus) {
         FeedbackDto feedback = feedbackService.save(newSaveDto(null, newAuthorId(), newEntityId(), 5, "Root feedback.", null), null);
         FeedbackCommentDto comment = feedbackService.saveComment(
-                new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), "A comment.", null));
+                new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), "A comment.", null), null);
         hideComment(comment.id(), hiddenStatus);
 
         assertThatThrownBy(() -> feedbackService.deleteComment(comment.id())).isInstanceOf(FeedbackHiddenException.class);
@@ -451,7 +451,7 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
     @Test
     void approveComment_clearsTheModerationReasonOfTheReply() {
         FeedbackDto review = feedbackService.save(newSaveDto(null, newAuthorId(), newEntityId(), 5, "Root feedback.", null), null);
-        FeedbackCommentDto reply = feedbackService.saveComment(new FeedbackCommentSaveDto(null, review.id(), newAuthorId(), "A reply.", null));
+        FeedbackCommentDto reply = feedbackService.saveComment(new FeedbackCommentSaveDto(null, review.id(), newAuthorId(), "A reply.", null), null);
         feedbackService.flagComment(reply.id(), 2L, "Spam.");
 
         feedbackService.approveComment(reply.id());
@@ -506,7 +506,7 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
     void rejectFeedback_hardDeletesFeedbackAndItsReply() {
         Long entityId = newEntityId();
         FeedbackDto feedback = feedbackService.save(newSaveDto(null, newAuthorId(), entityId, 5, "Root feedback.", null), null);
-        feedbackService.saveComment(new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), "A reply.", null));
+        feedbackService.saveComment(new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), "A reply.", null), null);
 
         feedbackService.rejectFeedback(feedback.id());
 
@@ -533,7 +533,7 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
         Long entityId = newEntityId();
         FeedbackDto feedback = feedbackService.save(newSaveDto(null, newAuthorId(), entityId, 5, "Root feedback.", null), null);
         FeedbackCommentDto reply = feedbackService.saveComment(
-                new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), "A reply.", null));
+                new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), "A reply.", null), null);
         feedbackService.flagComment(reply.id(), 3L, "Rude.");
 
         feedbackService.rejectFeedback(feedback.id());
@@ -564,7 +564,7 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
         Long entityId = newEntityId();
         FeedbackDto feedback = feedbackService.save(newSaveDto(null, newAuthorId(), entityId, 5, "Root feedback.", null), null);
         FeedbackCommentDto comment = feedbackService.saveComment(
-                new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), "A comment.", null));
+                new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), "A comment.", null), null);
 
         feedbackService.flagComment(comment.id(), 3L, "Not relevant.");
 
@@ -581,7 +581,7 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
         Long entityId = newEntityId();
         FeedbackDto feedback = feedbackService.save(newSaveDto(null, newAuthorId(), entityId, 5, "Root feedback.", null), null);
         FeedbackCommentDto comment = feedbackService.saveComment(
-                new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), "A comment.", null));
+                new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), "A comment.", null), null);
 
         feedbackService.flagComment(comment.id(), 3L, "Off topic.");
 
@@ -596,7 +596,7 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
         FeedbackDto feedback = feedbackService.save(newSaveDto(null, newAuthorId(), entityId, 5, "Root feedback.", null), null);
         Long commentAuthorId = newAuthorId();
         FeedbackCommentDto comment = feedbackService.saveComment(
-                new FeedbackCommentSaveDto(null, feedback.id(), commentAuthorId, "A comment.", null));
+                new FeedbackCommentSaveDto(null, feedback.id(), commentAuthorId, "A comment.", null), null);
 
         assertThatThrownBy(() -> feedbackService.flagComment(comment.id(), commentAuthorId, "My own reply."))
                 .isInstanceOf(SelfActionNotAllowedException.class);
@@ -607,7 +607,7 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
         Long entityId = newEntityId();
         FeedbackDto feedback = feedbackService.save(newSaveDto(null, newAuthorId(), entityId, 5, "Root feedback.", null), null);
         FeedbackCommentDto comment = feedbackService.saveComment(
-                new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), "A comment.", null));
+                new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), "A comment.", null), null);
         feedbackService.flagComment(comment.id(), 3L, "first");
 
         assertThatThrownBy(() -> feedbackService.flagComment(comment.id(), 4L, "second"))
@@ -622,7 +622,7 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
         Long entityId = newEntityId();
         FeedbackDto feedback = feedbackService.save(newSaveDto(null, newAuthorId(), entityId, 5, "Root feedback.", null), null);
         FeedbackCommentDto comment = feedbackService.saveComment(
-                new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), "A comment.", null));
+                new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), "A comment.", null), null);
         feedbackService.flagComment(comment.id(), 3L, "Rude.");
         feedbackService.confirmCommentViolation(comment.id());
 
@@ -638,7 +638,7 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
         Long entityId = newEntityId();
         FeedbackDto feedback = feedbackService.save(newSaveDto(null, newAuthorId(), entityId, 5, "Root feedback.", null), null);
         FeedbackCommentDto comment = feedbackService.saveComment(
-                new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), "A comment.", null));
+                new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), "A comment.", null), null);
 
         feedbackService.rejectComment(comment.id());
 
@@ -679,12 +679,12 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
         Long authorId = newAuthorId();
         for (int i = 0; i < 30; i++) {
             FeedbackDto feedback = feedbackService.save(newSaveDto(null, newAuthorId(), newEntityId(), 5, "Root " + i + ".", null), null);
-            feedbackService.saveComment(new FeedbackCommentSaveDto(null, feedback.id(), authorId, "Comment " + i + ".", null));
+            feedbackService.saveComment(new FeedbackCommentSaveDto(null, feedback.id(), authorId, "Comment " + i + ".", null), null);
         }
 
         FeedbackDto oneMoreFeedback = feedbackService.save(newSaveDto(null, newAuthorId(), newEntityId(), 5, "Root extra.", null), null);
         assertThatThrownBy(() -> feedbackService.saveComment(
-                new FeedbackCommentSaveDto(null, oneMoreFeedback.id(), authorId, "One too many.", null)))
+                new FeedbackCommentSaveDto(null, oneMoreFeedback.id(), authorId, "One too many.", null), null))
                 .isInstanceOf(TooManyAttemptsException.class);
     }
 
@@ -703,7 +703,7 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
         String tooLong = "a".repeat(FeedbackCommentSaveDto.TEXT_RAW_MAX_LENGTH + 1);
 
         assertThatThrownBy(() -> feedbackService.saveComment(
-                new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), tooLong, null)))
+                new FeedbackCommentSaveDto(null, feedback.id(), newAuthorId(), tooLong, null), null))
                 .isInstanceOf(ConstraintViolationException.class);
     }
 
@@ -783,7 +783,7 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
     @Test
     void findExistingIds_throughThePort_returnsOnlyRealReviewsAndReplies() {
         FeedbackDto review = feedbackService.save(newSaveDto(null, newAuthorId(), newEntityId(), 4, "Good.", null), null);
-        FeedbackCommentDto reply = feedbackService.saveComment(new FeedbackCommentSaveDto(null, review.id(), newAuthorId(), "Thanks.", null));
+        FeedbackCommentDto reply = feedbackService.saveComment(new FeedbackCommentSaveDto(null, review.id(), newAuthorId(), "Thanks.", null), null);
         long unknownId = Math.max(review.id(), reply.id()) + 1000;
 
         assertThat(feedbackPort.findExistingFeedbackIds(Set.of(review.id(), unknownId))).containsExactly(review.id());

@@ -65,6 +65,9 @@
 #   container as an env var too), so two concurrent invocations under different names -- e.g.
 #   deploy-and-run.sh's own internal call, which already uses a distinct BUILD_CONTAINER_NAME for
 #   the container-name reason above -- never collide wiping/writing each other's report data.
+#   BUILD_CPU_SHARES (unset by default) -- the relative CPU weight (`docker run --cpu-shares`, Docker's own default is 1024) of the
+#   build container; it matters only while the CPU is busy, so a caller that runs this beside timing-sensitive containers (the CI)
+#   sets a low value and the build yields to them without being capped.
 #   TESTCONTAINERS_RYUK_DISABLED /
 #   INTEGRATION_TESTS_POSTGRES_FIXED_PORT are passed through into the container if already set in
 #   the caller's own environment -- same effect as the default/--sandbox workarounds described
@@ -230,6 +233,8 @@ if [ "$RUN_INTEGRATION" = "true" ]; then
 fi
 
 # ── Sandbox-only Testcontainers workarounds, passed through only if already set ──
+CPU_ARGS=()
+[ -n "${BUILD_CPU_SHARES:-}" ] && CPU_ARGS+=(--cpu-shares "$BUILD_CPU_SHARES")
 SANDBOX_ENV=()
 [ -n "${TESTCONTAINERS_RYUK_DISABLED:-}" ] && SANDBOX_ENV+=(-e "TESTCONTAINERS_RYUK_DISABLED=$TESTCONTAINERS_RYUK_DISABLED")
 [ -n "${INTEGRATION_TESTS_POSTGRES_FIXED_PORT:-}" ] && SANDBOX_ENV+=(-e "INTEGRATION_TESTS_POSTGRES_FIXED_PORT=$INTEGRATION_TESTS_POSTGRES_FIXED_PORT")
@@ -284,6 +289,7 @@ tar -czf - --exclude='*/target' --exclude='marketplace-app/src/main/frontend/gen
   | docker run -i \
       --name "$BUILD_CONTAINER_NAME" \
       --label "$PROJECT_LABEL" \
+      "${CPU_ARGS[@]}" \
       -v "${MAVEN_CACHE_VOLUME:-maven-cache}:/root/.m2" \
       -v "${VAADIN_CACHE_VOLUME:-vaadin-cache}:/root/.vaadin" \
       -v "${TEST_REPORTS_VOLUME:-test-reports}:/reports" \

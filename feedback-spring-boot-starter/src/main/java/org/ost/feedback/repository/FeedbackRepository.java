@@ -31,8 +31,11 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /** Bespoke {@code JdbcClient} queries across all 5 feedback tables; trivial CRUD delegates to the {@code *CrudRepository}s. */
 @Repository
@@ -344,6 +347,15 @@ public class FeedbackRepository {
                 .optional();
     }
 
+    /** The replies to the given feedback entries in one query, keyed by feedback id; an entry without a reply has no key. */
+    public Map<Long, FeedbackCommentView> findCommentsByFeedbackIds(@NonNull Collection<Long> feedbackIds) {
+        return jdbcClient.sql(COMMENT_VIEW_SELECT + " WHERE fc.feedback_id = ANY(:feedbackIds)")
+                .paramSource(new MapSqlParameterSource().addValue("feedbackIds", feedbackIds.toArray(new Long[0])))
+                .query(COMMENT_VIEW_ROW_MAPPER)
+                .list().stream()
+                .collect(Collectors.toMap(FeedbackCommentView::feedbackId, Function.identity()));
+    }
+
     public Optional<FeedbackCommentView> findCommentViewById(@NonNull Long id) {
         return jdbcClient.sql(COMMENT_VIEW_SELECT + " WHERE fc.id = :id")
                 .paramSource(new MapSqlParameterSource().addValue("id", id))
@@ -353,6 +365,30 @@ public class FeedbackRepository {
 
     public FeedbackComment saveCommentLink(@NonNull FeedbackComment comment) {
         return feedbackCommentCrud.save(comment);
+    }
+
+    /** Inserts the reply link only when {@code entityExists} holds for the owner of the replied entry, built over alias {@code f} and column {@code entity_id}; empty when the entry or its owner is gone. */
+    public Optional<FeedbackComment> saveCommentLinkIfEntityExists(@NonNull FeedbackComment comment, @NonNull SqlPredicate entityExists) {
+        String sql = """
+                INSERT INTO feedback_comment (content_id, author_id, feedback_id)
+                SELECT :contentId, :authorId, f.id
+                FROM feedback f
+                """ + "WHERE f.id = :feedbackId AND " + entityExists.asCondition() + " RETURNING id";
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("contentId", comment.getContentId())
+                .addValue("authorId", comment.getAuthorId())
+                .addValue("feedbackId", comment.getFeedbackId());
+        params.addValues(entityExists.params());
+        return jdbcClient.sql(sql)
+                .paramSource(params)
+                .query(Long.class)
+                .optional()
+                .map(id -> FeedbackComment.builder()
+                        .id(id)
+                        .contentId(comment.getContentId())
+                        .authorId(comment.getAuthorId())
+                        .feedbackId(comment.getFeedbackId())
+                        .build());
     }
 
     /** Deletes the reply and its own content row -- no FK cascade configured, so both run explicitly. */

@@ -41,7 +41,7 @@ class ProviderProfileDeleteTransactionTest extends AbstractOrchestratorTransacti
         contactAccessService.save(new ContactInfoDto(null, EntityType.PROVIDER_PROFILE, saved.getId(), "+380501234567", null, null, null, null));
         FeedbackDto review = feedbackAccessService.save(
                 new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, saved.getId(), newUser("Author"), 4, "Nice!", null), null);
-        feedbackAccessService.saveComment(new FeedbackCommentSaveDto(null, review.id(), ownerId, "Thanks", null));
+        feedbackAccessService.saveComment(new FeedbackCommentSaveDto(null, review.id(), ownerId, "Thanks", null), null);
         return new Profile(ownerId, saved.getId(), saved.getVersion(), review.id());
     }
 

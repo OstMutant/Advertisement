@@ -145,7 +145,7 @@ public class AccountNameFormModeHandler extends AbstractFormOverlayModeHandler<U
         historyBtn.addClickListener(_ -> entityActivityOverlay.openFor(EntityActivityOverlay.Parameters.builder()
                 .entityRef(new EntityRef(EntityType.USER, params.getTargetUserId()))
                 .userId(access.getCurrentUserId())
-                .canOperate(true)
+                .canOperate(access.canEditUserAccount(params.getTargetUserId()))
                 .parentSteps(params.getBreadcrumbSteps())
                 .parentFormLabel(currentUser.name())
                 .currentLabelKey(USER_ACTIVITY_BUTTON)

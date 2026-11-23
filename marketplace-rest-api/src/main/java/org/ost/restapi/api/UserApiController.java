@@ -205,8 +205,7 @@ public class UserApiController {
     @GetMapping("/me/settings")
     @SecurityRequirement(name = "bearerKey")
     public ResponseEntity<UserSettingsDto> getSettings(@AuthenticationPrincipal Long actorId) {
-        UserSettingsDto settings = userProfileService.loadSettings(actorId);
-        return ETagUtil.withVersion(ResponseEntity.ok(), settings.getVersion()).body(settings);
+        return settingsResponse(actorId);
     }
 
     @Operation(operationId = "updateMySettings", summary = "Update the caller's own paginated-list page-size preferences",
@@ -216,10 +215,11 @@ public class UserApiController {
                     examples = @ExampleObject(value = "{\"adsPageSize\": 30}")),
             @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = UserSettingsWriteRequest.class),
                     examples = @ExampleObject(value = "{\"adsPageSize\": 30}"))})
+    @ApiResponse(responseCode = "200", headers = @Header(name = "ETag", description = "Version of the saved settings, to send back via If-Match on the next change"))
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PatchMapping(value = "/me/settings", consumes = {"application/merge-patch+json", MediaType.APPLICATION_JSON_VALUE})
     @SecurityRequirement(name = "bearerKey")
-    public UserSettingsDto updateSettings(@AuthenticationPrincipal Long actorId, @RequestBody JsonNode patch,
+    public ResponseEntity<UserSettingsDto> updateSettings(@AuthenticationPrincipal Long actorId, @RequestBody JsonNode patch,
             @Parameter(description = "Version from the last GET response's ETag") @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch) {
         Long version = ETagUtil.requireIfMatch(ifMatch);
         UserSettingsDto current = userProfileService.loadSettings(actorId);
@@ -234,7 +234,7 @@ public class UserApiController {
                 .version(version)
                 .build();
         userProfileService.saveSettings(actorId, actorId, dto);
-        return userProfileService.loadSettings(actorId);
+        return settingsResponse(actorId);
     }
 
     @Operation(operationId = "getMySettingsHistory", summary = "List the caller's own settings change history",
@@ -256,13 +256,19 @@ public class UserApiController {
 
     @Operation(operationId = "restoreMySettingsFromSnapshot", summary = "Restore the caller's own settings to a recorded state",
             description = "Returns the page-size preferences to the recorded state through the normal save path (same validation as PATCH /api/users/me/settings). If-Match carries the current version. 403 when the snapshot is not visible to the caller, 404 when unknown, 412 when the version is stale.")
+    @ApiResponse(responseCode = "200", headers = @Header(name = "ETag", description = "Version of the restored settings, to send back via If-Match on the next change"))
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PostMapping("/me/settings/history/{snapshotId}/restore")
     @SecurityRequirement(name = "bearerKey")
-    public UserSettingsDto restoreMySettingsFromSnapshot(@AuthenticationPrincipal @NonNull Long actorId, @PathVariable @NonNull Long snapshotId,
+    public ResponseEntity<UserSettingsDto> restoreMySettingsFromSnapshot(@AuthenticationPrincipal @NonNull Long actorId, @PathVariable @NonNull Long snapshotId,
             @Parameter(description = "Current version from the last GET response's ETag") @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch) {
         snapshotRestoreService.restoreSettings(actorId, actorId, snapshotId, ETagUtil.requireIfMatch(ifMatch));
-        return userProfileService.loadSettings(actorId);
+        return settingsResponse(actorId);
+    }
+
+    private ResponseEntity<UserSettingsDto> settingsResponse(Long actorId) {
+        UserSettingsDto settings = userProfileService.loadSettings(actorId);
+        return ETagUtil.withVersion(ResponseEntity.ok(), settings.getVersion()).body(settings);
     }
 
     /** The newly registered user's identity, returned after a successful {@code POST /api/users}. */

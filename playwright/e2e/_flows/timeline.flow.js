@@ -3,7 +3,7 @@
  *   asserting activity-feed rows (single-row presence, multi-row counts with title/actor/changes
  *   text checks, uniform entity-type/action across all visible rows), the actor-picker visibility
  *   toggle, and filling the entity-type/action-type/actor-picker filter controls (including chip
- *   removal and chip-count reads).
+ *   removal and chip-count reads), and the length limit of the actor picker's search field.
  * Usage: None -- a library only, required by spec files (see Input).
  * Uses: ./_helpers (screenshot, assertRightAligned), ./filter.flow (openQueryPanel, waitForVaadin).
  * Env: None.
@@ -11,7 +11,8 @@
  *   05-marketplace-advertisement-flow.spec.js, 06-seed-filter-sort-pagination.spec.js.
  * Outputs: exports openTimelineTab, openTimelineFilter, closeTimelineFilter, assertFeedHasRow,
  *   assertTimelineHasRows, assertAllRowsHaveType, assertAllRowsHaveAction, assertActorPickerVisible,
- *   fillEntityType, fillActionType, fillActorPicker, removeActorChip, actorChipCount, TIMELINE_BLOCK.
+ *   fillEntityType, fillActionType, fillActorPicker, runVerifyActorSearchLengthLimitFlow, removeActorChip,
+ *   actorChipCount, TIMELINE_BLOCK.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
 const { screenshot, assertRightAligned } = require('../_helpers');
@@ -273,6 +274,26 @@ async function fillActorPicker(page, userName, { useSearch = false, narrowTo } =
 }
 
 /**
+ * Opens the actor picker dialog, fills its search field with 300 characters, checks the field keeps only the 255 a name filter allows, then closes the dialog.
+ * Arguments: page, expect.
+ * Outputs: none.
+ * Returns: Promise<void>.
+ */
+async function runVerifyActorSearchLengthLimitFlow(page, expect) {
+  await page.getByRole('button', { name: /search user|знайти користувача/i }).click();
+  const dialog = page.locator('vaadin-dialog-overlay[opened]');
+  await dialog.waitFor({ state: 'visible', timeout: 5000 });
+  const searchField = page.getByPlaceholder(/actor|виконавець/i).locator('input');
+  await searchField.fill('a'.repeat(300));
+  await expect(searchField).toHaveValue('a'.repeat(255));
+  // The first Escape clears the field (its clear button is on), the second closes the dialog.
+  await page.keyboard.press('Escape');
+  await expect(searchField).toHaveValue('');
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden', timeout: 5000 });
+}
+
+/**
  * Removes one selected-actor chip by user name and waits for the server round-trip to settle.
  * Arguments: page, userName.
  * Outputs: none.
@@ -309,6 +330,7 @@ module.exports = {
   fillEntityType,
   fillActionType,
   fillActorPicker,
+  runVerifyActorSearchLengthLimitFlow,
   removeActorChip,
   actorChipCount,
   TIMELINE_BLOCK,

@@ -27,6 +27,7 @@ import org.ost.orchestrator.services.FeedbackAccessService;
 import org.ost.orchestrator.services.FeedbackWriteService;
 import org.ost.platform.core.model.EntityRef;
 import org.ost.platform.feedback.dto.FeedbackAggregateDto;
+import org.ost.platform.feedback.dto.FeedbackCommentDto;
 import org.ost.platform.feedback.dto.FeedbackDto;
 import org.ost.platform.feedback.dto.FeedbackSaveDto;
 import org.ost.platform.feedback.model.FeedbackModerationStatus;
@@ -210,11 +211,14 @@ public class FeedbackPanel extends Div
                 entries.stream().map(FeedbackDto::authorId).collect(Collectors.toSet()));
         Set<Long> currentFeedbackIds = entries.stream().map(FeedbackDto::id).collect(Collectors.toSet());
         replyPanelsByFeedbackId.keySet().removeIf(id -> !currentFeedbackIds.contains(id));
+        Map<Long, FeedbackCommentDto> repliesByFeedbackId = feedbackAccessService.findCommentsByFeedbackIds(currentFeedbackIds);
 
         entries.forEach(entry -> {
+            FeedbackReplyPanel.Parameters replyParameters =
+                    new FeedbackReplyPanel.Parameters(entry.id(), ownerUserId, repliesByFeedbackId.get(entry.id()));
             FeedbackReplyPanel replyPanel = replyPanelsByFeedbackId.computeIfAbsent(entry.id(),
-                    id -> feedbackReplyPanelFactory.build(new FeedbackReplyPanel.Parameters(id, ownerUserId)));
-            replyPanel.configure(new FeedbackReplyPanel.Parameters(entry.id(), ownerUserId));
+                    id -> feedbackReplyPanelFactory.build(replyParameters));
+            replyPanel.configure(replyParameters);
             listContainer.add(buildEntryRow(entityRef, entry, authorNamesById));
             listContainer.add(replyPanel);
         });

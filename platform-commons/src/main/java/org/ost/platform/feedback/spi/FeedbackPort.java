@@ -13,7 +13,9 @@ import org.ost.platform.feedback.dto.ModerationQueueItemDto;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -44,8 +46,11 @@ public interface FeedbackPort {
     /** The single reply to one feedback entry, if any. */
     Optional<FeedbackCommentDto> findCommentByFeedback(@NonNull Long feedbackId);
 
-    /** Creates the one reply to a feedback entry, or updates an existing reply within the edit window. */
-    FeedbackCommentDto saveComment(@NonNull FeedbackCommentSaveDto dto);
+    /** The replies to the given feedback entries in one query, keyed by feedback id; an entry without a reply has no key. */
+    Map<Long, FeedbackCommentDto> findCommentsByFeedbackIds(@NonNull Collection<Long> feedbackIds);
+
+    /** Creates the one reply to a feedback entry, or updates an existing reply within the edit window; a null {@code entityExists} means no existence guard, a non-null one (over alias {@code f}, column {@code entity_id}) makes a create throw {@code NoSuchElementException} when the entry or its owner is gone. */
+    FeedbackCommentDto saveComment(@NonNull FeedbackCommentSaveDto dto, SqlPredicate entityExists);
 
     /** Hard-deletes the reply, within its edit window. */
     void deleteComment(@NonNull Long commentId);

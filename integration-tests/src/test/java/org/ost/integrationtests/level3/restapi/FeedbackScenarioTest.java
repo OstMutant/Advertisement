@@ -206,6 +206,30 @@ class FeedbackScenarioTest extends AbstractRestApiScenarioTest {
     }
 
     @Test
+    void list_carriesTheReplyOfEachEntryAndNoneForAnEntryWithoutOne() throws Exception {
+        registerAdministratorAndIssueApiKey("Admin");
+        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        long profileId = createProviderProfile(owner);
+        long first = JsonScenarioUtils.extractId(createReview(registerUserAndIssueApiKey("ReviewerA"), profileId, 5, "First"));
+        createReview(registerUserAndIssueApiKey("ReviewerB"), profileId, 4, "Second");
+        long third = JsonScenarioUtils.extractId(createReview(registerUserAndIssueApiKey("ReviewerC"), profileId, 3, "Third"));
+        for (long feedbackId : new long[] {first, third}) {
+            mockMvc.perform(post("/api/feedback/" + feedbackId + "/reply")
+                            .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                            .contentType(MediaType.APPLICATION_JSON).content("""
+                                    {"text":"Reply to %d"}""".formatted(feedbackId)))
+                    .andExpect(status().isCreated());
+        }
+
+        mockMvc.perform(get(feedbackPath(profileId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].reply.text").value("Reply to " + third))
+                .andExpect(jsonPath("$[1].reply").doesNotExist())
+                .andExpect(jsonPath("$[2].reply.text").value("Reply to " + first));
+    }
+
+    @Test
     void flag_byOtherUserAccepted_andSelfFlagIsForbidden() throws Exception {
         registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");

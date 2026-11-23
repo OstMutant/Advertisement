@@ -68,6 +68,17 @@ class AdvertisementPaginationScenarioTest extends AbstractRestApiScenarioTest {
     }
 
     @Test
+    void filterByBlankTitle_filtersNothing() throws Exception {
+        RegisteredUser seller = createSeller();
+        createAd(seller, "Plumbing", "OFFER", null, null);
+        createAd(seller, "Electrical services", "OFFER", null, null);
+
+        mockMvc.perform(get("/api/advertisements").param("title", "   "))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Total-Count", "2"));
+    }
+
+    @Test
     void filterByAdKind_returnsOnlyMatchingKind() throws Exception {
         RegisteredUser seller = createSeller();
         createAd(seller, "Offer ad", "OFFER", null, null);

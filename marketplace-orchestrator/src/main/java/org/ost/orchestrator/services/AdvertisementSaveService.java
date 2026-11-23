@@ -38,11 +38,15 @@ public class AdvertisementSaveService {
     private final AttachmentSoftDeleteService            attachmentSoftDeleteService;
     private final SitemapService                        sitemapService;
     private final AuthorizationService                  authorizationService;
+    private final ActorLookupService                    actorLookupService;
     private final StorageOrphanWarning                  storageOrphanWarning;
 
     @SuppressWarnings("java:S4276")
     public Long save(@NonNull AdvertisementSaveDto dto, @NonNull Long actorId,
                      @NonNull Function<EntityRef, Long> commitGallery) {
+        if (dto.id() == null) {
+            actorLookupService.requireActive(actorId);
+        }
         Long savedId = tx.execute(status -> {
             boolean isNew = dto.id() == null;
             AdvertisementInfoDto existing = isNew ? null : advertisementPortFactory.get().findById(dto.id()).orElse(null);

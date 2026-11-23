@@ -26,6 +26,9 @@
 #   SONAR_SCANNER_CONTAINER (default sonar-scanner) -- name of the long-lived scanner container; a caller that uses a
 #   different MAVEN_CACHE_VOLUME needs its own name, because the mount is fixed when the container is created.
 #   TEST_REPORTS_VOLUME (default test-reports) -- the Docker volume mounted at /reports of the scanner container and of the build container.
+#   SONAR_CPU_SHARES (unset by default) -- the relative CPU weight (Docker's own default is 1024) applied to the scanner container with
+#   `docker update --cpu-shares`; it matters only while the CPU is busy, so a caller that runs the scan beside timing-sensitive
+#   containers (the CI) sets a low value and the scan yields to them without being capped.
 #   SONAR_BUILD_CONTAINER_NAME (default advertisement-build-only-sonar) -- name of the build container this script starts when it runs its own tests.
 #   SONAR_BUILD_ARGS (default empty) -- extra flags for the build-and-test.sh call that runs this stage's own tests; the CI passes --no-install so the reactor built once by the build step is not installed again.
 #   SONARQUBE_VERSION (default set in docker-compose.sonar.yml) -- the SonarQube server image tag
@@ -167,6 +170,7 @@ if [ "$CONTAINER_IMAGE_ID" != "$SCANNER_IMAGE_ID" ] || [ "$CONTAINER_STATUS" != 
     -v "${MAVEN_CACHE_VOLUME:-maven-cache}:/root/.m2" -v "${TEST_REPORTS_VOLUME:-test-reports}:/reports" \
     "$SCANNER_IMAGE" sleep 86400 >/dev/null
 fi
+[ -n "${SONAR_CPU_SHARES:-}" ] && docker update --cpu-shares "$SONAR_CPU_SHARES" "$SCANNER_CONTAINER" >/dev/null
 # --user root: the scanner image runs as a non-root user, so the root-owned /reports volume rejects mkdir otherwise.
 docker exec --user root "$SCANNER_CONTAINER" mkdir -p /reports/sonar >/dev/null 2>&1 || true
 

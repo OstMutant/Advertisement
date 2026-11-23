@@ -137,6 +137,7 @@ public class UserPickerField extends CustomField<Set<UserDto>>
 
         TextField searchField = new TextField();
         searchField.setPlaceholder(i18nService.get(TIMELINE_FILTER_ACTOR));
+        searchField.setMaxLength(UserFilterDto.NAME_MAX_LENGTH);
         searchField.setClearButtonVisible(true);
         searchField.setWidthFull();
 

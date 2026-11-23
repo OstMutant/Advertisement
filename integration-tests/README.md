@@ -177,7 +177,7 @@ Paths are relative to that package; the `levelN/` prefix is the test level. Clas
 | `level3/restapi/UserMatrixScenarioTest` | Spring MockMvc (full stack) | Every user operation across five roles, with validation, precondition and rate-limit edges |
 | `level3/restapi/UserPaginationScenarioTest` | Spring MockMvc (full stack) | The full filter, sort and pagination spectrum of the users endpoint, for every field the UI query bar exposes |
 | `level3/restapi/UserRegistrationScenarioTest` | Spring MockMvc (full stack) | Registering the same email twice against a real unique index, and the `DuplicateKeyException` mapping end to end |
-| `level3/restapi/UserSettingsScenarioTest` | Spring MockMvc (full stack) | The caller's paginated-list settings over REST: ETag read, optimistic-locked save, per-user history and snapshot restore |
+| `level3/restapi/UserSettingsScenarioTest` | Spring MockMvc (full stack) | The caller's paginated-list settings over REST: ETag read, optimistic-locked save and snapshot restore (each answer carries the ETag of the state it returns), per-user history |
 
 ### `PostgresContainerSmokeTest`
 

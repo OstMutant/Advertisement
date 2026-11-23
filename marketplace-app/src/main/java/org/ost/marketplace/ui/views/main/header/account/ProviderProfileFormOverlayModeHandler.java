@@ -128,18 +128,8 @@ public class ProviderProfileFormOverlayModeHandler extends AbstractFormOverlayMo
         boolean taxonAvailable = taxonCatalogService.isAvailable();
         List<TaxonDto> availableCategories = taxonCatalogService.getAllByType(TaxonType.CATEGORY, localeProvider.getCurrentLocale());
         List<TaxonDto> availableCities = taxonCatalogService.getAllByType(TaxonType.CITY, localeProvider.getCurrentLocale());
-        if (taxonAvailable) {
-            categoryComboBox = new MultiSelectComboBox<>();
-            categoryComboBox.setLabel(getValue(PROVIDER_PROFILE_OVERLAY_FIELD_CATEGORIES));
-            categoryComboBox.setItemLabelGenerator(TaxonDto::getName);
-            categoryComboBox.setItems(availableCategories);
-
-            cityComboBox = new ComboBox<>();
-            cityComboBox.setLabel(getValue(PROVIDER_PROFILE_OVERLAY_FIELD_CITY));
-            cityComboBox.setItemLabelGenerator(TaxonDto::getName);
-            cityComboBox.setItems(availableCities);
-            cityComboBox.setClearButtonVisible(true);
-        }
+        categoryComboBox = taxonAvailable && !availableCategories.isEmpty() ? buildCategoryComboBox(availableCategories) : null;
+        cityComboBox = taxonAvailable && !availableCities.isEmpty() ? buildCityComboBox(availableCities) : null;
 
         phoneField = new UiTextField(getValue(PROVIDER_PROFILE_OVERLAY_FIELD_PHONE), "+380 XX XXX XX XX", 32, false, "provider-profile-phone-field");
         telegramField = new UiTextField(getValue(PROVIDER_PROFILE_OVERLAY_FIELD_TELEGRAM), "username", 64, false, "provider-profile-telegram-field");
@@ -157,6 +147,8 @@ public class ProviderProfileFormOverlayModeHandler extends AbstractFormOverlayMo
         aboutField.setReadOnly(!canEdit);
         if (categoryComboBox != null) {
             categoryComboBox.setReadOnly(!canEdit);
+        }
+        if (cityComboBox != null) {
             cityComboBox.setReadOnly(!canEdit);
         }
         phoneField.setReadOnly(!canEdit);
@@ -167,6 +159,8 @@ public class ProviderProfileFormOverlayModeHandler extends AbstractFormOverlayMo
         aboutField.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
         if (categoryComboBox != null) {
             categoryComboBox.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
+        }
+        if (cityComboBox != null) {
             cityComboBox.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
         }
         phoneField.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
@@ -178,7 +172,10 @@ public class ProviderProfileFormOverlayModeHandler extends AbstractFormOverlayMo
 
         Div fieldsCard = new Div(cardHeader, kindField, aboutField);
         if (categoryComboBox != null) {
-            fieldsCard.add(categoryComboBox, cityComboBox);
+            fieldsCard.add(categoryComboBox);
+        }
+        if (cityComboBox != null) {
+            fieldsCard.add(cityComboBox);
         }
         fieldsCard.addClassName("overlay__form-fields-card");
 
@@ -208,13 +205,30 @@ public class ProviderProfileFormOverlayModeHandler extends AbstractFormOverlayMo
         updateButtons(false);
     }
 
+    private MultiSelectComboBox<TaxonDto> buildCategoryComboBox(List<TaxonDto> availableCategories) {
+        MultiSelectComboBox<TaxonDto> comboBox = new MultiSelectComboBox<>();
+        comboBox.setLabel(getValue(PROVIDER_PROFILE_OVERLAY_FIELD_CATEGORIES));
+        comboBox.setItemLabelGenerator(TaxonDto::getName);
+        comboBox.setItems(availableCategories);
+        return comboBox;
+    }
+
+    private ComboBox<TaxonDto> buildCityComboBox(List<TaxonDto> availableCities) {
+        ComboBox<TaxonDto> comboBox = new ComboBox<>();
+        comboBox.setLabel(getValue(PROVIDER_PROFILE_OVERLAY_FIELD_CITY));
+        comboBox.setItemLabelGenerator(TaxonDto::getName);
+        comboBox.setItems(availableCities);
+        comboBox.setClearButtonVisible(true);
+        return comboBox;
+    }
+
     private UiIconButton buildHistoryButton() {
         UiIconButton historyBtn = new UiIconButton(getValue(PROVIDER_PROFILE_ACTIVITY_BUTTON), VaadinIcon.CLOCK.create());
         historyBtn.addClassName("provider-profile-history-button");
         historyBtn.addClickListener(_ -> entityActivityOverlay.openFor(EntityActivityOverlay.Parameters.builder()
                 .entityRef(new EntityRef(EntityType.PROVIDER_PROFILE, currentProfile.getId()))
                 .userId(access.getCurrentUserId())
-                .canOperate(true)
+                .canOperate(access.canEditUserAccount(params.getTargetUserId()))
                 .parentSteps(params.getBreadcrumbSteps())
                 .parentFormLabel(getValue(PROVIDER_PROFILE_OVERLAY_SECTION_LABEL))
                 .currentLabelKey(PROVIDER_PROFILE_ACTIVITY_BUTTON)
@@ -323,6 +337,8 @@ public class ProviderProfileFormOverlayModeHandler extends AbstractFormOverlayMo
                                     .filter(t -> ids.contains(t.getId()))
                                     .collect(Collectors.toSet()))
                     .bind(ProviderProfileEditDto::getCategoryIds, ProviderProfileEditDto::setCategoryIds);
+        }
+        if (cityComboBox != null) {
             binder.getBinder().forField(cityComboBox)
                     .withConverter(
                             selected -> selected == null ? null : selected.getId(),

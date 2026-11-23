@@ -19,7 +19,7 @@ direct imports between sibling modules") to resolve it.
   to `provider_profile`/`advertisement` for this.
 - A query for the entities of a type whose stored average (one decimal, as users see it) and visible
   review count reach two thresholds, read from `feedback_aggregate` alone.
-- Creating a review appends the `SqlPredicate` its caller passes (the orchestrator builds it from `ProviderProfilePort.existsPredicate`) to its own `INSERT`, so a review is not written for an owner being deleted.
+- Creating a review or a reply appends the `SqlPredicate` its caller passes (the orchestrator builds it from `ProviderProfilePort.existsPredicate`) to its own `INSERT`, so neither is written for an owner being deleted.
 - **SPI implementation:** `FeedbackPort` (`platform-commons`), consumed by
   `marketplace-orchestrator`'s `FeedbackAccessService`/`FeedbackCommentWriteService`, in turn
   wired into `marketplace-app`'s `FeedbackPanel`/`FeedbackReplyPanel`/`ModerationView`.

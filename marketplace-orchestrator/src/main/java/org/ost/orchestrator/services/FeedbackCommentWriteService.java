@@ -3,6 +3,7 @@ package org.ost.orchestrator.services;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.ost.platform.core.model.EntityType;
+import org.ost.platform.core.model.SqlColumn;
 import org.ost.platform.feedback.dto.FeedbackCommentDto;
 import org.ost.platform.feedback.dto.FeedbackCommentSaveDto;
 import org.ost.platform.feedback.dto.FeedbackDto;
@@ -32,10 +33,10 @@ public class FeedbackCommentWriteService {
     public FeedbackCommentDto saveComment(@NonNull FeedbackCommentSaveDto dto) {
         if (dto.id() == null) {
             requireOwner(dto.feedbackId(), dto.authorId());
-        } else {
-            requireCommentAuthor(dto.id(), dto.authorId());
+            return feedbackAccessService.saveComment(dto, providerProfileReadService.existsPredicate(new SqlColumn("f", "entity_id")));
         }
-        return feedbackAccessService.saveComment(dto);
+        requireCommentAuthor(dto.id(), dto.authorId());
+        return feedbackAccessService.saveComment(dto, null);
     }
 
     public void deleteComment(@NonNull Long commentId, @NonNull Long actingUserId) {

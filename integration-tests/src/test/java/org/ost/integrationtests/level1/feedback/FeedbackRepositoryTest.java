@@ -376,6 +376,38 @@ class FeedbackRepositoryTest extends AbstractPostgresIntegrationTest {
     }
 
     @Test
+    void findCommentsByFeedbackIds_returnsOnlyTheRepliesOfTheGivenEntriesKeyedByFeedbackId() {
+        Long entityId = newEntityId();
+        Feedback replied = createFeedback(1L, EntityType.PROVIDER_PROFILE, entityId, 5, "First feedback.");
+        Feedback alsoReplied = createFeedback(2L, EntityType.PROVIDER_PROFILE, entityId, 4, "Second feedback.");
+        Feedback withoutReply = createFeedback(3L, EntityType.PROVIDER_PROFILE, entityId, 3, "Third feedback.");
+        Feedback notAsked = createFeedback(4L, EntityType.PROVIDER_PROFILE, entityId, 2, "Fourth feedback.");
+        createComment(replied.getId(), 9L, "Reply one.");
+        createComment(alsoReplied.getId(), 9L, "Reply two.");
+        createComment(notAsked.getId(), 9L, "Reply of an entry not asked for.");
+
+        Map<Long, FeedbackCommentView> replies = feedbackRepository.findCommentsByFeedbackIds(
+                List.of(replied.getId(), alsoReplied.getId(), withoutReply.getId()));
+
+        assertThat(replies).containsOnlyKeys(replied.getId(), alsoReplied.getId());
+        assertThat(replies.get(replied.getId()).commentText()).isEqualTo("Reply one.");
+        assertThat(replies.get(alsoReplied.getId()).commentText()).isEqualTo("Reply two.");
+    }
+
+    @Test
+    void findCommentsByFeedbackIds_matchesTheSingleLookupForEveryEntry() {
+        Long entityId = newEntityId();
+        Feedback replied = createFeedback(1L, EntityType.PROVIDER_PROFILE, entityId, 5, "Feedback with a reply.");
+        Feedback withoutReply = createFeedback(2L, EntityType.PROVIDER_PROFILE, entityId, 4, "Feedback without a reply.");
+        createComment(replied.getId(), 9L, "The reply.");
+
+        Map<Long, FeedbackCommentView> batch = feedbackRepository.findCommentsByFeedbackIds(List.of(replied.getId(), withoutReply.getId()));
+
+        assertThat(Optional.ofNullable(batch.get(replied.getId()))).isEqualTo(feedbackRepository.findCommentByFeedback(replied.getId()));
+        assertThat(Optional.ofNullable(batch.get(withoutReply.getId()))).isEqualTo(feedbackRepository.findCommentByFeedback(withoutReply.getId()));
+    }
+
+    @Test
     void deleteCommentHard_removesRowAndItsContent() {
         Long entityId = newEntityId();
         Feedback feedback = createFeedback(1L, EntityType.PROVIDER_PROFILE, entityId, 5, "Root feedback.");

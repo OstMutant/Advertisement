@@ -40,12 +40,15 @@ import org.springframework.validation.annotation.Validated;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /** Feedback entries and their single reply: sanitization, edit window, per-day rate limits, aggregate upkeep, and flag/approve/confirm/reject moderation with its queue. */
 @Slf4j
@@ -158,6 +161,11 @@ public class FeedbackService {
         return repository.findCommentByFeedback(feedbackId).map(FeedbackService::toCommentDto);
     }
 
+    public Map<Long, FeedbackCommentDto> findCommentsByFeedbackIds(@NonNull Collection<Long> feedbackIds) {
+        return repository.findCommentsByFeedbackIds(feedbackIds).entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, entry -> toCommentDto(entry.getValue())));
+    }
+
     public Optional<FeedbackCommentDto> findCommentById(@NonNull Long commentId) {
         return repository.findCommentViewById(commentId).map(FeedbackService::toCommentDto);
     }
@@ -171,7 +179,7 @@ public class FeedbackService {
     }
 
     @Transactional
-    public FeedbackCommentDto saveComment(@NonNull @Valid FeedbackCommentSaveDto dto) {
+    public FeedbackCommentDto saveComment(@NonNull @Valid FeedbackCommentSaveDto dto, SqlPredicate entityExists) {
         String sanitizedText = HtmlSanitizer.sanitizeRequired(dto.commentText(), FeedbackCommentSaveDto.TEXT_MAX_LENGTH);
         FeedbackComment saved;
         if (dto.id() != null) {
@@ -199,11 +207,15 @@ public class FeedbackService {
                     .contentText(sanitizedText)
                     .moderationStatus(FeedbackModerationStatus.NEW)
                     .build());
-            saved = repository.saveCommentLink(FeedbackComment.builder()
+            FeedbackComment link = FeedbackComment.builder()
                     .contentId(content.getId())
                     .authorId(dto.authorId())
                     .feedbackId(dto.feedbackId())
-                    .build());
+                    .build();
+            saved = entityExists == null
+                    ? repository.saveCommentLink(link)
+                    : repository.saveCommentLinkIfEntityExists(link, entityExists)
+                            .orElseThrow(() -> new NoSuchElementException(FEEDBACK_PREFIX + dto.feedbackId() + NOT_FOUND_SUFFIX));
             commentRateLimiter.recordAttempt(dto.authorId().toString());
         }
         FeedbackCommentView savedView = repository.findCommentViewById(saved.getId())

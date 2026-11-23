@@ -64,7 +64,7 @@ Absent values return `null`, and `inSet`/`anyOf` also return `null` for an empty
 
 | Method | SQL |
 |---|---|
-| `like(mapping, value)` | `col ILIKE '%value%' ESCAPE '\'` — `%`/`_`/`\` in `value` are escaped first (backslash escaped before the wildcard characters, so the escaping itself can't be re-escaped into a wrong pattern), so literal wildcard characters in search terms match literally, not as SQL wildcards |
+| `like(mapping, value)` | `col ILIKE '%value%' ESCAPE '\'` — `%`/`_`/`\` in `value` are escaped first (backslash escaped before the wildcard characters, so the escaping itself can't be re-escaped into a wrong pattern), so literal wildcard characters in search terms match literally, not as SQL wildcards; a blank `value` (only whitespace) adds no condition, like `null` |
 | `equalsTo(mapping, value)` | `col = :param` |
 | `after(mapping, instant)` | `col >= :param` |
 | `before(mapping, instant)` | `col <= :param` |

@@ -644,6 +644,10 @@
                   "pm.test(\"not a tool error\", function () {",
                   "  if (rpc.result.isError) { throw new Error(\"tool error: \" + rpc.result.content[0].text); }",
                   "});",
+                  "pm.test(\"the etag is the version of the returned settings\", function () {",
+                  "  const expected = \"\\\"\" + rpc.result.structuredContent.item.version + \"\\\"\";",
+                  "  if (rpc.result.structuredContent.etag !== expected) { throw new Error(\"etag \" + rpc.result.structuredContent.etag + \" is not \" + expected); }",
+                  "});",
                   "pm.collectionVariables.set(\"mcpSettingsVersion\", rpc.result.structuredContent.item.version);"
                 ]
               }
@@ -846,6 +850,10 @@
                   "const body = pm.response.text(); const rpc = JSON.parse(body.includes(\"data:\") ? body.slice(body.lastIndexOf(\"data:\") + 5) : body);",
                   "pm.test(\"not a tool error\", function () {",
                   "  if (rpc.result.isError) { throw new Error(\"tool error: \" + rpc.result.content[0].text); }",
+                  "});",
+                  "pm.test(\"the etag is the version of the returned settings\", function () {",
+                  "  const expected = \"\\\"\" + rpc.result.structuredContent.item.version + \"\\\"\";",
+                  "  if (rpc.result.structuredContent.etag !== expected) { throw new Error(\"etag \" + rpc.result.structuredContent.etag + \" is not \" + expected); }",
                   "});"
                 ]
               }

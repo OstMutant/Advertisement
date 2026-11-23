@@ -70,7 +70,7 @@ feedback write/flag/approve)
   starter only enforces the mechanical "at most one reply" invariant (the DB `UNIQUE` constraint)
   and the shared 48h edit window.
 - `FeedbackPortImpl` is pure delegation — no business logic inside the port.
-- Creating a review appends the `SqlPredicate` its caller passes (the orchestrator builds it from `ProviderProfilePort.existsPredicate`) to its own `INSERT`, so a review is not written for an owner being deleted.
+- Creating a review or a reply appends the `SqlPredicate` its caller passes (the orchestrator builds it from `ProviderProfilePort.existsPredicate`) to its own `INSERT`, so neither is written for an owner being deleted.
 - Split out as its own bounded context rather than folded into
   `provider-profile-spring-boot-starter`/`advertisement-spring-boot-starter`, the same reasoning
   `contact-spring-boot-starter` is its own module for: the concern is shared across those two

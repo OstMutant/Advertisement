@@ -15,7 +15,9 @@
 # Env: MAVEN_CACHE_VOLUME=ci-maven-cache, VAADIN_CACHE_VOLUME=ci-vaadin-cache, TEST_REPORTS_VOLUME=ci-test-reports,
 #   SONAR_SCANNER_CONTAINER=sonar-scanner-ci and SONAR_BUILD_CONTAINER_NAME=advertisement-build-only-ci-sonar, set for
 #   every step so manual runs cannot change the jars or reports a CI run uses and cannot remove its containers; each
-#   step's own `run:` block sets whatever other env vars the script it calls needs.
+#   step's own `run:` block sets whatever other env vars the script it calls needs. CI_LOW_PRIORITY_CPU_SHARES=128 is the
+#   relative CPU weight (Docker's default is 1024) that the build, unit, integration, archunit_metrics and sonar steps pass
+#   to their containers, so those throughput stages yield to the timing-sensitive e2e and api_flows stacks when the CPU is busy.
 # Input: params (unit/integration/e2e/api_flows/sonar/archunit_metrics/lint/shellcheck/docs -- all boolean,
 #   gate the matching step via preconditions; teardown_e2e_after -- boolean, default false, tear
 #   down e2e's stack after the run; reset_e2e_stack -- boolean, default false, use a full --reset
@@ -49,6 +51,7 @@ env:
   - VAADIN_CACHE_VOLUME=ci-vaadin-cache
   - TEST_REPORTS_VOLUME=ci-test-reports
   - SONAR_BUILD_CONTAINER_NAME=advertisement-build-only-ci-sonar
+  - CI_LOW_PRIORITY_CPU_SHARES=128
 params:
   - name: unit
     type: boolean
@@ -99,11 +102,11 @@ steps:
       if [ "${params.reset_ci_cache}" = "true" ]; then
         RESET_FLAG="--reset-cache"
       fi
-      SESSION_ID=$DAG_RUN_ID BUILD_CONTAINER_NAME=advertisement-build-only-ci-build bash scripts/build-and-test.sh $RESET_FLAG --no-unit --no-integration
+      BUILD_CPU_SHARES=$CI_LOW_PRIORITY_CPU_SHARES SESSION_ID=$DAG_RUN_ID BUILD_CONTAINER_NAME=advertisement-build-only-ci-build bash scripts/build-and-test.sh $RESET_FLAG --no-unit --no-integration
 
   - id: unit
     depends: build
-    run: SESSION_ID=$DAG_RUN_ID BUILD_CONTAINER_NAME=advertisement-build-only-unit bash scripts/build-and-test.sh --unit --no-integration --skip-vaadin --no-install
+    run: BUILD_CPU_SHARES=$CI_LOW_PRIORITY_CPU_SHARES SESSION_ID=$DAG_RUN_ID BUILD_CONTAINER_NAME=advertisement-build-only-unit bash scripts/build-and-test.sh --unit --no-integration --skip-vaadin --no-install
     continue_on:
       failure: true
       skipped: true
@@ -120,7 +123,7 @@ steps:
   - id: integration
     depends: build
     run: |
-      SESSION_ID=$DAG_RUN_ID BUILD_CONTAINER_NAME=advertisement-build-only-integration \
+      BUILD_CPU_SHARES=$CI_LOW_PRIORITY_CPU_SHARES SESSION_ID=$DAG_RUN_ID BUILD_CONTAINER_NAME=advertisement-build-only-integration \
         INTEGRATION_TESTS_POSTGRES_FIXED_PORT=25433 \
         bash scripts/build-and-test.sh --no-unit --integration --skip-vaadin --sandbox --no-install
     continue_on:
@@ -199,6 +202,7 @@ steps:
       export INTEGRATION_TESTS_POSTGRES_FIXED_PORT=25434
       # The build step already installed the reactor; an own-tests run here must not install it again while the e2e stage reads the jar.
       export SONAR_BUILD_ARGS=--no-install
+      export BUILD_CPU_SHARES=$CI_LOW_PRIORITY_CPU_SHARES SONAR_CPU_SHARES=$CI_LOW_PRIORITY_CPU_SHARES
       SESSION_ID=$DAG_RUN_ID bash scripts/sonar.sh
       touch /tmp/ci-sonar-ok
     continue_on:
@@ -213,7 +217,7 @@ steps:
   - id: archunit_metrics
     depends: build
     run: |
-      SESSION_ID=$DAG_RUN_ID BUILD_CONTAINER_NAME=advertisement-build-only-archunit \
+      BUILD_CPU_SHARES=$CI_LOW_PRIORITY_CPU_SHARES SESSION_ID=$DAG_RUN_ID BUILD_CONTAINER_NAME=advertisement-build-only-archunit \
         bash scripts/build-and-test.sh --no-unit --no-integration --archunit-metrics --skip-vaadin --no-install
     continue_on:
       failure: true

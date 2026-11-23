@@ -24,6 +24,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -89,12 +90,16 @@ public class FeedbackAccessService {
         return feedbackPortFactory.findIfAvailable().flatMap(port -> port.findCommentByFeedback(feedbackId));
     }
 
+    public Map<Long, FeedbackCommentDto> findCommentsByFeedbackIds(@NonNull Collection<Long> feedbackIds) {
+        return feedbackPortFactory.findIfAvailable().map(port -> port.findCommentsByFeedbackIds(feedbackIds)).orElse(Map.of());
+    }
+
     public Optional<FeedbackCommentDto> findCommentById(@NonNull Long commentId) {
         return feedbackPortFactory.findIfAvailable().flatMap(port -> port.findCommentById(commentId));
     }
 
-    public FeedbackCommentDto saveComment(@NonNull FeedbackCommentSaveDto dto) {
-        return feedbackPortFactory.get().saveComment(dto);
+    public FeedbackCommentDto saveComment(@NonNull FeedbackCommentSaveDto dto, SqlPredicate entityExists) {
+        return feedbackPortFactory.get().saveComment(dto, entityExists);
     }
 
     public void deleteComment(@NonNull Long commentId) {

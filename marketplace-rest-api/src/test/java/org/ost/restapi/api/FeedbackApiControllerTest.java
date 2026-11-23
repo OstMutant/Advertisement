@@ -96,7 +96,7 @@ class FeedbackApiControllerTest {
         when(userProfileService.resolveFeedbackPageSize(AUTHOR_ID)).thenReturn(20);
         when(feedbackAccessService.findForEntity(EntityType.PROVIDER_PROFILE, PROFILE_ID, 0, 20)).thenReturn(List.of(feedback(FeedbackModerationStatus.NEW)));
         when(feedbackAccessService.resolveAuthorNames(Set.of(AUTHOR_ID))).thenReturn(Map.of(AUTHOR_ID, "Ivan"));
-        when(feedbackAccessService.findCommentByFeedback(FEEDBACK_ID)).thenReturn(Optional.of(reply(FeedbackModerationStatus.NEW)));
+        when(feedbackAccessService.findCommentsByFeedbackIds(List.of(FEEDBACK_ID))).thenReturn(Map.of(FEEDBACK_ID, reply(FeedbackModerationStatus.NEW)));
         when(feedbackAccessService.count(EntityType.PROVIDER_PROFILE, PROFILE_ID)).thenReturn(1);
 
         mockMvc.perform(get("/api/provider-profiles/7/feedback"))
@@ -117,7 +117,7 @@ class FeedbackApiControllerTest {
         stubProfile();
         when(userProfileService.resolveFeedbackPageSize(AUTHOR_ID)).thenReturn(20);
         when(feedbackAccessService.findForEntity(EntityType.PROVIDER_PROFILE, PROFILE_ID, 0, 20)).thenReturn(List.of(feedback(FeedbackModerationStatus.HIDDEN)));
-        when(feedbackAccessService.findCommentByFeedback(FEEDBACK_ID)).thenReturn(Optional.empty());
+        when(feedbackAccessService.findCommentsByFeedbackIds(List.of(FEEDBACK_ID))).thenReturn(Map.of());
         when(feedbackAccessService.count(EntityType.PROVIDER_PROFILE, PROFILE_ID)).thenReturn(1);
 
         mockMvc.perform(get("/api/provider-profiles/7/feedback"))

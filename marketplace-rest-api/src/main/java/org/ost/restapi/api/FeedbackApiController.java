@@ -47,6 +47,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -73,9 +74,12 @@ public class FeedbackApiController {
         List<FeedbackDto> entries = feedbackAccessService.findForEntity(EntityType.PROVIDER_PROFILE, id, page, size);
         Map<Long, String> authorNames = entries.isEmpty() ? Map.of()
                 : feedbackAccessService.resolveAuthorNames(entries.stream().map(FeedbackDto::authorId).collect(Collectors.toSet()));
+        Map<Long, FeedbackCommentDto> repliesByFeedbackId = entries.isEmpty() ? Map.of()
+                : feedbackAccessService.findCommentsByFeedbackIds(entries.stream().map(FeedbackDto::id).toList());
         Long ownerId = profile.getActorId();
         List<FeedbackEntryResponse> items = entries.stream()
-                .map(entry -> toEntry(entry, actorId, authorNames, replyFor(entry.id(), actorId, ownerId)))
+                .map(entry -> toEntry(entry, actorId, authorNames,
+                        Optional.ofNullable(repliesByFeedbackId.get(entry.id())).map(comment -> toReply(comment, actorId, ownerId)).orElse(null)))
                 .toList();
         int total = feedbackAccessService.count(EntityType.PROVIDER_PROFILE, id);
         return PagedResponseBuilder.build(httpRequest, page, size, total, items);
