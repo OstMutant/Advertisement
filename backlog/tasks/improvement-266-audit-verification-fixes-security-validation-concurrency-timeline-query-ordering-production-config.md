@@ -364,7 +364,7 @@ improvement-264 (the review rounds that found the first items; closed), [improve
 - haiku_decomposition_used: yes
 - haiku_decomposition_dispatch_count: 10
 - haiku_decomposition_rework_needed: 0 / 10
-- adrs_referenced: ADR-095 (marketplace-app), ADR-015 (audit-spring-boot-starter), ADR-059 (marketplace-app), ADR-025 (scripts/architecture), ADR-009 (audit-spring-boot-starter), ADR-008 (platform-commons)
+- adrs_referenced: ADR-095 (marketplace-app), ADR-015 (audit-spring-boot-starter), ADR-059 (marketplace-app), ADR-025 (scripts/architecture), ADR-009 (audit-spring-boot-starter), ADR-008 (platform-commons), ADR-004 (docs/api-collections), ADR-002 (docs/api-collections), ADR-005 (playwright), ADR-007 (query-lib), ADR-096 (marketplace-app), ADR-017 (scripts/ci)
 
 ### Agent calls
 - review of the uncommitted diff, first run (incomplete, the lenses were still running when it ended) | subagent_type=deep-review-orchestrator | tokens=49712 | tool_uses=7 | duration_s=109 | mode=background | batch=solo

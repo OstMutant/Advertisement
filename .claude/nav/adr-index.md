@@ -58,12 +58,12 @@ yet — not zero.
 | ADR-024 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted (done 2026-06-26) **Verified:** 2026-11-15 |  |  | captureRestore() — dedicated method for restore audit events |
 | ADR-002 (contact-spring-boot-starter) | contact-spring-boot-starter | Accepted **Applied:** 1 |  |  | Only a provider profile owns contact_info; an advertisement shows its owner's contact |
 | ADR-001 (contact-spring-boot-starter) | contact-spring-boot-starter | Accepted **Applied:** 1 **Verified:** 2026-10-27 |  |  | New contact-spring-boot-starter module owns contact_info/contact_view, generic over owning entity |
-| ADR-004 (docs/api-collections) | docs/api-collections | Accepted **Verified:** 2026-11-02 **Applied:** 2 |  |  | MCP flows are a separate Postman collection run by the shared runner, cover every tool of the server, and make sure the default administrator exists before the flows, and skip the flows that need an administrator when it is missing |
-| ADR-004 (docs/api-collections) | marketplace-mcp | Accepted **Verified:** 2026-11-02 **Applied:** 2 |  |  | MCP flows are a separate Postman collection run by the shared runner, cover every tool of the server, and make sure the default administrator exists before the flows, and skip the flows that need an administrator when it is missing |
+| ADR-004 (docs/api-collections) | docs/api-collections | Accepted **Changed:** 2026-11-23 **Verified:** 2026-11-02 **Applied:** 2 |  |  | MCP flows are a separate Postman collection run by the shared runner, cover every tool of the server, and log in as the default administrator the application creates at start, and skip the flows that need an administrator when the account is not one |
+| ADR-004 (docs/api-collections) | marketplace-mcp | Accepted **Changed:** 2026-11-23 **Verified:** 2026-11-02 **Applied:** 2 |  |  | MCP flows are a separate Postman collection run by the shared runner, cover every tool of the server, and log in as the default administrator the application creates at start, and skip the flows that need an administrator when the account is not one |
 | ADR-003 (docs/api-collections) | docs/api-collections | Accepted **Applied:** 3 |  |  | The flow runner page is served only behind a property, from the REST module's classpath, and is never switched on by a file a real deployment reuses |
 | ADR-003 (docs/api-collections) | marketplace-rest-api | Accepted **Applied:** 3 |  |  | The flow runner page is served only behind a property, from the REST module's classpath, and is never switched on by a file a real deployment reuses |
 | ADR-003 (docs/api-collections) | marketplace-mcp | Accepted **Applied:** 3 |  |  | The flow runner page is served only behind a property, from the REST module's classpath, and is never switched on by a file a real deployment reuses |
-| ADR-002 (docs/api-collections) | docs/api-collections | Accepted **Verified:** 2026-11-02 |  | 5 | API collection flows repeat on an empty or a used database, create what they need, never provoke a limiter, and run by role |
+| ADR-002 (docs/api-collections) | docs/api-collections | Accepted **Changed:** 2026-11-23 **Verified:** 2026-11-02 |  | 5 | API collection flows repeat on an empty or a used database, create what they need, never provoke a limiter, and run by role |
 | ADR-001 (docs/api-collections) | docs/api-collections | Superseded by ADR-002 **Applied:** 1 |  |  | API collection flows repeat without a reset, build unique values per run and never provoke a limiter |
 | ADR-038 (docs/architecture/scripts) | docs/architecture/scripts | Accepted |  | 1 | The generator's page and model code live in separate source files that the generator joins, not in one 4,900-line script |
 | ADR-037 (docs/architecture/scripts) | docs/architecture/scripts | Accepted |  | 2 | The architecture map shows each module's README on its module page, searches client-side with MiniSearch, and loads its four browser libraries from local files next to the page |
@@ -102,6 +102,8 @@ yet — not zero.
 | ADR-007 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | `run.sh` auto-detects starter staleness instead of a manual skip-`-am` flag |
 | ADR-008 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | Test package-private/private internal logic through its public entry point, never through a same-package trick or a widened production visibility |
 | ADR-010 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | `@Tag("testcontainers")` on the shared base class + Surefire `excludedGroups`; `SharedEnvConfig` gains a testable overload |
+| ADR-096 (marketplace-app) | marketplace-app | Accepted |  | 1 | The administrator is created once by the user changelog from a configured address and password hash, and registration always creates a plain user |
+| ADR-096 (marketplace-app) | user-spring-boot-starter | Accepted |  | 1 | The administrator is created once by the user changelog from a configured address and password hash, and registration always creates a plain user |
 | ADR-095 (marketplace-app) | marketplace-app | Accepted |  | 1 | An invariant that a statement snapshot cannot protect is guarded by a transaction-scoped advisory lock taken before the statement that reads it |
 | ADR-095 (marketplace-app) | user-spring-boot-starter | Accepted |  | 1 | An invariant that a statement snapshot cannot protect is guarded by a transaction-scoped advisory lock taken before the statement that reads it |
 | ADR-095 (marketplace-app) | feedback-spring-boot-starter | Accepted |  | 1 | An invariant that a statement snapshot cannot protect is guarded by a transaction-scoped advisory lock taken before the statement that reads it |
@@ -264,7 +266,7 @@ yet — not zero.
 | ADR-030 (platform-commons) | provider-profile-spring-boot-starter | Accepted | 2026-11-16 |  | `ProviderProfilePort.save()` gains `targetUserId`; category-assignment write and audit capture move to `marketplace-orchestrator` |
 | ADR-030 (platform-commons) | marketplace-orchestrator | Accepted | 2026-11-16 |  | `ProviderProfilePort.save()` gains `targetUserId`; category-assignment write and audit capture move to `marketplace-orchestrator` |
 | ADR-030 (platform-commons) | marketplace-app | Accepted | 2026-11-16 |  | `ProviderProfilePort.save()` gains `targetUserId`; category-assignment write and audit capture move to `marketplace-orchestrator` |
-| ADR-005 (playwright) | playwright | Accepted |  | 1 | Isolated parallel e2e suite — setup project, own data per test, per-worker accounts with saved sessions |
+| ADR-005 (playwright) | playwright | Accepted **Changed:** 2026-11-23 |  | 1 | Isolated parallel e2e suite — setup project, own data per test, per-worker accounts with saved sessions |
 | ADR-004 (playwright) | playwright | Accepted |  | 1 | ESLint via eslint-plugin-playwright, delegated to pw-runner not ci-runner |
 | ADR-001 (playwright) | playwright | Accepted | 2026-11-15 | 1 | data-testid convention for form field selectors |
 | ADR-002 (playwright) | playwright | Accepted | 2026-10-25 | 1 | No waitForTimeout — wait on Vaadin state attributes |
@@ -274,7 +276,7 @@ yet — not zero.
 | ADR-004 (query-lib) | query-lib | Accepted |  |  | Null-safe conditions — null filter value skips condition |
 | ADR-005 (query-lib) | query-lib | Accepted |  |  | `SqlOperator.ANY_OF` / `SqlCondition.anyOf(Set<Long>)` — a second `IN`-shaped operator, for id sets specifically |
 | ADR-006 (query-lib) | query-lib | Accepted |  |  | `anyOf`/`inSet` empty-input null (= "no restriction") must never back an access-narrowing predicate |
-| ADR-007 (query-lib) | query-lib | Accepted |  |  | `SqlCondition.like()` escapes `%`/`_`/`\` before wrapping |
+| ADR-007 (query-lib) | query-lib | Accepted **Changed:** 2026-11-23 |  |  | `SqlCondition.like()` escapes `%`/`_`/`\` before wrapping and treats a blank text as no condition |
 | ADR-017 (scripts) | scripts | Accepted |  | 1 | AI dev containers (Claude Code, opencode) install their CLI with an explicit tag and `--engine-strict`; versions are Dockerfile ARGs, Node 24 |
 | ADR-016 (scripts) | scripts | Accepted |  | 1 | MinIO → SeaweedFS local dev/CI storage backend swap |
 | ADR-015 (scripts) | scripts | Accepted |  |  | `--in-container` mode — sync reliability (no `exec`, container-internal directory restoration, OverlayFS `sync` before copy-out) |
@@ -286,6 +288,7 @@ yet — not zero.
 | ADR-004 (scripts) | scripts | Accepted | 2026-11-15 |  | run-all-tests.sh — real 3-way parallelism (unit, integration, Playwright) |
 | ADR-009 (scripts) | scripts | Accepted | 2026-11-15 |  | DB/S3 credentials consolidated into the repo-root `.env`, loaded as fallback defaults (not unconditional overrides) so CI's per-run port overrides survive |
 | ADR-012 (scripts) | scripts | Accepted |  |  | `deploy-dev.sh` eliminated |
+| ADR-017 (scripts/ci) | scripts/ci | Accepted |  | 1 | The build, test and Sonar stages run at a low CPU weight so the e2e and api_flows stacks are served first |
 | ADR-016 (scripts/ci) | scripts/ci | Accepted **Applied:** 1 |  |  | The DAG builds the reactor once; Sonar runs after unit and integration and imports their JaCoCo reports |
 | ADR-015 (scripts/ci) | scripts/ci | Accepted **Applied:** 1 |  |  | The CI uses only its own volumes, container names and ports; one `reset_ci_cache` parameter wipes its build cache |
 | ADR-014 (scripts/ci) | scripts/ci | Accepted |  |  | `ci.sh` refuses concurrent runs and assigns its own Dagu run id, so `--foreground` always watches the run it started |

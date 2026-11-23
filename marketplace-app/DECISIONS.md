@@ -2,6 +2,24 @@
 
 ---
 
+## ADR-096: The administrator is created once by the user changelog from a configured address and password hash, and registration always creates a plain user
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Also affects:** user-spring-boot-starter
+
+**Context:** Registration made the first account on an empty database the administrator, so on a public instance whoever registered first owned it, and every test, script and collection that needed an administrator relied on being first. A secret typed into the sign-up form was tried and rejected: it burdened every sign-up for something one operator does once, and the refusal showed which address is the administrator's.
+
+**Decision:** Changeset `02-bootstrap-administrator` in `01-user-schema.xml` inserts the administrator and its preferences once, when the properties `marketplace.registration.bootstrap-admin-email` and `bootstrap-admin-password-hash` are set and the user table is empty (otherwise it is recorded as run and creates nothing); it is `runOnChange`, so a changed address or hash re-checks the table without a checksum error. The hash is a bcrypt hash set together with the address and validated by `RegistrationProperties`. The `prod` profile requires `ADMIN_EMAIL` and `ADMIN_PASSWORD_HASH` with no default; development has the same pair in `application-dev.yml` and `.env`. `UserService.register` always saves a `USER`; a further administrator is made by an administrator, and the last active one cannot be removed.
+
+**Consequences:** A database reset must recreate the schema, because truncating the tables leaves the changeset marked as run; `reset-clean.sql` drops and recreates `public`. The seeded account has no audit record (SQL cannot call the audit port). Scenario tests need an administrator after the per-test table clean, so they promote an account through SQL. The Postman collections, the flow runner and Playwright log in as the seeded administrator and register none. The hash in `.env` is single-quoted, because Dagu expands `$` in an unquoted value.
+
+**Rejected alternatives:** Promoting the first registrant (capturable on a public instance); a secret on the sign-up form (see Context); a start-up runner instead of a changeset (a check on every start for something done once, with the same configuration); a new changelog file (the application is not in production, the existing change file was edited).
+
+---
+
 ## ADR-095: An invariant that a statement snapshot cannot protect is guarded by a transaction-scoped advisory lock taken before the statement that reads it
 
 **Status:** Accepted

@@ -135,9 +135,10 @@ an empty security-narrowing set is built for a non-privileged user at all.
 
 ---
 
-## ADR-007: `SqlCondition.like()` escapes `%`/`_`/`\` before wrapping
+## ADR-007: `SqlCondition.like()` escapes `%`/`_`/`\` before wrapping and treats a blank text as no condition
 
 **Status:** Accepted
+**Changed:** 2026-11-23
 
 **Context:** `like()` wrapped the caller's raw value in `%…%` with no escaping. Postgres `ILIKE` treats `%`
 and `_` as wildcards and `\` as its escape character, so a search term containing any of them
@@ -148,11 +149,13 @@ every text filter in the app (advertisement title, user name/email).
 **Decision:** Escape the value inside `like()` itself — `\` first (so the escape character doesn't
 get folded into the `%`/`_` escapes added after it), then `%`, then `_` — and declare
 `SqlOperator.LIKE_IGNORE_CASE`'s explicit `ESCAPE '\'` clause so Postgres knows which character is
-the escape marker. Fixed once, centrally, in `query-lib` — every consumer (any domain's
-`*FilterDto`) benefits without its own change.
+the escape marker. Fixed once, centrally, in `query-lib` — every consumer (any domain's `*FilterDto`) benefits without its own change. A blank value (empty or only whitespace) returns no condition, like null: a REST query string reaches `like()` as typed, while the Vaadin queries drop it before.
 
 **Consequences:**
-- `SqlConditionTest`/`SqlOperatorTest` cover `%`/`_`/`\`/mixed inputs and the new clause text.
+- `SqlConditionTest`/`SqlOperatorTest` cover `%`/`_`/`\`/mixed inputs, the new clause text and blank values; REST scenarios cover a blank advertisement title and user name and email.
 - Considered a regex-based one-liner (`value.replaceAll("([%_\\\\])", "\\\\$1")`) as a more compact
   equivalent — kept the three sequential `.replace()` calls instead, since the ordering constraint
   (backslash must go first) is more visible spelled out than folded into one regex alternation.
+
+**History:**
+- 2026-11-23: was `like()` building a condition for any non-null value, so a REST filter of only spaces became `ILIKE '% %'`; now a blank value adds no condition; reason: the Vaadin queries drop a blank text and the REST queries did not, so the same filter gave different lists.

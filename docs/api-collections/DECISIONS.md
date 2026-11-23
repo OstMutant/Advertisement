@@ -2,24 +2,28 @@
 
 ---
 
-## ADR-004: MCP flows are a separate Postman collection run by the shared runner, cover every tool of the server, and make sure the default administrator exists before the flows, and skip the flows that need an administrator when it is missing
+## ADR-004: MCP flows are a separate Postman collection run by the shared runner, cover every tool of the server, and log in as the default administrator the application creates at start, and skip the flows that need an administrator when the account is not one
 
 **Status:** Accepted
+**Changed:** 2026-11-23
 **Verified:** 2026-11-02
 **Applied:** 2
 
 **Also affects:** marketplace-mcp
 
-**Context:** The MCP server exposes a tool for every REST operation, reads and writes, and had no catalog in the browser, no flows and no check that a new tool has a flow. The REST collection is the collection of the REST API, its requests are named after REST operation ids and its checker compares them with the OpenAPI document. MCP tool names equal those operation ids, so one shared file would blur both coverage reports, and a failed MCP step would stop the REST flows after it. The MCP endpoint needs a session and answers some requests as JSON and others as an event stream. The first account ever registered on an empty database becomes the administrator, so a flow user registered first is not a plain user and the steps that expect a plain user's 403 fail there. A version read from an `etag` field carries quotes that break the JSON of the next call.
+**Context:** The MCP server exposes a tool for every REST operation, reads and writes, and had no catalog in the browser, no flows and no check that a new tool has a flow. The REST collection is the collection of the REST API, its requests are named after REST operation ids and its checker compares them with the OpenAPI document. MCP tool names equal those operation ids, so one shared file would blur both coverage reports, and a failed MCP step would stop the REST flows after it. The MCP endpoint needs a session and answers some requests as JSON and others as an event stream. The application creates one administrator at its start and registration always creates a plain user, so a flow user is a plain user and the steps that expect a plain user's 403 hold on an empty and on a used database. A version read from an `etag` field carries quotes that break the JSON of the next call.
 
 **Decision:**
 1. The MCP flows live in their own Postman v2.1 file. Every MCP call is a plain HTTP POST with a JSON-RPC body to the MCP endpoint, named after the tool (`tools/call`) or the JSON-RPC method. Test scripts read an answer with one line that handles both JSON and an event stream. The test-script layer stays a strict subset of Postman; only `pm.response.headers.get` and `pm.response.text` were added, and a check throws instead of using a chained assertion the runner does not know.
 2. The MCP flows have their own page with a tool catalog built live from `tools/list` and the flow runner. Both pages start the same runner modules through `startRunnerPage(profile)`; each page's script holds its own settings and no shared module keeps a REST constant.
 3. The coverage check is the existing checker in an MCP mode chosen by `"source": "mcp"` in a second config. Its operations are the tool names from the live `tools/list`; every tool needs a `tools/call` step named after it or a line in a separate allow-list file. The allow-list file is empty and holds only a gap to close. With `referenceCollectionFile` in the MCP config the check also requires every tool to be exercised at least at the role at which the REST collection exercises the same operation.
-4. The Setup flow first logs in as the default administrator and registers it when the login fails (a step that runs only when the run variable `adminExists` is `no`, as in the REST collection), so on an empty database the first account is the administrator and every flow user is a plain user. It then registers a fresh user, issues that user's key through REST and opens the session. Setup keeps the administrator's key as `adminKey`; after `tools/list` the step `setup.rights` reads the default account through the tool `getMe` and sets `adminRights`, as in the REST collection. The Taxons and Moderation flows start with `when: adminRights=yes`, register a moderator themselves (helper steps, promoted with the administrator's key) and send `moderatorKey`, the same name as in the REST collection because the role of a flow is read from that name; without an administrator they are skipped. The Administration flow does the administrator's own work (roles, other accounts, history, audit) on a target user it registers and deletes and starts with the same flow condition. The other flows use only plain users with their own keys: the flow user and, where a flow needs another actor, a second user the flow registers and deletes. The last flow closes the session; the page opens a new session when the server answers 404 and closes it when the page is hidden.
+4. The Setup flow first logs in as the default administrator, which the application created at its start (the login must answer 201; there is no registration step and no `adminExists` variable), so every flow user is a plain user. It then registers a fresh user, issues that user's key through REST and opens the session. Setup keeps the administrator's key as `adminKey`; after `tools/list` the step `setup.rights` reads the default account through the tool `getMe` and sets `adminRights`, as in the REST collection. The Taxons and Moderation flows start with `when: adminRights=yes`, register a moderator themselves (helper steps, promoted with the administrator's key) and send `moderatorKey`, the same name as in the REST collection because the role of a flow is read from that name; without an administrator they are skipped. The Administration flow does the administrator's own work (roles, other accounts, history, audit) on a target user it registers and deletes and starts with the same flow condition. The other flows use only plain users with their own keys: the flow user and, where a flow needs another actor, a second user the flow registers and deletes. The last flow closes the session; the page opens a new session when the server answers 404 and closes it when the page is hidden.
 5. A version a step takes from an `etag` field is stored without its quotes; a version from `item.version` is stored as is.
 
-**Rejected alternatives:** MCP requests inside the REST collection (mixes two coverage reports, a failed MCP step stops later REST flows, breaks the "collection of the REST API" meaning); a second runner with its own code (about 1,200 duplicated lines and two runners that drift apart); Postman's native MCP request type (cannot be saved in the v2.1 format the runner reads); MCP Inspector as the only catalog (a separate process, against serving developer pages from the API's own address behind the switch); creating a taxon with an administrator key for the success path of `getTaxon` (copies the administrator steps); keeping the flows free of any administrator (on an empty database the flow user becomes the administrator and the expected-403 steps fail); making those expectations depend on the role of the flow user (the flows then check different things on an empty and on a used database); a step that registers an e-mail twice to check the conflict (it counts as a failed registration and a few runs in a row lock registration for fifteen minutes; the tool's unit test covers the text).
+**Rejected alternatives:** MCP requests inside the REST collection (mixes two coverage reports, a failed MCP step stops later REST flows, breaks the "collection of the REST API" meaning); a second runner with its own code (about 1,200 duplicated lines and two runners that drift apart); Postman's native MCP request type (cannot be saved in the v2.1 format the runner reads); MCP Inspector as the only catalog (a separate process, against serving developer pages from the API's own address behind the switch); creating a taxon with an administrator key for the success path of `getTaxon` (copies the administrator steps); registering the administrator through the flows (registration never creates one); making those expectations depend on the role of the flow user (the flows then check different things on an empty and on a used database); a step that registers an e-mail twice to check the conflict (it counts as a failed registration and a few runs in a row lock registration for fifteen minutes; the tool's unit test covers the text).
+
+**History:**
+- 2026-11-23: was Setup registering the default administrator when its login failed (run variable `adminExists`), because the first registered account became the administrator; now Setup only logs in as the administrator the application creates at its start; reason: registration never promotes anyone, the administrator is created once by the user changelog.
 
 ---
 
@@ -46,6 +50,7 @@
 ## ADR-002: API collection flows repeat on an empty or a used database, create what they need, never provoke a limiter, and run by role
 
 **Status:** Accepted
+**Changed:** 2026-11-23
 **Verified:** 2026-11-02
 
 **Applied:** 5
@@ -54,9 +59,7 @@
 collection's flows against a live developer app again and again, and the database is never
 reset between runs. Registering an account whose e-mail already exists answers 409 and counts as
 a failed attempt per client address; after five such attempts registration answers 429 for fifteen
-minutes. A failed administrator login (401) counts toward a separate login limiter. The first
-account ever registered becomes the administrator, and the API offers no way to create an
-administrator once any account exists. Flows that create categories, cities, titles or e-mails
+minutes. A failed administrator login (401) counts toward a separate login limiter. The application creates one administrator when it first starts on an empty database, registration always creates a plain user, and the API offers no way to create an administrator once any account exists. Flows that create categories, cities, titles or e-mails
 need values that do not collide between runs. The limiters themselves are documented with the
 user starter and are not changed here. Some flows act as a moderator or an administrator, so a default account that is not an administrator cannot run them; that is a normal case, not an error.
 
@@ -64,13 +67,8 @@ user starter and are not changed here. Some flows act as a moderator or an admin
 1. A flow passes on an empty database and on a used one, and can be run again without a reset.
 2. Everything that must be unique is built from a per-run `runId`, generated by the runner and
    overridable by the caller.
-3. A flow works only with data it creates itself, except the default administrator account
-   (`email`/`password` variables), which it creates when missing.
-4. The default administrator is handled by conditional steps: the first step issues an API key for the
-   default administrator and accepts 201 or 401; on 401 the registration step runs (`when:
-   adminExists=no` in the request description, a step runs only when the named run variable
-   equals the value, otherwise it is skipped as "condition not met"), so on an empty database the
-   administrator is registered before any other account. The step `auth.rights` then reads the default
+3. A flow works only with data it creates itself, except the default administrator account (`email`/`password` variables), which the application creates at its start and the flows only log in to.
+4. The default administrator is logged in by the first step, which issues an API key for it and requires 201 (a failure stops the run: the application did not create the administrator, and no step registers it). The step `auth.rights` then reads the default
    account (`getMe`) and sets the run variable `adminRights` to `yes` only when its role is administrator.
    A flow that needs an administrator starts its folder description with `when: adminRights=yes`; without
    an administrator its steps are skipped as "flow condition not met", never failed, and the runner and
@@ -78,7 +76,7 @@ user starter and are not changed here. Some flows act as a moderator or an admin
    passed. No REST call finds or makes an administrator, so the collection never repairs the database and
    never wipes it.
 5. A flow never provokes a limiter: it registers no account that already exists and uses fresh
-   e-mails; the single failed login happens only when the account is missing.
+   e-mails; no flow provokes a failed login.
 6. What a flow creates it deletes again when the API offers a delete; otherwise the object is
    named with the `runId`.
 7. A step whose correct result is a non-2xx status is a real check with its expected status; an
@@ -89,10 +87,10 @@ user starter and are not changed here. Some flows act as a moderator or an admin
 
 **Rejected alternatives:** registering the existing accounts on every run and accepting the 409
 (trips the registration limiter); loosening the limiters in the dev profile (hides behaviour the
-API keeps in every other environment); keeping the administrator registration off by default and
-resetting the database before runs (the flow then cannot run on a used database and depends on an
-external reset); a separate probe request before the registration (basic authentication is
-accepted only where the key is issued, so the probe is that request itself). A hand-typed list of flows per role in the config and in the page (two copies that drift apart); stopping the run when the default account is not an administrator (an ordinary or moderator account could run nothing); a probe through `listUsers` (a moderator passes it, then the steps that need the administrator fail with 403 instead of being skipped); a step that registers an existing e-mail to check the conflict (it counts as a failed registration and a few runs in a row lock registration for fifteen minutes, the conflict text is covered by the tool's unit test).
+API keeps in every other environment). A hand-typed list of flows per role in the config and in the page (two copies that drift apart); stopping the run when the default account is not an administrator (an ordinary or moderator account could run nothing); a probe through `listUsers` (a moderator passes it, then the steps that need the administrator fail with 403 instead of being skipped); a step that registers an existing e-mail to check the conflict (it counts as a failed registration and a few runs in a row lock registration for fifteen minutes, the conflict text is covered by the tool's unit test).
+
+**History:**
+- 2026-11-23: was the default administrator registered by a conditional first step when its login answered 401 (`adminExists`), because the first registered account became the administrator; now the flows require the login to succeed and register no administrator; reason: registration never promotes anyone, the administrator is created once by the user changelog.
 
 ---
 

@@ -2,6 +2,22 @@
 
 ---
 
+## ADR-017: The build, test and Sonar stages run at a low CPU weight so the e2e and api_flows stacks are served first
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Context:** The DAG starts `unit`, `integration`, `archunit_metrics`, `api_flows` and `e2e` together on one 4-core host. The application started in 21 s alone, 71 s beside one other stage and 128 to 143 s beside the whole set, and the first page loads of `e2e` (8 s and 10 s expectations) failed in three full runs. A warm-up in the setup test did not remove it: the setup test passed and the next tests still failed.
+
+**Decision:** `scripts/ci/dagu/ci.yaml` sets `CI_LOW_PRIORITY_CPU_SHARES=128` and passes it as `BUILD_CPU_SHARES` to the `build`, `unit`, `integration` and `archunit_metrics` steps and as `BUILD_CPU_SHARES` and `SONAR_CPU_SHARES` to `sonar`; `scripts/build-and-test/run.sh` adds `--cpu-shares` to its build container and `scripts/sonar/run.sh` runs `docker update --cpu-shares` on the scanner container. The e2e and api_flows stacks keep Docker's default of 1024 (on cgroup v2 the weights become `cpu.weight` 21 against 100). A weight acts only while the CPU is busy, so a stage that runs alone is not capped.
+
+**Consequences:** The application start in the e2e stage fell to 57 s and two full runs were green on every stage (the first took 1453 s against 1490 to 1744 s before); `unit` and `integration` take about a third longer while `e2e` runs. Two runs are a small sample. A new CPU-heavy stage that runs beside `e2e` takes the same weight.
+
+**Rejected alternatives:** Ordering `e2e` after `unit`, `integration` and `sonar` (deterministic, about 12 minutes longer); `--cpuset-cpus` (exclusive cores cannot be given to every stage on 4 cores, and it was not measured); a cheaper application start through class data sharing (not measured here); raising the test timeouts (hides the cause).
+
+---
+
 ## ADR-016: The DAG builds the reactor once; Sonar runs after unit and integration and imports their JaCoCo reports
 
 **Status:** Accepted
