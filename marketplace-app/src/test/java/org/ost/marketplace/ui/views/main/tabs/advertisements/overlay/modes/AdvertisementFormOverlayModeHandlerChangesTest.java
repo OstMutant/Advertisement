@@ -30,11 +30,13 @@ import org.ost.platform.core.ComponentFactory;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
-/** A changed gallery keeps the form dirty: Save stays enabled and hasChanges stays true even when every field is back to its saved value; a successful save or a discard clears it and a failed save keeps it. */
+/** The form follows the gallery's own pending-change state: Save stays enabled while the gallery differs from the saved state, even with every field at its saved value, and is off again once the gallery is back to it, after a successful save or after a discard. */
 @ExtendWith(MockitoExtension.class)
 class AdvertisementFormOverlayModeHandlerChangesTest {
 
@@ -56,10 +58,12 @@ class AdvertisementFormOverlayModeHandlerChangesTest {
     @Mock private ContactAccessService contactAccessService;
     @Mock private ProviderProfileSaveService providerProfileSaveService;
     @Mock private OverlayFormBinder<AdvertisementEditDto> binder;
+    @Mock private AttachmentGalleryService.FormHandle galleryHandle;
 
     private AdvertisementFormOverlayModeHandler handler;
     private UiPrimaryButton saveButton;
     private UiTertiaryButton discardButton;
+    private final AtomicBoolean galleryDiffers = new AtomicBoolean();
 
     @BeforeEach
     void setUp() {
@@ -72,6 +76,12 @@ class AdvertisementFormOverlayModeHandlerChangesTest {
         ReflectionTestUtils.setField(handler, "binder", binder);
         ReflectionTestUtils.setField(handler, "saveButton", saveButton);
         ReflectionTestUtils.setField(handler, "discardButton", discardButton);
+        ReflectionTestUtils.setField(handler, "activeHandle", galleryHandle);
+        lenient().when(galleryHandle.hasChanges()).thenAnswer(invocation -> galleryDiffers.get());
+        lenient().doAnswer(invocation -> {
+            galleryDiffers.set(false);
+            return null;
+        }).when(galleryHandle).discard();
         when(binder.hasChanges()).thenReturn(false);
     }
 
@@ -81,7 +91,9 @@ class AdvertisementFormOverlayModeHandlerChangesTest {
     }
 
     @Test
-    void onGalleryChanged_formFieldsAtTheirSavedValues_stillHasChangesAndEnablesSave() {
+    void onGalleryChanged_galleryDiffersAndFormFieldsAtTheirSavedValues_stillHasChangesAndEnablesSave() {
+        galleryDiffers.set(true);
+
         handler.onGalleryChanged();
 
         assertThat(handler.hasChanges()).isTrue();
@@ -90,9 +102,24 @@ class AdvertisementFormOverlayModeHandlerChangesTest {
     }
 
     @Test
-    void afterSave_success_clearsTheGalleryChange() {
+    void onGalleryChanged_galleryBackToTheSavedState_disablesSave() {
+        galleryDiffers.set(true);
         handler.onGalleryChanged();
 
+        galleryDiffers.set(false);
+        handler.onGalleryChanged();
+
+        assertThat(handler.hasChanges()).isFalse();
+        assertThat(saveButton.isEnabled()).isFalse();
+        assertThat(discardButton.isEnabled()).isFalse();
+    }
+
+    @Test
+    void afterSave_success_clearsTheGalleryChange() {
+        galleryDiffers.set(true);
+        handler.onGalleryChanged();
+
+        galleryDiffers.set(false);
         handler.afterSave(true);
 
         assertThat(handler.hasChanges()).isFalse();
@@ -101,6 +128,7 @@ class AdvertisementFormOverlayModeHandlerChangesTest {
 
     @Test
     void afterSave_failure_keepsTheGalleryChange() {
+        galleryDiffers.set(true);
         handler.onGalleryChanged();
 
         handler.afterSave(false);
@@ -113,6 +141,7 @@ class AdvertisementFormOverlayModeHandlerChangesTest {
     void discardChanges_ofACreateForm_clearsTheGalleryChange() {
         handler.configure(AdvertisementFormOverlayModeHandler.Parameters.builder()
                 .onSave(() -> { }).onCancel(() -> { }).breadcrumbSteps(List.of()).build());
+        galleryDiffers.set(true);
         handler.onGalleryChanged();
 
         handler.discardChanges();

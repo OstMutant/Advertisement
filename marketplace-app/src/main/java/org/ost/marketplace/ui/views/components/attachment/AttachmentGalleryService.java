@@ -47,10 +47,12 @@ public class AttachmentGalleryService {
         }
     }
 
-    /** Form-facing gallery facade: commit() attaches pending temp uploads to an entity, discard() drops them, loadFromSnapshotId() restores a snapshot. */
+    /** Form-facing gallery facade: commit() attaches pending temp uploads to an entity and completeCommit() forgets them once the save succeeded, discard() drops them, hasChanges() tells whether any are pending, loadFromSnapshotId() restores a snapshot. */
     public interface FormHandle {
         Component getComponent();
         Long commit(@NonNull EntityRef entity);
+        void completeCommit(@NonNull Long entityId);
+        boolean hasChanges();
         void discard();
         void setOnChangedListener(@NonNull Runnable onChanged);
         void loadFromSnapshotId(Long snapshotId);
@@ -62,6 +64,8 @@ public class AttachmentGalleryService {
         @Override public Long commit(@NonNull EntityRef entity) {
             return gallery.commitTempUploads(entity.entityType(), entity.entityId());
         }
+        @Override public void completeCommit(@NonNull Long entityId) { gallery.completeCommit(entityId); }
+        @Override public boolean hasChanges() { return gallery.hasPendingChanges(); }
         @Override public void discard() { gallery.discardTempUploads(); }
         @Override public void setOnChangedListener(@NonNull Runnable onChanged) {
             gallery.setOnChangedListener(onChanged);

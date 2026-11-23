@@ -4,8 +4,10 @@ import org.junit.jupiter.api.Test;
 import org.ost.integrationtests.support.AbstractRestApiScenarioTest;
 import org.ost.integrationtests.support.JsonScenarioUtils;
 import org.ost.integrationtests.support.Level3ScenarioTest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 import java.time.Instant;
 
@@ -24,6 +26,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @Level3ScenarioTest
 class AdvertisementPaginationScenarioTest extends AbstractRestApiScenarioTest {
+
+    @Autowired private JdbcClient jdbc;
 
     private RegisteredUser createSeller() throws Exception {
         return registerUserAndIssueApiKey("Seller");
@@ -294,6 +298,8 @@ class AdvertisementPaginationScenarioTest extends AbstractRestApiScenarioTest {
             createAd(user, "Ad %02d".formatted(i), "OFFER", null, null);
             expected.add(0, "Ad %02d".formatted(i));
         }
+        // The system clock can step back between two inserts, so the stored times are set to one per second in creation order.
+        jdbc.sql("UPDATE advertisement SET created_at = TIMESTAMPTZ '2026-01-01 00:00:00+00' + id * INTERVAL '1 second', updated_at = TIMESTAMPTZ '2026-01-01 00:00:00+00' + id * INTERVAL '1 second'").update();
 
         java.util.List<String> titles = collectField("/api/advertisements", "title", user.rawApiKey(), null, null, null, 3);
 

@@ -25,10 +25,11 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** After a snapshot restore the gallery records the id of the state it really saved, not the id of the snapshot it was loaded from. */
+/** After a snapshot restore the gallery records the id of the state it really saved, not the id of the snapshot it was loaded from, and it forgets its pending changes only when the save that committed them succeeded. */
 @ExtendWith(MockitoExtension.class)
 class AttachmentGalleryTest {
 
@@ -82,7 +83,59 @@ class AttachmentGalleryTest {
         verify(attachmentMediaService).commitTempUploads(eq(EntityType.ADVERTISEMENT), eq(AD_ID), any());
         verify(attachmentMediaService, never()).captureSnapshot(any(), any());
         assertThat(recorded).isEqualTo(NEW_SNAPSHOT_ID);
+    }
+
+    @Test
+    void commitTempUploads_keepsThePendingChangesUntilCompleteCommit() {
+        loadedFromSnapshotWithNoItemsLeft();
+        Object pending = ReflectionTestUtils.getField(gallery, "tempUploads");
+        ReflectionTestUtils.invokeMethod(pending, "add", mock(TempAttachmentDto.class));
+
+        gallery.commitTempUploads(EntityType.ADVERTISEMENT, AD_ID);
+
+        assertThat(ReflectionTestUtils.<Boolean>invokeMethod(pending, "isEmpty")).isFalse();
+        assertThat(gallery.hasPendingChanges()).isTrue();
+
+        gallery.completeCommit(AD_ID);
+
         assertThat(ReflectionTestUtils.<Boolean>invokeMethod(pending, "isEmpty")).isTrue();
+        assertThat(gallery.hasPendingChanges()).isFalse();
+    }
+
+    @Test
+    void commitTempUploads_savedAgainAfterAFailedSave_repeatsTheWholeCommit() {
+        loadedFromSnapshotWithNoItemsLeft();
+
+        gallery.commitTempUploads(EntityType.ADVERTISEMENT, AD_ID);
+        gallery.commitTempUploads(EntityType.ADVERTISEMENT, AD_ID);
+
+        verify(attachmentMediaService, times(2)).restoreToUrls(eq(EntityType.ADVERTISEMENT), eq(AD_ID), any());
+    }
+
+    @Test
+    void hasPendingChanges_aTempFileAddedAndRemovedAgain_isFalse() {
+        Object pending = ReflectionTestUtils.getField(gallery, "tempUploads");
+        TempAttachmentDto temp = mock(TempAttachmentDto.class);
+
+        assertThat(gallery.hasPendingChanges()).isFalse();
+        ReflectionTestUtils.invokeMethod(pending, "add", temp);
+        assertThat(gallery.hasPendingChanges()).isTrue();
+        ReflectionTestUtils.invokeMethod(pending, "remove", temp);
+
+        assertThat(gallery.hasPendingChanges()).isFalse();
+    }
+
+    @Test
+    void hasPendingChanges_aLoadedSnapshotOrAPendingDeletion_isTrue() {
+        loadedFromSnapshotWithNoItemsLeft();
+        assertThat(gallery.hasPendingChanges()).isTrue();
+
+        gallery.discardTempUploads();
+        assertThat(gallery.hasPendingChanges()).isFalse();
+
+        Object deletions = ReflectionTestUtils.getField(gallery, "pendingDeletions");
+        ReflectionTestUtils.invokeMethod(deletions, "add", 5L);
+        assertThat(gallery.hasPendingChanges()).isTrue();
     }
 
     @Test

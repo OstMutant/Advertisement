@@ -116,7 +116,6 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
     private RadioButtonGroup<AdKind>           adKindField;
     private UiPrimaryButton                   saveButton;
     private UiTertiaryButton                  discardButton;
-    private boolean                       galleryChanged;
 
     @Override
     public AdvertisementFormOverlayModeHandler configure(Parameters p) {
@@ -320,6 +319,9 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
                             this::commitGallery)
                     : null;
             if (savedId != null) {
+                if (activeHandle != null) {
+                    activeHandle.completeCommit(savedId);
+                }
                 advertisementReadService.findById(savedId)
                         .map(ad -> enrichmentService.enrichSingle(ad, localeProvider.getCurrentLocale()))
                         .ifPresent(info -> {
@@ -353,16 +355,14 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
 
     @Override
     public boolean hasChanges() {
-        return super.hasChanges() || galleryChanged;
+        return super.hasChanges() || (activeHandle != null && activeHandle.hasChanges());
     }
 
     void onGalleryChanged() {
-        galleryChanged = true;
-        updateButtons(true);
+        updateButtons(hasChanges());
     }
 
     public void discardChanges() {
-        galleryChanged = false;
         if (params.getAd() == null) {
             binder.reload(AdvertisementEditDto.builder().adKind(AdKind.OFFER).build(), this::copyEditFields);
             updateButtons(false);
@@ -388,7 +388,6 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
     }
 
     public void afterSave(boolean success) {
-        if (success) galleryChanged = false;
         updateButtons(!success);
     }
 

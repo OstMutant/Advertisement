@@ -12,6 +12,7 @@ import org.ost.integrationtests.AbstractPostgresIntegrationTest;
 import org.ost.integrationtests.support.RepositoryTestAutoConfig;
 import org.ost.integrationtests.support.TestDataCleaner;
 import org.ost.platform.attachment.dto.AttachmentItemDto;
+import org.ost.platform.attachment.dto.TempAttachmentDto;
 import org.ost.platform.core.model.EntityType;
 import org.ost.platform.core.spi.CurrentActorHook;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +22,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.data.jdbc.repository.config.EnableJdbcAuditing;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import software.amazon.awssdk.services.s3.S3Client;
 
 import java.io.ByteArrayInputStream;
@@ -35,6 +38,8 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 /** Verifies a failing {@code captureMediaChanges} rolls back the {@code save} in {@code AttachmentService.upload} on a real Postgres transaction. */
 @SpringBootTest(classes = {
@@ -79,6 +84,9 @@ class AttachmentServiceTransactionTest extends AbstractPostgresIntegrationTest {
     @Autowired
     private JdbcClient jdbcClient;
 
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
     @BeforeEach
     void cleanDatabase() {
         TestDataCleaner.cleanAll(jdbcClient);
@@ -99,6 +107,44 @@ class AttachmentServiceTransactionTest extends AbstractPostgresIntegrationTest {
 
         List<Attachment> rows = attachmentRepository.getByEntityId(EntityType.ADVERTISEMENT, 1L);
         assertThat(rows).isEmpty();
+    }
+
+    @Test
+    void commitTempUploads_outerTransactionRollsBack_keepsTheTempObjectForARetry() {
+        TempAttachmentDto temp = new TempAttachmentDto("temp/session/file.jpg", "file.jpg", "image/jpeg", JPEG_BYTES.length);
+        lenient().when(storageService.copy(anyString(), anyString(), anyString())).thenReturn("final/file.jpg");
+
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            attachmentService.commitTempUploadsQuiet(EntityType.ADVERTISEMENT, 3L, List.of(temp));
+            status.setRollbackOnly();
+        });
+
+        verify(storageService, never()).delete("temp/session/file.jpg");
+        assertThat(attachmentRepository.getByEntityId(EntityType.ADVERTISEMENT, 3L)).isEmpty();
+    }
+
+    @Test
+    void commitTempUploads_outerTransactionCommits_deletesTheTempObjectAfterwards() {
+        TempAttachmentDto temp = new TempAttachmentDto("temp/session/file.jpg", "file.jpg", "image/jpeg", JPEG_BYTES.length);
+        lenient().when(storageService.copy(anyString(), anyString(), anyString())).thenReturn("final/file.jpg");
+
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            attachmentService.commitTempUploadsQuiet(EntityType.ADVERTISEMENT, 4L, List.of(temp));
+            verify(storageService, never()).delete("temp/session/file.jpg");
+        });
+
+        verify(storageService).delete("temp/session/file.jpg");
+        assertThat(attachmentRepository.getByEntityId(EntityType.ADVERTISEMENT, 4L)).hasSize(1);
+    }
+
+    @Test
+    void commitTempUploads_withoutAnOuterTransaction_deletesTheTempObjectAtOnce() {
+        TempAttachmentDto temp = new TempAttachmentDto("temp/session/file.jpg", "file.jpg", "image/jpeg", JPEG_BYTES.length);
+        lenient().when(storageService.copy(anyString(), anyString(), anyString())).thenReturn("final/file.jpg");
+
+        attachmentService.commitTempUploadsQuiet(EntityType.ADVERTISEMENT, 5L, List.of(temp));
+
+        verify(storageService).delete("temp/session/file.jpg");
     }
 
     @Test

@@ -15,6 +15,8 @@ import org.ost.platform.core.model.EntityType;
 import org.ost.platform.core.spi.CurrentActorHook;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -141,6 +143,7 @@ public class AttachmentService {
         captureMediaChanges(entityType, entityId);
     }
 
+    /** Copies the temp files into the entity's folder and saves their rows; the temp objects go after the surrounding transaction commits (at once without one), so a rolled-back save leaves them for a retry. */
     public void commitTempUploadsQuiet(@NonNull EntityType entityType, @NonNull Long entityId,
                                        @NonNull List<TempAttachmentDto> temps) {
         String folder = folder(entityType, entityId);
@@ -166,7 +169,7 @@ public class AttachmentService {
                     .forEach(a -> storageService.delete(a.getUrl()));
             throw e;
         }
-        temps.stream()
+        Runnable deleteTemps = () -> temps.stream()
                 .filter(t -> !AttachmentMediaContentType.isEmbedded(t.contentType()))
                 .forEach(t -> {
                     try {
@@ -175,6 +178,16 @@ public class AttachmentService {
                         log.warn("Failed to delete temp upload {}", t.tempUrl(), e);
                     }
                 });
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    deleteTemps.run();
+                }
+            });
+        } else {
+            deleteTemps.run();
+        }
     }
 
     public void discardTempUploads(@NonNull List<TempAttachmentDto> temps) {
