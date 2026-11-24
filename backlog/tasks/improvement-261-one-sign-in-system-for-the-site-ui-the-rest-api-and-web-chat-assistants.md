@@ -5,6 +5,17 @@
 **Priority:** high
 **When:** execution starts with phase 0 (the plan below is complete and its decisions are accepted); web-chat access in [improvement-257](../completed/tasks/improvement-257-mcp-tool-layer-duplicates-the-rest-api-find-the-simplest-way-to-remove-it.md) depends on it; [improvement-262](improvement-262-assistant-created-content-is-limited-marked-and-reviewable-spam-and-abuse-protection.md) is blocked on it
 
+## Execution status and resume point (snapshot of 2026-11-24)
+
+Work is paused after phase 1 steps 1.1 and 1.2; the phase 1 gate has not run yet.
+
+- **Branch:** `feature/improvement-261-sign-in-server`, cut from `feature/backlog-work` at `a6bbf80a`; at the snapshot it is 3 commits ahead of it (the plan `4ced058f`, step 1.1 `33145e01`, step 1.2 `ceb7a354`) plus the commit that holds this section. The work was paused on `feature/backlog-work`. At the end this branch is merged back into `feature/backlog-work` on the owner's command, nothing is pushed.
+- **Done:** phase 0 (0.1 dropped, 0.2 settings and D1–D11 recorded, 0.3 not needed because D1 chose own CIMD code); step 1.1 (module, package, change log and bean renamed; build and 1234 integration tests green; application started on a reset development database with `01-auth-schema` recorded and `api_key` created); step 1.2 (rules file, READMEs, module lists, `Also affects` of the two decision records, generated architecture map).
+- **Next, the phase 1 gate:** `/code-review`, `/sync-docs`, `/check-architecture-map`, then the full CI (`bash scripts/ci.sh`). The CI database container `ci-advertisement-db` still holds the old change-set row `01-apikey-schema`; reset it once if the CI run does not do that itself. Then phase 2.
+- **State of the machine at the snapshot:** the working tree was clean on this branch; the development database was reset and the application ran at `http://localhost:8081` (stop it with `/docker-clean` if the ports are needed).
+- **To resume:** `git switch feature/improvement-261-sign-in-server`; if `feature/backlog-work` moved meanwhile, merge it into this branch first; read this section and "Executor steps", and start with the phase 1 gate.
+- **Open items for the owner, not blocking:** the fate of the API keys (question 3 of the design); the Thymeleaf idea for exporting advertisements is deferred; the open question about the `promoted` sort display sits in [improvement-267](improvement-267-minor-review-fixes-rest-list-enrichment-page-validation-mcp-description-ui-cleanups.md).
+
 ## Current state (checked on 2026-11-23)
 
 - The site's UI signs in through its own code: `AuthService.login()` (`marketplace-app/.../services/auth/AuthService.java`) runs behind a Vaadin dialog (`LoginDialog`). Spring's form login is disabled and `SecurityConfig` permits every request.
@@ -656,9 +667,9 @@ The links the research used (link, what was taken); the evidence for each claim 
 - flows_situation: n/a
 - flows_chosen: n/a
 - flows_matched: n/a
-- haiku_decomposition_used: n/a
-- haiku_decomposition_dispatch_count: n/a
-- haiku_decomposition_rework_needed: n/a
+- haiku_decomposition_used: yes
+- haiku_decomposition_dispatch_count: 2
+- haiku_decomposition_rework_needed: 1 / 2
 - adrs_referenced: ADR-078 (marketplace-app), ADR-087 (marketplace-app), ADR-088 (marketplace-app), ADR-092 (marketplace-app), ADR-097 (marketplace-app)
 
 ### Agent calls
@@ -668,3 +679,4 @@ The links the research used (link, what was taken); the evidence for each claim 
 - facts about the authorization rules (read only) | subagent_type=general-purpose (haiku) | tokens=127599 | tool_uses=20 | duration_s=217 | mode=background | batch=readers
 - web check of four open points | subagent_type=general-purpose (sonnet) | tokens=88395 | tool_uses=40 | duration_s=371 | mode=background | batch=readers
 - machine plan rewrite against the code | subagent_type=general-purpose (fable) | tokens=232305 | tool_uses=36 | duration_s=697 | mode=background | batch=solo
+- step 1.2 documentation of the rename | subagent_type=general-purpose (haiku) | tokens=79281 | tool_uses=21 | duration_s=78 | mode=background | batch=solo
