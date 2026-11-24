@@ -8,7 +8,7 @@
 
 **Applied:** 1
 
-**Also affects:** user-spring-boot-starter, apikey-spring-boot-starter, marketplace-rest-api, marketplace-mcp
+**Also affects:** user-spring-boot-starter, auth-spring-boot-starter, marketplace-rest-api, marketplace-mcp
 
 **Context:** There were three ways in: the Vaadin session, an API key issued through HTTP Basic, and the same key forwarded by the MCP module. Web-chat assistants accept only a standard OAuth sign-in, so serving them as they were would add a fourth way, with failure limits, sessions, passwords and rights spread over four places. An API key is long-lived and carries every right of its owner.
 
@@ -252,7 +252,7 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Applied:** 1
 
-**Also affects:** apikey-spring-boot-starter
+**Also affects:** auth-spring-boot-starter
 
 **Context:** API keys could be issued, listed and revoked only through the REST API. A user who issued keys through Swagger or a script could not see which keys exist, which are still used, or remove forgotten ones without calling REST by hand. `AccountOverlay` (ADR-074) already carries per-account sections, and ADR-087 deferred an audit log of key issuance and failures.
 

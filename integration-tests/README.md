@@ -87,9 +87,9 @@ Paths are relative to that package; the `levelN/` prefix is the test level. Clas
 | `level1/advertisement/AdvertisementSnapshotDtoTest` | Plain JUnit | `AdvertisementSnapshotDto.diff`, with no Spring context and no database |
 | `level1/advertisement/AdvertisementStarterIndependenceTest` | Testcontainers + Spring | The advertisement starter starts and creates its own schema without the user starter on the classpath |
 | `level1/advertisement/AdvertisementTitleSearchIndexTest` | Testcontainers + Spring | The trigram index serves the advertisement title `ILIKE` search at 5000 rows |
-| `level1/apikey/ApiKeyHasherTest` | Plain JUnit | `ApiKeyHasher`, pure unit logic |
-| `level1/apikey/ApiKeyRepositoryTest` | Testcontainers + Spring | `ApiKeyRepository` lookups, per-owner scoping, revocation and bulk deletion against real Postgres |
-| `level1/apikey/ApiKeyServiceTest` | Testcontainers + Spring | `ApiKeyService` create, resolve, list, revoke (including the not-found and already-revoked cases) and delete-for-actor against real Postgres |
+| `level1/auth/ApiKeyHasherTest` | Plain JUnit | `ApiKeyHasher`, pure unit logic |
+| `level1/auth/ApiKeyRepositoryTest` | Testcontainers + Spring | `ApiKeyRepository` lookups, per-owner scoping, revocation and bulk deletion against real Postgres |
+| `level1/auth/ApiKeyServiceTest` | Testcontainers + Spring | `ApiKeyService` create, resolve, list, revoke (including the not-found and already-revoked cases) and delete-for-actor against real Postgres |
 | `level1/attachment/AttachmentCleanupServiceTest` | Plain JUnit + Mockito | `AttachmentCleanupService.cleanup` deletes DB rows before storage objects and commits them independently of storage deletes |
 | `level1/attachment/AttachmentRepositoryTest` | Testcontainers + Spring | `AttachmentRepository` dynamic SQL: soft-delete visibility, restore flow, retention cleanup selection and the `loadMediaStats` window query |
 | `level1/attachment/AttachmentServiceTest` | Plain JUnit + Mockito | `commitTempUploadsQuiet` cleans up already-moved files when a mid-batch storage move fails |

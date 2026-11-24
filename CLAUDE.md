@@ -28,7 +28,7 @@ advertisement-parent (root pom)
 ├── advertisement-spring-boot-starter — Advertisement domain: entity, service, AdvertisementPortImpl (auto-configured starter)
 ├── taxon-spring-boot-starter         — Taxonomy domain: taxon/category/tag management, TaxonPort (auto-configured starter)
 ├── provider-profile-spring-boot-starter — Provider profile domain: MASTER/SHOP/SUPPORT catalog entries, ProviderProfilePort (auto-configured starter)
-├── apikey-spring-boot-starter         — API-key credential domain: entity, hasher, ApiKeyPortImpl (auto-configured starter)
+├── auth-spring-boot-starter           — credential domain: API keys (entity, hasher, ApiKeyPortImpl), later the sign-in server (auto-configured starter)
 ├── contact-spring-boot-starter        — Contact domain: phone/deep-link reveal for any EntityRef-owning entity, ContactPortImpl (auto-configured starter)
 ├── feedback-spring-boot-starter       — Feedback domain: rating+text feedback and its aggregate for any EntityRef-owning entity, FeedbackPortImpl (auto-configured starter)
 ├── promotion-spring-boot-starter      — Promotion domain: promotion placements (why an entity is lifted out of the catalog) for any EntityRef-owning entity, PromotionPlacementPortImpl (auto-configured starter)
@@ -46,7 +46,7 @@ advertisement-parent (root pom)
 
 Module rules files in `.claude/rules/`, each loaded when a matching file is read, written or edited (`.claude/nav/rules-loading.md`):
 - `platform-commons.md` (package semantics, SPI naming), `marketplace-orchestrator.md`, `marketplace-rest-api.md`, `marketplace-mcp.md`, `marketplace-app.md` (UI component patterns), `query-lib.md` (SQL API), `html-sanitizer-lib.md`, `integration-tests.md`.
-- `audit-spring-boot-starter.md`, `attachment-spring-boot-starter.md`, `user-spring-boot-starter.md`, `advertisement-spring-boot-starter.md`, `taxon-spring-boot-starter.md`, `provider-profile-spring-boot-starter.md`, `apikey-spring-boot-starter.md`, `contact-spring-boot-starter.md`, `feedback-spring-boot-starter.md`, `promotion-spring-boot-starter.md`.
+- `audit-spring-boot-starter.md`, `attachment-spring-boot-starter.md`, `user-spring-boot-starter.md`, `advertisement-spring-boot-starter.md`, `taxon-spring-boot-starter.md`, `provider-profile-spring-boot-starter.md`, `auth-spring-boot-starter.md`, `contact-spring-boot-starter.md`, `feedback-spring-boot-starter.md`, `promotion-spring-boot-starter.md`.
 - `playwright.md` (UI verification with Playwright), `scripts.md` (deployment, SonarQube, unit and integration test scripts, Playwright runs, the local CI runner).
 
 ---
@@ -119,7 +119,7 @@ Project commands and agents, with their arguments and when to use each: `.claude
 
 Significant decisions are recorded in the `<folder>/DECISIONS.md` of the module or tooling folder they concern; `.claude/nav/adr-index.md` is the generated index of every decision (navigation layer: `.claude/nav/README.md`).
 
-Note: `user-spring-boot-starter`, `advertisement-spring-boot-starter`, `provider-profile-spring-boot-starter`, `apikey-spring-boot-starter`, `marketplace-rest-api`, `marketplace-mcp`, `feedback-spring-boot-starter` and `promotion-spring-boot-starter` have no hand-authored `DECISIONS.md` of their own.
+Note: `user-spring-boot-starter`, `advertisement-spring-boot-starter`, `provider-profile-spring-boot-starter`, `auth-spring-boot-starter`, `marketplace-rest-api`, `marketplace-mcp`, `feedback-spring-boot-starter` and `promotion-spring-boot-starter` have no hand-authored `DECISIONS.md` of their own.
 - Their key decisions are recorded in `marketplace-app/DECISIONS.md` and `platform-commons/DECISIONS.md` instead, except `marketplace-mcp`, whose cross-listed decisions are recorded in `marketplace-app/DECISIONS.md` and `docs/api-collections/DECISIONS.md`.
 - Each of these modules has a generated, pointer-only `DECISIONS.md` (`bash docs/architecture/scripts/generate-architecture-model.sh`) listing whichever ADRs cross-reference it via the home ADR's own `**Also affects:**` tag; never hand-edit these files directly.
 

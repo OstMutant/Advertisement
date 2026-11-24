@@ -147,7 +147,7 @@ flowchart LR
         S4[advertisement-spring-boot-starter]
         S5[taxon-spring-boot-starter]
         S6[provider-profile-spring-boot-starter]
-        S7[apikey-spring-boot-starter]
+        S7[auth-spring-boot-starter]
         S8[contact-spring-boot-starter]
         S9[feedback-spring-boot-starter]
         S10[promotion-spring-boot-starter]
@@ -187,7 +187,7 @@ Per-module documentation:
 | advertisement-spring-boot-starter | [README](advertisement-spring-boot-starter/README.md) | [DECISIONS](advertisement-spring-boot-starter/DECISIONS.md) |
 | taxon-spring-boot-starter | [README](taxon-spring-boot-starter/README.md) | [DECISIONS](taxon-spring-boot-starter/DECISIONS.md) |
 | provider-profile-spring-boot-starter | [README](provider-profile-spring-boot-starter/README.md) | [DECISIONS](provider-profile-spring-boot-starter/DECISIONS.md) |
-| apikey-spring-boot-starter | [README](apikey-spring-boot-starter/README.md) | [DECISIONS](apikey-spring-boot-starter/DECISIONS.md) |
+| auth-spring-boot-starter | [README](auth-spring-boot-starter/README.md) | [DECISIONS](auth-spring-boot-starter/DECISIONS.md) |
 | contact-spring-boot-starter | [README](contact-spring-boot-starter/README.md) | [DECISIONS](contact-spring-boot-starter/DECISIONS.md) |
 | feedback-spring-boot-starter | [README](feedback-spring-boot-starter/README.md) | [DECISIONS](feedback-spring-boot-starter/DECISIONS.md) |
 | promotion-spring-boot-starter | [README](promotion-spring-boot-starter/README.md) | [DECISIONS](promotion-spring-boot-starter/DECISIONS.md) |
@@ -232,7 +232,7 @@ See [Module Layout](#module-layout) above for each layer's own README/DECISIONS,
 ## Roadmap
 
 Actively evolving on both sides: the engineering foundation keeps absorbing new patterns
-(the audit/attachment/taxon/provider-profile/apikey starters, the external REST API adapter,
+(the audit/attachment/taxon/provider-profile/auth starters, the external REST API adapter,
 Testcontainers-based integration tests, and the isolated local CI runner are all recent
 additions), and the product surface keeps growing on top of it. Architectural decisions may be
 revisited and implementations replaced — that's the point of treating this as a playground, not a

@@ -6,6 +6,7 @@ Do not hand-edit this file — add `**Also affects:** marketplace-rest-api` to t
 home file instead, then regenerate via `bash docs/architecture/scripts/generate-architecture-model.sh`.
 
 - [ADR-003 (docs/api-collections)](../docs/api-collections/DECISIONS.md) — The flow runner page is served only behind a property, from the REST module's classpath, and is never switched on by a file a real deployment reuses
+- [ADR-097 (marketplace-app)](../marketplace-app/DECISIONS.md) — The sign-in server lives inside the application and issues standard passes, so people, the REST API and assistants share one login and the issuer can be replaced
 - [ADR-094 (marketplace-app)](../marketplace-app/DECISIONS.md) — User emails are stored and compared in lower case
 - [ADR-093 (marketplace-app)](../marketplace-app/DECISIONS.md) — External REST API carries no hypermedia — no per-resource links, no action list; agents learn the caller from `getMe` and the operations from the MCP tool list
 - [ADR-091 (marketplace-app)](../marketplace-app/DECISIONS.md) — External REST API limits write requests per account in a bearer-chain filter

@@ -1,4 +1,4 @@
-# apikey-spring-boot-starter
+# auth-spring-boot-starter
 
 Auto-configures the API-key credential domain — issuance, resolution, listing, and revocation of
 per-user bearer API keys, the sole authentication mechanism for the external
@@ -40,7 +40,7 @@ class.
 
 ## Schema
 
-Liquibase changelog: `db/apikey-changelog/`. Table: `api_key` — `actor_id` with **no FK**
+Liquibase changelog: `db/auth-changelog/`. Table: `api_key` — `actor_id` with **no FK**
 (matches this codebase's actor-reference-column convention; a deleted actor's key rows are removed
 via `ApiKeyPort.deleteAllForActor`, an application-level cascade, not a DB-level one), `key_hash`
 (unique), `key_prefix` (first ~10 chars in the clear, for a human-readable list without ever

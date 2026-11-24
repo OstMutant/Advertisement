@@ -29,7 +29,7 @@ does not load eagerly. Root `CLAUDE.md` keeps a one-line, always-loaded pointer 
 
 - [`adr.md`](../rules/adr.md) — `**/DECISIONS.md`
 - [`advertisement-spring-boot-starter.md`](../rules/advertisement-spring-boot-starter.md) — `advertisement-spring-boot-starter/**`
-- [`apikey-spring-boot-starter.md`](../rules/apikey-spring-boot-starter.md) — `apikey-spring-boot-starter/**`
+- [`auth-spring-boot-starter.md`](../rules/auth-spring-boot-starter.md) — `auth-spring-boot-starter/**`
 - [`attachment-spring-boot-starter.md`](../rules/attachment-spring-boot-starter.md) — `attachment-spring-boot-starter/**`
 - [`audit-spring-boot-starter.md`](../rules/audit-spring-boot-starter.md) — `audit-spring-boot-starter/**`
 - [`backlog-tasks.md`](../rules/backlog-tasks.md) — `backlog/tasks/**`, `backlog/completed/tasks/**`

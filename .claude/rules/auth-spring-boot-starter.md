@@ -1,12 +1,12 @@
 ---
-paths: ["apikey-spring-boot-starter/**"]
+paths: ["auth-spring-boot-starter/**"]
 ---
 
-## apikey-spring-boot-starter
+## auth-spring-boot-starter
 
-Auto-configures the API-key credential domain. Active whenever the jar is on the classpath.
+Auto-configures the credential domain: API keys, and later the sign-in server. Active whenever the jar is on the classpath.
 
-Java package root: `org.ost.apikey`
+Java package root: `org.ost.auth`
 
 ---
 
@@ -14,20 +14,20 @@ Java package root: `org.ost.apikey`
 
 - `ApiKey` entity + `ApiKeyRepository`/`ApiKeyCrudRepository` — SHA-256 key hash, prefix, label,
   timestamps
-- `ApiKeyHasher` (`org.ost.apikey.security`) — `generate()` (32-byte `SecureRandom`, base64url) and
+- `ApiKeyHasher` (`org.ost.auth.apikey.security`) — `generate()` (32-byte `SecureRandom`, base64url) and
   `hash()` (SHA-256) for the raw key
 - `ApiKeyService` — `create`/`resolveActorId`/`listForActor`/`revoke`/`deleteAllForActor`, single-domain credential logic
   with no cross-domain composition; `revoke` fails with not-found for an unknown or foreign key and
   with an already-revoked error (`ApiKeyAlreadyRevokedException`) for a revoked one
 - `ApiKeyPortImpl` — implements `ApiKeyPort`; thin delegation to `ApiKeyService`
 
-**Autoconfiguration entry point:** `ApiKeyAutoConfiguration`
+**Autoconfiguration entry point:** `AuthAutoConfiguration` (`org.ost.auth.config`)
 
 ---
 
 ## Schema
 
-Liquibase changelog: `db/apikey-changelog/apikey-changelog-master.xml`
+Liquibase changelog: `db/auth-changelog/auth-changelog-master.xml`
 Tables: `api_key` (`actor_id`, **no FK** — matches this codebase's actor-reference-column
 convention; a user's key rows are removed via `ApiKeyPort.deleteAllForActor`, called from
 `marketplace-orchestrator`'s `UserDeleteService`, not a DB-level cascade)
@@ -45,7 +45,7 @@ convention; a user's key rows are removed via `ApiKeyPort.deleteAllForActor`, ca
   `marketplace-orchestrator`) — a real starter is still the only shape that adds zero
   exceptions to the persistence-stays-in-starters invariant (`marketplace-orchestrator`'s
   `orchestrator_has_no_persistence_access` ArchUnit rule).
-- `apikeyLiquibase` bean has no `@DependsOn` on `userLiquibase` — `api_key.actor_id` carries
+- `authLiquibase` bean has no `@DependsOn` on `userLiquibase` — `api_key.actor_id` carries
   no FK, so this starter's own changelog can run against a database that has never seen
   `user-spring-boot-starter` at all.
 - `ApiKeyPortImpl` is pure delegation — no business logic inside the port.
