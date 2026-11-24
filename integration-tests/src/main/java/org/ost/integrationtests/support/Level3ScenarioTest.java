@@ -5,7 +5,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import org.ost.advertisement.config.AdvertisementAutoConfiguration;
-import org.ost.apikey.config.ApiKeyAutoConfiguration;
+import org.ost.auth.config.AuthAutoConfiguration;
 import org.ost.attachment.config.AttachmentAutoConfiguration;
 import org.ost.audit.config.AuditAutoConfiguration;
 import org.ost.contact.config.ContactAutoConfiguration;
@@ -23,7 +23,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest(classes = {
         UserAutoConfiguration.class,
-        ApiKeyAutoConfiguration.class,
+        AuthAutoConfiguration.class,
         TaxonAutoConfiguration.class,
         AttachmentAutoConfiguration.class,
         AuditAutoConfiguration.class,

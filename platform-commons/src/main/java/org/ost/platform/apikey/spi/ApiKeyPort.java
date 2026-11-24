@@ -8,7 +8,7 @@ import java.util.Optional;
 
 /**
  * Issues, resolves, lists, and revokes per-actor API keys for bearer-token authentication on the
- * external REST API. Implementation lives in apikey-spring-boot-starter.
+ * external REST API. Implementation lives in auth-spring-boot-starter.
  */
 public interface ApiKeyPort {
 

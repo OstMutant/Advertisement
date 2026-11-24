@@ -30,7 +30,7 @@
         <module>advertisement-spring-boot-starter</module>
         <module>taxon-spring-boot-starter</module>
         <module>provider-profile-spring-boot-starter</module>
-        <module>apikey-spring-boot-starter</module>
+        <module>auth-spring-boot-starter</module>
         <module>contact-spring-boot-starter</module>
         <module>feedback-spring-boot-starter</module>
         <module>promotion-spring-boot-starter</module>
@@ -155,7 +155,7 @@
             </dependency>
             <dependency>
                 <groupId>org.ost</groupId>
-                <artifactId>apikey-spring-boot-starter</artifactId>
+                <artifactId>auth-spring-boot-starter</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

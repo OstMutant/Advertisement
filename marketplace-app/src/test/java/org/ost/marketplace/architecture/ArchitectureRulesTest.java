@@ -108,7 +108,7 @@ class ArchitectureRulesTest {
     static final ArchRule starters_must_not_depend_on_vaadin =
             noClasses().that().resideInAnyPackage(
                             "org.ost.audit..", "org.ost.attachment..", "org.ost.user..",
-                            "org.ost.advertisement..", "org.ost.taxon..", "org.ost.apikey..")
+                            "org.ost.advertisement..", "org.ost.taxon..", "org.ost.auth..")
                     .should().dependOnClassesThat().resideInAPackage("com.vaadin..")
                     .because("starters have no Vaadin dependency — UI code lives only in "
                             + "marketplace-app, see each starter's rules file under .claude/rules/, \"Key constraints\"");

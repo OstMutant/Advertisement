@@ -65,7 +65,7 @@ class OptionalStarterAbsenceTest extends AbstractPostgresIntegrationTest {
                         List.of(c -> c.getBean(AdvertisementReadService.class).isAvailable())),
                 new Starter("provider-profile", "org.ost.provider", List.of(ProviderProfilePort.class),
                         List.of(c -> c.getBean(ProviderProfileReadService.class).isAvailable())),
-                new Starter("apikey", "org.ost.apikey", List.of(ApiKeyPort.class),
+                new Starter("auth", "org.ost.auth",List.of(ApiKeyPort.class),
                         List.of(c -> c.getBean(ApiKeyManagementService.class).isAvailable())),
                 new Starter("contact", "org.ost.contact", List.of(ContactPort.class),
                         List.of(c -> c.getBean(ContactAccessService.class).isAvailable())),
@@ -138,7 +138,7 @@ class OptionalStarterAbsenceTest extends AbstractPostgresIntegrationTest {
     /** The orchestrator and the starters; the REST API and MCP adapters are not part of this check. */
     private static boolean isModuleUnderTest(String autoConfigurationName) {
         return autoConfigurationName.startsWith("org.ost.orchestrator.")
-                || Stream.of("audit", "attachment", "user", "advertisement", "taxon", "provider", "apikey", "contact", "feedback", "promotion")
+                || Stream.of("audit", "attachment", "user", "advertisement", "taxon", "provider", "auth", "contact", "feedback", "promotion")
                         .anyMatch(p -> autoConfigurationName.startsWith("org.ost." + p + "."));
     }
 

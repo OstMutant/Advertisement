@@ -157,7 +157,7 @@ edit is fixed by the facts collected on 2026-11-23. Depends on 0.1, D7, D8.
   comment. Phase 3 adds the sign-in server's tables to this same `01` file.
 - References (checked on 2026-11-23): root `pom.xml:33` and `:158`; `marketplace-orchestrator/pom.xml:61`; `integration-tests/pom.xml:75`;
   `scripts/clean.bat:81`; `scripts/build-and-test/build.sh:129`; `scripts/sonar/sonar-project.properties:25,45`; `.gitignore:20`;
-  `docs/architecture/scripts/model/spi-map.sh:23,37,46` (subsystem key `auth`, label `Auth Subsystem`). Imports in
+  `docs/architecture/scripts/model/spi-map.sh` stays unchanged (its subsystem key `apikey` is discovered from the unchanged `platform-commons` package `org.ost.platform.apikey`). Imports in
   `integration-tests/.../support/Level3ScenarioTest.java:8,26`, `level1/apikey/ApiKeyHasherTest.java:4`,
   `ApiKeyRepositoryTest.java:5-7,28`, `ApiKeyServiceTest.java:5-6,39`, `level3/mcp/McpEndToEndTest.java:6,64`;
   `OptionalStarterAbsenceTest.java:68` → `new Starter("auth", "org.ost.auth", ...)`;

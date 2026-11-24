@@ -3,7 +3,7 @@ package org.ost.integrationtests.level3.mcp;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.ost.advertisement.config.AdvertisementAutoConfiguration;
-import org.ost.apikey.config.ApiKeyAutoConfiguration;
+import org.ost.auth.config.AuthAutoConfiguration;
 import org.ost.attachment.config.AttachmentAutoConfiguration;
 import org.ost.attachment.services.StorageService;
 import org.ost.audit.config.AuditAutoConfiguration;
@@ -61,7 +61,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(
         classes = {
                 UserAutoConfiguration.class,
-                ApiKeyAutoConfiguration.class,
+                AuthAutoConfiguration.class,
                 TaxonAutoConfiguration.class,
                 AttachmentAutoConfiguration.class,
                 AuditAutoConfiguration.class,

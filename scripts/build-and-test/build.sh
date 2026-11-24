@@ -126,7 +126,7 @@ else
   # (sonar, deploy-and-run.sh/e2e) that need the real thing, not a partial one. ──────────
   # Module list derived from root pom.xml (excluding integration-tests) instead of hand-maintained --
   # a separately hardcoded copy here silently drifted out of sync before (confirmed directly:
-  # apikey-spring-boot-starter/marketplace-rest-api were missing, so scripts/sonar/run.sh's
+  # auth-spring-boot-starter/marketplace-rest-api were missing, so scripts/sonar/run.sh's
   # sonar.java.binaries pointed at directories that were never populated).
   TARGET_CLASSES_DIR=/root/.m2/target-classes
   mkdir -p "$TARGET_CLASSES_DIR"
