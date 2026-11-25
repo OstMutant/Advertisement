@@ -2,6 +2,22 @@
 
 ---
 
+## ADR-097: The application stays deployment-neutral: it runs with and without Kubernetes
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Also affects:** scripts
+
+**Context:** The application runs with Docker Compose and as a plain jar; no hosting provider is the target. Kubernetes is added for load measurement, CPU spread and readiness for a possible cluster. Behaviour that only a cluster needs (a shared session store, shared failure counters, scheduler locks, readiness checks) would tie the application to a cluster if it were always on.
+
+**Decision:** Kubernetes is an optional layer. The application runs unchanged without it and with it. Every cluster-oriented behaviour is switched on by configuration and the default is today's single-instance behaviour. Manifests are added next to the existing setup and replace nothing. The three existing test levels run without a cluster.
+
+**Rejected alternatives:** Making the application cluster-only; keeping it single-instance only.
+
+---
+
 ## ADR-096: The administrator is created once by the user changelog from a configured address and password hash, and registration always creates a plain user
 
 **Status:** Accepted
@@ -1479,22 +1495,24 @@ limit is exceeded) separately from the generic exception handler, showing a dedi
 
 **Status:** Accepted
 
+**Verified:** 2026-11-25
+
 **Context:** An external audit pass (round 7) found that `UserService.register()`'s rate
 limiter (ADR-026) keys solely on `clientIp` (`request.getRemoteAddr()` from
 `SignUpDialog`), with no email component (unlike the login limiter, which keys on
 `remoteAddr + "|" + email` and stays scoped to one target account even if `remoteAddr`
-collapses). The project's README documents the deployed target as Render, which — like
-essentially all PaaS providers — terminates the connection at its own edge and forwards to the
-app instance over its internal network. `server.forward-headers-strategy` was not configured
-anywhere, so `request.getRemoteAddr()` returned Render's internal proxy address for every
+collapses). Behind a reverse proxy, a load balancer or an Ingress — as on essentially all PaaS providers
+and clusters — the connection ends at the proxy, which forwards to the app instance over an
+internal network. `server.forward-headers-strategy` was not configured
+anywhere, so `request.getRemoteAddr()` returned the proxy's internal address for every
 user, not the real client IP. This collapsed the registration limiter into one shared bucket
 for the entire platform: 5 failed registrations from anyone (even organic
 `DuplicateKeyException` races) would lock out registration for everyone for 15 minutes.
 
 **Decision:** `application-prod.yml` — added `server.forward-headers-strategy: framework`, so
 Spring's `ForwardedHeaderFilter` translates `X-Forwarded-For` into the request's apparent
-remote address before the app sees it. This assumes Render forwards this header (standard
-PaaS behavior) — not independently verifiable from this dev environment; needs confirming
+remote address before the app sees it. This assumes the proxy in front forwards this header (standard
+behavior) — not independently verifiable from this dev environment; needs confirming
 once actually deployed.
 
 A coarser global (IP-independent) backstop limiter was considered and rejected: registration

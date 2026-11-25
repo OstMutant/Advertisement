@@ -98,6 +98,7 @@ ADR-007. Unblocks `improvement-073`'s external API scope. See `completed/BACKLOG
 
 | Priority | Tier | Tasks (in execution order) | One pass = |
 |---|---|---|---|
+| Top | 🟡 | 267 | improvement-267 — use Kubernetes as an optional layer: load measurement, CPU spread across instances, readiness for a possible cluster; the application keeps working without it |
 | Top | 🟡 | 261 | improvement-261 — one sign-in system for the site's UI, the REST API and web-chat assistants; unifies login for people and assistants; web-chat access depends on it |
 | Top | 🟡 | 262 | improvement-262 — assistant-created content is limited, marked and reviewable: a stricter creation limit per assistant pass, a mark "created through an assistant", the chat client's confirmation of writes; blocked on improvement-261 |
 | Top | 🟡 | 259 | improvement-259 — generic OpenAPI-driven MCP engine with no per-operation code that can serve several REST APIs; plan ready, waiting for decisions |
@@ -114,10 +115,11 @@ ADR-007. Unblocks `improvement-073`'s external API scope. See `completed/BACKLOG
 
 Details, links, and per-batch rationale below.
 
-### Top priority — improvement-261, improvement-262, improvement-259, improvement-260, improvement-248
+### Top priority — improvement-267, improvement-261, improvement-262, improvement-259, improvement-260, improvement-248
 
 | Task | Origin | What |
 |---|---|---|
+| [improvement-267](tasks/improvement-267-use-kubernetes-for-the-project.md) | New (user request, 2026-11-24; raised to Top 2026-11-25) | Use Kubernetes as an optional layer: load measurement, CPU spread across instances, readiness for a possible cluster; the application keeps working without it |
 | [improvement-261](tasks/improvement-261-one-sign-in-system-for-the-site-ui-the-rest-api-and-web-chat-assistants.md) | New (sign-in route of improvement-257) | One sign-in system for the site's UI, the REST API and web-chat assistants; unifies login for people and assistants; web-chat access depends on it |
 | [improvement-262](tasks/improvement-262-assistant-created-content-is-limited-marked-and-reviewable-spam-and-abuse-protection.md) | New (split from improvement-257, former decision 9 of its first research) | Assistant-created content is limited, marked and reviewable: a stricter creation limit per assistant pass, a mark "created through an assistant", the chat client's confirmation of writes; blocked on improvement-261 |
 | [improvement-259](tasks/improvement-259-generic-openapi-mcp-engine-no-per-operation-code-serves-several-rest-apis.md) | New (refines line A of improvement-257) | Generic OpenAPI-driven MCP engine with no per-operation code that can serve several REST APIs; investigation first, then a plan |
