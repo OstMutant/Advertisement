@@ -1,0 +1,65 @@
+# Description: PostgreSQL inside the cluster, for verification only -- one-replica StatefulSet "db"
+#   with its own 1Gi volume claim mounted at /var/lib/postgresql, ready once pg_isready answers over
+#   TCP, and the headless Service "db" (port 5432).
+# Usage: applied by the group's run script, which replaces the image placeholder and creates the
+#   Secret "db" (POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD) this file reads.
+# Env: POSTGRES_IMAGE (placeholder, filled automatically by the applying script).
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+  labels:
+    app.kubernetes.io/name: db
+    app.kubernetes.io/part-of: advertisement
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: db
+  ports:
+    - name: postgres
+      port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: db
+  labels:
+    app.kubernetes.io/name: db
+    app.kubernetes.io/part-of: advertisement
+spec:
+  serviceName: db
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: db
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: db
+        app.kubernetes.io/part-of: advertisement
+    spec:
+      containers:
+        - name: postgres
+          image: ${POSTGRES_IMAGE}
+          envFrom:
+            - secretRef:
+                name: db
+          ports:
+            - name: postgres
+              containerPort: 5432
+          readinessProbe:
+            exec:
+              # TCP, so the temporary socket-only server of the first initialisation does not count as ready
+              command: ["sh", "-c", "pg_isready -h 127.0.0.1 -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+            periodSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi

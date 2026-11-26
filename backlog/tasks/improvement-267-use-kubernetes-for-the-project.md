@@ -72,6 +72,35 @@ Done:
 
 Constraint for every step: nothing in the existing application, its image, Docker Compose files or running containers changes; the cluster lives in its own containers and its own network.
 
+### Phase 2: Base services (done, 2026-11-26)
+
+Files, all new, in the script-group layout of `scripts/`:
+- `scripts/k8s.sh`: thin entry point forwarding to `scripts/k8s/run.sh`.
+- `scripts/k8s/run.sh`: deploys the base services and checks them. Acts only on context `kind-advertisement`, namespace `advertisement-dev`. Reads the repo-root `.env`; reads the PostgreSQL image from `POSTGRES_IMAGE` and the SeaweedFS image tag from the SeaweedFS compose file, as the deploy script does, so no tag is copied into a manifest.
+  - Creates or updates the Secret `db` (database name, user, password) and the Secret `seaweedfs` (access key, secret key, bucket, generated `s3.json`: admin identity plus anonymous read of the bucket) with `kubectl apply`; no secret value is written into the repository or passed on a command line.
+  - Fills the image placeholders and applies the manifests, waits for both pods to be ready and for the bucket Job to complete.
+  - Checks: a query through `psql` in the database pod; the bucket is listed by `weed shell`.
+- `scripts/k8s/base/postgres.yaml`: StatefulSet `db` (one replica, 1Gi volume claim mounted at `/var/lib/postgresql`, readiness probe `pg_isready`) and a headless Service `db`, port 5432.
+- `scripts/k8s/base/seaweedfs.yaml`: StatefulSet `seaweedfs` (one replica, 1Gi volume claim at `/data`, `s3.json` mounted from the Secret, same `weed server` command as the compose file, readiness probe that requires a registered volume server and an answering S3 port) and a headless Service `seaweedfs`, ports 9000, 9333, 19333.
+- `scripts/k8s/base/seaweedfs-bucket-job.yaml`: Job that creates the bucket; "already exists" counts as success.
+- `scripts/k8s/README.md`, and the new entry point added to `scripts/README.md` and the script list of `.claude/rules/scripts.md`.
+
+Service names match the Compose ones, so the application's `DB_HOST` and `S3_ENDPOINT` need no new values in phase 3. Nothing is published outside the cluster. Resource requests and limits belong to phase 4, the manifest format decision to phase 7.
+
+Check of the phase: `bash scripts/k8s.sh` passes on the cluster and passes again when repeated; the existing containers stay running.
+
+Result (2026-11-26): both runs passed (102 s with the image downloads, then 8 s), the pods were not recreated by the second run, and the existing containers stayed running.
+
+`scripts/k8s/run.sh` creates or starts the cluster and creates the namespace when missing, as `scripts/README.md` requires of every script (2026-11-26). Every one of these branches has run (see below).
+
+Remaining verification (done, 2026-11-26):
+1. ShellCheck 0.11.0: `scripts/k8s.sh` clean; `scripts/k8s/run.sh` one info-level SC2016, the single quotes are intended (the variables expand inside the pod); no error-level finding.
+2. Markers written: one database row, one bucket file.
+3. Pod restart: failed first. The TCP readiness probe marked SeaweedFS ready at 14:25:58 while its master elected a leader at 14:26:11 and the volume server registered at 14:26:12, so a read through S3 timed out; no data was lost. The probe now also requires a registered volume server; after that change three restarts in a row passed with a read right after readiness. Why the leader election takes that long is not established.
+4. Stopped node: the script started it (61 s), both markers kept.
+5. From nothing: the script created the cluster and the namespace and passed (135 s).
+6. Independent documentation review: 10 findings, all applied (2026-11-26): headers and comments of `scripts/k8s/run.sh`, manifest headers, the README, a new `scripts/k8s/base/README.md`; no behaviour changed.
+
 ## Related
 
 None yet.
@@ -103,6 +132,12 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - kubeconfig: the file (`~/.kube/config`) with the cluster address and the credentials `kubectl` uses.
 - context: a named choice of cluster and user in the kubeconfig; `kubectl` works with the current one.
 - control plane: the cluster components that store the desired state and drive the nodes towards it; in the one-node `kind` cluster they run on the same node as the pods.
+- StatefulSet: keeps pods with stable names (`db-0`) and gives each its own volume; used for a database or storage.
+- Service: a stable network name for a set of pods; a headless Service (`clusterIP: None`) resolves the name straight to the pod addresses.
+- Secret: an object holding passwords and keys that pods read as variables or files; its content is encoded, not encrypted, by default.
+- PersistentVolumeClaim (PVC): a request for disk space that outlives the pod.
+- StorageClass: how the cluster creates that disk; `kind` provides `standard`, a folder on the node, deleted with the claim or the cluster.
+- manifest: a file describing the wanted state of cluster objects; `kubectl apply` makes the cluster match it.
 
 ### Key moments
 
@@ -116,7 +151,7 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 ## Operational notes
 - token_cost_review: n/a
 - token_cost_research: n/a
-- token_cost_verification: n/a
+- token_cost_verification: 124871
 - review_signal_ratio: n/a
 - context_loading_task_type: Cross-module feature
 - context_loading_consulted: yes
@@ -127,11 +162,24 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - haiku_decomposition_used: n/a
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
-- adrs_referenced: ADR-097 (marketplace-app)
+- adrs_referenced: ADR-097 (marketplace-app), ADR-016 (scripts)
 
 ### Script/command runs
 - bash .claude/nav/scripts/generate-adr-index.sh | duration_s=n/a | mode=foreground | result=pass
 - bash .claude/nav/scripts/generate-adr-index.sh | duration_s=n/a | mode=foreground | result=pass
+- bash scripts/k8s.sh | duration_s=102 | mode=background | result=pass
+- bash scripts/k8s.sh | duration_s=8 | mode=foreground | result=pass
+- bash scripts/k8s.sh | duration_s=7 | mode=foreground | result=pass
+- bash scripts/k8s.sh | duration_s=33 | mode=foreground | result=pass
+- bash scripts/k8s.sh | duration_s=61 | mode=foreground | result=pass
+- bash scripts/k8s.sh | duration_s=135 | mode=foreground | result=pass
+- bash scripts/k8s.sh | duration_s=7 | mode=foreground | result=pass
+
+### Agent calls
+- documentation review of scripts/k8s | subagent_type=general-purpose | tokens=124871 | tool_uses=10 | duration_s=132 | mode=background | batch=solo
+
+### Coverage
+- sync-docs | scope=scripts/k8s | in_scope=8 | covered=8 | not_covered=0 | not_covered_list=none | confirmed=n/a | rejected=n/a | corrected=6 | level=n/a
 
 ### Commands used
 - /record-decision | uses=1 | failed=0 | note=wrote the new record from a draft the user had already approved; the index script was blocked once by the hook until the scripts rules were read

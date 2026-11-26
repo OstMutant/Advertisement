@@ -1,0 +1,42 @@
+# Description: Job "seaweedfs-bucket" -- creates the storage bucket in the in-cluster SeaweedFS; a
+#   failed container is restarted, up to 6 times.
+# Usage: applied by the group's run script after SeaweedFS is ready.
+# Uses: the SeaweedFS image (weed shell), sh, grep.
+# Env: SEAWEEDFS_IMAGE (placeholder, filled automatically by the applying script).
+# Input: the S3_BUCKET key of the Secret "seaweedfs"; the SeaweedFS master at seaweedfs:9333.
+# Outputs: the bucket, and the weed shell output in the Job log.
+# Returns: the Job completes when the shell command succeeds or reports that the bucket already
+#   exists, and fails once the retries are used up.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: seaweedfs-bucket
+  labels:
+    app.kubernetes.io/name: seaweedfs-bucket
+    app.kubernetes.io/part-of: advertisement
+spec:
+  backoffLimit: 6
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: seaweedfs-bucket
+        app.kubernetes.io/part-of: advertisement
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: create-bucket
+          image: ${SEAWEEDFS_IMAGE}
+          env:
+            - name: S3_BUCKET
+              valueFrom:
+                secretKeyRef:
+                  name: seaweedfs
+                  key: S3_BUCKET
+          command:
+            - /bin/sh
+            - -c
+            - |
+              OUTPUT=$(echo "s3.bucket.create -name $S3_BUCKET" | weed shell -master=seaweedfs:9333 2>&1)
+              RC=$?
+              echo "$OUTPUT"
+              [ $RC -eq 0 ] || echo "$OUTPUT" | grep -q 'already exists'
