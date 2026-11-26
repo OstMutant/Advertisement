@@ -101,6 +101,49 @@ Remaining verification (done, 2026-11-26):
 5. From nothing: the script created the cluster and the namespace and passed (135 s).
 6. Independent documentation review: 10 findings, all applied (2026-11-26): headers and comments of `scripts/k8s/run.sh`, manifest headers, the README, a new `scripts/k8s/base/README.md`; no behaviour changed.
 
+### Phase 3: First deployment (done, 2026-11-26)
+
+Access: the application and the S3 port are published on the host's `127.0.0.1` only, through NodePort Services and `kind` port mappings: application 8091, storage 9091. Port mappings exist only from cluster creation, so the current cluster is deleted once (its data is test data). No background `port-forward` process.
+
+- `scripts/k8s/kind-cluster.yaml` (new): one control-plane node with the two port mappings (node ports 30080 and 30090).
+- `scripts/k8s/run.sh`: creates the cluster from that file; stops with instructions when an existing cluster lacks the mappings (it never deletes a cluster itself). Builds the image from the root `Dockerfile` under its own name `advertisement-marketplace-app` (the existing `marketplace-app` image is not touched), tags it with its image id so only a changed image restarts the pod, loads it into the cluster. Creates the Secret `app` (`ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`), applies the application after the base services, waits for the rollout, checks `/health` on port 8091.
+- `scripts/k8s/base/app.yaml` (new): Deployment `app`, one replica, strategy `Recreate`, readiness probe `GET /health`, NodePort Service. Environment variables as the deploy script passes them to its container, including the raised REST write and registration limits and `MARKETPLACE_DEV_TOOLS_ENABLED=true` (the CI end-to-end stack uses it too, the API flow runner tests need it); database and storage values come from the existing Secrets.
+- `scripts/k8s/base/seaweedfs.yaml`: a second, NodePort Service `seaweedfs-s3` for the S3 port.
+- Headers, the two READMEs under `scripts/k8s/`, `.claude/rules/scripts.md`.
+
+Check of the phase: `bash scripts/k8s.sh` passes from nothing and repeated; then the full Playwright suite passes against the cluster, with `playwright/run.sh` unchanged and its documented environment overrides:
+`APP_URL=http://localhost:8091 APP_CONTAINER=advertisement-control-plane DB_PORT=1 bash scripts/playwright.sh e2e --full --ux`.
+`APP_CONTAINER` names the cluster node container, which satisfies the runner's "application container is running" check; `DB_PORT=1` matches no container, so the runner skips its database reset and prints a warning. A failing test is first compared with the same test on the Compose stack.
+
+Result (2026-11-26):
+- `bash scripts/k8s.sh` passed from a deleted cluster (563 s, image build included) and repeated (186 s, the application pod unchanged).
+- Playwright against the cluster: 68 passed, 1 flaky (passed on its retry), 21.6 min. The last CI end-to-end run on the Compose stack (2026-11-24) logged 69 passed in 18.4 min.
+- Flaky: `11-api-flow-runner.spec.js:269`, `GET /v3/api-docs` exceeded the 10 s action timeout on the first attempt; the same request took 57-146 ms after the run.
+- Cause (2026-11-26, from the application logs): springdoc builds the OpenAPI document on the first request; in the cluster that took 10583 ms, over the timeout. On the Compose stack the same generation took 6131 ms (and 6784 ms in the CI Compose log of 2026-11-23), under it. `springdoc.pre-loading-enabled` (springdoc 3.2.0, default false) generates it at start.
+- Comparison under equal conditions (cluster node stopped, `deploy-and-run.sh --reset-only-db --dev-tools`): Compose 69 passed, 18.2 min, against 21.6 min in the cluster. The later cluster run below took 15.5 min, so the 21.6 min is not a constant property of the cluster; why that run was slow is not established.
+- Fix step 1 (2026-11-26): `SPRINGDOC_PRELOADINGENABLED=true` in `app.yaml`. A generation runs at start without a request (3918 ms), but the document is cached per locale and the first request without `Accept-Language` generated it again (2.06 s; later ones 0.04 s; `en-US` reuses that entry, `uk` generates its own).
+- Fix step 2 (2026-11-26): `en-US,uk` listed; a request without `Accept-Language` still generated one (1.45 s), because the application resolves it to `en` (`spring.web.locale: en`).
+- Fix step 3 (2026-11-26): `SPRINGDOC_PRELOADINGLOCALES=en,en-US,uk`. Three generations at start; first requests without the header, with `en-US` and with `uk` answered in 0.02-0.10 s without a new one.
+- Playwright against the cluster with the fix: 69 passed, none flaky, 15.5 min.
+- A later `scripts/k8s.sh` run rebuilt the image (519 s) although no code had changed; cause not established.
+- The two `StorageOrphanWarning` errors in the application log also appear twice in the log of the CI Compose application.
+- Observed in the repeated run: sending the build context took 119 s, and `kind load` loaded the unchanged image again.
+
+### Not verified or not explained (as of 2026-11-26): look here first when something fails
+
+| What | If it shows up as | Known so far |
+|---|---|---|
+| First cluster Playwright run took 21.6 min | slow runs, requests over the 10 s test timeout | the next cluster run took 15.5 min, Compose 18.2 min; load average was about 8 on 4 CPUs just after the first run; the pods have no resource requests or limits |
+| The image was rebuilt with no code change | `scripts/k8s.sh` takes about 9 min and replaces the application pod | the `COPY . .` layer was not cached; which file changed the build context is unknown |
+| Build context transfer is slow | a repeated run spends about 2 min before deploying | 119-125 s measured; `.dockerignore` was not examined |
+| `kind load` may load an unchanged image again | the log says the image is "not yet present on node" | seen on the second run of phase 3; the pod was not replaced |
+| Script message for a cluster without the port mappings | the script stops, or fails elsewhere, on an old cluster | this branch has never run |
+| Run from a deleted cluster with the current manifests | a failure only on a fresh cluster | last run from nothing was before the `SPRINGDOC_*` variables were added |
+| API description right after start | `/v3/api-docs` slow in the first seconds after a rollout | it is generated in the background after "Started Application"; whether readiness can come first and a request then waits was not tested |
+| API description in other languages | a slow first `/v3/api-docs` request | cached per language; only no header, `en-US` and `uk` were timed |
+| Slow SeaweedFS start after a restart | the pod stays not ready for about 15-20 s | the master takes that long to elect a leader; the reason is unknown |
+| Documentation of the phase 3 changes | headers or READMEs that do not match the script and manifests | no independent review was run for phase 3 |
+
 ## Related
 
 None yet.
@@ -138,6 +181,10 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - PersistentVolumeClaim (PVC): a request for disk space that outlives the pod.
 - StorageClass: how the cluster creates that disk; `kind` provides `standard`, a folder on the node, deleted with the claim or the cluster.
 - manifest: a file describing the wanted state of cluster objects; `kubectl apply` makes the cluster match it.
+- Deployment: keeps a wanted number of identical pods running and replaces them when the image or settings change; for pods without their own disk.
+- NodePort: a Service type that also opens the same port on every node, so something outside the cluster can reach the pods.
+- port mapping (`kind` `extraPortMappings`): publishes a node port on the host; set only when the cluster is created.
+- rollout: the replacement of old pods with new ones; `Recreate` stops the old pod first, `RollingUpdate` starts the new one first.
 
 ### Key moments
 
@@ -174,6 +221,16 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - bash scripts/k8s.sh | duration_s=61 | mode=foreground | result=pass
 - bash scripts/k8s.sh | duration_s=135 | mode=foreground | result=pass
 - bash scripts/k8s.sh | duration_s=7 | mode=foreground | result=pass
+- bash scripts/k8s.sh | duration_s=563 | mode=background | result=pass
+- bash scripts/k8s.sh | duration_s=186 | mode=foreground | result=pass
+- bash scripts/playwright.sh e2e --full --ux | duration_s=1280 | mode=background | result=pass
+- bash scripts/deploy-and-run.sh --reset-only-db --dev-tools | duration_s=324 | mode=background | result=pass
+- bash scripts/playwright.sh e2e --full --ux | duration_s=1076 | mode=background | result=pass
+- bash scripts/k8s.sh | duration_s=519 | mode=foreground | result=pass
+- bash scripts/k8s.sh | duration_s=269 | mode=foreground | result=pass
+- bash scripts/k8s.sh | duration_s=266 | mode=foreground | result=pass
+- bash scripts/k8s.sh | duration_s=265 | mode=foreground | result=pass
+- bash scripts/playwright.sh e2e --full --ux | duration_s=893 | mode=background | result=pass
 
 ### Agent calls
 - documentation review of scripts/k8s | subagent_type=general-purpose | tokens=124871 | tool_uses=10 | duration_s=132 | mode=background | batch=solo

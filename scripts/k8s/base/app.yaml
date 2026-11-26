@@ -1,0 +1,118 @@
+# Description: The application inside the cluster, for verification only -- Deployment "app" with one
+#   replica, replaced by stopping the old pod first, ready once GET /health answers, and the NodePort
+#   Service "app" (8080, node port 30080). Developer tools are on and the REST write and registration
+#   limits are raised, as the browser tests need; the API description is generated at start for en,
+#   en-US and uk, so a first request in those languages does not wait for it.
+# Usage: applied by the group's run script after the base services, which replaces the placeholders
+#   and creates the Secrets "db", "seaweedfs" and "app" (ADMIN_EMAIL, ADMIN_PASSWORD_HASH) this file reads.
+# Env: APP_IMAGE, S3_REGION (placeholders, filled automatically by the applying script).
+apiVersion: v1
+kind: Service
+metadata:
+  name: app
+  labels:
+    app.kubernetes.io/name: app
+    app.kubernetes.io/part-of: advertisement
+spec:
+  type: NodePort
+  selector:
+    app.kubernetes.io/name: app
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      nodePort: 30080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+  labels:
+    app.kubernetes.io/name: app
+    app.kubernetes.io/part-of: advertisement
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: app
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: app
+        app.kubernetes.io/part-of: advertisement
+    spec:
+      # Without this, Kubernetes adds APP_* variables for the Service "app" to the application's environment
+      enableServiceLinks: false
+      containers:
+        - name: app
+          image: ${APP_IMAGE}
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - secretRef:
+                name: app
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: prod
+            - name: DB_HOST
+              value: db
+            - name: DB_PORT
+              value: "5432"
+            - name: DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: db
+                  key: POSTGRES_DB
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: db
+                  key: POSTGRES_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db
+                  key: POSTGRES_PASSWORD
+            - name: S3_ENDPOINT
+              value: http://seaweedfs:9000
+            - name: S3_BUCKET
+              valueFrom:
+                secretKeyRef:
+                  name: seaweedfs
+                  key: S3_BUCKET
+            - name: S3_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: seaweedfs
+                  key: S3_ACCESS_KEY
+            - name: S3_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: seaweedfs
+                  key: S3_SECRET_KEY
+            - name: S3_REGION
+              value: "${S3_REGION}"
+            - name: S3_PUBLIC_URL
+              value: http://localhost:9091/$(S3_BUCKET)
+            - name: APP_PUBLIC_URL
+              value: http://localhost:8091
+            - name: MARKETPLACE_RESTAPI_WRITELIMIT_MAXREQUESTS
+              value: "100000"
+            - name: MARKETPLACE_REGISTRATION_MAXPERHOUR
+              value: "100000"
+            - name: MARKETPLACE_DEV_TOOLS_ENABLED
+              value: "true"
+            - name: SPRINGDOC_PRELOADINGENABLED
+              value: "true"
+            - name: SPRINGDOC_PRELOADINGLOCALES
+              value: "en,en-US,uk"
+            - name: JAVA_TOOL_OPTIONS
+              value: "-XX:MaxRAMPercentage=50.0 -XX:+UseG1GC"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5

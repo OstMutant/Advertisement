@@ -9,7 +9,7 @@ Always use project scripts — never raw docker/mvn commands:
 - `bash scripts/build-and-test.sh` — build the reactor (+ optional unit/integration tests), no local Java needed
 - `bash scripts/deploy-and-run.sh` — full rebuild (~7-10 min)
 - `bash scripts/playwright.sh [scenario]` — Playwright tests
-- `bash scripts/k8s.sh` — deploy PostgreSQL and SeaweedFS into the local `kind` cluster (optional layer)
+- `bash scripts/k8s.sh` — build and deploy the application with PostgreSQL and SeaweedFS into the local `kind` cluster (optional layer)
 
 **Script-group directory structure:** when a script's own logic needs supporting files (a
 Dockerfile, `.properties`, fixtures, multiple scenarios) and gets its own subdirectory under

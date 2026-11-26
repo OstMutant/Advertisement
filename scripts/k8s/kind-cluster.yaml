@@ -1,0 +1,16 @@
+# Description: The local kind cluster -- one control-plane node that publishes two node ports on the
+#   host's loopback address only: the application (30080 as 8091) and the S3 port (30090 as 9091).
+# Usage: read by the group's run script when it creates the cluster; port mappings apply only at
+#   creation, so a change needs the cluster deleted and created again.
+# Env: None.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 8091
+        listenAddress: "127.0.0.1"
+      - containerPort: 30090
+        hostPort: 9091
+        listenAddress: "127.0.0.1"

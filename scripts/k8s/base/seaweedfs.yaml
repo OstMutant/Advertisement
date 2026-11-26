@@ -1,7 +1,8 @@
 # Description: SeaweedFS (S3-compatible storage) inside the cluster, for verification only --
 #   one-replica StatefulSet "seaweedfs" (master, volume, filer and S3 gateway in one process) with its
 #   own 1Gi volume claim mounted at /data, ready once a volume server is registered and the S3 port
-#   answers, and the headless Service "seaweedfs" (S3 9000, master 9333 and 19333).
+#   answers, the headless Service "seaweedfs" (S3 9000, master 9333 and 19333) and the NodePort
+#   Service "seaweedfs-s3" (S3 9000, node port 30090) for browsers outside the cluster.
 # Usage: applied by the group's run script, which replaces the image placeholder and creates the
 #   Secret "seaweedfs" whose s3.json key this file mounts.
 # Env: SEAWEEDFS_IMAGE (placeholder, filled automatically by the applying script).
@@ -23,6 +24,23 @@ spec:
       port: 9333
     - name: master-grpc
       port: 19333
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: seaweedfs-s3
+  labels:
+    app.kubernetes.io/name: seaweedfs
+    app.kubernetes.io/part-of: advertisement
+spec:
+  type: NodePort
+  selector:
+    app.kubernetes.io/name: seaweedfs
+  ports:
+    - name: s3
+      port: 9000
+      targetPort: s3
+      nodePort: 30090
 ---
 apiVersion: apps/v1
 kind: StatefulSet
