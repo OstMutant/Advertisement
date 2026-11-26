@@ -60,20 +60,15 @@ Testcontainers and Playwright stay as they are.
 
 ## Progress
 
-### Phase 1: Cluster (in progress, 2026-11-26)
+### Phase 1: Cluster (done, 2026-11-26)
 
 Done:
 - Tool chosen: `kind`. The working container `claude-dev` has Docker (client and server 29.1.3, socket mounted) but no `kubectl`, no `kind`, no `~/.kube`; a Docker Desktop cluster on the host is not reachable from it without a kubeconfig.
-- `Dockerfile.claude` now installs `kubectl` v1.37.2 and `kind` v0.33.0 (checksum-verified, pinned at least two weeks old, kind v0.33.0 defaults to Kubernetes v1.37.0). The edit is uncommitted and the image is not built yet.
-
-Left to the user, on the host: `scripts\claude.bat <email> --update --recreate`, then start a new session.
-
-Next, in the new session, one approved step at a time (two-layer plan and a literal "yes" before each):
-1. Check `kubectl version --client` and `kind version`; if missing, the image was not rebuilt.
-2. `kind create cluster --name advertisement` (one node).
-3. Connect `claude-dev` to the Docker network `kind` and rewrite the API server address in `~/.kube/config` from `127.0.0.1` to the node's internal address; check with `kubectl get nodes` (Ready).
-4. Create the namespaces; their names are asked from the user.
-5. Mark phase 1 done here with its date, add the new terms to the handover notes, ask whether to commit.
+- `Dockerfile.claude` installs `kubectl` v1.37.2 and `kind` v0.33.0 (checksum-verified, pinned at least two weeks old, kind v0.33.0 defaults to Kubernetes v1.37.0).
+- Image rebuilt, both versions confirmed in `claude-dev` (2026-11-26).
+- Cluster created with `kind create cluster --name advertisement`: one node `advertisement-control-plane`, Kubernetes v1.37.0, state `Ready` (2026-11-26).
+- `kubectl` reaches the cluster at the `127.0.0.1` address `kind` writes to `~/.kube/config`, because `claude-dev` runs in the `host` network; no network connection or address rewrite is needed (2026-11-26). `kind export kubeconfig --name advertisement` writes the kubeconfig again if it is lost.
+- Namespace `advertisement-dev` created for local verification (2026-11-26).
 
 Constraint for every step: nothing in the existing application, its image, Docker Compose files or running containers changes; the cluster lives in its own containers and its own network.
 
@@ -104,6 +99,10 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - namespace: a named partition of a cluster that keeps one environment or test run apart from another.
 - NetworkPolicy: a rule that says which pods may talk to which.
 - securityContext: per-pod or per-container security settings, such as a read-only root filesystem and running as a non-root user.
+- `kubectl`: the command-line tool that sends requests to the cluster.
+- kubeconfig: the file (`~/.kube/config`) with the cluster address and the credentials `kubectl` uses.
+- context: a named choice of cluster and user in the kubeconfig; `kubectl` works with the current one.
+- control plane: the cluster components that store the desired state and drive the nodes towards it; in the one-node `kind` cluster they run on the same node as the pods.
 
 ### Key moments
 
