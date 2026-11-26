@@ -58,6 +58,25 @@ All phases are in scope. Canary and blue-green releases are out of scope: no req
 The hosting target beyond the local cluster is open; Render is dropped as a target.
 Testcontainers and Playwright stay as they are.
 
+## Progress
+
+### Phase 1: Cluster (in progress, 2026-11-26)
+
+Done:
+- Tool chosen: `kind`. The working container `claude-dev` has Docker (client and server 29.1.3, socket mounted) but no `kubectl`, no `kind`, no `~/.kube`; a Docker Desktop cluster on the host is not reachable from it without a kubeconfig.
+- `Dockerfile.claude` now installs `kubectl` v1.37.2 and `kind` v0.33.0 (checksum-verified, pinned at least two weeks old, kind v0.33.0 defaults to Kubernetes v1.37.0). The edit is uncommitted and the image is not built yet.
+
+Left to the user, on the host: `scripts\claude.bat <email> --update --recreate`, then start a new session.
+
+Next, in the new session, one approved step at a time (two-layer plan and a literal "yes" before each):
+1. Check `kubectl version --client` and `kind version`; if missing, the image was not rebuilt.
+2. `kind create cluster --name advertisement` (one node).
+3. Connect `claude-dev` to the Docker network `kind` and rewrite the API server address in `~/.kube/config` from `127.0.0.1` to the node's internal address; check with `kubectl get nodes` (Ready).
+4. Create the namespaces; their names are asked from the user.
+5. Mark phase 1 done here with its date, add the new terms to the handover notes, ask whether to commit.
+
+Constraint for every step: nothing in the existing application, its image, Docker Compose files or running containers changes; the cluster lives in its own containers and its own network.
+
 ## Related
 
 None yet.
@@ -93,6 +112,7 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - Decision (user, 2026-11-25): all phases are done. The hosting target is open and Render is dropped. The reasons: load measurement (also in tests), CPU load spread across instances, and readiness for a possible future cluster.
 - Decision (user, 2026-11-25): Kubernetes is optional, the application must work with and without it; the code changes of phase 5 are allowed under that rule; the task starts now.
 - Checked in code: each of the 10 starters registers its own `SpringLiquibase`, and all run at every application start; the audit cleanup is a delete by age and safe to repeat, the attachment cleanup tolerates a repeat (a second run finds no rows, repeated S3 deletes only log warnings), the user purge selects candidates and then deletes so a race is not ruled out, and the advertisement and contact cleanups are not read; there is no Micrometer or Prometheus dependency; the application code writes no files itself, but Tomcat and Vaadin need a writable temp directory.
+- Decision (user, 2026-11-26): the tools go into the image of the working container (`Dockerfile.claude`), not into the running container, so they survive a container recreate; the existing application must stay unaffected.
 
 ## Operational notes
 - token_cost_review: n/a
