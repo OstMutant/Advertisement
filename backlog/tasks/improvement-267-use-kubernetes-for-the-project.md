@@ -250,6 +250,21 @@ Question raised by the user (2026-11-27): why this and why a new module. Code re
 
 Decision (user, 2026-11-27): no lock and no new module; the planned lock and module were not built. `ConcurrentCleanupTest` (integration tests) runs each of the five cleanups twice with the second run overlapping the first one's uncommitted work: 5 of 5 passed, no run failed, expired rows gone, recent ones kept, the expired file deleted once. Decision recorded: ADR-099 in `marketplace-app/DECISIONS.md`. Step 5.2 is done (2026-11-27).
 
+#### Step 5.3: shared failure counters (postponed until improvement-261 is merged, 2026-11-27)
+
+Decision (user, 2026-11-27): improvement-261 (branch `feature/improvement-261-sign-in-server`, paused after its steps 1.1 and 1.2) reworks sign-in, so the counters wait for its merge. Agreed so far: shared counters in the database, switched on by a setting, in memory by default; preferably in an existing starter, no new module; the cleanups get no run marker. Until then every instance counts on its own, so with two instances a limit is up to twice as high.
+
+Why it should fit afterwards (from the plan of improvement-261, not from code): every current and planned limit uses `FailureRateLimiter`, so only the storage behind it changes, once, after its new sign-in filter exists (improvement-262 adds one more limit the same way). The owner of the table is chosen then, between the `auth` starter and the user starter.
+
+Overlaps to handle when the branches meet:
+- Both branches have an `ADR-097` in `marketplace-app/DECISIONS.md` with different content; the branch merged second renumbers its record.
+- `BACKLOG.md`, the decision index, the architecture map and `marketplace-app/DECISIONS.md` are changed on both.
+- Both change `SecurityConfig` (actuator rules here, the sign-in chains there).
+- The sign-in server keeps passes and consents in the database and reads its signing key from the settings, which suits several instances; the cluster has to provide the `AUTH_*` values as a Secret and settings.
+- Its login pages use the HTTP session, so sticky sessions (phase 6) are required.
+- It registers the site's client at start-up; whether several instances may do that at once has to be checked.
+- It has one public sign-in address, while the cluster answers on `http://localhost:8091` (browser tests) and `https://localhost:8443`; sign-in will most likely work on one of them only, so one is chosen.
+
 ### Not verified or not explained (as of 2026-11-26): look here first when something fails
 
 | What | If it shows up as | Known so far |
