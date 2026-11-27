@@ -2,6 +2,34 @@
 
 ---
 
+## ADR-019: HTTPS enters the cluster through an Ingress served by Traefik, and Tomcat reads the proxy headers there
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Context:** Browser access to the cluster needs TLS in front of the application. The community ingress-nginx controller is retired.
+
+**Decision:** `Ingress` objects served by Traefik, installed from plain manifests with a pinned version; the local certificate is self-signed and kept only in a Secret. The cluster configuration sets `server.forward-headers-strategy` to `native`, because with `framework` the session cookie of an HTTPS request had no `Secure` attribute. The application's own default is unchanged.
+
+**Rejected alternatives:** ingress-nginx (no security fixes); Gateway API (an Ingress is what is needed here, and it stays supported though frozen); `server.servlet.session.cookie.secure=true` (would also mark the cookie of the plain-HTTP access the browser tests use).
+
+---
+
+## ADR-018: Kubernetes manifests are Kustomize folders: one base and one overlay per environment
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Context:** The cluster needs settings that differ between environments, and a project script applies the manifests through `kubectl`.
+
+**Decision:** Plain YAML manifests with Kustomize, which is built into `kubectl`. The base holds what every environment shares and an overlay per environment changes it; the in-cluster database and storage stay outside the overlays. Values owned by `.env` or the Compose files are placeholders the script fills after rendering. Only the local environment is deployed; the production-like one is checked by a server-side dry run.
+
+**Rejected alternatives:** Helm (templates hide the resulting objects, and nothing is distributed as a package); a full copy of the manifests per environment.
+
+---
+
 ## ADR-017: AI dev containers (Claude Code, opencode) install their CLI with an explicit tag and `--engine-strict`; versions are Dockerfile ARGs, Node 24
 
 **Status:** Accepted

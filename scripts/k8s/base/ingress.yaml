@@ -1,0 +1,29 @@
+# Description: Ingress "app" -- HTTPS access to the application's Service through the Traefik
+#   ingress class, ending TLS with the certificate in the Secret "app-tls", for the host
+#   marketplace.example unless an environment overlay replaces it.
+# Usage: included by an environment overlay, whose deployer creates the Secret "app-tls".
+# Env: None.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: app
+  labels:
+    app.kubernetes.io/name: app
+    app.kubernetes.io/part-of: advertisement
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - marketplace.example
+      secretName: app-tls
+  rules:
+    - host: marketplace.example
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: app
+                port:
+                  name: http

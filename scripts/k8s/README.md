@@ -4,6 +4,22 @@ Kubernetes runs containers on a cluster and restarts, connects and scales them. 
 as an optional layer, to verify the application and its base services on a local `kind` (Kubernetes in
 Docker) cluster; the application runs without it.
 
+## Where it runs
+
+The whole cluster is one Docker container, `advertisement-control-plane`: a Kubernetes node that
+`kind` runs inside Docker. The application, its services and the cluster components are pods inside it, so
+Docker lists only that container.
+
+`kubectl`, `kind` and the script run outside it and send requests to the cluster's API; nothing is
+typed into the node. To list the pods:
+
+```bash
+kubectl --context kind-advertisement get pods -A
+```
+
+Without `kubectl` on your machine, the node has its own: in Docker Desktop open the container's
+**Exec** tab and run `kubectl --kubeconfig /etc/kubernetes/admin.conf get pods -A`.
+
 ## Flow
 
 Entry point: [`scripts/k8s.sh`](../k8s.sh).
@@ -12,24 +28,33 @@ Entry point: [`scripts/k8s.sh`](../k8s.sh).
 bash scripts/k8s.sh
 ```
 
-The manifests are applied only through the script, never one by one.
+The manifests are applied only through the script, never one by one: some are
+[Kustomize](https://kustomize.io/) folders it renders first, the others are plain files.
 
 ```mermaid
 flowchart TD
     A([k8s.sh]) --> B[run.sh]
     B --> C[/repo-root .env and<br/>SeaweedFS Compose file/]
-    C --> M[/kind-cluster.yaml/]
-    M --> D[create or start what is missing:<br/>cluster, node, namespace]
+    C --> E0{cluster exists?}
+    E0 -->|no| M[/kind-cluster.yaml/]
+    M --> M2[create the cluster]
+    M2 --> D
+    E0 -->|yes| D[start the node if stopped,<br/>create missing namespaces]
     D --> N[/root Dockerfile/]
     N --> O[build the image and<br/>load it into the cluster]
-    O --> E[create or update<br/>Secrets]
-    E --> F[apply base/postgres.yaml]
-    F --> G[apply base/seaweedfs.yaml]
-    G --> H[wait for both<br/>StatefulSets]
-    H --> I[apply base/seaweedfs-bucket-job.yaml]
+    O --> T[apply ingress/traefik.yaml<br/>and wait for it]
+    T --> E[create or update Secrets<br/>and the certificate]
+    E --> F[apply services/]
+    F --> H[wait for both<br/>StatefulSets]
+    H --> I[apply services/seaweedfs-bucket-job.yaml]
     I --> J[wait for the Job]
     J --> K[check database and bucket]
-    K --> P[apply base/app.yaml]
-    P --> Q[wait for the rollout and<br/>check the application]
-    Q --> L([application running<br/>in advertisement-dev])
+    K --> R[/base//]
+    R --> P[apply overlays/dev/]
+    P --> Q[wait for the rollout, check the<br/>application over HTTP and HTTPS]
+    Q --> V[apply metrics-server/ and wait<br/>for usage figures]
+    V --> W[apply headlamp/ and check it]
+    W --> S[/base/ with overlays/prod//]
+    S --> U[dry run on the cluster]
+    U --> L([application running<br/>in advertisement-dev])
 ```

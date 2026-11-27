@@ -1,0 +1,24 @@
+# Description: Changes to the application for local verification -- the Service "app" also opens node
+#   port 30080 (plain HTTP from the host), and the pod template carries the versions of the Secrets it
+#   reads, so a changed Secret replaces the pod.
+# Usage: applied as a patch by this overlay.
+# Env: APP_SECRET_VERSIONS (placeholder, filled automatically by the applying script).
+apiVersion: v1
+kind: Service
+metadata:
+  name: app
+spec:
+  type: NodePort
+  ports:
+    - port: 8080
+      nodePort: 30080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+spec:
+  template:
+    metadata:
+      annotations:
+        advertisement/secret-versions: "rv-${APP_SECRET_VERSIONS}"

@@ -1,4 +1,3 @@
 # Base manifests
 
-Plain Kubernetes manifests of the application and of the services it depends on, for verification only. They
-are applied by the script group one level up, not by hand.
+The application's manifests are written once here, so each environment states only its differences.

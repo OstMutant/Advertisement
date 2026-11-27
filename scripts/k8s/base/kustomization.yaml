@@ -1,0 +1,21 @@
+# Description: What every environment shares: the application, its Ingress and the ConfigMap
+#   "app-config" with the settings that do not differ between environments (the prod profile, the
+#   database port, a Java heap of at most half the container's memory with the G1 collector, proxy
+#   header handling). The generated ConfigMap name ends in a hash of its content, so a changed setting
+#   replaces the application pod. Tomcat itself reads the proxy headers ("native"), so a request that
+#   arrived over HTTPS at the Ingress gets a session cookie marked Secure; they are honoured only from
+#   internal addresses (Tomcat's default trusted proxies).
+# Usage: included by an environment overlay, never applied on its own.
+# Env: None.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - app.yaml
+  - ingress.yaml
+configMapGenerator:
+  - name: app-config
+    literals:
+      - SPRING_PROFILES_ACTIVE=prod
+      - DB_PORT=5432
+      - SERVER_FORWARD_HEADERS_STRATEGY=native
+      - JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=50.0 -XX:+UseG1GC

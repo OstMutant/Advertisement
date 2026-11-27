@@ -1,5 +1,6 @@
-# Description: The local kind cluster -- one control-plane node that publishes two node ports on the
-#   host's loopback address only: the application (30080 as 8091) and the S3 port (30090 as 9091).
+# Description: The local kind cluster -- one control-plane node that publishes four node ports on the
+#   host's loopback address only: the application over HTTP (30080 as 8091), the S3 port (30090 as 9091),
+#   the ingress controller's HTTPS port (30443 as 8443) and the web interface (30466 as 8466).
 # Usage: read by the group's run script when it creates the cluster; port mappings apply only at
 #   creation, so a change needs the cluster deleted and created again.
 # Env: None.
@@ -13,4 +14,10 @@ nodes:
         listenAddress: "127.0.0.1"
       - containerPort: 30090
         hostPort: 9091
+        listenAddress: "127.0.0.1"
+      - containerPort: 30443
+        hostPort: 8443
+        listenAddress: "127.0.0.1"
+      - containerPort: 30466
+        hostPort: 8466
         listenAddress: "127.0.0.1"

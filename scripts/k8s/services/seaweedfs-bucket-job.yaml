@@ -1,9 +1,10 @@
-# Description: Job "seaweedfs-bucket" -- creates the storage bucket in the in-cluster SeaweedFS; a
-#   failed container is restarted, up to 6 times.
+# Description: Job "seaweedfs-bucket" -- creates the storage bucket in the in-cluster SeaweedFS with
+#   128Mi of memory (request and limit) and a 50m CPU request; a failed container is restarted, up to
+#   6 times.
 # Usage: applied by the group's run script after SeaweedFS is ready.
 # Uses: the SeaweedFS image (weed shell), sh, grep.
 # Env: SEAWEEDFS_IMAGE (placeholder, filled automatically by the applying script).
-# Input: the S3_BUCKET key of the Secret "seaweedfs"; the SeaweedFS master at seaweedfs:9333.
+# Input: the S3_BUCKET key of the Secret "storage"; the SeaweedFS master at seaweedfs:9333.
 # Outputs: the bucket, and the weed shell output in the Job log.
 # Returns: the Job completes when the shell command succeeds or reports that the bucket already
 #   exists, and fails once the retries are used up.
@@ -26,11 +27,17 @@ spec:
       containers:
         - name: create-bucket
           image: ${SEAWEEDFS_IMAGE}
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 128Mi
           env:
             - name: S3_BUCKET
               valueFrom:
                 secretKeyRef:
-                  name: seaweedfs
+                  name: storage
                   key: S3_BUCKET
           command:
             - /bin/sh

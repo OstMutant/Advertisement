@@ -1,0 +1,83 @@
+# Description: Headlamp, a web interface to the local cluster, for verification only: its account
+#   bound to "cluster-admin", a one-replica Deployment with 256Mi of memory (request and limit) and a
+#   50m CPU request, ready once its page answers, and the NodePort Service "headlamp" (node port
+#   30466). There is no login: "-unsafe-use-service-account-token" makes every visitor act as that
+#   account, so whoever reaches the address controls the whole cluster; never for a shared or real
+#   environment.
+# Usage: applied by the group's run script into the namespace "headlamp".
+# Env: None.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: headlamp
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: headlamp
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+  - kind: ServiceAccount
+    name: headlamp
+    namespace: headlamp
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: headlamp
+  labels:
+    app.kubernetes.io/name: headlamp
+    app.kubernetes.io/part-of: advertisement
+spec:
+  type: NodePort
+  selector:
+    app.kubernetes.io/name: headlamp
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      nodePort: 30466
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: headlamp
+  labels:
+    app.kubernetes.io/name: headlamp
+    app.kubernetes.io/part-of: advertisement
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: headlamp
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: headlamp
+        app.kubernetes.io/part-of: advertisement
+    spec:
+      serviceAccountName: headlamp
+      containers:
+        - name: headlamp
+          image: ghcr.io/headlamp-k8s/headlamp:v0.46.0
+          args:
+            - -in-cluster
+            - -plugins-dir=/headlamp/plugins
+            - -unsafe-use-service-account-token
+          ports:
+            - name: http
+              containerPort: 4466
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 256Mi
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 5

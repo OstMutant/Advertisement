@@ -1,0 +1,10 @@
+# Description: The services the application depends on, inside the cluster for verification only:
+#   PostgreSQL and SeaweedFS. The bucket Job beside this file is left out, it is applied on its own
+#   once SeaweedFS is ready.
+# Usage: rendered by the group's run script with "kubectl kustomize".
+# Env: None.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - postgres.yaml
+  - seaweedfs.yaml

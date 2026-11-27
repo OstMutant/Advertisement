@@ -1,40 +1,54 @@
 #!/usr/bin/env bash
 # ── Header ──────────────────────────────────────────────────────────────────
-# Description: Deploys the application with its base services (PostgreSQL and SeaweedFS) into the
-#   local kind cluster, for verification only, then checks that PostgreSQL answers "SELECT 1", that the
-#   SeaweedFS shell lists the bucket and that the application answers GET /health. Acts only on cluster
-#   "advertisement" (context kind-advertisement, node container advertisement-control-plane), namespace
-#   advertisement-dev, and first brings up whatever of these is missing or stopped.
+# Description: Deploys the application with its base services (PostgreSQL and SeaweedFS) and an
+#   ingress controller into the local kind cluster, for verification only, then checks that PostgreSQL
+#   answers "SELECT 1", that the SeaweedFS shell lists the bucket, that the application answers GET
+#   /health over plain HTTP (node port) and over HTTPS (Ingress, with the certificate of the Secret
+#   "app-tls"), and that the cluster accepts the production-like overlay in a dry run. It also installs
+#   the metrics-server and the web interface Headlamp (no login, full control of the cluster), and checks
+#   that node usage figures are served and that Headlamp lists the namespaces. In Kubernetes it acts only
+#   on cluster "advertisement" (context kind-advertisement, node container advertisement-control-plane):
+#   namespaces advertisement-dev, traefik and headlamp, the metrics-server in "kube-system", the
+#   cluster-wide access objects, IngressClass and APIService these components need, and a dry run in
+#   "default"; first brings up whatever of the cluster, node and namespaces is missing or stopped.
 # Usage: bash scripts/k8s.sh -- builds, deploys and checks; takes no arguments, safe to repeat.
 # Uses: bash, kind, docker, docker buildx (through the shared helper that installs it when missing),
-#   kubectl, curl, python3, sed, grep, the shared project-label, image-pull and Docker-plugin helpers.
+#   kubectl, curl, openssl, python3, sed, grep, head, cut, tail, tr, base64, mktemp, the shared
+#   project-label, image-pull and Docker-plugin helpers.
 # Env: the script reads none itself; KUBECONFIG, honoured by kind and kubectl, selects the kubeconfig
 #   file that is written and used.
 # Input: the repo-root .env (PROJECT_LABEL, POSTGRES_IMAGE, DB_NAME, DB_USER, DB_PASSWORD,
 #   S3_ACCESS_KEY, S3_SECRET_KEY, S3_BUCKET, S3_REGION, ADMIN_EMAIL, ADMIN_PASSWORD_HASH), the
 #   SeaweedFS image tag in the SeaweedFS Compose file, the cluster configuration beside this file, the
-#   manifests in base/, the root Dockerfile with the repo source it builds.
+#   manifests in base/, overlays/, services/, ingress/, metrics-server/ and headlamp/, the root
+#   Dockerfile with the repo source it builds.
 # Outputs: the cluster created if missing, its node container started if stopped, its kubeconfig
-#   entry written again and made the current context, the namespace created if missing; the image
-#   "advertisement-marketplace-app" built (tags "k8s" and its image id) and loaded into the cluster;
-#   Secrets "db", "seaweedfs" and "app" (values from .env, handed over through owner-only temporary
-#   files removed on exit), StatefulSets "db" and "seaweedfs", Deployment "app", their Services, Job
-#   "seaweedfs-bucket" (deleted and created again on every run); the application on
-#   http://localhost:8091 and the S3 port on 9091; progress and check results on stdout, errors, the
-#   log of a bucket Job that did not complete and of an application that did not start on stderr. Waits
-#   up to 120 s for the cluster API, then up to 120 s for the node, and up to 300 s for each rollout
-#   and for the Job. A changed database name, user or password is not applied to an existing database
-#   volume. A changed Secret restarts no pod, so a running SeaweedFS or application keeps the previous
-#   values until its pod restarts; a previous bucket stays.
-# Returns: 0 when everything is deployed and passes its checks; 1 on a missing setting, arguments
-#   given, an existing cluster without the port mappings, a cluster API not ready in time, an
-#   incomplete bucket Job, an application that does not start or a failed check; otherwise the failing
-#   command's status.
+#   entry written again and made the current context, the namespaces created if missing; docker buildx
+#   installed into ~/.docker/cli-plugins/ and the Dockerfile's base images pulled if missing; the image
+#   "advertisement-marketplace-app" built (tags "k8s" and the first 12 characters of its image id,
+#   earlier tags stay) and loaded into the cluster; the ingress controller, the metrics-server and
+#   Headlamp on http://localhost:8466; Secrets "db", "storage" and
+#   "app" (values from .env, handed over through owner-only temporary files removed on exit) and
+#   "app-tls" (a self-signed certificate for localhost, created when missing or expiring within 30
+#   days), StatefulSets "db" and "seaweedfs", Deployment "app", their Services, the Ingress, a
+#   ConfigMap "app-config-<hash>" (earlier ones stay), Job "seaweedfs-bucket" (deleted and created
+#   again on every run); the application on http://localhost:8091 and https://localhost:8443, the S3
+#   port on 9091; progress and check results on stdout, errors, the log of a bucket Job that did not
+#   complete and of an application or component that did not start on stderr. Waits up to 120 s for the
+#   cluster API, then up to 120 s for the node, up to 300 s for each rollout and for the Job, up to 120 s
+#   for the usage figures, and starts retries of each checked address for up to 60 s (10 s per attempt).
+#   A changed Secret "db", "storage" or "app" replaces the pods that read it; a changed database name,
+#   user or password, or administrator email or password hash, is not applied to an existing database
+#   volume; a previous bucket stays.
+# Returns: 0 when everything is deployed and passes its checks; 1 on a missing setting or SeaweedFS
+#   image tag, arguments given, an existing cluster without the port mappings, a cluster API not ready
+#   in time, an incomplete bucket Job, an application or component that does not start, usage figures
+#   not served in time or a failed check; otherwise the failing command's status.
 # ────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-BASE="$ROOT/scripts/k8s/base"
+K8S="$ROOT/scripts/k8s"
 source "$ROOT/scripts/utils/project-label.sh"
 source "$ROOT/scripts/utils/docker-pull-retry.sh"
 source "$ROOT/scripts/utils/ensure-docker-plugins.sh"
@@ -46,6 +60,13 @@ ROLLOUT_TIMEOUT=300s
 API_TIMEOUT_SECONDS=120
 APP_IMAGE_NAME=advertisement-marketplace-app
 APP_URL=http://localhost:8091
+APP_HTTPS_URL=https://localhost:8443
+INGRESS_NAMESPACE=traefik
+WEB_UI_NAMESPACE=headlamp
+WEB_UI_URL=http://localhost:8466
+METRICS_TIMEOUT_SECONDS=120
+ANSWER_TIMEOUT_SECONDS=60
+TLS_RENEW_SECONDS=$((30 * 24 * 3600))
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
 kc() { kubectl --context "$CONTEXT" --namespace "$NAMESPACE" "$@"; }
@@ -68,15 +89,24 @@ require_port() {
     fail "cluster $CLUSTER does not publish node port $1 on 127.0.0.1:$2; delete it (kind delete cluster --name $CLUSTER, its data is lost) and run this script again"
 }
 
-# Creates or starts the cluster if needed, exports its kubeconfig, waits for the API and node (fails on timeout), creates a missing namespace.
+# Creates the namespace when it is missing.
+ensure_namespace() {
+  local found
+  found="$(kc get namespace "$1" --ignore-not-found -o name)"
+  [ -n "$found" ] || kc create namespace "$1"
+}
+
+# Creates or starts the cluster if needed, fails without its port mappings, exports its kubeconfig, waits for the API and node (fails on timeout), creates missing namespaces.
 ensure_cluster() {
-  local clusters running namespace end
+  local clusters running end
   clusters="$(kind get clusters)"
-  grep -qx "$CLUSTER" <<<"$clusters" || kind create cluster --name "$CLUSTER" --config "$ROOT/scripts/k8s/kind-cluster.yaml"
+  grep -qx "$CLUSTER" <<<"$clusters" || kind create cluster --name "$CLUSTER" --config "$K8S/kind-cluster.yaml"
   running="$(docker inspect -f '{{.State.Running}}' "$NODE")"
   [ "$running" = "true" ] || docker start "$NODE"
   require_port 30080 8091
   require_port 30090 9091
+  require_port 30443 8443
+  require_port 30466 8466
   kind export kubeconfig --name "$CLUSTER"
   end=$((SECONDS + API_TIMEOUT_SECONDS))
   until kc get --raw=/readyz >/dev/null 2>&1; do
@@ -84,8 +114,9 @@ ensure_cluster() {
     sleep 1
   done
   kc wait --for=condition=Ready "node/$NODE" --timeout="${API_TIMEOUT_SECONDS}s"
-  namespace="$(kc get namespace "$NAMESPACE" --ignore-not-found -o name)"
-  [ -n "$namespace" ] || kc create namespace "$NAMESPACE"
+  ensure_namespace "$NAMESPACE"
+  ensure_namespace "$INGRESS_NAMESPACE"
+  ensure_namespace "$WEB_UI_NAMESPACE"
 }
 
 [ $# -eq 0 ] || fail "this script takes no arguments"
@@ -119,9 +150,49 @@ apply_secret() {
   kc create secret generic "$name" "${args[@]}" --dry-run=client -o yaml | kc apply --server-side -f -
 }
 
-apply_manifest() {
+# Prints the resource version of a Secret, which changes only when the Secret does.
+secret_version() { kc get secret "$1" -o jsonpath='{.metadata.resourceVersion}'; }
+
+# Replaces the manifest placeholders in standard input.
+fill() {
   sed -e "s|\${POSTGRES_IMAGE}|$POSTGRES_IMAGE|g" -e "s|\${SEAWEEDFS_IMAGE}|$SEAWEEDFS_IMAGE|g" \
-    -e "s|\${APP_IMAGE}|${APP_IMAGE:-}|g" -e "s|\${S3_REGION}|$S3_REGION|g" "$BASE/$1" | kc apply -f -
+    -e "s|\${APP_IMAGE}|$APP_IMAGE|g" -e "s|\${DB_SECRET_VERSION}|${DB_SECRET_VERSION:-}|g" \
+    -e "s|\${STORAGE_SECRET_VERSION}|${STORAGE_SECRET_VERSION:-}|g" -e "s|\${APP_SECRET_VERSIONS}|${APP_SECRET_VERSIONS:-}|g"
+}
+
+# Creates or replaces the Secret "app-tls" with a self-signed certificate for localhost unless the existing one stays valid for 30 more days.
+ensure_certificate() {
+  local current
+  current="$(kc get secret app-tls --ignore-not-found -o jsonpath='{.data.tls\.crt}')"
+  if [ -n "$current" ] && base64 -d <<<"$current" | openssl x509 -noout -checkend "$TLS_RENEW_SECONDS" >/dev/null; then
+    return 0
+  fi
+  openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj /CN=localhost \
+    -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" \
+    -keyout "$SECRETS_DIR/tls.key" -out "$SECRETS_DIR/tls.crt" 2>/dev/null
+  kc create secret tls app-tls --cert="$SECRETS_DIR/tls.crt" --key="$SECRETS_DIR/tls.key" \
+    --dry-run=client -o yaml | kc apply --server-side -f -
+}
+
+# Retries the request (last argument: the address) until it succeeds, as routing to a new pod follows the rollout with a delay; fails after the time limit.
+require_answer() {
+  local url="${!#}"
+  if ! curl -sS --fail --max-time 10 --retry "$ANSWER_TIMEOUT_SECONDS" --retry-delay 1 --retry-all-errors \
+    --retry-max-time "$ANSWER_TIMEOUT_SECONDS" -o /dev/null "$@" 2>"$SECRETS_DIR/curl.err"; then
+    tail -n 1 "$SECRETS_DIR/curl.err" >&2
+    fail "no answer from $url"
+  fi
+  echo "$url answers."
+}
+
+# Applies a component's manifest into its namespace and waits for its Deployment, printing the log when it does not start.
+deploy_component() {
+  local namespace="$1" manifest="$2" deployment="$3"
+  kc --namespace "$namespace" apply -f "$K8S/$manifest"
+  if ! kc --namespace "$namespace" rollout status "deployment/$deployment" --timeout="$ROLLOUT_TIMEOUT"; then
+    kc --namespace "$namespace" logs "deployment/$deployment" --tail=60 >&2 || true
+    fail "$deployment did not start"
+  fi
 }
 
 echo "=== Image ==="
@@ -135,16 +206,20 @@ APP_IMAGE="$APP_IMAGE_NAME:${IMAGE_ID:0:12}"
 docker tag "$APP_IMAGE_NAME:k8s" "$APP_IMAGE"
 kind load docker-image "$APP_IMAGE" --name "$CLUSTER"
 
+echo "=== Ingress controller ==="
+deploy_component "$INGRESS_NAMESPACE" ingress/traefik.yaml traefik
+
 echo "=== Secrets ==="
-mkdir "$SECRETS_DIR/db" "$SECRETS_DIR/seaweedfs" "$SECRETS_DIR/app"
+mkdir "$SECRETS_DIR/db" "$SECRETS_DIR/storage" "$SECRETS_DIR/app"
 printf '%s' "$ADMIN_EMAIL" > "$SECRETS_DIR/app/ADMIN_EMAIL"
 printf '%s' "$ADMIN_PASSWORD_HASH" > "$SECRETS_DIR/app/ADMIN_PASSWORD_HASH"
 printf '%s' "$DB_NAME" > "$SECRETS_DIR/db/POSTGRES_DB"
 printf '%s' "$DB_USER" > "$SECRETS_DIR/db/POSTGRES_USER"
 printf '%s' "$DB_PASSWORD" > "$SECRETS_DIR/db/POSTGRES_PASSWORD"
-printf '%s' "$S3_ACCESS_KEY" > "$SECRETS_DIR/seaweedfs/S3_ACCESS_KEY"
-printf '%s' "$S3_SECRET_KEY" > "$SECRETS_DIR/seaweedfs/S3_SECRET_KEY"
-printf '%s' "$S3_BUCKET" > "$SECRETS_DIR/seaweedfs/S3_BUCKET"
+printf '%s' "$S3_ACCESS_KEY" > "$SECRETS_DIR/storage/S3_ACCESS_KEY"
+printf '%s' "$S3_SECRET_KEY" > "$SECRETS_DIR/storage/S3_SECRET_KEY"
+printf '%s' "$S3_BUCKET" > "$SECRETS_DIR/storage/S3_BUCKET"
+printf '%s' "$S3_REGION" > "$SECRETS_DIR/storage/S3_REGION"
 # SeaweedFS identities: an admin with the configured keys, anonymous read of the bucket.
 AK="$S3_ACCESS_KEY" SK="$S3_SECRET_KEY" BK="$S3_BUCKET" python3 -I -c '
 import json, os
@@ -152,20 +227,23 @@ admin = {"name": "admin", "credentials": [{"accessKey": os.environ["AK"], "secre
          "actions": ["Admin", "Read", "Write", "List", "Tagging"]}
 anonymous = {"name": "anonymous", "actions": ["Read:" + os.environ["BK"]]}
 print(json.dumps({"identities": [admin, anonymous]}))
-' > "$SECRETS_DIR/seaweedfs/s3.json"
+' > "$SECRETS_DIR/storage/s3.json"
 apply_secret db
-apply_secret seaweedfs
+apply_secret storage
 apply_secret app
+ensure_certificate
+DB_SECRET_VERSION="$(secret_version db)"
+STORAGE_SECRET_VERSION="$(secret_version storage)"
+APP_SECRET_VERSIONS="$DB_SECRET_VERSION-$STORAGE_SECRET_VERSION-$(secret_version app)"
 
 echo "=== Services ==="
-apply_manifest postgres.yaml
-apply_manifest seaweedfs.yaml
+kubectl kustomize "$K8S/services" | fill | kc apply -f -
 kc rollout status statefulset/db --timeout="$ROLLOUT_TIMEOUT"
 kc rollout status statefulset/seaweedfs --timeout="$ROLLOUT_TIMEOUT"
 
 echo "=== Bucket ==="
 kc delete job seaweedfs-bucket --ignore-not-found
-apply_manifest seaweedfs-bucket-job.yaml
+fill < "$K8S/services/seaweedfs-bucket-job.yaml" | kc apply -f -
 if ! kc wait --for=condition=complete job/seaweedfs-bucket --timeout="$ROLLOUT_TIMEOUT"; then
   kc logs job/seaweedfs-bucket >&2 || true
   fail "the bucket Job did not complete"
@@ -180,10 +258,30 @@ grep -qE "(^|[[:space:]])${S3_BUCKET}([[:space:]]|$)" <<<"$BUCKETS" || fail "buc
 echo "SeaweedFS lists bucket $S3_BUCKET."
 
 echo "=== Application ==="
-apply_manifest app.yaml
+kubectl kustomize "$K8S/overlays/dev" | fill | kc apply -f -
 if ! kc rollout status deployment/app --timeout="$ROLLOUT_TIMEOUT"; then
   kc logs deployment/app --tail=60 >&2 || true
   fail "the application did not start"
 fi
-curl -sS --fail --max-time 10 -o /dev/null "$APP_URL/health" || fail "the application does not answer $APP_URL/health"
-echo "The application answers $APP_URL/health."
+require_answer "$APP_URL/health"
+# The certificate is self-signed, so it is its own authority: only the one in the Secret is accepted.
+kc get secret app-tls -o jsonpath='{.data.tls\.crt}' | base64 -d > "$SECRETS_DIR/served.crt"
+require_answer --cacert "$SECRETS_DIR/served.crt" "$APP_HTTPS_URL/health"
+
+echo "=== Usage figures ==="
+deploy_component kube-system metrics-server/metrics-server.yaml metrics-server
+end=$((SECONDS + METRICS_TIMEOUT_SECONDS))
+until kc get --raw=/apis/metrics.k8s.io/v1beta1/nodes 2>/dev/null | grep -q '"usage"'; do
+  [ $SECONDS -lt $end ] || fail "node usage figures are not served within ${METRICS_TIMEOUT_SECONDS}s"
+  sleep 2
+done
+echo "Node usage figures are served."
+
+echo "=== Web interface ==="
+deploy_component "$WEB_UI_NAMESPACE" headlamp/headlamp.yaml headlamp
+require_answer "$WEB_UI_URL/"
+require_answer "$WEB_UI_URL/clusters/$CLUSTER/api/v1/namespaces"
+
+echo "=== Production-like overlay ==="
+# In a namespace without the application, so the dry run checks new objects instead of changes to these.
+kubectl kustomize "$K8S/overlays/prod" | fill | kc --namespace default apply --dry-run=server -f -

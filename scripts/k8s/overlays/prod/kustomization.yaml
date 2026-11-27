@@ -1,0 +1,19 @@
+# Description: A production-like environment that is checked but never deployed, as no hosting target
+#   exists: the base with public HTTPS URLs and service addresses under the placeholder domain
+#   marketplace.example, without developer tools, raised limits, node ports, a database or a storage.
+# Usage: rendered by the group's run script with "kubectl kustomize" and sent to the cluster as a
+#   server-side dry run. A real deployment would replace the addresses and provide the Secrets "app",
+#   "db", "storage" and "app-tls".
+# Env: None.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+configMapGenerator:
+  - name: app-config
+    behavior: merge
+    literals:
+      - DB_HOST=db.marketplace.example
+      - S3_ENDPOINT=https://storage.marketplace.example
+      - S3_PUBLIC_BASE_URL=https://media.marketplace.example
+      - APP_PUBLIC_URL=https://marketplace.example
