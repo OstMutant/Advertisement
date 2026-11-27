@@ -213,7 +213,7 @@ Decisions (accepted by the user, 2026-11-27, with the new starter):
 
 Decisions 3 and 4 need a home for two shared tables and their code: a new starter that owns them, as every starter owns its changelog.
 
-Order of work, each step planned and approved on its own: 5.1 actuator, probes and shutdown; 5.2 the new starter with the cleanup lock; 5.3 shared failure counters; 5.4 records of the session and migration decisions. Every step: unit and integration tests, the full browser suite on Compose and on the cluster.
+Order of work, each step planned and approved on its own: 5.1 actuator, probes and shutdown; 5.2 cleanups in several instances (the lock of decision 4 was dropped); 5.3 shared failure counters; 5.4 records of the session and migration decisions. Every step: unit and integration tests, the full browser suite on Compose and on the cluster.
 
 #### Step 5.1: actuator, probes and shutdown (done, 2026-11-27)
 
@@ -243,6 +243,22 @@ State: no commit of this task regenerated the map; it lacks the decisions of thi
 4. Regenerate with `bash docs/architecture/scripts/generate-architecture-model.sh` (no flags, as the committed model carries no Sonar, ArchUnit or CI metrics), review the diff, run the freshness check, stage.
 
 Results (2026-11-27): the order configuration, `INFRASTRUCTURE.md` and the runtime notes updated; the map regenerated. It now holds the cluster folders with their file headers, ADR-018 and ADR-019 (scripts), ADR-097 and ADR-098, and the cluster services. After each later step the map has to be regenerated again.
+
+#### Step 5.2: cleanups in several instances (done, 2026-11-27; the planned lock was dropped)
+
+Question raised by the user (2026-11-27): why this and why a new module. Code read again: all five cleanups delete or update by a condition, so a second parallel run finds nothing or repeats a harmless file delete; the user purge removes ids in the same order in every instance. No data harm found (not tested with two instances); the effects are duplicated work and log lines. Proposed: drop the lock and the module for step 5.2, record that cleanups run in every instance, and prove it with a test that runs the cleanups concurrently.
+
+Decision (user, 2026-11-27): no lock and no new module; the plan above is not carried out. `ConcurrentCleanupTest` (integration tests) runs each of the five cleanups twice with the second run overlapping the first one's uncommitted work: 5 of 5 passed, no run failed, expired rows gone, recent ones kept, the expired file deleted once. Decision recorded: ADR-099 in `marketplace-app/DECISIONS.md`. Step 5.2 is done (2026-11-27).
+
+1. New module `coordination-spring-boot-starter` (package `org.ost.coordination`), built like the other starters: auto-configuration, own Liquibase changelog creating the table `shedlock` (every column with `remarks`), enforcer rule against starter dependencies, README.
+2. `platform-commons`: `org.ost.platform.coordination.spi.JobLockPort` (`runExclusively(jobName, job)`: runs the job unless another instance holds its lock) and one helper in `org.ost.platform.coordination.util` that runs a job through the port when it is installed and directly when it is not. Starters call this port, as they already call `AuditPort`.
+3. Implementation: `JobLockPortImpl` over ShedLock 7.11.0 (released 7 November 2026; `shedlock-core`, `shedlock-provider-jdbc-template`) with database time. The port bean exists only with `marketplace.coordination.job-lock.enabled=true` (default false); `lock-at-most-for` 1 h, `lock-at-least-for` 1 min.
+4. The five cleanup schedulers (advertisement, attachment, audit, contact starters and the orchestrator's user cleanup) run through the helper, each under its own job name.
+5. Registration: root `pom.xml` (module and managed versions), orchestrator and integration-tests `pom.xml`, `.gitignore`, `sonar-project.properties`, `ArchitectureRulesTest` no-Vaadin list, `CLAUDE.md` module layout, root `README.md` diagram and table, new rules file `.claude/rules/coordination-spring-boot-starter.md`.
+6. Cluster: `MARKETPLACE_COORDINATION_JOBLOCK_ENABLED=true` in the base ConfigMap.
+7. Tests: integration tests (a held lock skips the job, a released or expired one lets it run, the helper without the port runs the job, no port with the setting off); the optional-starter absence test includes the new starter.
+8. Verification: unit and integration tests, `check-module-lists.sh` and `check-rule-path-globs.sh`; Compose redeploy and full browser suite; cluster redeploy and full browser suite; in the cluster a cleanup schedule set to every minute for the check only, one lock row per job and the jobs in the log, then the schedule removed.
+9. The decision recorded through `/record-decision`; the architecture map regenerated and checked.
 
 ### Not verified or not explained (as of 2026-11-26): look here first when something fails
 
@@ -341,7 +357,7 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - haiku_decomposition_used: n/a
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
-- adrs_referenced: ADR-097 (marketplace-app), ADR-016 (scripts), ADR-018 (scripts), ADR-019 (scripts), ADR-027 (marketplace-app), ADR-098 (marketplace-app), ADR-025 (marketplace-app)
+- adrs_referenced: ADR-097 (marketplace-app), ADR-016 (scripts), ADR-018 (scripts), ADR-019 (scripts), ADR-027 (marketplace-app), ADR-098 (marketplace-app), ADR-025 (marketplace-app), ADR-099 (marketplace-app)
 
 ### Script/command runs
 - bash .claude/nav/scripts/generate-adr-index.sh | duration_s=n/a | mode=foreground | result=pass
@@ -384,6 +400,10 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - bash scripts/k8s.sh | duration_s=500 | mode=background | result=pass
 - bash docs/architecture/scripts/generate-architecture-model.sh | duration_s=n/a | mode=background | result=pass
 - bash docs/architecture/scripts/check-architecture-model-freshness.sh | duration_s=271 | mode=background | result=pass
+- bash scripts/build-and-test.sh --no-unit --integration-test ConcurrentCleanupTest --sandbox | duration_s=219 | mode=background | result=pass
+- bash .claude/nav/scripts/generate-adr-index.sh | duration_s=n/a | mode=background | result=pass
+- bash docs/architecture/scripts/generate-architecture-model.sh | duration_s=255 | mode=background | result=pass
+- bash docs/architecture/scripts/check-architecture-model-freshness.sh | duration_s=255 | mode=background | result=pass
 
 ### Agent calls
 - documentation review of scripts/k8s | subagent_type=general-purpose | tokens=124871 | tool_uses=10 | duration_s=132 | mode=background | batch=solo
@@ -394,4 +414,4 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - sync-docs | scope=scripts/k8s | in_scope=21 | covered=21 | not_covered=0 | not_covered_list=none | confirmed=n/a | rejected=n/a | corrected=8 | level=n/a
 
 ### Commands used
-- /record-decision | uses=3 | failed=0 | note=wrote the new record from a draft the user had already approved; the index script was blocked once by the hook until the scripts rules were read
+- /record-decision | uses=4 | failed=0 | note=wrote the new record from a draft the user had already approved; the index script was blocked once by the hook until the scripts rules were read

@@ -2,6 +2,22 @@
 
 ---
 
+## ADR-099: Scheduled cleanups run in every instance, without a lock
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Also affects:** advertisement-spring-boot-starter, attachment-spring-boot-starter, audit-spring-boot-starter, contact-spring-boot-starter, marketplace-orchestrator
+
+**Context:** With several instances every scheduled cleanup starts in each of them at the same time. Each cleanup deletes or updates by a condition, and a test runs every one of them twice with overlapping transactions.
+
+**Decision:** No distributed lock: every instance runs the cleanups. A cleanup must stay safe to run concurrently, and a new one gets its case in that test.
+
+**Rejected alternatives:** A lock library with a new starter for its table, and database advisory locks (more parts to maintain against duplicated work once a day with no harm found); Kubernetes CronJobs (the application would need a run-and-exit mode).
+
+---
+
 ## ADR-098: Actuator serves health and metrics; only health is public, and a cluster moves it to its own port
 
 **Status:** Accepted

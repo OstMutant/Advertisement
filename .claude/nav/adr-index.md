@@ -102,6 +102,12 @@ yet — not zero.
 | ADR-007 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | `run.sh` auto-detects starter staleness instead of a manual skip-`-am` flag |
 | ADR-008 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | Test package-private/private internal logic through its public entry point, never through a same-package trick or a widened production visibility |
 | ADR-010 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | `@Tag("testcontainers")` on the shared base class + Surefire `excludedGroups`; `SharedEnvConfig` gains a testable overload |
+| ADR-099 (marketplace-app) | marketplace-app | Accepted |  | 1 | Scheduled cleanups run in every instance, without a lock |
+| ADR-099 (marketplace-app) | advertisement-spring-boot-starter | Accepted |  | 1 | Scheduled cleanups run in every instance, without a lock |
+| ADR-099 (marketplace-app) | attachment-spring-boot-starter | Accepted |  | 1 | Scheduled cleanups run in every instance, without a lock |
+| ADR-099 (marketplace-app) | audit-spring-boot-starter | Accepted |  | 1 | Scheduled cleanups run in every instance, without a lock |
+| ADR-099 (marketplace-app) | contact-spring-boot-starter | Accepted |  | 1 | Scheduled cleanups run in every instance, without a lock |
+| ADR-099 (marketplace-app) | marketplace-orchestrator | Accepted |  | 1 | Scheduled cleanups run in every instance, without a lock |
 | ADR-098 (marketplace-app) | marketplace-app | Accepted |  | 1 | Actuator serves health and metrics; only health is public, and a cluster moves it to its own port |
 | ADR-097 (marketplace-app) | marketplace-app | Accepted |  | 1 | The application stays deployment-neutral: it runs with and without Kubernetes |
 | ADR-097 (marketplace-app) | scripts | Accepted |  | 1 | The application stays deployment-neutral: it runs with and without Kubernetes |
