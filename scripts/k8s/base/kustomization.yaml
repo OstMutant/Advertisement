@@ -1,7 +1,8 @@
 # Description: What every environment shares: the application, its Ingress and the ConfigMap
 #   "app-config" with the settings that do not differ between environments (the prod profile, the
 #   database port, a Java heap of at most half the container's memory with the G1 collector, proxy
-#   header handling). The generated ConfigMap name ends in a hash of its content, so a changed setting
+#   header handling, Tomcat session metrics, and a management port 8081 with Prometheus metrics, while
+#   /livez and /readyz are answered on the application port, readiness including the database). The generated ConfigMap name ends in a hash of its content, so a changed setting
 #   replaces the application pod. Tomcat itself reads the proxy headers ("native"), so a request that
 #   arrived over HTTPS at the Ingress gets a session cookie marked Secure; they are honoured only from
 #   internal addresses (Tomcat's default trusted proxies).
@@ -18,4 +19,9 @@ configMapGenerator:
       - SPRING_PROFILES_ACTIVE=prod
       - DB_PORT=5432
       - SERVER_FORWARD_HEADERS_STRATEGY=native
+      - MANAGEMENT_SERVER_PORT=8081
+      - MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health,metrics,prometheus
+      - MANAGEMENT_ENDPOINT_HEALTH_PROBES_ADDADDITIONALPATHS=true
+      - MANAGEMENT_ENDPOINT_HEALTH_GROUP_READINESS_INCLUDE=readinessState,db
+      - SERVER_TOMCAT_MBEANREGISTRY_ENABLED=true
       - JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=50.0 -XX:+UseG1GC

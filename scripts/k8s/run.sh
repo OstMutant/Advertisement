@@ -3,8 +3,8 @@
 # Description: Deploys the application with its base services (PostgreSQL and SeaweedFS) and an
 #   ingress controller into the local kind cluster, for verification only, then checks that PostgreSQL
 #   answers "SELECT 1", that the SeaweedFS shell lists the bucket, that the application answers GET
-#   /health over plain HTTP (node port) and over HTTPS (Ingress, with the certificate of the Secret
-#   "app-tls"), and that the cluster accepts the production-like overlay in a dry run. It also installs
+#   /readyz over plain HTTP (node port) and over HTTPS (Ingress, with the certificate of the Secret
+#   "app-tls"), that the application port gives no Prometheus metrics, and that the cluster accepts the production-like overlay in a dry run. It also installs
 #   the metrics-server and the web interface Headlamp (no login, full control of the cluster), and checks
 #   that node usage figures are served and that Headlamp lists the namespaces. In Kubernetes it acts only
 #   on cluster "advertisement" (context kind-advertisement, node container advertisement-control-plane):
@@ -263,10 +263,13 @@ if ! kc rollout status deployment/app --timeout="$ROLLOUT_TIMEOUT"; then
   kc logs deployment/app --tail=60 >&2 || true
   fail "the application did not start"
 fi
-require_answer "$APP_URL/health"
+require_answer "$APP_URL/readyz"
+if curl -sS --max-time 10 "$APP_URL/actuator/prometheus" | grep -q '^jvm_'; then
+  fail "$APP_URL/actuator/prometheus gives metrics on the application port"
+fi
 # The certificate is self-signed, so it is its own authority: only the one in the Secret is accepted.
 kc get secret app-tls -o jsonpath='{.data.tls\.crt}' | base64 -d > "$SECRETS_DIR/served.crt"
-require_answer --cacert "$SECRETS_DIR/served.crt" "$APP_HTTPS_URL/health"
+require_answer --cacert "$SECRETS_DIR/served.crt" "$APP_HTTPS_URL/readyz"
 
 echo "=== Usage figures ==="
 deploy_component kube-system metrics-server/metrics-server.yaml metrics-server

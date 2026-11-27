@@ -18,6 +18,12 @@ yet — not zero.
 
 | ADR | Module | Status | Verified | Applied | Title |
 |---|---|---|---|---|---|
+| ADR-006 (.claude) | .claude | Accepted |  | 1 | Decision records are edited in place with a dated History; one rules file holds the policy |
+| ADR-005 (.claude) | .claude | Accepted |  | 1 | `/reduce-code` reuses `deep-review-orchestrator` with a selectable lens instead of its own review pipeline |
+| ADR-003 (.claude) | .claude | Accepted | 2026-11-15 |  | `/autopilot` step 2 and `/sync-docs` diff-mode apply the standing per-unit Haiku-dispatch rule, with rework-rate metrics to validate it |
+| ADR-004 (.claude) | .claude | Accepted |  | 2 | Per-task ADR usage tracking, counted in each ADR's own `**Applied:**` line |
+| ADR-002 (.claude) | .claude | Accepted | 2026-11-15 |  | Formalize `/deep-review`'s reasoning layer as real, isolated `.claude/agents/*.md` subagents |
+| ADR-001 (.claude) | .claude | Accepted |  |  | Split module-specific AI guidance into path-scoped `.claude/rules/*.md`; deduplicate memory against canonical rules |
 | ADR-015 (attachment-spring-boot-starter) | attachment-spring-boot-starter | Accepted **Changed:** 2026-11-18 |  |  | Server-side attachment content-type validation via Apache Tika |
 | ADR-001 (attachment-spring-boot-starter) | attachment-spring-boot-starter | Accepted |  |  | Attachment domain logic extracted from marketplace-app |
 | ADR-002 (attachment-spring-boot-starter) | attachment-spring-boot-starter | Accepted |  |  | S3 storage merged into this module; storage-s3-starter deleted |
@@ -50,12 +56,6 @@ yet — not zero.
 | ADR-022 (audit-spring-boot-starter) | audit-spring-boot-starter | Superseded (2026-07-03, snapshot-cleanup — `isRestorable()` and `CategoryChangeSnapshotDto` were removed; every row is restorable now, so plain `items.size()` is correct again and `restorableCount` no longer exists in code) |  |  | restorableCount replaces items.size() for restore button visibility |
 | ADR-023 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted (done 2026-06-23) **Verified:** 2026-11-15 |  |  | Top-level Timeline tab replaces inline timeline tabs |
 | ADR-024 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted (done 2026-06-26) **Verified:** 2026-11-15 |  |  | captureRestore() — dedicated method for restore audit events |
-| ADR-006 (.claude) | .claude | Accepted |  | 1 | Decision records are edited in place with a dated History; one rules file holds the policy |
-| ADR-005 (.claude) | .claude | Accepted |  | 1 | `/reduce-code` reuses `deep-review-orchestrator` with a selectable lens instead of its own review pipeline |
-| ADR-003 (.claude) | .claude | Accepted | 2026-11-15 |  | `/autopilot` step 2 and `/sync-docs` diff-mode apply the standing per-unit Haiku-dispatch rule, with rework-rate metrics to validate it |
-| ADR-004 (.claude) | .claude | Accepted |  | 2 | Per-task ADR usage tracking, counted in each ADR's own `**Applied:**` line |
-| ADR-002 (.claude) | .claude | Accepted | 2026-11-15 |  | Formalize `/deep-review`'s reasoning layer as real, isolated `.claude/agents/*.md` subagents |
-| ADR-001 (.claude) | .claude | Accepted |  |  | Split module-specific AI guidance into path-scoped `.claude/rules/*.md`; deduplicate memory against canonical rules |
 | ADR-002 (contact-spring-boot-starter) | contact-spring-boot-starter | Accepted **Applied:** 1 |  |  | Only a provider profile owns contact_info; an advertisement shows its owner's contact |
 | ADR-001 (contact-spring-boot-starter) | contact-spring-boot-starter | Accepted **Applied:** 1 **Verified:** 2026-10-27 |  |  | New contact-spring-boot-starter module owns contact_info/contact_view, generic over owning entity |
 | ADR-004 (docs/api-collections) | docs/api-collections | Accepted **Changed:** 2026-11-23 **Verified:** 2026-11-02 **Applied:** 3 |  |  | MCP flows are a separate Postman collection run by the shared runner, cover every tool of the server, and log in as the default administrator the application creates at start, and skip the flows that need an administrator when the account is not one |
@@ -102,6 +102,7 @@ yet — not zero.
 | ADR-007 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | `run.sh` auto-detects starter staleness instead of a manual skip-`-am` flag |
 | ADR-008 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | Test package-private/private internal logic through its public entry point, never through a same-package trick or a widened production visibility |
 | ADR-010 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | `@Tag("testcontainers")` on the shared base class + Surefire `excludedGroups`; `SharedEnvConfig` gains a testable overload |
+| ADR-098 (marketplace-app) | marketplace-app | Accepted |  | 1 | Actuator serves health and metrics; only health is public, and a cluster moves it to its own port |
 | ADR-097 (marketplace-app) | marketplace-app | Accepted |  | 1 | The application stays deployment-neutral: it runs with and without Kubernetes |
 | ADR-097 (marketplace-app) | scripts | Accepted |  | 1 | The application stays deployment-neutral: it runs with and without Kubernetes |
 | ADR-096 (marketplace-app) | marketplace-app | Accepted |  | 1 | The administrator is created once by the user changelog from a configured address and password hash, and registration always creates a plain user |
@@ -279,6 +280,19 @@ yet — not zero.
 | ADR-005 (query-lib) | query-lib | Accepted |  |  | `SqlOperator.ANY_OF` / `SqlCondition.anyOf(Set<Long>)` — a second `IN`-shaped operator, for id sets specifically |
 | ADR-006 (query-lib) | query-lib | Accepted |  |  | `anyOf`/`inSet` empty-input null (= "no restriction") must never back an access-narrowing predicate |
 | ADR-007 (query-lib) | query-lib | Accepted **Changed:** 2026-11-23 **Applied:** 1 |  |  | `SqlCondition.like()` escapes `%`/`_`/`\` before wrapping and treats a blank text as no condition |
+| ADR-019 (scripts) | scripts | Accepted |  | 1 | HTTPS enters the cluster through an Ingress served by Traefik, and Tomcat reads the proxy headers there |
+| ADR-018 (scripts) | scripts | Accepted |  | 1 | Kubernetes manifests are Kustomize folders: one base and one overlay per environment |
+| ADR-017 (scripts) | scripts | Accepted |  | 1 | AI dev containers (Claude Code, opencode) install their CLI with an explicit tag and `--engine-strict`; versions are Dockerfile ARGs, Node 24 |
+| ADR-016 (scripts) | scripts | Accepted |  | 1 | MinIO → SeaweedFS local dev/CI storage backend swap |
+| ADR-015 (scripts) | scripts | Accepted |  |  | `--in-container` mode — sync reliability (no `exec`, container-internal directory restoration, OverlayFS `sync` before copy-out) |
+| ADR-014 (scripts) | scripts | Accepted |  |  | Activity Monitor — token-efficient step-checklist narration wrapping backgrounded scripts, chained ahead of the agent's own Monitor tool |
+| ADR-013 (scripts) | scripts | Accepted |  |  | Agentic JSON output envelope (AGENTIC_SUCCESS_BLOCK/AGENTIC_ERROR_BLOCK) for script results |
+| ADR-001 (scripts) | scripts | Accepted |  |  | All operations via project scripts — no raw commands |
+| ADR-002 (scripts) | scripts | Accepted |  |  | scripts/ folder for all developer scripts |
+| ADR-003 (scripts) | scripts | Accepted | 2026-11-15 |  | deploy-and-run.sh startup detection |
+| ADR-004 (scripts) | scripts | Accepted | 2026-11-15 |  | run-all-tests.sh — real 3-way parallelism (unit, integration, Playwright) |
+| ADR-009 (scripts) | scripts | Accepted | 2026-11-15 |  | DB/S3 credentials consolidated into the repo-root `.env`, loaded as fallback defaults (not unconditional overrides) so CI's per-run port overrides survive |
+| ADR-012 (scripts) | scripts | Accepted |  |  | `deploy-dev.sh` eliminated |
 | ADR-017 (scripts/ci) | scripts/ci | Accepted |  | 1 | The build, test and Sonar stages run at a low CPU weight so the e2e and api_flows stacks are served first |
 | ADR-016 (scripts/ci) | scripts/ci | Accepted **Applied:** 1 |  |  | The DAG builds the reactor once; Sonar runs after unit and integration and imports their JaCoCo reports |
 | ADR-015 (scripts/ci) | scripts/ci | Accepted **Applied:** 1 |  |  | The CI uses only its own volumes, container names and ports; one `reset_ci_cache` parameter wipes its build cache |
@@ -294,19 +308,6 @@ yet — not zero.
 | ADR-008 (scripts/ci) | scripts/ci | Superseded by ADR-009 -- the DAG has separate `unit` and `integration` steps; the reactor is installed once in the `build` step (ADR-016) |  |  | `unit`/`integration` stages merged into one `build_and_test` stage |
 | ADR-009 (scripts/ci) | scripts/ci | Accepted |  | 1 | `progress.txt` polling replaced by a persistent Dagu server; problems only found by running it for real |
 | ADR-010 (scripts/ci) | scripts/ci | Accepted -- the statement that every stage writes into one shared `maven-cache` volume is revised by ADR-015 | 2026-11-15 |  | CI pipeline metrics + ArchUnit export as DAG steps; three more real bugs; a genuine build-speed fix along the way |
-| ADR-019 (scripts) | scripts | Accepted |  | 1 | HTTPS enters the cluster through an Ingress served by Traefik, and Tomcat reads the proxy headers there |
-| ADR-018 (scripts) | scripts | Accepted |  | 1 | Kubernetes manifests are Kustomize folders: one base and one overlay per environment |
-| ADR-017 (scripts) | scripts | Accepted |  | 1 | AI dev containers (Claude Code, opencode) install their CLI with an explicit tag and `--engine-strict`; versions are Dockerfile ARGs, Node 24 |
-| ADR-016 (scripts) | scripts | Accepted |  | 1 | MinIO → SeaweedFS local dev/CI storage backend swap |
-| ADR-015 (scripts) | scripts | Accepted |  |  | `--in-container` mode — sync reliability (no `exec`, container-internal directory restoration, OverlayFS `sync` before copy-out) |
-| ADR-014 (scripts) | scripts | Accepted |  |  | Activity Monitor — token-efficient step-checklist narration wrapping backgrounded scripts, chained ahead of the agent's own Monitor tool |
-| ADR-013 (scripts) | scripts | Accepted |  |  | Agentic JSON output envelope (AGENTIC_SUCCESS_BLOCK/AGENTIC_ERROR_BLOCK) for script results |
-| ADR-001 (scripts) | scripts | Accepted |  |  | All operations via project scripts — no raw commands |
-| ADR-002 (scripts) | scripts | Accepted |  |  | scripts/ folder for all developer scripts |
-| ADR-003 (scripts) | scripts | Accepted | 2026-11-15 |  | deploy-and-run.sh startup detection |
-| ADR-004 (scripts) | scripts | Accepted | 2026-11-15 |  | run-all-tests.sh — real 3-way parallelism (unit, integration, Playwright) |
-| ADR-009 (scripts) | scripts | Accepted | 2026-11-15 |  | DB/S3 credentials consolidated into the repo-root `.env`, loaded as fallback defaults (not unconditional overrides) so CI's per-run port overrides survive |
-| ADR-012 (scripts) | scripts | Accepted |  |  | `deploy-dev.sh` eliminated |
 | ADR-011 (scripts/sonar) | scripts/sonar | Accepted **Applied:** 1 |  |  | The SonarQube server and the project `advertisement` are shared between the CI and manual runs by decision |
 | ADR-010 (scripts/sonar) | scripts/sonar | Accepted -- with `SONAR_JACOCO_FROM` set the tests are skipped and reports imported (see ADR-016 in `scripts/ci`) | 2026-11-15 |  | JaCoCo coverage wired reactor-wide; `sonar.sh` now runs real tests, not `--no-unit --no-integration` |
 | ADR-001 (scripts/sonar) | scripts/sonar | Accepted — the "no pom.xml changes" constraint is partially revised by ADR-010 (`jacoco-maven-plugin` added to root `pom.xml`); every other decision in this entry (Docker-based scanner, no Sonar-specific plugin/properties in `pom.xml`) still holds. |  |  | SonarQube setup via Docker, no pom.xml changes |

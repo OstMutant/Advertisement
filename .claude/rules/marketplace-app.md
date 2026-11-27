@@ -286,6 +286,9 @@ Translation keys — single consolidated enum:
   rules are independent of which module physically contains the controller class.
 - `SecurityConfig` uses `anyRequest().permitAll()` at the URL layer — deny-by-default does not
   apply to this app's single-route Vaadin SPA model (see `.claude/nav/adr-index.md`).
+- Actuator endpoints have their own rules ahead of the catch-all: health, `/livez` and `/readyz` are
+  public, Prometheus is public only on a separate management port, every other exposed endpoint needs
+  `ADMIN`, so adding an endpoint to the exposure list never makes it public.
 - Login (`AuthService.login()`) and registration (`UserPort.register()` → `UserService.register()`)
   are rate-limited via an in-memory Caffeine cache (5 attempts / 15 min), counting only real
   failures — never successes (see `.claude/nav/adr-index.md`).

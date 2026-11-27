@@ -9,6 +9,10 @@ closed several silent-logging gaps in individual services, but added no `actuato
 and no structured (JSON) log output. This issue is the still-open remainder.)
 **When:** independent, no blockers; the researched plan below is approved (2026-11-04), start when picked up. The Problem and Suggested fix sections below are the original wording; where they differ from the plan (dependency in the root pom, replacing `/health`), the plan wins.
 
+## What is left (2026-11-27)
+
+Actuator, its security rules, readiness with the database, metrics for the administrator and the Playwright spec were done within improvement-267. Left: JSON (ECS) console logs in the `prod` profile and the check that `requestId` appears in them. The notes about Render below no longer apply.
+
 ## Problem
 
 No `spring-boot-starter-actuator` dependency exists in any module's pom. `/health` is a hand-rolled

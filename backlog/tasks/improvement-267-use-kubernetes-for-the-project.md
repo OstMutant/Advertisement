@@ -187,11 +187,69 @@ Results (2026-11-26):
 - Memory peaks: Headlamp 47 MiB of 256 MiB; metrics-server 19 MiB, with the upstream request of 200Mi and no limit. No out-of-memory event.
 - The browser suite was not repeated; the application's manifests did not change. The Headlamp page was not checked in a browser.
 
+### Phase 5: Application changes the cluster needs (decisions accepted 2026-11-27)
+
+Found in the code (2026-11-27):
+- `/health` always answers `ok`; there is no actuator and no metrics library. `application.yml` already says to expose every actuator endpoint, which does nothing only because actuator is absent (improvement-036 has an approved plan for it; its notes about Render no longer apply).
+- Graceful shutdown: nothing is configured, but the Spring Boot reference says it is on by default; to be confirmed at implementation.
+- State per instance: Vaadin sessions; six users of the in-memory `FailureRateLimiter` (login, registration, feedback, contact reveal, REST login, REST writes); five cron cleanups with no lock; the Open Graph and sitemap caches (stale until expiry, harmless).
+- Cleanups run twice: the audit, contact and advertisement ones are single deletes by age; the attachment one deletes rows first and removes only the files of rows it deleted; the user purge selects and then deletes, so a race is not ruled out.
+- Ten starters run `SpringLiquibase` at every start; Liquibase takes a database lock.
+
+Quality check of the proposals (2026-11-27), facts behind the changes:
+- Spring Boot reference: liveness must not check external systems; a shared external system goes into readiness only after careful consideration, as its outage makes every instance unready; with a separate management port the probes belong on the main port. A custom `SecurityFilterChain` exists, so every actuator rule has to be written, and the `*` exposure in `application.yml` narrowed.
+- `UserService.register`, `FeedbackService.save` and `saveComment` are transactional. A shared counter must record a registration failure outside that (already failed) transaction, while a feedback quota belongs inside it. Limiter check and record are two calls today, which the write-limit decision already names as not atomic.
+- The attachment cleanup commits its row deletes before it deletes files, so a lock held by a transaction around a cleanup would break that order and hold a connection during storage calls.
+- `SettingsPaginationService` refreshes open screens of the same user only inside one instance.
+- Vaadin documentation: sticky sessions are the usual start; session replication (Kubernetes Kit, an external session store) is needed to keep sessions on failover and scale-down.
+- ShedLock 7.x is tested with Spring Boot 4; Liquibase session-lock extensions were not confirmed for Liquibase 5.
+
+Decisions (accepted by the user, 2026-11-27, with the new starter):
+1. Probes and metrics: actuator (health, readiness, metrics part of improvement-036; JSON logs stay there); only listed endpoints exposed, with explicit security rules; probes on the main port (`/livez`, `/readyz`), `GET /health` unchanged; in the cluster a Prometheus endpoint on a management port that no outside route reaches. Liveness checks no external system; the cluster adds the database to readiness by configuration, with a tolerant failure threshold, and phase 6 tests a database outage and load against it. Shutdown: the default graceful stop plus a pre-stop pause and a longer grace period in the manifest.
+2. Sessions: sticky sessions at the ingress (phase 6, configuration). Accepted limits: a stopped or scaled-down pod signs its users out; settings changed on one device do not refresh screens open through another pod. Alternative: session replication.
+3. Failure counters: one interface in `platform-commons`, in memory by default; a PostgreSQL implementation switched on by a setting, with one atomic statement per count, expired rows removed, the registration failure counted outside the failed transaction without taking a second connection inside it. Alternatives: per instance; Redis.
+4. Cleanups: stay in the application, guarded by ShedLock on a database table (no connection held while a job runs, a crashed holder's lock expires), switched on by a setting. Replaces the earlier advisory-lock proposal. Alternatives: advisory locks; CronJobs.
+5. Migrations: at every start under the Liquibase lock, with a startup probe long enough that a migrating pod is not killed, and migrations that stay compatible with the previous version (needed for rolling updates). Alternative: one Job and migrations off in the application.
+
+Decisions 3 and 4 need a home for two shared tables and their code: a new starter that owns them, as every starter owns its changelog.
+
+Order of work, each step planned and approved on its own: 5.1 actuator, probes and shutdown; 5.2 the new starter with the cleanup lock; 5.3 shared failure counters; 5.4 records of the session and migration decisions. Every step: unit and integration tests, the full browser suite on Compose and on the cluster.
+
+#### Step 5.1: actuator, probes and shutdown (done, 2026-11-27)
+
+1. `marketplace-app/pom.xml`: `spring-boot-starter-actuator` and `micrometer-registry-prometheus`, versions from the Spring Boot parent.
+2. `application.yml`: exposure `health,metrics` instead of `*`; health details for `ADMIN` only; liveness and readiness groups on, readiness with no external check. `application-prod.yml`: its `health`-only override removed.
+3. `SecurityConfig`, ahead of the catch-all: health, `/livez` and `/readyz` public; every other actuator endpoint `ADMIN`; on a separate management port, and only there, the Prometheus endpoint public. `GET /health` unchanged.
+4. Cluster configuration: base ConfigMap with management port 8081, exposure `health,metrics,prometheus`, `/livez` and `/readyz` on the main port, readiness `readinessState,db`, Tomcat session metrics. `base/app.yaml`: management container port with no Service; startup probe `/livez` (up to 5 minutes), liveness `/livez`, readiness `/readyz` (6 failures of 5 s before unready); pre-stop pause 5 s and termination grace period 45 s. The script's application check uses `/readyz` and checks that the main port gives no metrics.
+5. Playwright spec `12-actuator.spec.js`: an anonymous caller gets no metrics, environment or Prometheus data in any setup; where actuator is on the main port, health shows only the status to everyone and metrics and details to the administrator (skipped with its reason in the cluster).
+6. Documentation: `.claude/rules/marketplace-app.md` security bullet, module README dependency line, headers of the changed manifests; the decision recorded through `/record-decision`; improvement-036 updated to what is left (JSON logs).
+7. Verification: unit and integration tests; the application redeployed on Compose and on the cluster; full browser suite on both; in the cluster the probes, the Prometheus data on the management port, a graceful stop in the log of a replaced pod, and readiness going down and back while the database pod is stopped.
+
+Results (2026-11-27):
+- Unit and integration tests passed (1234 integration tests, no failure); dependency convergence passed.
+- Compose: `/health` and `/actuator/health` answer, `/actuator/metrics` is 403 for an anonymous caller, `/actuator/env` and `/actuator/prometheus` give no data; full browser suite 71 passed (21.7 min).
+- Cluster: `/livez` and `/readyz` answer on the application port, which gives no actuator data; Prometheus data (JVM, Tomcat sessions, connection pool, requests) on port 8081, where `metrics` is refused and `env` is not exposed; full browser suite 70 passed, 1 skipped as planned (23.5 min).
+- A deleted pod logged a graceful shutdown and was gone after 8 s.
+- Database stopped: the pod became unready after 32 s and stayed alive, ready again 11 s after the database came back, no application restart. While unready the node port refused connections and the ingress answered 404, not the 503 assumed in the decision.
+- Fix after the results (2026-11-27, approved): Prometheus is public only when the management port is set and differs from `server.port`, so no port setting opens it on the application port; `SecurityConfigTest` covers the three cases. Unit tests passed; redeployed to the cluster: metrics on port 8081, none on the application port. The browser suite and the Compose deployment were not repeated after this change.
+
+#### Architecture map update for phases 1-5.1 (done, 2026-11-27)
+
+State: no commit of this task regenerated the map; it lacks the decisions of this task and the cluster folder. A new file shows up by itself, but the order inside a folder is configured, and `INFRASTRUCTURE.md` (rendered inside the map) does not mention the cluster.
+
+1. `docs/architecture/scripts/model/tooling-dirs.sh`: `k8s.sh` in the order of `scripts`, orders for `scripts/k8s` and its subfolders (in the order the script applies them), `12-actuator.spec.js` in the order of `playwright/e2e`.
+2. `INFRASTRUCTURE.md`, by the root-document rules: the local cluster in the application startup section, service rows with links (application over HTTP and HTTPS, Headlamp), a quickstart row, the diagram edge.
+3. `docs/architecture/data/runtime-notes.md`: the cluster node container among the sibling containers.
+4. Regenerate with `bash docs/architecture/scripts/generate-architecture-model.sh` (no flags, as the committed model carries no Sonar, ArchUnit or CI metrics), review the diff, run the freshness check, stage.
+
+Results (2026-11-27): the order configuration, `INFRASTRUCTURE.md` and the runtime notes updated; the map regenerated. It now holds the cluster folders with their file headers, ADR-018 and ADR-019 (scripts), ADR-097 and ADR-098, and the cluster services. After each later step the map has to be regenerated again.
+
 ### Not verified or not explained (as of 2026-11-26): look here first when something fails
 
 | What | If it shows up as | Known so far |
 |---|---|---|
 | Cluster Playwright run time varies | slow runs, requests over the 10 s test timeout | 21.6, 15.5 and (with requests and limits) 20.1 min; Compose 18.2 min; load average was about 8 on 4 CPUs just after the first run |
+| Answer while no pod is ready | a database outage looks like a missing page | the ingress answers 404 and the node port refuses; whether it should answer 503 is not decided (phase 6) |
 | Media on the `https` page | images missing on `https://localhost:8443` | media is served from `http://localhost:9091`; not checked in a browser |
 | Production-like overlay | a real deployment fails where the dry run passed | never deployed; the dry run checks the objects only, not the referenced Secrets, addresses or certificate |
 | Headlamp page in a browser | the page is empty or shows errors | only its address and one API request through it were checked |
@@ -254,11 +312,15 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - OOM kill: the kernel stops a container that exceeds its memory limit.
 - metrics-server: the component that reports current CPU and memory use of nodes and pods; the autoscaler reads it too.
 - Headlamp: a web interface to a cluster.
+- startup probe: a check that holds back the other probes until the application has started.
+- pre-stop hook and termination grace period: a pause before a stopping pod's process is told to stop, and the time after which it is killed.
+- management port: a second port that serves health and metrics apart from user traffic.
+- Prometheus: a monitoring system that reads metrics from an application's text endpoint.
 
 ### Key moments
 
 - State tied to one instance, verified in code: Vaadin sessions live in the instance's memory (no Spring Session); the in-memory failure counter `FailureRateLimiter` backs the login, registration, contact reveal, feedback and REST limits, so with N replicas each counts separately; five cleanup schedulers (advertisement, attachment, audit, contact, user) have no lock between instances (whether they are safe to run in parallel is not yet read); the Open Graph and sitemap caches are per instance and harmless.
-- `/health` only reports the process is up and checks no dependency, so it fits liveness, not readiness; no graceful shutdown is configured.
+- `/health` only reports the process is up and checks no dependency; the cluster uses `/livez` and `/readyz` (readiness includes the database). Graceful shutdown is Spring Boot's default.
 - Behind the Ingress the session cookie had no `Secure` attribute with `forward-headers-strategy: framework`; the cluster sets `native`. The application default still has the defect behind any HTTPS proxy: the Compose application showed it for a request with `X-Forwarded-Proto: https`.
 - Decision (user, 2026-11-25): all phases are done. The hosting target is open and Render is dropped. The reasons: load measurement (also in tests), CPU load spread across instances, and readiness for a possible future cluster.
 - Decision (user, 2026-11-25): Kubernetes is optional, the application must work with and without it; the code changes of phase 5 are allowed under that rule; the task starts now.
@@ -279,7 +341,7 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - haiku_decomposition_used: n/a
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
-- adrs_referenced: ADR-097 (marketplace-app), ADR-016 (scripts), ADR-018 (scripts), ADR-019 (scripts), ADR-027 (marketplace-app)
+- adrs_referenced: ADR-097 (marketplace-app), ADR-016 (scripts), ADR-018 (scripts), ADR-019 (scripts), ADR-027 (marketplace-app), ADR-098 (marketplace-app), ADR-025 (marketplace-app)
 
 ### Script/command runs
 - bash .claude/nav/scripts/generate-adr-index.sh | duration_s=n/a | mode=foreground | result=pass
@@ -313,6 +375,15 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - bash scripts/k8s.sh | duration_s=561 | mode=background | result=fail
 - bash scripts/k8s.sh | duration_s=462 | mode=background | result=pass
 - bash scripts/k8s.sh | duration_s=107 | mode=background | result=pass
+- bash scripts/build-and-test.sh --unit --integration --sandbox | duration_s=1375 | mode=background | result=pass
+- bash scripts/deploy-and-run.sh --reset-only-db --dev-tools | duration_s=342 | mode=background | result=pass
+- bash scripts/playwright.sh e2e --full --ux | duration_s=1325 | mode=background | result=pass
+- bash scripts/k8s.sh | duration_s=521 | mode=background | result=pass
+- bash scripts/playwright.sh e2e --full --ux | duration_s=1425 | mode=background | result=pass
+- bash scripts/build-and-test.sh --unit --no-integration --sandbox | duration_s=658 | mode=background | result=pass
+- bash scripts/k8s.sh | duration_s=500 | mode=background | result=pass
+- bash docs/architecture/scripts/generate-architecture-model.sh | duration_s=n/a | mode=background | result=pass
+- bash docs/architecture/scripts/check-architecture-model-freshness.sh | duration_s=271 | mode=background | result=pass
 
 ### Agent calls
 - documentation review of scripts/k8s | subagent_type=general-purpose | tokens=124871 | tool_uses=10 | duration_s=132 | mode=background | batch=solo
@@ -323,4 +394,4 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - sync-docs | scope=scripts/k8s | in_scope=21 | covered=21 | not_covered=0 | not_covered_list=none | confirmed=n/a | rejected=n/a | corrected=8 | level=n/a
 
 ### Commands used
-- /record-decision | uses=2 | failed=0 | note=wrote the new record from a draft the user had already approved; the index script was blocked once by the hook until the scripts rules were read
+- /record-decision | uses=3 | failed=0 | note=wrote the new record from a draft the user had already approved; the index script was blocked once by the hook until the scripts rules were read

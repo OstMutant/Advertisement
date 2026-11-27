@@ -2,6 +2,20 @@
 
 ---
 
+## ADR-098: Actuator serves health and metrics; only health is public, and a cluster moves it to its own port
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Context:** The application had no metrics and its only health check answered `ok` with the database down. A cluster needs probes and metrics, and the application must keep working without one. Every actuator endpoint was already marked as exposed in the configuration.
+
+**Decision:** Spring Boot Actuator with only `health` and `metrics` exposed by default; health shows its status to everyone and details to `ADMIN`; every other exposed endpoint needs `ADMIN`. By configuration a cluster adds a management port with Prometheus (public only there, and no route from outside reaches the port), `/livez` and `/readyz` on the application port, and the database in readiness; liveness checks no external system. `GET /health` stays.
+
+**Rejected alternatives:** A hand-written readiness endpoint (no metrics); the database in liveness (an outage would restart every instance); replacing `GET /health` (its existing clients would break); a separate login for metrics (a second authentication mechanism).
+
+---
+
 ## ADR-097: The application stays deployment-neutral: it runs with and without Kubernetes
 
 **Status:** Accepted
