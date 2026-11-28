@@ -1,9 +1,9 @@
 # Description: Headlamp, a web interface to the local cluster, for verification only: its account
 #   bound to "cluster-admin", a one-replica Deployment with 256Mi of memory (request and limit) and a
-#   50m CPU request, ready once its page answers, and the NodePort Service "headlamp" (node port
-#   30466). There is no login: "-unsafe-use-service-account-token" makes every visitor act as that
-#   account, so whoever reaches the address controls the whole cluster; never for a shared or real
-#   environment.
+#   50m CPU request, naming the cluster "advertisement" in its addresses, ready once its page
+#   answers, and the NodePort Service "headlamp" (node port 30466). There is no login:
+#   "-unsafe-use-service-account-token" makes every visitor act as that account, so whoever reaches
+#   the address controls the whole cluster; never for a shared or real environment.
 # Usage: applied by the group's run script into the namespace "headlamp".
 # Env: None.
 apiVersion: v1
@@ -65,6 +65,8 @@ spec:
           image: ghcr.io/headlamp-k8s/headlamp:v0.46.0
           args:
             - -in-cluster
+            # Without it the name is read from the cluster at start and falls back to "main" while the API is not ready
+            - -in-cluster-context-name=advertisement
             - -plugins-dir=/headlamp/plugins
             - -unsafe-use-service-account-token
           ports:

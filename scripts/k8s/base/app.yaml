@@ -3,11 +3,8 @@
 #   CPU limit, and the Service "app" (8080) inside the cluster. The pod may take 5 minutes to start (GET
 #   /livez), is restarted after 3 failed /livez checks 10 s apart, and gets no traffic after 6 failed
 #   /readyz checks 5 s apart; a stopping pod waits 5 s before the application is told to stop and is
-#   killed after 45 s. The management port 8081 is in no Service.
-#   Plain settings come from the ConfigMap "app-config", passwords and keys from the Secrets "app"
-#   (ADMIN_EMAIL, ADMIN_PASSWORD_HASH), "db" (POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD) and
-#   "storage" (S3_ACCESS_KEY, S3_SECRET_KEY, S3_BUCKET, S3_REGION); S3_PUBLIC_URL is the setting
-#   S3_PUBLIC_BASE_URL followed by the bucket name.
+#   killed after 45 s. The management port 8081 is in no Service. Its settings and credentials come from
+#   the base's environment patch, and the base switches its database migrations off.
 # Usage: included by an environment overlay, which completes the ConfigMap and whose deployer creates
 #   the Secrets.
 # Env: APP_IMAGE (placeholder, filled automatically by the applying script).
@@ -33,6 +30,7 @@ metadata:
   labels:
     app.kubernetes.io/name: app
     app.kubernetes.io/part-of: advertisement
+    advertisement/app-environment: "true"
 spec:
   replicas: 1
   strategy:
@@ -69,51 +67,8 @@ spec:
               memory: 2Gi
             limits:
               memory: 2Gi
-          envFrom:
-            - configMapRef:
-                name: app-config
-            - secretRef:
-                name: app
-          env:
-            - name: DB_NAME
-              valueFrom:
-                secretKeyRef:
-                  name: db
-                  key: POSTGRES_DB
-            - name: DB_USER
-              valueFrom:
-                secretKeyRef:
-                  name: db
-                  key: POSTGRES_USER
-            - name: DB_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: db
-                  key: POSTGRES_PASSWORD
-            - name: S3_BUCKET
-              valueFrom:
-                secretKeyRef:
-                  name: storage
-                  key: S3_BUCKET
-            - name: S3_ACCESS_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: storage
-                  key: S3_ACCESS_KEY
-            - name: S3_SECRET_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: storage
-                  key: S3_SECRET_KEY
-            - name: S3_REGION
-              valueFrom:
-                secretKeyRef:
-                  name: storage
-                  key: S3_REGION
-            - name: S3_PUBLIC_URL
-              value: $(S3_PUBLIC_BASE_URL)/$(S3_BUCKET)
           startupProbe:
-            # Long enough for database migrations, so a migrating pod is not killed while it holds the lock
+            # Room for a slow start on a busy node before the liveness checks begin
             httpGet:
               path: /livez
               port: http

@@ -1,20 +1,51 @@
-# Description: What every environment shares: the application, its Ingress and the ConfigMap
-#   "app-config" with the settings that do not differ between environments (the prod profile, the
-#   database port, a Java heap of at most half the container's memory with the G1 collector, proxy
-#   header handling, Tomcat session metrics, and a management port 8081 with Prometheus metrics, while
-#   /livez and /readyz are answered on the application port, readiness including the database). The generated ConfigMap name ends in a hash of its content, so a changed setting
-#   replaces the application pod. Tomcat itself reads the proxy headers ("native"), so a request that
-#   arrived over HTTPS at the Ingress gets a session cookie marked Secure; they are honoured only from
-#   internal addresses (Tomcat's default trusted proxies).
+# Description: What every environment shares: the application, the database migration Job, the Ingress
+#   and the ConfigMap "app-config" with the settings that do not differ between environments (the prod
+#   profile, the database port, a Java heap of at most half the container's memory with the G1
+#   collector, proxy header handling, Tomcat session metrics, and a management port 8081 with Prometheus
+#   metrics, while /livez and /readyz are answered on the application port, readiness including the
+#   database). The generated ConfigMap name ends in a hash of its content, so a changed setting replaces
+#   the application pod. Both workloads get the same environment through one patch; LIQUIBASE_SHOULD_RUN
+#   is set on each, false on the application and true on the Job, so only the Job changes the schema;
+#   these entries win over the same name in the ConfigMap or the Secret "app". The ConfigMap and the Job
+#   carry the label "advertisement/before-app", as they have to exist before the application. Tomcat
+#   itself reads the proxy headers ("native"), so a request that arrived over HTTPS at the Ingress gets
+#   a session cookie marked Secure; they are honoured only from internal addresses (Tomcat's default
+#   trusted proxies).
 # Usage: included by an environment overlay, never applied on its own.
 # Env: None.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - app.yaml
+  - migration-job.yaml
   - ingress.yaml
+patches:
+  - path: app-environment.yaml
+    target:
+      labelSelector: advertisement/app-environment=true
+  - target:
+      kind: Job
+      name: migrate
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: LIQUIBASE_SHOULD_RUN
+          value: "true"
+  - target:
+      kind: Deployment
+      name: app
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: LIQUIBASE_SHOULD_RUN
+          value: "false"
 configMapGenerator:
   - name: app-config
+    options:
+      labels:
+        advertisement/before-app: "true"
     literals:
       - SPRING_PROFILES_ACTIVE=prod
       - DB_PORT=5432

@@ -2,6 +2,38 @@
 
 ---
 
+## ADR-101: In a cluster the database migrations run in a Job before the application
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Also affects:** scripts
+
+**Context:** Two instances starting at once on an empty database fail while creating the migration tables, as a test showed.
+
+**Decision:** A Job runs the application image with `spring.context.exit=onRefresh` before the application is changed; the application has `LIQUIBASE_SHOULD_RUN=false` and the Job `LIQUIBASE_SHOULD_RUN=true`. Outside a cluster migrations run at start. Until the first production database the schema files are edited in place and databases are recreated; from then on only new change sets compatible with the previous version.
+
+**Consequences:** Applying the manifests without the deployment script starts the application without waiting for the migrations.
+
+**Rejected alternatives:** Relying on restarts; an own lock around the migrations; a migration container in every pod; a separate Liquibase image (a second list of change logs).
+
+---
+
+## ADR-100: In a cluster a user's session stays in one instance
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Context:** Vaadin keeps the session in the instance's memory.
+
+**Decision:** The ingress sends a user to the same instance (sticky sessions); sessions are not replicated. A stopped or scaled-down instance signs its users out, and a settings change does not refresh screens open through another instance. Open goal: the ingress setting.
+
+**Rejected alternatives:** Session replication to an external store (serialising Vaadin sessions, one more service).
+
+---
+
 ## ADR-099: Scheduled cleanups run in every instance, without a lock
 
 **Status:** Accepted

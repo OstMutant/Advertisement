@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
 # ── Header ──────────────────────────────────────────────────────────────────
-# Description: Deploys the application with its base services (PostgreSQL and SeaweedFS) and an
-#   ingress controller into the local kind cluster, for verification only, then checks that PostgreSQL
-#   answers "SELECT 1", that the SeaweedFS shell lists the bucket, that the application answers GET
-#   /readyz over plain HTTP (node port) and over HTTPS (Ingress, with the certificate of the Secret
-#   "app-tls"), that the application port gives no Prometheus metrics, and that the cluster accepts the production-like overlay in a dry run. It also installs
-#   the metrics-server and the web interface Headlamp (no login, full control of the cluster), and checks
-#   that node usage figures are served and that Headlamp lists the namespaces. In Kubernetes it acts only
-#   on cluster "advertisement" (context kind-advertisement, node container advertisement-control-plane):
-#   namespaces advertisement-dev, traefik and headlamp, the metrics-server in "kube-system", the
-#   cluster-wide access objects, IngressClass and APIService these components need, and a dry run in
-#   "default"; first brings up whatever of the cluster, node and namespaces is missing or stopped.
+# Description: Deploys the application with its base services (PostgreSQL and SeaweedFS) and an ingress
+#   controller into the local kind cluster, for verification only. It checks that PostgreSQL answers
+#   "SELECT 1" and that the SeaweedFS shell lists the bucket, then runs the database migrations in a Job
+#   (after waiting for one still running) and changes the application only after it succeeded, and
+#   checks that the application answers GET /readyz over plain HTTP (node port) and over HTTPS (Ingress,
+#   with the certificate of the Secret "app-tls"), that the application port gives no Prometheus
+#   metrics, and that the cluster accepts the production-like overlay in a dry run. It also installs the
+#   metrics-server and the web interface Headlamp (no login, full control of the cluster), and checks
+#   that node usage figures are served and that Headlamp lists the namespaces. In Kubernetes it acts
+#   only on cluster "advertisement" (context kind-advertisement, node container
+#   advertisement-control-plane): namespaces advertisement-dev, traefik and headlamp, the metrics-server
+#   in "kube-system", the cluster-wide access objects, IngressClass and APIService these components
+#   need, and a dry run in "default"; first brings up whatever of the cluster, node and namespaces is
+#   missing or stopped.
 # Usage: bash scripts/k8s.sh -- builds, deploys and checks; takes no arguments, safe to repeat.
 # Uses: bash, kind, docker, docker buildx (through the shared helper that installs it when missing),
 #   kubectl, curl, openssl, python3, sed, grep, head, cut, tail, tr, base64, mktemp, the shared
@@ -22,28 +25,31 @@
 #   SeaweedFS image tag in the SeaweedFS Compose file, the cluster configuration beside this file, the
 #   manifests in base/, overlays/, services/, ingress/, metrics-server/ and headlamp/, the root
 #   Dockerfile with the repo source it builds.
-# Outputs: the cluster created if missing, its node container started if stopped, its kubeconfig
-#   entry written again and made the current context, the namespaces created if missing; docker buildx
+# Outputs: the cluster created if missing, its node container started if stopped, its kubeconfig entry
+#   written again and made the current context, the namespaces created if missing; docker buildx
 #   installed into ~/.docker/cli-plugins/ and the Dockerfile's base images pulled if missing; the image
 #   "advertisement-marketplace-app" built (tags "k8s" and the first 12 characters of its image id,
 #   earlier tags stay) and loaded into the cluster; the ingress controller, the metrics-server and
-#   Headlamp on http://localhost:8466; Secrets "db", "storage" and
-#   "app" (values from .env, handed over through owner-only temporary files removed on exit) and
-#   "app-tls" (a self-signed certificate for localhost, created when missing or expiring within 30
-#   days), StatefulSets "db" and "seaweedfs", Deployment "app", their Services, the Ingress, a
-#   ConfigMap "app-config-<hash>" (earlier ones stay), Job "seaweedfs-bucket" (deleted and created
-#   again on every run); the application on http://localhost:8091 and https://localhost:8443, the S3
-#   port on 9091; progress and check results on stdout, errors, the log of a bucket Job that did not
-#   complete and of an application or component that did not start on stderr. Waits up to 120 s for the
-#   cluster API, then up to 120 s for the node, up to 300 s for each rollout and for the Job, up to 120 s
-#   for the usage figures, and starts retries of each checked address for up to 60 s (10 s per attempt).
-#   A changed Secret "db", "storage" or "app" replaces the pods that read it; a changed database name,
-#   user or password, or administrator email or password hash, is not applied to an existing database
-#   volume; a previous bucket stays.
+#   Headlamp on http://localhost:8466; Secrets "db", "storage" and "app" (values from .env, handed over
+#   through owner-only temporary files removed on exit) and "app-tls" (a self-signed certificate for
+#   localhost, created when missing or expiring within 30 days), StatefulSets "db" and "seaweedfs",
+#   Deployment "app", their Services, the Ingress, a ConfigMap "app-config-<hash>" (earlier ones stay),
+#   Job "seaweedfs-bucket" and Job "migrate" (both deleted and created again on every run); the database
+#   schema brought up to date by the Job "migrate", with the administrator account created while the
+#   user table is empty; the application on http://localhost:8091 and https://localhost:8443, the S3
+#   port on 9091; progress and check results on stdout, errors, the log of a bucket or migration Job
+#   that did not complete and of an application or component that did not start on stderr. Waits up to
+#   120 s for the cluster API, then up to 120 s for the node, up to 300 s for each rollout and for the
+#   bucket Job, up to 1320 s for the migration Job and as long again for one still running, up to 300 s
+#   for its removal, up to 120 s for the usage figures, and starts retries of each checked address for
+#   up to 60 s (10 s per attempt). A changed Secret "db", "storage" or "app" replaces the pods that read
+#   it; a changed database name, user or password, or administrator email or password hash, is not
+#   applied to an existing database volume; a previous bucket stays.
 # Returns: 0 when everything is deployed and passes its checks; 1 on a missing setting or SeaweedFS
 #   image tag, arguments given, an existing cluster without the port mappings, a cluster API not ready
-#   in time, an incomplete bucket Job, an application or component that does not start, usage figures
-#   not served in time or a failed check; otherwise the failing command's status.
+#   in time, an incomplete bucket Job, a migration Job that fails or does not end in time, an
+#   application or component that does not start, usage figures not served in time or a failed check;
+#   otherwise the failing command's status.
 # ────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
@@ -66,6 +72,8 @@ WEB_UI_NAMESPACE=headlamp
 WEB_UI_URL=http://localhost:8466
 METRICS_TIMEOUT_SECONDS=120
 ANSWER_TIMEOUT_SECONDS=60
+# Longer than both attempts of the migration Job together, so the Job reports its failure first.
+MIGRATION_TIMEOUT_SECONDS=1320
 TLS_RENEW_SECONDS=$((30 * 24 * 3600))
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
@@ -195,6 +203,20 @@ deploy_component() {
   fi
 }
 
+# Waits until the Job "migrate" ends; succeeds when it completed, fails when it failed or the time is up.
+await_migrations() {
+  local end=$((SECONDS + MIGRATION_TIMEOUT_SECONDS)) state
+  while [ $SECONDS -lt $end ]; do
+    state="$(kc get job migrate -o jsonpath='{.status.conditions[?(@.status=="True")].type}')"
+    case " $state " in
+      *" Complete "*) return 0 ;;
+      *" Failed "*) return 1 ;;
+    esac
+    sleep 2
+  done
+  return 1
+}
+
 echo "=== Image ==="
 ensure_buildx
 docker_pull_missing_bases "$ROOT/Dockerfile"
@@ -257,8 +279,23 @@ BUCKETS="$(kc exec seaweedfs-0 -- sh -c 'echo s3.bucket.list | weed shell -maste
 grep -qE "(^|[[:space:]])${S3_BUCKET}([[:space:]]|$)" <<<"$BUCKETS" || fail "bucket $S3_BUCKET is not listed: $BUCKETS"
 echo "SeaweedFS lists bucket $S3_BUCKET."
 
+kubectl kustomize "$K8S/overlays/dev" | fill > "$SECRETS_DIR/application.yaml"
+
+echo "=== Migrations ==="
+# A migration still running is waited for, as deleting it would cut it off and leave the lock taken.
+if [ -n "$(kc get job migrate --ignore-not-found -o name)" ]; then
+  await_migrations || true
+  kc delete job migrate --cascade=foreground --timeout="$ROLLOUT_TIMEOUT"
+fi
+kc apply -f "$SECRETS_DIR/application.yaml" -l advertisement/before-app=true
+if ! await_migrations; then
+  kc logs -l batch.kubernetes.io/job-name=migrate --prefix --tail=40 >&2 || true
+  fail "the database migration did not complete; the application was not changed"
+fi
+echo "Database migrations ran."
+
 echo "=== Application ==="
-kubectl kustomize "$K8S/overlays/dev" | fill | kc apply -f -
+kc apply -f "$SECRETS_DIR/application.yaml"
 if ! kc rollout status deployment/app --timeout="$ROLLOUT_TIMEOUT"; then
   kc logs deployment/app --tail=60 >&2 || true
   fail "the application did not start"

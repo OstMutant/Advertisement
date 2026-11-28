@@ -187,7 +187,7 @@ Results (2026-11-26):
 - Memory peaks: Headlamp 47 MiB of 256 MiB; metrics-server 19 MiB, with the upstream request of 200Mi and no limit. No out-of-memory event.
 - The browser suite was not repeated; the application's manifests did not change. The Headlamp page was not checked in a browser.
 
-### Phase 5: Application changes the cluster needs (decisions accepted 2026-11-27)
+### Phase 5: Application changes the cluster needs (steps 5.1, 5.2 and 5.4 done 2026-11-28; 5.3 postponed)
 
 Found in the code (2026-11-27):
 - `/health` always answers `ok`; there is no actuator and no metrics library. `application.yml` already says to expose every actuator endpoint, which does nothing only because actuator is absent (improvement-036 has an approved plan for it; its notes about Render no longer apply).
@@ -265,12 +265,68 @@ Overlaps to handle when the branches meet:
 - It registers the site's client at start-up; whether several instances may do that at once has to be checked.
 - It has one public sign-in address, while the cluster answers on `http://localhost:8091` (browser tests) and `https://localhost:8443`; sign-in will most likely work on one of them only, so one is chosen.
 
+#### Step 5.4: records of the session and migration decisions; migrations in a Job (done, 2026-11-28)
+
+Found while preparing: while no production database exists the schema change files are edited in place and databases are recreated (recorded decisions and the plan of improvement-266), so a new instance does not start on a database created before such an edit; the compatibility rule of decision 5 can only start with the first production database.
+
+1. Integration test: two instances run every starter's migration at the same time on an empty database; on a failure stop and report.
+2. Two records through `/record-decision` in `marketplace-app` (text shown before writing): sessions stay in one instance with sticky sessions at the ingress; migrations run at every start, as described above.
+3. Task file updated, the architecture map regenerated and checked.
+
+Test result (2026-11-27): `ConcurrentMigrationTest` failed in 3 of 5 rounds, all with one cause: two instances create the table `databasechangelog` at the same moment on an empty database and one fails (`duplicate key ... pg_type_typname_nsp_index`), because the Liquibase lock cannot protect the creation of its own tables. Not yet checked: whether the failed instance succeeds when started again, and a concurrent start on an already migrated database. Stopped here as planned; the way to handle it awaits a decision.
+
+Decision (user, 2026-11-27): the migrations get their own step before the application, the highest-quality option; a restart of the failed instance and a lock of the application's own were not chosen.
+
+Plan (2026-11-27, awaiting approval):
+1. No application code (found while starting, awaiting approval): Liquibase 5.0.4 itself skips every `SpringLiquibase` when its setting `liquibase.shouldRun` is false (environment variable `LIQUIBASE_SHOULD_RUN`, read in `SpringLiquibase.afterPropertiesSet`), so no property, post-processor or unit test is added; a post-processor would also have branched on a bean's type.
+2. Migration run: the same image and settings with `spring.context.exit=onRefresh` (Spring Framework): every bean is created, the migrations run, and the process ends with status 0 before any server, schedule or start-up listener starts; a failed migration ends it with a failure status.
+3. Cluster: Job `migrate` with that property and migrations on; the application Deployment gets `LIQUIBASE_SHOULD_RUN=false`. Database, storage and settings of both come from one shared patch, so no variable is written twice. `run.sh` renders the overlay once, applies the settings and the Job, waits for the Job, and applies the application only after it succeeded; a failed Job stops the script with its log and leaves the running application untouched.
+4. `ConcurrentMigrationTest` is removed: it showed the failure that this step avoids in the cluster; outside a cluster the application runs as one instance and migrates at start as today.
+5. Verification: unit and integration tests; Compose redeploy and the full browser suite (default behaviour); cluster from an empty database: the Job's log shows the change sets, the application's log shows none run, the full browser suite; a repeated script run; a run with a database address the Job cannot reach (temporary, not committed) stops before the application changes.
+6. Records through `/record-decision` (texts shown before writing): sessions stay in one instance with sticky sessions at the ingress; migrations as above, with schema files edited in place until the first production database and only compatible new change sets after it. Headers, READMEs, task file, architecture map.
+
+Progress (2026-11-27): the Job, the shared environment patch, the script and the README are written (no application code); `ConcurrentMigrationTest` removed. From an empty database: the Job completed in 31 s with 12 change sets, no server or start-up work; the application logged 11 skipped Liquibase runs and ran none; one administrator; one memory sample of the Job 253 MiB of 1 GiB. The script then failed at the Headlamp check: Headlamp derives the cluster name at its start and fell back to `main` after a restart of the machine, when the cluster API was not yet answering. Proposed fix, awaiting approval: `-in-cluster-context-name` in the Headlamp manifest. Remaining: repeated run, the unreachable-database run, browser suite, records, map.
+
+- Headlamp name fixed (approved). The repeated run then failed in the new check: on an up-to-date database Liquibase logs `Database is up to date` and no `Update command completed successfully`, so the script reported that no migration ran although the Job had checked all 11 change logs. Proposed fix, awaiting approval: require `UPDATE SUMMARY`, which both cases log. The unreachable-database run has not started.
+- Fixes approved and verified: with `UPDATE SUMMARY` the repeated run passed (271 s); with a database name the Job cannot resolve, the Job failed after 3 attempts, the script exited 1 (278 s) and the application kept the same pod and deployment generation and answered `/readyz`.
+- Quality change (approved): the log check was replaced by `LIQUIBASE_SHOULD_RUN="true"` set on the Job. Deployment passed (254 s); the Job checked 11 change logs, the application skipped 11.
+- Browser suite on the cluster: 69 passed, 1 skipped as planned, 1 flaky (11.9 min): `04-provider-profile-flow.spec.js:1129` failed once because the login form did not appear within 5 s after the click, while the page was navigating, and passed on retry. The application log showed no related error. Cause not established.
+- The failed test repeated 10 times on the cluster (`--repeat-each 10`, 2 workers): it failed once on its first attempt and passed on retry, so the failure repeats. Stopped as planned; the cause is not established.
+- Comparison (approved), the same test 30 times in the cluster: on the state before step 5.4 (commit `cc0d9f41`, from a temporary worktree) 30 passed, 1 flaky; on the current state 29 passed, 2 flaky. All three failures show the page navigating to `/` again while the test acts on it (login form, login button, catalogue query). The failure exists without step 5.4; one run each does not show whether the rates differ, and the cause is not established.
+
+#### The unstable system clock (solved 2026-11-28) and the end of step 5.4
+
+Browser test investigation (`04-provider-profile-flow.spec.js:1129`, "non-privileged non-owner sees no Edit button"):
+- Full suite on the cluster: 1 flaky. Repeated 10 times: 1 flaky. Repeated 30 times: 1 flaky on the state before step 5.4 (commit `cc0d9f41`) and 2 on the current state, one of them in the setup test; so the failure does not come from step 5.4.
+- Browser traces of the two failures of the last run: right after a page load the server answered a framework request with `sessionExpired`, so the page reloaded while the test acted on it. In one of them the request before it answered "Internal error"; the application log has the matching `NullPointerException` in Vaadin `MetadataWriter.createMetadata` (`UI.getSession()` is null).
+- The system clock of the Docker virtual machine steps. Measured in the working container: in 100 s, four jumps of 2.7 s forward (about every 33 s) and one of 9066 s back followed by 9069 s forward. A browser trace also holds a request stamped 20:44 among requests of 22:05. No running container has a time service. The time on the host laptop had been wrong the day before.
+- Likely chain, not yet proven for these failures: a large step makes a new session look idle for hours, the server expires it, the page reloads.
+- No change to the code or the tests: a work-around there would hide the cause.
+
+Clock check used (run in the working container; a stable clock reports no step):
+```bash
+python3 -I -c 'import time
+p = time.time() - time.monotonic(); end = time.monotonic() + 100; steps = []
+while time.monotonic() < end:
+    time.sleep(0.2); o = time.time() - time.monotonic()
+    if abs(o - p) > 0.3: steps.append((time.strftime("%H:%M:%S", time.gmtime()), round(o - p, 3)))
+    p = o
+print(len(steps), steps)'
+```
+
+Solved (2026-11-28): after the host time was synchronised and the laptop restarted, 100 s measurements before and after the test showed no clock step, the test passed 30 of 30 without a retry (31 with the setup test), and the application logged no error. `bash scripts/k8s.sh` passed first (259 s) and restored the cluster access. The cause is taken as confirmed; steps 3 to 5 below remain.
+
+Done on the host (user): synchronised the Windows time (`w32tm`, run as administrator) and restarted the laptop. If the clock steps again: look for another time synchronisation program.
+
+Step 5.4 closed (2026-11-28): the lock check and the documentation review are above; ADR-100 and ADR-101 written to `marketplace-app/DECISIONS.md`. Their numbers can collide with the branch of improvement-261, see step 5.3. Phase 5 is done except step 5.3, which waits for improvement-261. Next, as agreed: code review, security review and documentation sync over the whole task before phase 6, each planned and approved on its own.
+
 ### Not verified or not explained (as of 2026-11-26): look here first when something fails
 
 | What | If it shows up as | Known so far |
 |---|---|---|
 | Cluster Playwright run time varies | slow runs, requests over the 10 s test timeout | 21.6, 15.5 and (with requests and limits) 20.1 min; Compose 18.2 min; load average was about 8 on 4 CPUs just after the first run |
 | Answer while no pod is ready | a database outage looks like a missing page | the ingress answers 404 and the node port refuses; whether it should answer 503 is not decided (phase 6) |
+| The page reloads during a browser test | a first attempt times out while Playwright reports a navigation to `/` | solved 2026-11-28: the system clock of the Docker virtual machine stepped; after a restart of the host the same test passed 30 times. If it returns, run the clock check of the resume point first |
 | Media on the `https` page | images missing on `https://localhost:8443` | media is served from `http://localhost:9091`; not checked in a browser |
 | Production-like overlay | a real deployment fails where the dry run passed | never deployed; the dry run checks the objects only, not the referenced Secrets, addresses or certificate |
 | Headlamp page in a browser | the page is empty or shows errors | only its address and one API request through it were checked |
@@ -351,7 +407,7 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 ## Operational notes
 - token_cost_review: n/a
 - token_cost_research: n/a
-- token_cost_verification: 271078
+- token_cost_verification: 462845
 - review_signal_ratio: n/a
 - context_loading_task_type: Cross-module feature
 - context_loading_consulted: yes
@@ -362,7 +418,7 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - haiku_decomposition_used: n/a
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
-- adrs_referenced: ADR-097 (marketplace-app), ADR-016 (scripts), ADR-018 (scripts), ADR-019 (scripts), ADR-027 (marketplace-app), ADR-098 (marketplace-app), ADR-025 (marketplace-app), ADR-099 (marketplace-app)
+- adrs_referenced: ADR-097 (marketplace-app), ADR-016 (scripts), ADR-018 (scripts), ADR-019 (scripts), ADR-027 (marketplace-app), ADR-098 (marketplace-app), ADR-025 (marketplace-app), ADR-099 (marketplace-app), ADR-100 (marketplace-app), ADR-101 (marketplace-app)
 
 ### Script/command runs
 - bash .claude/nav/scripts/generate-adr-index.sh | duration_s=n/a | mode=foreground | result=pass
@@ -409,14 +465,42 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - bash .claude/nav/scripts/generate-adr-index.sh | duration_s=n/a | mode=background | result=pass
 - bash docs/architecture/scripts/generate-architecture-model.sh | duration_s=255 | mode=background | result=pass
 - bash docs/architecture/scripts/check-architecture-model-freshness.sh | duration_s=255 | mode=background | result=pass
+- bash scripts/build-and-test.sh --no-unit --integration-test ConcurrentMigrationTest --sandbox | duration_s=212 | mode=background | result=fail
+- bash scripts/k8s.sh | duration_s=329 | mode=background | result=fail
+- bash scripts/k8s.sh | duration_s=233 | mode=background | result=fail
+- bash scripts/k8s.sh | duration_s=271 | mode=background | result=pass
+- bash scripts/k8s.sh | duration_s=278 | mode=background | result=fail
+- bash scripts/k8s.sh | duration_s=254 | mode=background | result=pass
+- bash scripts/playwright.sh e2e --full --ux | duration_s=797 | mode=background | result=pass
+- bash scripts/playwright.sh 04-provider-profile-flow --grep (one test) --repeat-each 10 --ux | duration_s=114 | mode=background | result=pass
+- bash scripts/k8s.sh (worktree of the previous commit) | duration_s=205 | mode=background | result=pass
+- bash scripts/playwright.sh 04-provider-profile-flow --grep (one test) --repeat-each 30 --ux | duration_s=307 | mode=background | result=pass
+- bash scripts/k8s.sh | duration_s=284 | mode=background | result=pass
+- bash scripts/playwright.sh 04-provider-profile-flow --grep (one test) --repeat-each 30 --ux | duration_s=305 | mode=background | result=pass
+- bash scripts/k8s.sh | duration_s=259 | mode=background | result=pass
+- bash scripts/playwright.sh 04-provider-profile-flow --grep (one test) --repeat-each 30 --ux | duration_s=301 | mode=background | result=pass
+- bash scripts/k8s.sh | duration_s=275 | mode=background | result=pass
+- bash scripts/k8s.sh | duration_s=115 | mode=background | result=pass
+- bash scripts/k8s.sh | duration_s=112 | mode=background | result=pass
+- bash scripts/k8s.sh | duration_s=731 | mode=background | result=fail
+- bash scripts/k8s.sh | duration_s=115 | mode=background | result=pass
+- bash scripts/k8s.sh | duration_s=282 | mode=background | result=pass
+- bash scripts/k8s.sh | duration_s=176 | mode=background | result=pass
+- bash scripts/k8s.sh | duration_s=386 | mode=background | result=fail
+- bash scripts/k8s.sh | duration_s=110 | mode=background | result=pass
+- bash .claude/nav/scripts/generate-adr-index.sh | duration_s=n/a | mode=background | result=pass
+- bash docs/architecture/scripts/generate-architecture-model.sh | duration_s=260 | mode=background | result=pass
+- bash docs/architecture/scripts/check-architecture-model-freshness.sh | duration_s=253 | mode=background | result=pass
 
 ### Agent calls
 - documentation review of scripts/k8s | subagent_type=general-purpose | tokens=124871 | tool_uses=10 | duration_s=132 | mode=background | batch=solo
 - documentation review of scripts/k8s, phase 4 | subagent_type=general-purpose | tokens=146207 | tool_uses=15 | duration_s=392 | mode=background | batch=solo
+- documentation review of step 5.4 | subagent_type=general-purpose | tokens=191767 | tool_uses=17 | duration_s=175 | mode=background | batch=solo
 
 ### Coverage
 - sync-docs | scope=scripts/k8s | in_scope=8 | covered=8 | not_covered=0 | not_covered_list=none | confirmed=n/a | rejected=n/a | corrected=6 | level=n/a
 - sync-docs | scope=scripts/k8s | in_scope=21 | covered=21 | not_covered=0 | not_covered_list=none | confirmed=n/a | rejected=n/a | corrected=8 | level=n/a
+- sync-docs | scope=scripts/k8s step 5.4 | in_scope=24 | covered=24 | not_covered=0 | not_covered_list=none | confirmed=n/a | rejected=n/a | corrected=6 | level=n/a
 
 ### Commands used
-- /record-decision | uses=4 | failed=0 | note=wrote the new record from a draft the user had already approved; the index script was blocked once by the hook until the scripts rules were read
+- /record-decision | uses=5 | failed=0 | note=wrote the new record from a draft the user had already approved; the index script was blocked once by the hook until the scripts rules were read
