@@ -20,6 +20,53 @@ kubectl --context kind-advertisement get pods -A
 Without `kubectl` on your machine, the node has its own: in Docker Desktop open the container's
 **Exec** tab and run `kubectl --kubeconfig /etc/kubernetes/admin.conf get pods -A`.
 
+## Choosing between Docker Compose and the cluster
+
+There is no switch in the application: the script you run decides. Both can run side by side, each
+with its own database and storage. Addresses: [`INFRASTRUCTURE.md`](../../INFRASTRUCTURE.md).
+
+| | Docker Compose | Cluster |
+|---|---|---|
+| Start | `bash scripts/deploy-and-run.sh` | `bash scripts/k8s.sh` |
+| In Docker | one container per service | one node container holding everything |
+| Requests reach the application | directly | through the ingress controller |
+| Application instances | one | several |
+| Database migrations | run by the application at start | run by a Job before the application |
+| MCP server | keeps sessions | keeps no sessions |
+
+## Browser tests against the cluster
+
+```bash
+APP_URL=http://localhost:8091 APP_CONTAINER=advertisement-control-plane DB_PORT=1 \
+  bash scripts/playwright.sh e2e --full --ux
+```
+
+`APP_CONTAINER` names the node container, which passes the runner's check for a running
+application. `DB_PORT=1` matches no container, so the runner skips its database reset and prints a
+warning: the cluster database keeps its data between runs.
+
+The run writes the same report and run log as a run against Docker Compose (see the `Outputs` of
+[`playwright/run.sh`](../../playwright/run.sh)), so each run overwrites the previous one. Both use
+the same test container by default: do not run them at the same time.
+
+The application logs are not copied. Read them right after the run, as they are gone once a pod is
+replaced:
+
+```bash
+kubectl --context kind-advertisement -n advertisement-dev logs <pod>
+```
+
+Unit tests, integration tests, Sonar and the run history belong to the local CI, which does not use
+the cluster.
+
+## Stopping the cluster
+
+```bash
+docker stop advertisement-control-plane
+```
+
+The data stays, and the next `bash scripts/k8s.sh` starts the node again.
+
 ## Flow
 
 Entry point: [`scripts/k8s.sh`](../k8s.sh).
