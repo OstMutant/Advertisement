@@ -75,9 +75,15 @@ declare -A SCRIPT_GROUP_FILE_ORDER=(
   [playwright/e2e]="_helpers.js 01-marketplace-empty-flow.spec.js 02-marketplace-authentication-flow.spec.js 03-marketplace-promotion-flow.spec.js 04-provider-profile-flow.spec.js 05-marketplace-advertisement-flow.spec.js 06-seed-filter-sort-pagination.spec.js 07-marketplace-delete-flow.spec.js 08-accessibility.spec.js 09-rest-api-swagger.spec.js 10-rest-api-flow.spec.js 11-api-flow-runner.spec.js 12-actuator.spec.js"
   [playwright/e2e/_flows]="auth.flow.js signup.flow.js advertisement.flow.js advertisement-filter.flow.js filter.flow.js category.flow.js city.flow.js attachment.flow.js audit.flow.js timeline.flow.js entity-activity.flow.js delete.flow.js user-management.flow.js settings.flow.js language-switch.flow.js seed.flow.js"
 )
-# Files of one script-group directory: those named in SCRIPT_GROUP_FILE_ORDER first, in that order,
-# then every other matching file alphabetically, so a new file shows up without editing the table.
-# *.md is matched so a markdown-only directory is not an empty card; README.md renders separately.
+#######################################
+# Lists the files of one script-group directory: those named in SCRIPT_GROUP_FILE_ORDER first, in that
+# order, then every other matching file alphabetically; README.md is left out, other *.md files are
+# listed so that a markdown-only directory is not an empty card.
+# Globals: reads REPO_ROOT, SCRIPT_GROUP_FILE_ORDER.
+# Arguments: $1 - the directory, relative to the repository root.
+# Outputs: one file name per line.
+# Returns: the status of its last command.
+#######################################
 script_group_files_list() {
   local d="$1" f ordered="" found
   found="$(find "$REPO_ROOT/$d" -maxdepth 1 \( -name '*.sh' -o -name '*.js' -o -name '*.bat' -o -name '*.yml' -o -name '*.yaml' -o -name '*.properties' -o -name '*.md' -o -name 'Dockerfile' \) -printf '%f\n' 2>/dev/null | grep -v '^README\.md$' | sort)"
@@ -91,6 +97,14 @@ script_group_files_list() {
   printf '%s' "$ordered"
   printf '%s\n' "$found" | grep -vxF -f <(printf '%s' "$ordered") || true
 }
+#######################################
+# Gives a module's DECISIONS.md as JSON, or null without --with-adr-details, without the file or for a
+# module not listed in FULL_DECISIONS_MODULES.
+# Globals: reads REPO_ROOT, WITH_ADR_DETAILS, FULL_DECISIONS_MODULES.
+# Arguments: $1 - the module directory.
+# Outputs: the JSON or null on stdout.
+# Returns: the status of its last command.
+#######################################
 decisions_json_for() {
   local module="$1"
   # Off by default (see --with-adr-details above) -- full ADR-body embedding accounts for
@@ -107,26 +121,41 @@ decisions_json_for() {
   run_node "$REPO_ROOT/.claude/nav/scripts/md-to-decisions-json.js" --stdout "$module"
 }
 
-# A SCRIPT_GROUP or MODULE dir's own README.md (if it has one), read raw via Node's
-# JSON.stringify -- json_escape() strips newlines, unsuitable for multi-paragraph content. Always
-# embedded (unlike decisions_json_for(), which is opt-in behind --with-adr-details) -- a README is
-# orders of magnitude smaller than a full ADR history.
+#######################################
+# Gives a directory's README.md as a JSON string, or null without the file; read through Node, as
+# json_escape strips newlines, and embedded without any option, as a README is small.
+# Globals: reads REPO_ROOT.
+# Arguments: $1 - the directory, relative to the repository root.
+# Outputs: the JSON string or null on stdout.
+# Returns: the status of its last command.
+#######################################
 readme_json_for() {
   local dir="$1"
   [ -f "$REPO_ROOT/$dir/README.md" ] || { echo "null"; return; }
   run_node -e 'let d="";process.stdin.on("data",c=>d+=c);process.stdin.on("end",()=>process.stdout.write(JSON.stringify(d)))' < "$REPO_ROOT/$dir/README.md"
 }
 
-# A root-level markdown file (README.md/INFRASTRUCTURE.md), read raw the same way readme_json_for()
-# reads a SCRIPT_GROUP dir's own README.md -- these two aren't SCRIPT_GROUP-scoped, so they need
-# their own path (repo root, not a dir/README.md join).
+#######################################
+# Gives a markdown file of the repository root as a JSON string, or null without the file.
+# Globals: reads REPO_ROOT.
+# Arguments: $1 - the file name.
+# Outputs: the JSON string or null on stdout.
+# Returns: the status of its last command.
+#######################################
 root_md_json_for() {
   local file="$1"
   [ -f "$REPO_ROOT/$file" ] || { echo "null"; return; }
   run_node -e 'let d="";process.stdin.on("data",c=>d+=c);process.stdin.on("end",()=>process.stdout.write(JSON.stringify(d)))' < "$REPO_ROOT/$file"
 }
 
-# The web-page rows (an http:// link in the link cell) of INFRASTRUCTURE.md's "Local Services" table as a JSON array.
+#######################################
+# Gives the web-page rows (an http:// link in the link cell) of INFRASTRUCTURE.md's "Local Services" table
+# as a JSON array.
+# Globals: reads REPO_ROOT.
+# Arguments: none.
+# Outputs: the JSON array on stdout; the reason on stderr on failure.
+# Returns: non-zero without the file, the section or a web-page row.
+#######################################
 services_json() {
   [ -f "$REPO_ROOT/INFRASTRUCTURE.md" ] || { echo "services_json: INFRASTRUCTURE.md not found" >&2; return 1; }
   run_node -e '

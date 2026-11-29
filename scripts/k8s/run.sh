@@ -7,17 +7,17 @@
 #   checks that the application answers GET /readyz over plain HTTP (node port) and over HTTPS (Ingress,
 #   with the certificate of the Secret "app-tls"), that the application port gives no Prometheus
 #   metrics, and that the cluster accepts the production-like overlay in a dry run. It also installs the
-#   metrics-server and the web interface Headlamp (no login, full control of the cluster), and checks
-#   that node usage figures are served and that Headlamp lists the namespaces. In Kubernetes it acts
-#   only on cluster "advertisement" (context kind-advertisement, node container
-#   advertisement-control-plane): namespaces advertisement-dev, traefik and headlamp, the metrics-server
-#   in "kube-system", the cluster-wide access objects, IngressClass and APIService these components
-#   need, and a dry run in "default"; first brings up whatever of the cluster, node and namespaces is
-#   missing or stopped.
+#   metrics-server and the web interface Headlamp (signed in with a token that gives full control of the
+#   cluster), and checks that node usage figures are served and that Headlamp lists the namespaces with
+#   that token and refuses them without it. In Kubernetes it acts only on cluster "advertisement"
+#   (context kind-advertisement, node container advertisement-control-plane): namespaces
+#   advertisement-dev, traefik and headlamp, the metrics-server in "kube-system", the cluster-wide
+#   access objects, IngressClass and APIService these components need, and a dry run in "default"; first
+#   brings up whatever of the cluster, node and namespaces is missing or stopped.
 # Usage: bash scripts/k8s.sh -- builds, deploys and checks; takes no arguments, safe to repeat.
 # Uses: bash, kind, docker, docker buildx (through the shared helper that installs it when missing),
-#   kubectl, curl, openssl, python3, sed, grep, head, cut, tail, tr, base64, mktemp, the shared
-#   project-label, image-pull and Docker-plugin helpers.
+#   kubectl, curl, openssl, sed, grep, head, cut, tail, tr, base64, mktemp, the shared project-label,
+#   image-pull, Docker-plugin and SeaweedFS-settings helpers.
 # Env: the script reads none itself; KUBECONFIG, honoured by kind and kubectl, selects the kubeconfig
 #   file that is written and used.
 # Input: the repo-root .env (PROJECT_LABEL, POSTGRES_IMAGE, DB_NAME, DB_USER, DB_PASSWORD,
@@ -30,26 +30,27 @@
 #   installed into ~/.docker/cli-plugins/ and the Dockerfile's base images pulled if missing; the image
 #   "advertisement-marketplace-app" built (tags "k8s" and the first 12 characters of its image id,
 #   earlier tags stay) and loaded into the cluster; the ingress controller, the metrics-server and
-#   Headlamp on http://localhost:8466; Secrets "db", "storage" and "app" (values from .env, handed over
-#   through owner-only temporary files removed on exit) and "app-tls" (a self-signed certificate for
-#   localhost, created when missing or expiring within 30 days), StatefulSets "db" and "seaweedfs",
-#   Deployment "app", their Services, the Ingress, a ConfigMap "app-config-<hash>" (earlier ones stay),
-#   Job "seaweedfs-bucket" and Job "migrate" (both deleted and created again on every run); the database
-#   schema brought up to date by the Job "migrate", with the administrator account created while the
-#   user table is empty; the application on http://localhost:8091 and https://localhost:8443, the S3
-#   port on 9091; progress and check results on stdout, errors, the log of a bucket or migration Job
-#   that did not complete and of an application or component that did not start on stderr. Waits up to
-#   120 s for the cluster API, then up to 120 s for the node, up to 300 s for each rollout and for the
-#   bucket Job, up to 1320 s for the migration Job and as long again for one still running, up to 300 s
-#   for its removal, up to 120 s for the usage figures, and starts retries of each checked address for
-#   up to 60 s (10 s per attempt). A changed Secret "db", "storage" or "app" replaces the pods that read
-#   it; a changed database name, user or password, or administrator email or password hash, is not
-#   applied to an existing database volume; a previous bucket stays.
+#   Headlamp on http://localhost:8466 with its login token in private/headlamp-token.txt (owner-only,
+#   never printed); Secrets "db", "storage" and "app" (values from .env, handed over through owner-only
+#   temporary files removed on exit) and "app-tls" (a self-signed certificate for localhost, created
+#   when missing or expiring within 30 days), StatefulSets "db" and "seaweedfs", Deployment "app", their
+#   Services, the Ingress, a ConfigMap "app-config-<hash>" (earlier ones stay), Job "seaweedfs-bucket"
+#   and Job "migrate" (both deleted and created again on every run); the database schema brought up to
+#   date by the Job "migrate", with the administrator account created while the user table is empty; the
+#   application on http://localhost:8091 and https://localhost:8443, the S3 port on 9091; progress and
+#   check results on stdout, errors, the log of a bucket or migration Job that did not complete and of
+#   an application or component that did not start on stderr. Waits up to 120 s for the cluster API,
+#   then up to 120 s for the node, up to 300 s for each rollout and for the bucket Job, up to 1320 s for
+#   the migration Job and as long again for one still running, up to 300 s for its removal, up to 120 s
+#   for the usage figures and for the login token, and starts retries of each checked address for up to
+#   60 s (10 s per attempt). A changed Secret "db", "storage" or "app" replaces the pods that read it; a
+#   changed database name, user or password, or administrator email or password hash, is not applied to
+#   an existing database volume; a previous bucket stays.
 # Returns: 0 when everything is deployed and passes its checks; 1 on a missing setting or SeaweedFS
 #   image tag, arguments given, an existing cluster without the port mappings, a cluster API not ready
-#   in time, an incomplete bucket Job, a migration Job that fails or does not end in time, an
-#   application or component that does not start, usage figures not served in time or a failed check;
-#   otherwise the failing command's status.
+#   in time, an incomplete bucket Job, a migration Job that fails or does not end in time (an earlier
+#   one still running is left to run), an application or component that does not start, usage figures
+#   not served in time or a failed check; otherwise the failing command's status.
 # ────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
@@ -58,6 +59,7 @@ K8S="$ROOT/scripts/k8s"
 source "$ROOT/scripts/utils/project-label.sh"
 source "$ROOT/scripts/utils/docker-pull-retry.sh"
 source "$ROOT/scripts/utils/ensure-docker-plugins.sh"
+source "$ROOT/scripts/utils/seaweedfs-s3-config.sh"
 CLUSTER=advertisement
 CONTEXT="kind-$CLUSTER"
 NODE="$CLUSTER-control-plane"
@@ -70,6 +72,7 @@ APP_HTTPS_URL=https://localhost:8443
 INGRESS_NAMESPACE=traefik
 WEB_UI_NAMESPACE=headlamp
 WEB_UI_URL=http://localhost:8466
+WEB_UI_TOKEN_FILE="$ROOT/private/headlamp-token.txt"
 METRICS_TIMEOUT_SECONDS=120
 ANSWER_TIMEOUT_SECONDS=60
 # Longer than both attempts of the migration Job together, so the Job reports its failure first.
@@ -203,7 +206,7 @@ deploy_component() {
   fi
 }
 
-# Waits until the Job "migrate" ends; succeeds when it completed, fails when it failed or the time is up.
+# Waits until the Job "migrate" ends; returns 0 when it completed, 1 when it failed and 2 when the time is up.
 await_migrations() {
   local end=$((SECONDS + MIGRATION_TIMEOUT_SECONDS)) state
   while [ $SECONDS -lt $end ]; do
@@ -214,7 +217,21 @@ await_migrations() {
     esac
     sleep 2
   done
-  return 1
+  return 2
+}
+
+# Writes the web interface's login token to the owner-only token file and to a header file for curl; never prints it.
+write_login_token() {
+  local token="" end=$((SECONDS + API_TIMEOUT_SECONDS))
+  while [ -z "$token" ]; do
+    token="$(kc --namespace "$WEB_UI_NAMESPACE" get secret headlamp-admin-token -o jsonpath='{.data.token}' | base64 -d)"
+    [ -n "$token" ] || { [ $SECONDS -lt $end ] || fail "the login token is not issued within ${API_TIMEOUT_SECONDS}s"; sleep 1; }
+  done
+  mkdir -p "$(dirname "$WEB_UI_TOKEN_FILE")"
+  printf '%s\n' "$token" > "$WEB_UI_TOKEN_FILE"
+  chmod 600 "$WEB_UI_TOKEN_FILE"
+  printf 'Authorization: Bearer %s\n' "$token" > "$SECRETS_DIR/authorization.header"
+  echo "Login token for $WEB_UI_URL written to $WEB_UI_TOKEN_FILE."
 }
 
 echo "=== Image ==="
@@ -242,14 +259,7 @@ printf '%s' "$S3_ACCESS_KEY" > "$SECRETS_DIR/storage/S3_ACCESS_KEY"
 printf '%s' "$S3_SECRET_KEY" > "$SECRETS_DIR/storage/S3_SECRET_KEY"
 printf '%s' "$S3_BUCKET" > "$SECRETS_DIR/storage/S3_BUCKET"
 printf '%s' "$S3_REGION" > "$SECRETS_DIR/storage/S3_REGION"
-# SeaweedFS identities: an admin with the configured keys, anonymous read of the bucket.
-AK="$S3_ACCESS_KEY" SK="$S3_SECRET_KEY" BK="$S3_BUCKET" python3 -I -c '
-import json, os
-admin = {"name": "admin", "credentials": [{"accessKey": os.environ["AK"], "secretKey": os.environ["SK"]}],
-         "actions": ["Admin", "Read", "Write", "List", "Tagging"]}
-anonymous = {"name": "anonymous", "actions": ["Read:" + os.environ["BK"]]}
-print(json.dumps({"identities": [admin, anonymous]}))
-' > "$SECRETS_DIR/storage/s3.json"
+S3_ACCESS_KEY="$S3_ACCESS_KEY" S3_SECRET_KEY="$S3_SECRET_KEY" S3_BUCKET="$S3_BUCKET" write_s3_config "$SECRETS_DIR/storage/s3.json"
 apply_secret db
 apply_secret storage
 apply_secret app
@@ -284,7 +294,10 @@ kubectl kustomize "$K8S/overlays/dev" | fill > "$SECRETS_DIR/application.yaml"
 echo "=== Migrations ==="
 # A migration still running is waited for, as deleting it would cut it off and leave the lock taken.
 if [ -n "$(kc get job migrate --ignore-not-found -o name)" ]; then
-  await_migrations || true
+  status=0
+  await_migrations || status=$?
+  [ "$status" -ne 2 ] ||
+    fail "the earlier migration Job is still running after ${MIGRATION_TIMEOUT_SECONDS}s and was left to run"
   kc delete job migrate --cascade=foreground --timeout="$ROLLOUT_TIMEOUT"
 fi
 kc apply -f "$SECRETS_DIR/application.yaml" -l advertisement/before-app=true
@@ -301,7 +314,10 @@ if ! kc rollout status deployment/app --timeout="$ROLLOUT_TIMEOUT"; then
   fail "the application did not start"
 fi
 require_answer "$APP_URL/readyz"
-if curl -sS --max-time 10 "$APP_URL/actuator/prometheus" | grep -q '^jvm_'; then
+# Saved first: with pipefail, grep closing a pipe early would turn a match into a failed command.
+curl -sS --max-time 10 -o "$SECRETS_DIR/metrics.txt" "$APP_URL/actuator/prometheus" ||
+  fail "no answer from $APP_URL/actuator/prometheus"
+if grep -q '^jvm_' "$SECRETS_DIR/metrics.txt"; then
   fail "$APP_URL/actuator/prometheus gives metrics on the application port"
 fi
 # The certificate is self-signed, so it is its own authority: only the one in the Secret is accepted.
@@ -311,7 +327,7 @@ require_answer --cacert "$SECRETS_DIR/served.crt" "$APP_HTTPS_URL/readyz"
 echo "=== Usage figures ==="
 deploy_component kube-system metrics-server/metrics-server.yaml metrics-server
 end=$((SECONDS + METRICS_TIMEOUT_SECONDS))
-until kc get --raw=/apis/metrics.k8s.io/v1beta1/nodes 2>/dev/null | grep -q '"usage"'; do
+until usage="$(kc get --raw=/apis/metrics.k8s.io/v1beta1/nodes 2>/dev/null || true)" && [[ $usage == *'"usage"'* ]]; do
   [ $SECONDS -lt $end ] || fail "node usage figures are not served within ${METRICS_TIMEOUT_SECONDS}s"
   sleep 2
 done
@@ -320,7 +336,12 @@ echo "Node usage figures are served."
 echo "=== Web interface ==="
 deploy_component "$WEB_UI_NAMESPACE" headlamp/headlamp.yaml headlamp
 require_answer "$WEB_UI_URL/"
-require_answer "$WEB_UI_URL/clusters/$CLUSTER/api/v1/namespaces"
+namespaces_url="$WEB_UI_URL/clusters/$CLUSTER/api/v1/namespaces"
+code="$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$namespaces_url")"
+[[ $code == 401 || $code == 403 ]] || fail "$namespaces_url answers $code without a token"
+echo "$namespaces_url is refused without a token."
+write_login_token
+require_answer -H "@$SECRETS_DIR/authorization.header" "$namespaces_url"
 
 echo "=== Production-like overlay ==="
 # In a namespace without the application, so the dry run checks new objects instead of changes to these.

@@ -51,7 +51,9 @@ flowchart TD
     J --> K[check database and bucket]
     K --> R[/base//]
     R --> M1{a migration Job exists?}
-    M1 -->|yes| M2b[wait for it to end,<br/>delete it]
+    M1 -->|yes| M1w{ended within<br/>the wait?}
+    M1w -->|no| M1s([stop: the Job is<br/>left to run])
+    M1w -->|yes| M2b[delete it]
     M1 -->|no| M3
     M2b --> M3[apply the settings and the migration<br/>Job of overlays/dev/]
     M3 --> M4{Job succeeded?}
@@ -67,10 +69,8 @@ flowchart TD
 
 ## A migration stopped halfway
 
-A migration Job that is killed while it changes the schema can leave the migration lock taken. This
-can stay unnoticed until a later Job has a change to apply and fails; its log names the holder
-(`Could not acquire change log lock`). After making sure no Job is running, release the lock and run
-the script again:
+If a later migration fails with `Could not acquire change log lock` and no Job is running, release the
+lock and run the script again:
 
 ```bash
 kubectl --context kind-advertisement -n advertisement-dev exec db-0 -- sh -c \

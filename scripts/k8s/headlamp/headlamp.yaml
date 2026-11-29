@@ -1,9 +1,9 @@
-# Description: Headlamp, a web interface to the local cluster, for verification only: its account
-#   bound to "cluster-admin", a one-replica Deployment with 256Mi of memory (request and limit) and a
-#   50m CPU request, naming the cluster "advertisement" in its addresses, ready once its page
-#   answers, and the NodePort Service "headlamp" (node port 30466). There is no login:
-#   "-unsafe-use-service-account-token" makes every visitor act as that account, so whoever reaches
-#   the address controls the whole cluster; never for a shared or real environment.
+# Description: Headlamp, a web interface to the local cluster, for verification only: a one-replica
+#   Deployment with 256Mi of memory (request and limit) and a 50m CPU request, naming the cluster
+#   "advertisement" in its addresses, ready once its page answers, and the NodePort Service "headlamp"
+#   (node port 30466). Its own account has no rights; a person signs in with the token of the account
+#   "headlamp-admin", which is bound to "cluster-admin" and kept in the Secret "headlamp-admin-token",
+#   so whoever holds that token controls the whole cluster.
 # Usage: applied by the group's run script into the namespace "headlamp".
 # Env: None.
 apiVersion: v1
@@ -11,17 +11,30 @@ kind: ServiceAccount
 metadata:
   name: headlamp
 ---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: headlamp-admin
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: headlamp-admin-token
+  annotations:
+    kubernetes.io/service-account.name: headlamp-admin
+type: kubernetes.io/service-account-token
+---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: headlamp
+  name: headlamp-admin
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
   name: cluster-admin
 subjects:
   - kind: ServiceAccount
-    name: headlamp
+    name: headlamp-admin
     namespace: headlamp
 ---
 apiVersion: v1
@@ -68,7 +81,6 @@ spec:
             # Without it the name is read from the cluster at start and falls back to "main" while the API is not ready
             - -in-cluster-context-name=advertisement
             - -plugins-dir=/headlamp/plugins
-            - -unsafe-use-service-account-token
           ports:
             - name: http
               containerPort: 4466

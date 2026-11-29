@@ -1,4 +1,4 @@
-# Description: Production-profile settings -- database, S3 storage, public base URL, Vaadin production mode and proxy headers.
+# Description: Production-profile settings -- database, S3 storage, public base URL, bootstrap administrator, Vaadin production mode and proxy headers.
 # Usage: read automatically by the app on startup when the prod profile is active.
 # Env: DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, S3_ENDPOINT, S3_PUBLIC_URL, S3_REGION, S3_ACCESS_KEY, S3_SECRET_KEY, S3_BUCKET, APP_PUBLIC_URL, ADMIN_EMAIL, ADMIN_PASSWORD_HASH (all required); DB_SSL_PARAMS (optional).
 # Database connection for production (Cloud/Docker)
@@ -32,6 +32,6 @@ marketplace:
 vaadin:
   productionMode: true
 
-# Behind a PaaS edge proxy, makes request.getRemoteAddr() return the real client IP instead of the proxy address
+# Tomcat reads the proxy headers, from internal addresses only: behind a proxy the client address is the real one and an HTTPS request gets a Secure session cookie
 server:
-  forward-headers-strategy: framework
+  forward-headers-strategy: native

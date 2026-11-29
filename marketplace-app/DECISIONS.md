@@ -1557,7 +1557,9 @@ limit is exceeded) separately from the generic exception handler, showing a dedi
 
 **Status:** Accepted
 
-**Verified:** 2026-11-25
+**Changed:** 2026-11-29
+
+**Verified:** 2026-11-29
 
 **Context:** An external audit pass (round 7) found that `UserService.register()`'s rate
 limiter (ADR-026) keys solely on `clientIp` (`request.getRemoteAddr()` from
@@ -1571,11 +1573,12 @@ user, not the real client IP. This collapsed the registration limiter into one s
 for the entire platform: 5 failed registrations from anyone (even organic
 `DuplicateKeyException` races) would lock out registration for everyone for 15 minutes.
 
-**Decision:** `application-prod.yml` — added `server.forward-headers-strategy: framework`, so
-Spring's `ForwardedHeaderFilter` translates `X-Forwarded-For` into the request's apparent
-remote address before the app sees it. This assumes the proxy in front forwards this header (standard
-behavior) — not independently verifiable from this dev environment; needs confirming
-once actually deployed.
+**Decision:** `application-prod.yml` sets `server.forward-headers-strategy: native`: Tomcat takes the
+client address and the scheme from the `X-Forwarded-*` headers only when the request comes from an
+internal address, so the registration limiter sees the real client and an HTTPS request gets a `Secure`
+session cookie. A proxy with a public address needs `server.tomcat.remoteip.internal-proxies`, and the
+`Forwarded` header is not read. That the proxy in front sends these headers is an assumption that cannot
+be verified from this development environment.
 
 A coarser global (IP-independent) backstop limiter was considered and rejected: registration
 failures don't have a natural key to count against the way login does (a login failure is
@@ -1587,6 +1590,9 @@ codebase's actual threat model. Fixing the IP resolution itself is the real fix.
 **Consequences:**
 - The login limiter (`AuthService`) was not touched — its compound key already scopes lockout
   to one target account even under a fully collapsed `remoteAddr`.
+
+**History:**
+- 2026-11-29: was `server.forward-headers-strategy: framework` (Spring's `ForwardedHeaderFilter`); now `native`; reason: with `framework` the session cookie of an HTTPS request had no `Secure` attribute, and the headers were taken from any client.
 
 ---
 

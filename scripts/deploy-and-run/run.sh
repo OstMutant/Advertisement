@@ -38,8 +38,9 @@
 #   scripts/utils/ensure-docker-plugins.sh's ensure_buildx), scripts/build-and-test.sh (unless
 #   --from-scratch), scripts/deploy-and-run/reset.sh (with --reset-only-db),
 #   scripts/utils/agentic-output.sh (emit_agentic_success_block/emit_agentic_error_block),
-#   scripts/utils/session-id.sh, scripts/utils/project-label.sh, scripts/utils/docker-pull-retry.sh (docker_pull_retry, docker_pull_missing_bases),
-#   scripts/utils/wait-for-db.sh (wait_for_db_ready).
+#   scripts/utils/session-id.sh, scripts/utils/project-label.sh, scripts/utils/docker-pull-retry.sh
+#   (docker_pull_retry, docker_pull_missing_bases), scripts/utils/wait-for-db.sh (wait_for_db_ready),
+#   scripts/utils/seaweedfs-s3-config.sh (its text runs inside the SeaweedFS container).
 # Env: NETWORK (default advertisement), DB_CONTAINER (advertisement-db), SEAWEEDFS_CONTAINER
 #   (advertisement-seaweedfs), APP_CONTAINER (marketplace-app), APP_IMAGE (marketplace-app), DB_PORT
 #   (5432), SEAWEEDFS_PORT (9000), SEAWEEDFS_CONSOLE_PORT (9333), APP_PORT (8081), DB_VOLUME
@@ -276,11 +277,9 @@ start_infra() {
       -p "$SEAWEEDFS_PORT":9000 -p "$SEAWEEDFS_CONSOLE_PORT":9333 \
       -v "$SEAWEEDFS_VOLUME":/data \
       -e S3_ACCESS_KEY="$S3_ACCESS_KEY" -e S3_SECRET_KEY="$S3_SECRET_KEY" -e S3_BUCKET="$S3_BUCKET" \
-      --entrypoint /bin/sh "$SEAWEEDFS_IMAGE" -c "
+      --entrypoint /bin/sh "$SEAWEEDFS_IMAGE" -c "$(tr -d '\r' < "$ROOT/scripts/utils/seaweedfs-s3-config.sh")
         mkdir -p /etc/seaweedfs &&
-        esc() { printf '%s' \"\$1\" | sed 's/\\\\/\\\\\\\\/g; s/\\\"/\\\\\\\\\\\"/g'; } &&
-        AK=\$(esc \"\$S3_ACCESS_KEY\") && SK=\$(esc \"\$S3_SECRET_KEY\") && BK=\$(esc \"\$S3_BUCKET\") &&
-        printf '{\"identities\":[{\"name\":\"admin\",\"credentials\":[{\"accessKey\":\"%s\",\"secretKey\":\"%s\"}],\"actions\":[\"Admin\",\"Read\",\"Write\",\"List\",\"Tagging\"]},{\"name\":\"anonymous\",\"actions\":[\"Read:%s\"]}]}' \"\$AK\" \"\$SK\" \"\$BK\" > /etc/seaweedfs/s3.json &&
+        write_s3_config /etc/seaweedfs/s3.json &&
         weed server -dir=/data -s3 -s3.port=9000 -s3.config=/etc/seaweedfs/s3.json -ip.bind=0.0.0.0
       "
 

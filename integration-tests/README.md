@@ -135,6 +135,7 @@ Paths are relative to that package; the `levelN/` prefix is the test level. Clas
 | `level1/user/UserRepositoryTest` | Testcontainers + Spring | `UserRepository.updateProfile` applies optimistic locking and cannot change `email` or `passwordHash`; the lookup of ids by name keeps soft-deleted accounts |
 | `level1/user/UserServiceTest` | Plain JUnit + Mockito | The registration rate-limit counter in `UserService.register`: keyed on the client IP, counts only `DuplicateKeyException` failures, throws `TooManyAttemptsException` at the threshold |
 | `level1/user/UserSettingsDtoTest` | Plain JUnit | Builder-based deserialization applies the `@Builder.Default` page sizes when a JSON payload omits the key |
+| `level2/orchestrator/ConcurrentCleanupTest` | Testcontainers + Spring | Every scheduled cleanup run twice with overlapping transactions: neither run fails, expired rows are gone, recent ones stay |
 | `level2/orchestrator/FeedbackAccessServiceTest` | Testcontainers + Spring | `FeedbackAccessService`'s merged moderation queue (filter, sort, status transitions) across real starters |
 | `level2/orchestrator/FeedbackCommentWriteServiceTest` | Testcontainers + Spring | The owner check of `FeedbackCommentWriteService`, composed through real domain starters |
 | `level2/orchestrator/OptionalStarterAbsenceTest` | Testcontainers + Spring | The orchestrator and domain starters start against real Postgres with each optional starter's configuration left out |

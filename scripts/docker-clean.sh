@@ -2,15 +2,17 @@
 # ── Header ──────────────────────────────────────────────────────────────────
 # Description: Brings the Docker host to a clean state for a full run: removes the project's
 #   containers -- every container that carries the project label of scripts/utils/project-label.sh,
-#   whatever its name -- and, only for the scopes named, its volumes and the Docker build cache,
-#   never the container of the working session. Prints each object it considers with a verdict
-#   before removing anything; objects outside the scope lists are never touched.
+#   whatever its name -- and, only for the scopes named, the local cluster's node container
+#   (--data), its volumes and the Docker build cache, never the container of the working session.
+#   Prints each object it considers with a verdict before removing anything; objects outside the
+#   scope lists are never touched.
 # Usage: bash scripts/docker-clean.sh [--caches] [--reports] [--data] [--sonar] [--ci-history]
 #   [--orphans] [--builder-cache] [--all] [--dry-run] [--yes]
 #   (no scope flag)  containers only
 #   --caches         build caches and the jar volumes: the next run rebuilds them, nothing is lost
 #   --reports        the test-report volumes: past reports are lost
-#   --data           the dev and CI databases and object stores: the data is lost
+#   --data           the dev and CI databases and object stores, and the local cluster with its
+#                    volume: the data is lost
 #   --sonar          the SonarQube volumes: analysis history and issue states are lost
 #   --ci-history     the CI runner's home volume: the run history is lost
 #   --orphans        unnamed volumes that no container uses (they may belong to another project)
@@ -21,7 +23,8 @@
 # Uses: bash, docker, awk, grep, tail, scripts/utils/project-label.sh.
 # Env: set directly in the calling shell, all optional:
 #   CLEAN_PROJECT_LABEL (default the PROJECT_LABEL of scripts/utils/project-label.sh);
-#   space-separated names: CLEAN_PROTECTED_CONTAINERS (default claude-dev), CLEAN_CACHE_VOLUMES,
+#   space-separated names: CLEAN_PROTECTED_CONTAINERS (default claude-dev), CLEAN_CLUSTER_CONTAINERS
+#   (default advertisement-control-plane), CLEAN_CACHE_VOLUMES,
 #   CLEAN_REPORT_VOLUMES, CLEAN_DATA_VOLUMES, CLEAN_SONAR_VOLUMES, CLEAN_CI_HISTORY_VOLUMES (each
 #   defaults to the list written in the variable block at the top of this script);
 #   CLEAN_ORPHAN_PATTERN (default a 64-character hex name, the form Docker gives an unnamed
@@ -45,6 +48,8 @@ source "$ROOT/scripts/utils/project-label.sh"
 LABEL="${CLEAN_PROJECT_LABEL:-$PROJECT_LABEL}"
 LOOKS_LIKE_PROJECT='^(advertisement|ci-|marketplace|sonar|pw-|dev-shell|arch-map|run-all-tests)'
 read -ra PROTECTED_NAMES <<< "${CLEAN_PROTECTED_CONTAINERS:-claude-dev}"
+# Created by kind, which sets no project label; its unnamed volume holds the cluster's data.
+read -ra CLUSTER_NAMES <<< "${CLEAN_CLUSTER_CONTAINERS:-advertisement-control-plane}"
 DEFAULT_ORPHAN_PATTERN='^[0-9a-f]{64}$'
 ORPHAN_PATTERN="${CLEAN_ORPHAN_PATTERN:-$DEFAULT_ORPHAN_PATTERN}"
 
@@ -103,7 +108,8 @@ done < <(docker system df -v 2>/dev/null | awk '
 
 # ── Containers ───────────────────────────────────────────────────────────
 
-declare -A PROTECTED=() LABELLED=() TO_REMOVE=()
+declare -A PROTECTED=() LABELLED=() TO_REMOVE=() CLUSTERS=() WITH_VOLUMES=()
+for c in "${CLUSTER_NAMES[@]}"; do CLUSTERS[$c]=1; done
 for c in "${PROTECTED_NAMES[@]}"; do PROTECTED[$c]=1; done
 while read -r c; do [[ -n $c ]] && LABELLED[$c]=1; done < <(docker ps -a --filter "label=$LABEL" --format '{{.Names}}')
 mapfile -t ALL_CONTAINERS < <(docker ps -a --format '{{.Names}}')
@@ -115,6 +121,14 @@ echo "== containers =="
 for c in "${ALL_CONTAINERS[@]}"; do
   if [[ -n ${PROTECTED[$c]:-} ]]; then
     row "$c" "" "kept: protected"
+  elif [[ -n ${CLUSTERS[$c]:-} ]]; then
+    if [[ -n ${WANT[data]:-} ]]; then
+      row "$c" "" "remove with its volume: local cluster, its data is lost"
+      TO_REMOVE[$c]=1
+      WITH_VOLUMES[$c]=1
+    else
+      row "$c" "" "kept: local cluster, add --data to remove it"
+    fi
   elif [[ -n ${LABELLED[$c]:-} ]]; then
     row "$c" "" "remove"
     TO_REMOVE[$c]=1
@@ -203,7 +217,7 @@ fi
 
 STATUS=0
 for c in "${!TO_REMOVE[@]}"; do
-  docker rm -f "$c" >/dev/null || { echo "Failed to remove container $c" >&2; STATUS=1; }
+  docker rm -f ${WITH_VOLUMES[$c]:+-v} "$c" >/dev/null || { echo "Failed to remove container $c" >&2; STATUS=1; }
 done
 
 FREED_BYTES=0

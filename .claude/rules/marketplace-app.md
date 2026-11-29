@@ -292,9 +292,11 @@ Translation keys — single consolidated enum:
 - Login (`AuthService.login()`) and registration (`UserPort.register()` → `UserService.register()`)
   are rate-limited via an in-memory Caffeine cache (5 attempts / 15 min), counting only real
   failures — never successes (see `.claude/nav/adr-index.md`).
-- `application-prod.yml` sets `server.forward-headers-strategy: framework` — required for
-  `request.getRemoteAddr()` to resolve the real client IP behind Render's proxy, not Render's
-  own internal edge address (see `.claude/nav/adr-index.md`).
+- `application-prod.yml` sets `server.forward-headers-strategy: native`: Tomcat takes the client
+  address and the scheme from the `X-Forwarded-*` headers of an internal address only, so rate limits
+  see the real client and an HTTPS request gets a `Secure` session cookie. A proxy with a public
+  address needs `server.tomcat.remoteip.internal-proxies`, and the `Forwarded` header is not read
+  (see `.claude/nav/adr-index.md`).
 
 ---
 

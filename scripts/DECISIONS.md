@@ -6,13 +6,18 @@
 
 **Status:** Accepted
 
+**Changed:** 2026-11-29
+
 **Applied:** 1
 
 **Context:** Browser access to the cluster needs TLS in front of the application. The community ingress-nginx controller is retired.
 
-**Decision:** `Ingress` objects served by Traefik, installed from plain manifests with a pinned version; the local certificate is self-signed and kept only in a Secret. The cluster configuration sets `server.forward-headers-strategy` to `native`, because with `framework` the session cookie of an HTTPS request had no `Secure` attribute. The application's own default is unchanged.
+**Decision:** `Ingress` objects served by Traefik, installed from plain manifests with a pinned version; the local certificate is self-signed and kept only in a Secret. Tomcat reads the proxy headers there (`server.forward-headers-strategy: native`, set by the application's `prod` profile), because with `framework` the session cookie of an HTTPS request had no `Secure` attribute.
 
 **Rejected alternatives:** ingress-nginx (no security fixes); Gateway API (an Ingress is what is needed here, and it stays supported though frozen); `server.servlet.session.cookie.secure=true` (would also mark the cookie of the plain-HTTP access the browser tests use).
+
+**History:**
+- 2026-11-29: was `native` set by the cluster configuration only, the application's own default unchanged; now set by the application's `prod` profile; reason: with `framework` the session cookie of an HTTPS request had no `Secure` attribute outside the cluster too.
 
 ---
 
@@ -94,6 +99,8 @@ visibly; both containers are bumped and rebuilt the same way.
 
 **Status:** Accepted
 
+**Changed:** 2026-11-29
+
 **Applied:** 1
 
 **Context:** MinIO Community Edition's GitHub repo was archived upstream 2026-04-25 after a
@@ -106,20 +113,24 @@ replacement local S3-compatible storage backend for `scripts/deploy-and-run/`'s 
 actively maintained (36+ committers/12mo, 35.3k stars). The image is pinned to an explicit
 version tag, bumped on purpose, not left on `latest`. `weed server -s3` runs
 master+volume+filer+S3-gateway as one process; `s3.json` identities (admin write + anonymous
-bucket-scoped read) generated inline at container startup from `.env`-sourced credentials, passed
-as real container environment variables (not embedded in the generating shell string, to avoid
-outer-shell substitution corrupting the JSON before escaping runs). Readiness is checked via the
+bucket-scoped read) are written at container startup from `.env`-sourced credentials, passed as real
+container environment variables (not embedded in the generating shell string, to avoid outer-shell
+substitution corrupting the JSON before escaping runs), by `scripts/utils/seaweedfs-s3-config.sh`,
+shared by the deploy script (which places its text in front of the container command) and the cluster
+script; `docker-compose.seaweedfs.yml` keeps its own copy. Readiness is checked via the
 S3 gateway port alone (not the master's `/cluster/status` too) — a single readiness check,
 matching the same "one readiness mechanism, not two" principle `scripts/ci/DECISIONS.md` already
 established for a different service. A shared entrypoint script mounted via host-path bind mount
-was attempted first to avoid duplicating this logic between `run.sh`'s raw `docker run` path and
-`docker-compose.seaweedfs.yml`; reverted because host-path bind mounts don't work reliably in this
+was tried for the Compose file and reverted because host-path bind mounts don't work reliably in this
 sandbox — the same pre-existing constraint `scripts/ci/DECISIONS.md` documents for its own
-container-source-sync mechanism — so duplication between the two paths is accepted as a trade-off.
+container-source-sync mechanism — so the Compose copy is accepted as a trade-off.
 
 **Rejected alternatives:** Garage (AGPLv3-licensed, far smaller community — 83 contributors total
 vs. SeaweedFS's active base) was considered and rejected on license + maintenance-activity
 grounds.
+
+**History:**
+- 2026-11-29: was one inline copy in each of the deploy script and the Compose file; now one shared writer for the deploy and cluster scripts plus the Compose copy; reason: the cluster script needs the same identities, and one writer serves both scripts.
 
 ---
 

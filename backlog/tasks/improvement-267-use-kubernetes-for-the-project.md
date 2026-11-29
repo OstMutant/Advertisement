@@ -320,6 +320,71 @@ Done on the host (user): synchronised the Windows time (`w32tm`, run as administ
 
 Step 5.4 closed (2026-11-28): the lock check and the documentation review are above; ADR-100 and ADR-101 written to `marketplace-app/DECISIONS.md`. Their numbers can collide with the branch of improvement-261, see step 5.3. Phase 5 is done except step 5.3, which waits for improvement-261. Next, as agreed: code review, security review and documentation sync over the whole task before phase 6, each planned and approved on its own.
 
+#### Reviews of the whole task before phase 6 (2026-11-28): findings, nothing fixed yet
+
+`/code-review feature/backlog-work...HEAD` (high effort, no verification pass), `/security-review` (narrowed to this task's commits; one finding, verified by a second agent) and `/deep-review task improvement-267` (medium; no high-confidence finding, 5 confirmed medium).
+
+| Id | Source | Finding |
+|---|---|---|
+| S1 | security | Headlamp without a login: confirmed in its 0.46.0 source (no Host check in the pod, the pod's `cluster-admin` token used for every request, `/wsMultiplexer` accepts any origin). Certain for any pod of the cluster and for pages served from this machine's loopback addresses; a public web page needs a browser without Local Network Access protection or the user's permission. Verifier confidence 7 of 10, below the command's threshold of 8 |
+| C1 | code | `run.sh`: the check that the application port gives no metrics can pass while they are exposed (`grep -q` closes the pipe, `pipefail` reads it as no match); the usage-figures loop uses the same pattern |
+| C2 | code | `run.sh`: a migration Job still running when the wait times out is deleted anyway |
+| C3 | code | `docker-clean.sh` leaves the cluster node running, as it has no project label |
+| C4 | code | outside the cluster, behind an HTTPS proxy, the `prod` session cookie has no `Secure` (existed before this task) |
+| D1 | design | a third hand-written copy of the SeaweedFS identities document in `scripts/k8s/run.sh`; the recorded decision accepts two |
+| D2 | rules | `scripts/k8s/README.md` repeats lock facts of the migration Job's header |
+| D3 | rules | `ConcurrentCleanupTest` is missing from the integration-tests README table |
+| D4 | rules | improvement-036 and its `BACKLOG.md` rows still describe the delivered actuator work as to be done |
+
+##### Fix plan for the review findings (planned 2026-11-28, awaiting approval)
+
+Decisions (user, 2026-11-28): all nine are fixed in this task, S1 and C4 included, after the effect on runs without Kubernetes was checked.
+
+1. S1: Headlamp loses the no-login flag; its pod account gets no rights; a separate account `headlamp-admin` bound to `cluster-admin` and a token Secret for it are used to sign in; `run.sh` writes the token to `private/headlamp-token.txt` (owner-only, never printed, passed to `curl` through a file) and checks that the namespaces are refused without it and listed with it.
+2. C1: `run.sh` saves a response to a file before searching it, in the application-port metrics check and in the usage-figures loop.
+3. C2: `await_migrations` tells a timeout apart; the script stops on it and deletes only a Job that completed or failed.
+4. C3: `scripts/docker-clean.sh` removes the cluster node container and its volume only under `--data`, listed and confirmed like the other data scopes; without a cluster nothing changes.
+5. C4: `application-prod.yml` sets `server.forward-headers-strategy: native`; the override in the cluster configuration is removed; `09-rest-api-swagger.spec.js` gets a test (the session cookie is `Secure` for a forwarded `https` request and not without the header); ADR-027 and ADR-019 changed through `/record-decision`; the rules file bullet and `INFRASTRUCTURE.md` name the two limits (a proxy with a public address needs `server.tomcat.remoteip.internal-proxies`; the `Forwarded` header is not read).
+6. D1: the shell text that writes the SeaweedFS `s3.json` moves unchanged in behaviour into `scripts/utils/`, used by `deploy-and-run` inside the container and by `run.sh` locally; the copy in the Compose file stays, as the recorded decision allows; ADR-016 (scripts) updated to the new place.
+7. D2: the lock facts that the migration Job's header states leave `scripts/k8s/README.md`.
+8. D3: `ConcurrentCleanupTest` added to the integration-tests README table.
+9. D4: improvement-036 keeps only the remaining JSON-logging work (priority, status, plan) and its `BACKLOG.md` rows say so.
+
+Verification, in this order: unit and integration tests; before the change the `s3.json` of the running Compose storage is saved, then `deploy-and-run.sh --restart-infra --reset-only-db --dev-tools` and the new file compared byte for byte; full browser suite on Compose; `docker-clean.sh --dry-run --data` and `--dry-run --all` (nothing removed); `bash scripts/k8s.sh` and a repeated run, the Headlamp checks, a run started while a migration waits for the lock with a temporary short wait limit (the script stops and keeps the Job), full browser suite on the cluster. Then `/sync-docs task improvement-267`, the architecture map regenerated and checked. Commit only on request.
+
+Fix verification, runs without Kubernetes (2026-11-28): the nine fixes are written and staged. Unit and integration tests passed (1239 integration tests). `deploy-and-run.sh --restart-infra --reset-only-db --dev-tools` passed and the storage container's `s3.json` is byte for byte the one saved before the change. The Compose application sets a `Secure` session cookie for a forwarded `https` request and none without the header. `docker-clean.sh --dry-run`: the cluster node is kept without `--data`, planned for removal with its volume with `--data` and `--all`; nothing was removed. Browser suite on Compose: 68 passed, 4 flaky (12.9 min). The system clock steps again (in 100 s: 4529 s back and 4532 s forward, then 2.7 s and 0.7 s), the cause confirmed earlier today, so the run does not count; the two application errors are the known `StorageOrphanWarning`. Not yet run: the cluster checks, the browser suite on the cluster, a repeated Compose suite with a stable clock.
+
+System clock, further findings (2026-11-28): the Windows event log shows the time taken from the hardware clock after each resume from sleep (S3 is the only sleep state of the laptop), with that clock wrong by minutes to hours; the manual resynchronisation corrected almost two hours. The user disabled sleep and will live with the faulty clock (BIOS update or clock battery not done). Disabling sleep did not end the steps: during the cluster browser suite the Docker machine's clock jumped 2720 s back and forth again.
+
+Repeated verification (2026-11-28). Compose: 72 passed, no clock step, no application error besides the known one. Cluster: two deployments passed; Headlamp refuses the namespaces without a token (403) and lists them with it, the token file is owner-only, ignored by git and absent from the logs; a migration outlasting a temporary 60 s wait left its Job running, the next run stopped with "was left to run" and kept the same Job, the application unchanged; after the lock release the deployment passed. Cluster browser suite: 69 passed, 1 skipped, 2 failed (`05-marketplace-advertisement-flow.spec.js:131` and `:405`), both before the first clock step of the run, so the clock does not explain them; the first screenshot shows the city list still open over the control to be clicked. Cause not yet found.
+
+At that point the existing cluster still had the earlier ClusterRoleBinding `headlamp` (applying a manifest does not remove it; a new cluster does not get it; the branch was never pushed).
+
+Two cluster test failures explained (2026-11-28). The earlier ClusterRoleBinding `headlamp` was deleted once: the pod account may no longer list pods, sign-in with the token answers 200 and 403 without it. `05-marketplace-advertisement-flow` run three times on the cluster failed the same two tests (`:131`, `:405`) each time, with no clock step; the same spec on the state of the last commit, deployed to the cluster (web interface left as it was), failed the same two tests, so the fixes did not cause them. Cause: `selectCityInAdForm` (`playwright/e2e/_flows/city.flow.js`) presses ArrowDown and Enter right after typing; both traces show the filtered list arriving about 0.5 s after the typing, later than the Enter, so the list stays open over the next control. The cluster database is never reset and holds 154 cities, more than the list's page of 50, so the server filters with that delay; the reset Compose database holds 24 and the client filters at once. The current state was deployed again afterwards.
+
+City selection fixed in the browser tests (done, 2026-11-28): `selectCityInAdForm` clicks the suggestion with exactly the typed name. Full browser suite on the cluster: 71 passed, 1 skipped, no application error (log read after the access entry was restored; Docker had restarted just before the run, which removed it). Full browser suite on a fresh Compose stack: 72 passed, no application error besides the known one. The clock watcher counted 98 steps of up to a minute during these two runs; both suites passed in spite of them. All nine fixes are verified. Left: `/sync-docs task improvement-267`, the architecture map regenerated and checked.
+
+##### Documentation sync corrections (done 2026-11-29)
+
+Records, changed through `/record-decision change` (each gets `Changed` and a `History` line):
+
+- ADR-027 (marketplace-app), new Decision text: "`application-prod.yml` sets `server.forward-headers-strategy: native`: Tomcat takes the client address and the scheme from the `X-Forwarded-*` headers only when the request comes from an internal address, so the registration limiter sees the real client and an HTTPS request gets a `Secure` session cookie. A proxy with a public address needs `server.tomcat.remoteip.internal-proxies`, and the `Forwarded` header is not read. That the proxy in front sends these headers is an assumption that cannot be verified from this development environment." History: was `framework` (Spring's `ForwardedHeaderFilter`); now `native`; reason: with `framework` the session cookie of an HTTPS request had no `Secure` attribute, and the headers were taken from any client.
+- ADR-019 (scripts): the sentence about the cluster configuration and the unchanged application default becomes "Tomcat reads the proxy headers there (`server.forward-headers-strategy: native`, set by the application's `prod` profile), because with `framework` the session cookie of an HTTPS request had no `Secure` attribute." History: was set by the cluster configuration only; now by the `prod` profile.
+- ADR-016 (scripts): the `s3.json` identities are written at container start by `scripts/utils/seaweedfs-s3-config.sh`, shared by the deploy script (its text runs in front of the container command) and the cluster script; the Compose file keeps its own copy, as a host-path bind mount does not work here. History: was two inline copies in the deploy paths; now one shared writer plus the Compose copy.
+
+Documents and headers:
+
+- improvement-142 task: `framework` to `native` in its security paragraph.
+- `scripts/k8s/README.md` flow: an earlier migration Job still running after the wait stops the script.
+- Headers: `application.yml` gets one; `application-prod.yml` description names the bootstrap administrator; `Dockerfile.claude` loses the `Returns` field; `city.flow.js` `Input` names its real importers; per-function blocks for `write_s3_config` and the five functions of `tooling-dirs.sh` called from other files.
+- Then the ADR index and the architecture map regenerated and checked.
+
+Audit findings not applied: four `pom.xml` comments (the lines explain themselves and the change did not touch them); "`PROJECT_LABEL` is not in `.env`" (it is); the deploy script's `Description` (the standard allows the longer form); the `ConcurrentCleanupTest` README row (accurate).
+
+Found, outside this change: multi-line comment blocks above the settings in `tooling-dirs.sh`; `runCreateCityFlow` in `city.flow.js` is exported and used nowhere else.
+
+Applied as listed; the ADR index and the architecture map were regenerated and the map check reports them up to date. The two findings outside this change are entries 50 and 51 of improvement-133. The edits after the last test runs are comments, headers and documents only. The nine review fixes and the browser-test fix are done and verified; nothing is committed.
+
 ### Not verified or not explained (as of 2026-11-26): look here first when something fails
 
 | What | If it shows up as | Known so far |
@@ -405,9 +470,9 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - Decision (user, 2026-11-26): the tools go into the image of the working container (`Dockerfile.claude`), not into the running container, so they survive a container recreate; the existing application must stay unaffected.
 
 ## Operational notes
-- token_cost_review: n/a
+- token_cost_review: 572490
 - token_cost_research: n/a
-- token_cost_verification: 462845
+- token_cost_verification: 838848
 - review_signal_ratio: n/a
 - context_loading_task_type: Cross-module feature
 - context_loading_consulted: yes
@@ -491,16 +556,46 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - bash .claude/nav/scripts/generate-adr-index.sh | duration_s=n/a | mode=background | result=pass
 - bash docs/architecture/scripts/generate-architecture-model.sh | duration_s=260 | mode=background | result=pass
 - bash docs/architecture/scripts/check-architecture-model-freshness.sh | duration_s=253 | mode=background | result=pass
+- bash scripts/build-and-test.sh --unit --integration --sandbox | duration_s=1134 | mode=background | result=pass
+- bash scripts/deploy-and-run.sh --restart-infra --reset-only-db --dev-tools | duration_s=230 | mode=background | result=pass
+- bash scripts/playwright.sh e2e --full --ux | duration_s=856 | mode=background | result=pass
+- bash scripts/docker-clean.sh --dry-run (plain, --data, --all) | duration_s=n/a | mode=background | result=pass
+- bash scripts/deploy-and-run.sh --restart-infra --reset-only-db --dev-tools | duration_s=246 | mode=background | result=pass
+- bash scripts/playwright.sh e2e --full --ux | duration_s=861 | mode=background | result=pass
+- bash scripts/k8s.sh (two runs, two interrupted-wait runs, one after release) | duration_s=304,117,269,143,114 | mode=background | result=pass, the two interrupted ones fail as intended
+- bash scripts/playwright.sh e2e --full --ux (cluster) | duration_s=1095 | mode=background | result=fail (2 tests)
+- bash scripts/playwright.sh 05-marketplace-advertisement-flow --ux (cluster, three runs) | duration_s=375,358,354 | mode=background | result=fail (same 2 tests)
+- bash scripts/k8s.sh (last commit, then current state) | duration_s=358,340 | mode=background | result=pass
+- bash scripts/playwright.sh 05-marketplace-advertisement-flow --ux (cluster, last commit) | duration_s=403 | mode=background | result=fail (same 2 tests)
+- bash scripts/playwright.sh e2e --full --ux (cluster, after the test fix) | duration_s=1049 | mode=background | result=pass
+- bash scripts/deploy-and-run.sh --restart-infra --reset-only-db --dev-tools | duration_s=177 | mode=background | result=pass
+- bash scripts/playwright.sh e2e --full --ux (Compose, after the test fix) | duration_s=761 | mode=background | result=pass
+- bash docs/architecture/scripts/generate-architecture-model.sh | duration_s=257 | mode=background | result=pass
+- bash docs/architecture/scripts/check-architecture-model-freshness.sh | duration_s=257 | mode=background | result=pass
 
 ### Agent calls
 - documentation review of scripts/k8s | subagent_type=general-purpose | tokens=124871 | tool_uses=10 | duration_s=132 | mode=background | batch=solo
 - documentation review of scripts/k8s, phase 4 | subagent_type=general-purpose | tokens=146207 | tool_uses=15 | duration_s=392 | mode=background | batch=solo
 - documentation review of step 5.4 | subagent_type=general-purpose | tokens=191767 | tool_uses=17 | duration_s=175 | mode=background | batch=solo
+- code review of the task branch (/code-review) | subagent_type=code-review | tokens=158777 | tool_uses=16 | duration_s=418 | mode=background | batch=reviews
+- security review, search (/security-review) | subagent_type=general-purpose | tokens=145020 | tool_uses=23 | duration_s=184 | mode=background | batch=reviews
+- security review, verification of the finding | subagent_type=general-purpose | tokens=135772 | tool_uses=21 | duration_s=176 | mode=background | batch=solo
+- deep review (/deep-review), orchestrator only | subagent_type=deep-review-orchestrator | tokens=132921 | tool_uses=36 | duration_s=1599 | mode=background | batch=reviews
+- documentation audit, marketplace-app | subagent_type=general-purpose (haiku) | tokens=100072 | tool_uses=11 | duration_s=160 | mode=background | batch=parallel-3
+- documentation audit, integration test | subagent_type=general-purpose (haiku) | tokens=103060 | tool_uses=4 | duration_s=27 | mode=background | batch=parallel-3
+- documentation audit, scripts and tooling | subagent_type=general-purpose (haiku) | tokens=172871 | tool_uses=20 | duration_s=235 | mode=background | batch=parallel-3
 
 ### Coverage
 - sync-docs | scope=scripts/k8s | in_scope=8 | covered=8 | not_covered=0 | not_covered_list=none | confirmed=n/a | rejected=n/a | corrected=6 | level=n/a
 - sync-docs | scope=scripts/k8s | in_scope=21 | covered=21 | not_covered=0 | not_covered_list=none | confirmed=n/a | rejected=n/a | corrected=8 | level=n/a
 - sync-docs | scope=scripts/k8s step 5.4 | in_scope=24 | covered=24 | not_covered=0 | not_covered_list=none | confirmed=n/a | rejected=n/a | corrected=6 | level=n/a
+- review | scope=task improvement-267 | in_scope=49 | covered=48 | not_covered=1 | not_covered_list=docs/architecture/architecture-map.html (generated file too large) | confirmed=5 | rejected=1 | corrected=0 | level=medium
+- review | scope=feature/backlog-work...HEAD (/code-review) | in_scope=n/a | covered=n/a | not_covered=n/a | not_covered_list=metrics-server manifest line by line, generated map and task text only skimmed | confirmed=n/a | rejected=n/a | corrected=0 | level=high
+- sync-docs | scope=task improvement-267 | in_scope=58 files | covered=58 verified | not_covered=0 | not_covered_list=claim "Cloudflare R2 in prod" in application-prod.yml (no evidence in the repository) | confirmed=n/a | rejected=n/a | corrected=11 documents or comments edited | level=n/a
 
 ### Commands used
-- /record-decision | uses=5 | failed=0 | note=wrote the new record from a draft the user had already approved; the index script was blocked once by the hook until the scripts rules were read
+- /code-review | uses=1 | failed=0 | note=found a check that could pass while failing, in a script already reviewed three times for documentation
+- /security-review | uses=1 | failed=0 | note=its own diff was against main, narrowed by hand to the task's commits
+- /sync-docs task improvement-267 | uses=1 | failed=0 | note=one audit agent claimed a missing .env key that exists; one returned its findings instead of writing the file
+- /deep-review | uses=1 | failed=0 | note=documentation, duplication and stale-task findings; about 27 minutes
+- /record-decision | uses=6 | failed=0 | note=wrote the new record from a draft the user had already approved; the index script was blocked once by the hook until the scripts rules were read

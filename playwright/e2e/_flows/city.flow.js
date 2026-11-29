@@ -6,8 +6,8 @@
  * Uses: ../_helpers (screenshot, assertOverlayHasText), ./category.flow
  *   (openReferenceDataTab, shared with the Categories sub-tab since both live under Reference Data).
  * Env: None.
- * Input: required by 06-seed-filter-sort-pagination.spec.js (runCreateCityFlow); also required
- *   internally by advertisement.flow.js and seed.flow.js (selectCityInAdForm).
+ * Input: required by 03-marketplace-promotion-flow.spec.js (openCitiesSubTab) and
+ *   advertisement.flow.js (selectCityInAdForm, assertCardHasCity, assertViewOverlayHasCity).
  * Outputs: exports openCitiesSubTab, runCreateCityFlow, selectCityInAdForm, assertCardHasCity,
  *   assertViewOverlayHasCity.
  * Returns: N/A
@@ -64,8 +64,8 @@ async function runCreateCityFlow(page, expect, { nameEn, descriptionEn, nameUk, 
 }
 
 /**
- * Selects a city in the advertisement form's city combo box by typing its name and confirming
- * the first suggestion.
+ * Selects a city in the advertisement form's city combo box by typing its name and clicking the
+ * suggestion with exactly that name, once it is listed.
  * @param {import('@playwright/test').Page} page
  * @param {import('@playwright/test').Locator} overlay the advertisement overlay.
  * @param {string} cityName
@@ -75,8 +75,7 @@ async function selectCityInAdForm(page, overlay, cityName) {
   const comboBox = overlay.getByTestId('advertisement-overlay-field-city').getByRole('combobox');
   await comboBox.click();
   await comboBox.fill(cityName);
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('Enter');
+  await page.getByRole('option', { name: cityName, exact: true }).click();
 }
 
 /**

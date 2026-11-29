@@ -22,7 +22,6 @@
 # Outputs: an interactive container image with the `claude` CLI as its entrypoint, the docker
 #   plugins installed, kubectl and kind on the PATH, working directory /app (repo mounted here
 #   at `docker run` time).
-# Returns: N/A -- entrypoint is an interactive CLI, not a build/test command with its own exit code.
 # ────────────────────────────────────────────────────────────────────────────
 
 ARG BASE_IMAGE=eclipse-temurin:25-jdk-jammy
