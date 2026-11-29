@@ -385,6 +385,44 @@ Found, outside this change: multi-line comment blocks above the settings in `too
 
 Applied as listed; the ADR index and the architecture map were regenerated and the map check reports them up to date. The two findings outside this change are entries 50 and 51 of improvement-133. The edits after the last test runs are comments, headers and documents only. The nine review fixes and the browser-test fix are done and verified; nothing is committed.
 
+### Headlamp without a sign-in again (done, 2026-11-29)
+
+Decision (user, 2026-11-29): locally nothing is typed or clicked to open Headlamp; the token sign-in of review finding S1 is withdrawn, and so is the proposed sign-in helper. Nothing is decided for a real environment.
+
+1. `headlamp.yaml`: back to the no-login flag, the pod account bound to `cluster-admin`; the account `headlamp-admin`, its Secret and binding removed, in the cluster too.
+2. New: a NetworkPolicy that lets no pod of the cluster reach Headlamp, so only the published local port does; first checked that the cluster enforces it and that the page still answers.
+3. `run.sh`: no token file; it checks that the namespaces are listed without a sign-in and that a pod cannot reach Headlamp; `private/headlamp-token.txt` is deleted.
+4. Headers, `INFRASTRUCTURE.md`, the web-interface README; the accepted risk written there: a web page open in the same browser may reach the address (not verified here).
+5. Check: two deployments, the page opened without a sign-in, a request from a pod refused.
+
+Done as listed, with one addition requested by the user: the pod network in the rule is not written into the manifest; the script reads it from the cluster and fills it in, so another machine needs no change. The Service keeps the caller's address (`externalTrafficPolicy: Local`), which the rule needs. The objects of the token sign-in were removed from the cluster and the token file deleted. Verified: two deployments passed; the page and the namespaces answer from the host without a sign-in; a pod is refused through the Service, the pod address and the node port; with the rule removed the same probe reaches the page, so the script check can fail. The scripts and manifests were checked only by these runs; the browser suite was not repeated, as the application did not change.
+
+### Phase 6: Replicas and reliability (planned 2026-11-29, awaiting approval)
+
+Found (2026-11-29):
+- The node has 4 CPUs and 9.7Gi allocatable memory; 2.7Gi is used now, one application pod uses 1.5Gi of its 2Gi.
+- Port 8091 is a node port of the Service `app`, so it passes the ingress by; with two pods a browser session would jump between them.
+- The MCP server runs with `protocol: STREAMABLE`, which keeps a session in one instance's memory; a command-line client keeps no cookie. The 71 `@McpTool` methods use no session object.
+- Failure counters stay per instance until step 5.3, so with N pods every limit is up to N times higher.
+
+Steps, each planned and approved on its own:
+- 6.1 two replicas with sticky sessions, and an MCP endpoint that works with them.
+- 6.2 pod restart and rolling update.
+- 6.3 database and storage unavailable; the answer while no pod is ready (404 or 503).
+- 6.4 PodDisruptionBudget and HorizontalPodAutoscaler by CPU.
+- 6.5 load measured against one and several replicas; scaling by sessions is decided here, as it needs more cluster components.
+
+#### Step 6.1: two replicas and sticky sessions
+
+1. Both local ports go through the ingress: Traefik gets a plain-HTTP entry point and takes node port 30080 (host port 8091, so the cluster is not created again); the Service `app` becomes cluster-internal; the dev overlay routes the plain-HTTP entry point to the application with a second Ingress, and the HTTPS one is bound to the HTTPS entry point.
+2. Sticky cookie on the Service `app` through the Traefik annotations: HttpOnly, SameSite Lax, Secure in the base; the dev overlay turns Secure off for plain HTTP.
+3. Replicas: 2 in the dev overlay only; base and production-like overlay stay at 1 until the failure counters are shared (step 5.3).
+4. MCP in the cluster runs stateless (`SPRING_AI_MCP_SERVER_PROTOCOL=STATELESS` in the base settings; outside the cluster unchanged). First checked: that every tool is registered and answers in this mode; if it needs code changes, the step stops and the plan comes back.
+5. Browser test of the forwarded `https` header: the ingress replaces a client's header, so the test is skipped with its reason behind the ingress, and the script checks the `Secure` session cookie on port 8443 instead.
+6. Script checks: both pods ready; requests with one sticky cookie reach one pod; requests without it reach both; MCP calls succeed one after another without a cookie.
+7. Tests: an MCP end-to-end test in stateless mode; unit and integration tests; the full browser suite on the cluster and on Compose.
+8. Documentation: headers, the group README, ADR-100 open goal marked done and ADR-019 if its text changes, through `/record-decision`; the MCP mode recorded.
+
 ### Not verified or not explained (as of 2026-11-26): look here first when something fails
 
 | What | If it shows up as | Known so far |
@@ -572,6 +610,7 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - bash scripts/playwright.sh e2e --full --ux (Compose, after the test fix) | duration_s=761 | mode=background | result=pass
 - bash docs/architecture/scripts/generate-architecture-model.sh | duration_s=257 | mode=background | result=pass
 - bash docs/architecture/scripts/check-architecture-model-freshness.sh | duration_s=257 | mode=background | result=pass
+- bash scripts/k8s.sh (two runs, web interface without sign-in) | duration_s=302,120 | mode=background | result=pass
 
 ### Agent calls
 - documentation review of scripts/k8s | subagent_type=general-purpose | tokens=124871 | tool_uses=10 | duration_s=132 | mode=background | batch=solo

@@ -3,17 +3,17 @@
 # Description: Deploys the application with its base services (PostgreSQL and SeaweedFS) and an ingress
 #   controller into the local kind cluster, for verification only. It checks that PostgreSQL answers
 #   "SELECT 1" and that the SeaweedFS shell lists the bucket, then runs the database migrations in a Job
-#   (after waiting for one still running) and changes the application only after it succeeded, and
-#   checks that the application answers GET /readyz over plain HTTP (node port) and over HTTPS (Ingress,
-#   with the certificate of the Secret "app-tls"), that the application port gives no Prometheus
-#   metrics, and that the cluster accepts the production-like overlay in a dry run. It also installs the
-#   metrics-server and the web interface Headlamp (signed in with a token that gives full control of the
-#   cluster), and checks that node usage figures are served and that Headlamp lists the namespaces with
-#   that token and refuses them without it. In Kubernetes it acts only on cluster "advertisement"
-#   (context kind-advertisement, node container advertisement-control-plane): namespaces
-#   advertisement-dev, traefik and headlamp, the metrics-server in "kube-system", the cluster-wide
-#   access objects, IngressClass and APIService these components need, and a dry run in "default"; first
-#   brings up whatever of the cluster, node and namespaces is missing or stopped.
+#   (after waiting for one still running) and changes the application only after it succeeded, and checks
+#   that the application answers GET /readyz over plain HTTP (node port) and over HTTPS (Ingress, with the
+#   certificate of the Secret "app-tls"), that the application port gives no Prometheus metrics, and that
+#   the cluster accepts the production-like overlay in a dry run. It also installs the metrics-server and
+#   the web interface Headlamp (no login, full control of the cluster), and checks that node usage figures
+#   are served, that Headlamp lists the namespaces and that the cluster's pods cannot reach it. In
+#   Kubernetes it acts only on cluster "advertisement" (context kind-advertisement, node container
+#   advertisement-control-plane): namespaces advertisement-dev, traefik and headlamp, the metrics-server
+#   in "kube-system", the cluster-wide access objects, IngressClass and APIService these components need,
+#   and a dry run in "default"; first brings up whatever of the cluster, node and namespaces is missing or
+#   stopped.
 # Usage: bash scripts/k8s.sh -- builds, deploys and checks; takes no arguments, safe to repeat.
 # Uses: bash, kind, docker, docker buildx (through the shared helper that installs it when missing),
 #   kubectl, curl, openssl, sed, grep, head, cut, tail, tr, base64, mktemp, the shared project-label,
@@ -26,26 +26,25 @@
 #   manifests in base/, overlays/, services/, ingress/, metrics-server/ and headlamp/, the root
 #   Dockerfile with the repo source it builds.
 # Outputs: the cluster created if missing, its node container started if stopped, its kubeconfig entry
-#   written again and made the current context, the namespaces created if missing; docker buildx
-#   installed into ~/.docker/cli-plugins/ and the Dockerfile's base images pulled if missing; the image
-#   "advertisement-marketplace-app" built (tags "k8s" and the first 12 characters of its image id,
-#   earlier tags stay) and loaded into the cluster; the ingress controller, the metrics-server and
-#   Headlamp on http://localhost:8466 with its login token in private/headlamp-token.txt (owner-only,
-#   never printed); Secrets "db", "storage" and "app" (values from .env, handed over through owner-only
-#   temporary files removed on exit) and "app-tls" (a self-signed certificate for localhost, created
-#   when missing or expiring within 30 days), StatefulSets "db" and "seaweedfs", Deployment "app", their
-#   Services, the Ingress, a ConfigMap "app-config-<hash>" (earlier ones stay), Job "seaweedfs-bucket"
-#   and Job "migrate" (both deleted and created again on every run); the database schema brought up to
-#   date by the Job "migrate", with the administrator account created while the user table is empty; the
-#   application on http://localhost:8091 and https://localhost:8443, the S3 port on 9091; progress and
-#   check results on stdout, errors, the log of a bucket or migration Job that did not complete and of
-#   an application or component that did not start on stderr. Waits up to 120 s for the cluster API,
-#   then up to 120 s for the node, up to 300 s for each rollout and for the bucket Job, up to 1320 s for
-#   the migration Job and as long again for one still running, up to 300 s for its removal, up to 120 s
-#   for the usage figures and for the login token, and starts retries of each checked address for up to
-#   60 s (10 s per attempt). A changed Secret "db", "storage" or "app" replaces the pods that read it; a
-#   changed database name, user or password, or administrator email or password hash, is not applied to
-#   an existing database volume; a previous bucket stays.
+#   written again and made the current context, the namespaces created if missing; docker buildx installed
+#   into ~/.docker/cli-plugins/ and the Dockerfile's base images pulled if missing; the image
+#   "advertisement-marketplace-app" built (tags "k8s" and the first 12 characters of its image id, earlier
+#   tags stay) and loaded into the cluster; the ingress controller, the metrics-server and Headlamp on
+#   http://localhost:8466; Secrets "db", "storage" and "app" (values from .env, handed over through
+#   owner-only temporary files removed on exit) and "app-tls" (a self-signed certificate for localhost,
+#   created when missing or expiring within 30 days), StatefulSets "db" and "seaweedfs", Deployment "app",
+#   their Services, the Ingress, a ConfigMap "app-config-<hash>" (earlier ones stay), Job
+#   "seaweedfs-bucket" and Job "migrate" (both deleted and created again on every run); the database
+#   schema brought up to date by the Job "migrate", with the administrator account created while the user
+#   table is empty; the application on http://localhost:8091 and https://localhost:8443, the S3 port on
+#   9091; progress and check results on stdout, errors, the log of a bucket or migration Job that did not
+#   complete and of an application or component that did not start on stderr. Waits up to 120 s for the
+#   cluster API, then up to 120 s for the node, up to 300 s for each rollout and for the bucket Job, up to
+#   1320 s for the migration Job and as long again for one still running, up to 300 s for its removal, up
+#   to 120 s for the usage figures, and starts retries of each checked address for up to 60 s (10 s per
+#   attempt), as long for pods to be refused by Headlamp. A changed Secret "db", "storage" or "app"
+#   replaces the pods that read it; a changed database name, user or password, or administrator email or
+#   password hash, is not applied to an existing database volume; a previous bucket stays.
 # Returns: 0 when everything is deployed and passes its checks; 1 on a missing setting or SeaweedFS
 #   image tag, arguments given, an existing cluster without the port mappings, a cluster API not ready
 #   in time, an incomplete bucket Job, a migration Job that fails or does not end in time (an earlier
@@ -72,7 +71,6 @@ APP_HTTPS_URL=https://localhost:8443
 INGRESS_NAMESPACE=traefik
 WEB_UI_NAMESPACE=headlamp
 WEB_UI_URL=http://localhost:8466
-WEB_UI_TOKEN_FILE="$ROOT/private/headlamp-token.txt"
 METRICS_TIMEOUT_SECONDS=120
 ANSWER_TIMEOUT_SECONDS=60
 # Longer than both attempts of the migration Job together, so the Job reports its failure first.
@@ -168,7 +166,8 @@ secret_version() { kc get secret "$1" -o jsonpath='{.metadata.resourceVersion}';
 fill() {
   sed -e "s|\${POSTGRES_IMAGE}|$POSTGRES_IMAGE|g" -e "s|\${SEAWEEDFS_IMAGE}|$SEAWEEDFS_IMAGE|g" \
     -e "s|\${APP_IMAGE}|$APP_IMAGE|g" -e "s|\${DB_SECRET_VERSION}|${DB_SECRET_VERSION:-}|g" \
-    -e "s|\${STORAGE_SECRET_VERSION}|${STORAGE_SECRET_VERSION:-}|g" -e "s|\${APP_SECRET_VERSIONS}|${APP_SECRET_VERSIONS:-}|g"
+    -e "s|\${STORAGE_SECRET_VERSION}|${STORAGE_SECRET_VERSION:-}|g" -e "s|\${APP_SECRET_VERSIONS}|${APP_SECRET_VERSIONS:-}|g" \
+    -e "s|\${POD_SUBNET}|${POD_SUBNET:-}|g"
 }
 
 # Creates or replaces the Secret "app-tls" with a self-signed certificate for localhost unless the existing one stays valid for 30 more days.
@@ -199,7 +198,7 @@ require_answer() {
 # Applies a component's manifest into its namespace and waits for its Deployment, printing the log when it does not start.
 deploy_component() {
   local namespace="$1" manifest="$2" deployment="$3"
-  kc --namespace "$namespace" apply -f "$K8S/$manifest"
+  fill < "$K8S/$manifest" | kc --namespace "$namespace" apply -f -
   if ! kc --namespace "$namespace" rollout status "deployment/$deployment" --timeout="$ROLLOUT_TIMEOUT"; then
     kc --namespace "$namespace" logs "deployment/$deployment" --tail=60 >&2 || true
     fail "$deployment did not start"
@@ -220,18 +219,17 @@ await_migrations() {
   return 2
 }
 
-# Writes the web interface's login token to the owner-only token file and to a header file for curl; never prints it.
-write_login_token() {
-  local token="" end=$((SECONDS + API_TIMEOUT_SECONDS))
-  while [ -z "$token" ]; do
-    token="$(kc --namespace "$WEB_UI_NAMESPACE" get secret headlamp-admin-token -o jsonpath='{.data.token}' | base64 -d)"
-    [ -n "$token" ] || { [ $SECONDS -lt $end ] || fail "the login token is not issued within ${API_TIMEOUT_SECONDS}s"; sleep 1; }
+# Waits until a connection from a pod to the web interface is refused; fails when it still connects.
+require_blocked_from_pods() {
+  local address="$1.$WEB_UI_NAMESPACE" end=$((SECONDS + ANSWER_TIMEOUT_SECONDS)) result
+  while :; do
+    result="$(kc exec db-0 -- bash -c "getent hosts $address >/dev/null || exit 1
+      if timeout 5 bash -c 'exec 3<>/dev/tcp/$address/80' 2>/dev/null; then echo reached; else echo blocked; fi")"
+    [ "$result" != blocked ] || break
+    [ $SECONDS -lt $end ] || fail "a pod still reaches http://$address after ${ANSWER_TIMEOUT_SECONDS}s"
+    sleep 2
   done
-  mkdir -p "$(dirname "$WEB_UI_TOKEN_FILE")"
-  printf '%s\n' "$token" > "$WEB_UI_TOKEN_FILE"
-  chmod 600 "$WEB_UI_TOKEN_FILE"
-  printf 'Authorization: Bearer %s\n' "$token" > "$SECRETS_DIR/authorization.header"
-  echo "Login token for $WEB_UI_URL written to $WEB_UI_TOKEN_FILE."
+  echo "http://$address is refused to the cluster's pods."
 }
 
 echo "=== Image ==="
@@ -334,14 +332,14 @@ done
 echo "Node usage figures are served."
 
 echo "=== Web interface ==="
+# Read from the cluster, so the network rule fits whatever pod network it was created with.
+POD_SUBNET="$(kc --namespace kube-system get configmap kubeadm-config -o jsonpath='{.data.ClusterConfiguration}' |
+  sed -n 's/^ *podSubnet: *//p')"
+[ -n "$POD_SUBNET" ] || fail "the cluster does not tell its pod network"
 deploy_component "$WEB_UI_NAMESPACE" headlamp/headlamp.yaml headlamp
 require_answer "$WEB_UI_URL/"
-namespaces_url="$WEB_UI_URL/clusters/$CLUSTER/api/v1/namespaces"
-code="$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$namespaces_url")"
-[[ $code == 401 || $code == 403 ]] || fail "$namespaces_url answers $code without a token"
-echo "$namespaces_url is refused without a token."
-write_login_token
-require_answer -H "@$SECRETS_DIR/authorization.header" "$namespaces_url"
+require_answer "$WEB_UI_URL/clusters/$CLUSTER/api/v1/namespaces"
+require_blocked_from_pods headlamp
 
 echo "=== Production-like overlay ==="
 # In a namespace without the application, so the dry run checks new objects instead of changes to these.

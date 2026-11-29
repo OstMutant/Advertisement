@@ -131,7 +131,7 @@ See [`scripts/k8s/README.md`](scripts/k8s/README.md) for what runs where and in 
 | Dagu (local CI) | `ci-runner` + `ci-runner-dagu-proxy` | [localhost:8082](http://localhost:8082) | isolated CI pipeline UI (unit/integration/e2e/sonar run history) |
 | SeaweedFS master UI | `advertisement-seaweedfs` | [localhost:9333](http://localhost:9333) | SeaweedFS cluster status and volume overview |
 | Application in the cluster | `advertisement-control-plane` | [localhost:8091](http://localhost:8091) | the app as deployed by `bash scripts/k8s.sh` |
-| Headlamp | `advertisement-control-plane` | [localhost:8466](http://localhost:8466) | web interface to the local cluster; sign in with the token in `private/headlamp-token.txt`, which gives full control of that cluster |
+| Headlamp | `advertisement-control-plane` | [localhost:8466](http://localhost:8466) | web interface to the local cluster, without a login: whoever opens it controls that cluster |
 | PostgreSQL | `advertisement-db` | `localhost:5432` | application database |
 | SeaweedFS (S3-compatible storage) | `advertisement-seaweedfs` | API: `localhost:9000` | photo/attachment storage, emulates Supabase Storage |
 
