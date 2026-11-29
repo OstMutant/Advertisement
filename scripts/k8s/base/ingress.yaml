@@ -10,6 +10,8 @@ metadata:
   labels:
     app.kubernetes.io/name: app
     app.kubernetes.io/part-of: advertisement
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
 spec:
   ingressClassName: traefik
   tls:

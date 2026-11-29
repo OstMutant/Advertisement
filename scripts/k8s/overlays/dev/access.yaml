@@ -1,23 +1,22 @@
-# Description: Changes to the application for local verification -- the Service "app" also opens node
-#   port 30080 (plain HTTP from the host), and the pod template carries the versions of the Secrets it
-#   reads, so a changed Secret replaces the pod.
+# Description: Changes to the application for local verification -- two replicas, the instance cookie
+#   also sent over plain HTTP (not Secure), and the pod template carries the versions of the Secrets it
+#   reads, so a changed Secret replaces the pods.
 # Usage: applied as a patch by this overlay.
 # Env: APP_SECRET_VERSIONS (placeholder, filled automatically by the applying script).
 apiVersion: v1
 kind: Service
 metadata:
   name: app
-spec:
-  type: NodePort
-  ports:
-    - port: 8080
-      nodePort: 30080
+  annotations:
+    traefik.ingress.kubernetes.io/service.sticky.cookie.secure: "false"
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: app
 spec:
+  # More than one only here: the failure counters are still kept per instance
+  replicas: 2
   template:
     metadata:
       annotations:

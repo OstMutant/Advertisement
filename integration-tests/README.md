@@ -143,7 +143,9 @@ Paths are relative to that package; the `levelN/` prefix is the test level. Clas
 | `level2/orchestrator/UserDeleteTransactionTest` | Testcontainers + Spring | Deleting a user is all-or-nothing: a failing account delete leaves the provider profile in place, and a deleted administrator holds no rights (shares its context with the profile delete test through `AbstractOrchestratorTransactionTest`) |
 | `level2/restapi/DevToolsConfigTest` | Spring MockMvc (full stack) | The REST and MCP flow runner pages and their Postman collections are served only when `marketplace.dev-tools.enabled` is true |
 | `level2/restapi/OptionalStarterRestAbsenceTest` | Spring MockMvc (full stack) | Every REST operation answers without a server fault with each optional starter left out, and the operations that need it answer 503 |
-| `level3/mcp/McpEndToEndTest` | Testcontainers + Spring | The MCP endpoint over real HTTP with JSON-RPC: `tools/list` matches the live OpenAPI operation ids, and a subset of tools is invoked through the loopback REST call |
+| `level3/mcp/AbstractMcpEndToEndTest` | Testcontainers + Spring | The MCP endpoint over real HTTP with JSON-RPC: `tools/list` matches the live OpenAPI operation ids, and a subset of tools is invoked through the loopback REST call |
+| `level3/mcp/McpEndToEndTest` | Testcontainers + Spring | Those checks in the default server mode, with a session |
+| `level3/mcp/McpStatelessEndToEndTest` | Testcontainers + Spring | Those checks in the stateless server mode the cluster uses |
 | `level3/restapi/OperationCoverageTest` | Plain JUnit | Fails the build when an HTTP-mapped REST operation is neither reached by a scenario nor listed, with a reason, in the allow-list |
 | `level3/restapi/AdvertisementAuthorizationScenarioTest` | Spring MockMvc (full stack) | Cross-user ownership checks and an optimistic-locking conflict, against persisted rows |
 | `level3/restapi/AdvertisementMatrixScenarioTest` | Spring MockMvc (full stack) | Every advertisement operation across the anonymous, owner, stranger, moderator and administrator roles, with validation and precondition edges |

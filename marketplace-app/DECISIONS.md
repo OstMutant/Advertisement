@@ -2,6 +2,20 @@
 
 ---
 
+## ADR-102: In a cluster the MCP server runs without sessions
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Also affects:** marketplace-mcp, scripts
+
+**Context:** With a session-keeping protocol the MCP session lives in one instance's memory, and a command-line client keeps no instance cookie, so its next call can reach another instance.
+
+**Decision:** The cluster settings run the MCP server in the stateless mode (`SPRING_AI_MCP_SERVER_PROTOCOL=STATELESS`), so any instance answers any call; outside the cluster the application's default stays. An MCP tool must not rely on a server session.
+
+**Rejected alternatives:** the session-keeping protocol with the ingress's sticky cookie (a client that keeps no cookie is not held to one instance).
+
 ## ADR-101: In a cluster the database migrations run in a Job before the application
 
 **Status:** Accepted
@@ -24,11 +38,13 @@
 
 **Status:** Accepted
 
+**Verified:** 2026-11-29
+
 **Applied:** 1
 
 **Context:** Vaadin keeps the session in the instance's memory.
 
-**Decision:** The ingress sends a user to the same instance (sticky sessions); sessions are not replicated. A stopped or scaled-down instance signs its users out, and a settings change does not refresh screens open through another instance. Open goal: the ingress setting.
+**Decision:** The ingress sends a user to the same instance (sticky sessions); sessions are not replicated. A stopped or scaled-down instance signs its users out, and a settings change does not refresh screens open through another instance. Goal done 2026-11-29: the ingress setting.
 
 **Rejected alternatives:** Session replication to an external store (serialising Vaadin sessions, one more service).
 

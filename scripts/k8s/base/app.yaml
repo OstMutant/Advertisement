@@ -1,10 +1,12 @@
 # Description: The application as every environment runs it -- Deployment "app" with one replica,
 #   replaced by stopping the old pod first, 2Gi of memory (request and limit), a 500m CPU request and no
-#   CPU limit, and the Service "app" (8080) inside the cluster. The pod may take 5 minutes to start (GET
-#   /livez), is restarted after 3 failed /livez checks 10 s apart, and gets no traffic after 6 failed
-#   /readyz checks 5 s apart; a stopping pod waits 5 s before the application is told to stop and is
-#   killed after 45 s. The management port 8081 is in no Service. Its settings and credentials come from
-#   the base's environment patch, and the base switches its database migrations off.
+#   CPU limit, and the Service "app" (8080) inside the cluster, through which the ingress keeps a user
+#   on one pod with the cookie "advertisement-instance" (HttpOnly, SameSite Lax, Secure). The pod may
+#   take 5 minutes to start (GET /livez), is restarted after 3 failed /livez checks 10 s apart, and gets
+#   no traffic after 6 failed /readyz checks 5 s apart; a stopping pod waits 5 s before the application
+#   is told to stop and is killed after 45 s. The management port 8081 is in no Service. Its settings
+#   and credentials come from the base's environment patch, and the base switches its database
+#   migrations off.
 # Usage: included by an environment overlay, which completes the ConfigMap and whose deployer creates
 #   the Secrets.
 # Env: APP_IMAGE (placeholder, filled automatically by the applying script).
@@ -15,6 +17,13 @@ metadata:
   labels:
     app.kubernetes.io/name: app
     app.kubernetes.io/part-of: advertisement
+  annotations:
+    # A user stays on one instance, as the user's session is kept in that instance's memory
+    traefik.ingress.kubernetes.io/service.sticky.cookie: "true"
+    traefik.ingress.kubernetes.io/service.sticky.cookie.name: advertisement-instance
+    traefik.ingress.kubernetes.io/service.sticky.cookie.httponly: "true"
+    traefik.ingress.kubernetes.io/service.sticky.cookie.samesite: lax
+    traefik.ingress.kubernetes.io/service.sticky.cookie.secure: "true"
 spec:
   selector:
     app.kubernetes.io/name: app

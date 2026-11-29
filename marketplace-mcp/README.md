@@ -15,7 +15,7 @@ that API: no persistence, no Vaadin, and no project dependency at all.
 - One tool per operation of the REST API, reading and changing, each named after the REST `operationId` it wraps and
   grouped in `*Tools` classes in the tools package. The set of names is guarded by
   [`ToolNamesTest`](src/test/java/org/ost/mcp/tools/ToolNamesTest.java) and by the end-to-end test that compares it with
-  the live OpenAPI ([`McpEndToEndTest`](../integration-tests/src/test/java/org/ost/integrationtests/level3/mcp/McpEndToEndTest.java)).
+  the live OpenAPI ([`AbstractMcpEndToEndTest`](../integration-tests/src/test/java/org/ost/integrationtests/level3/mcp/AbstractMcpEndToEndTest.java)).
 - A request check on the `Origin` header (`McpOriginFilter`): a request without `Origin` passes, one whose
   `Origin` is not in `marketplace.mcp.allowed-origins` is answered with 403 before a session opens. The
   allowed origins are never derived from the request's `Host`.

@@ -3,17 +3,19 @@
 # Description: Deploys the application with its base services (PostgreSQL and SeaweedFS) and an ingress
 #   controller into the local kind cluster, for verification only. It checks that PostgreSQL answers
 #   "SELECT 1" and that the SeaweedFS shell lists the bucket, then runs the database migrations in a Job
-#   (after waiting for one still running) and changes the application only after it succeeded, and checks
-#   that the application answers GET /readyz over plain HTTP (node port) and over HTTPS (Ingress, with the
-#   certificate of the Secret "app-tls"), that the application port gives no Prometheus metrics, and that
-#   the cluster accepts the production-like overlay in a dry run. It also installs the metrics-server and
-#   the web interface Headlamp (no login, full control of the cluster), and checks that node usage figures
-#   are served, that Headlamp lists the namespaces and that the cluster's pods cannot reach it. In
-#   Kubernetes it acts only on cluster "advertisement" (context kind-advertisement, node container
+#   (after waiting for one still running) and changes the application only after it succeeded, and
+#   checks that the application answers GET /readyz through the ingress over plain HTTP and over HTTPS
+#   (with the certificate of the Secret "app-tls"), that the ingress spreads new users over two pods and
+#   keeps each on one, that MCP calls without a session are answered, that the session cookie over HTTPS
+#   is Secure, that the plain-HTTP port gives no Prometheus metrics, and that the cluster accepts the
+#   production-like overlay in a dry run. It also installs the metrics-server and the web interface
+#   Headlamp (no login, full control of the cluster), and checks that node usage figures are served,
+#   that Headlamp lists the namespaces and that the cluster's pods cannot reach it. In Kubernetes it
+#   acts only on cluster "advertisement" (context kind-advertisement, node container
 #   advertisement-control-plane): namespaces advertisement-dev, traefik and headlamp, the metrics-server
-#   in "kube-system", the cluster-wide access objects, IngressClass and APIService these components need,
-#   and a dry run in "default"; first brings up whatever of the cluster, node and namespaces is missing or
-#   stopped.
+#   in "kube-system", the cluster-wide access objects, IngressClass and APIService these components
+#   need, and a dry run in "default"; first brings up whatever of the cluster, node and namespaces is
+#   missing or stopped.
 # Usage: bash scripts/k8s.sh -- builds, deploys and checks; takes no arguments, safe to repeat.
 # Uses: bash, kind, docker, docker buildx (through the shared helper that installs it when missing),
 #   kubectl, curl, openssl, sed, grep, head, cut, tail, tr, base64, mktemp, the shared project-label,
@@ -26,25 +28,26 @@
 #   manifests in base/, overlays/, services/, ingress/, metrics-server/ and headlamp/, the root
 #   Dockerfile with the repo source it builds.
 # Outputs: the cluster created if missing, its node container started if stopped, its kubeconfig entry
-#   written again and made the current context, the namespaces created if missing; docker buildx installed
-#   into ~/.docker/cli-plugins/ and the Dockerfile's base images pulled if missing; the image
-#   "advertisement-marketplace-app" built (tags "k8s" and the first 12 characters of its image id, earlier
-#   tags stay) and loaded into the cluster; the ingress controller, the metrics-server and Headlamp on
-#   http://localhost:8466; Secrets "db", "storage" and "app" (values from .env, handed over through
-#   owner-only temporary files removed on exit) and "app-tls" (a self-signed certificate for localhost,
-#   created when missing or expiring within 30 days), StatefulSets "db" and "seaweedfs", Deployment "app",
-#   their Services, the Ingress, a ConfigMap "app-config-<hash>" (earlier ones stay), Job
-#   "seaweedfs-bucket" and Job "migrate" (both deleted and created again on every run); the database
-#   schema brought up to date by the Job "migrate", with the administrator account created while the user
-#   table is empty; the application on http://localhost:8091 and https://localhost:8443, the S3 port on
-#   9091; progress and check results on stdout, errors, the log of a bucket or migration Job that did not
-#   complete and of an application or component that did not start on stderr. Waits up to 120 s for the
-#   cluster API, then up to 120 s for the node, up to 300 s for each rollout and for the bucket Job, up to
-#   1320 s for the migration Job and as long again for one still running, up to 300 s for its removal, up
-#   to 120 s for the usage figures, and starts retries of each checked address for up to 60 s (10 s per
-#   attempt), as long for pods to be refused by Headlamp. A changed Secret "db", "storage" or "app"
-#   replaces the pods that read it; a changed database name, user or password, or administrator email or
-#   password hash, is not applied to an existing database volume; a previous bucket stays.
+#   written again and made the current context, the namespaces created if missing; docker buildx
+#   installed into ~/.docker/cli-plugins/ and the Dockerfile's base images pulled if missing; the image
+#   "advertisement-marketplace-app" built (tags "k8s" and the first 12 characters of its image id,
+#   earlier tags stay) and loaded into the cluster; the ingress controller, the metrics-server and
+#   Headlamp (on http://localhost:8466); Secrets "db", "storage" and "app" (values from .env, handed
+#   over through owner-only temporary files removed on exit) and "app-tls" (a self-signed certificate
+#   for localhost, created when missing or expiring within 30 days), StatefulSets "db" and "seaweedfs",
+#   Deployment "app", their Services, the Ingresses, a ConfigMap "app-config-<hash>" (earlier ones
+#   stay), Job "seaweedfs-bucket" and Job "migrate" (both replaced by a new one on every run); the
+#   database schema brought up to date by the Job "migrate", with the administrator account created
+#   while the user table is empty; the application on http://localhost:8091 and https://localhost:8443,
+#   the S3 port on 9091; progress and check results on stdout, errors, the log of a bucket or migration
+#   Job that did not complete and of an application or component that did not start on stderr. Waits up
+#   to 120 s for the cluster API, then up to 120 s for the node, up to 300 s for each rollout and for
+#   the bucket Job, up to 1320 s for the migration Job and as long again for one still running, up to
+#   300 s for its removal, up to 120 s for the usage figures, and starts retries of each checked
+#   address for up to 60 s (10 s per attempt), as long for pods to be refused by Headlamp. A changed
+#   Secret "db", "storage" or "app" replaces the pods that read it; a changed database name, user or
+#   password, or administrator email or password hash, is not applied to an existing database volume; a
+#   previous bucket stays.
 # Returns: 0 when everything is deployed and passes its checks; 1 on a missing setting or SeaweedFS
 #   image tag, arguments given, an existing cluster without the port mappings, a cluster API not ready
 #   in time, an incomplete bucket Job, a migration Job that fails or does not end in time (an earlier
@@ -232,6 +235,40 @@ require_blocked_from_pods() {
   echo "http://$address is refused to the cluster's pods."
 }
 
+# Checks that the ingress spreads new users over both pods, which it may learn of with a delay, and keeps a user with the cookie on one.
+require_sticky_instances() {
+  local url="$1" cookie="" value values="" i end=$((SECONDS + ANSWER_TIMEOUT_SECONDS))
+  shift
+  while :; do
+    curl -sS --fail --max-time 10 "$@" -D "$SECRETS_DIR/sticky.headers" -o /dev/null "$url" || fail "no answer from $url"
+    value="$(sed -n 's/^[Ss]et-[Cc]ookie: advertisement-instance=\([^;]*\).*/\1/p' "$SECRETS_DIR/sticky.headers")"
+    [ -n "$value" ] || fail "$url sets no instance cookie"
+    cookie="$value"
+    values+="$value"$'\n'
+    [ "$(printf '%s' "$values" | sort -u | grep -c .)" -lt 2 ] || break
+    [ $SECONDS -lt $end ] || fail "$url does not spread new users over two pods"
+    sleep 1
+  done
+  for i in 1 2 3 4 5 6 7 8; do
+    curl -sS --fail --max-time 10 "$@" -H "Cookie: advertisement-instance=$cookie" -D "$SECRETS_DIR/sticky.headers" \
+      -o /dev/null "$url" || fail "no answer from $url"
+    # A new instance cookie would mean the request went to another pod than the one asked for
+    ! grep -qi '^set-cookie: advertisement-instance=' "$SECRETS_DIR/sticky.headers" || fail "$url moves a user to another pod"
+  done
+  echo "$url spreads new users over two pods and keeps each on one."
+}
+
+# Checks that MCP calls with no session and no cookie are answered, one after another.
+require_stateless_mcp() {
+  local url="$1" i
+  for i in 1 2 3 4 5 6; do
+    curl -sS --fail --max-time 10 -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+      --data '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' -o "$SECRETS_DIR/mcp.out" "$url" || fail "$url refuses a call without a session"
+    grep -q '"tools"' "$SECRETS_DIR/mcp.out" || fail "$url gives no tool list"
+  done
+  echo "$url answers calls without a session."
+}
+
 echo "=== Image ==="
 ensure_buildx
 docker_pull_missing_bases "$ROOT/Dockerfile"
@@ -321,6 +358,14 @@ fi
 # The certificate is self-signed, so it is its own authority: only the one in the Secret is accepted.
 kc get secret app-tls -o jsonpath='{.data.tls\.crt}' | base64 -d > "$SECRETS_DIR/served.crt"
 require_answer --cacert "$SECRETS_DIR/served.crt" "$APP_HTTPS_URL/readyz"
+require_sticky_instances "$APP_URL/readyz"
+require_sticky_instances "$APP_HTTPS_URL/readyz" --cacert "$SECRETS_DIR/served.crt"
+require_stateless_mcp "$APP_URL/mcp"
+curl -sS --fail --max-time 10 --cacert "$SECRETS_DIR/served.crt" -D "$SECRETS_DIR/page.headers" -o /dev/null "$APP_HTTPS_URL/" ||
+  fail "no answer from $APP_HTTPS_URL/"
+grep -qi '^set-cookie: JSESSIONID=.*; *secure' "$SECRETS_DIR/page.headers" ||
+  fail "the session cookie of $APP_HTTPS_URL is not Secure"
+echo "The session cookie over HTTPS is Secure."
 
 echo "=== Usage figures ==="
 deploy_component kube-system metrics-server/metrics-server.yaml metrics-server

@@ -423,6 +423,27 @@ Steps, each planned and approved on its own:
 7. Tests: an MCP end-to-end test in stateless mode; unit and integration tests; the full browser suite on the cluster and on Compose.
 8. Documentation: headers, the group README, ADR-100 open goal marked done and ADR-019 if its text changes, through `/record-decision`; the MCP mode recorded.
 
+Step 6.1, first full run (2026-11-29): unit and integration tests passed (1249, both MCP server modes; the origin test first failed as it expected a session in the stateless mode, corrected). Two cluster deployments passed with two pods: new users spread over both and stay on one, MCP answers without a session, the session cookie over HTTPS is Secure; the pods use 1.3-1.6Gi each; no restart, no application error. Cluster browser suite: 64 passed, 2 skipped, 3 flaky, 3 failed (27.6 min). Compose browser suite: 72 passed (18.8 min). Both runs had clock steps (up to 2240 s, then 925 s): the traces of `03:184` and `03:656` show the session closed right after a forward step, every request of those tests on one pod; `04:955` and `05:405` passed on retry and are not explained. Both tests of `11-api-flow-runner` failed twice: the MCP collection (`docs/api-collections/postman/marketplace-mcp.postman_collection.json`, step `initialize`) requires a session id, which the stateless mode does not give (not yet confirmed by a rerun).
+
+Fix plan (approved and done, 2026-11-29): the collection requires a session id only when the server gives one; the API collections README and the page client test cover the case; then the MCP page, `11-api-flow-runner`, the other failed tests and the whole browser suite on the cluster with a stable clock.
+
+Clock, findings (2026-11-29): the Docker virtual machine takes the Windows time through Hyper-V and something sets it back about every 32 s (1226 backward jumps in 11 hours in the kernel log), so a wrong Windows time makes it alternate; the Windows time service was found stopped and was started by the user.
+
+Step 6.1, after the collection fix (2026-11-29; fix done): the MCP collection passed on the cluster (156 of 156 steps) and on Compose (155 passed, 1 skipped), its page client tests 7 of 7, `11-api-flow-runner` 7 passed in both. With no clock step, the earlier failed tests passed on the cluster with two pods: `03` three times over, `04:955` five times, the `05` selection once. The full cluster suite does not count: from 10:56 UTC Windows was 2091 s behind (34 large steps in the run); 64 passed, 2 skipped, 3 flaky, 3 failed (`05:256`, `05:664`, `07:42`); one application error, the known `NullPointerException` of a session closed under a request, at 10:57:25. Left: one full cluster suite with a stable clock.
+
+Step 6.1, repeated deployment (2026-11-29, clock stable: no step in 100 s): `bash scripts/k8s.sh` stopped with "does not spread new users over two pods"; both pods were ready and 10 new users spread 5 and 5 shortly after. Plan (approved 2026-11-29): reproduce right after a rollout restart and read the Traefik log; if the ingress is confirmed to see the second pod late, `require_sticky_instances` repeats cookie-less requests for up to 60 s until two pods appear, then fails as before; then the deployment, the clock check and the full cluster browser suite. If not confirmed, stop and report.
+
+Step 6.1, full cluster suite with a stable clock (done, 2026-11-29): the late second pod was confirmed (after a rollout restart one 404, then one pod only for about 2.4 s, then both); `require_sticky_instances` now waits up to 60 s for two pods, and `bash scripts/k8s.sh` passed. Full browser suite on the cluster with two pods: 70 passed, 2 skipped, none failed or flaky (18.3 min). Clock: no step in 100 s before the deployment and after the suite (not watched during the run). Application errors in the pod logs for the run: two, both the known `StorageOrphanWarning`. This closes the one verification left above.
+
+Step 6.1, documentation plan (item 8; planned 2026-11-29, awaiting approval):
+1. `/record-decision change` ADR-100: "Open goal: the ingress setting." becomes "Goal done 2026-11-29: the ingress setting."
+2. `/record-decision new` in `marketplace-app`: the MCP server runs without sessions in a cluster (draft shown before writing). ADR-019 stays: its text still holds.
+3. `/sync-docs` over the uncommitted changes: headers and the READMEs of `scripts/k8s/`; the ADR index and the architecture map regenerated and checked.
+
+Step 6.1, `/sync-docs` corrections (found 2026-11-29, awaiting approval): `scripts/k8s/ingress/README.md` (plain HTTP too), `marketplace-mcp/README.md` (the tool-list check is in `AbstractMcpEndToEndTest`), `docs/api-collections/postman/README.md` (no session id from a server without sessions, three places), `scripts/k8s/run.sh` (port of Headlamp only, Jobs replaced on every run, `require_stateless_mcp` comment without "over both pods"). Rejected agent findings: the order of checks in the script description (none is claimed), "Tomcat session metrics" (the setting's purpose). Then the architecture map regenerated and checked.
+
+Step 6.1, documentation (item 8; done 2026-11-29): ADR-100 goal marked done, ADR-102 written, ADR-019 unchanged; the `/sync-docs` corrections above applied; the ADR index and the architecture map regenerated, the map check reports them up to date. `generate-adr-index.sh` orders rows by the shell's locale, so the index was generated with `LC_ALL=C` (script not changed). The header and comment edits in `run.sh` were checked for syntax only. Nothing is committed.
+
 ### Not verified or not explained (as of 2026-11-26): look here first when something fails
 
 | What | If it shows up as | Known so far |
@@ -510,7 +531,7 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 ## Operational notes
 - token_cost_review: 572490
 - token_cost_research: n/a
-- token_cost_verification: 838848
+- token_cost_verification: 1096222
 - review_signal_ratio: n/a
 - context_loading_task_type: Cross-module feature
 - context_loading_consulted: yes
@@ -521,7 +542,7 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - haiku_decomposition_used: n/a
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
-- adrs_referenced: ADR-097 (marketplace-app), ADR-016 (scripts), ADR-018 (scripts), ADR-019 (scripts), ADR-027 (marketplace-app), ADR-098 (marketplace-app), ADR-025 (marketplace-app), ADR-099 (marketplace-app), ADR-100 (marketplace-app), ADR-101 (marketplace-app)
+- adrs_referenced: ADR-097 (marketplace-app), ADR-016 (scripts), ADR-018 (scripts), ADR-019 (scripts), ADR-027 (marketplace-app), ADR-098 (marketplace-app), ADR-025 (marketplace-app), ADR-099 (marketplace-app), ADR-100 (marketplace-app), ADR-101 (marketplace-app), ADR-102 (marketplace-app)
 
 ### Script/command runs
 - bash .claude/nav/scripts/generate-adr-index.sh | duration_s=n/a | mode=foreground | result=pass
@@ -611,6 +632,22 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - bash docs/architecture/scripts/generate-architecture-model.sh | duration_s=257 | mode=background | result=pass
 - bash docs/architecture/scripts/check-architecture-model-freshness.sh | duration_s=257 | mode=background | result=pass
 - bash scripts/k8s.sh (two runs, web interface without sign-in) | duration_s=302,120 | mode=background | result=pass
+- bash scripts/build-and-test.sh --unit --integration --sandbox | duration_s=576 | mode=background | result=fail (1 test)
+- bash scripts/build-and-test.sh --unit --integration --sandbox | duration_s=643 | mode=background | result=pass
+- bash scripts/k8s.sh (two runs, two pods) | duration_s=301,119 | mode=background | result=pass
+- bash scripts/playwright.sh e2e --full --ux (cluster, two pods) | duration_s=1730 | mode=background | result=fail (3 tests)
+- bash scripts/deploy-and-run.sh --restart-infra --reset-only-db --dev-tools | duration_s=307 | mode=background | result=pass
+- bash scripts/playwright.sh e2e --full --ux (Compose) | duration_s=1236 | mode=background | result=pass
+- bash scripts/k8s.sh | duration_s=341 | mode=background | result=pass
+- bash docs/api-collections/api-collection-tests.sh (MCP, cluster and Compose) | duration_s=20,16 | mode=background | result=pass
+- bash scripts/playwright.sh (11, 03 x3, 04:955 x5, 05 selection; cluster) | duration_s=78,653,106,175 | mode=background | result=pass
+- bash scripts/playwright.sh e2e --full --ux (cluster, clock stepping) | duration_s=1406 | mode=background | result=fail
+- bash scripts/deploy-and-run.sh --restart-infra --reset-only-db --dev-tools | duration_s=207 | mode=background | result=pass
+- bash scripts/playwright.sh 11-api-flow-runner --ux (Compose) | duration_s=97 | mode=background | result=pass
+- bash scripts/k8s.sh (two-pod check ran before the ingress saw the second pod) | duration_s=n/a | mode=background | result=fail
+- bash scripts/k8s.sh (after the check fix) | duration_s=n/a | mode=background | result=pass
+- bash scripts/playwright.sh e2e --full --ux (cluster, stable clock) | duration_s=1127 | mode=background | result=pass
+- docs/architecture/scripts/check-architecture-model-freshness.sh | duration_s=n/a | mode=foreground | result=pass
 
 ### Agent calls
 - documentation review of scripts/k8s | subagent_type=general-purpose | tokens=124871 | tool_uses=10 | duration_s=132 | mode=background | batch=solo
@@ -623,6 +660,8 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - documentation audit, marketplace-app | subagent_type=general-purpose (haiku) | tokens=100072 | tool_uses=11 | duration_s=160 | mode=background | batch=parallel-3
 - documentation audit, integration test | subagent_type=general-purpose (haiku) | tokens=103060 | tool_uses=4 | duration_s=27 | mode=background | batch=parallel-3
 - documentation audit, scripts and tooling | subagent_type=general-purpose (haiku) | tokens=172871 | tool_uses=20 | duration_s=235 | mode=background | batch=parallel-3
+- sync-docs audit: MCP test Javadoc | subagent_type=general-purpose | tokens=105447 | tool_uses=9 | duration_s=58 | mode=background | batch=sync-6.1
+- sync-docs audit: infra and test headers | subagent_type=general-purpose | tokens=151927 | tool_uses=20 | duration_s=3265 | mode=background | batch=sync-6.1
 
 ### Coverage
 - sync-docs | scope=scripts/k8s | in_scope=8 | covered=8 | not_covered=0 | not_covered_list=none | confirmed=n/a | rejected=n/a | corrected=6 | level=n/a
@@ -631,10 +670,13 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - review | scope=task improvement-267 | in_scope=49 | covered=48 | not_covered=1 | not_covered_list=docs/architecture/architecture-map.html (generated file too large) | confirmed=5 | rejected=1 | corrected=0 | level=medium
 - review | scope=feature/backlog-work...HEAD (/code-review) | in_scope=n/a | covered=n/a | not_covered=n/a | not_covered_list=metrics-server manifest line by line, generated map and task text only skimmed | confirmed=n/a | rejected=n/a | corrected=0 | level=high
 - sync-docs | scope=task improvement-267 | in_scope=58 files | covered=58 verified | not_covered=0 | not_covered_list=claim "Cloudflare R2 in prod" in application-prod.yml (no evidence in the repository) | confirmed=n/a | rejected=n/a | corrected=11 documents or comments edited | level=n/a
+- sync-docs | scope=uncommitted | in_scope=19 | covered=17 | not_covered=2 | not_covered_list=marketplace-mcp.postman_collection.json (JSON, no comments); docs/api-collections/README.md (changed paragraph not compared with the page code) | confirmed=n/a | rejected=n/a | corrected=4 | level=n/a
 
 ### Commands used
 - /code-review | uses=1 | failed=0 | note=found a check that could pass while failing, in a script already reviewed three times for documentation
 - /security-review | uses=1 | failed=0 | note=its own diff was against main, narrowed by hand to the task's commits
 - /sync-docs task improvement-267 | uses=1 | failed=0 | note=one audit agent claimed a missing .env key that exists; one returned its findings instead of writing the file
 - /deep-review | uses=1 | failed=0 | note=documentation, duplication and stale-task findings; about 27 minutes
-- /record-decision | uses=6 | failed=0 | note=wrote the new record from a draft the user had already approved; the index script was blocked once by the hook until the scripts rules were read
+- /record-decision | uses=7 | failed=0 | note=wrote the new record from a draft the user had already approved; the index script was blocked once by the hook until the scripts rules were read
+- /sync-docs | uses=1 | failed=0 | note=found stale MCP session wording and a moved test link
+- /check-architecture-map | uses=1 | failed=0 | note=n/a

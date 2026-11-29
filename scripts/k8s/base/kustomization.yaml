@@ -1,13 +1,14 @@
 # Description: What every environment shares: the application, the database migration Job, the Ingress
 #   and the ConfigMap "app-config" with the settings that do not differ between environments (the prod
 #   profile, the database port, a Java heap of at most half the container's memory with the G1
-#   collector, Tomcat session metrics, and a management port 8081 with Prometheus metrics, while /livez
-#   and /readyz are answered on the application port, readiness including the database). The generated
-#   ConfigMap name ends in a hash of its content, so a changed setting replaces the application pod.
-#   Both workloads get the same environment through one patch; LIQUIBASE_SHOULD_RUN is set on each,
-#   false on the application and true on the Job, so only the Job changes the schema; these entries win
-#   over the same name in the ConfigMap or the Secret "app". The ConfigMap and the Job carry the label
-#   "advertisement/before-app", as they have to exist before the application.
+#   collector, Tomcat session metrics, an MCP server without sessions, and a management port 8081 with
+#   Prometheus metrics, while /livez and /readyz are answered on the application port, readiness
+#   including the database). The generated ConfigMap name ends in a hash of its content, so a changed
+#   setting replaces the application pod. Both workloads get the same environment through one patch;
+#   LIQUIBASE_SHOULD_RUN is set on each, false on the application and true on the Job, so only the Job
+#   changes the schema; these entries win over the same name in the ConfigMap or the Secret "app". The
+#   ConfigMap and the Job carry the label "advertisement/before-app", as they have to exist before the
+#   application.
 # Usage: included by an environment overlay, never applied on its own.
 # Env: None.
 apiVersion: kustomize.config.k8s.io/v1beta1
@@ -47,6 +48,8 @@ configMapGenerator:
       - SPRING_PROFILES_ACTIVE=prod
       - DB_PORT=5432
       - MANAGEMENT_SERVER_PORT=8081
+      # No MCP session in one instance's memory, so any instance answers any call
+      - SPRING_AI_MCP_SERVER_PROTOCOL=STATELESS
       - MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health,metrics,prometheus
       - MANAGEMENT_ENDPOINT_HEALTH_PROBES_ADDADDITIONALPATHS=true
       - MANAGEMENT_ENDPOINT_HEALTH_GROUP_READINESS_INCLUDE=readinessState,db

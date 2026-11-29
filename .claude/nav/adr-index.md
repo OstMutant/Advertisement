@@ -102,9 +102,12 @@ yet — not zero.
 | ADR-007 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | `run.sh` auto-detects starter staleness instead of a manual skip-`-am` flag |
 | ADR-008 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | Test package-private/private internal logic through its public entry point, never through a same-package trick or a widened production visibility |
 | ADR-010 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | `@Tag("testcontainers")` on the shared base class + Surefire `excludedGroups`; `SharedEnvConfig` gains a testable overload |
+| ADR-102 (marketplace-app) | marketplace-app | Accepted |  | 1 | In a cluster the MCP server runs without sessions |
+| ADR-102 (marketplace-app) | marketplace-mcp | Accepted |  | 1 | In a cluster the MCP server runs without sessions |
+| ADR-102 (marketplace-app) | scripts | Accepted |  | 1 | In a cluster the MCP server runs without sessions |
 | ADR-101 (marketplace-app) | marketplace-app | Accepted |  | 1 | In a cluster the database migrations run in a Job before the application |
 | ADR-101 (marketplace-app) | scripts | Accepted |  | 1 | In a cluster the database migrations run in a Job before the application |
-| ADR-100 (marketplace-app) | marketplace-app | Accepted |  | 1 | In a cluster a user's session stays in one instance |
+| ADR-100 (marketplace-app) | marketplace-app | Accepted | 2026-11-29 | 1 | In a cluster a user's session stays in one instance |
 | ADR-099 (marketplace-app) | marketplace-app | Accepted |  | 1 | Scheduled cleanups run in every instance, without a lock |
 | ADR-099 (marketplace-app) | advertisement-spring-boot-starter | Accepted |  | 1 | Scheduled cleanups run in every instance, without a lock |
 | ADR-099 (marketplace-app) | attachment-spring-boot-starter | Accepted |  | 1 | Scheduled cleanups run in every instance, without a lock |
