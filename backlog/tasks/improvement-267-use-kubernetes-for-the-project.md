@@ -460,6 +460,12 @@ Verification: syntax checks; the old and new readers give the same value for eve
 
 Fix plan for the second deep review, applied 2026-11-29: items 1-5 done, ADR-016 (scripts) changed on 2026-11-30. Verified: the old and new `.env` readers give the same value for all 16 keys (the quoted one differs from the former plain readers, as intended); the Docker deployment passed and created the bucket; browser suite on Compose 72 passed; the cluster deployment passed with a success block, an extra argument gave an error block, the bucket Job accepted the existing bucket; browser suite on the cluster 70 passed, 2 skipped; in both suites the only application errors were the two known `StorageOrphanWarning`; no clock step in 100 s before the Compose suite and after the cluster suite.
 
+Local CI (2026-11-30): the first run failed: `shellcheck` found no shell directive in the two POSIX helpers (fixed by `# shellcheck shell=sh`), and `unit` and `integration` ended with exit 125 after 37 minutes while the machine had almost no free memory and the cluster was running beside the run (cause likely, not proven); the run was cut off by a Docker restart. The second run, with the cluster stopped (`ci-20261130T104557Z-533-113124734`), succeeded in every step: unit and integration (1249) with no failure, browser suite 72 passed, API flows with no failure, Sonar quality gate passed, lint, shellcheck, ArchUnit metrics and docs.
+
+Memory plan (2026-11-30, awaiting approval): the Docker machine has 9.7 GiB; measured idle use: cluster 3.6 GiB, SonarQube 1.9 GiB, the CI application left running 1 GiB. 1. `scripts/ci/dagu/ci.yaml`: at most 2 steps at once (`max_active_steps: 2`). 2. `teardown_e2e_after` defaults to true. 3. SonarQube is not started with Docker (`restart: "no"`); the sonar script starts it, and the CI stops it after the sonar step when that run started it. 4. Verification: a full CI run with the cluster and the Compose application running, memory sampled every 15 s, peak per container reported.
+
+Memory settings, verified (2026-11-30): the first run with them failed `e2e` (exit 143): `lint`, now starting during the tests, ran the Playwright runner, which killed every Playwright process in the shared container; the kill moved to test runs only. The second full run (`ci-20261130T113023Z-4516-138706874`) with the cluster and the Compose application running succeeded in every step in 19.7 min: browser suite 72, integration 1249, Sonar gate passed; lowest free memory 1721 MB, highest swap use 638 MB; the CI stacks were removed and the Sonar server stopped at the end. Decision recorded in `scripts/ci` (2026-11-30).
+
 ### Not verified or not explained (as of 2026-11-26): look here first when something fails
 
 | What | If it shows up as | Known so far |
@@ -558,7 +564,7 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - haiku_decomposition_used: n/a
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
-- adrs_referenced: ADR-097 (marketplace-app), ADR-016 (scripts), ADR-018 (scripts), ADR-019 (scripts), ADR-027 (marketplace-app), ADR-098 (marketplace-app), ADR-025 (marketplace-app), ADR-099 (marketplace-app), ADR-100 (marketplace-app), ADR-101 (marketplace-app), ADR-102 (marketplace-app)
+- adrs_referenced: ADR-097 (marketplace-app), ADR-016 (scripts), ADR-018 (scripts), ADR-019 (scripts), ADR-027 (marketplace-app), ADR-098 (marketplace-app), ADR-025 (marketplace-app), ADR-099 (marketplace-app), ADR-100 (marketplace-app), ADR-101 (marketplace-app), ADR-102 (marketplace-app), ADR-018 (scripts/ci)
 
 ### Script/command runs
 - bash .claude/nav/scripts/generate-adr-index.sh | duration_s=n/a | mode=foreground | result=pass
@@ -682,6 +688,10 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - bash scripts/k8s.sh extra-arg (error block check, failure intended) | duration_s=0 | mode=foreground | result=fail
 - bash scripts/k8s.sh (second review fixes) | duration_s=319 | mode=background | result=pass
 - bash scripts/playwright.sh e2e --full --ux (cluster, second review fixes) | duration_s=1009 | mode=background | result=pass
+- bash scripts/ci.sh (machine out of memory, cut off by a Docker restart) | duration_s=n/a | mode=background | result=fail
+- bash scripts/ci.sh (cluster stopped) | duration_s=1112 | mode=background | result=pass
+- bash scripts/ci.sh (memory settings; lint killed the browser tests) | duration_s=n/a | mode=background | result=fail
+- bash scripts/ci.sh (memory settings, cluster and Compose running) | duration_s=1182 | mode=background | result=pass
 
 ### Agent calls
 - documentation review of scripts/k8s | subagent_type=general-purpose | tokens=124871 | tool_uses=10 | duration_s=132 | mode=background | batch=solo

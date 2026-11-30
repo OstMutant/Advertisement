@@ -305,6 +305,7 @@ yet — not zero.
 | ADR-004 (scripts) | scripts | Accepted | 2026-11-15 |  | run-all-tests.sh — real 3-way parallelism (unit, integration, Playwright) |
 | ADR-009 (scripts) | scripts | Accepted | 2026-11-15 |  | DB/S3 credentials consolidated into the repo-root `.env`, loaded as fallback defaults (not unconditional overrides) so CI's per-run port overrides survive |
 | ADR-012 (scripts) | scripts | Accepted |  |  | `deploy-dev.sh` eliminated |
+| ADR-018 (scripts/ci) | scripts/ci | Accepted |  | 1 | The CI run is sized to fit the Docker machine beside the other local stacks |
 | ADR-017 (scripts/ci) | scripts/ci | Accepted |  | 1 | The build, test and Sonar stages run at a low CPU weight so the e2e and api_flows stacks are served first |
 | ADR-016 (scripts/ci) | scripts/ci | Accepted **Applied:** 1 |  |  | The DAG builds the reactor once; Sonar runs after unit and integration and imports their JaCoCo reports |
 | ADR-015 (scripts/ci) | scripts/ci | Accepted **Applied:** 1 |  |  | The CI uses only its own volumes, container names and ports; one `reset_ci_cache` parameter wipes its build cache |

@@ -36,10 +36,9 @@
 #   --reset-ci-cache         -- wipe the CI's own build caches (ci-maven-cache and ci-vaadin-cache) and remove the
 #                                Sonar scanner container before the build, so the run starts with no cached
 #                                dependencies, jars or Node.js (off by default; the next run downloads them again)
-#   --teardown-e2e-after     -- tear down the isolated e2e stack after the run (off by default --
-#                                leaving it up is the debugging-friendly default, so a failed run's
-#                                containers/logs/DB state are still there to inspect without having
-#                                to remember a flag ahead of time)
+#   --teardown-e2e-after     -- tear down the isolated e2e stack after the run (the default)
+#   --keep-e2e-stack         -- leave the isolated e2e stack up after the run, to inspect a failed run's
+#                                containers, logs and database
 #   --foreground              -- block and stream this run's output instead of firing it and
 #                                 returning immediately; also syncs artifacts (see Outputs)
 #                                 automatically once the run finishes
@@ -127,7 +126,7 @@ STAGE_E2E=""
 STAGE_API_FLOWS=""
 STAGE_SONAR=""
 STAGE_DOCS=1
-TEARDOWN_AFTER="false"
+TEARDOWN_AFTER="true"
 RESET_E2E_STACK="false"
 RESET_CI_CACHE="false"
 FOREGROUND=""
@@ -262,6 +261,7 @@ for arg in "$@"; do
     --no-docs)             STAGE_DOCS="" ;;
     --all)                 STAGE_UNIT=1; STAGE_INTEGRATION=1; STAGE_E2E=1; STAGE_API_FLOWS=1; ANY_STAGE_FLAG=1 ;;
     --teardown-e2e-after)  TEARDOWN_AFTER="true" ;;
+    --keep-e2e-stack)      TEARDOWN_AFTER="false" ;;
     --reset-e2e-stack)     RESET_E2E_STACK="true" ;;
     --reset-ci-cache)      RESET_CI_CACHE="true" ;;
     --foreground)          FOREGROUND=1 ;;

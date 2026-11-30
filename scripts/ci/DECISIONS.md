@@ -2,6 +2,20 @@
 
 ---
 
+## ADR-018: The CI run is sized to fit the Docker machine beside the other local stacks
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Context:** With every heavy stage at once and the local cluster running, the Docker machine (about 10 GiB) ran out of memory and the unit and integration stages ended without a test result.
+
+**Decision:** The DAG runs at most two steps at once; the e2e stack is removed after the run unless `--keep-e2e-stack` asks to keep it; the SonarQube server does not start with Docker, and a run that found it stopped stops it at its end.
+
+**Rejected alternatives:** lower memory limits per container (the processes would fail instead of fitting); stopping the local cluster for the time of a run (both are wanted side by side).
+
+---
+
 ## ADR-017: The build, test and Sonar stages run at a low CPU weight so the e2e and api_flows stacks are served first
 
 **Status:** Accepted

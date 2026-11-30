@@ -131,9 +131,6 @@ else
 fi
 docker exec "$PW_CONTAINER" sh -c "mkdir -p /reports/playwright-log" >/dev/null 2>&1 || true
 
-# Kills a Playwright process left running in pw-runner by an interrupted run.
-docker exec "$PW_CONTAINER" pkill -f "node.*playwright" 2>/dev/null || true
-
 #######################################
 # Appends one progress message to orchestrator.log in the test-reports volume, so it outlives the terminal.
 # The write is a synchronous docker exec per message, not a background pipe: messages are short and infrequent.
@@ -218,6 +215,9 @@ if [ -n "$SHOT_URL" ]; then
   fi
   exit $EXIT_CODE
 fi
+
+# Kills a Playwright process left running in pw-runner by an interrupted run; only a test run does, as a lint or screenshot may run beside tests.
+docker exec "$PW_CONTAINER" pkill -f "node.*playwright" 2>/dev/null || true
 
 if ! docker inspect "$APP_CONTAINER" &>/dev/null; then
   echo "ERROR: Container '$APP_CONTAINER' not found. Build and start it:"

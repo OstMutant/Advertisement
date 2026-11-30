@@ -1,3 +1,4 @@
+# shellcheck shell=sh
 # ── Header ──────────────────────────────────────────────────────────────────
 # Description: Creates the SeaweedFS storage bucket; a bucket that already exists counts as success.
 #   POSIX shell, as it runs inside the SeaweedFS container.

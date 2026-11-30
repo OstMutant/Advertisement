@@ -1,3 +1,4 @@
+# shellcheck shell=sh
 # ── Header ──────────────────────────────────────────────────────────────────
 # Description: The SeaweedFS access settings (s3.json): one admin identity with the configured keys
 #   and anonymous read of the bucket. POSIX shell, as it also runs inside the SeaweedFS container.

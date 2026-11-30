@@ -19,7 +19,7 @@
 #   relative CPU weight (Docker's default is 1024) that the build, unit, integration, archunit_metrics and sonar steps pass
 #   to their containers, so those throughput stages yield to the timing-sensitive e2e and api_flows stacks when the CPU is busy.
 # Input: params (unit/integration/e2e/api_flows/sonar/archunit_metrics/lint/shellcheck/docs -- all boolean,
-#   gate the matching step via preconditions; teardown_e2e_after -- boolean, default false, tear
+#   gate the matching step via preconditions; teardown_e2e_after -- boolean, default true, tear
 #   down e2e's stack after the run; reset_e2e_stack -- boolean, default false, use a full --reset
 #   (wipes DB + SeaweedFS together) instead of e2e's default --reset-only-db before deploying
 #   (only needed when the DB schema itself changed); reset_ci_cache -- boolean, default false, wipe the CI's own build
@@ -31,7 +31,8 @@
 #   own unit and integration tests first (slower, and a selected unit stage then runs twice); a
 #   selected stage that failed -- the sonar stage stops with an error instead of showing lower coverage.
 #   When it runs its own tests it uses the Postgres port 25434; the integration stage uses 25433 and manual runs 25432.
-# Outputs: PASSED/FAILED per step in Dagu's own web UI and run history. With archunit_metrics
+# Outputs: PASSED/FAILED per step in Dagu's own web UI and run history; at most two steps run at once;
+#   the Sonar server is stopped at the end of a run that found it stopped. With archunit_metrics
 #   enabled, refreshes scripts/build-and-test/reports/architecture-metrics.json.
 #   scripts/ci/reports/pipeline-metrics.json is refreshed unconditionally by the pipeline_metrics
 #   step, which has no precondition of its own -- not gated by the docs param, only by its
@@ -45,6 +46,8 @@
 # ────────────────────────────────────────────────────────────────────────────
 name: ci
 working_dir: /app
+# Two steps at once, so the stacks and test JVMs fit the Docker machine's memory.
+max_active_steps: 2
 env:
   - MAVEN_CACHE_VOLUME=ci-maven-cache
   - SONAR_SCANNER_CONTAINER=sonar-scanner-ci
@@ -91,13 +94,20 @@ params:
     default: true
   - name: teardown_e2e_after
     type: boolean
-    default: false
+    default: true
+
+# Stops the Sonar server at the end of a run that found it stopped.
+handler_on:
+  exit:
+    run: |
+      [ "$(cat /tmp/ci-sonar-was-running 2>/dev/null)" != false ] || docker stop sonarqube >/dev/null 2>&1 || true
 
 steps:
   # No continue_on: the later stages reuse this build's jars, so a failed build stops the run.
   - id: build
     run: |
       rm -f /tmp/ci-sonar-ok
+      [ "$(docker inspect -f '{{.State.Running}}' sonarqube 2>/dev/null)" = true ] && echo true > /tmp/ci-sonar-was-running || echo false > /tmp/ci-sonar-was-running
       RESET_FLAG=""
       if [ "${params.reset_ci_cache}" = "true" ]; then
         RESET_FLAG="--reset-cache"

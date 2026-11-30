@@ -351,9 +351,10 @@ bash scripts/ci.sh --all --sonar                            # everything, explic
 bash scripts/ci.sh --no-docs                                 # skip the doc-freshness stage
 bash scripts/ci.sh --playwright-args "e2e --ux"                # override the e2e stage's
                                                                  # Playwright args
-bash scripts/ci.sh --teardown-e2e-after                           # tear down the isolated e2e
-                                                                   # stack after (left up for
-                                                                   # debugging by default)
+bash scripts/ci.sh --keep-e2e-stack                               # leave the isolated e2e stack
+                                                                   # up after the run, for
+                                                                   # debugging (torn down by
+                                                                   # default)
 bash scripts/ci.sh --reset-e2e-stack                                # full --reset (volume wipe)
                                                                     # before e2e's deploy instead
                                                                     # of the default --reset-only-db
