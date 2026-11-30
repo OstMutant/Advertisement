@@ -102,6 +102,8 @@ yet — not zero.
 | ADR-007 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | `run.sh` auto-detects starter staleness instead of a manual skip-`-am` flag |
 | ADR-008 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | Test package-private/private internal logic through its public entry point, never through a same-package trick or a widened production visibility |
 | ADR-010 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | `@Tag("testcontainers")` on the shared base class + Surefire `excludedGroups`; `SharedEnvConfig` gains a testable overload |
+| ADR-103 (marketplace-app) | marketplace-app | Accepted |  | 1 | In a cluster a pod turns not ready before it stops, and pods are replaced one at a time |
+| ADR-103 (marketplace-app) | scripts | Accepted |  | 1 | In a cluster a pod turns not ready before it stops, and pods are replaced one at a time |
 | ADR-102 (marketplace-app) | marketplace-app | Accepted |  | 1 | In a cluster the MCP server runs without sessions |
 | ADR-102 (marketplace-app) | marketplace-mcp | Accepted |  | 1 | In a cluster the MCP server runs without sessions |
 | ADR-102 (marketplace-app) | scripts | Accepted |  | 1 | In a cluster the MCP server runs without sessions |

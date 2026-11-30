@@ -289,6 +289,9 @@ Translation keys — single consolidated enum:
 - Actuator endpoints have their own rules ahead of the catch-all: health, `/livez` and `/readyz` are
   public, Prometheus is public only on a separate management port, every other exposed endpoint needs
   `ADMIN`, so adding an endpoint to the exposure list never makes it public.
+- The health component `drain` is out of service while the file of `marketplace.drain.marker-file`
+  exists (empty by default); a readiness group that includes it lets a deployment move traffic away
+  from an instance before stopping it.
 - Login (`AuthService.login()`) and registration (`UserPort.register()` → `UserService.register()`)
   are rate-limited via an in-memory Caffeine cache (5 attempts / 15 min), counting only real
   failures — never successes (see `.claude/nav/adr-index.md`).

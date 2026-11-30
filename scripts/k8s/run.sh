@@ -399,7 +399,8 @@ require_answer --cacert "$SECRETS_DIR/served.crt" "$APP_HTTPS_URL/readyz"
 require_sticky_instances "$APP_URL/readyz"
 require_sticky_instances "$APP_HTTPS_URL/readyz" --cacert "$SECRETS_DIR/served.crt"
 require_stateless_mcp "$APP_URL/mcp"
-require_answer "$S3_ADMIN_URL/"
+# The address is given, as not every resolver knows names under "localhost".
+require_answer --resolve "s3-admin.localhost:$APP_PORT:127.0.0.1" "$S3_ADMIN_URL/"
 curl -sS --fail --max-time 10 --cacert "$SECRETS_DIR/served.crt" -D "$SECRETS_DIR/page.headers" -o /dev/null "$APP_HTTPS_URL/" ||
   fail "no answer from $APP_HTTPS_URL/"
 grep -qi '^set-cookie: JSESSIONID=.*; *secure' "$SECRETS_DIR/page.headers" ||

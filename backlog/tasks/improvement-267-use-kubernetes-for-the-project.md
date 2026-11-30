@@ -466,6 +466,28 @@ Memory plan (2026-11-30, awaiting approval): the Docker machine has 9.7 GiB; mea
 
 Memory settings, verified (2026-11-30): the first run with them failed `e2e` (exit 143): `lint`, now starting during the tests, ran the Playwright runner, which killed every Playwright process in the shared container; the kill moved to test runs only. The second full run (`ci-20261130T113023Z-4516-138706874`) with the cluster and the Compose application running succeeded in every step in 19.7 min: browser suite 72, integration 1249, Sonar gate passed; lowest free memory 1721 MB, highest swap use 638 MB; the CI stacks were removed and the Sonar server stopped at the end. Decision recorded in `scripts/ci` (2026-11-30).
 
+#### Step 6.2: pod restart and rolling update (planned 2026-11-30, awaiting approval)
+
+Found: the Deployment replaces pods with `Recreate`, so every update stops both pods before a new one starts.
+
+1. `scripts/k8s/overlays/dev/access.yaml`: strategy `RollingUpdate` with `maxSurge: 0`, `maxUnavailable: 1`: one pod is replaced at a time, the other serves, and no extra pod needs memory. The base and the production-like overlay keep `Recreate` with their one replica.
+2. Headers of the changed files.
+3. Measured with requests every 0.2 s through the ingress, each failed request counted: a rollout restart; one pod deleted; a changed setting deployed by `bash scripts/k8s.sh`. A user held to the replaced pod must reach the other one. A failed request stops the step for its cause to be reported.
+4. Full browser suite on the cluster after the deployment.
+5. Decision record (text shown before writing): pods are replaced one at a time; accepted: the users of a replaced pod sign in again, and old and new versions run side by side, so a schema change must suit both once a production database exists.
+
+Step 6.2, measured (2026-11-30): with one pod replaced at a time, new users lost no request, but a user held to the replaced pod got 502 and a 10 s timeout (10 of 238 on a rollout restart, 4 of 232 on a pod deletion). Cause, observed: a terminating pod stays `serving=True` in the EndpointSlice, also after the application stopped accepting requests, and Traefik keeps sticky users on a serving pod. Experiment (temporary readiness probe, undone): a pod marked not ready lost its held user to the other pod after about 1.2 s, and deleting it then failed no request.
+
+Step 6.2, fix plan (chosen: not ready first, then stop; awaiting approval):
+1. `marketplace-app`: a health indicator `drain` that reports out of service while a marker file exists; the file's path is a setting, empty by default (never out of service). Unit test.
+2. Cluster base: readiness group `readinessState,db,drain`, the setting, `preStop` that creates the file and waits 40 s (more than 6 failed checks 5 s apart), `terminationGracePeriodSeconds` raised to 80. The readiness thresholds stay.
+3. Verification: unit and integration tests; `bash scripts/k8s.sh`; the three measurements with no failed request; the full browser suite on the cluster and on Compose.
+4. Headers, rules file, decision record (text shown before writing).
+
+Step 6.2, fix applied and verified (2026-11-30): unit and integration tests passed (1249 integration tests, the new test 3 of 3). With requests every 0.2 s on `/health` and `/`, new users and users held to each pod: no failed request on a rollout restart, a pod deletion and a changed setting deployed by the script; held users moved to the other pod. (A first measurement asked held users for `/readyz`, which answers 503 while draining by design, so it showed nothing.) One deployment with a changed setting stopped because the migration Job did not complete; its log was overwritten, the repeat passed, the cause is not known. Browser suite: cluster 69 passed, 2 skipped, 1 flaky (`04-provider-profile-flow.spec.js:236`, passed on retry, not examined); Compose 72 passed; application errors only the two known `StorageOrphanWarning`. Decision recorded in `marketplace-app` (2026-11-30).
+
+Step 6.2, category picker of the browser tests (2026-11-30): the old helper scrolled the list without waiting for later pages, so `04-provider-profile-flow.spec.js:236` failed with 768 categories (7 failures in 10 runs, also on the state before step 6.2). The helper now types the label and clicks the exact suggestion, and removes a selected item with its chip button: that test then passed 10 of 10 on the cluster (one retried), `05:405` passes. Full suites after it: Compose 66 passed, 1 failed, 5 flaky, and cluster 52 passed, 8 failed, 9 flaky, with `OutOfMemoryError` in both pods; Compose again with the cluster stopped 68 passed, 1 failed, 3 flaky, with 4 clock steps in 100 s before it. Whether the helper plays a part in these failures is not established. Not committed.
+
 ### Not verified or not explained (as of 2026-11-26): look here first when something fails
 
 | What | If it shows up as | Known so far |
@@ -484,6 +506,27 @@ Memory settings, verified (2026-11-30): the first run with them failed `e2e` (ex
 | API description right after start | `/v3/api-docs` slow in the first seconds after a rollout | it is generated in the background after "Started Application"; whether readiness can come first and a request then waits was not tested |
 | API description in other languages | a slow first `/v3/api-docs` request | cached per language; only no header, `en-US` and `uk` were timed |
 | Slow SeaweedFS start after a restart | the pod stays not ready for about 15-20 s | the master takes that long to elect a leader; the reason is unknown |
+
+### Phase 7: Fixes from an external code review (2026-11-30, awaiting approval)
+
+Each point checked in the code. Points 1 (compose build context) and 2 (`clean.bat`) moved to
+[improvement-268](improvement-268-improvements-found-by-external-reviews.md).
+
+3. `scripts/k8s.sh` under the activity monitor: no profile, and one result block only at the end. Fix: a success block after each step in `scripts/k8s/run.sh`; profile, labels, descriptions and step order in `scripts/activity-monitor/run.sh`; its README and the script rules.
+4. `scripts/ci/dagu/ci.yaml`: the `e2e` teardown leaves the volume `ci-marketplace-app-jar`. Fix: remove it there, as `api_flows` does.
+5. `scripts/k8s/overlays/prod/kustomization.yaml`: browsers on the public address would be refused by the MCP origin check. Fix: `MARKETPLACE_MCP_ALLOWEDORIGINS=https://marketplace.example`.
+
+Verification: `scripts/k8s.sh` through the activity monitor shows every step; a CI run of the `e2e` stage leaves no jar volume; the rendered production overlay holds the setting; shellcheck; headers.
+
+Added after a second review (2026-11-30, awaiting approval):
+
+6. Node image: the kind version is pinned in `Dockerfile.claude`, the node image only follows from it. Fix: `image:` with the digest in `scripts/k8s/kind-cluster.yaml` (used when a cluster is created).
+7. Old images: every run keeps earlier tags of `advertisement-marketplace-app` (43 lines listed locally) and earlier `app-config-<hash>` ConfigMaps. Fix: after a successful deployment `scripts/k8s/run.sh` removes the image tags and ConfigMaps no workload uses, on the host and in the node.
+8. Manifest check in CI: the local CI does not look at the manifests. Fix: a stage that renders both overlays and validates them against the Kubernetes schemas with a pinned tool, without a cluster.
+9. Network isolation: only Headlamp has a NetworkPolicy, so any pod reaches the management port, the database and the storage. Fix: policies that admit only the callers that need each, with a check in the script from a pod that must be refused.
+10. Application heap in the cluster: `OutOfMemoryError` during repeated browser suites. Investigation only (what the sessions hold, the part of the long category and city lists); a fix is planned after it.
+
+Not taken: a sign-in for Headlamp (decided 2026-11-29: none locally) and a multi-node profile (no need to test it yet). The memory budget of the Docker machine is the work recorded above for the local CI.
 
 ## Related
 
@@ -564,7 +607,7 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - haiku_decomposition_used: n/a
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
-- adrs_referenced: ADR-097 (marketplace-app), ADR-016 (scripts), ADR-018 (scripts), ADR-019 (scripts), ADR-027 (marketplace-app), ADR-098 (marketplace-app), ADR-025 (marketplace-app), ADR-099 (marketplace-app), ADR-100 (marketplace-app), ADR-101 (marketplace-app), ADR-102 (marketplace-app), ADR-018 (scripts/ci)
+- adrs_referenced: ADR-097 (marketplace-app), ADR-016 (scripts), ADR-018 (scripts), ADR-019 (scripts), ADR-027 (marketplace-app), ADR-098 (marketplace-app), ADR-025 (marketplace-app), ADR-099 (marketplace-app), ADR-100 (marketplace-app), ADR-101 (marketplace-app), ADR-102 (marketplace-app), ADR-018 (scripts/ci), ADR-103 (marketplace-app)
 
 ### Script/command runs
 - bash .claude/nav/scripts/generate-adr-index.sh | duration_s=n/a | mode=foreground | result=pass
@@ -692,6 +735,10 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - bash scripts/ci.sh (cluster stopped) | duration_s=1112 | mode=background | result=pass
 - bash scripts/ci.sh (memory settings; lint killed the browser tests) | duration_s=n/a | mode=background | result=fail
 - bash scripts/ci.sh (memory settings, cluster and Compose running) | duration_s=1182 | mode=background | result=pass
+- bash scripts/build-and-test.sh --unit --integration | duration_s=535 | mode=background | result=pass
+- bash scripts/k8s.sh (step 6.2, migration Job did not complete) | duration_s=179 | mode=background | result=fail
+- bash scripts/playwright.sh e2e --full --ux (cluster, step 6.2) | duration_s=1044 | mode=background | result=pass
+- bash scripts/playwright.sh e2e --full --ux (Compose, step 6.2) | duration_s=625 | mode=background | result=pass
 
 ### Agent calls
 - documentation review of scripts/k8s | subagent_type=general-purpose | tokens=124871 | tool_uses=10 | duration_s=132 | mode=background | batch=solo

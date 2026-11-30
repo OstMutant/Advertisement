@@ -1,7 +1,7 @@
 /* ── Header ──────────────────────────────────────────────────────────────────
  * Description: Flow helpers for the Category reference-data domain -- switching to the
  *   Reference Data / Categories tab, creating a category through its overlay form, selecting an
- *   item in any vaadin-multi-select-combo-box via shadow-DOM traversal (also reused outside the
+ *   item in any vaadin-multi-select-combo-box by typing its label (also reused outside the
  *   advertisement form, e.g. the provider-profile overlay's own category combo box), and
  *   asserting category names/chips (including deleted/struck-through state) appear on a card,
  *   view overlay, or activity diff.
@@ -83,111 +83,31 @@ async function waitForVaadinIdle(page) {
 }
 
 /**
- * Selects an item in any vaadin-multi-select-combo-box, piercing shadow DOM and scrolling the
- * virtual list as needed to find the item by its exact label.
+ * Toggles an item of any vaadin-multi-select-combo-box: a selected one is removed with its chip's
+ * button, another one is selected by typing its label and clicking the suggestion with exactly that label.
  * @param {import('@playwright/test').Page} page
  * @param {import('@playwright/test').Locator} comboBox the vaadin-multi-select-combo-box itself.
- * @param {string} itemLabel exact item label to select.
+ * @param {string} itemLabel exact item label.
  * @returns {Promise<void>}
  */
 async function selectInMultiSelectComboBox(page, comboBox, itemLabel) {
-  // Click input to open the dropdown — blurs title/description so Vaadin syncs their values
-  // to the server before we interact with the combo box.
-  await comboBox.getByRole('combobox').click();
+  // Focusing the input blurs title/description, so Vaadin syncs their values before the change.
+  const input = comboBox.getByRole('combobox');
+  await input.click();
   await waitForVaadinIdle(page);
-  await page.locator('vaadin-multi-select-combo-box-overlay[opened]').first().waitFor({ state: 'visible', timeout: 5000 });
-  // The combo-box-overlay is a child overlay appended inside the parent advertisement overlay's
-  // shadow root, not in document.body — document.querySelector does not pierce shadow DOM.
-  // We traverse all shadow roots to find it, then click the item by its label property.
-  // Avoids keyboard typing — per-character input events trigger binder validation that can
-  // mark the Set<Long> field invalid while the text "CategoryName" is still in the input.
-  // For large lists Vaadin's virtual scroller only renders visible items, so we scroll the
-  // dropdown to bring the target item into the DOM before searching.
-  const result = await page.evaluate(async (name) => {
-    function shadowFind(root, selector) {
-      const el = root.querySelector(selector);
-      if (el) return el;
-      for (const child of root.querySelectorAll('*')) {
-        if (child.shadowRoot) {
-          const found = shadowFind(child.shadowRoot, selector);
-          if (found) return found;
-        }
-      }
-      return null;
-    }
-    function findItem(root, label) {
-      if (!root) return null;
-      for (const tag of ['vaadin-multi-select-combo-box-item', 'vaadin-combo-box-item']) {
-        for (const el of root.querySelectorAll(tag)) {
-          if (el.label === label) return el;
-        }
-      }
-      for (const child of root.querySelectorAll('*')) {
-        if (child.shadowRoot) {
-          const found = findItem(child.shadowRoot, label);
-          if (found) return found;
-        }
-      }
-      return null;
-    }
-    // Find ALL overlay instances (there may be multiple — pick the opened/visible one).
-    function shadowFindAll(root, selector, acc = []) {
-      acc.push(...root.querySelectorAll(selector));
-      for (const child of root.querySelectorAll('*')) {
-        if (child.shadowRoot) shadowFindAll(child.shadowRoot, selector, acc);
-      }
-      return acc;
-    }
-    const allOverlays = shadowFindAll(document, 'vaadin-multi-select-combo-box-overlay');
-    const overlayEl = allOverlays.find(o => o.hasAttribute('opened') || o.getBoundingClientRect().height > 0) || allOverlays[0];
-    if (!overlayEl) return { found: false, debug: `overlay not found; total=${allOverlays.length}` };
-
-    // Items may be in shadow root, light DOM, or in slot.assignedElements().
-    const sr = overlayEl.shadowRoot;
-    const slot = sr?.querySelector('slot');
-    const assigned = slot ? [...slot.assignedElements({ flatten: true })] : [];
-    const allRoots = [sr, overlayEl, ...assigned.map(e => e.shadowRoot).filter(Boolean), ...assigned];
-
-    // First attempt — item may already be visible in the current viewport.
-    let item = null;
-    for (const root of allRoots) {
-      item = findItem(root, name);
-      if (item) break;
-    }
-
-    // If not found, scroll the virtual scroller to bring the item into the DOM.
-    if (!item) {
-      const scroller = assigned.find(e => e.tagName?.toLowerCase().includes('scroller'));
-      if (scroller) {
-        const itemHeight = 36;
-        const totalCount = scroller.items?.length ?? 50;
-        for (let step = 1; step <= totalCount && !item; step++) {
-          scroller.scrollTop = step * itemHeight;
-          await new Promise(r => requestAnimationFrame(r));
-          for (const root of allRoots) {
-            item = findItem(root, name);
-            if (item) break;
-          }
-        }
-      }
-    }
-
-    if (!item) {
-      return { found: false, debug: JSON.stringify({
-        overlayCount: allOverlays.length,
-        opened: overlayEl.hasAttribute('opened'),
-        srTags: sr ? [...sr.querySelectorAll('*')].map(c => c.tagName).slice(0, 30) : [],
-        assignedTags: assigned.map(e => e.tagName),
-        assignedLabels: assigned.map(e => e.label || e.textContent?.trim().slice(0, 20)),
-      }) };
-    }
-    item.click();
-    return { found: true };
-  }, itemLabel);
-
-  if (!result.found) throw new Error(`Item "${itemLabel}" not found. DOM: ${result.debug}`);
-  await waitForVaadinIdle(page);
-  await page.keyboard.press('Escape');
+  const selected = await comboBox.evaluate((el, label) => (el.selectedItems || []).some(i => i.label === label), itemLabel);
+  if (selected) {
+    // Clicking a selected suggestion found by its typed label leaves it selected.
+    await page.keyboard.press('Escape');
+    await comboBox.locator('vaadin-multi-select-combo-box-chip')
+      .filter({ has: page.getByText(itemLabel, { exact: true }) })
+      .locator('[part="remove-button"]').click();
+  } else {
+    await input.fill(itemLabel);
+    await page.getByRole('option', { name: itemLabel, exact: true }).click();
+    await waitForVaadinIdle(page);
+    await page.keyboard.press('Escape');
+  }
   await page.locator('vaadin-multi-select-combo-box-overlay[opened]').first().waitFor({ state: 'hidden', timeout: 5000 });
   await waitForVaadinIdle(page);
 }

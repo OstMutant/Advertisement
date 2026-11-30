@@ -2,6 +2,22 @@
 
 ---
 
+## ADR-103: In a cluster a pod turns not ready before it stops, and pods are replaced one at a time
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Also affects:** scripts
+
+**Context:** The ingress keeps a user held to a pod while the pod counts as serving, also while it is terminating; a pod that stopped accepting requests before it counted as not serving failed those users' requests.
+
+**Decision:** A stopping pod first creates a marker file; the health component `drain`, part of the readiness group, then reports it not ready while it still serves, and the application is told to stop only after a wait longer than the readiness failure threshold. The local overlay replaces pods one at a time without an extra pod. Accepted: the users of a replaced pod sign in again, a replacement takes longer, and old and new versions run side by side, so a schema change must suit both once a production database exists.
+
+**Rejected alternatives:** retrying failed requests in the ingress (hides the cause, unsafe for writes); lower readiness thresholds (a short database outage would take every pod out); an extra pod during a replacement (memory).
+
+---
+
 ## ADR-102: In a cluster the MCP server runs without sessions
 
 **Status:** Accepted

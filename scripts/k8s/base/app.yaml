@@ -1,12 +1,13 @@
 # Description: The application as every environment runs it -- Deployment "app" with one replica,
-#   replaced by stopping the old pod first, 2Gi of memory (request and limit), a 500m CPU request and no
-#   CPU limit, and the Service "app" (8080) inside the cluster, through which the ingress keeps a user
-#   on one pod with the cookie "advertisement-instance" (HttpOnly, SameSite Lax, Secure). The pod may
-#   take 5 minutes to start (GET /livez), is restarted after 3 failed /livez checks 10 s apart, and gets
-#   no traffic after 6 failed /readyz checks 5 s apart; a stopping pod waits 5 s before the application
-#   is told to stop and is killed after 45 s. The management port 8081 is in no Service. Its settings
-#   and credentials come from the base's environment patch, and the base switches its database
-#   migrations off.
+#   replaced by stopping the old pod first, 2Gi of memory (request and limit), a 500m CPU request and
+#   no CPU limit, and the Service "app" (8080) inside the cluster, through which the ingress keeps a
+#   user on one pod with the cookie "advertisement-instance" (HttpOnly, SameSite Lax, Secure). The pod
+#   may take 5 minutes to start (GET /livez), is restarted after 3 failed /livez checks 10 s apart, and
+#   gets no traffic after 6 failed /readyz checks 5 s apart; a stopping pod creates the drain marker
+#   file, so it turns not ready while it still serves, waits 40 s before the application is told to
+#   stop and is killed after 80 s. The management port 8081 is in no Service. Its settings and
+#   credentials come from the base's environment patch, and the base switches its database migrations
+#   off.
 # Usage: included by an environment overlay, which completes the ConfigMap and whose deployer creates
 #   the Secrets.
 # Env: APP_IMAGE (placeholder, filled automatically by the applying script).
@@ -55,8 +56,8 @@ spec:
     spec:
       # Without this, Kubernetes adds APP_* variables for the Service "app" to the application's environment
       enableServiceLinks: false
-      # Longer than the pre-stop pause plus the application's 30 s graceful stop
-      terminationGracePeriodSeconds: 45
+      # Longer than the pre-stop wait plus the application's 30 s graceful stop
+      terminationGracePeriodSeconds: 80
       containers:
         - name: app
           image: ${APP_IMAGE}
@@ -67,9 +68,12 @@ spec:
               containerPort: 8081
           lifecycle:
             preStop:
-              # Lets the cluster stop routing to the pod before the application stops accepting requests
-              sleep:
-                seconds: 5
+              # Reports the pod not ready and keeps serving until the ingress has moved its users away
+              exec:
+                command:
+                  - sh
+                  - -c
+                  - touch "$MARKETPLACE_DRAIN_MARKERFILE" && sleep 40
           resources:
             requests:
               cpu: 500m
