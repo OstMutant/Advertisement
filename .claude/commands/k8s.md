@@ -24,5 +24,5 @@ Needs a deployed cluster; never deploys by itself.
    for the time of the run.
 
 ## stop
-1. `docker stop advertisement-control-plane`
+1. Run the command of `scripts/k8s/README.md` "Stopping the cluster".
 2. Report that the cluster is stopped and that `/k8s` starts it again.

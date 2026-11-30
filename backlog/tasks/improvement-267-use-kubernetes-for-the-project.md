@@ -444,6 +444,22 @@ Step 6.1, `/sync-docs` corrections (found 2026-11-29, awaiting approval): `scrip
 
 Step 6.1, documentation (item 8; done 2026-11-29): ADR-100 goal marked done, ADR-102 written, ADR-019 unchanged; the `/sync-docs` corrections above applied; the ADR index and the architecture map regenerated, the map check reports them up to date. `generate-adr-index.sh` orders rows by the shell's locale, so the index was generated with `LC_ALL=C` (script not changed). The header and comment edits in `run.sh` were checked for syntax only. Nothing is committed.
 
+Architecture map, services by way of running (planned 2026-11-29, awaiting approval): the "Local Services" table of `INFRASTRUCTURE.md` is split into "Docker" and "Kubernetes cluster" subsections; the cluster one gains Swagger UI, both flow runner pages and the S3 port (a row without a card); `services_json` records the subsection as the group and the Tooling & Pipelines page draws one headed card grid per group. The SeaweedFS master UI is not published by the cluster and is left out.
+
+Addition to that plan (2026-11-29, awaiting approval): the SeaweedFS master UI of the cluster is published through the ingress by a host rule `s3-admin.localhost` on port 8091 (dev overlay only), so no new node port and no cluster re-creation. Dagu in the cluster is not planned: the runner needs a Docker daemon, which a cluster pod does not have.
+
+Architecture map services and the storage master UI (done, 2026-11-29): both plans above applied; Dagu stays in Docker. Verified: `bash scripts/k8s.sh` passed, `http://s3-admin.localhost:8091/` answers 200, the page lint has no errors, the screenshot script passed and the page shows the two groups, the map check reports it up to date. The browser test suite was not repeated. Not committed.
+
+Fix plan for the second deep review (2026-11-29, five medium findings; awaiting approval):
+1. One `.env` reader: new `scripts/utils/env-file.sh` (`read_env_value <key>`: first value, no trailing CR, no surrounding single quotes, empty when the key or file is missing; `load_env_defaults`: every key into `ENV_<key>` through it). Used by `scripts/utils/project-label.sh`, `scripts/k8s/run.sh` (`env_value` keeps its failure on empty), `scripts/deploy-and-run/run.sh`, `scripts/deploy-and-run/reset.sh`, `playwright/run.sh`.
+2. `scripts/k8s/run.sh` emits the agentic result block: `SECONDS=0` first, the current step recorded at each heading, one EXIT trap that removes the temporary folder and emits success or error (category `validation` before the cluster step, `transient` after).
+3. One bucket creation: new POSIX `scripts/utils/seaweedfs-bucket.sh` (`create_seaweedfs_bucket <master>`), used by the deploy script (text in front of the container command) and by the cluster Job (a ConfigMap made by the script, without CR, mounted into the Job); the Compose copy stays, ADR-016 (scripts) changed to say so through `/record-decision`.
+4. `scripts/k8s/headlamp/README.md`: the login and access sentence goes; "for local use only" and the accepted risk stay.
+5. Task file: every script-run line holds one run; an unknown value is `n/a`.
+Verification: syntax checks; the old and new readers give the same value for every `.env` key except the quoted one (values not printed); `deploy-and-run.sh --restart-infra --reset-only-db --dev-tools`; full browser suite on Compose; `scripts/k8s.sh` (success block, and an error block with an argument passed); full browser suite on the cluster; headers, ADR index and architecture map updated and checked. No commit.
+
+Fix plan for the second deep review, applied 2026-11-29: items 1-5 done, ADR-016 (scripts) changed on 2026-11-30. Verified: the old and new `.env` readers give the same value for all 16 keys (the quoted one differs from the former plain readers, as intended); the Docker deployment passed and created the bucket; browser suite on Compose 72 passed; the cluster deployment passed with a success block, an extra argument gave an error block, the bucket Job accepted the existing bucket; browser suite on the cluster 70 passed, 2 skipped; in both suites the only application errors were the two known `StorageOrphanWarning`; no clock step in 100 s before the Compose suite and after the cluster suite.
+
 ### Not verified or not explained (as of 2026-11-26): look here first when something fails
 
 | What | If it shows up as | Known so far |
@@ -621,26 +637,39 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - bash scripts/docker-clean.sh --dry-run (plain, --data, --all) | duration_s=n/a | mode=background | result=pass
 - bash scripts/deploy-and-run.sh --restart-infra --reset-only-db --dev-tools | duration_s=246 | mode=background | result=pass
 - bash scripts/playwright.sh e2e --full --ux | duration_s=861 | mode=background | result=pass
-- bash scripts/k8s.sh (two runs, two interrupted-wait runs, one after release) | duration_s=304,117,269,143,114 | mode=background | result=pass, the two interrupted ones fail as intended
+- bash scripts/k8s.sh | duration_s=304 | mode=background | result=pass
+- bash scripts/k8s.sh | duration_s=117 | mode=background | result=pass
+- bash scripts/k8s.sh (interrupted wait, failure intended) | duration_s=269 | mode=background | result=fail
+- bash scripts/k8s.sh (interrupted wait, failure intended) | duration_s=143 | mode=background | result=fail
+- bash scripts/k8s.sh (after the lock release) | duration_s=114 | mode=background | result=pass
 - bash scripts/playwright.sh e2e --full --ux (cluster) | duration_s=1095 | mode=background | result=fail (2 tests)
-- bash scripts/playwright.sh 05-marketplace-advertisement-flow --ux (cluster, three runs) | duration_s=375,358,354 | mode=background | result=fail (same 2 tests)
-- bash scripts/k8s.sh (last commit, then current state) | duration_s=358,340 | mode=background | result=pass
+- bash scripts/playwright.sh 05-marketplace-advertisement-flow --ux (cluster) | duration_s=375 | mode=background | result=fail
+- bash scripts/playwright.sh 05-marketplace-advertisement-flow --ux (cluster) | duration_s=358 | mode=background | result=fail
+- bash scripts/playwright.sh 05-marketplace-advertisement-flow --ux (cluster) | duration_s=354 | mode=background | result=fail
+- bash scripts/k8s.sh (last commit) | duration_s=358 | mode=background | result=pass
+- bash scripts/k8s.sh (current state) | duration_s=340 | mode=background | result=pass
 - bash scripts/playwright.sh 05-marketplace-advertisement-flow --ux (cluster, last commit) | duration_s=403 | mode=background | result=fail (same 2 tests)
 - bash scripts/playwright.sh e2e --full --ux (cluster, after the test fix) | duration_s=1049 | mode=background | result=pass
 - bash scripts/deploy-and-run.sh --restart-infra --reset-only-db --dev-tools | duration_s=177 | mode=background | result=pass
 - bash scripts/playwright.sh e2e --full --ux (Compose, after the test fix) | duration_s=761 | mode=background | result=pass
 - bash docs/architecture/scripts/generate-architecture-model.sh | duration_s=257 | mode=background | result=pass
 - bash docs/architecture/scripts/check-architecture-model-freshness.sh | duration_s=257 | mode=background | result=pass
-- bash scripts/k8s.sh (two runs, web interface without sign-in) | duration_s=302,120 | mode=background | result=pass
+- bash scripts/k8s.sh (web interface without sign-in) | duration_s=302 | mode=background | result=pass
+- bash scripts/k8s.sh (web interface without sign-in) | duration_s=120 | mode=background | result=pass
 - bash scripts/build-and-test.sh --unit --integration --sandbox | duration_s=576 | mode=background | result=fail (1 test)
 - bash scripts/build-and-test.sh --unit --integration --sandbox | duration_s=643 | mode=background | result=pass
-- bash scripts/k8s.sh (two runs, two pods) | duration_s=301,119 | mode=background | result=pass
+- bash scripts/k8s.sh (two pods) | duration_s=301 | mode=background | result=pass
+- bash scripts/k8s.sh (two pods) | duration_s=119 | mode=background | result=pass
 - bash scripts/playwright.sh e2e --full --ux (cluster, two pods) | duration_s=1730 | mode=background | result=fail (3 tests)
 - bash scripts/deploy-and-run.sh --restart-infra --reset-only-db --dev-tools | duration_s=307 | mode=background | result=pass
 - bash scripts/playwright.sh e2e --full --ux (Compose) | duration_s=1236 | mode=background | result=pass
 - bash scripts/k8s.sh | duration_s=341 | mode=background | result=pass
-- bash docs/api-collections/api-collection-tests.sh (MCP, cluster and Compose) | duration_s=20,16 | mode=background | result=pass
-- bash scripts/playwright.sh (11, 03 x3, 04:955 x5, 05 selection; cluster) | duration_s=78,653,106,175 | mode=background | result=pass
+- bash docs/api-collections/api-collection-tests.sh (MCP, cluster) | duration_s=20 | mode=background | result=pass
+- bash docs/api-collections/api-collection-tests.sh (MCP, Compose) | duration_s=16 | mode=background | result=pass
+- bash scripts/playwright.sh 11 (cluster) | duration_s=78 | mode=background | result=pass
+- bash scripts/playwright.sh 03 x3 (cluster) | duration_s=653 | mode=background | result=pass
+- bash scripts/playwright.sh 04:955 x5 (cluster) | duration_s=106 | mode=background | result=pass
+- bash scripts/playwright.sh 05 selection (cluster) | duration_s=175 | mode=background | result=pass
 - bash scripts/playwright.sh e2e --full --ux (cluster, clock stepping) | duration_s=1406 | mode=background | result=fail
 - bash scripts/deploy-and-run.sh --restart-infra --reset-only-db --dev-tools | duration_s=207 | mode=background | result=pass
 - bash scripts/playwright.sh 11-api-flow-runner --ux (Compose) | duration_s=97 | mode=background | result=pass
@@ -648,6 +677,11 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - bash scripts/k8s.sh (after the check fix) | duration_s=n/a | mode=background | result=pass
 - bash scripts/playwright.sh e2e --full --ux (cluster, stable clock) | duration_s=1127 | mode=background | result=pass
 - docs/architecture/scripts/check-architecture-model-freshness.sh | duration_s=n/a | mode=foreground | result=pass
+- bash scripts/deploy-and-run.sh --restart-infra --reset-only-db --dev-tools | duration_s=182 | mode=background | result=pass
+- bash scripts/playwright.sh e2e --full --ux (Compose, second review fixes) | duration_s=620 | mode=background | result=pass
+- bash scripts/k8s.sh extra-arg (error block check, failure intended) | duration_s=0 | mode=foreground | result=fail
+- bash scripts/k8s.sh (second review fixes) | duration_s=319 | mode=background | result=pass
+- bash scripts/playwright.sh e2e --full --ux (cluster, second review fixes) | duration_s=1009 | mode=background | result=pass
 
 ### Agent calls
 - documentation review of scripts/k8s | subagent_type=general-purpose | tokens=124871 | tool_uses=10 | duration_s=132 | mode=background | batch=solo
@@ -662,6 +696,7 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - documentation audit, scripts and tooling | subagent_type=general-purpose (haiku) | tokens=172871 | tool_uses=20 | duration_s=235 | mode=background | batch=parallel-3
 - sync-docs audit: MCP test Javadoc | subagent_type=general-purpose | tokens=105447 | tool_uses=9 | duration_s=58 | mode=background | batch=sync-6.1
 - sync-docs audit: infra and test headers | subagent_type=general-purpose | tokens=151927 | tool_uses=20 | duration_s=3265 | mode=background | batch=sync-6.1
+- deep review of the task (second round) | subagent_type=deep-review-orchestrator | tokens=179065 | tool_uses=67 | duration_s=5221 | mode=background | batch=solo
 
 ### Coverage
 - sync-docs | scope=scripts/k8s | in_scope=8 | covered=8 | not_covered=0 | not_covered_list=none | confirmed=n/a | rejected=n/a | corrected=6 | level=n/a
@@ -671,6 +706,7 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - review | scope=feature/backlog-work...HEAD (/code-review) | in_scope=n/a | covered=n/a | not_covered=n/a | not_covered_list=metrics-server manifest line by line, generated map and task text only skimmed | confirmed=n/a | rejected=n/a | corrected=0 | level=high
 - sync-docs | scope=task improvement-267 | in_scope=58 files | covered=58 verified | not_covered=0 | not_covered_list=claim "Cloudflare R2 in prod" in application-prod.yml (no evidence in the repository) | confirmed=n/a | rejected=n/a | corrected=11 documents or comments edited | level=n/a
 - sync-docs | scope=uncommitted | in_scope=19 | covered=17 | not_covered=2 | not_covered_list=marketplace-mcp.postman_collection.json (JSON, no comments); docs/api-collections/README.md (changed paragraph not compared with the page code) | confirmed=n/a | rejected=n/a | corrected=4 | level=n/a
+- review | scope=task improvement-267 | in_scope=72 | covered=70 | not_covered=2 | not_covered_list=architecture-map.html (partial); architecture-model.json (partial) | confirmed=5 | rejected=1 | corrected=5 | level=default
 
 ### Commands used
 - /code-review | uses=1 | failed=0 | note=found a check that could pass while failing, in a script already reviewed three times for documentation

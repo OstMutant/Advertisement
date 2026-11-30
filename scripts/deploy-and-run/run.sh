@@ -40,7 +40,8 @@
 #   scripts/utils/agentic-output.sh (emit_agentic_success_block/emit_agentic_error_block),
 #   scripts/utils/session-id.sh, scripts/utils/project-label.sh, scripts/utils/docker-pull-retry.sh
 #   (docker_pull_retry, docker_pull_missing_bases), scripts/utils/wait-for-db.sh (wait_for_db_ready),
-#   scripts/utils/seaweedfs-s3-config.sh (its text runs inside the SeaweedFS container).
+#   scripts/utils/seaweedfs-s3-config.sh and scripts/utils/seaweedfs-bucket.sh (their text runs inside
+#   a SeaweedFS container), scripts/utils/env-file.sh (load_env_defaults).
 # Env: NETWORK (default advertisement), DB_CONTAINER (advertisement-db), SEAWEEDFS_CONTAINER
 #   (advertisement-seaweedfs), APP_CONTAINER (marketplace-app), APP_IMAGE (marketplace-app), DB_PORT
 #   (5432), SEAWEEDFS_PORT (9000), SEAWEEDFS_CONSOLE_PORT (9333), APP_PORT (8081), DB_VOLUME
@@ -87,15 +88,9 @@ source "$ROOT/scripts/utils/project-label.sh"
 source "$ROOT/scripts/utils/docker-pull-retry.sh"
 source "$ROOT/scripts/utils/wait-for-db.sh"
 
-# Load the repo-root .env defaults into ENV_*-prefixed vars (not exported), so an already-exported override is never clobbered; a value in single quotes is read without them.
-if [ -f "$ROOT/.env" ]; then
-  while IFS='=' read -r _env_key _env_value; do
-    [[ "$_env_key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
-    _env_value="${_env_value%$'\r'}"
-    [[ "$_env_value" =~ ^\'(.*)\'$ ]] && _env_value="${BASH_REMATCH[1]}"
-    printf -v "ENV_$_env_key" '%s' "$_env_value"
-  done < <(grep -v '^\s*#' "$ROOT/.env" | grep -v '^\s*$')
-fi
+# The repo-root .env defaults as ENV_<key>, so an already-exported override is never replaced.
+source "$ROOT/scripts/utils/env-file.sh"
+load_env_defaults
 
 NETWORK="${NETWORK:-advertisement}"
 DB_CONTAINER="${DB_CONTAINER:-advertisement-db}"
@@ -217,12 +212,12 @@ configure_seaweedfs() {
   echo "Configuring SeaweedFS bucket..."
   docker rm -f seaweedfs-init 2>/dev/null || true
   set +e
-  OUTPUT=$(docker run --rm --network "$NETWORK" --entrypoint /bin/sh "$SEAWEEDFS_IMAGE" -c "
-    echo 's3.bucket.create -name $S3_BUCKET' | weed shell -master=$SEAWEEDFS_CONTAINER:9333
-  " 2>&1)
+  OUTPUT=$(docker run --rm --network "$NETWORK" -e S3_BUCKET="$S3_BUCKET" --entrypoint /bin/sh "$SEAWEEDFS_IMAGE" \
+    -c "$(tr -d '\r' < "$ROOT/scripts/utils/seaweedfs-bucket.sh")
+create_seaweedfs_bucket $SEAWEEDFS_CONTAINER:9333" 2>&1)
   RC=$?
   set -e
-  if [ $RC -ne 0 ] && ! echo "$OUTPUT" | grep -q "already exists"; then
+  if [ $RC -ne 0 ]; then
     echo "$OUTPUT" >&2
     echo "Bucket configuration failed." >&2
     return 1

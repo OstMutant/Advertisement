@@ -99,7 +99,7 @@ visibly; both containers are bumped and rebuilt the same way.
 
 **Status:** Accepted
 
-**Changed:** 2026-11-29
+**Changed:** 2026-11-30
 
 **Applied:** 1
 
@@ -117,7 +117,9 @@ bucket-scoped read) are written at container startup from `.env`-sourced credent
 container environment variables (not embedded in the generating shell string, to avoid outer-shell
 substitution corrupting the JSON before escaping runs), by `scripts/utils/seaweedfs-s3-config.sh`,
 shared by the deploy script (which places its text in front of the container command) and the cluster
-script; `docker-compose.seaweedfs.yml` keeps its own copy. Readiness is checked via the
+script. The bucket is created by
+`scripts/utils/seaweedfs-bucket.sh`, shared by the deploy script and the cluster's bucket Job (which
+gets it through a ConfigMap); `docker-compose.seaweedfs.yml` keeps its own copy of both. Readiness is checked via the
 S3 gateway port alone (not the master's `/cluster/status` too) — a single readiness check,
 matching the same "one readiness mechanism, not two" principle `scripts/ci/DECISIONS.md` already
 established for a different service. A shared entrypoint script mounted via host-path bind mount
@@ -131,6 +133,7 @@ grounds.
 
 **History:**
 - 2026-11-29: was one inline copy in each of the deploy script and the Compose file; now one shared writer for the deploy and cluster scripts plus the Compose copy; reason: the cluster script needs the same identities, and one writer serves both scripts.
+- 2026-11-30: was the bucket creation written separately in the Compose file, the deploy script and the cluster Job; now one shared script for the deploy script and the Job, plus the Compose copy; reason: a change of the command had to be repeated in three places.
 
 ---
 

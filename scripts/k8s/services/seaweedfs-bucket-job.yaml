@@ -2,9 +2,10 @@
 #   128Mi of memory (request and limit) and a 50m CPU request; a failed container is restarted, up to
 #   6 times.
 # Usage: applied by the group's run script after SeaweedFS is ready.
-# Uses: the SeaweedFS image (weed shell), sh, grep.
+# Uses: the SeaweedFS image (weed shell), sh, scripts/utils/seaweedfs-bucket.sh (from the ConfigMap).
 # Env: SEAWEEDFS_IMAGE (placeholder, filled automatically by the applying script).
-# Input: the S3_BUCKET key of the Secret "storage"; the SeaweedFS master at seaweedfs:9333.
+# Input: the S3_BUCKET key of the Secret "storage"; the ConfigMap "seaweedfs-bucket-script", made by
+#   the applying script; the SeaweedFS master at seaweedfs:9333.
 # Outputs: the bucket, and the weed shell output in the Job log.
 # Returns: the Job completes when the shell command succeeds or reports that the bucket already
 #   exists, and fails once the retries are used up.
@@ -42,8 +43,11 @@ spec:
           command:
             - /bin/sh
             - -c
-            - |
-              OUTPUT=$(echo "s3.bucket.create -name $S3_BUCKET" | weed shell -master=seaweedfs:9333 2>&1)
-              RC=$?
-              echo "$OUTPUT"
-              [ $RC -eq 0 ] || echo "$OUTPUT" | grep -q 'already exists'
+            - . /scripts/seaweedfs-bucket.sh && create_seaweedfs_bucket seaweedfs:9333
+          volumeMounts:
+            - name: script
+              mountPath: /scripts
+      volumes:
+        - name: script
+          configMap:
+            name: seaweedfs-bucket-script

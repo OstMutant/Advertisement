@@ -150,7 +150,7 @@ root_md_json_for() {
 
 #######################################
 # Gives the web-page rows (an http:// link in the link cell) of INFRASTRUCTURE.md's "Local Services" table
-# as a JSON array.
+# as a JSON array, each with the "###" subsection it stands under as its group.
 # Globals: reads REPO_ROOT.
 # Arguments: none.
 # Outputs: the JSON array on stdout; the reason on stderr on failure.
@@ -163,13 +163,16 @@ services_json() {
     const start = lines.findIndex(l => /^##\s+Local Services\s*$/.test(l));
     if (start < 0) { console.error("services_json: Local Services section not found"); process.exit(1); }
     const out = [];
+    let group = "";
     for (let i = start + 1; i < lines.length && !/^##\s/.test(lines[i]); i++) {
+      const heading = lines[i].match(/^###\s+(.+?)\s*$/);
+      if (heading) group = heading[1];
       if (!lines[i].startsWith("|")) continue;
       const c = lines[i].split("|").slice(1, -1).map(s => s.trim());
       if (c.length < 4) continue;
       const m = c[2].match(/\[([^\]]+)\]\((http:\/\/[^)]+)\)/);
       if (!m) continue;
-      out.push({ name: c[0], container: c[1].replace(/`/g, ""), label: m[1], url: m[2], solves: c[3] });
+      out.push({ group, name: c[0], container: c[1].replace(/`/g, ""), label: m[1], url: m[2], solves: c[3] });
     }
     if (!out.length) { console.error("services_json: no web-page rows in Local Services"); process.exit(1); }
     process.stdout.write(JSON.stringify(out));

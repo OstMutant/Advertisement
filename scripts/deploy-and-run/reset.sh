@@ -13,7 +13,7 @@
 #   scripts/utils/ensure-docker-plugins.sh's ensure_docker_compose),
 #   scripts/utils/agentic-output.sh (emit_agentic_success_block/emit_agentic_error_block),
 #   scripts/utils/docker-pull-retry.sh (docker_pull_missing_retry), scripts/utils/wait-for-db.sh
-#   (wait_for_db_ready).
+#   (wait_for_db_ready), scripts/utils/env-file.sh (load_env_defaults).
 # Env: DB_CONTAINER (no default -- see Usage above), DB_NAME (experiments), DB_USER
 #   (experiments_user) -- all may be exported directly by a caller, falling back to the repo-root
 #   .env, then a hardcoded default.
@@ -37,15 +37,9 @@ source "$ROOT/scripts/utils/wait-for-db.sh"
 
 trap '_rc=$?; echo ""; echo "=== FAILED (exit $_rc): database reset error ==="; emit_agentic_error_block "transient" "true" "reset" "Database reset failed with exit code $_rc -- DB container may not have become ready, or psql failed."; exit $_rc' ERR
 
-# Load shared credential defaults from the repo-root .env into ENV_*-prefixed vars -- not
-# exported/sourced directly, so an already-exported override is never clobbered (same pattern as
-# scripts/deploy-and-run/run.sh).
-if [ -f "$ROOT/.env" ]; then
-  while IFS='=' read -r _env_key _env_value; do
-    [[ "$_env_key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
-    printf -v "ENV_$_env_key" '%s' "${_env_value%$'\r'}"
-  done < <(grep -v '^\s*#' "$ROOT/.env" | grep -v '^\s*$')
-fi
+# The repo-root .env defaults as ENV_<key>, so an already-exported override is never replaced.
+source "$ROOT/scripts/utils/env-file.sh"
+load_env_defaults
 
 DB_NAME="${DB_NAME:-${ENV_DB_NAME:-experiments}}"
 DB_USER="${DB_USER:-${ENV_DB_USER:-experiments_user}}"

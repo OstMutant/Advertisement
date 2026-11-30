@@ -121,6 +121,8 @@ See [`scripts/k8s/README.md`](scripts/k8s/README.md) for what runs where and in 
 
 ## Local Services
 
+### Docker
+
 | Service | Container | Local link | Solves |
 |---|---|---|---|
 | Application | `marketplace-app` | [localhost:8081](http://localhost:8081) | the app itself |
@@ -130,10 +132,20 @@ See [`scripts/k8s/README.md`](scripts/k8s/README.md) for what runs where and in 
 | SonarQube | `sonarqube` | [localhost:9099](http://localhost:9099) | static analysis / quality gate dashboard |
 | Dagu (local CI) | `ci-runner` + `ci-runner-dagu-proxy` | [localhost:8082](http://localhost:8082) | isolated CI pipeline UI (unit/integration/e2e/sonar run history) |
 | SeaweedFS master UI | `advertisement-seaweedfs` | [localhost:9333](http://localhost:9333) | SeaweedFS cluster status and volume overview |
-| Application in the cluster | `advertisement-control-plane` | [localhost:8091](http://localhost:8091) | the app as deployed by `bash scripts/k8s.sh` |
-| Headlamp | `advertisement-control-plane` | [localhost:8466](http://localhost:8466) | web interface to the local cluster, without a login: whoever opens it controls that cluster |
 | PostgreSQL | `advertisement-db` | `localhost:5432` | application database |
 | SeaweedFS (S3-compatible storage) | `advertisement-seaweedfs` | API: `localhost:9000` | photo/attachment storage, emulates Supabase Storage |
+
+### Kubernetes cluster
+
+| Service | Container | Local link | Solves |
+|---|---|---|---|
+| Application | `advertisement-control-plane` | [localhost:8091](http://localhost:8091) | the app as deployed by `bash scripts/k8s.sh`; also `https://localhost:8443` with a self-signed certificate |
+| Swagger UI | `advertisement-control-plane` | [localhost:8091/swagger-ui/index.html](http://localhost:8091/swagger-ui/index.html) | interactive REST API docs of the app in the cluster |
+| API flow runner page | `advertisement-control-plane` | [localhost:8091/dev-tools/api-flows/](http://localhost:8091/dev-tools/api-flows/) | developer-only page that runs API flows against the cluster |
+| MCP flow runner page | `advertisement-control-plane` | [localhost:8091/dev-tools/api-flows/mcp.html](http://localhost:8091/dev-tools/api-flows/mcp.html) | developer-only page that lists the MCP tools and runs MCP flows against the cluster |
+| Headlamp | `advertisement-control-plane` | [localhost:8466](http://localhost:8466) | web interface to the local cluster, without a login: whoever opens it controls that cluster |
+| SeaweedFS master UI | `advertisement-control-plane` | [s3-admin.localhost:8091](http://s3-admin.localhost:8091) | status and volumes of the cluster's storage, without a login |
+| SeaweedFS (S3-compatible storage) | `advertisement-control-plane` | API: `localhost:9091` | the cluster's photo/attachment storage |
 
 ```mermaid
 flowchart LR

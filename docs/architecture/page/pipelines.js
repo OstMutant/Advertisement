@@ -75,6 +75,15 @@ function renderScriptGroupSection(n, skipHeading) {
   return html;
 }
 
+// One service of the Local Services table as a card that opens its page in a new tab.
+function serviceCard(s) {
+  return `<a class="card link-card" href="${esc(s.url)}" target="_blank" rel="noopener">
+    <div class="card-title">${esc(s.name)}</div>
+    <div class="card-desc">${esc(s.solves).replace(/`([^`]+)`/g, "<code>$1</code>")}</div>
+    <div class="card-desc"><code class="path">${esc(s.label)}</code> · ${esc(s.container)}</div>
+  </a>`;
+}
+
 // Same list-then-drill-in shape as renderDiagrams() (no view.groupId -> card grid of tools;
 // view.groupId set -> that one tool's content only).
 function renderPipelines() {
@@ -94,12 +103,11 @@ function renderPipelines() {
     html += `</div>`;
 
     html += `<h3 class="section-title">Services</h3>
-      <div class="screen-desc">Local web pages from the Local Services table of ${sourceLink("INFRASTRUCTURE.md")}; each opens in a new tab.</div>
-      <div class="card-grid">${MODEL.services.map(s => `<a class="card link-card" href="${esc(s.url)}" target="_blank" rel="noopener">
-        <div class="card-title">${esc(s.name)}</div>
-        <div class="card-desc">${esc(s.solves).replace(/`([^`]+)`/g, "<code>$1</code>")}</div>
-        <div class="card-desc"><code class="path">${esc(s.label)}</code> · ${esc(s.container)}</div>
-      </a>`).join("")}</div>`;
+      <div class="screen-desc">Local web pages from the Local Services table of ${sourceLink("INFRASTRUCTURE.md")}; each opens in a new tab.</div>`;
+    [...new Set(MODEL.services.map(service => service.group))].forEach(group => {
+      html += `<h4 class="section-title">${esc(group)}</h4>
+        <div class="card-grid">${MODEL.services.filter(service => service.group === group).map(serviceCard).join("")}</div>`;
+    });
 
     // Root INFRASTRUCTURE.md, rendered inline at the bottom of this same page -- not its own
     // card/drill-down, the same way README.md renders inline at the bottom of the System page.
