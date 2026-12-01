@@ -697,6 +697,8 @@ cast; verified it was real and genuinely not already closed by ADR-058, which on
 
 **Status:** Accepted
 
+**Applied:** 1
+
 **Changed:** 2026-12-01
 
 **Verified:** 2026-12-01
@@ -2770,6 +2772,8 @@ predicted would be needed.
 ## ADR-063: List stability after edit — splice-in-place instead of full refresh (Advertisement, User, Taxon)
 
 **Status:** Accepted
+
+**Applied:** 1
 
 **Changed:** 2026-12-01
 

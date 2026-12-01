@@ -5,6 +5,7 @@
 `taxon-spring-boot-starter` (`DefaultTaxonPort.listAllByType`, repository)
 **Priority:** 🟡 high — the application runs out of memory once the dictionaries grow (measured, see "Measured" below)
 **When:** now, no blockers; the trigger it waited for has fired
+**Closed:** 2026-12-01 (commit `80e535c7`)
 
 ## Problem
 
@@ -138,7 +139,7 @@ Branch `feature/improvement-109-reference-data-pages`, from the current one.
 
 ## Related
 
-- [improvement-267](improvement-267-use-kubernetes-for-the-project.md) found the failure in its cluster.
+- [improvement-267](../../tasks/improvement-267-use-kubernetes-for-the-project.md) found the failure in its cluster.
 - `.claude/rules.md` "View Pattern" / `marketplace-app/CLAUDE.md` — the paginated View pattern
   this view should conform to.
 - `backlog/tasks/improvement-055-ui-vaadin-template-consistency-audit.md` — the broader
@@ -159,3 +160,6 @@ Branch `feature/improvement-109-reference-data-pages`, from the current one.
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
 - adrs_referenced: ADR-081 (marketplace-app), ADR-063 (marketplace-app)
+
+### Commands used
+- record-decision | uses=1 | failed=0 | note=n/a
