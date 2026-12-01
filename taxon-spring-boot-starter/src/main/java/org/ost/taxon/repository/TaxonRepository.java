@@ -32,7 +32,7 @@ import static org.ost.query.filter.SqlCondition.after;
 import static org.ost.query.filter.SqlCondition.before;
 import static org.ost.query.filter.SqlCondition.like;
 
-/** Bespoke {@code JdbcClient} queries for {@code taxon} (soft-delete-aware filtering/sorting); trivial CRUD delegates to {@link TaxonCrudRepository}. */
+/** Bespoke {@code JdbcClient} queries for {@code taxon} (filtering by state, name and period, sorting, paging and counting); trivial CRUD delegates to {@link TaxonCrudRepository}. */
 @Repository
 @RequiredArgsConstructor
 @SuppressWarnings("java:S1192")

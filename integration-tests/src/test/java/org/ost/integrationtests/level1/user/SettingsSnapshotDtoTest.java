@@ -9,7 +9,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Plain unit test (no Spring context, no DB) — {@link SettingsSnapshotDto#diff} is pure field comparison with zero side effects. */
+/** Plain unit test (no Spring context, no DB) — {@link SettingsSnapshotDto#diff} and {@code allFields} are pure field comparisons. */
 class SettingsSnapshotDtoTest {
 
     @Test

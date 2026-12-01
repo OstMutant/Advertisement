@@ -7,9 +7,9 @@
  * Usage: run via the Playwright test runner -- `bash playwright/run.sh 08-accessibility
  *   --ux` (runs alone or with any other spec), or as part of the full e2e suite
  *   (`bash playwright/run.sh e2e --ux`).
- * Uses: @playwright/test.
+ * Uses: @playwright/test, ./_flows/category.flow (findTaxons).
  * Env: None.
- * Input: ./_fixtures (test, expect, pageAs, adminAccount), ./_helpers (screenshot).
+ * Input: ./_fixtures (test, expect, pageAs, adminAccount), ./_helpers (screenshot), ./_flows/category.flow (findTaxons).
  * Outputs: Playwright HTML report entries (one per test), PNG screenshots attached to the report
  *   when PW_SCREENSHOTS is set. Creates only the worker's own administrator account.
  * Returns: exit code from the Playwright test runner -- 0 when every test in this file passes,

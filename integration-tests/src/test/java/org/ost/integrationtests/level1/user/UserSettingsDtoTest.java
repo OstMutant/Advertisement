@@ -7,7 +7,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Verifies the builder-based deserialization applies Lombok's {@code @Builder.Default timelinePageSize}/{@code providerProfilesPageSize}/{@code taxonPageSize} when the JSON payload omits that key -- the shape an old {@code user_preferences} row written before a field existed deserializes as. */
+/** Verifies the builder-based deserialization applies Lombok's {@code @Builder.Default timelinePageSize}/{@code providerProfilesPageSize}/{@code taxonPageSize} when the JSON payload omits that key, and keeps the values it carries -- the shape an old {@code user_preferences} row written before a field existed deserializes as. */
 class UserSettingsDtoTest {
 
     private final ObjectMapper mapper = JsonMapper.builder().build();

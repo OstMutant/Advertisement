@@ -6,7 +6,7 @@
  *   that history without a restore button), the actor picker's search keeps 255 characters, and
  *   Reference Data category and city management is covered end to end: create, discard in create and edit,
  *   edit with activity diff, restore from activity, outer breadcrumb, and delete/restore with the
- *   deleted category struck through in an advertisement's view overlay and activity diff. A
+ *   deleted category struck through in an advertisement's view overlay and activity diff, and browsing a paged, filtered and sorted city list. A
  *   `PW_FULL`-gated block signs up two users with 100-character names. Every test is independent:
  *   it creates its own users, categories and cities with run-id names and filters grids, lists and
  *   the timeline to its own data before asserting.
@@ -29,6 +29,9 @@
  *   - "adminEn edits a city -- ...": save with activity v2, restore from v1, outer breadcrumb.
  *   - "adminEn deletes and restores a category -- ...": delete, struck-through chip in an
  *     advertisement's view and activity diff, restore, deleted and restored events in activity.
+ *   - "adminEn browses cities -- ...": 21 cities in two pages sorted by name, delete the only entry of page
+ *     two, state filter, a Ukrainian name, created period, name sort reversed, a refresh offer after another
+ *     entry was added, and the own page size of 5.
  *   - boundary (PW_FULL): "maxEn/maxUk signs up -- 100-char name accepted, ...".
  * Usage: run via the Playwright test runner -- `bash playwright/run.sh 03-marketplace-
  *   promotion-flow --ux` (runs alone or with any other spec), or as part of the full e2e suite
@@ -41,7 +44,7 @@
  *   ./_flows/user-management.flow, ./_flows/timeline.flow, ./_flows/filter.flow,
  *   ./_flows/signup.flow, ./_flows/seed.flow, ./_flows/advertisement.flow,
  *   ./_flows/advertisement-filter.flow, ./_flows/category.flow, ./_flows/city.flow,
- *   ./_flows/entity-activity.flow.
+ *   ./_flows/entity-activity.flow, ./_flows/settings.flow.
  * Outputs: Playwright HTML report entries (one per test/test.step), PNG screenshots attached to
  *   the report when PW_SCREENSHOTS is set. Creates only its own uniquely named users, categories,
  *   cities and advertisements.

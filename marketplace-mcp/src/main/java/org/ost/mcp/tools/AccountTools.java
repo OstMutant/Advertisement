@@ -32,7 +32,7 @@ public class AccountTools {
     }
 
     @McpTool(name = "getMySettings",
-            description = "Returns the caller's saved page-size settings, which decide the page size of every list tool. "
+            description = "Returns the caller's saved page-size settings, which decide the page size of the paginated list tools. "
                     + "Needs the API key; answers an error without it. The result has settings and etag.",
             annotations = @McpTool.McpAnnotations(title = "Get my settings", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))

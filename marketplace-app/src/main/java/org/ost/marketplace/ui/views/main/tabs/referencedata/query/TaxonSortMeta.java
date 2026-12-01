@@ -7,7 +7,7 @@ import org.ost.platform.taxon.dto.TaxonDto;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
-/** Taxon sort fields. */
+/** Taxon sort fields; a list sorts by name, A to Z, until the user changes it. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class TaxonSortMeta {
 

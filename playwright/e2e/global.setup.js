@@ -2,8 +2,8 @@
  * Description: Setup project that runs before every other test -- waits once for the application to
  *   render its home page (a freshly started application answers its first pages slowly), then logs
  *   adminEn in, the administrator the application creates once on an empty database from its
- *   configured address and password hash, and checks that the account is an ADMIN and opens the
- *   privileged settings.
+ *   configured address and password hash, and opens the Settings overlay to check that it shows the seven page-size
+ *   fields of the privileged settings.
  * Usage: run by the Playwright test runner as the "setup" project, never directly -- every other
  *   project depends on it.
  * Uses: @playwright/test (test, expect) via ./_helpers.

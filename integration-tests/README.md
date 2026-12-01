@@ -120,8 +120,9 @@ Paths are relative to that package; the `levelN/` prefix is the test level. Clas
 | `level1/taxon/TaxonAssignmentRepositoryTest` | Testcontainers + Spring | `TaxonAssignmentRepository` on real PostgreSQL: idempotent `assign`, `unassign`, the entity lookups and `countByTaxonIds` |
 | `level1/taxon/TaxonAssignmentServiceTest` | Plain JUnit + Mockito | `TaxonAssignmentService.replaceAssignments` refuses an unknown taxon id and an id of another type than listed and assigns nothing, assigns each new id when all are as listed, and clears the type absent from the map |
 | `level1/taxon/TaxonCategoryAndCityPredicateTest` | Testcontainers + Spring | The predicate `Taxon` builds for a consumer's statement, run against a table the test owns, the way a consumer appends it |
+| `level1/taxon/TaxonPortManagementPageTest` | Testcontainers + Spring | `TaxonPort.getPageByType` and `countByType` agree on a filter and return localised entries with their times; `getUsageCounts` counts only the given ids |
 | `level1/taxon/TaxonPortTranslationFallbackTest` | Testcontainers + Spring | The translation fallback of `TaxonPort.findById` (requested locale, default locale, first available, blank), tested through the public port |
-| `level1/taxon/TaxonRepositoryTest` | Testcontainers + Spring | `TaxonRepository`: `findByIds` returns soft-deleted rows, the stale-version save, the conditional restore and the paging and sort of `findAllByType` |
+| `level1/taxon/TaxonRepositoryTest` | Testcontainers + Spring | `TaxonRepository`: the bulk lookups include soft-deleted rows, the stale-version save, soft delete and restore, and the page and count of `findAllByType` with its sort and its name, state and period filters |
 | `level1/taxon/TaxonRestoreConcurrencyTest` | Testcontainers + Spring | Two sessions restoring the same deleted taxon at once: the one that waits for the row changes nothing and the version grows once |
 | `level1/taxon/TaxonServiceRestoreRaceTest` | Plain JUnit + Mockito | A restore that loses the race fails and records no audit entry |
 | `level1/taxon/TaxonServiceTest` | Testcontainers + Spring | `TaxonService.update` keeps `deleted_by` on an already soft-deleted taxon |
@@ -134,7 +135,7 @@ Paths are relative to that package; the `levelN/` prefix is the test level. Clas
 | `level1/user/RegistrationPropertiesTest` | Plain JUnit | The bootstrap administrator settings: address and bcrypt hash set together or not at all, a non-bcrypt hash is invalid, the changelog parameters carry the normalized address |
 | `level1/user/UserRepositoryTest` | Testcontainers + Spring | `UserRepository.updateProfile` applies optimistic locking and cannot change `email` or `passwordHash`; the lookup of ids by name keeps soft-deleted accounts |
 | `level1/user/UserServiceTest` | Plain JUnit + Mockito | The registration rate-limit counter in `UserService.register`: keyed on the client IP, counts only `DuplicateKeyException` failures, throws `TooManyAttemptsException` at the threshold |
-| `level1/user/UserSettingsDtoTest` | Plain JUnit | Builder-based deserialization applies the `@Builder.Default` page sizes when a JSON payload omits the key |
+| `level1/user/UserSettingsDtoTest` | Plain JUnit | Builder-based deserialization applies the `@Builder.Default` page sizes when a JSON payload omits the key, and keeps the values it carries |
 | `level2/orchestrator/ConcurrentCleanupTest` | Testcontainers + Spring | Every scheduled cleanup run twice with overlapping transactions: neither run fails, expired rows are gone, recent ones stay |
 | `level2/orchestrator/FeedbackAccessServiceTest` | Testcontainers + Spring | `FeedbackAccessService`'s merged moderation queue (filter, sort, status transitions) across real starters |
 | `level2/orchestrator/FeedbackCommentWriteServiceTest` | Testcontainers + Spring | The owner check of `FeedbackCommentWriteService`, composed through real domain starters |
@@ -231,6 +232,25 @@ comparison building `ChangeEntry.FieldChange` records.
 | `findByIds_returnsActiveRows` | Non-deleted rows come back correctly alongside the deleted ones |
 | `restore_deletedTaxon_changesOneRowAndAnImmediateSecondRestoreChangesNone` | `restore` is a conditional update: it changes one row and raises the version once, and an immediate second restore changes none |
 | `restore_activeTaxon_changesNoRow` | `restore` of a taxon that is not deleted changes no row |
+| `softDelete_alreadyDeletedTaxon_withItsCurrentVersion_isRefusedAndKeepsTheFirstDeleter` | A repeated delete of a deleted taxon is refused even with its current version and keeps the first deleter |
+| `findTypesByIds_returnsEachTypeIncludingSoftDeletedAndLeavesOutUnknownIds` | The type lookup lists each known id, soft-deleted ones included, and leaves unknown ids out |
+| `findExistingIds_includesSoftDeletedTaxaAndLeavesOutUnknownIds` | The existence check counts soft-deleted taxa and leaves unknown ids out |
+| `findAllByType_appliesPageSizeAndSort` | A page of `findAllByType` has the requested size and offset in the requested sort |
+| `findAllByType_unpaged_returnsEveryRow` | An unpaged call returns every row of the type |
+| `findAllByType_sortByCreatedAt_tiedRows_usesIdAsStableTiebreaker` | Rows with the same creation time keep a stable order by id |
+| `findAllByType_sortByUpdatedAt_tiedRows_usesIdAsStableTiebreaker` | Rows with the same update time keep a stable order by id |
+| `findAllByType_andCount_filterBySoftDeleteState` | The state filter (active, deleted, all) narrows the page and the count alike |
+| `findAllByType_nameFilter_matchesAPartOfTheNameInAnyLanguage_ignoringCase` | The name filter matches a part of a name in any language, ignoring case |
+| `findAllByType_nameFilter_treatsLikeCharactersAsText` | `%` and `_` in the name filter are matched as text |
+| `findAllByType_sortByName_ordersByTheEnglishName_ignoringCase` | The name sort orders by the English name, ignoring case |
+| `findAllByType_andCount_filterByCreatedAndUpdatedPeriods_boundsIncluded` | The created and updated period filters include their bounds and narrow the page and the count alike |
+
+### `level1/taxon/TaxonPortManagementPageTest`
+
+| Test | Verifies |
+|---|---|
+| `getPageByType_andCountByType_agreeOnTheFilter_andReturnLocalisedEntriesWithTimes` | The page and the count apply the same filter, and an entry carries its name in the requested locale and its creation and update times |
+| `getUsageCounts_countsOnlyTheGivenIds` | Usage counts cover only the ids asked for |
 
 ### `level1/taxon/TaxonPortTranslationFallbackTest`
 
@@ -271,14 +291,27 @@ No Spring context, no DB — direct analogy with `AdvertisementSnapshotDtoTest`.
 
 | Test | Verifies |
 |---|---|
-| `diff_noPrevious_returnsChangesForAllFields` | `diff(null)` reports all 4 page-size fields as changed |
+| `diff_noPrevious_returnsChangesForAllFields` | `diff(null)` reports all 7 page-size fields as changed |
 | `diff_identicalSnapshots_returnsNoChanges` | No spurious changes when nothing actually changed |
 | `diff_adsPageSizeChanged_returnsSingleFieldChange` | Only `adsPageSize` changing produces exactly one `FieldChange` |
 | `diff_usersPageSizeChanged_returnsSingleFieldChange` | Only `usersPageSize` changing produces exactly one `FieldChange` |
 | `diff_timelinePageSizeChanged_returnsSingleFieldChange` | Only `timelinePageSize` changing produces exactly one `FieldChange` |
 | `diff_providerProfilesPageSizeChanged_returnsSingleFieldChange` | Only `providerProfilesPageSize` changing produces exactly one `FieldChange` |
-| `diff_allFieldsChanged_returnsAllChangedFields` | All 4 fields changing surface in one `diff()` call |
+| `diff_feedbackPageSizeChanged_returnsSingleFieldChange` | Only `feedbackPageSize` changing produces exactly one `FieldChange` |
+| `diff_moderationPageSizeChanged_returnsSingleFieldChange` | Only `moderationPageSize` changing produces exactly one `FieldChange` |
+| `diff_allFieldsChanged_returnsAllChangedFields` | Six fields changing (all but `taxonPageSize`) surface in one `diff()` call |
 | `allFields_returnsEveryFieldWithNullOldValue` | `allFields()` lists every field with a `null` old value |
+
+### `level1/user/UserSettingsDtoTest`
+
+No Spring context, no DB.
+
+| Test | Verifies |
+|---|---|
+| `deserialize_missingTimelinePageSizeKey_fallsBackToBuilderDefault` | A payload without `timelinePageSize` gets the builder default |
+| `deserialize_missingProviderProfilesPageSizeKey_fallsBackToBuilderDefault` | A payload without `providerProfilesPageSize` gets the builder default |
+| `deserialize_missingTaxonPageSizeKey_fallsBackToBuilderDefault` | A payload without `taxonPageSize` gets the builder default |
+| `deserialize_allKeysPresent_usesProvidedValues` | Values the payload carries are kept |
 
 ### `level1/advertisement/AdvertisementServiceCategoryFilterTest`
 

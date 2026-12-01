@@ -30,7 +30,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Verifies {@code TaxonRepository}: findByIds returns soft-deleted rows, plus stale-version save, soft delete (a repeated delete is refused), restore, and find-by-type paging, sort, name, state and period filter and count, and findExistingIds counting soft-deleted taxa. */
+/** Verifies {@code TaxonRepository} against real PostgreSQL: bulk lookups that include soft-deleted rows, the stale-version save, soft delete and restore, and the page and count of {@code findAllByType} with its sort and its name, state and period filters. */
 @SpringBootTest(classes = {
         TaxonAutoConfiguration.class,
         RepositoryTestSupport.class

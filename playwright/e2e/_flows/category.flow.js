@@ -1,6 +1,6 @@
 /* ── Header ──────────────────────────────────────────────────────────────────
  * Description: Flow helpers for the Category reference-data domain -- switching to the
- *   Reference Data / Categories tab, creating a category through its overlay form, selecting an
+ *   Reference Data / Categories tab, creating a category through its overlay form, narrowing a category or city list to the entries a name finds, selecting an
  *   item in any vaadin-multi-select-combo-box by typing its label (also reused outside the
  *   advertisement form, e.g. the provider-profile overlay's own category combo box), and
  *   asserting category names/chips (including deleted/struck-through state) appear on a card,
@@ -8,12 +8,12 @@
  * Usage: None -- a library only, required by spec files (see Input).
  * Uses: ../_helpers (screenshot), ./filter.flow (applyFilter, clearFilter, waitForVaadin).
  * Env: None.
- * Input: required by 03-marketplace-promotion-flow.spec.js (selectCategoryInAdForm,
- *   assertViewOverlayHasDeletedCategory, assertActivityDiffHasStruckThroughCategory),
+ * Input: required by 03-marketplace-promotion-flow.spec.js (openReferenceDataTab, findTaxons,
+ *   clearTaxonFilter, assertViewOverlayHasDeletedCategory, assertActivityDiffHasStruckThroughCategory),
  *   04-provider-profile-flow.spec.js (selectInMultiSelectComboBox),
  *   05-marketplace-advertisement-flow.spec.js (assertViewOverlayHasCategories),
- *   06-seed-filter-sort-pagination.spec.js (runCreateCategoryFlow); also required internally by
- *   advertisement.flow.js, city.flow.js, delete.flow.js, and seed.flow.js.
+ *   08-accessibility.spec.js (findTaxons); also required internally by advertisement.flow.js,
+ *   city.flow.js and delete.flow.js.
  * Outputs: exports openReferenceDataTab, findTaxons, clearTaxonFilter, runCreateCategoryFlow, selectInMultiSelectComboBox,
  *   selectCategoryInAdForm, assertCardHasCategories, assertViewOverlayHasCategories,
  *   assertViewOverlayHasDeletedCategory, assertActivityDiffHasStruckThroughCategory.
@@ -36,12 +36,7 @@ async function openReferenceDataTab(page) {
   await page.locator('.category-management-view').waitFor({ timeout: 5000 });
 }
 
-/**
- * Opens the category or city list's query panel when it is closed and returns the list's view.
- * @param {import('@playwright/test').Page} page
- * @param {'category'|'city'} domain
- * @returns {Promise<import('@playwright/test').Locator>}
- */
+/** Opens the category or city list's query panel when it is closed and returns the list's view. */
 async function openTaxonQuery(page, domain) {
   const view = page.locator(`.${domain}-management-view`);
   const nameField = view.getByPlaceholder(TAXON_NAME_PLACEHOLDER).first();
@@ -121,18 +116,6 @@ async function runCreateCategoryFlow(page, expect, { nameEn, descriptionEn, name
   if (screenshotPrefix) await screenshot(page, `${screenshotPrefix}-created`);
 }
 
-// Waits for Vaadin server round-trips to settle (same pattern as waitForVaadin in filter.flow.js).
-async function waitForVaadinIdle(page) {
-  await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
-  await page.waitForFunction(() => {
-    if (window.Vaadin?.Flow?.clients) {
-      const clients = Object.values(window.Vaadin.Flow.clients);
-      if (clients.some(c => typeof c.isActive === 'function' && c.isActive())) return false;
-    }
-    return true;
-  }, { timeout: 8000 });
-}
-
 /**
  * Toggles an item of any vaadin-multi-select-combo-box: a selected one is removed with its chip's
  * button, another one is selected by typing its label and clicking the suggestion with exactly that label.
@@ -145,7 +128,7 @@ async function selectInMultiSelectComboBox(page, comboBox, itemLabel) {
   // Focusing the input blurs title/description, so Vaadin syncs their values before the change.
   const input = comboBox.getByRole('combobox');
   await input.click();
-  await waitForVaadinIdle(page);
+  await waitForVaadin(page);
   const selected = await comboBox.evaluate((el, label) => (el.selectedItems || []).some(i => i.label === label), itemLabel);
   if (selected) {
     // Clicking a selected suggestion found by its typed label leaves it selected.
@@ -154,11 +137,11 @@ async function selectInMultiSelectComboBox(page, comboBox, itemLabel) {
   } else {
     await input.fill(itemLabel);
     await page.getByRole('option', { name: itemLabel, exact: true }).click();
-    await waitForVaadinIdle(page);
+    await waitForVaadin(page);
     await page.keyboard.press('Escape');
   }
   await page.locator('vaadin-multi-select-combo-box-overlay[opened]').first().waitFor({ state: 'hidden', timeout: 5000 });
-  await waitForVaadinIdle(page);
+  await waitForVaadin(page);
 }
 
 /**

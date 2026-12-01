@@ -44,7 +44,7 @@ public class AuditTimelineRowRenderer implements Initialization<AuditTimelineRow
     private static final String CSS_CHANGES         = "activity-feed-changes";
     private static final String CSS_HISTORY_CHANGES = "entity-activity-changes";
 
-    // Entity types in this set get field-label translation; all others render raw changes via changeFormatter.buildChangesList().
+    // The timeline translates field labels only for these entity types; other types render raw changes via changeFormatter.buildChangesList().
     private static final Set<EntityType> LABELED_ENTITY_TYPES =
             EnumSet.of(EntityType.ADVERTISEMENT, EntityType.TAXON, EntityType.USER, EntityType.USER_SETTINGS,
                     EntityType.PROVIDER_PROFILE, EntityType.FEEDBACK, EntityType.FEEDBACK_COMMENT);

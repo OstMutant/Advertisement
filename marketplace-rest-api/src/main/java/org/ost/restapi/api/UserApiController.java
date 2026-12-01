@@ -64,7 +64,7 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Set;
 
-/** Self-service registration (public), administrator account management, and ADMIN/MODERATOR read access to the user list. */
+/** Self-service registration (public), the caller's own account, settings and locale, administrator account management, and ADMIN/MODERATOR read access to the user list. */
 @RestController
 @RequestMapping("/api/users")
 @RequiredArgsConstructor

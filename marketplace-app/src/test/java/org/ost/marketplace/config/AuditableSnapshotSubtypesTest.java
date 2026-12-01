@@ -19,7 +19,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Every AuditableSnapshot implementor listed in @JsonSubTypes serializes and reads back as its own type. */
+/** Each AuditableSnapshot sample serializes and reads back as its own type; a new implementor needs its sample added here. */
 class AuditableSnapshotSubtypesTest {
 
     private final ObjectMapper mapper = JsonMapper.builder().build();

@@ -209,8 +209,7 @@ async function reportDialogSubmit(page, reasonText) {
   await page.locator('vaadin-dialog-overlay').waitFor({ timeout: 5000 });
   const reasonTextarea = page.locator('vaadin-dialog[opened]').getByTestId('report-reason-field-text').locator('textarea');
   await reasonTextarea.fill(reasonText);
-  // A native JS .click() (below) doesn't blur the textarea the way a real mouse click would --
-  // blur explicitly first so the typed value syncs to the server before the handler reads it.
+  // A native JS click does not blur the textarea, so blur it first to sync the typed value to the server.
   await reasonTextarea.press('Tab');
   await page.evaluate(() => {
     const dialog = document.querySelector('vaadin-dialog[opened]');
@@ -324,8 +323,7 @@ test.describe('Provider Profile flow', () => {
     const user = await createUser();
     const page = await pageAs(user);
 
-    // Providers tab selected BEFORE Settings opens -- Settings is a modal overlay, not a tab, so
-    // closing it never fires tabs' own selection-change event; the tab must still refresh anyway.
+    // Settings is a modal overlay, not a tab, so closing it fires no tab selection change; the tab must still refresh.
     await openProvidersTab(page);
     await expect(catalogCard(page, user)).toHaveCount(0, { timeout: 5000 });
 
@@ -649,8 +647,7 @@ test.describe('Provider Profile flow', () => {
     }).toPass({ timeout: 5000 });
     await expect(cityCombo(adminPage)).toHaveValue(city.name, { timeout: 5000 });
 
-    // Cancel from Provider Profile Edit routes back to View first (same overlay stays open,
-    // same as afterDiscard()'s design) -- closeUserOverlay only fully exits from View.
+    // Cancel from Provider Profile Edit returns to View first (the overlay stays open); closeUserOverlay exits only from View.
     await accountOverlay(adminPage).getByRole('button', { name: 'Cancel', exact: true }).click();
     await closeUserOverlay(adminPage);
 
@@ -659,8 +656,7 @@ test.describe('Provider Profile flow', () => {
       await runOpenSettingsFlow(page);
       await openProviderProfileTab(page);
 
-      // Edit the profile to confirm SUPPORT stays selectable-as-is (disabled, not removed) so the
-      // Binder can still represent the actor's real current value.
+      // SUPPORT stays selectable but disabled, so the Binder can still represent the actor's current value.
       await accountOverlay(page).getByRole('button', { name: 'Edit', exact: true }).click();
 
       await expect(page.locator('.account-overlay vaadin-radio-button').filter({ hasText: 'MASTER' })).toHaveCount(1, { timeout: 5000 });
@@ -803,31 +799,23 @@ test.describe('Provider Profile flow', () => {
       .locator('.sort-icon');
 
     await test.step('sort by updated date — Updated row\'s own sort icon cycles DESC -> NEUTRAL -> ASC -> DESC, real order of the own four cards asserted at each state', async () => {
-      // Default sort is updatedAt DESC, createdAt DESC -- master (re-edited last, so its
-      // updatedAt is the latest of all four) is deterministically first without any click needed.
+      // The default sort is updatedAt DESC, createdAt DESC, so the re-edited master is first without a click.
       await expect(updatedIcon).toHaveAttribute('aria-label', 'Descending');
       expect(await cardOrder()).toEqual([masterId, shopTwoId, supportId, shopOneId]);
       await screenshot(page, 'provider-catalog-sort-updated-desc');
 
-      // Neutralize createdAt (the silent tie-breaker) first -- updatedAt is appended after
-      // createdAt in the underlying multi-field sort, so createdAt would otherwise stay the
-      // dominant sort key and mask updatedAt's own direction changes below.
+      // Neutralize createdAt first: it precedes updatedAt in the multi-field sort and would mask updatedAt's direction changes.
       await createdIcon.click();
       await expect(createdIcon).toHaveAttribute('aria-label', 'No sorting');
       await applyFilter(page, CATALOG_BLOCK);
 
-      // DESC -> NEUTRAL: no sort criterion left at all -- no ORDER BY clause is issued, so
-      // Postgres returns rows in whatever physical order it finds them. That order is not a
-      // documented contract (an UPDATE can move a row's physical position), so only the count and
-      // icon state are asserted here, not a specific card order.
+      // DESC -> NEUTRAL leaves no ORDER BY, so row order is not a contract: assert only the count and the icon state.
       await updatedIcon.click();
       await expect(updatedIcon).toHaveAttribute('aria-label', 'No sorting');
       await applyFilter(page, CATALOG_BLOCK);
       await expect(cards).toHaveCount(4, { timeout: 10000 });
 
-      // NEUTRAL -> ASC: order becomes fully determined by real updated_at timestamps (a real
-      // ORDER BY, not a coincidental physical-storage order) -- the real proof this row's own sort
-      // drives the result.
+      // NEUTRAL -> ASC gives a real ORDER BY on updated_at, the proof that this row's sort drives the result.
       await updatedIcon.click();
       await expect(updatedIcon).toHaveAttribute('aria-label', 'Ascending');
       await applyFilter(page, CATALOG_BLOCK);
@@ -844,22 +832,19 @@ test.describe('Provider Profile flow', () => {
     });
 
     await test.step('sort by created date — Created row\'s own sort icon cycles independently of the Updated row, real order of the own four cards asserted at each state', async () => {
-      // Neutralize Updated first (currently DESC, the default) so Created's own direction is
-      // what actually drives the visible order below, not masked by Updated staying dominant.
+      // Neutralize Updated (default DESC) first so Created's own direction drives the visible order.
       await updatedIcon.click();
       await expect(updatedIcon).toHaveAttribute('aria-label', 'No sorting');
       await applyFilter(page, CATALOG_BLOCK);
 
-      // Created row is currently NEUTRAL (cleared in the previous step). Clicking it does not
-      // disturb Updated's own icon state, proving the two rows are independently tracked.
+      // Created is NEUTRAL here; clicking it leaves Updated's icon untouched, so the two rows are tracked independently.
       await expect(createdIcon).toHaveAttribute('aria-label', 'No sorting');
       await createdIcon.click();
       await expect(createdIcon).toHaveAttribute('aria-label', 'Ascending');
       await expect(updatedIcon).toHaveAttribute('aria-label', 'No sorting');
       await applyFilter(page, CATALOG_BLOCK);
       await expect(cards).toHaveCount(4, { timeout: 10000 });
-      // Creation order: shop one, support, master, shop two -- createdAt ASC reproduces it exactly,
-      // unaffected by master's later re-edit since createdAt never changes after creation.
+      // createdAt ASC reproduces the creation order (shop one, support, master, shop two); master's later re-edit does not move it.
       expect(await cardOrder()).toEqual([shopOneId, supportId, masterId, shopTwoId]);
       await screenshot(page, 'provider-catalog-sort-created-asc');
 
@@ -1312,8 +1297,7 @@ test.describe('Provider Profile flow', () => {
     await expect(page.locator('vaadin-notification-container')).toContainText('deleted', { timeout: 5000 });
     await closeNotification(page);
     await expect(card).toHaveCount(0, { timeout: 5000 });
-    // The other shop's card remains -- only the own card is gone, so the scoped catalog drops from
-    // 2 to 1 and exactly one SHOP card survives.
+    // Only the own card is gone: the scoped catalog drops from 2 to 1 and one SHOP card survives.
     await applyCatalogFilter(page, { categories: [category] });
     await expect(providerProfileCard(page)).toHaveCount(1, { timeout: 5000 });
     await expect(page.locator('.provider-profile-card--shop')).toHaveCount(1, { timeout: 5000 });
@@ -1546,8 +1530,7 @@ test.describe('Provider Profile flow', () => {
     await goToPrevPage(page);
     await expect(moderationCard(list)).toHaveCount(5, { timeout: 8000 });
 
-    // "First"/"Last" are only enabled from a non-boundary page -- go forward once more before
-    // testing each, so neither click ever targets an already-disabled button.
+    // First and Last are enabled only from a non-boundary page, so go forward once more before testing each.
     await goToNextPage(page);
     await expect(moderationCard(list)).toHaveCount(2, { timeout: 8000 });
 
