@@ -16,11 +16,14 @@
 #   namespaces advertisement-dev, traefik and headlamp, the metrics-server in "kube-system", the
 #   cluster-wide access objects, IngressClass and APIService these components need, and a dry run in
 #   "default"; first brings up whatever of the cluster, node and namespaces is missing or stopped.
+#   After every check passed it removes the settings objects no workload reads and the application
+#   images of earlier runs.
 # Usage: bash scripts/k8s.sh -- builds, deploys and checks; takes no arguments, safe to repeat.
-# Uses: scripts/utils/agentic-output.sh (the result blocks), scripts/utils/env-file.sh
-#   (read_env_value), scripts/utils/seaweedfs-bucket.sh (run by the bucket Job), bash, kind, docker, docker buildx (through the shared helper that installs it when missing),
-#   kubectl, curl, openssl, sed, grep, head, cut, tail, tr, base64, mktemp, the shared project-label,
-#   image-pull, Docker-plugin and SeaweedFS-settings helpers.
+# Uses: scripts/utils/agentic-output.sh (the result blocks), scripts/utils/env-file.sh (read_env_value),
+#   scripts/utils/seaweedfs-bucket.sh (run by the bucket Job), bash, kind, docker, docker buildx
+#   (through the shared helper that installs it when missing), kubectl, curl, openssl, sed, awk, grep,
+#   head, cut, tail, tr, base64, mktemp, the shared project-label, image-pull, Docker-plugin and
+#   SeaweedFS-settings helpers.
 # Env: the script reads none itself; KUBECONFIG, honoured by kind and kubectl, selects the kubeconfig
 #   file that is written and used.
 # Input: the repo-root .env (PROJECT_LABEL, POSTGRES_IMAGE, DB_NAME, DB_USER, DB_PASSWORD,
@@ -28,28 +31,30 @@
 #   SeaweedFS image tag in the SeaweedFS Compose file, the cluster configuration beside this file, the
 #   manifests in base/, overlays/, services/, ingress/, metrics-server/ and headlamp/, the root
 #   Dockerfile with the repo source it builds.
-# Outputs: one AGENTIC_SUCCESS_BLOCK or AGENTIC_ERROR_BLOCK line on stdout at the end; the ConfigMap
-#   "seaweedfs-bucket-script"; the cluster created if missing, its node container started if stopped, its kubeconfig entry
-#   written again and made the current context, the namespaces created if missing; docker buildx
-#   installed into ~/.docker/cli-plugins/ and the Dockerfile's base images pulled if missing; the image
-#   "advertisement-marketplace-app" built (tags "k8s" and the first 12 characters of its image id,
-#   earlier tags stay) and loaded into the cluster; the ingress controller, the metrics-server and
-#   Headlamp (on http://localhost:8466); Secrets "db", "storage" and "app" (values from .env, handed
-#   over through owner-only temporary files removed on exit) and "app-tls" (a self-signed certificate
-#   for localhost, created when missing or expiring within 30 days), StatefulSets "db" and "seaweedfs",
-#   Deployment "app", their Services, the Ingresses, a ConfigMap "app-config-<hash>" (earlier ones
-#   stay), Job "seaweedfs-bucket" and Job "migrate" (both replaced by a new one on every run); the
-#   database schema brought up to date by the Job "migrate", with the administrator account created
-#   while the user table is empty; the application on http://localhost:8091 and https://localhost:8443,
-#   the S3 port on 9091, the SeaweedFS master UI on http://s3-admin.localhost:8091; progress and check
-#   results on stdout, errors, the log of a bucket or migration Job that did not complete and of an
-#   application or component that did not start on stderr. Waits up to 120 s for the cluster API, then
-#   up to 120 s for the node, up to 300 s for each rollout and for the bucket Job, up to 1320 s for the
-#   migration Job and as long again for one still running, up to 300 s for its removal, up to 120 s for
-#   the usage figures, and starts retries of each checked address for up to 60 s (10 s per attempt), as
-#   long for pods to be refused by Headlamp. A changed Secret "db", "storage" or "app" replaces the
-#   pods that read it; a changed database name, user or password, or administrator email or password
-#   hash, is not applied to an existing database volume; a previous bucket stays.
+# Outputs: one AGENTIC_SUCCESS_BLOCK line on stdout after each step, or an AGENTIC_ERROR_BLOCK line for
+#   the step that failed; the ConfigMap "seaweedfs-bucket-script"; the cluster created if missing, its
+#   node container started if stopped, its kubeconfig entry written again and made the current context,
+#   the namespaces created if missing; docker buildx installed into ~/.docker/cli-plugins/ and the
+#   Dockerfile's base images pulled if missing; the image "advertisement-marketplace-app" built (tags
+#   "k8s" and the first 12 characters of its image id) and loaded into the cluster; after every check
+#   passed, the earlier tags of that image removed here and in the node; the ingress controller, the
+#   metrics-server and Headlamp (on http://localhost:8466); Secrets "db", "storage" and "app" (values
+#   from .env, handed over through owner-only temporary files removed on exit) and "app-tls" (a
+#   self-signed certificate for localhost, created when missing or expiring within 30 days),
+#   StatefulSets "db" and "seaweedfs", Deployment "app", their Services, the Ingresses, a ConfigMap
+#   "app-config-<hash>" (the ones neither workload reads are removed), Job "seaweedfs-bucket" and Job
+#   "migrate" (both replaced by a new one on every run); the database schema brought up to date by the
+#   Job "migrate", with the administrator account created while the user table is empty; the
+#   application on http://localhost:8091 and https://localhost:8443, the S3 port on 9091, the SeaweedFS
+#   master UI on http://s3-admin.localhost:8091; progress and check results on stdout, errors, the log
+#   of a bucket or migration Job that did not complete and of an application or component that did not
+#   start on stderr. Waits up to 120 s for the cluster API, then up to 120 s for the node, up to 300 s
+#   for each rollout and for the bucket Job, up to 1320 s for the migration Job and as long again for
+#   one still running, up to 300 s for its removal, up to 120 s for the usage figures, and starts
+#   retries of each checked address for up to 60 s (10 s per attempt), as long for pods to be refused
+#   by Headlamp. A changed Secret "db", "storage" or "app" replaces the pods that read it; a changed
+#   database name, user or password, or administrator email or password hash, is not applied to an
+#   existing database volume; a previous bucket stays.
 # Returns: 0 when everything is deployed and passes its checks; 1 on a missing setting or SeaweedFS
 #   image tag, arguments given, an existing cluster without the port mappings, a cluster API not ready
 #   in time, an incomplete bucket Job, a migration Job that fails or does not end in time (an earlier
@@ -114,6 +119,11 @@ finish() {
   fi
   exit "$status"
 }
+# Reports the current step done and starts the next one.
+step() {
+  emit_agentic_success_block "$CURRENT_STEP"
+  CURRENT_STEP="$1"
+}
 CURRENT_STEP=settings
 ERROR_CATEGORY=validation
 trap finish EXIT
@@ -171,7 +181,7 @@ ADMIN_PASSWORD_HASH="$(env_value ADMIN_PASSWORD_HASH)"
 SEAWEEDFS_IMAGE="$(sed -n 's/^x-seaweedfs-image: &seaweedfs_image //p' "$ROOT/scripts/deploy-and-run/docker-compose.seaweedfs.yml" | tr -d '\r')"
 [ -n "$SEAWEEDFS_IMAGE" ] || fail "SeaweedFS image tag not found in the SeaweedFS Compose file"
 
-CURRENT_STEP=cluster
+step cluster
 ERROR_CATEGORY=transient
 echo "=== Cluster ==="
 ensure_cluster
@@ -261,6 +271,35 @@ require_blocked_from_pods() {
   echo "http://$address is refused to the cluster's pods."
 }
 
+# Removes the generated ConfigMaps "app-config-<hash>" that neither the Deployment nor the Job reads.
+remove_old_config_maps() {
+  local used name
+  used="$(kc get deployment/app job/migrate -o jsonpath='{.items[*].spec.template.spec.containers[*].envFrom[*].configMapRef.name}')"
+  [ -n "$used" ] || fail "the application and the migration Job name no ConfigMap"
+  for name in $(kc get configmap -o name | sed -n 's|^configmap/\(app-config-[a-z0-9]*\)$|\1|p'); do
+    case " $used " in
+      *" $name "*) ;;
+      *) kc delete configmap "$name" ;;
+    esac
+  done
+}
+
+# Removes the application images of earlier runs, here and in the node; one that cannot be removed is kept.
+remove_old_images() {
+  local current="${APP_IMAGE##*:}" node_name="docker.io/library/$APP_IMAGE_NAME" tag
+  for tag in $(docker image ls "$APP_IMAGE_NAME" --format '{{.Tag}}'); do
+    case "$tag" in
+      k8s | "$current" | '<none>') ;;
+      *) docker rmi "$APP_IMAGE_NAME:$tag" >/dev/null || echo "kept $APP_IMAGE_NAME:$tag" ;;
+    esac
+  done
+  # By image id, as removing one tag in the node removes the whole image.
+  for tag in $(docker exec "$NODE" crictl images | awk -v name="$node_name" -v current="$current" \
+    '$1 == name { id[$2] = $3 } END { for (t in id) if (id[t] != id[current]) print t }'); do
+    docker exec "$NODE" crictl rmi "$node_name:$tag" >/dev/null || echo "kept $node_name:$tag in the node"
+  done
+}
+
 # Checks that the ingress spreads new users over both pods, which it may learn of with a delay, and keeps a user with the cookie on one.
 require_sticky_instances() {
   local url="$1" cookie="" value values="" i end=$((SECONDS + ANSWER_TIMEOUT_SECONDS))
@@ -295,7 +334,7 @@ require_stateless_mcp() {
   echo "$url answers calls without a session."
 }
 
-CURRENT_STEP=image
+step image
 echo "=== Image ==="
 ensure_buildx
 docker_pull_missing_bases "$ROOT/Dockerfile"
@@ -307,11 +346,11 @@ APP_IMAGE="$APP_IMAGE_NAME:${IMAGE_ID:0:12}"
 docker tag "$APP_IMAGE_NAME:k8s" "$APP_IMAGE"
 kind load docker-image "$APP_IMAGE" --name "$CLUSTER"
 
-CURRENT_STEP=ingress-controller
+step ingress-controller
 echo "=== Ingress controller ==="
 deploy_component "$INGRESS_NAMESPACE" ingress/traefik.yaml traefik
 
-CURRENT_STEP=secrets
+step secrets
 echo "=== Secrets ==="
 mkdir "$SECRETS_DIR/db" "$SECRETS_DIR/storage" "$SECRETS_DIR/app"
 printf '%s' "$ADMIN_EMAIL" > "$SECRETS_DIR/app/ADMIN_EMAIL"
@@ -332,13 +371,13 @@ DB_SECRET_VERSION="$(secret_version db)"
 STORAGE_SECRET_VERSION="$(secret_version storage)"
 APP_SECRET_VERSIONS="$DB_SECRET_VERSION-$STORAGE_SECRET_VERSION-$(secret_version app)"
 
-CURRENT_STEP=services
+step services
 echo "=== Services ==="
 kubectl kustomize "$K8S/services" | fill | kc apply -f -
 kc rollout status statefulset/db --timeout="$ROLLOUT_TIMEOUT"
 kc rollout status statefulset/seaweedfs --timeout="$ROLLOUT_TIMEOUT"
 
-CURRENT_STEP=bucket
+step bucket
 echo "=== Bucket ==="
 kc delete job seaweedfs-bucket --ignore-not-found
 # Without CR, as the pod's shell reads the file.
@@ -351,7 +390,7 @@ if ! kc wait --for=condition=complete job/seaweedfs-bucket --timeout="$ROLLOUT_T
   fail "the bucket Job did not complete"
 fi
 
-CURRENT_STEP=checks
+step checks
 echo "=== Checks ==="
 ANSWER="$(kc exec db-0 -- sh -c 'psql -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT 1"')"
 [ "$ANSWER" = "1" ] || fail "PostgreSQL query returned: $ANSWER"
@@ -362,7 +401,7 @@ echo "SeaweedFS lists bucket $S3_BUCKET."
 
 kubectl kustomize "$K8S/overlays/dev" | fill > "$SECRETS_DIR/application.yaml"
 
-CURRENT_STEP=migrations
+step migrations
 echo "=== Migrations ==="
 # A migration still running is waited for, as deleting it would cut it off and leave the lock taken.
 if [ -n "$(kc get job migrate --ignore-not-found -o name)" ]; then
@@ -379,7 +418,7 @@ if ! await_migrations; then
 fi
 echo "Database migrations ran."
 
-CURRENT_STEP=application
+step application
 echo "=== Application ==="
 kc apply -f "$SECRETS_DIR/application.yaml"
 if ! kc rollout status deployment/app --timeout="$ROLLOUT_TIMEOUT"; then
@@ -407,7 +446,7 @@ grep -qi '^set-cookie: JSESSIONID=.*; *secure' "$SECRETS_DIR/page.headers" ||
   fail "the session cookie of $APP_HTTPS_URL is not Secure"
 echo "The session cookie over HTTPS is Secure."
 
-CURRENT_STEP=usage-figures
+step usage-figures
 echo "=== Usage figures ==="
 deploy_component kube-system metrics-server/metrics-server.yaml metrics-server
 end=$((SECONDS + METRICS_TIMEOUT_SECONDS))
@@ -417,7 +456,7 @@ until usage="$(kc get --raw=/apis/metrics.k8s.io/v1beta1/nodes 2>/dev/null || tr
 done
 echo "Node usage figures are served."
 
-CURRENT_STEP=web-interface
+step web-interface
 echo "=== Web interface ==="
 # Read from the cluster, so the network rule fits whatever pod network it was created with.
 POD_SUBNET="$(kc --namespace kube-system get configmap kubeadm-config -o jsonpath='{.data.ClusterConfiguration}' |
@@ -428,7 +467,13 @@ require_answer "$WEB_UI_URL/"
 require_answer "$WEB_UI_URL/clusters/$CLUSTER/api/v1/namespaces"
 require_blocked_from_pods headlamp
 
-CURRENT_STEP=production-overlay
+step production-overlay
 echo "=== Production-like overlay ==="
 # In a namespace without the application, so the dry run checks new objects instead of changes to these.
 kubectl kustomize "$K8S/overlays/prod" | fill | kc --namespace default apply --dry-run=server -f -
+
+# Only after every check passed.
+step cleanup
+echo "=== Cleanup ==="
+remove_old_config_maps
+remove_old_images

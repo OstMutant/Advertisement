@@ -31,9 +31,9 @@ gets its own dedicated folder (e.g. `scripts/utils/`) — distinct from a script
 subdirectory, which belongs to that one group alone.
 
 **Run all scripts backgrounded, watched by Monitor — never a bare `tail -f`:**
-0. For any of the 7 top-level scripts `scripts/activity-monitor/README.md` covers
+0. For any of the top-level scripts `scripts/activity-monitor/README.md` covers
    (`build-and-test.sh`, `ci.sh`, `deploy-and-run.sh`, `playwright.sh`, `reset.sh`,
-   `run-all-tests.sh`, `sonar.sh`), background `bash scripts/activity-monitor.sh -- <script>
+   `run-all-tests.sh`, `sonar.sh`, `k8s.sh`), background `bash scripts/activity-monitor.sh -- <script>
    [args...]` instead of tee-ing the script's own raw output directly, and point `Monitor` at
    `/tmp/activity-monitor/<script-basename>/tree.txt` instead of a raw log — that file only
    changes on a real step transition (mechanically recognized `agentic-output.sh` markers), not

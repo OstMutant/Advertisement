@@ -99,9 +99,7 @@ async function selectInMultiSelectComboBox(page, comboBox, itemLabel) {
   if (selected) {
     // Clicking a selected suggestion found by its typed label leaves it selected.
     await page.keyboard.press('Escape');
-    await comboBox.locator('vaadin-multi-select-combo-box-chip')
-      .filter({ has: page.getByText(itemLabel, { exact: true }) })
-      .locator('[part="remove-button"]').click();
+    await comboBox.locator(`vaadin-multi-select-combo-box-chip[title="${itemLabel}"] [part="remove-button"]`).click();
   } else {
     await input.fill(itemLabel);
     await page.getByRole('option', { name: itemLabel, exact: true }).click();

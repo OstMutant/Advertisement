@@ -151,7 +151,7 @@ steps:
         [ "${params.teardown_e2e_after}" = "false" ] && return
         docker rm -f ci-marketplace-app ci-advertisement-db ci-advertisement-seaweedfs 2>/dev/null || true
         docker network rm ci-advertisement 2>/dev/null || true
-        docker volume rm ci_advertisement_postgres_data ci_advertisement_seaweedfs_data 2>/dev/null || true
+        docker volume rm ci_advertisement_postgres_data ci_advertisement_seaweedfs_data ci-marketplace-app-jar 2>/dev/null || true
       }
       trap teardown EXIT
       RESET_FLAG="--reset-only-db"

@@ -507,7 +507,7 @@ Step 6.2, category picker of the browser tests (2026-11-30): the old helper scro
 | API description in other languages | a slow first `/v3/api-docs` request | cached per language; only no header, `en-US` and `uk` were timed |
 | Slow SeaweedFS start after a restart | the pod stays not ready for about 15-20 s | the master takes that long to elect a leader; the reason is unknown |
 
-### Phase 7: Fixes from an external code review (2026-11-30, awaiting approval)
+### Phase 7: Fixes from external code reviews (2026-11-30; points 3-7 done, 8-10 open)
 
 Each point checked in the code. Points 1 (compose build context) and 2 (`clean.bat`) moved to
 [improvement-268](improvement-268-improvements-found-by-external-reviews.md).
@@ -527,6 +527,10 @@ Added after a second review (2026-11-30, awaiting approval):
 10. Application heap in the cluster: `OutOfMemoryError` during repeated browser suites. Investigation only (what the sessions hold, the part of the long category and city lists); a fix is planned after it.
 
 Not taken: a sign-in for Headlamp (decided 2026-11-29: none locally) and a multi-node profile (no need to test it yet). The memory budget of the Docker machine is the work recorded above for the local CI.
+
+Points 3-7 applied (2026-11-30): shellcheck and the CI definition check passed; `bash scripts/k8s.sh` through the activity monitor showed all 14 steps and passed; the cleanup left the host tags `k8s` and the deployed one, one image in the node and one `app-config` ConfigMap (five removed); the rendered production overlay holds the origin setting. Not verified: the removal of the jar volume (a CI run of the `e2e` stage), and the node image pin on a new cluster (the running cluster was not created again). Seen: the monitor orders steps that end within the same second by name, so `web-interface` was listed after `production-overlay` with their durations swapped; not changed.
+
+Point 10, investigated (2026-12-01): the cause is in the application, not in the cluster setup, and is recorded with its measurements in [improvement-109](improvement-109-reference-data-view-no-pagination.md), where the fix belongs. Further checks of the same day: the pinned node image started a new temporary cluster; the CI run removed the jar volume and passed every step but `lint` (871 warnings against a limit of 870 after the category picker change, fixed by one locator: 869, `05:405` passed); the full browser suite on the cluster then ran 59 passed, 10 failed, 1 flaky, 2 skipped, with `OutOfMemoryError` in both pods. The architecture map was not regenerated after these changes.
 
 ## Related
 
