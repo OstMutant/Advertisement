@@ -22,7 +22,6 @@ import org.ost.marketplace.ui.views.components.PaginationBar;
 import org.ost.marketplace.ui.views.main.tabs.providers.overlay.ProviderProfileCatalogOverlay;
 import org.ost.marketplace.ui.views.services.NotificationService;
 import org.ost.marketplace.ui.views.services.pagination.SettingsPaginationBinding;
-import org.ost.marketplace.ui.views.utils.ValidationErrorUtil;
 import org.ost.orchestrator.services.ProviderProfileDisplayEnrichmentService;
 import org.ost.orchestrator.services.ProviderProfileReadService;
 import org.ost.platform.providerprofile.dto.ProviderProfileDto;
@@ -151,12 +150,12 @@ public class ProvidersView extends VerticalLayout {
             }
         } catch (ConstraintViolationException ex) {
             log.warn("Validation error while fetching provider profiles: {}", ex.getMessage(), ex);
-            notificationService.error(i18n.get(PROVIDERS_VIEW_NOTIFICATION_VALIDATION_FAILED) + "\n" + ValidationErrorUtil.buildMessage(ex));
+            notificationService.validationFailed(PROVIDERS_VIEW_NOTIFICATION_VALIDATION_FAILED, ex);
             providerProfileContainer.removeAll();
             paginationBar.setTotalCount(0);
         } catch (Exception ex) {
             log.error("Failed to refresh providers", ex);
-            notificationService.error(PROVIDERS_VIEW_NOTIFICATION_REFRESH_ERROR);
+            notificationService.failure(PROVIDERS_VIEW_NOTIFICATION_REFRESH_ERROR, ex);
             providerProfileContainer.removeAll();
             paginationBar.setTotalCount(0);
         } finally {

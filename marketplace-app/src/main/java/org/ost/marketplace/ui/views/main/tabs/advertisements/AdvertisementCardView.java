@@ -1,5 +1,6 @@
 package org.ost.marketplace.ui.views.main.tabs.advertisements;
 
+import lombok.extern.slf4j.Slf4j;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H3;
@@ -47,6 +48,7 @@ import java.util.function.Consumer;
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
 /** Advertisement list card: a click opens the ad overlay, and nested action buttons stop click propagation. */
+@Slf4j
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
@@ -260,8 +262,9 @@ public class AdvertisementCardView extends HorizontalLayout
                         advertisementSaveService.delete(ad.getId(), access.getCurrentUserId(), ad.getVersion());
                         notificationService.success(ADVERTISEMENT_VIEW_NOTIFICATION_DELETED);
                         onListChanged.run();
-                    } catch (Exception _) {
-                        notificationService.error(ADVERTISEMENT_VIEW_NOTIFICATION_DELETE_ERROR);
+                    } catch (Exception e) {
+                        log.error("Failed to delete advertisement", e);
+                        notificationService.failure(ADVERTISEMENT_VIEW_NOTIFICATION_DELETE_ERROR, e);
                     }
                 }
         ).open();

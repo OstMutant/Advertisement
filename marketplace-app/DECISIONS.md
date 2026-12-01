@@ -2,6 +2,20 @@
 
 ---
 
+## ADR-104: A user sees only translated error messages, never an exception's own text
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Context:** failure notifications showed exception messages, so an outage put database and storage addresses and library texts on screen, and some failures were reported as a wrong password or a taken e-mail.
+
+**Decision:** `NotificationService` offers no way to show free text: an error is a translation key, a validation failure lists its constraints under a translated heading, and `failure` shows the translated reason of a known refusal or the caller's fallback. The catch logs the exception.
+
+**Rejected alternatives:** passing the exception message into a translated template (leaks internals, untranslated); one generic message for every failure (hides refusals the user can act on).
+
+---
+
 ## ADR-103: In a cluster a pod turns not ready before it stops, and pods are replaced one at a time
 
 **Status:** Accepted

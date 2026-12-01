@@ -1,5 +1,13 @@
 package org.ost.marketplace.ui.views.services;
 
+import org.ost.platform.taxon.model.TaxonNotDeletedException;
+import org.ost.platform.taxon.model.TaxonDeletedException;
+import org.ost.platform.feedback.model.FeedbackNotModeratableException;
+import org.ost.platform.core.StaleWriteException;
+import org.ost.platform.core.LastAdministratorException;
+import org.ost.orchestrator.services.AccessDeniedException;
+import org.ost.marketplace.ui.views.utils.ValidationErrorUtil;
+import jakarta.validation.ConstraintViolationException;
 import com.vaadin.flow.component.Text;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.icon.Icon;
@@ -32,15 +40,29 @@ public class NotificationService {
     }
 
     /** Shows a localized error notification. */
-    public void error(@NonNull I18nKey key, Object... args) {
-        show(NotificationType.ERROR, key, args);
+    public void error(@NonNull I18nKey key) {
+        show(NotificationType.ERROR, key);
     }
 
-    public void error(@NonNull String message) {
-        show(NotificationType.ERROR, message);
+    /** Shows the localized heading followed by the violated constraints, which are written for the user. */
+    public void validationFailed(@NonNull I18nKey heading, @NonNull ConstraintViolationException exception) {
+        show(NotificationType.ERROR, i18n.get(heading) + "\n" + ValidationErrorUtil.buildMessage(exception));
     }
 
-    /** Fixed localized error for a denied authorization check; never shows the raw exception message, which carries internal ids. */
+    /** Shows the localized reason of a known refusal, otherwise the fallback; an exception's own text is never shown. */
+    public void failure(@NonNull I18nKey fallback, @NonNull Exception exception) {
+        error(switch (exception) {
+            case AccessDeniedException _           -> I18nKey.COMMON_NOTIFICATION_ACCESS_DENIED;
+            case StaleWriteException _             -> I18nKey.COMMON_NOTIFICATION_STALE_WRITE;
+            case LastAdministratorException _      -> I18nKey.COMMON_NOTIFICATION_LAST_ADMINISTRATOR;
+            case TaxonDeletedException _           -> I18nKey.COMMON_NOTIFICATION_TAXON_DELETED;
+            case TaxonNotDeletedException _        -> I18nKey.COMMON_NOTIFICATION_TAXON_NOT_DELETED;
+            case FeedbackNotModeratableException _ -> I18nKey.COMMON_NOTIFICATION_NOT_AWAITING_MODERATION;
+            default                                -> fallback;
+        });
+    }
+
+    /** Fixed localized error for a denied authorization check. */
     public void accessDenied() {
         error(I18nKey.COMMON_NOTIFICATION_ACCESS_DENIED);
     }

@@ -163,12 +163,12 @@ private void refresh() {
         // fetch + render logic
     } catch (ConstraintViolationException ex) {
         log.warn("Validation error: {}", ex.getMessage(), ex);
-        showValidationErrors(ex);
+        notificationService.validationFailed(VALIDATION_FAILED_KEY, ex);
         clearContent();
         paginationBar.setTotalCount(0);
     } catch (Exception ex) {
         log.error("Failed to refresh view", ex);
-        notificationService.error(...);
+        notificationService.failure(LOAD_ERROR_KEY, ex);
         clearContent();
         paginationBar.setTotalCount(0);
     } finally {
@@ -178,6 +178,12 @@ private void refresh() {
 ```
 
 Never leave `refresh()` without try/catch — an unhandled exception means a blank screen for the user.
+
+### Error messages — never an exception's own text
+A user sees only translated text. A catch logs the exception and then calls
+`NotificationService.failure(fallbackKey, ex)` (the reason of a known refusal, otherwise the fallback)
+or `validationFailed(headingKey, ex)`; `error(key)` takes no arguments. A new refusal the user should
+understand gets its case in `failure`.
 
 ### Refresh method name
 The data refresh method in a View is always named `refresh()`, never `refreshGrid()`,

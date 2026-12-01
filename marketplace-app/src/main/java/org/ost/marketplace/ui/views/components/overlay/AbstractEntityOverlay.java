@@ -1,5 +1,7 @@
 package org.ost.marketplace.ui.views.components.overlay;
 
+import lombok.NonNull;
+import jakarta.validation.ConstraintViolationException;
 import com.vaadin.flow.component.Component;
 import lombok.extern.slf4j.Slf4j;
 import org.ost.marketplace.services.i18n.I18nKey;
@@ -19,8 +21,9 @@ import static org.ost.marketplace.services.i18n.I18nKey.OVERLAY_POST_SAVE_REFRES
 @SuppressWarnings("java:S110")
 public abstract class AbstractEntityOverlay<H extends AbstractFormOverlayModeHandler<?>> extends BaseOverlay {
 
-    /** Notification keys for a save outcome; a null validFailed suppresses the validation-error toast. */
-    public record SaveConfig(I18nKey success, I18nKey validFailed, I18nKey saveError, I18nKey conflict) {}
+    /** Notification keys for each save outcome. */
+    public record SaveConfig(@NonNull I18nKey success, @NonNull I18nKey validFailed,
+                             @NonNull I18nKey saveError, @NonNull I18nKey conflict) {}
 
     protected OverlayLayout layout;
     protected H             currentFormHandler;
@@ -74,7 +77,7 @@ public abstract class AbstractEntityOverlay<H extends AbstractFormOverlayModeHan
                 currentFormHandler.afterSave(true);
                 proceed();
             } else {
-                if (saveConfig().validFailed() != null) notification().error(saveConfig().validFailed());
+                notification().error(saveConfig().validFailed());
                 currentFormHandler.afterSave(false);
             }
         } catch (AccessDeniedException e) {
@@ -82,12 +85,16 @@ public abstract class AbstractEntityOverlay<H extends AbstractFormOverlayModeHan
             notification().accessDenied();
             currentFormHandler.afterSave(false);
         } catch (StaleWriteException e) {
-            if (saveConfig().conflict() != null) notification().error(saveConfig().conflict());
-            else notification().error(e.getMessage());
+            log.warn("Stale write on save: {}", e.getMessage());
+            notification().error(saveConfig().conflict());
+            currentFormHandler.afterSave(false);
+        } catch (ConstraintViolationException e) {
+            log.warn("Validation error on save: {}", e.getMessage());
+            notification().validationFailed(saveConfig().validFailed(), e);
             currentFormHandler.afterSave(false);
         } catch (Exception e) {
-            if (saveConfig().saveError() != null) notification().error(saveConfig().saveError(), e.getMessage());
-            else notification().error(e.getMessage());
+            log.error("Save failed on {}", getClass().getSimpleName(), e);
+            notification().failure(saveConfig().saveError(), e);
             currentFormHandler.afterSave(false);
         }
     }

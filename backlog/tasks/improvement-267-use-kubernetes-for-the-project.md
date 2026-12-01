@@ -488,6 +488,60 @@ Step 6.2, fix applied and verified (2026-11-30): unit and integration tests pass
 
 Step 6.2, category picker of the browser tests (2026-11-30): the old helper scrolled the list without waiting for later pages, so `04-provider-profile-flow.spec.js:236` failed with 768 categories (7 failures in 10 runs, also on the state before step 6.2). The helper now types the label and clicks the exact suggestion, and removes a selected item with its chip button: that test then passed 10 of 10 on the cluster (one retried), `05:405` passes. Full suites after it: Compose 66 passed, 1 failed, 5 flaky, and cluster 52 passed, 8 failed, 9 flaky, with `OutOfMemoryError` in both pods; Compose again with the cluster stopped 68 passed, 1 failed, 3 flaky, with 4 clock steps in 100 s before it. Whether the helper plays a part in these failures is not established. Not committed.
 
+#### Step 6.3: database and storage unavailable (planned 2026-12-01, awaiting approval)
+
+Found in the code and manifests (not yet measured):
+- `/readyz` includes the database and `/livez` no external system, so a database outage should take every pod out of the Service without a restart; the storage is checked by no health component.
+- No ready pod: the ingress answers 404 (seen 2026-11-26), which reads as a missing page.
+- The S3 client sets no timeout of its own, so the SDK defaults decide how long an upload waits for an absent storage.
+- Database connections wait for the pool's default time; not set in the project.
+
+Part A, measurement on the local cluster, no file changes. Each case: requests every second to `/`, `/health`, a REST list and MCP through the ingress, pod states and restarts, application log errors, an already open signed-in browser page, and the time to recover. The service is switched off by scaling its StatefulSet to 0 and back; its volume and data stay.
+1. Database off for about 3 minutes.
+2. Storage off: open a page with photos, upload a photo, save an advertisement with it; look for rows or files left behind.
+3. A pod deleted while the database is off (start without a database), and one while the storage is off.
+
+Part A, measured (2026-12-01, two pods; probes every second through the ingress and one signed-in browser):
+
+| Case | Observed |
+|---|---|
+| Database off | pods not ready after about 30 s, no restart of a running pod; before that a REST read answers 500 after 30 s, an MCP call a tool error after 30 s or a client timeout at 40 s, a save in the open page fails after 32 s with "Save error: Could not open JDBC Connection for transaction" |
+| No ready pod | every address answers 404 with the text "404 page not found"; an open page keeps its loading bar and says nothing about the connection |
+| Database on again | answers return within 2-7 s; the signed-in session survived a 100 s outage |
+| Storage off | readiness and all probes stay 200 (284 of 284 each); photos do not load from the storage address; an upload fails after 5 s with "Failed to upload file. Please try again."; a save without a new photo works |
+| Save with a staged photo, storage off | fails after 2 s, shows the internal storage address and the SDK text to the user; the text change and the attachment row are not written; the same save works once the storage is back |
+| Pod started, storage off | starts and gets ready in about 30 s |
+| Pod started, database off | the application does not start and the pod restarts in a growing back-off (5 restarts in 6 minutes); the other pod stays running; after the database is back the service answers in 7 s, the restarting pod is ready after about 80 s |
+
+Not checked: whether a staged file of the failed save stays in the storage until the cleanup.
+
+Part B (chosen by the user 2026-12-01: items 1 and 2, item 4 investigated; quality first).
+
+Item 4, investigated (2026-12-01; failures faked in the browser against the Compose application: 404, 503, refused connection, all three alike):
+- The framework's indicator says "Connection lost, trying to reconnect..." for 2 s and then shrinks to the thin striped bar; the bar is what the 6.3 screenshot showed.
+- After the server answered again, the one retried request succeeded but the state stayed "reconnecting" for 60 s; the next click set it back to connected.
+- Possible change, not planned yet: keep the message visible while reconnecting, translated.
+
+Plan for items 1 and 2 (awaiting approval):
+1. 503 instead of 404: `scripts/k8s/ingress/traefik.yaml` gets `--providers.kubernetesingress.allowemptyservices=true`; header updated. Check: `bash scripts/k8s.sh`; database off, pods not ready: both ports answer 503; database on again: 200.
+2. No technical text reaches a user (found: 12 calls in `marketplace-app` pass an exception's message to a notification):
+   - `NotificationService` offers no way to show free text: `error(I18nKey)` without arguments, `validationFailed(I18nKey, ConstraintViolationException)`, and `failure(I18nKey fallback, Exception)`, which shows the translated reason of a known refusal (stale write, last administrator, taxon deleted or not deleted, item not awaiting moderation) and the fallback otherwise; `error(String)` is removed.
+   - Every catch that showed a message logs the exception and calls `failure` or `validationFailed`; `AbstractEntityOverlay` logs a failed save (today it logs nothing) and handles a validation error apart.
+   - `SaveConfig` keys become required; the settings section gets its own, so no branch falls back to the exception text.
+   - Error texts lose `{0}` and say what to do, in English and Ukrainian; new keys for the refusals that have none.
+3. Tests: unit tests of `NotificationService` (each refusal, the fallback, validation) and of a failed save (logged, translated text, no exception text); existing view tests adjusted; unit and integration tests; lint; full browser suite on Compose and on the cluster; the 6.3 storage and database cases repeated for the messages.
+4. Records: rules file of `marketplace-app` states the rule; a decision record only if the text is approved (draft shown first).
+
+Part B, progress (2026-12-01; items 1, 2 and 4 approved):
+- Done in code: the ingress option; `NotificationService` shows only translated texts (`error(key)`, `validationFailed`, `failure`), `error(String)` removed; every catch logs; `SaveConfig` keys required, the settings section has its own; sign-in, registration and adding a video no longer report a technical failure as a wrong password, a taken e-mail or an invalid address; rule added to the module rules.
+- Verified: unit tests green; `bash scripts/k8s.sh`; with the database off both ports answer 503 and a failed save shows "Could not save. Please try again."
+- Stopped (2026-12-01 17:45): the clock of the Docker machine alternates by about 2200 s back and forth every 33 s, which closes sessions, so browser checks are not valid.
+- Resumed with a stable clock. Recovery of an open page, database off and on: when the user's pod is ready first, the page recovers by itself with the session kept; when the other pod is ready first, the ingress moves the user, the session is unknown there and the user is signed out (seen once in two rounds; follows from sessions kept in one instance).
+- Item 4, not changed: after the retried request succeeds the indicator stays "reconnecting" (reproduced with one pod). This is a known framework defect (vaadin/flow issue 26306), fixed by pull request 26308, released in 25.4.0-alpha4; no backport to 25.3 found (the project uses 25.3.5). Keeping the message visible now would claim a lost connection on a working page, so it waits for a framework version with the fix.
+- Verified (2026-12-01, no clock step recorded): unit and integration tests green (1257 integration tests); lint 865 of 870; full browser suite on Compose 67 passed, 6 skipped; on the cluster 70 passed, 2 skipped, 1 flaky (the first test of the run, the page appeared just after the 8 s wait). Live: storage off, a save shows "Could not save. Please try again." and an upload "Failed to upload file. Please try again."; database off, signing in shows "Could not sign in. Please try again."; the save works once the storage is back.
+- Explained and fixed (2026-12-01): after a failed upload the file input kept its chosen file, and a browser sends no change when the same file is chosen again, so a retry of the same file did nothing (a different copy worked, in a new form and in an edit form, with the same timing). The gallery now clears the control's file list and the input after a failed upload; checked on the cluster: the same file uploads in 5.7 s straight after the failure; the upload-related browser tests passed (9). A stranded temporary file is removed by the scheduled attachment cleanup (read in the code, not run).
+- Decision record ADR-104 (marketplace-app) written.
+
 ### Not verified or not explained (as of 2026-11-26): look here first when something fails
 
 | What | If it shows up as | Known so far |
@@ -611,7 +665,7 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - haiku_decomposition_used: n/a
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
-- adrs_referenced: ADR-097 (marketplace-app), ADR-016 (scripts), ADR-018 (scripts), ADR-019 (scripts), ADR-027 (marketplace-app), ADR-098 (marketplace-app), ADR-025 (marketplace-app), ADR-099 (marketplace-app), ADR-100 (marketplace-app), ADR-101 (marketplace-app), ADR-102 (marketplace-app), ADR-018 (scripts/ci), ADR-103 (marketplace-app)
+- adrs_referenced: ADR-097 (marketplace-app), ADR-016 (scripts), ADR-018 (scripts), ADR-019 (scripts), ADR-027 (marketplace-app), ADR-098 (marketplace-app), ADR-025 (marketplace-app), ADR-099 (marketplace-app), ADR-100 (marketplace-app), ADR-101 (marketplace-app), ADR-102 (marketplace-app), ADR-018 (scripts/ci), ADR-103 (marketplace-app), ADR-104 (marketplace-app)
 
 ### Script/command runs
 - bash .claude/nav/scripts/generate-adr-index.sh | duration_s=n/a | mode=foreground | result=pass

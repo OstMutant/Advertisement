@@ -1,6 +1,5 @@
 package org.ost.marketplace.ui.views.main.tabs.referencedata;
 
-import org.ost.marketplace.ui.views.utils.ValidationErrorUtil;
 import java.util.stream.Collectors;
 import java.util.Set;
 import org.springframework.data.domain.PageRequest;
@@ -39,6 +38,7 @@ import static org.ost.marketplace.services.i18n.I18nKey.REFERENCE_DATA_NOTHING_F
 import static org.ost.marketplace.services.i18n.I18nKey.REFERENCE_DATA_BUTTON_ADD;
 import static org.ost.marketplace.services.i18n.I18nKey.REFERENCE_DATA_TOOLTIP_REFRESH_AVAILABLE;
 import static org.ost.marketplace.services.i18n.I18nKey.REFERENCE_DATA_USAGE_COUNT;
+import static org.ost.marketplace.services.i18n.I18nKey.REFERENCE_DATA_VALIDATION_FAILED;
 
 /** Shared list/row/delete/restore logic for a {@link TaxonType}-backed management screen, parameterized by the concrete City/Category subclass's labels, CSS prefix, and overlay. */
 @Slf4j
@@ -152,11 +152,11 @@ public abstract class AbstractTaxonManagementView extends Div {
             items.forEach(t -> listContainer.add(buildRow(t, counts.getOrDefault(t.getId(), 0L), t.isDeleted())));
         } catch (ConstraintViolationException ex) {
             log.warn("Validation error while fetching {}: {}", getTaxonType(), ex.getMessage(), ex);
-            getSupport().getNotification().error(REFERENCE_DATA_LOAD_ERROR, ValidationErrorUtil.buildMessage(ex));
+            getSupport().getNotification().validationFailed(REFERENCE_DATA_VALIDATION_FAILED, ex);
             getPaginationBar().setTotalCount(0);
         } catch (Exception ex) {
             log.error("Failed to refresh {} list", getTaxonType(), ex);
-            getSupport().getNotification().error(REFERENCE_DATA_LOAD_ERROR, ex.getMessage());
+            getSupport().getNotification().failure(REFERENCE_DATA_LOAD_ERROR, ex);
             listContainer.removeAll();
             getPaginationBar().setTotalCount(0);
         } finally {
@@ -243,7 +243,7 @@ public abstract class AbstractTaxonManagementView extends Div {
                         getSupport().getNotification().accessDenied();
                     } catch (Exception e) {
                         log.error("Error deleting {} id={}", getTaxonType(), entity.getId(), e);
-                        getSupport().getNotification().error(getLabels().notificationDeleteError(), e.getMessage());
+                        getSupport().getNotification().failure(getLabels().notificationDeleteError(), e);
                     }
                 }
         ).open();
@@ -259,7 +259,7 @@ public abstract class AbstractTaxonManagementView extends Div {
             getSupport().getNotification().accessDenied();
         } catch (Exception e) {
             log.error("Error restoring {} id={}", getTaxonType(), entity.getId(), e);
-            getSupport().getNotification().error(getLabels().notificationDeleteError(), e.getMessage());
+            getSupport().getNotification().failure(getLabels().notificationDeleteError(), e);
         }
     }
 }

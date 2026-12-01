@@ -50,6 +50,7 @@ import static org.ost.marketplace.services.i18n.I18nKey.MODERATION_EMPTY;
 import static org.ost.marketplace.services.i18n.I18nKey.MODERATION_NOTIFICATION_APPROVED;
 import static org.ost.marketplace.services.i18n.I18nKey.MODERATION_NOTIFICATION_CONFIRMED;
 import static org.ost.marketplace.services.i18n.I18nKey.MODERATION_NOTIFICATION_ERROR;
+import static org.ost.marketplace.services.i18n.I18nKey.MODERATION_NOTIFICATION_LOAD_ERROR;
 
 /** The Moderation tab: a newest-first merged queue of flagged feedback entries and replies, rendered as cards and left empty when access.canView() is false. */
 @Slf4j
@@ -144,7 +145,7 @@ public class ModerationView extends VerticalLayout {
             paginationBar.setTotalCount(result.totalCount());
         } catch (Exception ex) {
             log.error("Failed to refresh moderation queue", ex);
-            notificationService.error(MODERATION_NOTIFICATION_ERROR, ex.getMessage());
+            notificationService.failure(MODERATION_NOTIFICATION_LOAD_ERROR, ex);
             listContainer.removeAll();
             emptyStateLabel.setVisible(true);
             paginationBar.setTotalCount(0);
@@ -247,7 +248,7 @@ public class ModerationView extends VerticalLayout {
             refresh();
         } catch (Exception ex) {
             log.error("Error approving moderation queue item id={} type={}", item.getId(), item.getType(), ex);
-            notificationService.error(MODERATION_NOTIFICATION_ERROR, ex.getMessage());
+            notificationService.failure(MODERATION_NOTIFICATION_ERROR, ex);
         }
     }
 
@@ -262,7 +263,7 @@ public class ModerationView extends VerticalLayout {
             refresh();
         } catch (Exception ex) {
             log.error("Error confirming moderation queue item id={} type={}", item.getId(), item.getType(), ex);
-            notificationService.error(MODERATION_NOTIFICATION_ERROR, ex.getMessage());
+            notificationService.failure(MODERATION_NOTIFICATION_ERROR, ex);
         }
     }
 }
