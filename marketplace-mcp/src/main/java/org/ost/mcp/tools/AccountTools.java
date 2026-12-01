@@ -42,7 +42,7 @@ public class AccountTools {
 
     @McpTool(name = "updateMySettings",
             description = "Changes the caller's page-size settings, sent as a JSON merge patch that names only the fields to change: "
-                    + "adsPageSize, usersPageSize, timelinePageSize, providerProfilesPageSize, feedbackPageSize and moderationPageSize, "
+                    + "adsPageSize, usersPageSize, timelinePageSize, providerProfilesPageSize, feedbackPageSize, moderationPageSize and taxonPageSize, "
                     + "each an integer within the allowed range. A field left out keeps its value; null or an unknown field is refused with HTTP 400. "
                     + "Needs the API key. etag is the version returned by getMySettings, sent as If-Match; a stale etag is refused with HTTP 412. "
                     + "The result has status, item and etag of the saved settings; the etag is the version for the next change.",

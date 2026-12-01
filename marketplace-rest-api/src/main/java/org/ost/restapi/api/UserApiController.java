@@ -231,6 +231,7 @@ public class UserApiController {
                 .providerProfilesPageSize(merged.providerProfilesPageSize())
                 .feedbackPageSize(merged.feedbackPageSize())
                 .moderationPageSize(merged.moderationPageSize())
+                .taxonPageSize(merged.taxonPageSize())
                 .version(version)
                 .build();
         userProfileService.saveSettings(actorId, actorId, dto);
@@ -282,12 +283,14 @@ public class UserApiController {
             @Min(PageSizeLimits.MIN_PAGE_SIZE) @Max(PageSizeLimits.MAX_PAGE_SIZE) int timelinePageSize,
             @Min(PageSizeLimits.MIN_PAGE_SIZE) @Max(PageSizeLimits.MAX_PAGE_SIZE) int providerProfilesPageSize,
             @Min(PageSizeLimits.MIN_PAGE_SIZE) @Max(PageSizeLimits.MAX_PAGE_SIZE) int feedbackPageSize,
-            @Min(PageSizeLimits.MIN_PAGE_SIZE) @Max(PageSizeLimits.MAX_PAGE_SIZE) int moderationPageSize
+            @Min(PageSizeLimits.MIN_PAGE_SIZE) @Max(PageSizeLimits.MAX_PAGE_SIZE) int moderationPageSize,
+            @Min(PageSizeLimits.MIN_PAGE_SIZE) @Max(PageSizeLimits.MAX_PAGE_SIZE) int taxonPageSize
     ) {
 
         static UserSettingsWriteRequest from(@NonNull UserSettingsDto settings) {
             return new UserSettingsWriteRequest(settings.getAdsPageSize(), settings.getUsersPageSize(), settings.getTimelinePageSize(),
-                    settings.getProviderProfilesPageSize(), settings.getFeedbackPageSize(), settings.getModerationPageSize());
+                    settings.getProviderProfilesPageSize(), settings.getFeedbackPageSize(), settings.getModerationPageSize(),
+                    settings.getTaxonPageSize());
         }
     }
 

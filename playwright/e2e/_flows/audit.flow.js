@@ -70,18 +70,19 @@ async function runVerifyEntityActivityFlow(page, expect, scope, { screenshotName
 async function runVerifySettingsAfterSignupFlow(page, expect, { screenshotName, privileged = false }) {
   await runOpenSettingsFlow(page);
 
-  // ads, providerProfiles, feedback are ungated (every role); users, timeline, moderation are privileged-only.
+  // ads, providerProfiles, feedback are ungated (every role); users, timeline, moderation, taxon are privileged-only.
   const content = page.locator('.settings-overlay-content');
   const sizeOf = key => pageSizeField(page, key).inputValue();
-  await expect(content.getByRole('spinbutton')).toHaveCount(privileged ? 6 : 3, { timeout: 5000 });
+  await expect(content.getByRole('spinbutton')).toHaveCount(privileged ? 7 : 3, { timeout: 5000 });
   const adsValue = await sizeOf('ads');
   const providersValue = await sizeOf('providerProfiles');
   const feedbackValue = await sizeOf('feedback');
-  let usersValue, timelineValue, moderationValue;
+  let usersValue, timelineValue, moderationValue, taxonValue;
   if (privileged) {
     usersValue = await sizeOf('users');
     timelineValue = await sizeOf('timeline');
     moderationValue = await sizeOf('moderation');
+    taxonValue = await sizeOf('taxon');
   }
   await screenshot(page, `${screenshotName}-defaults`);
 
@@ -98,6 +99,7 @@ async function runVerifySettingsAfterSignupFlow(page, expect, { screenshotName, 
     await expect(row).toContainText(usersValue);
     await expect(row).toContainText(timelineValue);
     await expect(row).toContainText(moderationValue);
+    await expect(row).toContainText(taxonValue);
   }
   await screenshot(page, `${screenshotName}-activity`);
   await closeHistory(page);

@@ -42,7 +42,7 @@ class AuditableSnapshotSubtypesTest {
 
     @Test
     void settingsSnapshot_roundTripsAsItsOwnType() {
-        assertRoundTrip(new SettingsSnapshotDto(10, 20, 30, 40, 50, 60));
+        assertRoundTrip(new SettingsSnapshotDto(10, 20, 30, 40, 50, 60, 20));
     }
 
     @Test

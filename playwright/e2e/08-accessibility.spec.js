@@ -1,6 +1,6 @@
 /* ── Header ──────────────────────────────────────────────────────────────────
  * Description: Accessibility smoke check -- as an administrator, walks the Advertisements, Users,
- *   Timeline and Reference Data tabs and asserts no icon-only button (vaadin-button or plain
+ *   Timeline and Reference Data tabs (its query panel opened too) and asserts no icon-only button (vaadin-button or plain
  *   button with no visible text) is missing an aria-label. Searches recursively through shadow
  *   roots via a page.evaluate() DOM walk, since Vaadin components render their real buttons
  *   inside shadow DOM.
@@ -17,6 +17,7 @@
  * ──────────────────────────────────────────────────────────────────────────── */
 const { test, expect } = require('./_fixtures');
 const { screenshot } = require('./_helpers');
+const { findTaxons } = require('./_flows/category.flow');
 
 async function assertNoUnlabeledIconButtons(page, screenshotName) {
   const offenders = await page.evaluate(() => {
@@ -48,5 +49,8 @@ test.describe('Accessibility — icon-only controls have accessible names', () =
 
     await page.getByRole('tab', { name: /Reference Data|Довідникові дані/i }).click();
     await assertNoUnlabeledIconButtons(page, 'a11y-reference-data-tab');
+
+    await findTaxons(page, 'category', 'a');
+    await assertNoUnlabeledIconButtons(page, 'a11y-reference-data-query-panel');
   });
 });

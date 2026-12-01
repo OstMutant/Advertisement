@@ -1,18 +1,19 @@
 /* ── Header ──────────────────────────────────────────────────────────────────
  * Description: Flow helpers for the Settings overlay -- changing/reading pagination page sizes
- *   with optional moderation-queue-size parameter, and a thin Settings-specific wrapper around
+ *   (one saved and the overlay closed, or several with an optional moderation size), a thin Settings-specific wrapper around
  *   the shared entity-activity history overlay helpers, and a by-label locator for each page size field.
  * Usage: None -- a library only, required by spec files (see Input).
- * Uses: @playwright/test (expect), ./entity-activity.flow (openEntityActivity, closeEntityActivity,
+ * Uses: @playwright/test (expect), ../_helpers (closeNotification), ./entity-activity.flow (openEntityActivity, closeEntityActivity,
  *   restoreFromEntityActivity).
  * Env: None.
- * Input: required directly by 06-seed-filter-sort-pagination.spec.js and 04-provider-profile-
- *   flow.spec.js, and indirectly by every spec that goes through ./audit.flow.
- * Outputs: exports changePageSizes, saveAdsPageSizeAgain, openHistory, closeHistory, restoreLatestFromActivity, getPageSizes,
- *   pageSizeField, PAGE_SIZE_LABELS.
+ * Input: required directly by 03-marketplace-promotion-flow.spec.js, 04-provider-profile-flow.spec.js
+ *   and 06-seed-filter-sort-pagination.spec.js, and indirectly by every spec that goes through ./audit.flow.
+ * Outputs: exports setPageSize, changePageSizes, saveAdsPageSizeAgain, openHistory, closeHistory,
+ *   restoreLatestFromActivity, getPageSizes, pageSizeField, PAGE_SIZE_LABELS.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
 const { expect } = require('@playwright/test');
+const { closeNotification } = require('../_helpers');
 const { openEntityActivity, closeEntityActivity, restoreFromEntityActivity } = require('./entity-activity.flow');
 
 const PAGE_SIZE_LABELS = {
@@ -22,6 +23,7 @@ const PAGE_SIZE_LABELS = {
   users:            /users per page|користувачів на сторінці/i,
   timeline:         /timeline entries per page|подій на сторінці/i,
   moderation:       /moderation queue items per page|елементів черги модерації на сторінці/i,
+  taxon:            /categories and cities per page|категорій і міст на сторінці/i,
 };
 
 /**
@@ -34,10 +36,10 @@ function visibleOverlay(page) {
 }
 
 /**
- * Locates one page size field of the open Settings overlay by its label. The users, timeline and
- * moderation fields exist only for privileged actors.
+ * Locates one page size field of the open Settings overlay by its label. The users, timeline, moderation and
+ * categories-and-cities fields exist only for privileged actors.
  * @param {import('@playwright/test').Page} page
- * @param {'ads'|'providerProfiles'|'feedback'|'users'|'timeline'|'moderation'} key
+ * @param {'ads'|'providerProfiles'|'feedback'|'users'|'timeline'|'moderation'|'taxon'} key
  * @returns {import('@playwright/test').Locator} the field's number input.
  */
 function pageSizeField(page, key) {
@@ -71,6 +73,28 @@ async function changePageSizes(page, adsSize, providerProfilesSize, usersSize, m
     await moderationInput.fill(String(moderationSize));
   }
   await visibleOverlay(page).getByRole('button', { name: /зберегти|save/i }).click();
+}
+
+/**
+ * Opens the Settings overlay, saves one page size and closes the overlay again.
+ * @param {import('@playwright/test').Page} page
+ * @param {'ads'|'providerProfiles'|'feedback'|'users'|'timeline'|'moderation'|'taxon'} key
+ * @param {number} size
+ * @returns {Promise<number>} the size the field held before.
+ */
+async function setPageSize(page, key, size) {
+  await page.getByRole('button', { name: /^(settings|налаштування)$/i }).click();
+  const settings = visibleOverlay(page);
+  await settings.waitFor({ timeout: 5000 });
+  const field = pageSizeField(page, key);
+  const previous = parseInt(await field.inputValue(), 10);
+  await field.click({ clickCount: 3 });
+  await field.fill(String(size));
+  await settings.getByRole('button', { name: /зберегти|save/i }).click();
+  await closeNotification(page);
+  await settings.locator('.overlay__breadcrumb-back').click();
+  await settings.waitFor({ state: 'hidden', timeout: 5000 });
+  return previous;
 }
 
 /**
@@ -144,4 +168,4 @@ async function getPageSizes(page) {
   return { adsPageSize, providerProfilesPageSize, usersPageSize, moderationPageSize };
 }
 
-module.exports = { changePageSizes, saveAdsPageSizeAgain, openHistory, closeHistory, restoreLatestFromActivity, getPageSizes, pageSizeField, PAGE_SIZE_LABELS };
+module.exports = { setPageSize, changePageSizes, saveAdsPageSizeAgain, openHistory, closeHistory, restoreLatestFromActivity, getPageSizes, pageSizeField, PAGE_SIZE_LABELS };

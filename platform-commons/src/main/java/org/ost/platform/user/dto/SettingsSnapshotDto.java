@@ -24,13 +24,15 @@ public record SettingsSnapshotDto(
         int providerProfilesPageSize,
         int feedbackPageSize,
         int moderationPageSize,
+        int taxonPageSize,
         int schemaVersion
 ) implements AuditableSnapshot {
 
     public static final int SCHEMA_VERSION = 1;
 
-    public SettingsSnapshotDto(int adsPageSize, int usersPageSize, int timelinePageSize, int providerProfilesPageSize, int feedbackPageSize, int moderationPageSize) {
-        this(adsPageSize, usersPageSize, timelinePageSize, providerProfilesPageSize, feedbackPageSize, moderationPageSize, SCHEMA_VERSION);
+    public SettingsSnapshotDto(int adsPageSize, int usersPageSize, int timelinePageSize, int providerProfilesPageSize, int feedbackPageSize, int moderationPageSize,
+                               int taxonPageSize) {
+        this(adsPageSize, usersPageSize, timelinePageSize, providerProfilesPageSize, feedbackPageSize, moderationPageSize, taxonPageSize, SCHEMA_VERSION);
     }
 
     @Override
@@ -49,6 +51,7 @@ public record SettingsSnapshotDto(
         diffField(changes, Fields.providerProfilesPageSize, field(prev, SettingsSnapshotDto::providerProfilesPageSize), providerProfilesPageSize());
         diffField(changes, Fields.feedbackPageSize,         field(prev, SettingsSnapshotDto::feedbackPageSize),         feedbackPageSize());
         diffField(changes, Fields.moderationPageSize,       field(prev, SettingsSnapshotDto::moderationPageSize),       moderationPageSize());
+        diffField(changes, Fields.taxonPageSize,            field(prev, SettingsSnapshotDto::taxonPageSize),            taxonPageSize());
         return changes;
     }
 
@@ -60,6 +63,7 @@ public record SettingsSnapshotDto(
                 new FieldChange(Fields.timelinePageSize,         null, String.valueOf(timelinePageSize())),
                 new FieldChange(Fields.providerProfilesPageSize, null, String.valueOf(providerProfilesPageSize())),
                 new FieldChange(Fields.feedbackPageSize,         null, String.valueOf(feedbackPageSize())),
-                new FieldChange(Fields.moderationPageSize,       null, String.valueOf(moderationPageSize())));
+                new FieldChange(Fields.moderationPageSize,       null, String.valueOf(moderationPageSize())),
+                new FieldChange(Fields.taxonPageSize,            null, String.valueOf(taxonPageSize())));
     }
 }

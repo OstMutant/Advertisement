@@ -236,7 +236,7 @@ class SnapshotRestoreServiceTest {
 
     @Test
     void restoreSettings_savesAllPageSizesAndVersion() {
-        SettingsSnapshotDto snapshot = new SettingsSnapshotDto(30, 31, 32, 33, 34, 35);
+        SettingsSnapshotDto snapshot = new SettingsSnapshotDto(30, 31, 32, 33, 34, 35, 20);
         stubSnapshot(EntityType.USER_SETTINGS, RESOURCE_ID, snapshot, SettingsSnapshotDto.class);
 
         service.restoreSettings(ACTOR_ID, RESOURCE_ID, SNAPSHOT_ID, VERSION);

@@ -54,12 +54,13 @@ const { runFillLoginFormFlow, runSubmitLoginFlow, runLogoutFlow } = require('./_
 const { runSwitchToUkrainianLoggedInFlow } = require('./_flows/language-switch.flow');
 const { runNavigateToUsersTabFlow, runPromoteUserFlow, runOpenUserEditViaListFlow, runOpenUserEditViaViewFlow, runFillUserRoleFlow, runSaveUserEditFlow, clearUserFilter, closeUserOverlay, closeUserOverlayFromEdit, runVerifyOuterLinkClosesToListFlow } = require('./_flows/user-management.flow');
 const { openTimelineTab, openTimelineFilter, closeTimelineFilter, fillEntityType, fillActorPicker, runVerifyActorSearchLengthLimitFlow, assertTimelineHasRows, TIMELINE_BLOCK } = require('./_flows/timeline.flow');
-const { applyFilter } = require('./_flows/filter.flow');
+const { applyFilter, clickSort, goToNextPage, setDateRange } = require('./_flows/filter.flow');
+const { setPageSize } = require('./_flows/settings.flow');
 const { runSignUpFlow } = require('./_flows/signup.flow');
 const { issueApiKeyViaApi, postViaApi, seedTaxonsViaApi } = require('./_flows/seed.flow');
 const { cardByTitle, openCardOverlay, switchToEditMode, openActivityTab, closeOverlayToList } = require('./_flows/advertisement.flow');
 const { runOpenFilterPanelFlow, runFillTitleFilterFlow, runApplyFilterFlow } = require('./_flows/advertisement-filter.flow');
-const { openReferenceDataTab, assertViewOverlayHasDeletedCategory, assertActivityDiffHasStruckThroughCategory } = require('./_flows/category.flow');
+const { openReferenceDataTab, findTaxons, clearTaxonFilter, assertViewOverlayHasDeletedCategory, assertActivityDiffHasStruckThroughCategory } = require('./_flows/category.flow');
 const { openCitiesSubTab } = require('./_flows/city.flow');
 const { openEntityActivity, closeEntityActivity } = require('./_flows/entity-activity.flow');
 
@@ -313,7 +314,7 @@ test.describe('Promotion flow', () => {
 
   // === Section 3: Reference Data — Category and city management ===
 
-  test('adminEn creates categories and cities — discard in create clears form, discard after save reverts to saved values, a second save updates the created category without a duplicate, both categories and both cities in their lists', async ({ pageAs, adminAccount, unique }) => {
+  test('adminEn creates categories and cities — discard in create clears form, discard after save reverts to saved values, a second save updates the created category without a duplicate, both categories and both cities in their lists', async ({ pageAs, adminAccount, unique, runId }) => {
     test.setTimeout(LONG_TEST_TIMEOUT);
     const cat1 = taxonData(unique, 'Electronics', 'Електроніка', 'Electronic devices and accessories', 'Електронні пристрої та аксесуари');
     const cat2 = taxonData(unique, 'Vehicles', 'Транспорт', 'Cars, motorcycles and other vehicles', 'Автомобілі, мотоцикли та інший транспорт');
@@ -367,20 +368,24 @@ test.describe('Promotion flow', () => {
       await expect(page.locator('vaadin-notification-card')).toBeVisible({ timeout: 5000 });
       await closeNotification(page);
       await closeTaxonOverlay(page);
+      await findTaxons(page, 'category', tempName);
       await expect(taxonRow(page, `${tempName} UPDATED`)).toHaveCount(1, { timeout: 5000 });
       await expect(taxonRow(page, tempName)).toHaveCount(0);
     });
 
     await test.step('create the first category', async () => {
       await createCategory(page, cat1);
+      await findTaxons(page, 'category', cat1.nameEn);
       await expect(page.locator('.taxon-row-name', { hasText: exactText(cat1.nameEn) })).toBeVisible({ timeout: 5000 });
     });
 
     await test.step('create the second category', async () => {
       await createCategory(page, cat2);
+      await findTaxons(page, 'category', cat2.nameEn);
       await expect(page.locator('.taxon-row-name', { hasText: exactText(cat2.nameEn) })).toBeVisible({ timeout: 5000 });
     });
 
+    await findTaxons(page, 'category', runId);
     await expect(page.locator('.taxon-row-name', { hasText: exactText(cat1.nameEn) })).toBeVisible();
     await expect(page.locator('.taxon-row-name', { hasText: exactText(cat2.nameEn) })).toBeVisible();
     await screenshot(page, 'taxon-02-two-categories-in-list');
@@ -389,6 +394,7 @@ test.describe('Promotion flow', () => {
       await openCitiesSubTab(page);
       await createCity(page, city1);
       await createCity(page, city2);
+      await findTaxons(page, 'city', runId);
       await expect(cityRowName(page, city1.nameEn)).toBeVisible({ timeout: 5000 });
       await expect(cityRowName(page, city2.nameEn)).toBeVisible({ timeout: 5000 });
       await screenshot(page, 'city-01-two-cities-in-list');
@@ -401,6 +407,8 @@ test.describe('Promotion flow', () => {
     await seedTaxon(request, adminAccount, 'CATEGORY', cat);
     const page = await pageAs(adminAccount);
     await openReferenceDataTab(page);
+
+    await findTaxons(page, 'category', cat.nameEn);
 
     await test.step('discard in EDIT mode — modified name reverts to original', async () => {
       await openTaxonEdit(page, cat.nameEn);
@@ -497,6 +505,7 @@ test.describe('Promotion flow', () => {
     await seedTaxon(request, adminAccount, 'CITY', city);
     const page = await pageAs(adminAccount);
     await openCitiesSubTab(page);
+    await findTaxons(page, 'city', city.nameEn);
 
     await test.step('edit the city name and save — activity shows v2 update row, restore reverts to v1', async () => {
       await openCityEdit(page, city.nameEn);
@@ -557,8 +566,9 @@ test.describe('Promotion flow', () => {
     });
     const page = await pageAs(adminAccount);
     await openReferenceDataTab(page);
+    await findTaxons(page, 'category', cat.nameEn);
 
-    await test.step('delete the category — deleted badge shown', async () => {
+    await test.step('delete the category — gone from the active list, shown with the deleted badge under the Deleted state', async () => {
       const activeRow = taxonRow(page, cat.nameEn).filter({ hasNot: page.locator('.taxon-deleted-badge:visible') });
       await activeRow.getByRole('button', { name: /^(delete|видалити)$/i }).click();
       await page.locator('vaadin-dialog-overlay').waitFor({ timeout: 5000 });
@@ -571,6 +581,8 @@ test.describe('Promotion flow', () => {
       await page.locator('vaadin-dialog-overlay').waitFor({ state: 'hidden', timeout: 5000 });
       await expect(page.locator('vaadin-notification-card')).toBeVisible({ timeout: 5000 });
       await closeNotification(page);
+      await expect(page.getByText('Nothing found', { exact: true })).toBeVisible({ timeout: 5000 });
+      await findTaxons(page, 'category', cat.nameEn, 'Deleted');
       await expect(taxonRow(page, cat.nameEn).filter({ has: page.locator('.taxon-deleted-badge') })).toBeVisible({ timeout: 5000 });
       await screenshot(page, 'taxon-07-electronics-deleted');
     });
@@ -614,9 +626,13 @@ test.describe('Promotion flow', () => {
 
     await test.step('restore the category — back in the list, deleted and restored events recorded in activity', async () => {
       await openReferenceDataTab(page);
+      await findTaxons(page, 'category', cat.nameEn, 'Deleted');
       await taxonRow(page, cat.nameEn).getByRole('button', { name: /^(restore|відновити)$/i }).click();
       await expect(page.locator('vaadin-notification-card')).toBeVisible({ timeout: 5000 });
       await closeNotification(page);
+      await expect(taxonRow(page, cat.nameEn)).toHaveCount(0, { timeout: 5000 });
+      await clearTaxonFilter(page, 'category');
+      await findTaxons(page, 'category', cat.nameEn);
       await expect(taxonRow(page, cat.nameEn)).toBeVisible({ timeout: 5000 });
       await expect(taxonRow(page, cat.nameEn).locator('.taxon-deleted-badge:visible')).toHaveCount(0, { timeout: 5000 });
       await screenshot(page, 'taxon-07-electronics-restored');
@@ -635,6 +651,102 @@ test.describe('Promotion flow', () => {
       ).toBeVisible({ timeout: 5000 });
       await screenshot(page, 'taxon-07-activity-shows-deleted-and-restored');
       await closeTaxonOverlay(page);
+    });
+  });
+
+  test('adminEn browses cities — pages, name filter in either language, state filter, name sort, filter kept and an emptied page left after a delete, own page size', async ({ pageAs, createUser, request, unique }) => {
+    test.setTimeout(LONG_TEST_TIMEOUT);
+    const admin = await createUser({ role: 'ADMIN' });
+    const prefix = unique('Paged');
+    const ukPrefix = unique('Сторінка');
+    const cities = Array.from({ length: 21 }, (_, i) => String(i + 1).padStart(2, '0')).map(n => ({
+      nameEn: `${prefix} ${n}`, descriptionEn: 'Paged city', nameUk: `${ukPrefix} ${n}`, descriptionUk: 'Місто для сторінок',
+    }));
+    const key = await issueApiKeyViaApi(request, admin);
+    await seedTaxonsViaApi(request, key, 'CITY', cities);
+    const page = await pageAs(admin);
+    await openCitiesSubTab(page);
+    const view = await findTaxons(page, 'city', prefix);
+    const rowName = n => view.getByText(`${prefix} ${n}`, { exact: true });
+
+    await test.step('two pages sorted by name — the last entry is on the second page', async () => {
+      await expect(view.getByText('1–20 of 21 records')).toBeVisible({ timeout: 8000 });
+      await expect(rowName('21')).toHaveCount(0);
+      await goToNextPage(page);
+      await expect(view.getByText('21–21 of 21 records')).toBeVisible({ timeout: 5000 });
+      await expect(rowName('21')).toBeVisible();
+      await screenshot(page, 'city-03-second-page');
+    });
+
+    await test.step('delete the only entry of the second page — the first page is shown and the filter is kept', async () => {
+      await taxonRow(page, `${prefix} 21`).getByRole('button', { name: /^delete$/i }).click();
+      await page.getByRole('alertdialog').or(page.getByRole('dialog')).getByRole('button', { name: /^delete$/i }).click();
+      await closeNotification(page);
+      await expect(view.getByText('1–20 of 20 records')).toBeVisible({ timeout: 8000 });
+      await expect(rowName('01')).toBeVisible();
+    });
+
+    await test.step('state filter — Deleted shows only the deleted entry, All shows every entry', async () => {
+      await findTaxons(page, 'city', prefix, 'Deleted');
+      await expect(view.getByText('1–1 of 1 records')).toBeVisible({ timeout: 5000 });
+      await expect(rowName('21')).toBeVisible();
+      await findTaxons(page, 'city', prefix, 'All');
+      await expect(view.getByText('1–20 of 21 records')).toBeVisible({ timeout: 5000 });
+      await screenshot(page, 'city-03-state-all');
+    });
+
+    await test.step('Ukrainian name finds the entry, a name nothing has says nothing was found', async () => {
+      await clearTaxonFilter(page, 'city');
+      await findTaxons(page, 'city', `${ukPrefix} 07`);
+      await expect(view.getByText('1–1 of 1 records')).toBeVisible({ timeout: 5000 });
+      await expect(rowName('07')).toBeVisible();
+      await findTaxons(page, 'city', `${prefix} missing`);
+      await expect(view.getByText('Nothing found', { exact: true })).toBeVisible({ timeout: 5000 });
+      await screenshot(page, 'city-03-nothing-found');
+    });
+
+    await test.step('created period — a past period finds none, a period around today finds the entries, a start after the end is not applied', async () => {
+      await findTaxons(page, 'city', prefix);
+      const block = '.city-management-view .taxon-query-block';
+      const day = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+      await setDateRange(page, block, 0, day(-30), day(-20));
+      await applyFilter(page, block);
+      await expect(view.getByText('Nothing found', { exact: true })).toBeVisible({ timeout: 5000 });
+      await setDateRange(page, block, 0, day(-1), day(1));
+      await applyFilter(page, block);
+      await expect(view.getByText('1–20 of 20 records')).toBeVisible({ timeout: 5000 });
+      await setDateRange(page, block, 0, day(1), day(-5));
+      await applyFilter(page, block);
+      await expect(view.getByText('1–20 of 20 records')).toBeVisible();
+      await screenshot(page, 'city-03-invalid-period');
+      await clearTaxonFilter(page, 'city');
+    });
+
+    await test.step('name sort reversed — the last name comes first', async () => {
+      await findTaxons(page, 'city', prefix);
+      await clickSort(page, '.city-management-view .taxon-query-block', 'Name');
+      await expect(view.getByText(new RegExp(`^${prefix} \\d\\d$`)).first()).toHaveText(`${prefix} 20`, { timeout: 5000 });
+    });
+
+    await test.step('another entry added while a form was open — closing it offers a refresh that returns to the first page', async () => {
+      await findTaxons(page, 'city', prefix);
+      await taxonRow(page, `${prefix} 01`).getByRole('button', { name: /^edit$/i }).click();
+      await waitForCityOverlay(page);
+      await seedTaxonsViaApi(request, key, 'CITY', [{ nameEn: `${prefix} 22`, descriptionEn: 'Added meanwhile', nameUk: `${ukPrefix} 22`, descriptionUk: 'Додане тим часом' }]);
+      await closeCityOverlay(page);
+      const refresh = view.getByRole('button', { name: /new changes available/i });
+      await expect(refresh).toBeVisible({ timeout: 5000 });
+      await expect(view.getByText('1–20 of 20 records')).toBeVisible();
+      await refresh.click();
+      await expect(view.getByText('1–20 of 21 records')).toBeVisible({ timeout: 5000 });
+      await expect(refresh).toBeHidden();
+      await screenshot(page, 'city-03-refreshed');
+    });
+
+    await test.step('own page size of 5 — the list shows five entries a page', async () => {
+      await setPageSize(page, 'taxon', 5);
+      await expect(view.getByText('1–5 of 21 records')).toBeVisible({ timeout: 8000 });
+      await screenshot(page, 'city-03-page-size');
     });
   });
 });

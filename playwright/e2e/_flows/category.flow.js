@@ -6,7 +6,7 @@
  *   asserting category names/chips (including deleted/struck-through state) appear on a card,
  *   view overlay, or activity diff.
  * Usage: None -- a library only, required by spec files (see Input).
- * Uses: ../_helpers (screenshot).
+ * Uses: ../_helpers (screenshot), ./filter.flow (applyFilter, clearFilter, waitForVaadin).
  * Env: None.
  * Input: required by 03-marketplace-promotion-flow.spec.js (selectCategoryInAdForm,
  *   assertViewOverlayHasDeletedCategory, assertActivityDiffHasStruckThroughCategory),
@@ -14,12 +14,15 @@
  *   05-marketplace-advertisement-flow.spec.js (assertViewOverlayHasCategories),
  *   06-seed-filter-sort-pagination.spec.js (runCreateCategoryFlow); also required internally by
  *   advertisement.flow.js, city.flow.js, delete.flow.js, and seed.flow.js.
- * Outputs: exports openReferenceDataTab, runCreateCategoryFlow, selectInMultiSelectComboBox,
+ * Outputs: exports openReferenceDataTab, findTaxons, clearTaxonFilter, runCreateCategoryFlow, selectInMultiSelectComboBox,
  *   selectCategoryInAdForm, assertCardHasCategories, assertViewOverlayHasCategories,
  *   assertViewOverlayHasDeletedCategory, assertActivityDiffHasStruckThroughCategory.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
 const { screenshot } = require('../_helpers');
+const { applyFilter, clearFilter, waitForVaadin } = require('./filter.flow');
+
+const TAXON_NAME_PLACEHOLDER = /name\.\.\.|назва\.\.\./i;
 
 /**
  * Navigates to the Reference Data tab, then (re-)selects the Categories sub-tab.
@@ -31,6 +34,53 @@ async function openReferenceDataTab(page) {
   // Sub-tabs retain their last selection across visibility toggles — reselect Categories explicitly.
   await page.locator('.reference-data-sub-tabs').getByRole('tab', { name: /Categories|Категорії/i }).click();
   await page.locator('.category-management-view').waitFor({ timeout: 5000 });
+}
+
+/**
+ * Opens the category or city list's query panel when it is closed and returns the list's view.
+ * @param {import('@playwright/test').Page} page
+ * @param {'category'|'city'} domain
+ * @returns {Promise<import('@playwright/test').Locator>}
+ */
+async function openTaxonQuery(page, domain) {
+  const view = page.locator(`.${domain}-management-view`);
+  const nameField = view.getByPlaceholder(TAXON_NAME_PLACEHOLDER).first();
+  if (!await nameField.isVisible()) await view.locator('.query-status-bar').click();
+  await nameField.waitFor({ state: 'visible', timeout: 5000 });
+  return view;
+}
+
+/**
+ * Narrows a category or city list to the entries whose name contains the text, so an entry is found
+ * whatever page it would otherwise be on.
+ * @param {import('@playwright/test').Page} page
+ * @param {'category'|'city'} domain
+ * @param {string} name part of a name in any language.
+ * @param {'Deleted'|'All'} [state] when left out, the state filter stays as it is.
+ * @returns {Promise<import('@playwright/test').Locator>} the list's view.
+ */
+async function findTaxons(page, domain, name, state) {
+  const view = await openTaxonQuery(page, domain);
+  // The placeholder matches the field host as well as its input, so only the textbox is filled.
+  await view.getByRole('textbox').and(view.getByPlaceholder(TAXON_NAME_PLACEHOLDER)).fill(name);
+  if (state) {
+    await view.getByRole('combobox').and(view.getByPlaceholder(/^(active|активні)$/i)).click();
+    await page.getByRole('option', { name: state, exact: true }).click();
+  }
+  await waitForVaadin(page);
+  await applyFilter(page, `.${domain}-management-view .taxon-query-block`);
+  return view;
+}
+
+/**
+ * Returns a category or city list to its default filter and sort: active entries by name.
+ * @param {import('@playwright/test').Page} page
+ * @param {'category'|'city'} domain
+ * @returns {Promise<void>}
+ */
+async function clearTaxonFilter(page, domain) {
+  await openTaxonQuery(page, domain);
+  await clearFilter(page, `.${domain}-management-view .taxon-query-block`);
 }
 
 /**
@@ -65,7 +115,8 @@ async function runCreateCategoryFlow(page, expect, { nameEn, descriptionEn, name
   await page.locator('vaadin-notification-card').getByRole('button').click();
   await overlay.getByRole('button', { name: /cancel|скасувати/i }).click();
   await overlay.waitFor({ state: 'hidden', timeout: 8000 });
-  await expect(page.locator('.taxon-row-name', { hasText: nameEn })).toBeVisible({ timeout: 5000 });
+  const view = await findTaxons(page, 'category', nameEn);
+  await expect(view.getByText(nameEn, { exact: true })).toBeVisible({ timeout: 5000 });
 
   if (screenshotPrefix) await screenshot(page, `${screenshotPrefix}-created`);
 }
@@ -193,6 +244,8 @@ async function assertActivityDiffHasStruckThroughCategory(page, expect, changes,
 
 module.exports = {
   openReferenceDataTab,
+  findTaxons,
+  clearTaxonFilter,
   runCreateCategoryFlow,
   selectInMultiSelectComboBox,
   selectCategoryInAdForm,

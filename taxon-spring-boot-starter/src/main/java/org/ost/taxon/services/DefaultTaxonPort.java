@@ -6,6 +6,7 @@ import org.ost.platform.core.model.EntityType;
 import org.ost.platform.core.model.SqlColumn;
 import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.taxon.dto.TaxonDto;
+import org.ost.platform.taxon.dto.TaxonFilterDto;
 import org.ost.platform.taxon.dto.TaxonTranslationDto;
 import org.ost.platform.taxon.model.TaxonType;
 import org.ost.platform.taxon.spi.TaxonPort;
@@ -13,7 +14,6 @@ import org.ost.taxon.config.TaxonProperties;
 import org.ost.taxon.entities.Taxon;
 import org.ost.taxon.entities.TaxonAssignment;
 import org.ost.taxon.entities.TaxonTranslation;
-import org.ost.taxon.repository.TaxonFilter;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -80,7 +80,7 @@ public class DefaultTaxonPort implements TaxonPort {
 
     @Override
     public List<TaxonDto> getAllByType(@NonNull TaxonType type, @NonNull Locale locale) {
-        return listAllByType(type, locale, false);
+        return getPageByType(type, locale, TaxonFilterDto.empty(), Pageable.unpaged(Sort.by("id")));
     }
 
     @Override
@@ -103,8 +103,9 @@ public class DefaultTaxonPort implements TaxonPort {
     // ── Management operations ───────────────────────────────────────────────
 
     @Override
-    public List<TaxonDto> listAllByType(@NonNull TaxonType type, @NonNull Locale locale, boolean includeDeleted) {
-        List<Taxon> taxa = taxonService.listByType(type, TaxonFilter.of(includeDeleted), Pageable.unpaged(Sort.by("id")));
+    public List<TaxonDto> getPageByType(@NonNull TaxonType type, @NonNull Locale locale, @NonNull TaxonFilterDto filter,
+                                        @NonNull Pageable pageable) {
+        List<Taxon> taxa = taxonService.listByType(type, filter, pageable);
         if (taxa.isEmpty()) {
             return List.of();
         }
@@ -115,6 +116,11 @@ public class DefaultTaxonPort implements TaxonPort {
         return taxa.stream()
                 .map(t -> toDto(t, byTaxon.getOrDefault(t.getId(), List.of()), locale))
                 .toList();
+    }
+
+    @Override
+    public long countByType(@NonNull TaxonType type, @NonNull TaxonFilterDto filter) {
+        return taxonService.countByType(type, filter);
     }
 
     @Override
@@ -129,13 +135,8 @@ public class DefaultTaxonPort implements TaxonPort {
     }
 
     @Override
-    public Map<Long, Long> getUsageCounts(@NonNull TaxonType type) {
-        List<Taxon> taxa = taxonService.listByType(type, TaxonFilter.all(), Pageable.unpaged());
-        if (taxa.isEmpty()) {
-            return Map.of();
-        }
-        Set<Long> ids = taxa.stream().map(Taxon::getId).collect(Collectors.toSet());
-        return assignmentService.countByTaxonIds(ids);
+    public Map<Long, Long> getUsageCounts(@NonNull Set<Long> taxonIds) {
+        return assignmentService.countByTaxonIds(taxonIds);
     }
 
     @Override
@@ -216,6 +217,8 @@ public class DefaultTaxonPort implements TaxonPort {
                 .description(description)
                 .deleted(taxon.getDeletedAt() != null)
                 .version(taxon.getVersion())
+                .createdAt(taxon.getCreatedAt())
+                .updatedAt(taxon.getUpdatedAt())
                 .build();
     }
 

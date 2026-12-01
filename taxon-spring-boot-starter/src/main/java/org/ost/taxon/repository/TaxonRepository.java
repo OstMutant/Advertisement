@@ -3,7 +3,11 @@ package org.ost.taxon.repository;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.ost.platform.core.StaleWriteException;
+import org.ost.platform.taxon.dto.TaxonDto;
+import org.ost.platform.taxon.dto.TaxonFilterDto;
 import org.ost.platform.taxon.model.TaxonType;
+import org.ost.query.filter.SqlBoundFilter;
+import org.ost.query.filter.SqlFilterBuilder;
 import org.ost.query.sort.OrderByBuilder;
 import org.ost.query.sort.PaginationSqlBuilder;
 import org.ost.query.sort.SortField;
@@ -22,6 +26,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+
+import static org.ost.platform.taxon.dto.TaxonFilterDto.Fields.*;
+import static org.ost.query.filter.SqlCondition.after;
+import static org.ost.query.filter.SqlCondition.before;
+import static org.ost.query.filter.SqlCondition.like;
 
 /** Bespoke {@code JdbcClient} queries for {@code taxon} (soft-delete-aware filtering/sorting); trivial CRUD delegates to {@link TaxonCrudRepository}. */
 @Repository
@@ -48,8 +57,22 @@ public class TaxonRepository {
                     .build();
     };
 
+    private static final SqlFilterBuilder<TaxonFilterDto> NAME_FILTER = new SqlFilterBuilder<>(List.of(
+            SqlBoundFilter.of(name, "tf.name", (m, v) -> like(m, v.getName()))));
+
+    private static final SqlFilterBuilder<TaxonFilterDto> PERIOD_FILTER = new SqlFilterBuilder<>(List.of(
+            SqlBoundFilter.of(createdAtStart, "t.created_at", (m, v) -> after(m, v.getCreatedAtStart())),
+            SqlBoundFilter.of(createdAtEnd,   "t.created_at", (m, v) -> before(m, v.getCreatedAtEnd())),
+            SqlBoundFilter.of(updatedAtStart, "t.updated_at", (m, v) -> after(m, v.getUpdatedAtStart())),
+            SqlBoundFilter.of(updatedAtEnd,   "t.updated_at", (m, v) -> before(m, v.getUpdatedAtEnd()))));
+
+    private static final String SORT_NAME = """
+            LOWER((SELECT tn.name FROM taxon_translation tn WHERE tn.taxon_id = t.id
+                   ORDER BY (tn.locale = 'en') DESC, tn.locale LIMIT 1))""";
+
     private static final List<SortField> SORT_FIELDS = List.of(
             SortField.of(Taxon.Fields.id,        "t.id"),
+            SortField.of(TaxonDto.Fields.name,   SORT_NAME,      SortField.of(Taxon.Fields.id, "t.id")),
             SortField.of(Taxon.Fields.createdAt, "t.created_at", SortField.of(Taxon.Fields.id, "t.id")),
             SortField.of(Taxon.Fields.updatedAt, "t.updated_at", SortField.of(Taxon.Fields.id, "t.id")));
 
@@ -68,19 +91,41 @@ public class TaxonRepository {
         return crud.findById(id);
     }
 
-    public List<Taxon> findAllByType(@NonNull TaxonType type, @NonNull TaxonFilter filter, @NonNull Pageable pageable) {
-        var    params  = new MapSqlParameterSource().addValue("type", type.name());
-        String deleted = filter.showDeleted() ? "" : " AND t.deleted_at IS NULL";
+    public List<Taxon> findAllByType(@NonNull TaxonType type, @NonNull TaxonFilterDto filter, @NonNull Pageable pageable) {
+        var    params  = new MapSqlParameterSource();
+        String where   = where(params, type, filter);
         String orderBy = OrderByBuilder.build(pageable.getSort(), SORT_FIELDS);
         return jdbcClient.sql("""
                         SELECT t.id, t.type, t.code, t.deleted_at, t.deleted_by, t.created_at, t.updated_at,
                                t.created_by, t.updated_by, t.version
                         FROM taxon t
-                        WHERE t.type = :type
-                        """ + deleted + " " + orderBy + PaginationSqlBuilder.pageLimit(params, pageable))
+                        """ + where + " " + orderBy + PaginationSqlBuilder.pageLimit(params, pageable))
                          .paramSource(params)
                          .query(ROW_MAPPER)
                          .list();
+    }
+
+    public long countByType(@NonNull TaxonType type, @NonNull TaxonFilterDto filter) {
+        var params = new MapSqlParameterSource();
+        return jdbcClient.sql("SELECT COUNT(*) FROM taxon t " + where(params, type, filter))
+                         .paramSource(params)
+                         .query(Long.class)
+                         .single();
+    }
+
+    private static String where(MapSqlParameterSource params, TaxonType type, TaxonFilterDto filter) {
+        params.addValue("type", type.name());
+        String state = switch (filter.getState()) {
+            case ACTIVE  -> " AND t.deleted_at IS NULL";
+            case DELETED -> " AND t.deleted_at IS NOT NULL";
+            case ALL     -> "";
+        };
+        String name = NAME_FILTER.build(params, filter);
+        String byName = name.isBlank() ? ""
+                : " AND EXISTS (SELECT 1 FROM taxon_translation tf WHERE tf.taxon_id = t.id AND " + name + ")";
+        String period = PERIOD_FILTER.build(params, filter);
+        String byPeriod = period.isBlank() ? "" : " AND " + period;
+        return "WHERE t.type = :type" + state + byName + byPeriod;
     }
 
     public List<Taxon> findByIds(@NonNull Set<Long> ids) {

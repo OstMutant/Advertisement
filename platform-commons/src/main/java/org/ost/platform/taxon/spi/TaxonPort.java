@@ -5,8 +5,10 @@ import org.ost.platform.core.model.EntityType;
 import org.ost.platform.core.model.SqlColumn;
 import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.taxon.dto.TaxonDto;
+import org.ost.platform.taxon.dto.TaxonFilterDto;
 import org.ost.platform.taxon.dto.TaxonTranslationDto;
 import org.ost.platform.taxon.model.TaxonType;
+import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 import java.util.Locale;
@@ -59,14 +61,18 @@ public interface TaxonPort {
 
     // ── Management operations ───────────────────────────────────────────────
 
-    /** All entries of a given type, optionally including soft-deleted ones, localised. */
-    List<TaxonDto> listAllByType(@NonNull TaxonType type, @NonNull Locale locale, boolean includeDeleted);
+    /** One page of the entries of a type matching the filter, localised and sorted as the page asks. */
+    List<TaxonDto> getPageByType(@NonNull TaxonType type, @NonNull Locale locale, @NonNull TaxonFilterDto filter,
+                                 @NonNull Pageable pageable);
+
+    /** How many entries of a type match the filter. */
+    long countByType(@NonNull TaxonType type, @NonNull TaxonFilterDto filter);
 
     /** All locale translations for a given taxon entry. */
     List<TaxonTranslationDto> getTranslations(@NonNull Long taxonId);
 
-    /** Usage counts (assignment count) per taxon id for all entries of a given type. */
-    Map<Long, Long> getUsageCounts(@NonNull TaxonType type);
+    /** Assignment count per taxon id, for the given ids; an id without assignments is absent. */
+    Map<Long, Long> getUsageCounts(@NonNull Set<Long> taxonIds);
 
     /** Creates a new taxon entry with the given translations. Returns the new entry's id. */
     Long create(@NonNull TaxonType type, @NonNull Map<Locale, TaxonTranslationDto> translations, Long actorId);

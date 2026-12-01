@@ -60,7 +60,7 @@ const { confirmDeleteDialog } = require('./_flows/delete.flow');
 const { openCardOverlay } = require('./_flows/advertisement.flow');
 const { runOpenFilterPanelFlow, runFillTitleFilterFlow, runApplyFilterFlow } = require('./_flows/advertisement-filter.flow');
 const { verifyDateRangeFilters, openQueryPanel, applyFilter, clearFilter, fillText, fillRole, goToNextPage, goToPrevPage, goToFirstPage, goToLastPage, assertSortStatusLine } = require('./_flows/filter.flow');
-const { changePageSizes, getPageSizes, pageSizeField } = require('./_flows/settings.flow');
+const { setPageSize, changePageSizes, getPageSizes } = require('./_flows/settings.flow');
 const { selectInMultiSelectComboBox } = require('./_flows/category.flow');
 const { issueApiKeyViaApi, postViaApi, createProviderProfileViaApi, seedTaxonsViaApi } = require('./_flows/seed.flow');
 
@@ -1456,19 +1456,7 @@ test.describe('Provider Profile flow', () => {
       for (const n of [5, 6]) {
         await reviewViaApi(request, await createUser(), master.profileId, n % 5 + 1, `Pager test feedback ${n}.`);
       }
-      const setFeedbackPageSize = async size => {
-        await page.getByRole('button', { name: /^(settings|налаштування)$/i }).click();
-        await page.locator('.base-overlay.overlay--visible').waitFor({ timeout: 5000 });
-        const field = pageSizeField(page, 'feedback');
-        const previous = parseInt(await field.inputValue(), 10);
-        await field.click({ clickCount: 3 });
-        await field.fill(String(size));
-        await page.locator('.base-overlay.overlay--visible').getByRole('button', { name: /зберегти|save/i }).click();
-        await page.locator('.base-overlay.overlay--visible .overlay__breadcrumb-back').click();
-        await page.locator('.base-overlay.overlay--visible').waitFor({ state: 'hidden', timeout: 5000 });
-        return previous;
-      };
-      const feedbackDefault = await setFeedbackPageSize(5);
+      const feedbackDefault = await setPageSize(page, 'feedback', 5);
 
       await page.goto(deepLink(master.profileId));
       const pagerOverlay = page.locator('.provider-profile-catalog-overlay');
@@ -1504,7 +1492,7 @@ test.describe('Provider Profile flow', () => {
       await screenshot(page, 'provider-feedback-pager-last-page');
 
       await closeOverlay(page);
-      await setFeedbackPageSize(feedbackDefault);
+      await setPageSize(page, 'feedback', feedbackDefault);
     });
 
     // ── the Moderation queue, scoped to this test's own items: 7 visible, scrollable list, pagination count reflects the real total ──

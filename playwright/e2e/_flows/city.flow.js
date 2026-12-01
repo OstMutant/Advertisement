@@ -4,7 +4,7 @@
  *   asserting a city name is shown on a card / view overlay.
  * Usage: None -- a library only, required by spec files (see Input).
  * Uses: ../_helpers (screenshot, assertOverlayHasText), ./category.flow
- *   (openReferenceDataTab, shared with the Categories sub-tab since both live under Reference Data).
+ *   (openReferenceDataTab and findTaxons, shared with the Categories sub-tab since both live under Reference Data).
  * Env: None.
  * Input: required by 03-marketplace-promotion-flow.spec.js (openCitiesSubTab) and
  *   advertisement.flow.js (selectCityInAdForm, assertCardHasCity, assertViewOverlayHasCity).
@@ -13,7 +13,7 @@
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
 const { screenshot, assertOverlayHasText } = require('../_helpers');
-const { openReferenceDataTab } = require('./category.flow');
+const { openReferenceDataTab, findTaxons } = require('./category.flow');
 
 /**
  * Navigates to Reference Data, then switches to the Cities sub-tab.
@@ -58,7 +58,8 @@ async function runCreateCityFlow(page, expect, { nameEn, descriptionEn, nameUk, 
   await page.locator('vaadin-notification-card').getByRole('button').click();
   await overlay.getByRole('button', { name: /cancel|скасувати/i }).click();
   await overlay.waitFor({ state: 'hidden', timeout: 8000 });
-  await expect(page.locator('.city-management-view .taxon-row-name', { hasText: nameEn })).toBeVisible({ timeout: 5000 });
+  const view = await findTaxons(page, 'city', nameEn);
+  await expect(view.getByText(nameEn, { exact: true })).toBeVisible({ timeout: 5000 });
 
   if (screenshotPrefix) await screenshot(page, `${screenshotPrefix}-created`);
 }

@@ -693,48 +693,27 @@ cast; verified it was real and genuinely not already closed by ADR-058, which on
 - Any future `Configurable<T, P>` consumer now declares `UiComponentFactory<T, P>` with both type
   arguments explicit; a single-argument declaration no longer compiles.
 
-## ADR-081: `GET /api/taxons` filter/sort/pagination reverted — ADR-080's Taxon mandate was applied without checking UI parity, no real caller ever needed it
+## ADR-081: `GET /api/taxons` returns the complete list; filter, sort and pages exist only for the management screen
 
 **Status:** Accepted
 
-**Verified:** 2026-11-15
+**Changed:** 2026-12-01
+
+**Verified:** 2026-12-01
 
 **Also affects:** marketplace-rest-api, taxon-spring-boot-starter, platform-commons
 
-**Context:** ADR-080 added filter/sort/pagination to all three REST list endpoints (Advertisement,
-ProviderProfile, Taxon) in one pass, applying "REST parity with UI" uniformly without confirming
-each domain's own UI actually has these features. Taxon's UI (`CategoryManagementView`/
-`CityManagementView`) has never had a filter box, a sort control, or a `PaginationBar` — both just
-call `listAllByType(type, locale, true)` and split active/deleted client-side in Java. Confirmed by
-grepping the whole repository: `TaxonCatalogService.getPage()` and `count(TaxonType,
-TaxonFilterDto)` had zero real callers anywhere, not even their own unit test; `TaxonApiController
-.list()`'s `filter`/`sort` query params were functionally equivalent to the pre-existing
-`getAllByType()` for every real-world call (empty filter, `id`-only sort — the same order
-`getAllByType()` already produces by default) and differed only when a caller actually exercised
-the feature this ADR removes.
+**Context:** a REST list endpoint takes filter, sort and pagination only when a real caller needs them.
+The category and city screens show their entries by pages, with a name, state and period filter and a sort; API
+and MCP callers need the whole dictionary to resolve ids and names.
 
-**Decision:** Remove the REST-facing filter/sort/pagination layer for Taxon end to end:
-`TaxonApiController.list()` no longer accepts `filter`/`sort` query params and calls
-`TaxonCatalogService.getAllByType(type, locale)` directly; `TaxonCatalogService.getPage()`/
-`getAll()`/`count(TaxonType, TaxonFilterDto)` removed; `TaxonPort.getPageByType()`/`count()`
-removed from the interface; `TaxonFilterDto` (`platform-commons`) deleted entirely;
-`DefaultTaxonPort`'s corresponding overrides and `TaxonService`/`TaxonRepository`'s `countByType`
-removed as now-dead code.
+**Decision:** `TaxonApiController.list()` takes no filter or sort parameters and returns every active
+taxon of the type. `TaxonPort.getPageByType` and `countByType` with `TaxonFilterDto` serve the
+management screen.
 
-`TaxonRepository`'s own generic filter/sort/`Pageable` machinery (`FILTER`, `SORT_FIELDS`, the
-`Pageable` parameter on `findAllByType`) is deliberately kept as ordinary reusable repository
-infrastructure, unrelated to the REST-facing feature being removed — every remaining real caller
-(`getAllByType`, `listAllByType`) already calls it with fixed defaults
-(`Pageable.unpaged(Sort.by("id"))`).
-
-ADR-080 itself stays `Accepted` for its Advertisement and ProviderProfile portions — both domains'
-UIs genuinely have `PaginationBar`/`QueryBlock`, so that parity mandate remains valid and
-untouched. Only ADR-080's Taxon-specific mandate (its decision item 4) is reversed here.
-
-**Consequences:**
-- A future REST list endpoint follows ADR-080's shape only after confirming the corresponding UI
-  actually has filter/sort/pagination — this ADR is the record of what happens when that check is
-  skipped.
+**History:**
+- 2026-12-01: was no filter, sort or pagination for taxons in any layer; now the port offers them to the
+  management screens and the REST list is unchanged; reason: the screens got pages, a filter and a sort.
 
 ---
 
@@ -2792,7 +2771,9 @@ predicted would be needed.
 
 **Status:** Accepted
 
-**Verified:** 2026-11-15
+**Changed:** 2026-12-01
+
+**Verified:** 2026-12-01
 
 **Context:** `AdvertisementsView`/`UserView` both sort `updatedAt DESC, createdAt DESC` and paginate with plain
 OFFSET. Editing a row on page 2+ changes its `updatedAt`, so the next `refresh()` (fired
@@ -2813,10 +2794,11 @@ full-list rebuild:
   position in the currently-rendered list/grid, without touching row count or order.
 - `Runnable onListChanged` — fired after a CREATE save; row count genuinely changes, so this still
   does a full `refresh()`.
-- `Runnable onClosed` — fired on every overlay close (Advertisement/User only, not Taxon — see
-  below); triggers a cheap `count()`-only query compared against the count captured at the last
-  `refresh()`, surfacing a refresh affordance if they differ (see "Amended" below for its final
-  shape). No continuous polling — this is the only place a stale-count check happens.
+- `Runnable onClosed` — fired on every overlay close; triggers a cheap `count()`-only query compared against the count captured at the last
+  `refresh()`, showing a refresh button if they differ. The button is one `UiIconButton` (`VaadinIcon.REFRESH`) whose
+  `title`/`aria-label` (a static `*_TOOLTIP_REFRESH_AVAILABLE` string) carries the explanation; a click calls
+  `PaginationBar.resetToFirstPage()` and then `refresh()`. No continuous polling — this is the only place a
+  stale-count check happens.
 
 Per-domain implementation:
 - **Advertisement** (`AdvertisementOverlay`, `AdvertisementCardView`, `AdvertisementsView`):
@@ -2832,13 +2814,11 @@ Per-domain implementation:
   currently-rendered page; `updateRowInPlace(UserDto)` replaces the matching entry by `id()` and
   re-calls `grid.setItems(currentItems)` — no ordering API needed since `Grid`/`ListDataProvider`
   render directly from the list's own order.
-- **Taxon** (`AbstractTaxonOverlay`, `AbstractTaxonManagementView`): converted for consistency of approach only —
-  Taxon has no pagination (`listAllByType()` loads the whole list at once), so the "wrong page"
-  symptom this issue exists for cannot occur here. `updateRowInPlace(TaxonDto)` finds the row `Div`
+- **Taxon** (`AbstractTaxonOverlay`, `AbstractTaxonManagementView`): an edit keeps the row's place on the
+  page. `updateRowInPlace(TaxonDto)` finds the row `Div`
   by a `data-taxon-id` attribute and replaces it via `Div`'s own `HasOrderedComponents`
   implementation (unlike `FlexLayout`, `Div` implements the interface directly — no cast needed).
-  **No `onClosed`/banner for Taxon** — no count concept to compare against without pagination, so
-  the banner would have nothing meaningful to show.
+  `onClosed` and the refresh button work for Taxon as for the other two.
 - Delete/restore (all three domains) still call a full `refresh()` directly — row count or
   active/deleted section membership changes there regardless, so splicing doesn't apply.
 
@@ -2855,26 +2835,17 @@ matching the pre-existing (and correct) behavior of never auto-closing after any
 **Consequences:**
 - Editing a row on any page no longer moves or hides it — the currently-rendered page is a
   "frozen" working set until the user takes an action that does a real refresh (page/filter
-  change, or clicking the new banner's "Refresh" button).
+  change, or clicking the refresh button).
 - If other users create/delete rows while someone is browsing, that browser's view goes stale
-  silently until the on-close count check fires (Advertisement/User) — deliberately not
+  silently until the on-close count check fires — deliberately not
   continuously polled; deeper OFFSET-under-concurrent-mutation instability (unrelated rows
   shifting pages due to someone else's insert/delete, not this user's own edit) remains a known,
   unaddressed gap, tracked as a keyset-pagination follow-up in the backlog.
 - Verified via `bash scripts/unit-tests.sh marketplace-app` (73/73, including ArchUnit boundary
   checks) and a full Playwright re-run after the Taxon fix above: `e2e --full --ux`, 50/50.
 
-**Amended (2026-07-25):** the "N changes — Refresh" banner (`Div` with a `Span` message + a
-`UiPrimaryButton`) was replaced with a single `UiIconButton` (`VaadinIcon.REFRESH`), same
-visibility trigger (`count()` mismatch on overlay close), but no message text — the button's
-native `title`/`aria-label` (set from `*_TOOLTIP_REFRESH_AVAILABLE`, a static string, no count
-param) carries the explanation instead of a persistent banner row. Its click handler now also
-calls the new `PaginationBar.resetToFirstPage()` before `refresh()` — since the sort is
-`updatedAt DESC, createdAt DESC`, every change (the user's own CREATE, or anyone else's mutation)
-surfaces on page 1, so jumping there on refresh is where the changes actually are, not wherever
-the user happened to be paginated to. i18n keys `*_BANNER_CHANGES_AVAILABLE`/`*_BUTTON_REFRESH`
-removed in favor of a single `*_TOOLTIP_REFRESH_AVAILABLE` key per domain (Advertisement, User;
-Taxon still has neither). Re-verified: unit-tests 73/73, Playwright `e2e --full --ux` 50/50.
+**History:**
+- 2026-12-01: was no close check and no refresh button for Taxon; now it has both; reason: its lists got pages.
 
 ## ADR-064: `advertisement` → `user_information` hard FK coupling removed — last one between starters
 
@@ -3014,7 +2985,7 @@ either, only ever created through the running admin UI).
 - Zero schema changes anywhere in this feature — verified no new Liquibase changeset was needed in
   any of the three starters it touches.
 - A **real, unrelated bug was found and fixed as a side effect**: `AbstractTaxonManagementView`/
-  `AbstractTaxonOverlay`'s `listAllByType()`/`findById()` calls hardcode `Locale.ENGLISH` rather than the
+  `AbstractTaxonOverlay`'s `getPageByType()`/`findById()` calls hardcode `Locale.ENGLISH` rather than the
   current UI locale — pre-existing, not introduced by this change, left as-is (out of scope; not
   yet filed as a separate issue at the time of this ADR).
 - Playwright: extended existing tests rather than adding new spec files, per explicit instruction —

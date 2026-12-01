@@ -14,7 +14,7 @@ class SettingsSnapshotDtoTest {
 
     @Test
     void diff_noPrevious_returnsChangesForAllFields() {
-        SettingsSnapshotDto current = new SettingsSnapshotDto(10, 20, 30, 40, 50, 60);
+        SettingsSnapshotDto current = new SettingsSnapshotDto(10, 20, 30, 40, 50, 60, 20);
 
         List<ChangeEntry> changes = current.diff(null);
 
@@ -24,13 +24,14 @@ class SettingsSnapshotDtoTest {
                 new FieldChange(SettingsSnapshotDto.Fields.timelinePageSize, null, "30"),
                 new FieldChange(SettingsSnapshotDto.Fields.providerProfilesPageSize, null, "40"),
                 new FieldChange(SettingsSnapshotDto.Fields.feedbackPageSize, null, "50"),
-                new FieldChange(SettingsSnapshotDto.Fields.moderationPageSize, null, "60"));
+                new FieldChange(SettingsSnapshotDto.Fields.moderationPageSize, null, "60"),
+                new FieldChange(SettingsSnapshotDto.Fields.taxonPageSize, null, "20"));
     }
 
     @Test
     void diff_identicalSnapshots_returnsNoChanges() {
-        SettingsSnapshotDto previous = new SettingsSnapshotDto(10, 20, 30, 40, 50, 60);
-        SettingsSnapshotDto current = new SettingsSnapshotDto(10, 20, 30, 40, 50, 60);
+        SettingsSnapshotDto previous = new SettingsSnapshotDto(10, 20, 30, 40, 50, 60, 20);
+        SettingsSnapshotDto current = new SettingsSnapshotDto(10, 20, 30, 40, 50, 60, 20);
 
         List<ChangeEntry> changes = current.diff(previous);
 
@@ -39,8 +40,8 @@ class SettingsSnapshotDtoTest {
 
     @Test
     void diff_adsPageSizeChanged_returnsSingleFieldChange() {
-        SettingsSnapshotDto previous = new SettingsSnapshotDto(10, 20, 30, 40, 50, 60);
-        SettingsSnapshotDto current = new SettingsSnapshotDto(15, 20, 30, 40, 50, 60);
+        SettingsSnapshotDto previous = new SettingsSnapshotDto(10, 20, 30, 40, 50, 60, 20);
+        SettingsSnapshotDto current = new SettingsSnapshotDto(15, 20, 30, 40, 50, 60, 20);
 
         List<ChangeEntry> changes = current.diff(previous);
 
@@ -50,8 +51,8 @@ class SettingsSnapshotDtoTest {
 
     @Test
     void diff_usersPageSizeChanged_returnsSingleFieldChange() {
-        SettingsSnapshotDto previous = new SettingsSnapshotDto(10, 20, 30, 40, 50, 60);
-        SettingsSnapshotDto current = new SettingsSnapshotDto(10, 25, 30, 40, 50, 60);
+        SettingsSnapshotDto previous = new SettingsSnapshotDto(10, 20, 30, 40, 50, 60, 20);
+        SettingsSnapshotDto current = new SettingsSnapshotDto(10, 25, 30, 40, 50, 60, 20);
 
         List<ChangeEntry> changes = current.diff(previous);
 
@@ -61,8 +62,8 @@ class SettingsSnapshotDtoTest {
 
     @Test
     void diff_timelinePageSizeChanged_returnsSingleFieldChange() {
-        SettingsSnapshotDto previous = new SettingsSnapshotDto(10, 20, 30, 40, 50, 60);
-        SettingsSnapshotDto current = new SettingsSnapshotDto(10, 20, 35, 40, 50, 60);
+        SettingsSnapshotDto previous = new SettingsSnapshotDto(10, 20, 30, 40, 50, 60, 20);
+        SettingsSnapshotDto current = new SettingsSnapshotDto(10, 20, 35, 40, 50, 60, 20);
 
         List<ChangeEntry> changes = current.diff(previous);
 
@@ -72,8 +73,8 @@ class SettingsSnapshotDtoTest {
 
     @Test
     void diff_providerProfilesPageSizeChanged_returnsSingleFieldChange() {
-        SettingsSnapshotDto previous = new SettingsSnapshotDto(10, 20, 30, 40, 50, 60);
-        SettingsSnapshotDto current = new SettingsSnapshotDto(10, 20, 30, 45, 50, 60);
+        SettingsSnapshotDto previous = new SettingsSnapshotDto(10, 20, 30, 40, 50, 60, 20);
+        SettingsSnapshotDto current = new SettingsSnapshotDto(10, 20, 30, 45, 50, 60, 20);
 
         List<ChangeEntry> changes = current.diff(previous);
 
@@ -83,8 +84,8 @@ class SettingsSnapshotDtoTest {
 
     @Test
     void diff_feedbackPageSizeChanged_returnsSingleFieldChange() {
-        SettingsSnapshotDto previous = new SettingsSnapshotDto(10, 20, 30, 40, 50, 60);
-        SettingsSnapshotDto current = new SettingsSnapshotDto(10, 20, 30, 40, 55, 60);
+        SettingsSnapshotDto previous = new SettingsSnapshotDto(10, 20, 30, 40, 50, 60, 20);
+        SettingsSnapshotDto current = new SettingsSnapshotDto(10, 20, 30, 40, 55, 60, 20);
 
         List<ChangeEntry> changes = current.diff(previous);
 
@@ -94,8 +95,8 @@ class SettingsSnapshotDtoTest {
 
     @Test
     void diff_moderationPageSizeChanged_returnsSingleFieldChange() {
-        SettingsSnapshotDto previous = new SettingsSnapshotDto(10, 20, 30, 40, 50, 60);
-        SettingsSnapshotDto current = new SettingsSnapshotDto(10, 20, 30, 40, 50, 65);
+        SettingsSnapshotDto previous = new SettingsSnapshotDto(10, 20, 30, 40, 50, 60, 20);
+        SettingsSnapshotDto current = new SettingsSnapshotDto(10, 20, 30, 40, 50, 65, 20);
 
         List<ChangeEntry> changes = current.diff(previous);
 
@@ -105,8 +106,8 @@ class SettingsSnapshotDtoTest {
 
     @Test
     void diff_allFieldsChanged_returnsAllChangedFields() {
-        SettingsSnapshotDto previous = new SettingsSnapshotDto(10, 20, 30, 40, 50, 60);
-        SettingsSnapshotDto current = new SettingsSnapshotDto(11, 21, 31, 41, 51, 61);
+        SettingsSnapshotDto previous = new SettingsSnapshotDto(10, 20, 30, 40, 50, 60, 20);
+        SettingsSnapshotDto current = new SettingsSnapshotDto(11, 21, 31, 41, 51, 61, 20);
 
         List<ChangeEntry> changes = current.diff(previous);
 
@@ -121,7 +122,7 @@ class SettingsSnapshotDtoTest {
 
     @Test
     void allFields_returnsEveryFieldWithNullOldValue() {
-        SettingsSnapshotDto current = new SettingsSnapshotDto(10, 20, 30, 40, 50, 60);
+        SettingsSnapshotDto current = new SettingsSnapshotDto(10, 20, 30, 40, 50, 60, 20);
 
         List<FieldChange> fields = current.allFields();
 
@@ -131,6 +132,7 @@ class SettingsSnapshotDtoTest {
                 new FieldChange(SettingsSnapshotDto.Fields.timelinePageSize, null, "30"),
                 new FieldChange(SettingsSnapshotDto.Fields.providerProfilesPageSize, null, "40"),
                 new FieldChange(SettingsSnapshotDto.Fields.feedbackPageSize, null, "50"),
-                new FieldChange(SettingsSnapshotDto.Fields.moderationPageSize, null, "60"));
+                new FieldChange(SettingsSnapshotDto.Fields.moderationPageSize, null, "60"),
+                new FieldChange(SettingsSnapshotDto.Fields.taxonPageSize, null, "20"));
     }
 }
