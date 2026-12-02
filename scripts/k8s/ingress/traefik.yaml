@@ -3,8 +3,8 @@
 #   IngressClasses and the right to update Ingress status, the IngressClass "traefik", a one-replica
 #   Deployment serving plain HTTP on port 8000 and HTTPS on port 8443 with 128Mi of memory (request and
 #   limit) and a 50m CPU request, ready once its ping endpoint answers, and the NodePort Service
-#   "traefik" (node ports 30080 for HTTP and 30443 for HTTPS). A Service with no ready pod
-#   answers 503 instead of 404. Version checks and usage reporting are off.
+#   "traefik" (node ports 30080 for HTTP and 30443 for HTTPS, the caller's address kept). A Service
+#   with no ready pod answers 503 instead of 404. Version checks and usage reporting are off.
 # Usage: applied by the group's run script into the namespace "traefik".
 # Env: None.
 apiVersion: v1
@@ -59,6 +59,8 @@ metadata:
     app.kubernetes.io/part-of: advertisement
 spec:
   type: NodePort
+  # Keeps the caller's address, which the application's limits count by
+  externalTrafficPolicy: Local
   selector:
     app.kubernetes.io/name: traefik
   ports:
