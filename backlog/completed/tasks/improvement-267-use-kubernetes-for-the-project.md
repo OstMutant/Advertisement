@@ -252,7 +252,7 @@ Decision (user, 2026-11-27): no lock and no new module; the planned lock and mod
 
 #### Step 5.3: shared failure counters (moved to improvement-261 as its last phase, 2026-12-02)
 
-The decision, the reasoning and the overlaps of the two branches are now in [improvement-261](improvement-261-one-sign-in-system-for-the-site-ui-the-rest-api-and-web-chat-assistants.md), whose branch (`feature/improvement-261-sign-in-server`) reworks sign-in and is where the counters are built. Until then every instance counts on its own, so with two instances a limit is up to twice as high.
+The decision, the reasoning and the overlaps of the two branches are now in [improvement-261](../../tasks/improvement-261-one-sign-in-system-for-the-site-ui-the-rest-api-and-web-chat-assistants.md), whose branch (`feature/improvement-261-sign-in-server`) reworks sign-in and is where the counters are built. Until then every instance counts on its own, so with two instances a limit is up to twice as high.
 
 #### Step 5.4: records of the session and migration decisions; migrations in a Job (done, 2026-11-28)
 
@@ -596,7 +596,7 @@ Step 6.4, done 2026-12-02 (committed; the browser suite passed with 71 passed an
 ### Phase 7: Fixes from external code reviews (2026-11-30; points 3-10 done)
 
 Each point checked in the code. Points 1 (compose build context) and 2 (`clean.bat`) moved to
-[improvement-268](improvement-268-improvements-found-by-external-reviews.md).
+[improvement-268](../../tasks/improvement-268-improvements-found-by-external-reviews.md).
 
 3. `scripts/k8s.sh` under the activity monitor: no profile, and one result block only at the end. Fix: a success block after each step in `scripts/k8s/run.sh`; profile, labels, descriptions and step order in `scripts/activity-monitor/run.sh`; its README and the script rules.
 4. `scripts/ci/dagu/ci.yaml`: the `e2e` teardown leaves the volume `ci-marketplace-app-jar`. Fix: remove it there, as `api_flows` does.
@@ -616,7 +616,7 @@ Not taken: a sign-in for Headlamp (decided 2026-11-29: none locally) and a multi
 
 Points 3-7 applied (2026-11-30): shellcheck and the CI definition check passed; `bash scripts/k8s.sh` through the activity monitor showed all 14 steps and passed; the cleanup left the host tags `k8s` and the deployed one, one image in the node and one `app-config` ConfigMap (five removed); the rendered production overlay holds the origin setting. Not verified: the removal of the jar volume (a CI run of the `e2e` stage), and the node image pin on a new cluster (the running cluster was not created again). Seen: the monitor orders steps that end within the same second by name, so `web-interface` was listed after `production-overlay` with their durations swapped; not changed.
 
-Point 10, investigated (2026-12-01): the cause is in the application, not in the cluster setup, and is recorded with its measurements in [improvement-109](../completed/tasks/improvement-109-reference-data-view-no-pagination.md), where the fix belongs. Further checks of the same day: the pinned node image started a new temporary cluster; the CI run removed the jar volume and passed every step but `lint` (871 warnings against a limit of 870 after the category picker change, fixed by one locator: 869, `05:405` passed); the full browser suite on the cluster then ran 59 passed, 10 failed, 1 flaky, 2 skipped, with `OutOfMemoryError` in both pods. The architecture map was not regenerated after these changes.
+Point 10, investigated (2026-12-01): the cause is in the application, not in the cluster setup, and is recorded with its measurements in [improvement-109](improvement-109-reference-data-view-no-pagination.md), where the fix belongs. Further checks of the same day: the pinned node image started a new temporary cluster; the CI run removed the jar volume and passed every step but `lint` (871 warnings against a limit of 870 after the category picker change, fixed by one locator: 869, `05:405` passed); the full browser suite on the cluster then ran 59 passed, 10 failed, 1 flaky, 2 skipped, with `OutOfMemoryError` in both pods. The architecture map was not regenerated after these changes.
 
 Point 10, done (2026-12-02): the fix is the paging of the reference data lists in improvement-109; the full browser suite on the cluster since then passed (71 passed, 2 skipped, 0 failed), and the logs of the application pods since the last deployment hold no `OutOfMemoryError` (no restarts).
 
@@ -661,67 +661,6 @@ Failure of the migration Job, log kept (2026-12-02; the unexplained failure of s
 ## Related
 
 None yet.
-
-## Handover notes (temporary)
-
-Before the task is closed: give these notes to the user in chat, then delete this whole section; until then it stays in the branch and grows with each phase.
-
-### Terms
-
-- pod: the smallest unit Kubernetes runs, one or more containers sharing a network address; here, one running copy of the app.
-- node: a machine (or a container in `kind`) that runs pods.
-- cluster: the set of nodes plus the control plane that decides which pod runs where.
-- liveness probe: a periodic check that tells Kubernetes the process is alive; a failure restarts the container.
-- readiness probe: a periodic check that tells Kubernetes the pod can take traffic; a failure removes it from the Service without a restart.
-- PodDisruptionBudget (PDB): a limit on how many pods of one app may be down at once during voluntary disruptions such as a node drain.
-- HorizontalPodAutoscaler (HPA): changes the number of pods from a measured metric such as CPU.
-- sticky session: the load balancer sends one user to the same pod every time, so in-memory session state keeps working.
-- `kind`: Kubernetes in Docker, a throw-away local cluster for verification.
-- Kustomize vs Helm: Kustomize patches plain YAML files; Helm renders templates. Kustomize is used here because the project prefers explicit files over hidden template logic.
-- Job: runs a task once to completion, for example one database migration.
-- CronJob: runs a Job on a schedule, for example a periodic cleanup.
-- Ingress: the rules that route outside HTTP(S) traffic to Services, and the place where TLS ends.
-- resource requests and limits: the CPU and memory a pod is guaranteed (request) and may not exceed (limit); the scheduler and the autoscaler rely on requests.
-- namespace: a named partition of a cluster that keeps one environment or test run apart from another.
-- NetworkPolicy: a rule that says which pods may talk to which.
-- securityContext: per-pod or per-container security settings, such as a read-only root filesystem and running as a non-root user.
-- `kubectl`: the command-line tool that sends requests to the cluster.
-- kubeconfig: the file (`~/.kube/config`) with the cluster address and the credentials `kubectl` uses.
-- context: a named choice of cluster and user in the kubeconfig; `kubectl` works with the current one.
-- control plane: the cluster components that store the desired state and drive the nodes towards it; in the one-node `kind` cluster they run on the same node as the pods.
-- StatefulSet: keeps pods with stable names (`db-0`) and gives each its own volume; used for a database or storage.
-- Service: a stable network name for a set of pods; a headless Service (`clusterIP: None`) resolves the name straight to the pod addresses.
-- Secret: an object holding passwords and keys that pods read as variables or files; its content is encoded, not encrypted, by default.
-- PersistentVolumeClaim (PVC): a request for disk space that outlives the pod.
-- StorageClass: how the cluster creates that disk; `kind` provides `standard`, a folder on the node, deleted with the claim or the cluster.
-- manifest: a file describing the wanted state of cluster objects; `kubectl apply` makes the cluster match it.
-- Deployment: keeps a wanted number of identical pods running and replaces them when the image or settings change; for pods without their own disk.
-- NodePort: a Service type that also opens the same port on every node, so something outside the cluster can reach the pods.
-- port mapping (`kind` `extraPortMappings`): publishes a node port on the host; set only when the cluster is created.
-- rollout: the replacement of old pods with new ones; `Recreate` stops the old pod first, `RollingUpdate` starts the new one first.
-- Kustomize overlay: a folder that takes the shared base manifests and changes what one environment needs.
-- configMapGenerator: Kustomize builds a ConfigMap whose name ends in a hash of its content, so a change replaces the pods that use it.
-- ConfigMap: an object holding non-secret settings that pods read as variables or files.
-- ingress controller: the program that actually serves the `Ingress` rules (here Traefik); `IngressClass` names which controller an Ingress belongs to.
-- RBAC (ServiceAccount, ClusterRole, binding): the identity a pod uses towards the cluster and what it may read or change.
-- server-side dry run: the cluster validates objects as if applying them and stores nothing.
-- OOM kill: the kernel stops a container that exceeds its memory limit.
-- metrics-server: the component that reports current CPU and memory use of nodes and pods; the autoscaler reads it too.
-- Headlamp: a web interface to a cluster.
-- startup probe: a check that holds back the other probes until the application has started.
-- pre-stop hook and termination grace period: a pause before a stopping pod's process is told to stop, and the time after which it is killed.
-- management port: a second port that serves health and metrics apart from user traffic.
-- Prometheus: a monitoring system that reads metrics from an application's text endpoint.
-
-### Key moments
-
-- State tied to one instance, verified in code: Vaadin sessions live in the instance's memory (no Spring Session); the in-memory failure counter `FailureRateLimiter` backs the login, registration, contact reveal, feedback and REST limits, so with N replicas each counts separately; five cleanup schedulers (advertisement, attachment, audit, contact, user) have no lock between instances (whether they are safe to run in parallel is not yet read); the Open Graph and sitemap caches are per instance and harmless.
-- `/health` only reports the process is up and checks no dependency; the cluster uses `/livez` and `/readyz` (readiness includes the database). Graceful shutdown is Spring Boot's default.
-- Behind the Ingress the session cookie had no `Secure` attribute with `forward-headers-strategy: framework`; the cluster sets `native`. The application default still has the defect behind any HTTPS proxy: the Compose application showed it for a request with `X-Forwarded-Proto: https`.
-- Decision (user, 2026-11-25): all phases are done. The hosting target is open and Render is dropped. The reasons: load measurement (also in tests), CPU load spread across instances, and readiness for a possible future cluster.
-- Decision (user, 2026-11-25): Kubernetes is optional, the application must work with and without it; the code changes of phase 5 are allowed under that rule; the task starts now.
-- Checked in code: each of the 10 starters registers its own `SpringLiquibase`, and all run at every application start; the audit cleanup is a delete by age and safe to repeat, the attachment cleanup tolerates a repeat (a second run finds no rows, repeated S3 deletes only log warnings), the user purge selects candidates and then deletes so a race is not ruled out, and the advertisement and contact cleanups are not read; there is no Micrometer or Prometheus dependency; the application code writes no files itself, but Tomcat and Vaadin need a writable temp directory.
-- Decision (user, 2026-11-26): the tools go into the image of the working container (`Dockerfile.claude`), not into the running container, so they survive a container recreate; the existing application must stay unaffected.
 
 ## Operational notes
 - token_cost_review: 572490
@@ -869,6 +808,15 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - bash scripts/k8s.sh (step 6.2, migration Job did not complete) | duration_s=179 | mode=background | result=fail
 - bash scripts/playwright.sh e2e --full --ux (cluster, step 6.2) | duration_s=1044 | mode=background | result=pass
 - bash scripts/playwright.sh e2e --full --ux (Compose, step 6.2) | duration_s=625 | mode=background | result=pass
+- bash scripts/k8s.sh (step 6.4, migration stopped on a checksum of a changed changelog) | duration_s=384 | mode=background | result=fail
+- bash scripts/playwright.sh e2e --full --ux (cluster, after step 6.4) | duration_s=756 | mode=background | result=pass
+- bash scripts/k8s.sh (point 7.9, bucket Job refused by the new policy) | duration_s=462 | mode=background | result=fail
+- bash scripts/k8s.sh (point 7.9, repeated with the filer port) | duration_s=307 | mode=background | result=pass
+- bash scripts/playwright.sh e2e --full --ux (cluster, after point 7.9) | duration_s=749 | mode=background | result=pass
+- bash scripts/ci.sh --foreground (full CI, 14 stages, after point 7.8) | duration_s=567 | mode=background | result=pass
+- bash scripts/k8s.sh (certificate renewal check) | duration_s=133 | mode=background | result=pass
+- bash scripts/k8s.sh (image build context check, second run) | duration_s=134 | mode=background | result=pass
+- bash scripts/k8s.sh (induced migration failure, wrong database host) | duration_s=112 | mode=background | result=fail
 
 ### Agent calls
 - documentation review of scripts/k8s | subagent_type=general-purpose | tokens=124871 | tool_uses=10 | duration_s=132 | mode=background | batch=solo
@@ -901,5 +849,5 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - /sync-docs task improvement-267 | uses=1 | failed=0 | note=one audit agent claimed a missing .env key that exists; one returned its findings instead of writing the file
 - /deep-review | uses=1 | failed=0 | note=documentation, duplication and stale-task findings; about 27 minutes
 - /record-decision | uses=7 | failed=0 | note=wrote the new record from a draft the user had already approved; the index script was blocked once by the hook until the scripts rules were read
-- /sync-docs | uses=1 | failed=0 | note=found stale MCP session wording and a moved test link
+- /sync-docs | uses=3 | failed=0 | note=found stale MCP session wording and a moved test link; on the manifest check and the network policies it found a comment that stopped mid-sentence and header fields that did not match the code; a haiku audit also reported old, unrelated header drift that had to be checked by hand before acting
 - /check-architecture-map | uses=1 | failed=0 | note=n/a

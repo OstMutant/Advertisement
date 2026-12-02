@@ -1509,6 +1509,8 @@ cross-module abstraction.
 
 **Status:** Accepted
 
+**Applied:** 1
+
 **Context:** Hardening `SecurityConfig` from `anyRequest().permitAll()`
 to `anyRequest().denyAll()` (permitting only `vaadinInternalRequestMatcher` and `/health`), to
 guard against future public REST endpoints being accidentally exposed, was proposed and tried.
@@ -1583,6 +1585,8 @@ limit is exceeded) separately from the generic exception handler, showing a dedi
 ## ADR-027: forward-headers-strategy so registration rate limiting sees the real client IP
 
 **Status:** Accepted
+
+**Applied:** 1
 
 **Changed:** 2026-11-29
 

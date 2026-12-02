@@ -139,7 +139,7 @@ Branch `feature/improvement-109-reference-data-pages`, from the current one.
 
 ## Related
 
-- [improvement-267](../../tasks/improvement-267-use-kubernetes-for-the-project.md) found the failure in its cluster.
+- [improvement-267](improvement-267-use-kubernetes-for-the-project.md) found the failure in its cluster.
 - `.claude/rules.md` "View Pattern" / `marketplace-app/CLAUDE.md` — the paginated View pattern
   this view should conform to.
 - `backlog/tasks/improvement-055-ui-vaadin-template-consistency-audit.md` — the broader

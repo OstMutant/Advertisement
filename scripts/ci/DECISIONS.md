@@ -441,6 +441,8 @@ within one 5s cycle of that stage finishing, not after the whole run.
 ## ADR-003: Default stage selection is the most extensive run, not the narrowest
 **Status:** Accepted
 
+**Applied:** 1
+
 **Verified:** 2026-12-02
 
 **Context:** The original design required at least one explicit stage flag (`--unit`, `--e2e`,
@@ -569,7 +571,7 @@ with `--unit`/`--no-unit` and `--integration`/`--no-integration` set accordingly
 
 **Changed:** 2026-12-02
 
-**Applied:** 1
+**Applied:** 2
 
 **Context:** ADR-002's `docker cp`-polled `progress.txt` gives no live per-stage view, no clickable
 trigger, and no run history beyond one text file per run. Dagu (https://github.com/dagucloud/dagu)

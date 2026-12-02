@@ -133,7 +133,7 @@ visibly; both containers are bumped and rebuilt the same way.
 
 **Changed:** 2026-11-30
 
-**Applied:** 1
+**Applied:** 2
 
 **Context:** MinIO Community Edition's GitHub repo was archived upstream 2026-04-25 after a
 maintenance wind-down — license changed Apache 2.0 → AGPLv3 (2025-05), Admin GUI removed, Docker
