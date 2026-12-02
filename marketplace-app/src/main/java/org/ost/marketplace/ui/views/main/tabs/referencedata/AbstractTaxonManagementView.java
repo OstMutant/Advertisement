@@ -1,5 +1,16 @@
 package org.ost.marketplace.ui.views.main.tabs.referencedata;
 
+import java.util.stream.Collectors;
+import java.util.Set;
+import org.springframework.data.domain.PageRequest;
+import org.ost.platform.user.dto.UserSettingsDto;
+import org.ost.platform.taxon.dto.TaxonFilterDto;
+import org.ost.marketplace.ui.views.services.pagination.SettingsPaginationBinding;
+import org.ost.marketplace.ui.views.components.PaginationBar;
+import org.ost.marketplace.ui.query.QueryStatusBar;
+import org.ost.marketplace.ui.query.QueryBlock;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.annotation.PreDestroy;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.VaadinIcon;
@@ -22,8 +33,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import static org.ost.marketplace.services.i18n.I18nKey.REFERENCE_DATA_LOAD_ERROR;
+import static org.ost.marketplace.services.i18n.I18nKey.REFERENCE_DATA_NOTHING_FOUND;
 import static org.ost.marketplace.services.i18n.I18nKey.REFERENCE_DATA_BUTTON_ADD;
+import static org.ost.marketplace.services.i18n.I18nKey.REFERENCE_DATA_TOOLTIP_REFRESH_AVAILABLE;
 import static org.ost.marketplace.services.i18n.I18nKey.REFERENCE_DATA_USAGE_COUNT;
+import static org.ost.marketplace.services.i18n.I18nKey.REFERENCE_DATA_VALIDATION_FAILED;
 
 /** Shared list/row/delete/restore logic for a {@link TaxonType}-backed management screen, parameterized by the concrete City/Category subclass's labels, CSS prefix, and overlay. */
 @Slf4j
@@ -43,8 +58,13 @@ public abstract class AbstractTaxonManagementView extends Div {
     protected abstract TaxonType            getTaxonType();
     protected abstract String               getCssPrefix();
     protected abstract Labels               getLabels();
+    protected abstract QueryStatusBar<TaxonFilterDto> getQueryStatusBar();
+    protected abstract PaginationBar                  getPaginationBar();
+    protected abstract SettingsPaginationBinding      getSettingsPaginationBinding();
 
-    private Div listContainer;
+    private Div          listContainer;
+    private UiIconButton refreshButton;
+    private int          lastKnownTotal = 0;
 
     @PostConstruct
     protected void init() {
@@ -52,42 +72,95 @@ public abstract class AbstractTaxonManagementView extends Div {
 
         listContainer = new Div();
         listContainer.addClassName("taxon-list-container");
+        getPaginationBar().addClassName("taxon-pagination");
 
-        add(listContainer, getOverlay());
+        UiPrimaryButton addButton = new UiPrimaryButton(getSupport().getI18n().get(REFERENCE_DATA_BUTTON_ADD), VaadinIcon.PLUS.create());
+        addButton.addClassName(getCssPrefix() + "-add-button");
+        addButton.addClickListener(_ -> getOverlay().openForCreate(this::refresh, this::checkForChanges));
+        addButton.setVisible(getAccess().canView());
+
+        refreshButton = buildRefreshButton();
+        HorizontalLayout actionsBar = new HorizontalLayout(addButton, refreshButton);
+        actionsBar.addClassName("taxon-actions-bar");
+        actionsBar.setAlignItems(HorizontalLayout.Alignment.CENTER);
+
+        QueryBlock<TaxonFilterDto> queryBlock = getQueryStatusBar().getQueryBlock();
+        add(getQueryStatusBar(), queryBlock, actionsBar, listContainer, getPaginationBar(), getOverlay());
+
+        getPaginationBar().setPageChangeListener(_ -> refresh());
+        queryBlock.addEventListener(() -> {
+            getPaginationBar().setTotalCount(0);
+            refresh();
+        });
+        getSettingsPaginationBinding().register(getPaginationBar(), UserSettingsDto::getTaxonPageSize, this::refresh);
         refresh();
     }
 
-    private void refresh() {
+    @PreDestroy
+    public void destroy() {
+        getSettingsPaginationBinding().unregister();
+    }
+
+    private UiIconButton buildRefreshButton() {
+        UiIconButton button = new UiIconButton(getSupport().getI18n().get(REFERENCE_DATA_TOOLTIP_REFRESH_AVAILABLE), VaadinIcon.REFRESH.create());
+        button.addClassName("taxon-refresh-button");
+        button.setVisible(false);
+        button.addClickListener(_ -> {
+            getPaginationBar().resetToFirstPage();
+            refresh();
+        });
+        return button;
+    }
+
+    private void checkForChanges() {
+        TaxonFilterDto filter = getQueryStatusBar().getQueryBlock().getFilterProcessor().getOriginalFilter();
+        long currentTotal;
         try {
-            listContainer.removeAll();
-            if (!getAccess().canView()) {
-                return;
-            }
+            currentTotal = getTaxonCatalogService().countByType(getTaxonType(), filter);
+        } catch (Exception _) {
+            return;
+        }
+        refreshButton.setVisible(currentTotal != lastKnownTotal);
+    }
 
-            UiPrimaryButton addBtn = new UiPrimaryButton(getSupport().getI18n().get(REFERENCE_DATA_BUTTON_ADD), VaadinIcon.PLUS.create());
-            addBtn.addClassName(getCssPrefix() + "-add-button");
-            addBtn.addClickListener(_ -> getOverlay().openForCreate(this::refresh));
-            listContainer.add(addBtn);
-
-            List<TaxonDto> all     = getTaxonCatalogService().listAllByType(getTaxonType(), Locale.ENGLISH, true);
-            Map<Long, Long> counts = all.isEmpty() ? Map.of() : getTaxonCatalogService().getUsageCounts(getTaxonType());
-
-            List<TaxonDto> active  = all.stream().filter(t -> !t.isDeleted()).toList();
-            List<TaxonDto> deleted = all.stream().filter(TaxonDto::isDeleted).toList();
-
-            if (active.isEmpty() && deleted.isEmpty()) {
-                Span empty = new Span(getSupport().getI18n().get(getLabels().empty()));
+    private void refresh() {
+        listContainer.removeAll();
+        refreshButton.setVisible(false);
+        if (!getAccess().canView()) {
+            getPaginationBar().setTotalCount(0);
+            return;
+        }
+        QueryBlock<TaxonFilterDto> queryBlock = getQueryStatusBar().getQueryBlock();
+        TaxonFilterDto filter = queryBlock.getFilterProcessor().getOriginalFilter();
+        try {
+            int total = Math.toIntExact(getTaxonCatalogService().countByType(getTaxonType(), filter));
+            // Setting the total first moves back from a page that no longer exists.
+            getPaginationBar().setTotalCount(total);
+            lastKnownTotal = total;
+            if (total == 0) {
+                I18nKey message = filter.equals(TaxonFilterDto.empty()) ? getLabels().empty() : REFERENCE_DATA_NOTHING_FOUND;
+                Span empty = new Span(getSupport().getI18n().get(message));
                 empty.addClassName("taxon-empty-state");
                 listContainer.add(empty);
                 return;
             }
-
-            active.forEach(t  -> listContainer.add(buildRow(t, counts.getOrDefault(t.getId(), 0L), false)));
-            deleted.forEach(t -> listContainer.add(buildRow(t, counts.getOrDefault(t.getId(), 0L), true)));
+            PageRequest page = PageRequest.of(getPaginationBar().getCurrentPage(), getPaginationBar().getPageSize(),
+                    queryBlock.getSortProcessor().getOriginalSort().getSort());
+            List<TaxonDto> items = getTaxonCatalogService().getPageByType(getTaxonType(), Locale.ENGLISH, filter, page);
+            Map<Long, Long> counts = items.isEmpty() ? Map.of() : getTaxonCatalogService()
+                    .getUsageCounts(items.stream().map(TaxonDto::getId).collect(Collectors.toSet()));
+            items.forEach(t -> listContainer.add(buildRow(t, counts.getOrDefault(t.getId(), 0L), t.isDeleted())));
+        } catch (ConstraintViolationException ex) {
+            log.warn("Validation error while fetching {}: {}", getTaxonType(), ex.getMessage(), ex);
+            getSupport().getNotification().validationFailed(REFERENCE_DATA_VALIDATION_FAILED, ex);
+            getPaginationBar().setTotalCount(0);
         } catch (Exception ex) {
             log.error("Failed to refresh {} list", getTaxonType(), ex);
-            getSupport().getNotification().error(getLabels().notificationDeleteError(), ex.getMessage());
+            getSupport().getNotification().failure(REFERENCE_DATA_LOAD_ERROR, ex);
             listContainer.removeAll();
+            getPaginationBar().setTotalCount(0);
+        } finally {
+            getQueryStatusBar().update();
         }
     }
 
@@ -110,7 +183,7 @@ public abstract class AbstractTaxonManagementView extends Div {
         row.setAlignItems(HorizontalLayout.Alignment.CENTER);
 
         if (!isDeleted) {
-            nameSpan.addClickListener(_ -> getOverlay().openForView(entity, this::updateRowInPlace));
+            nameSpan.addClickListener(_ -> getOverlay().openForView(entity, this::updateRowInPlace, this::checkForChanges));
         }
 
         Div wrapper = new Div(row);
@@ -127,7 +200,7 @@ public abstract class AbstractTaxonManagementView extends Div {
                 .findFirst()
                 .ifPresent(old -> {
                     int index = listContainer.indexOf(old);
-                    long usageCount = getTaxonCatalogService().getUsageCounts(getTaxonType()).getOrDefault(fresh.getId(), 0L);
+                    long usageCount = getTaxonCatalogService().getUsageCounts(Set.of(fresh.getId())).getOrDefault(fresh.getId(), 0L);
                     Div updated = buildRow(fresh, usageCount, fresh.isDeleted());
                     listContainer.remove(old);
                     listContainer.addComponentAtIndex(index, updated);
@@ -144,7 +217,7 @@ public abstract class AbstractTaxonManagementView extends Div {
             actions.add(restoreBtn);
         } else {
             UiIconButton editBtn = new UiIconButton(getSupport().getI18n().get(getLabels().tooltipEdit()), VaadinIcon.PENCIL.create());
-            editBtn.addClickListener(e -> getOverlay().openForEdit(entity, this::updateRowInPlace));
+            editBtn.addClickListener(e -> getOverlay().openForEdit(entity, this::updateRowInPlace, this::checkForChanges));
 
             UiIconButton deleteBtn = new UiIconButton(getSupport().getI18n().get(getLabels().tooltipDelete()), VaadinIcon.TRASH.create());
             deleteBtn.addClickListener(e -> confirmAndDelete(entity));
@@ -170,7 +243,7 @@ public abstract class AbstractTaxonManagementView extends Div {
                         getSupport().getNotification().accessDenied();
                     } catch (Exception e) {
                         log.error("Error deleting {} id={}", getTaxonType(), entity.getId(), e);
-                        getSupport().getNotification().error(getLabels().notificationDeleteError(), e.getMessage());
+                        getSupport().getNotification().failure(getLabels().notificationDeleteError(), e);
                     }
                 }
         ).open();
@@ -186,7 +259,7 @@ public abstract class AbstractTaxonManagementView extends Div {
             getSupport().getNotification().accessDenied();
         } catch (Exception e) {
             log.error("Error restoring {} id={}", getTaxonType(), entity.getId(), e);
-            getSupport().getNotification().error(getLabels().notificationDeleteError(), e.getMessage());
+            getSupport().getNotification().failure(getLabels().notificationDeleteError(), e);
         }
     }
 }

@@ -1,5 +1,6 @@
 package org.ost.marketplace.ui.views.main.header.account;
 
+import lombok.extern.slf4j.Slf4j;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
@@ -45,6 +46,7 @@ import java.util.stream.Collectors;
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
 /** Provider Profile section in View mode, the default entry point; shows an empty state with Create when no profile exists. */
+@Slf4j
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor
@@ -219,8 +221,9 @@ public class ProviderProfileViewModeHandler extends AbstractViewOverlayModeHandl
                         providerProfileSaveService.delete(profile.getId(), access.getCurrentUserId(), profile.getVersion());
                         notificationService.success(PROVIDER_PROFILE_VIEW_NOTIFICATION_DELETED);
                         params.getOnDeleted().run();
-                    } catch (Exception _) {
-                        notificationService.error(PROVIDER_PROFILE_VIEW_NOTIFICATION_DELETE_ERROR);
+                    } catch (Exception e) {
+                        log.error("Failed to delete provider profile", e);
+                        notificationService.failure(PROVIDER_PROFILE_VIEW_NOTIFICATION_DELETE_ERROR, e);
                     }
                 }
         ).open();

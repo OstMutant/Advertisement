@@ -1,4 +1,4 @@
-# improvement-267: Minor review fixes: empty-page enrichment in REST lists, `@Min(0)` on `page`, MCP reply-deletion description, tab switch on a deleted profile, gallery snapshot reload, redundant lookup in `UserProfileService.save`
+# improvement-269: Minor review fixes: empty-page enrichment in REST lists, `@Min(0)` on `page`, MCP reply-deletion description, tab switch on a deleted profile, gallery snapshot reload, redundant lookup in `UserProfileService.save`
 
 **Type:** improvement
 **Module:** `marketplace-rest-api/src/main/java/org/ost/restapi/api/` (`AdvertisementApiController`, `ProviderProfileApiController`, `UserApiController`, `FeedbackApiController`, `ModerationApiController`), `marketplace-mcp/src/main/java/org/ost/mcp/tools/FeedbackTools.java`, `marketplace-app/src/main/java/org/ost/marketplace/ui/views/main/MainView.java`, `marketplace-app/src/main/java/org/ost/marketplace/ui/views/components/attachment/AttachmentGallery.java`, `marketplace-orchestrator/src/main/java/org/ost/orchestrator/services/UserProfileService.java`, `marketplace-app/src/main/java/org/ost/marketplace/ui/query/sort/CustomSort.java` (open question only)

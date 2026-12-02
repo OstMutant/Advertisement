@@ -2,6 +2,71 @@
 
 ---
 
+## ADR-021: Each workload admits only its known callers, and the deploy script checks that a stranger is refused
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Context:** The application's namespace had no network policy, so any pod reached the application's management port, the database and the storage ports. The callers are few and known: the ingress controller reaches the application and the storage's master UI; the application and the migration Job reach the database; the application reaches the storage's S3 port; the bucket Job reaches the storage's master and filer gRPC ports; a browser reaches the S3 port through the node port.
+
+**Decision:** One ingress `NetworkPolicy` per workload, none for egress. The database admits its port from the application and the migration Job only. The storage admits the S3 port from the application and from outside the pod network (`ipBlock` excluding the pod network; its node-port Service keeps the caller's address with `externalTrafficPolicy: Local`, as Headlamp's does), the master port from the ingress controller's pods and the bucket Job, and the gRPC ports of the master and of the filer, which the container does not name, from the bucket Job only. The application admits its application port from the ingress controller's pods only and has no rule for its management port; its policy is in the local overlay, as the ingress controller's namespace differs per environment. Probes come from the node and are not cut. The deploy script checks from a pod that must be refused, for every rule, and retries until the refusal shows. A new caller of one of these services needs its own rule.
+
+**Consequences:** A pod that is refused fails to start or to answer, and the deploy script then fails on the step that needs it (the bucket Job showed this). A cluster whose network plugin does not enforce policies fails the refusal checks.
+
+**Rejected alternatives:** A default-deny policy for the whole namespace (every new pod, a Job included, would first need a rule); egress policies (more rules for the same threat); one shared policy for all workloads (the callers of each target would not stand beside it).
+
+---
+
+## ADR-020: The application scales on CPU and memory, and the heap cap sets the memory target
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Context:** A user's session lives in the memory of one instance, which the ingress keeps the user on. Measured on the single 4-CPU node: more replicas gave no more throughput, as the pods, the database, the ingress and the load generator share the same CPUs; a live session costs about 2.5-2.8 MiB; the heap is capped at half of the 2 GiB limit, so one pod holds about 300 sessions, and memory is not returned after they end.
+
+**Decision:** A HorizontalPodAutoscaler in the local overlay only scales the application from 2 to 3 replicas (a fourth pod's requests do not fit the node) on two resource metrics, both as a share of the pod's request: CPU at 70% and memory at 55%, about 1.1 GiB, reached near 220 sessions, before the heap is full. The memory target comes from the heap cap, not from the 2 GiB limit. Scale-down waits 120 s and removes one pod per 60 s. A PodDisruptionBudget in the base, `maxUnavailable: 1`, lets a drain take down one pod at a time. The overlay keeps `replicas` equal to the autoscaler's minimum, so each apply returns to two pods.
+
+**Consequences:** Memory scale-down is slow, as the heap is not returned until a pod restarts. With one replica the budget protects nothing. The figures hold for one node and are measured again when the cluster has more.
+
+**Rejected alternatives:** Scaling on the number of sessions (needs a metrics adapter, another component, and gives no gain on one node); a memory target of 70% or more (the heap cap keeps the working set below 1.4 GiB, so it never triggers); CPU only (sessions fill memory long before the CPU rises).
+
+---
+
+## ADR-019: HTTPS enters the cluster through an Ingress served by Traefik, and Tomcat reads the proxy headers there
+
+**Status:** Accepted
+
+**Changed:** 2026-11-29
+
+**Applied:** 1
+
+**Context:** Browser access to the cluster needs TLS in front of the application. The community ingress-nginx controller is retired.
+
+**Decision:** `Ingress` objects served by Traefik, installed from plain manifests with a pinned version; the local certificate is self-signed and kept only in a Secret. Tomcat reads the proxy headers there (`server.forward-headers-strategy: native`, set by the application's `prod` profile), because with `framework` the session cookie of an HTTPS request had no `Secure` attribute.
+
+**Rejected alternatives:** ingress-nginx (no security fixes); Gateway API (an Ingress is what is needed here, and it stays supported though frozen); `server.servlet.session.cookie.secure=true` (would also mark the cookie of the plain-HTTP access the browser tests use).
+
+**History:**
+- 2026-11-29: was `native` set by the cluster configuration only, the application's own default unchanged; now set by the application's `prod` profile; reason: with `framework` the session cookie of an HTTPS request had no `Secure` attribute outside the cluster too.
+
+---
+
+## ADR-018: Kubernetes manifests are Kustomize folders: one base and one overlay per environment
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Context:** The cluster needs settings that differ between environments, and a project script applies the manifests through `kubectl`.
+
+**Decision:** Plain YAML manifests with Kustomize, which is built into `kubectl`. The base holds what every environment shares and an overlay per environment changes it; the in-cluster database and storage stay outside the overlays. Values owned by `.env` or the Compose files are placeholders the script fills after rendering. Only the local environment is deployed; the production-like one is checked by a server-side dry run.
+
+**Rejected alternatives:** Helm (templates hide the resulting objects, and nothing is distributed as a package); a full copy of the manifests per environment.
+
+---
+
 ## ADR-017: AI dev containers (Claude Code, opencode) install their CLI with an explicit tag and `--engine-strict`; versions are Dockerfile ARGs, Node 24
 
 **Status:** Accepted
@@ -66,7 +131,9 @@ visibly; both containers are bumped and rebuilt the same way.
 
 **Status:** Accepted
 
-**Applied:** 1
+**Changed:** 2026-11-30
+
+**Applied:** 2
 
 **Context:** MinIO Community Edition's GitHub repo was archived upstream 2026-04-25 after a
 maintenance wind-down — license changed Apache 2.0 → AGPLv3 (2025-05), Admin GUI removed, Docker
@@ -78,20 +145,27 @@ replacement local S3-compatible storage backend for `scripts/deploy-and-run/`'s 
 actively maintained (36+ committers/12mo, 35.3k stars). The image is pinned to an explicit
 version tag, bumped on purpose, not left on `latest`. `weed server -s3` runs
 master+volume+filer+S3-gateway as one process; `s3.json` identities (admin write + anonymous
-bucket-scoped read) generated inline at container startup from `.env`-sourced credentials, passed
-as real container environment variables (not embedded in the generating shell string, to avoid
-outer-shell substitution corrupting the JSON before escaping runs). Readiness is checked via the
+bucket-scoped read) are written at container startup from `.env`-sourced credentials, passed as real
+container environment variables (not embedded in the generating shell string, to avoid outer-shell
+substitution corrupting the JSON before escaping runs), by `scripts/utils/seaweedfs-s3-config.sh`,
+shared by the deploy script (which places its text in front of the container command) and the cluster
+script. The bucket is created by
+`scripts/utils/seaweedfs-bucket.sh`, shared by the deploy script and the cluster's bucket Job (which
+gets it through a ConfigMap); `docker-compose.seaweedfs.yml` keeps its own copy of both. Readiness is checked via the
 S3 gateway port alone (not the master's `/cluster/status` too) — a single readiness check,
 matching the same "one readiness mechanism, not two" principle `scripts/ci/DECISIONS.md` already
 established for a different service. A shared entrypoint script mounted via host-path bind mount
-was attempted first to avoid duplicating this logic between `run.sh`'s raw `docker run` path and
-`docker-compose.seaweedfs.yml`; reverted because host-path bind mounts don't work reliably in this
+was tried for the Compose file and reverted because host-path bind mounts don't work reliably in this
 sandbox — the same pre-existing constraint `scripts/ci/DECISIONS.md` documents for its own
-container-source-sync mechanism — so duplication between the two paths is accepted as a trade-off.
+container-source-sync mechanism — so the Compose copy is accepted as a trade-off.
 
 **Rejected alternatives:** Garage (AGPLv3-licensed, far smaller community — 83 contributors total
 vs. SeaweedFS's active base) was considered and rejected on license + maintenance-activity
 grounds.
+
+**History:**
+- 2026-11-29: was one inline copy in each of the deploy script and the Compose file; now one shared writer for the deploy and cluster scripts plus the Compose copy; reason: the cluster script needs the same identities, and one writer serves both scripts.
+- 2026-11-30: was the bucket creation written separately in the Compose file, the deploy script and the cluster Job; now one shared script for the deploy script and the Job, plus the Compose copy; reason: a change of the command had to be repeated in three places.
 
 ---
 

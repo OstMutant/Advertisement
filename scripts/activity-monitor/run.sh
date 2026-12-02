@@ -80,6 +80,20 @@ declare -A STEP_LABELS=(
   ["playwright.sh:restart-app"]="Restart app"
   ["playwright.sh:arg-parsing"]="Argument parsing"
   ["playwright.sh:playwright-run"]="Playwright run"
+  ["k8s.sh:settings"]="Settings"
+  ["k8s.sh:cluster"]="Cluster"
+  ["k8s.sh:image"]="Image"
+  ["k8s.sh:ingress-controller"]="Ingress controller"
+  ["k8s.sh:secrets"]="Secrets"
+  ["k8s.sh:services"]="Services"
+  ["k8s.sh:bucket"]="Bucket"
+  ["k8s.sh:checks"]="Service checks"
+  ["k8s.sh:migrations"]="Migrations"
+  ["k8s.sh:application"]="Application"
+  ["k8s.sh:usage-figures"]="Usage figures"
+  ["k8s.sh:web-interface"]="Web interface"
+  ["k8s.sh:production-overlay"]="Production overlay"
+  ["k8s.sh:cleanup"]="Cleanup"
 )
 
 # Real container name per step; used for the "docker logs" failure pointer, and a container dying mid-step is a stronger stall signal than silence.
@@ -132,6 +146,20 @@ declare -A STEP_DESCRIPTIONS=(
   ["playwright.sh:restart-app"]="restarts marketplace-app after a DB reset"
   ["playwright.sh:arg-parsing"]="validates the requested spec/scenario name"
   ["playwright.sh:playwright-run"]="runs the Playwright suite itself"
+  ["k8s.sh:settings"]="reads the settings from .env"
+  ["k8s.sh:cluster"]="creates or starts the cluster and its namespaces"
+  ["k8s.sh:image"]="builds the application image and loads it into the cluster"
+  ["k8s.sh:ingress-controller"]="applies Traefik and waits for it"
+  ["k8s.sh:secrets"]="creates or updates the Secrets and the certificate"
+  ["k8s.sh:services"]="deploys the database and the storage"
+  ["k8s.sh:bucket"]="creates the storage bucket"
+  ["k8s.sh:checks"]="checks that the database and the storage answer"
+  ["k8s.sh:migrations"]="runs the database migrations in a Job"
+  ["k8s.sh:application"]="deploys the application and checks it through the ingress"
+  ["k8s.sh:usage-figures"]="deploys the metrics server"
+  ["k8s.sh:web-interface"]="deploys Headlamp and checks its access"
+  ["k8s.sh:production-overlay"]="validates the production-like overlay in a dry run"
+  ["k8s.sh:cleanup"]="removes unused settings objects and earlier images"
 )
 
 # Script basename -> ordered list of the step ids that actually get their OWN
@@ -152,6 +180,7 @@ declare -A SCRIPT_STEP_SEQUENCE=(
   ["run-all-tests.sh"]="run-all-tests"
   ["sonar.sh"]="sonar-analysis"
   ["playwright.sh"]="playwright-run"
+  ["k8s.sh"]="settings cluster image ingress-controller secrets services bucket checks migrations application usage-figures web-interface production-overlay cleanup"
 )
 
 # Step ids (space-separated, must be a contiguous run within the matching SCRIPT_STEP_SEQUENCE
@@ -178,6 +207,7 @@ declare -A SCRIPT_PROFILE_MAP=(
   ["run-all-tests.sh"]="agentic"
   ["sonar.sh"]="agentic"
   ["playwright.sh"]="agentic"
+  ["k8s.sh"]="agentic"
 )
 
 # ── Step state (populated by the profile's try_mechanical_format, read by render_tree). Keyed by

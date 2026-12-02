@@ -13,15 +13,15 @@
 #   already use (build-and-test.sh, deploy-and-run.sh, playwright/run.sh, sonar.sh).
 # Usage: bash scripts/ci/run.sh [flags]
 #   (no flags)               -- most extensive run: unit + integration + e2e + api_flows + sonar +
-#                                archunit_metrics + lint + shellcheck + docs
+#                                archunit_metrics + lint + shellcheck + manifests + docs
 #   --unit                   -- run the unit stage
 #   --integration            -- run the integration stage (always applies the Testcontainers
-#                                sandbox workaround internally -- see DECISIONS.md)
+#                                sandbox workaround internally -- see .claude/nav/adr-index.md)
 #   --e2e                    -- run the e2e stage
 #   --api-flows              -- run the API collection flows (REST and MCP, once per role) on their own stack
 #   --sonar                  -- run the sonar stage
 #   --all                    -- unit + integration + e2e + api_flows (no sonar)
-#   --docs-only              -- skip unit/integration/e2e/api_flows/sonar/archunit_metrics/lint/shellcheck
+#   --docs-only              -- skip unit/integration/e2e/api_flows/sonar/archunit_metrics/lint/shellcheck/manifests
 #                                entirely (build then straight to pipeline_metrics/docs) -- the
 #                                fastest real path for testing the docs stage/sync_artifacts
 #                                alone, minutes not dozens of minutes
@@ -36,10 +36,9 @@
 #   --reset-ci-cache         -- wipe the CI's own build caches (ci-maven-cache and ci-vaadin-cache) and remove the
 #                                Sonar scanner container before the build, so the run starts with no cached
 #                                dependencies, jars or Node.js (off by default; the next run downloads them again)
-#   --teardown-e2e-after     -- tear down the isolated e2e stack after the run (off by default --
-#                                leaving it up is the debugging-friendly default, so a failed run's
-#                                containers/logs/DB state are still there to inspect without having
-#                                to remember a flag ahead of time)
+#   --teardown-e2e-after     -- tear down the isolated e2e stack after the run (the default)
+#   --keep-e2e-stack         -- leave the isolated e2e stack up after the run, to inspect a failed run's
+#                                containers, logs and database
 #   --foreground              -- block and stream this run's output instead of firing it and
 #                                 returning immediately; also syncs artifacts (see Outputs)
 #                                 automatically once the run finishes
@@ -55,6 +54,10 @@
 #   --no-shellcheck                   -- skip the ShellCheck stage (on by default -- error severity
 #                                         only, see ci.yaml; shellcheck itself is baked into the
 #                                         ci-runner image, no other container involved)
+#   --no-manifests                    -- skip the manifest check (on by default -- renders the
+#                                         Kubernetes manifests and validates them against the
+#                                         Kubernetes schemas, no cluster involved, see
+#                                         scripts/k8s/check-manifests.sh)
 #   --sync-artifacts                 -- pull whatever architecture-metrics.json/
 #                                        pipeline-metrics.json/architecture-model.json/
 #                                        architecture-map.html/Playwright report/unit+integration
@@ -62,7 +65,8 @@
 #                                        the host, without triggering a new run (automatic after
 #                                        --foreground; needed manually after a background run, or
 #                                        after triggering a run directly from Dagu's own web UI)
-# Uses: bash, docker, curl, scripts/utils/agentic-output.sh
+# Uses: bash, docker, sed, grep, awk, tr, seq, sleep, date, stat, sort, tail, mktemp, rm, dirname,
+#   basename, scripts/utils/agentic-output.sh
 #   (emit_agentic_success_block/emit_agentic_error_block), scripts/utils/project-label.sh,
 #   scripts/utils/session-id.sh, scripts/utils/sync-source.sh, scripts/utils/docker-pull-retry.sh
 #   (docker_pull_missing_bases, docker_pull_missing_retry), python3
@@ -79,20 +83,22 @@
 #   that remain running on the host after this script exits. The ci-runner container's Dagu web
 #   UI, reachable at http://localhost:8082 through the ci-runner-dagu-proxy sidecar (ci-runner
 #   itself runs --network host, whose bound ports aren't reachable from a real browser in this
-#   sandbox -- see DECISIONS.md). With --foreground or --sync-artifacts, also refreshes onto the
+#   sandbox -- see .claude/nav/adr-index.md). With --foreground or --sync-artifacts, also refreshes onto the
 #   host: scripts/build-and-test/reports/architecture-metrics.json, scripts/ci/reports/
-#   pipeline-metrics.json, (whenever the docs stage ran and regenerated them)
-#   docs/architecture/data/architecture-model.json, docs/architecture/architecture-map.html and
-#   .claude/nav/adr-index.md,
+#   pipeline-metrics.json, docs/architecture/data/architecture-model.json,
+#   docs/architecture/architecture-map.html and .claude/nav/adr-index.md (a failed copy of any of
+#   them fails the sync, as does one of the Sonar report when the sonar stage was selected),
 #   plus (whenever the matching stage ran) playwright/pw-report/, scripts/logs/playwright/,
 #   scripts/build-and-test/reports/advertisement-build-only-*/,
 #   scripts/logs/build-and-test/advertisement-build-only-*/,
-#   integration-tests/reports/, scripts/sonar/report/report.html, and scripts/logs/sonar/.
+#   integration-tests/reports/, scripts/sonar/report/report.html and scripts/logs/sonar/, and the
+#   session-info.txt files under scripts/logs/ and in scripts/ci/reports/.
 # Returns: 0 on success; non-zero on an unrecognized flag, image-build failure, Dagu-startup
-#   failure, a ci DAG run already being in progress (refused: concurrent runs collide on the
-#   shared e2e ci-* stack), or (--foreground only) either a failed DAG stage or a failed
-#   docker cp of architecture-model.json/architecture-map.html/adr-index.md back to the host --
-#   these last two are reported distinctly ("A ci DAG stage failed" vs "Every ci DAG stage passed,
+#   failure, a failed streaming of the working tree into the container, a failed docker cp of
+#   architecture-model.json/architecture-map.html/adr-index.md back to the host (with --foreground
+#   or --sync-artifacts), a ci DAG run already being in progress (refused: concurrent runs collide
+#   on the shared e2e ci-* stack), or (--foreground only) a failed DAG stage --
+#   the failed DAG stage and the failed docker cp are reported distinctly ("A ci DAG stage failed" vs "Every ci DAG stage passed,
 #   but ... sync ... failed") so the failure line names where it broke. A backgrounded run always
 #   returns 0 once triggered, regardless of how the DAG run itself later finishes. Each run is
 #   given a self-assigned id (`dagu start -r`), printed as "Dagu run id: <id>", surfaced as the
@@ -127,7 +133,7 @@ STAGE_E2E=""
 STAGE_API_FLOWS=""
 STAGE_SONAR=""
 STAGE_DOCS=1
-TEARDOWN_AFTER="false"
+TEARDOWN_AFTER="true"
 RESET_E2E_STACK="false"
 RESET_CI_CACHE="false"
 FOREGROUND=""
@@ -135,19 +141,12 @@ REBUILD=""
 ARCHUNIT_METRICS="true"
 LINT="true"
 SHELLCHECK="true"
+MANIFESTS="true"
 SYNC_ARTIFACTS_ONLY=""
 PLAYWRIGHT_ARGS="e2e --full --ux"
 ANY_STAGE_FLAG=""
 
-#######################################
-# Copies a container file to the host: a direct docker cp first, and only when that fails a copy to a temp file that a throwaway
-# bind-mount container renames into place (a WSL2 DrvFs mount refuses an in-place overwrite with "permission denied", also for cp -f and mv;
-# a rename succeeds). It runs here, on the real host, because docker cp resolves its local side in the caller's own filesystem.
-# The log of every copy is appended inside $CONTAINER (/tmp/ci-sync-diag.log), the one place whoever triggered the run can read.
-# Callers whose file the docs stage regenerates in place treat a non-zero return as a failed sync; metrics copies are best-effort.
-# Arguments: $1 source (container:path), $2 host destination, $3 label for the log.
-# Returns: 0 when the file reached the host, non-zero otherwise.
-#######################################
+# Copies a container file to the host, falling back to a temp-file rename that a WSL2 DrvFs mount accepts; each copy is logged in $CONTAINER at /tmp/ci-sync-diag.log; returns 0 when the file reached the host.
 docker_cp_diag() {
   local src="$1" dst="$2" label="$3" out rc tmp tmp_dir tmp_name dst_dir dst_name direct_out
   direct_out="$(docker cp "$src" "$dst" 2>&1 >/dev/null)"
@@ -258,10 +257,11 @@ for arg in "$@"; do
     --e2e)               STAGE_E2E=1; ANY_STAGE_FLAG=1 ;;
     --api-flows)          STAGE_API_FLOWS=1; ANY_STAGE_FLAG=1 ;;
     --sonar)              STAGE_SONAR=1; ANY_STAGE_FLAG=1 ;;
-    --docs-only)           ANY_STAGE_FLAG=1; ARCHUNIT_METRICS="false"; LINT="false"; SHELLCHECK="false" ;;
+    --docs-only)           ANY_STAGE_FLAG=1; ARCHUNIT_METRICS="false"; LINT="false"; SHELLCHECK="false"; MANIFESTS="false" ;;
     --no-docs)             STAGE_DOCS="" ;;
     --all)                 STAGE_UNIT=1; STAGE_INTEGRATION=1; STAGE_E2E=1; STAGE_API_FLOWS=1; ANY_STAGE_FLAG=1 ;;
     --teardown-e2e-after)  TEARDOWN_AFTER="true" ;;
+    --keep-e2e-stack)      TEARDOWN_AFTER="false" ;;
     --reset-e2e-stack)     RESET_E2E_STACK="true" ;;
     --reset-ci-cache)      RESET_CI_CACHE="true" ;;
     --foreground)          FOREGROUND=1 ;;
@@ -269,6 +269,7 @@ for arg in "$@"; do
     --no-archunit-metrics) ARCHUNIT_METRICS="false" ;;
     --no-lint)             LINT="false" ;;
     --no-shellcheck)       SHELLCHECK="false" ;;
+    --no-manifests)        MANIFESTS="false" ;;
     --sync-artifacts)      SYNC_ARTIFACTS_ONLY=1 ;;
     --playwright-args)     NEXT=playwright-args ;;
     *)
@@ -450,6 +451,7 @@ DAGU_PARAMS=(
   "archunit_metrics=$ARCHUNIT_METRICS"
   "lint=$LINT"
   "shellcheck=$SHELLCHECK"
+  "manifests=$MANIFESTS"
   "docs=$(bool "$STAGE_DOCS")"
   "teardown_e2e_after=$TEARDOWN_AFTER"
   "reset_e2e_stack=$RESET_E2E_STACK"

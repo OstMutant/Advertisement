@@ -142,7 +142,7 @@ public class ApiKeysViewModeHandler extends AbstractViewOverlayModeHandler
             emptyText.setVisible(keys.isEmpty());
         } catch (Exception ex) {
             log.error("Failed to load API keys", ex);
-            notificationService.error(API_KEYS_VIEW_NOTIFICATION_LOAD_ERROR);
+            notificationService.failure(API_KEYS_VIEW_NOTIFICATION_LOAD_ERROR, ex);
             grid.setItems(List.of());
             grid.setVisible(false);
             emptyText.setVisible(true);
@@ -169,7 +169,7 @@ public class ApiKeysViewModeHandler extends AbstractViewOverlayModeHandler
             notificationService.error(API_KEYS_VIEW_NOTIFICATION_NOT_FOUND);
         } catch (Exception ex) {
             log.error("Failed to revoke API key {}", key.id(), ex);
-            notificationService.error(API_KEYS_VIEW_NOTIFICATION_REVOKE_ERROR);
+            notificationService.failure(API_KEYS_VIEW_NOTIFICATION_REVOKE_ERROR, ex);
         }
         refresh();
     }

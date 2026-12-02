@@ -8,11 +8,11 @@ import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.taxon.dto.TaxonSnapshotDto;
 import org.ost.platform.taxon.model.TaxonDeletedException;
 import org.ost.platform.taxon.model.TaxonNotDeletedException;
+import org.ost.platform.taxon.dto.TaxonFilterDto;
 import org.ost.platform.taxon.model.TaxonType;
 import org.ost.taxon.config.TaxonProperties;
 import org.ost.taxon.entities.Taxon;
 import org.ost.taxon.entities.TaxonTranslation;
-import org.ost.taxon.repository.TaxonFilter;
 import org.ost.taxon.repository.TaxonRepository;
 import org.ost.taxon.repository.TaxonTranslationRepository;
 import org.springframework.data.domain.Pageable;
@@ -116,8 +116,12 @@ public class TaxonService {
 
     // ── Query ────────────────────────────────────────────────────────────────
 
-    public List<Taxon> listByType(@NonNull TaxonType type, @NonNull TaxonFilter filter, @NonNull Pageable pageable) {
+    public List<Taxon> listByType(@NonNull TaxonType type, @NonNull TaxonFilterDto filter, @NonNull Pageable pageable) {
         return taxonRepository.findAllByType(type, filter, pageable);
+    }
+
+    public long countByType(@NonNull TaxonType type, @NonNull TaxonFilterDto filter) {
+        return taxonRepository.countByType(type, filter);
     }
 
     public Optional<Taxon> findById(@NonNull Long id) {

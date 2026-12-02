@@ -1,0 +1,60 @@
+# Description: What every environment shares: the application, the database migration Job, the Ingress,
+#   the PodDisruptionBudget that lets one application pod at a time be taken down, and the ConfigMap "app-config" with the settings that do not differ between environments (the prod
+#   profile, the database port, a Java heap of at most half the container's memory with the G1
+#   collector, Tomcat session metrics, an MCP server without sessions, and a management port 8081 with
+#   Prometheus metrics, while /livez and /readyz are answered on the application port, readiness
+#   including the database and the drain marker file). The generated ConfigMap name ends in a hash of
+#   its content, so a changed setting replaces the application pod. Both workloads get the same
+#   environment through one patch; LIQUIBASE_SHOULD_RUN is set on each, false on the application and
+#   true on the Job, so only the Job changes the schema; these entries win over the same name in the
+#   ConfigMap or the Secret "app". The ConfigMap and the Job carry the label
+#   "advertisement/before-app", as they have to exist before the application.
+# Usage: included by an environment overlay, never applied on its own.
+# Env: None.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - app.yaml
+  - migration-job.yaml
+  - ingress.yaml
+  - pod-disruption-budget.yaml
+patches:
+  - path: app-environment.yaml
+    target:
+      labelSelector: advertisement/app-environment=true
+  - target:
+      kind: Job
+      name: migrate
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: LIQUIBASE_SHOULD_RUN
+          value: "true"
+  - target:
+      kind: Deployment
+      name: app
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: LIQUIBASE_SHOULD_RUN
+          value: "false"
+configMapGenerator:
+  - name: app-config
+    options:
+      labels:
+        advertisement/before-app: "true"
+    literals:
+      - SPRING_PROFILES_ACTIVE=prod
+      - DB_PORT=5432
+      - MANAGEMENT_SERVER_PORT=8081
+      # No MCP session in one instance's memory, so any instance answers any call
+      - SPRING_AI_MCP_SERVER_PROTOCOL=STATELESS
+      - MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health,metrics,prometheus
+      - MANAGEMENT_ENDPOINT_HEALTH_PROBES_ADDADDITIONALPATHS=true
+      - MANAGEMENT_ENDPOINT_HEALTH_GROUP_READINESS_INCLUDE=readinessState,db,drain
+      # Created by a stopping pod before it stops, see app.yaml
+      - MARKETPLACE_DRAIN_MARKERFILE=/tmp/draining
+      - SERVER_TOMCAT_MBEANREGISTRY_ENABLED=true
+      - JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=50.0 -XX:+UseG1GC

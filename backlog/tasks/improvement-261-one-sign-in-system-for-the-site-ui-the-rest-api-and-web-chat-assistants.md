@@ -14,7 +14,7 @@ Work is paused after phase 1 steps 1.1 and 1.2; the phase 1 gate has not run yet
 - **Next, the phase 1 gate:** `/code-review`, `/sync-docs`, `/check-architecture-map`, then the full CI (`bash scripts/ci.sh`). The CI database container `ci-advertisement-db` still holds the old change-set row `01-apikey-schema`; reset it once if the CI run does not do that itself. Then phase 2.
 - **State of the machine at the snapshot:** the working tree was clean on this branch; the development database was reset and the application ran at `http://localhost:8081` (stop it with `/docker-clean` if the ports are needed).
 - **To resume:** `git switch feature/improvement-261-sign-in-server`; if `feature/backlog-work` moved meanwhile, merge it into this branch first; read this section and "Executor steps", and start with the phase 1 gate.
-- **Open items for the owner, not blocking:** the fate of the API keys (question 3 of the design); the Thymeleaf idea for exporting advertisements is deferred; the open question about the `promoted` sort display sits in [improvement-267](improvement-267-minor-review-fixes-rest-list-enrichment-page-validation-mcp-description-ui-cleanups.md).
+- **Open items for the owner, not blocking:** the fate of the API keys (question 3 of the design); the Thymeleaf idea for exporting advertisements is deferred; the open question about the `promoted` sort display sits in [improvement-269](improvement-269-minor-review-fixes-rest-list-enrichment-page-validation-mcp-description-ui-cleanups.md).
 
 ## Current state (checked on 2026-11-23)
 
@@ -647,6 +647,14 @@ The links the research used (link, what was taken); the evidence for each claim 
 - https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http - MCP 2026-07-28 Streamable HTTP: Mcp-Method and Mcp-Name headers REQUIRED for clients and must match the body; Origin must be validated; sessions removed
 - https://docs.spring.io/spring-security/reference/7.1/servlet/oauth2/login/core.html - CommonOAuth2Provider pre-defines Google, GitHub, Facebook, X and Okta; social login is oauth2Login on the same login page chain
 
+## Phase: running in several instances in the Kubernetes cluster (moved here from improvement-267, step 5.3, 2026-12-02)
+
+Runs after the sign-in server is written, as the counters sit behind its sign-in filter. The local cluster of [improvement-267](../completed/tasks/improvement-267-use-kubernetes-for-the-project.md) runs two or more instances; until this phase every instance counts failed attempts on its own, so with two instances a limit is up to twice as high.
+
+1. Shared failure counters. Decision of the user (2026-11-27): the counters live in the database, switched on by a setting and in memory by default; preferably in an existing starter, no new module; the cleanups get no run marker. Every current and planned limit uses `FailureRateLimiter` (improvement-262 adds one more the same way), so only the storage behind it changes, once, after the new sign-in filter exists; the owner of the table is chosen then, between the `auth` starter and the user starter. This fit comes from the plan of this task, not from code.
+2. Cluster settings the sign-in server needs: the `AUTH_*` values as a Secret and settings (the signing key is read from the settings and passes and consents are kept in the database, which suits several instances); sticky sessions, as the login pages use the HTTP session; whether several instances may register the site's client at start-up at once (to be checked); one public sign-in address, while the cluster answers on `http://localhost:8091` (browser tests) and `https://localhost:8443`, so sign-in will most likely work on one of them only and one is chosen.
+3. Overlaps when the branches met (resolved 2026-12-02): the decision record of this task became ADR-105 (the cluster branch keeps ADR-097 to ADR-104), the small-fixes task of this branch became improvement-269 (improvement-267 is the cluster task), and the starter rename was carried into the new base class of the MCP end-to-end test; still to watch: both branches change `SecurityConfig` (actuator rules in the cluster branch, the sign-in chains here).
+
 ## Related
 
 - [improvement-257](../completed/tasks/improvement-257-mcp-tool-layer-duplicates-the-rest-api-find-the-simplest-way-to-remove-it.md): the web-chat scenario. Its sign-in decisions 5 to 8 are handled here.
@@ -670,7 +678,7 @@ The links the research used (link, what was taken); the evidence for each claim 
 - haiku_decomposition_used: yes
 - haiku_decomposition_dispatch_count: 2
 - haiku_decomposition_rework_needed: 1 / 2
-- adrs_referenced: ADR-078 (marketplace-app), ADR-087 (marketplace-app), ADR-088 (marketplace-app), ADR-092 (marketplace-app), ADR-097 (marketplace-app)
+- adrs_referenced: ADR-078 (marketplace-app), ADR-087 (marketplace-app), ADR-088 (marketplace-app), ADR-092 (marketplace-app), ADR-105 (marketplace-app)
 
 ### Agent calls
 - deep research of the sign-in design and the plan | subagent_type=deep-researcher | tokens=253236 | tool_uses=108 | duration_s=5902 | mode=background | batch=solo

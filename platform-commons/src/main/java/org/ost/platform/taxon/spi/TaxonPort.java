@@ -5,8 +5,10 @@ import org.ost.platform.core.model.EntityType;
 import org.ost.platform.core.model.SqlColumn;
 import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.taxon.dto.TaxonDto;
+import org.ost.platform.taxon.dto.TaxonFilterDto;
 import org.ost.platform.taxon.dto.TaxonTranslationDto;
 import org.ost.platform.taxon.model.TaxonType;
+import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 import java.util.Locale;
@@ -20,11 +22,7 @@ import java.util.Set;
  */
 public interface TaxonPort {
 
-    /**
-     * Replaces all taxon assignments for an entity with the union of the given ids in one transaction; every id must exist
-     * (a soft-deleted one counts) and be of the type it is listed under, otherwise {@code IllegalArgumentException} and nothing
-     * changes. A type absent from the map means none of that type.
-     */
+    /** Replaces an entity's taxon assignments in one transaction; an unknown id or one listed under another type (a soft-deleted id counts) throws {@code IllegalArgumentException} and changes nothing, and a type absent from the map means none. */
     void replaceAssignments(@NonNull EntityType entityType, @NonNull Long entityId,
                             @NonNull Map<TaxonType, Set<Long>> idsByType);
 
@@ -59,25 +57,26 @@ public interface TaxonPort {
 
     // ── Management operations ───────────────────────────────────────────────
 
-    /** All entries of a given type, optionally including soft-deleted ones, localised. */
-    List<TaxonDto> listAllByType(@NonNull TaxonType type, @NonNull Locale locale, boolean includeDeleted);
+    /** One page of the entries of a type matching the filter, localised and sorted as the page asks. */
+    List<TaxonDto> getPageByType(@NonNull TaxonType type, @NonNull Locale locale, @NonNull TaxonFilterDto filter,
+                                 @NonNull Pageable pageable);
+
+    /** How many entries of a type match the filter. */
+    long countByType(@NonNull TaxonType type, @NonNull TaxonFilterDto filter);
 
     /** All locale translations for a given taxon entry. */
     List<TaxonTranslationDto> getTranslations(@NonNull Long taxonId);
 
-    /** Usage counts (assignment count) per taxon id for all entries of a given type. */
-    Map<Long, Long> getUsageCounts(@NonNull TaxonType type);
+    /** Assignment count per taxon id, for the given ids; an id without assignments is absent. */
+    Map<Long, Long> getUsageCounts(@NonNull Set<Long> taxonIds);
 
-    /** Creates a new taxon entry with the given translations. Returns the new entry's id. */
+    /** Creates a taxon entry with the given translations and returns its id. */
     Long create(@NonNull TaxonType type, @NonNull Map<Locale, TaxonTranslationDto> translations, Long actorId);
 
-    /** Updates all translations for the given taxon entry. {@code version} must be the value the
-     *  caller last read; a stale value throws {@link org.ost.platform.core.StaleWriteException}. */
+    /** Updates all translations of the entry; a {@code version} other than the one last read throws {@link org.ost.platform.core.StaleWriteException}. */
     void update(@NonNull Long id, @NonNull Map<Locale, TaxonTranslationDto> translations, Long actorId, Long version);
 
-    /** Soft-deletes the given taxon entry and, when an actor id is given and the audit starter is present, records the
-     *  deletion in the audit log. {@code version}
-     *  must be the value the caller last read; a stale value throws {@link org.ost.platform.core.StaleWriteException}. */
+    /** Soft-deletes the entry and, with an actor id and the audit starter present, records it; a stale {@code version} throws {@link org.ost.platform.core.StaleWriteException}. */
     void softDelete(@NonNull Long id, Long actorId, Long version);
 
     /** Restores a soft-deleted taxon entry and, when an actor id is given and the audit starter is present, records the restore in the audit log. */

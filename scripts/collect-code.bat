@@ -4,13 +4,18 @@ REM Description: Collects source files into one text file with a table of conten
 REM   per-extension summary -- useful for AI analysis. By default it bundles only what the
 REM   running application is made of (every module's src\main tree plus every pom.xml,
 REM   Dockerfile and lombok.config, plus the root CLAUDE.md, .claude\rules.md and
-REM   .claude\rules\*.md) into core-code.txt. --all bundles every source file of the
-REM   whole project (by extension .java/.css/.yml/.properties/.xml/.sql/.imports/.bat/.json/.js/
-REM   .sh/.md/.html, plus fixed root files and the .claude/ operating-context files) into
-REM   all-code.txt. --claude-only bundles just the Claude-facing operating context instead.
-REM Usage: scripts\collect-code.bat [--all | --claude-only]
+REM   .claude\rules\*.md) into core-code.txt; --scripts adds the whole scripts\ folder (the
+REM   extensions of --all and every Dockerfile*) and writes core-scripts-code.txt. --all bundles
+REM   every source file of the whole project (by extension .java/.css/.yml/.yaml/.properties/.xml/
+REM   .sql/.imports/.bat/.json/.js/.mjs/.py/.sh/.md/.html, every Dockerfile*, .gitignore,
+REM   .gitattributes and .dockerignore, plus fixed root files and the .claude/ operating-context
+REM   files) into all-code.txt. No mode takes the .env file or sonar-project.properties, as they
+REM   hold credentials. --claude-only bundles just the Claude-facing operating context instead.
+REM Usage: scripts\collect-code.bat [--scripts | --all | --claude-only]
 REM   (no flags)      minimal bundle -> core-code.txt (src\main of every module + pom.xml files
 REM                   + CLAUDE.md + .claude rules)
+REM   --scripts       the minimal bundle plus scripts\ -> core-scripts-code.txt (no effect with
+REM                   --all, which already has them, or with --claude-only)
 REM   --all           full project bundle -> all-code.txt (every extension above + root files)
 REM   --claude-only   .claude/ rules+commands+skills + every CLAUDE.md (root + per-module) +
 REM                   private/claude/memory/ only -> claude-context.txt
@@ -31,19 +36,22 @@ cd /d "%~dp0.."
 
 set "CLAUDE_ONLY=0"
 set "ALL=0"
+set "SCRIPTS=0"
 for %%A in (%*) do (
     if /I "%%~A"=="--claude-only" set "CLAUDE_ONLY=1"
     if /I "%%~A"=="--all" set "ALL=1"
+    if /I "%%~A"=="--scripts" set "SCRIPTS=1"
 )
 
 :: What each mode collects -- the one place to add an extension or a root file
-set "CORE_EXTS=java css yml properties xml sql imports js html"
-set "ALL_EXTS=java css yml properties xml sql imports bat json js sh md html"
+set "CORE_EXTS=java css yml yaml properties xml sql imports js html"
+set "ALL_EXTS=java css yml yaml properties xml sql imports bat json js mjs py sh md html"
+set "ALL_NAMES=Dockerfile* .gitignore .gitattributes .dockerignore"
 set "CORE_ROOT_FILES=Dockerfile lombok.config CLAUDE.md"
-set "ALL_ROOT_FILES=Dockerfile Dockerfile.claude Dockerfile.opencode lombok.config mvnw mvnw.cmd .env"
+set "ALL_ROOT_FILES=lombok.config mvnw mvnw.cmd"
 
 :: Paths :FindFiles and :FindFilesIn never list (findstr patterns, space separated)
-set "EXCLUDES=\\target\\ \\node_modules\\ \\.git\\ \\.idea\\ \\.claude\\ \\generated\\ \\frontend\\generated\\ \\frontend\\index\.html \\bundles\\ \\screenshots\\ \\private\\ \\pw-report\\ \\integration-tests\\reports\\ \\ci\\reports\\ \\unit-tests\\reports\\ \\run-all-tests\\reports\\ \\build-and-test\\reports\\ \\sonar\\report\\ \\backlog\\completed\\tasks\\ package\.json package-lock\.json tsconfig\.json collect-code\.bat"
+set "EXCLUDES=\\target\\ \\node_modules\\ \\.git\\ \\.idea\\ \\.claude\\ \\generated\\ \\frontend\\generated\\ \\frontend\\index\.html \\bundles\\ \\screenshots\\ \\private\\ \\pw-report\\ \\integration-tests\\reports\\ \\ci\\reports\\ \\unit-tests\\reports\\ \\run-all-tests\\reports\\ \\build-and-test\\reports\\ \\sonar\\report\\ \\backlog\\completed\\tasks\\ package\.json package-lock\.json tsconfig\.json collect-code\.bat sonar-project\.properties"
 
 goto :main
 
@@ -93,6 +101,8 @@ if "%CLAUDE_ONLY%"=="1" (
     set "OUT=claude-context.txt"
 ) else if "%ALL%"=="1" (
     set "OUT=all-code.txt"
+) else if "%SCRIPTS%"=="1" (
+    set "OUT=core-scripts-code.txt"
 ) else (
     set "OUT=core-code.txt"
 )
@@ -107,8 +117,15 @@ if "%CLAUDE_ONLY%"=="0" if "%ALL%"=="0" (
     REM src\main tree, plus every pom.xml and the core root files.
     set "SCAN_EXTS=%CORE_EXTS%"
     set "ROOT_FILES=%CORE_ROOT_FILES%"
-    for %%E in (%CORE_EXTS%) do call :FindFilesIn "*.%%E" "\\src\\main"
+    for %%E in (%CORE_EXTS%) do call :FindFilesIn "*.%%E" "\src\main"
     call :FindFiles "pom.xml"
+)
+
+if "%CLAUDE_ONLY%%ALL%%SCRIPTS%"=="001" (
+    REM --scripts: the project scripts, the Kubernetes manifests among them
+    set "SCAN_EXTS=%ALL_EXTS%"
+    for %%E in (%ALL_EXTS%) do call :FindFiles "scripts\*.%%E"
+    call :FindFiles "scripts\Dockerfile*"
 )
 
 if "%CLAUDE_ONLY%"=="0" if "%ALL%"=="1" (
@@ -117,6 +134,7 @@ if "%CLAUDE_ONLY%"=="0" if "%ALL%"=="1" (
     set "SCAN_EXTS=%ALL_EXTS%"
     set "ROOT_FILES=%ALL_ROOT_FILES%"
     for %%E in (%ALL_EXTS%) do call :FindFiles "*.%%E"
+    for %%N in (%ALL_NAMES%) do call :FindFiles "%%N"
 )
 
 if "%CLAUDE_ONLY%"=="0" (

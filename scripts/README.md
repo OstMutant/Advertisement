@@ -20,6 +20,7 @@ it does, its flags, and its exact behavior; not restated here.
 | [`opencode.bat`](opencode.bat) | self-contained (no delegation, no WSL) — starts or reuses the opencode dev container |
 | [`deploy-and-run.sh`](deploy-and-run.sh) / [`.bat`](deploy-and-run.bat) | [`scripts/deploy-and-run/run.sh`](deploy-and-run/run.sh) |
 | [`run-local.bat`](run-local.bat) | self-contained (no delegation) |
+| [`k8s.sh`](k8s.sh) | [`scripts/k8s/run.sh`](k8s/run.sh) — see [`scripts/k8s/README.md`](k8s/README.md) for the full flow |
 | [`playwright.sh`](playwright.sh) / [`.bat`](playwright.bat) | [`playwright/run.sh`](../playwright/run.sh) |
 | [`build-and-test.sh`](build-and-test.sh) / [`.bat`](build-and-test.bat) | [`scripts/build-and-test/run.sh`](build-and-test/run.sh) — see [`scripts/build-and-test/README.md`](build-and-test/README.md) for the full flow |
 | [`integration-tests/run.sh`](../integration-tests/run.sh) | self-contained — a direct alternative to `build-and-test.sh`, needs a local Java install |
@@ -45,6 +46,7 @@ scripts/
   build-and-test/  -- Docker build environment used by build-and-test.sh
   sonar/           -- SonarQube configuration and scanner
   ci/              -- isolated local CI runner
+  k8s/             -- optional local Kubernetes deployment
   run-all-tests/   -- run.sh for run-all-tests.sh
   utils/           -- shared library scripts sourced by multiple script-groups
 ```

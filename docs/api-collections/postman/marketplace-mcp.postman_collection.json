@@ -188,14 +188,13 @@
                 "type": "text/javascript",
                 "exec": [
                   "const body = pm.response.text(); const rpc = JSON.parse(body.includes(\"data:\") ? body.slice(body.lastIndexOf(\"data:\") + 5) : body);",
-                  "pm.test(\"session opened\", function () {",
+                  "const id = pm.response.headers.get(\"Mcp-Session-Id\");",
+                  "pm.test(\"initialized\", function () {",
                   "  pm.response.to.have.status(200);",
-                  "  const id = pm.response.headers.get(\"Mcp-Session-Id\");",
-                  "  pm.expect(id).to.be.a(\"string\");",
-                  "  if (!(id.length > 0)) { throw new Error(\"empty session id\"); }",
+                  "  if (id !== undefined && id !== null && !(id.length > 0)) { throw new Error(\"empty session id\"); }",
                   "  pm.expect(rpc.result.protocolVersion).to.be.a(\"string\");",
                   "});",
-                  "pm.collectionVariables.set(\"mcpSession\", pm.response.headers.get(\"Mcp-Session-Id\"));"
+                  "pm.collectionVariables.set(\"mcpSession\", id || \"\");"
                 ]
               }
             }
@@ -233,7 +232,7 @@
             "auth": {
               "type": "noauth"
             },
-            "description": "step: setup.init\nlabel: Initialize session\nkind: required\n\nOpens an MCP session and stores its id."
+            "description": "step: setup.init\nlabel: Initialize session\nkind: required\n\nInitializes the server and stores the session id, empty when the server keeps no sessions."
           }
         },
         {

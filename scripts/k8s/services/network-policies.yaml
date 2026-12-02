@@ -1,0 +1,74 @@
+# Description: Who may reach the services, so no other pod can -- the database admits only the
+#   application and the migration Job, and the storage admits the S3 port to the application and to
+#   callers outside the pod network (the browser, through the node port, which keeps the caller's
+#   address), the master port to the ingress controller's pods and the bucket Job, and the gRPC ports of
+#   the master and of the filer (18888, which the container does not name) to the bucket Job only.
+#   Probes come from the node and are not cut by a policy.
+# Usage: included by this folder's kustomization.
+# Env: POD_SUBNET (placeholder, filled automatically by the applying script).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: db
+  labels:
+    app.kubernetes.io/name: db
+    app.kubernetes.io/part-of: advertisement
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: db
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [app, migrate]
+      ports:
+        - port: postgres
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: seaweedfs
+  labels:
+    app.kubernetes.io/name: seaweedfs
+    app.kubernetes.io/part-of: advertisement
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: seaweedfs
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: app
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - ${POD_SUBNET}
+      ports:
+        - port: s3
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: seaweedfs-bucket
+      ports:
+        - port: master
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: seaweedfs-bucket
+      ports:
+        - port: master-grpc
+        - port: 18888

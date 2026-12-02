@@ -28,6 +28,7 @@
 # Uses: bash, docker, curl, npx playwright (inside pw-runner), npx eslint (inside pw-runner, --lint
 #   only), playwright/shot.js (inside pw-runner, --shot only), scripts/deploy-and-run/reset.sh (DB reset, only when the DB actually has data),
 #   scripts/utils/agentic-output.sh (emit_agentic_success_block/emit_agentic_error_block), scripts/utils/project-label.sh,
+#   scripts/utils/env-file.sh (read_env_value),
 #   scripts/utils/session-id.sh (write_session_info), scripts/utils/docker-pull-retry.sh (docker_pull_missing_retry).
 # Env: APP_URL (default http://localhost:8081), APP_CONTAINER (marketplace-app), PW_CONTAINER
 #   (pw-runner), DB_PORT (5432), DB_USER (experiments_user), DB_NAME (experiments) -- all
@@ -74,6 +75,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SECONDS=0
 source "$ROOT/scripts/utils/agentic-output.sh"
 source "$ROOT/scripts/utils/project-label.sh"
+source "$ROOT/scripts/utils/env-file.sh"
 source "$ROOT/scripts/utils/session-id.sh"
 source "$ROOT/scripts/utils/docker-pull-retry.sh"
 
@@ -129,9 +131,6 @@ else
 fi
 docker exec "$PW_CONTAINER" sh -c "mkdir -p /reports/playwright-log" >/dev/null 2>&1 || true
 
-# Kills a Playwright process left running in pw-runner by an interrupted run.
-docker exec "$PW_CONTAINER" pkill -f "node.*playwright" 2>/dev/null || true
-
 #######################################
 # Appends one progress message to orchestrator.log in the test-reports volume, so it outlives the terminal.
 # The write is a synchronous docker exec per message, not a background pipe: messages are short and infrequent.
@@ -165,7 +164,7 @@ if [ -n "$LINT" ]; then
   docker cp "$ROOT/playwright/eslint.config.js" "$PW_CONTAINER":/lint/
   docker cp "$ROOT/playwright/package.json" "$PW_CONTAINER":/lint/
   docker exec "$PW_CONTAINER" bash -c "cd /lint && npm install --no-save -q 2>&1 | grep -v '^npm notice'"
-  PW_LINT_MAX_WARNINGS="${PW_LINT_MAX_WARNINGS:-$(grep -E '^PW_LINT_MAX_WARNINGS=' "$ROOT/.env" 2>/dev/null | cut -d= -f2-)}"
+  PW_LINT_MAX_WARNINGS="${PW_LINT_MAX_WARNINGS:-$(read_env_value PW_LINT_MAX_WARNINGS)}"
   docker exec "$PW_CONTAINER" bash -c "cd /lint && npx eslint . ${PW_LINT_MAX_WARNINGS:+--max-warnings $PW_LINT_MAX_WARNINGS}"
   EXIT_CODE=$?
   if [ "$EXIT_CODE" -eq 0 ]; then
@@ -217,6 +216,9 @@ if [ -n "$SHOT_URL" ]; then
   exit $EXIT_CODE
 fi
 
+# Kills a Playwright process left running in pw-runner by an interrupted run; only a test run does, as a lint or screenshot may run beside tests.
+docker exec "$PW_CONTAINER" pkill -f "node.*playwright" 2>/dev/null || true
+
 if ! docker inspect "$APP_CONTAINER" &>/dev/null; then
   echo "ERROR: Container '$APP_CONTAINER' not found. Build and start it:"
   echo "  docker build -f Dockerfile -t marketplace-app ."
@@ -260,7 +262,7 @@ else
     || { echo "ERROR: $APP_CONTAINER running but not responding"; log_orchestrator "ERROR: $APP_CONTAINER running but not responding"; docker logs --tail=30 "$APP_CONTAINER"; emit_agentic_error_block "transient" "true" "check-app-container" "$APP_CONTAINER is running but not responding on $APP_URL."; exit 1; }
 fi
 
-ADMIN_EMAIL="${ADMIN_EMAIL:-$(grep -E '^ADMIN_EMAIL=' "$ROOT/.env" 2>/dev/null | cut -d= -f2-)}"
+ADMIN_EMAIL="${ADMIN_EMAIL:-$(read_env_value ADMIN_EMAIL)}"
 
 # ── Reset database: the schema is recreated only while the app is stopped and only when the DB holds more than the configured administrator ──
 DB_CONTAINER=$(docker ps --filter "publish=$DB_PORT" --format "{{.Names}}" | head -1)
@@ -312,8 +314,8 @@ sync_e2e_files /tmp
 docker cp "$ROOT/playwright/playwright.config.js" "$PW_CONTAINER":/tmp/
 
 # ── Build run command (APP_URL is forwarded explicitly because playwright.config.js reads the container's env, not this shell's) ──
-ADMIN_PASSWORD="${ADMIN_PASSWORD:-$(grep -E '^ADMIN_PASSWORD=' "$ROOT/.env" 2>/dev/null | cut -d= -f2-)}"
-PW_WORKERS="${PW_WORKERS:-$(grep -E '^PW_WORKERS=' "$ROOT/.env" 2>/dev/null | cut -d= -f2-)}"
+ADMIN_PASSWORD="${ADMIN_PASSWORD:-$(read_env_value ADMIN_PASSWORD)}"
+PW_WORKERS="${PW_WORKERS:-$(read_env_value PW_WORKERS)}"
 PW_ENV="PLAYWRIGHT_BROWSERS_PATH=/ms-playwright APP_URL=$(printf '%q' "$APP_URL") ADMIN_EMAIL=$(printf '%q' "$ADMIN_EMAIL") ADMIN_PASSWORD=$(printf '%q' "$ADMIN_PASSWORD") PW_WORKERS=$(printf '%q' "$PW_WORKERS")"
 [ -n "$UX" ]   && PW_ENV="$PW_ENV PW_SCREENSHOTS=1"
 [ -n "$FULL" ] && PW_ENV="$PW_ENV PW_FULL=1"

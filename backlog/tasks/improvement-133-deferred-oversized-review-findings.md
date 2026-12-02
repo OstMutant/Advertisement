@@ -497,6 +497,21 @@ task.
 
 Priority: lowest. Size: medium.
 
+### 50. Multi-line comment blocks in the script that lists the tooling folders (found during a documentation sync, 2026-11-29)
+
+`docs/architecture/scripts/model/tooling-dirs.sh` keeps several comment blocks of more than one line above
+its settings and inside one function, against the one-line rule; each carries a reason that has to move to
+its canonical home before the block is shortened.
+
+Why deferred: the change that surfaced it touched only the file-order list. Priority: lowest. Size: small.
+
+### 51. A browser-test flow that nothing calls (found during a documentation sync, 2026-11-29)
+
+`runCreateCityFlow` in `playwright/e2e/_flows/city.flow.js` is exported and used nowhere else; remove it or
+give it a caller.
+
+Why deferred: test code outside the change that surfaced it. Priority: lowest. Size: small.
+
 ## Operational notes
 - token_cost_review: n/a
 - token_cost_research: n/a

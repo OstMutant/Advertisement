@@ -1,6 +1,6 @@
 /* ── Header ──────────────────────────────────────────────────────────────────
- * Description: Smoke checks for the external REST API's own infrastructure -- the health
- *   endpoint, and the OpenAPI/Swagger surface (springdoc). The Swagger checks confirm the
+ * Description: Smoke checks for the external REST API's own infrastructure -- the session cookie
+ *   behind an HTTPS proxy (skipped behind the cluster's ingress), the health endpoint, and the OpenAPI/Swagger surface (springdoc). The Swagger checks confirm the
  *   generated spec actually describes this API's real dual-auth model (bearer key + HTTP basic,
  *   both declared in OpenApiConfig) rather than just that springdoc itself boots, and that
  *   Swagger UI is reachable past the security filter chain. No browser needed for any check --
@@ -19,6 +19,25 @@
 const { test, expect } = require('./_helpers');
 
 test.describe('REST API infrastructure', () => {
+
+  test('session cookie behind an HTTPS proxy — Secure for a forwarded https request, not for plain http', async ({ playwright, baseURL }) => {
+    const sessionCookie = async headers => {
+      const context = await playwright.request.newContext({ baseURL, extraHTTPHeaders: headers });
+      const response = await context.get('/');
+      const cookie = response.headersArray()
+        .find(header => header.name.toLowerCase() === 'set-cookie' && header.value.startsWith('JSESSIONID='));
+      const behindIngress = response.headersArray().some(header => header.value.startsWith('advertisement-instance='));
+      await context.dispose();
+      return { value: cookie?.value ?? '', behindIngress };
+    };
+    const forwarded = await sessionCookie({ 'X-Forwarded-Proto': 'https' });
+    test.skip(forwarded.behindIngress, 'an ingress replaces the forwarded headers of a client');
+
+    expect(forwarded.value).toMatch(/;\s*Secure/i);
+    const plain = (await sessionCookie({})).value;
+    expect(plain).toContain('JSESSIONID=');
+    expect(plain).not.toMatch(/;\s*Secure/i);
+  });
 
   test('health endpoint is reachable', async ({ request }) => {
     const response = await request.get('/health');

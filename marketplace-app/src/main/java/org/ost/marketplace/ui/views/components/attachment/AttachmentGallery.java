@@ -301,7 +301,14 @@ public class AttachmentGallery extends Div {
                     }
                 } catch (Exception e) {
                     log.error("Failed to upload attachment: {}", filename, e);
-                    ui.access(() -> showError(i18n.get(I18nKey.ATTACHMENT_GALLERY_UPLOAD_ERROR)));
+                    ui.access(() -> {
+                        uploadButton.clearFileList();
+                        // The file input keeps its choice, and a browser sends no change when the same file is chosen again.
+                        uploadButton.getElement().executeJs(
+                                "const input = this.querySelector('input[type=\"file\"]') || this.shadowRoot.querySelector('input[type=\"file\"]');"
+                                        + " if (input) input.value = '';");
+                        showError(i18n.get(I18nKey.ATTACHMENT_GALLERY_UPLOAD_ERROR));
+                    });
                 }
             }
         };
@@ -335,8 +342,11 @@ public class AttachmentGallery extends Div {
                     notifyChanged();
                 }
                 urlField.clear();
-            } catch (Exception _) {
+            } catch (IllegalArgumentException _) {
                 showError(i18n.get(I18nKey.ATTACHMENT_VIDEO_INVALID));
+            } catch (Exception e) {
+                log.error("Failed to add a video", e);
+                showError(i18n.get(I18nKey.ATTACHMENT_GALLERY_VIDEO_ERROR));
             }
         });
 

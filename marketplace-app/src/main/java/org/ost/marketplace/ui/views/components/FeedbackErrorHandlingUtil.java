@@ -1,5 +1,6 @@
 package org.ost.marketplace.ui.views.components;
 
+import lombok.extern.slf4j.Slf4j;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import lombok.NonNull;
@@ -18,6 +19,7 @@ import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_NOTIFICATION_SE
 import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_NOTIFICATION_STALE_WRITE;
 
 /** Maps feedback write failures to notifications for click-listener actions; shared by FeedbackPanel and FeedbackReplyPanel. */
+@Slf4j
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class FeedbackErrorHandlingUtil {
 
@@ -34,8 +36,9 @@ public final class FeedbackErrorHandlingUtil {
             notificationService.error(FEEDBACK_NOTIFICATION_STALE_WRITE);
         } catch (SelfActionNotAllowedException _) {
             notificationService.error(FEEDBACK_NOTIFICATION_SELF_ACTION_NOT_ALLOWED);
-        } catch (Exception _) {
-            notificationService.error(FEEDBACK_NOTIFICATION_SAVE_ERROR);
+        } catch (Exception e) {
+            log.error("Feedback action failed", e);
+            notificationService.failure(FEEDBACK_NOTIFICATION_SAVE_ERROR, e);
         }
     }
 }

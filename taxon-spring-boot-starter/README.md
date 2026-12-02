@@ -29,11 +29,13 @@ coordinates two independent services and never touches a repository directly:
   and — when an actor id is present — captures a `TaxonSnapshotDto` via the optional
   `ComponentFactory<AuditPort>`.
 - **Catalog/assignment read:** `TaxonPort.getForEntity`/`getForEntities`/`getAllByType`/
-  `findById`/`findByIds`/`listAllByType` → `DefaultTaxonPort` resolves the raw
+  `findById`/`findByIds`/`getPageByType` → `DefaultTaxonPort` resolves the raw
   `Taxon`/`TaxonTranslation`/`TaxonAssignment` rows (via `TaxonService` and, for entity-scoped
   lookups, `TaxonAssignmentService`) into locale-aware `TaxonDto`s — the requested locale first,
   falling back to `TaxonProperties.defaultLocale()`, then to any available translation.
-  `TaxonPort.getUsageCounts` follows the same read path but returns raw assignment counts
+  `getPageByType` and `countByType` narrow the catalog by name (any language), soft-delete state and
+  created and updated periods (`TaxonFilterDto`); the page also sorts by name or time. `getAllByType` returns every active taxon.
+  `TaxonPort.getUsageCounts` returns raw assignment counts for the given taxon ids
   (`TaxonAssignmentService.countByTaxonIds`) rather than `TaxonDto`s.
 - **Assignment write:** `TaxonPort.replaceAssignments` → `DefaultTaxonPort` →
   `TaxonAssignmentService.replaceAssignments`, which takes the ids per `TaxonType`, refuses an unknown

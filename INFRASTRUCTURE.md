@@ -104,9 +104,24 @@ flag and the raw
 [`docker-compose.app.yml`](scripts/deploy-and-run/docker-compose.app.yml) alternative (port 8080,
 no caching/pruning support).
 
+**Local Kubernetes cluster (optional, for verification only):** `bash scripts/k8s.sh` creates or
+starts a [`kind`](https://kind.sigs.k8s.io/) cluster, one Docker container, and deploys the
+application with its own database and storage into it, beside the Docker Compose setup. It needs
+`kubectl` and `kind`, which the Claude Code container image installs. The application runs without
+it.
+
+| | |
+|---|---|
+| Container | `advertisement-control-plane` |
+| App URL | [http://localhost:8091](http://localhost:8091), and [https://localhost:8443](https://localhost:8443) with a self-signed certificate |
+
+See [`scripts/k8s/README.md`](scripts/k8s/README.md) for what runs where and in which order.
+
 ---
 
 ## Local Services
+
+### Docker
 
 | Service | Container | Local link | Solves |
 |---|---|---|---|
@@ -120,6 +135,18 @@ no caching/pruning support).
 | PostgreSQL | `advertisement-db` | `localhost:5432` | application database |
 | SeaweedFS (S3-compatible storage) | `advertisement-seaweedfs` | API: `localhost:9000` | photo/attachment storage, emulates Supabase Storage |
 
+### Kubernetes cluster
+
+| Service | Container | Local link | Solves |
+|---|---|---|---|
+| Application | `advertisement-control-plane` | [localhost:8091](http://localhost:8091) | the app as deployed by `bash scripts/k8s.sh`; also `https://localhost:8443` with a self-signed certificate |
+| Swagger UI | `advertisement-control-plane` | [localhost:8091/swagger-ui/index.html](http://localhost:8091/swagger-ui/index.html) | interactive REST API docs of the app in the cluster |
+| API flow runner page | `advertisement-control-plane` | [localhost:8091/dev-tools/api-flows/](http://localhost:8091/dev-tools/api-flows/) | developer-only page that runs API flows against the cluster |
+| MCP flow runner page | `advertisement-control-plane` | [localhost:8091/dev-tools/api-flows/mcp.html](http://localhost:8091/dev-tools/api-flows/mcp.html) | developer-only page that lists the MCP tools and runs MCP flows against the cluster |
+| Headlamp | `advertisement-control-plane` | [localhost:8466](http://localhost:8466) | web interface to the local cluster, without a login: whoever opens it controls that cluster |
+| SeaweedFS master UI | `advertisement-control-plane` | [s3-admin.localhost:8091](http://s3-admin.localhost:8091) | status and volumes of the cluster's storage, without a login |
+| SeaweedFS (S3-compatible storage) | `advertisement-control-plane` | API: `localhost:9091` | the cluster's photo/attachment storage |
+
 ```mermaid
 flowchart LR
   Claude["claude-dev (Claude Code CLI)"]
@@ -128,6 +155,7 @@ flowchart LR
   App --> SeaweedFS[("advertisement-seaweedfs S3 gateway")]
   Claude -->|scripts/sonar.sh| Sonar["sonarqube :9099"]
   Claude -->|scripts/ci.sh| Dagu["ci-runner via proxy :8082"]
+  Claude -->|scripts/k8s.sh| Cluster["advertisement-control-plane: app :8091 and :8443, Headlamp :8466"]
 ```
 
 ## Quickstart — start everything
@@ -139,6 +167,7 @@ flowchart LR
 | 3. SonarQube analysis + dashboard | `bash scripts/sonar.sh` | `scripts\sonar.bat` |
 | 4. Isolated CI pipeline + Dagu UI | `bash scripts/ci.sh` | `scripts\ci.bat` |
 | 5. End-to-end tests against the running app | `bash scripts/playwright.sh` | `scripts\playwright.bat` |
+| 6. Local Kubernetes cluster (optional) | `bash scripts/k8s.sh` | — |
 
 Every `.bat` entry point delegates to the same `.sh` script via WSL — same flags, same behavior.
 
@@ -162,6 +191,9 @@ working session's own container is never touched.
 Key variables used by the application.
 * For **local Docker testing**, configure them in `scripts/deploy-and-run/docker-compose.app.yml`.
 * For **production**, set them directly in the hosting provider's dashboard/secrets manager.
+* Behind a reverse proxy, the `prod` profile takes the client address and the scheme from its
+  `X-Forwarded-*` headers only when the proxy has an internal address; a proxy with a public one must
+  be added through `SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES`, and the `Forwarded` header is not read.
 
 | Variable | Description | Example |
 |---|---|---|

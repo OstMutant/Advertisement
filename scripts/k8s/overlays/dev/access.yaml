@@ -1,0 +1,29 @@
+# Description: Changes to the application for local verification -- two replicas replaced one at a
+#   time (the other keeps serving, no extra pod), the instance cookie also sent over plain HTTP (not
+#   Secure), and the pod template carries the versions of the Secrets it reads, so a changed Secret
+#   replaces the pods.
+# Usage: applied as a patch by this overlay.
+# Env: APP_SECRET_VERSIONS (placeholder, filled automatically by the applying script).
+apiVersion: v1
+kind: Service
+metadata:
+  name: app
+  annotations:
+    traefik.ingress.kubernetes.io/service.sticky.cookie.secure: "false"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+spec:
+  # More than one only here, equal to the autoscaler's minimum, so each apply returns to two pods
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  template:
+    metadata:
+      annotations:
+        advertisement/secret-versions: "rv-${APP_SECRET_VERSIONS}"

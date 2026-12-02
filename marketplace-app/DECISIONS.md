@@ -2,7 +2,7 @@
 
 ---
 
-## ADR-097: The sign-in server lives inside the application and issues standard passes, so people, the REST API and assistants share one login and the issuer can be replaced
+## ADR-105: The sign-in server lives inside the application and issues standard passes, so people, the REST API and assistants share one login and the issuer can be replaced
 
 **Status:** Accepted
 
@@ -17,6 +17,132 @@
 **Consequences:** ADR-078, ADR-087 and ADR-092 change in place in the commits that make them untrue. The starter owns four tables (clients, issued passes, consents, use of renewal passes) and the signing key comes from configuration, so a restart disconnects nobody. Renewal passes for public clients are own code (Spring issues none and has no reuse detection) and need their own tests; open registration needs cleanup of unused clients. A later move to Keycloak or another issuer replaces the server, the pages and the migration of users and nothing past the mapping table.
 
 **Rejected alternatives:** Keycloak now (a second service with its own database, CIMD experimental and unusable with one major chat client, no bcrypt import without an extension; kept as a later move); a managed service (users and login pages at a vendor, a per-user cost); Ory Hydra (CIMD only in the enterprise licence, a second service for the same hand-written pages); the community library for client ID metadata documents (a security hook skipped on a newer Spring Boot, classes inside Spring's own package names, one active maintainer, not endorsed); a shared form-login session for the site (two paths in for people and assistants; the written fallback only if the first proof on the real Vaadin version fails).
+
+---
+
+## ADR-104: A user sees only translated error messages, never an exception's own text
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Context:** failure notifications showed exception messages, so an outage put database and storage addresses and library texts on screen, and some failures were reported as a wrong password or a taken e-mail.
+
+**Decision:** `NotificationService` offers no way to show free text: an error is a translation key, a validation failure lists its constraints under a translated heading, and `failure` shows the translated reason of a known refusal or the caller's fallback. The catch logs the exception.
+
+**Rejected alternatives:** passing the exception message into a translated template (leaks internals, untranslated); one generic message for every failure (hides refusals the user can act on).
+
+---
+
+## ADR-103: In a cluster a pod turns not ready before it stops, and pods are replaced one at a time
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Also affects:** scripts
+
+**Context:** The ingress keeps a user held to a pod while the pod counts as serving, also while it is terminating; a pod that stopped accepting requests before it counted as not serving failed those users' requests.
+
+**Decision:** A stopping pod first creates a marker file; the health component `drain`, part of the readiness group, then reports it not ready while it still serves, and the application is told to stop only after a wait longer than the readiness failure threshold. The local overlay replaces pods one at a time without an extra pod. Accepted: the users of a replaced pod sign in again, a replacement takes longer, and old and new versions run side by side, so a schema change must suit both once a production database exists.
+
+**Rejected alternatives:** retrying failed requests in the ingress (hides the cause, unsafe for writes); lower readiness thresholds (a short database outage would take every pod out); an extra pod during a replacement (memory).
+
+---
+
+## ADR-102: In a cluster the MCP server runs without sessions
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Also affects:** marketplace-mcp, scripts
+
+**Context:** With a session-keeping protocol the MCP session lives in one instance's memory, and a command-line client keeps no instance cookie, so its next call can reach another instance.
+
+**Decision:** The cluster settings run the MCP server in the stateless mode (`SPRING_AI_MCP_SERVER_PROTOCOL=STATELESS`), so any instance answers any call; outside the cluster the application's default stays. An MCP tool must not rely on a server session.
+
+**Rejected alternatives:** the session-keeping protocol with the ingress's sticky cookie (a client that keeps no cookie is not held to one instance).
+
+---
+
+## ADR-101: In a cluster the database migrations run in a Job before the application
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Also affects:** scripts
+
+**Context:** Two instances starting at once on an empty database fail while creating the migration tables, as a test showed.
+
+**Decision:** A Job runs the application image with `spring.context.exit=onRefresh` before the application is changed; the application has `LIQUIBASE_SHOULD_RUN=false` and the Job `LIQUIBASE_SHOULD_RUN=true`. Outside a cluster migrations run at start. Until the first production database the schema files are edited in place and databases are recreated; from then on only new change sets compatible with the previous version.
+
+**Consequences:** Applying the manifests without the deployment script starts the application without waiting for the migrations.
+
+**Rejected alternatives:** Relying on restarts; an own lock around the migrations; a migration container in every pod; a separate Liquibase image (a second list of change logs).
+
+---
+
+## ADR-100: In a cluster a user's session stays in one instance
+
+**Status:** Accepted
+
+**Verified:** 2026-11-29
+
+**Applied:** 1
+
+**Context:** Vaadin keeps the session in the instance's memory.
+
+**Decision:** The ingress sends a user to the same instance (sticky sessions); sessions are not replicated. A stopped or scaled-down instance signs its users out, and a settings change does not refresh screens open through another instance. Goal done 2026-11-29: the ingress setting.
+
+**Rejected alternatives:** Session replication to an external store (serialising Vaadin sessions, one more service).
+
+---
+
+## ADR-099: Scheduled cleanups run in every instance, without a lock
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Also affects:** advertisement-spring-boot-starter, attachment-spring-boot-starter, audit-spring-boot-starter, contact-spring-boot-starter, marketplace-orchestrator
+
+**Context:** With several instances every scheduled cleanup starts in each of them at the same time. Each cleanup deletes or updates by a condition, and a test runs every one of them twice with overlapping transactions.
+
+**Decision:** No distributed lock: every instance runs the cleanups. A cleanup must stay safe to run concurrently, and a new one gets its case in that test.
+
+**Rejected alternatives:** A lock library with a new starter for its table, and database advisory locks (more parts to maintain against duplicated work once a day with no harm found); Kubernetes CronJobs (the application would need a run-and-exit mode).
+
+---
+
+## ADR-098: Actuator serves health and metrics; only health is public, and a cluster moves it to its own port
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Context:** The application had no metrics and its only health check answered `ok` with the database down. A cluster needs probes and metrics, and the application must keep working without one. Every actuator endpoint was already marked as exposed in the configuration.
+
+**Decision:** Spring Boot Actuator with only `health` and `metrics` exposed by default; health shows its status to everyone and details to `ADMIN`; every other exposed endpoint needs `ADMIN`. By configuration a cluster adds a management port with Prometheus (public only there, and no route from outside reaches the port), `/livez` and `/readyz` on the application port, and the database in readiness; liveness checks no external system. `GET /health` stays.
+
+**Rejected alternatives:** A hand-written readiness endpoint (no metrics); the database in liveness (an outage would restart every instance); replacing `GET /health` (its existing clients would break); a separate login for metrics (a second authentication mechanism).
+
+---
+
+## ADR-097: The application stays deployment-neutral: it runs with and without Kubernetes
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Also affects:** scripts
+
+**Context:** The application runs with Docker Compose and as a plain jar; no hosting provider is the target. Kubernetes is added for load measurement, CPU spread and readiness for a possible cluster. Behaviour that only a cluster needs (a shared session store, shared failure counters, scheduler locks, readiness checks) would tie the application to a cluster if it were always on.
+
+**Decision:** Kubernetes is an optional layer. The application runs unchanged without it and with it. Every cluster-oriented behaviour is switched on by configuration and the default is today's single-instance behaviour. Manifests are added next to the existing setup and replace nothing. The three existing test levels run without a cluster.
+
+**Rejected alternatives:** Making the application cluster-only; keeping it single-instance only.
 
 ---
 
@@ -601,48 +727,29 @@ cast; verified it was real and genuinely not already closed by ADR-058, which on
 - Any future `Configurable<T, P>` consumer now declares `UiComponentFactory<T, P>` with both type
   arguments explicit; a single-argument declaration no longer compiles.
 
-## ADR-081: `GET /api/taxons` filter/sort/pagination reverted — ADR-080's Taxon mandate was applied without checking UI parity, no real caller ever needed it
+## ADR-081: `GET /api/taxons` returns the complete list; filter, sort and pages exist only for the management screen
 
 **Status:** Accepted
 
-**Verified:** 2026-11-15
+**Applied:** 1
+
+**Changed:** 2026-12-01
+
+**Verified:** 2026-12-01
 
 **Also affects:** marketplace-rest-api, taxon-spring-boot-starter, platform-commons
 
-**Context:** ADR-080 added filter/sort/pagination to all three REST list endpoints (Advertisement,
-ProviderProfile, Taxon) in one pass, applying "REST parity with UI" uniformly without confirming
-each domain's own UI actually has these features. Taxon's UI (`CategoryManagementView`/
-`CityManagementView`) has never had a filter box, a sort control, or a `PaginationBar` — both just
-call `listAllByType(type, locale, true)` and split active/deleted client-side in Java. Confirmed by
-grepping the whole repository: `TaxonCatalogService.getPage()` and `count(TaxonType,
-TaxonFilterDto)` had zero real callers anywhere, not even their own unit test; `TaxonApiController
-.list()`'s `filter`/`sort` query params were functionally equivalent to the pre-existing
-`getAllByType()` for every real-world call (empty filter, `id`-only sort — the same order
-`getAllByType()` already produces by default) and differed only when a caller actually exercised
-the feature this ADR removes.
+**Context:** a REST list endpoint takes filter, sort and pagination only when a real caller needs them.
+The category and city screens show their entries by pages, with a name, state and period filter and a sort; API
+and MCP callers need the whole dictionary to resolve ids and names.
 
-**Decision:** Remove the REST-facing filter/sort/pagination layer for Taxon end to end:
-`TaxonApiController.list()` no longer accepts `filter`/`sort` query params and calls
-`TaxonCatalogService.getAllByType(type, locale)` directly; `TaxonCatalogService.getPage()`/
-`getAll()`/`count(TaxonType, TaxonFilterDto)` removed; `TaxonPort.getPageByType()`/`count()`
-removed from the interface; `TaxonFilterDto` (`platform-commons`) deleted entirely;
-`DefaultTaxonPort`'s corresponding overrides and `TaxonService`/`TaxonRepository`'s `countByType`
-removed as now-dead code.
+**Decision:** `TaxonApiController.list()` takes no filter or sort parameters and returns every active
+taxon of the type. `TaxonPort.getPageByType` and `countByType` with `TaxonFilterDto` serve the
+management screen.
 
-`TaxonRepository`'s own generic filter/sort/`Pageable` machinery (`FILTER`, `SORT_FIELDS`, the
-`Pageable` parameter on `findAllByType`) is deliberately kept as ordinary reusable repository
-infrastructure, unrelated to the REST-facing feature being removed — every remaining real caller
-(`getAllByType`, `listAllByType`) already calls it with fixed defaults
-(`Pageable.unpaged(Sort.by("id"))`).
-
-ADR-080 itself stays `Accepted` for its Advertisement and ProviderProfile portions — both domains'
-UIs genuinely have `PaginationBar`/`QueryBlock`, so that parity mandate remains valid and
-untouched. Only ADR-080's Taxon-specific mandate (its decision item 4) is reversed here.
-
-**Consequences:**
-- A future REST list endpoint follows ADR-080's shape only after confirming the corresponding UI
-  actually has filter/sort/pagination — this ADR is the record of what happens when that check is
-  skipped.
+**History:**
+- 2026-12-01: was no filter, sort or pagination for taxons in any layer; now the port offers them to the
+  management screens and the REST list is unchanged; reason: the screens got pages, a filter and a sort.
 
 ---
 
@@ -1422,6 +1529,8 @@ cross-module abstraction.
 
 **Status:** Accepted
 
+**Applied:** 1
+
 **Context:** Hardening `SecurityConfig` from `anyRequest().permitAll()`
 to `anyRequest().denyAll()` (permitting only `vaadinInternalRequestMatcher` and `/health`), to
 guard against future public REST endpoints being accidentally exposed, was proposed and tried.
@@ -1497,23 +1606,30 @@ limit is exceeded) separately from the generic exception handler, showing a dedi
 
 **Status:** Accepted
 
+**Applied:** 1
+
+**Changed:** 2026-11-29
+
+**Verified:** 2026-11-29
+
 **Context:** An external audit pass (round 7) found that `UserService.register()`'s rate
 limiter (ADR-026) keys solely on `clientIp` (`request.getRemoteAddr()` from
 `SignUpDialog`), with no email component (unlike the login limiter, which keys on
 `remoteAddr + "|" + email` and stays scoped to one target account even if `remoteAddr`
-collapses). The project's README documents the deployed target as Render, which — like
-essentially all PaaS providers — terminates the connection at its own edge and forwards to the
-app instance over its internal network. `server.forward-headers-strategy` was not configured
-anywhere, so `request.getRemoteAddr()` returned Render's internal proxy address for every
+collapses). Behind a reverse proxy, a load balancer or an Ingress — as on essentially all PaaS providers
+and clusters — the connection ends at the proxy, which forwards to the app instance over an
+internal network. `server.forward-headers-strategy` was not configured
+anywhere, so `request.getRemoteAddr()` returned the proxy's internal address for every
 user, not the real client IP. This collapsed the registration limiter into one shared bucket
 for the entire platform: 5 failed registrations from anyone (even organic
 `DuplicateKeyException` races) would lock out registration for everyone for 15 minutes.
 
-**Decision:** `application-prod.yml` — added `server.forward-headers-strategy: framework`, so
-Spring's `ForwardedHeaderFilter` translates `X-Forwarded-For` into the request's apparent
-remote address before the app sees it. This assumes Render forwards this header (standard
-PaaS behavior) — not independently verifiable from this dev environment; needs confirming
-once actually deployed.
+**Decision:** `application-prod.yml` sets `server.forward-headers-strategy: native`: Tomcat takes the
+client address and the scheme from the `X-Forwarded-*` headers only when the request comes from an
+internal address, so the registration limiter sees the real client and an HTTPS request gets a `Secure`
+session cookie. A proxy with a public address needs `server.tomcat.remoteip.internal-proxies`, and the
+`Forwarded` header is not read. That the proxy in front sends these headers is an assumption that cannot
+be verified from this development environment.
 
 A coarser global (IP-independent) backstop limiter was considered and rejected: registration
 failures don't have a natural key to count against the way login does (a login failure is
@@ -1525,6 +1641,9 @@ codebase's actual threat model. Fixing the IP resolution itself is the real fix.
 **Consequences:**
 - The login limiter (`AuthService`) was not touched — its compound key already scopes lockout
   to one target account even under a fully collapsed `remoteAddr`.
+
+**History:**
+- 2026-11-29: was `server.forward-headers-strategy: framework` (Spring's `ForwardedHeaderFilter`); now `native`; reason: with `framework` the session cookie of an HTTPS request had no `Secure` attribute, and the headers were taken from any client.
 
 ---
 
@@ -2692,7 +2811,11 @@ predicted would be needed.
 
 **Status:** Accepted
 
-**Verified:** 2026-11-15
+**Applied:** 1
+
+**Changed:** 2026-12-01
+
+**Verified:** 2026-12-01
 
 **Context:** `AdvertisementsView`/`UserView` both sort `updatedAt DESC, createdAt DESC` and paginate with plain
 OFFSET. Editing a row on page 2+ changes its `updatedAt`, so the next `refresh()` (fired
@@ -2713,10 +2836,11 @@ full-list rebuild:
   position in the currently-rendered list/grid, without touching row count or order.
 - `Runnable onListChanged` — fired after a CREATE save; row count genuinely changes, so this still
   does a full `refresh()`.
-- `Runnable onClosed` — fired on every overlay close (Advertisement/User only, not Taxon — see
-  below); triggers a cheap `count()`-only query compared against the count captured at the last
-  `refresh()`, surfacing a refresh affordance if they differ (see "Amended" below for its final
-  shape). No continuous polling — this is the only place a stale-count check happens.
+- `Runnable onClosed` — fired on every overlay close; triggers a cheap `count()`-only query compared against the count captured at the last
+  `refresh()`, showing a refresh button if they differ. The button is one `UiIconButton` (`VaadinIcon.REFRESH`) whose
+  `title`/`aria-label` (a static `*_TOOLTIP_REFRESH_AVAILABLE` string) carries the explanation; a click calls
+  `PaginationBar.resetToFirstPage()` and then `refresh()`. No continuous polling — this is the only place a
+  stale-count check happens.
 
 Per-domain implementation:
 - **Advertisement** (`AdvertisementOverlay`, `AdvertisementCardView`, `AdvertisementsView`):
@@ -2732,13 +2856,11 @@ Per-domain implementation:
   currently-rendered page; `updateRowInPlace(UserDto)` replaces the matching entry by `id()` and
   re-calls `grid.setItems(currentItems)` — no ordering API needed since `Grid`/`ListDataProvider`
   render directly from the list's own order.
-- **Taxon** (`AbstractTaxonOverlay`, `AbstractTaxonManagementView`): converted for consistency of approach only —
-  Taxon has no pagination (`listAllByType()` loads the whole list at once), so the "wrong page"
-  symptom this issue exists for cannot occur here. `updateRowInPlace(TaxonDto)` finds the row `Div`
+- **Taxon** (`AbstractTaxonOverlay`, `AbstractTaxonManagementView`): an edit keeps the row's place on the
+  page. `updateRowInPlace(TaxonDto)` finds the row `Div`
   by a `data-taxon-id` attribute and replaces it via `Div`'s own `HasOrderedComponents`
   implementation (unlike `FlexLayout`, `Div` implements the interface directly — no cast needed).
-  **No `onClosed`/banner for Taxon** — no count concept to compare against without pagination, so
-  the banner would have nothing meaningful to show.
+  `onClosed` and the refresh button work for Taxon as for the other two.
 - Delete/restore (all three domains) still call a full `refresh()` directly — row count or
   active/deleted section membership changes there regardless, so splicing doesn't apply.
 
@@ -2755,26 +2877,17 @@ matching the pre-existing (and correct) behavior of never auto-closing after any
 **Consequences:**
 - Editing a row on any page no longer moves or hides it — the currently-rendered page is a
   "frozen" working set until the user takes an action that does a real refresh (page/filter
-  change, or clicking the new banner's "Refresh" button).
+  change, or clicking the refresh button).
 - If other users create/delete rows while someone is browsing, that browser's view goes stale
-  silently until the on-close count check fires (Advertisement/User) — deliberately not
+  silently until the on-close count check fires — deliberately not
   continuously polled; deeper OFFSET-under-concurrent-mutation instability (unrelated rows
   shifting pages due to someone else's insert/delete, not this user's own edit) remains a known,
   unaddressed gap, tracked as a keyset-pagination follow-up in the backlog.
 - Verified via `bash scripts/unit-tests.sh marketplace-app` (73/73, including ArchUnit boundary
   checks) and a full Playwright re-run after the Taxon fix above: `e2e --full --ux`, 50/50.
 
-**Amended (2026-07-25):** the "N changes — Refresh" banner (`Div` with a `Span` message + a
-`UiPrimaryButton`) was replaced with a single `UiIconButton` (`VaadinIcon.REFRESH`), same
-visibility trigger (`count()` mismatch on overlay close), but no message text — the button's
-native `title`/`aria-label` (set from `*_TOOLTIP_REFRESH_AVAILABLE`, a static string, no count
-param) carries the explanation instead of a persistent banner row. Its click handler now also
-calls the new `PaginationBar.resetToFirstPage()` before `refresh()` — since the sort is
-`updatedAt DESC, createdAt DESC`, every change (the user's own CREATE, or anyone else's mutation)
-surfaces on page 1, so jumping there on refresh is where the changes actually are, not wherever
-the user happened to be paginated to. i18n keys `*_BANNER_CHANGES_AVAILABLE`/`*_BUTTON_REFRESH`
-removed in favor of a single `*_TOOLTIP_REFRESH_AVAILABLE` key per domain (Advertisement, User;
-Taxon still has neither). Re-verified: unit-tests 73/73, Playwright `e2e --full --ux` 50/50.
+**History:**
+- 2026-12-01: was no close check and no refresh button for Taxon; now it has both; reason: its lists got pages.
 
 ## ADR-064: `advertisement` → `user_information` hard FK coupling removed — last one between starters
 
@@ -2914,7 +3027,7 @@ either, only ever created through the running admin UI).
 - Zero schema changes anywhere in this feature — verified no new Liquibase changeset was needed in
   any of the three starters it touches.
 - A **real, unrelated bug was found and fixed as a side effect**: `AbstractTaxonManagementView`/
-  `AbstractTaxonOverlay`'s `listAllByType()`/`findById()` calls hardcode `Locale.ENGLISH` rather than the
+  `AbstractTaxonOverlay`'s `getPageByType()`/`findById()` calls hardcode `Locale.ENGLISH` rather than the
   current UI locale — pre-existing, not introduced by this change, left as-is (out of scope; not
   yet filed as a separate issue at the time of this ADR).
 - Playwright: extended existing tests rather than adding new spec files, per explicit instruction —

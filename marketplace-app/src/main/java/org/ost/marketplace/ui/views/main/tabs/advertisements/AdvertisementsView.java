@@ -32,7 +32,6 @@ import org.ost.marketplace.ui.query.QueryBlock;
 import org.ost.marketplace.ui.query.QueryStatusBar;
 import org.ost.marketplace.ui.views.main.tabs.advertisements.overlay.AdvertisementOverlay;
 import org.ost.marketplace.ui.views.services.pagination.SettingsPaginationBinding;
-import org.ost.marketplace.ui.views.utils.ValidationErrorUtil;
 import org.ost.marketplace.services.i18n.LocaleProvider;
 import org.springframework.data.domain.Sort;
 
@@ -224,13 +223,13 @@ public class AdvertisementsView extends VerticalLayout {
             }
         } catch (ConstraintViolationException ex) {
             log.warn("Validation error while fetching advertisements: {}", ex.getMessage(), ex);
-            showValidationErrors(ex);
+            notificationService.validationFailed(ADVERTISEMENT_VIEW_NOTIFICATION_VALIDATION_FAILED, ex);
             refreshButton.setVisible(false);
             advertisementContainer.removeAll();
             paginationBar.setTotalCount(0);
         } catch (Exception ex) {
             log.error("Failed to refresh advertisements", ex);
-            notificationService.error(ADVERTISEMENT_VIEW_NOTIFICATION_REFRESH_ERROR);
+            notificationService.failure(ADVERTISEMENT_VIEW_NOTIFICATION_REFRESH_ERROR, ex);
             advertisementContainer.removeAll();
             paginationBar.setTotalCount(0);
         } finally {
@@ -247,9 +246,5 @@ public class AdvertisementsView extends VerticalLayout {
     private EmptyStateView buildEmptyState() {
         return new EmptyStateView(VaadinIcon.CLIPBOARD_TEXT,
                 i18n.get(ADVERTISEMENT_EMPTY_TITLE), i18n.get(ADVERTISEMENT_EMPTY_HINT));
-    }
-
-    private void showValidationErrors(ConstraintViolationException ex) {
-        notificationService.error(i18n.get(ADVERTISEMENT_VIEW_NOTIFICATION_VALIDATION_FAILED) + "\n" + ValidationErrorUtil.buildMessage(ex));
     }
 }

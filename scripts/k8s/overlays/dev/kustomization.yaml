@@ -1,0 +1,44 @@
+# Description: The environment for local verification, the only one that is deployed: the base plus the
+#   in-cluster service addresses, public URLs on localhost (APP_PUBLIC_URL and the storage address stay
+#   plain HTTP, which the browser tests use), developer tools, raised REST write and registration
+#   limits, the API description generated at start for en, en-US and uk (so a first request in those
+#   languages does not wait for it), the Ingress host localhost, a second Ingress for plain HTTP, an
+#   Ingress for the storage's master UI, an autoscaler of two to three replicas, a network policy that
+#   admits only the ingress controller to the application, and a patch that runs two replicas replaced
+#   one at a time, lets the instance cookie travel over plain HTTP and marks the pods with the Secret
+#   versions.
+# Usage: rendered by the group's run script with "kubectl kustomize" after the services are ready.
+# Env: None.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+  - ingress-http.yaml
+  - ingress-s3-admin.yaml
+  - autoscaler.yaml
+  - network-policy.yaml
+configMapGenerator:
+  - name: app-config
+    behavior: merge
+    literals:
+      - DB_HOST=db
+      - S3_ENDPOINT=http://seaweedfs:9000
+      - S3_PUBLIC_BASE_URL=http://localhost:9091
+      - APP_PUBLIC_URL=http://localhost:8091
+      - MARKETPLACE_RESTAPI_WRITELIMIT_MAXREQUESTS=100000
+      - MARKETPLACE_REGISTRATION_MAXPERHOUR=100000
+      - MARKETPLACE_DEV_TOOLS_ENABLED=true
+      - SPRINGDOC_PRELOADINGENABLED=true
+      - SPRINGDOC_PRELOADINGLOCALES=en,en-US,uk
+patches:
+  - path: access.yaml
+  - target:
+      kind: Ingress
+      name: app
+    patch: |-
+      - op: replace
+        path: /spec/tls/0/hosts/0
+        value: localhost
+      - op: replace
+        path: /spec/rules/0/host
+        value: localhost

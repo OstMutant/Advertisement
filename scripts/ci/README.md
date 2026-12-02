@@ -99,8 +99,8 @@ the script's own header for the exact output/exit-code contract.
 The e2e stage runs its own `ci-advertisement-db`/`ci-advertisement-seaweedfs`/`ci-marketplace-app`
 containers on different host ports (15432/19000/19333/18081) and a separate Docker network
 (`ci-advertisement`) from the persistent dev stack — safe to run concurrently with normal dev work.
-They're left running after the run by default, for debugging (`--teardown-e2e-after` to tear them
-down instead). Since the containers (and their DB/SeaweedFS volumes) can persist across runs, the
+They're torn down after the run by default (`--keep-e2e-stack` leaves them for debugging). Since the
+containers (and their DB/SeaweedFS volumes) can then persist across runs, the
 stage's own deploy always applies `--reset-only-db` first (recreates the empty schema — clears leftover data
 from a prior run, and the next app start applies every changelog again, the administrator included) unless `--reset-e2e-stack` asks for a
 full `--reset` instead (only needed when the DB schema itself changed since the stack was last

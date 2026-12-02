@@ -12,6 +12,11 @@ import org.ost.platform.providerprofile.model.ProviderKind;
 public enum I18nKey {
     // === Common ===
     COMMON_NOTIFICATION_ACCESS_DENIED("common.notification.access.denied"),
+    COMMON_NOTIFICATION_NOT_AWAITING_MODERATION("common.notification.notAwaitingModeration"),
+    COMMON_NOTIFICATION_TAXON_NOT_DELETED("common.notification.taxonNotDeleted"),
+    COMMON_NOTIFICATION_TAXON_DELETED("common.notification.taxonDeleted"),
+    COMMON_NOTIFICATION_LAST_ADMINISTRATOR("common.notification.lastAdministrator"),
+    COMMON_NOTIFICATION_STALE_WRITE("common.notification.staleWrite"),
 
     // === Header ===
     HEADER_SIGNED_IN("header.signedIn"),
@@ -35,6 +40,7 @@ public enum I18nKey {
     LOGIN_SUCCESS("login.success"),
     LOGIN_ERROR("login.error"),
     LOGIN_ERROR_TOO_MANY_ATTEMPTS("login.error.too.many.attempts"),
+    LOGIN_ERROR_UNAVAILABLE("login.error.unavailable"),
     LOGIN_WELCOME("login.welcome"),
 
     // === Signup ===
@@ -47,6 +53,7 @@ public enum I18nKey {
     SIGNUP_SUCCESS("signup.success"),
     SIGNUP_ERROR_EMAIL_EXISTS("signup.error.email.exists"),
     SIGNUP_ERROR_TOO_MANY_ATTEMPTS("signup.error.too.many.attempts"),
+    SIGNUP_ERROR_UNAVAILABLE("signup.error.unavailable"),
 
     // === User Dialog ===
     USER_DIALOG_FIELD_ID_LABEL("user.dialog.field.id.label"),
@@ -216,6 +223,7 @@ public enum I18nKey {
     USER_VIEW_CONFIRM_CANCEL_BUTTON("user.view.confirm.cancel.button"),
     USER_VIEW_NOTIFICATION_DELETED("user.view.notification.deleted"),
     USER_VIEW_NOTIFICATION_DELETE_ERROR("user.view.notification.delete.error"),
+    USER_VIEW_NOTIFICATION_REFRESH_ERROR("user.view.notification.refresh.error"),
     USER_VIEW_NOTIFICATION_VALIDATION_FAILED("user.view.notification.validation.failed"),
     USER_VIEW_TOOLTIP_REFRESH_AVAILABLE("user.view.tooltip.refresh.available"),
 
@@ -301,6 +309,7 @@ public enum I18nKey {
     ATTACHMENT_GALLERY_MAX_ITEMS("attachment.gallery.max.items"),
     ATTACHMENT_VIDEO_PLACEHOLDER("attachment.video.placeholder"),
     ATTACHMENT_VIDEO_INVALID("attachment.video.invalid"),
+    ATTACHMENT_GALLERY_VIDEO_ERROR("attachment.gallery.video.error"),
     ATTACHMENT_LIGHTBOX_CLOSE_TOOLTIP("attachment.lightbox.close.tooltip"),
     ATTACHMENT_LIGHTBOX_PREV_TOOLTIP("attachment.lightbox.prev.tooltip"),
     ATTACHMENT_LIGHTBOX_NEXT_TOOLTIP("attachment.lightbox.next.tooltip"),
@@ -414,6 +423,10 @@ public enum I18nKey {
     SETTINGS_PROVIDER_PROFILES_PAGE_SIZE_LABEL("settings.providerProfilesPageSize.label"),
     SETTINGS_FEEDBACK_PAGE_SIZE_LABEL("settings.feedbackPageSize.label"),
     SETTINGS_MODERATION_PAGE_SIZE_LABEL("settings.moderationPageSize.label"),
+    SETTINGS_TAXON_PAGE_SIZE_LABEL("settings.taxonPageSize.label"),
+    SETTINGS_NOTIFICATION_CONFLICT("settings.notification.conflict"),
+    SETTINGS_NOTIFICATION_SAVE_ERROR("settings.notification.save.error"),
+    SETTINGS_NOTIFICATION_VALIDATION_FAILED("settings.notification.validation.failed"),
     SETTINGS_SAVE_BUTTON("settings.save.button"),
     SETTINGS_SAVED_SUCCESS("settings.saved.success"),
     SETTINGS_PAGE_SIZE_RANGE("settings.page.size.range"),
@@ -451,11 +464,32 @@ public enum I18nKey {
     CHANGES_SETTING_PROVIDER_PROFILES_PAGE_SIZE("audit.changes.setting.providerProfilesPageSize"),
     CHANGES_SETTING_FEEDBACK_PAGE_SIZE("audit.changes.setting.feedbackPageSize"),
     CHANGES_SETTING_MODERATION_PAGE_SIZE("audit.changes.setting.moderationPageSize"),
+    CHANGES_SETTING_TAXON_PAGE_SIZE("audit.changes.setting.taxonPageSize"),
 
     // === Reference Data tab ===
     REFERENCE_DATA_TAB_CATEGORIES("reference.data.tab.categories"),
     REFERENCE_DATA_TAB_CITIES("reference.data.tab.cities"),
     REFERENCE_DATA_BUTTON_ADD("reference.data.button.add"),
+    REFERENCE_DATA_NOTHING_FOUND("reference.data.nothingFound"),
+    REFERENCE_DATA_LOAD_ERROR("reference.data.loadError"),
+    REFERENCE_DATA_VALIDATION_FAILED("reference.data.validationFailed"),
+    TAXON_SORT_NAME("taxon.sort.name"),
+    TAXON_SORT_CREATED("taxon.sort.createdAt"),
+    TAXON_SORT_UPDATED("taxon.sort.updatedAt"),
+    TAXON_FILTER_NAME_PLACEHOLDER("taxon.filter.name.placeholder"),
+    TAXON_FILTER_STATE_LABEL("taxon.filter.state.label"),
+    TAXON_FILTER_STATE_ACTIVE("taxon.filter.state.active"),
+    TAXON_FILTER_STATE_DELETED("taxon.filter.state.deleted"),
+    TAXON_FILTER_STATE_ALL("taxon.filter.state.all"),
+    TAXON_FILTER_DATE_CREATED_START("taxon.filter.date.created.start"),
+    TAXON_FILTER_DATE_CREATED_END("taxon.filter.date.created.end"),
+    TAXON_FILTER_DATE_UPDATED_START("taxon.filter.date.updated.start"),
+    TAXON_FILTER_DATE_UPDATED_END("taxon.filter.date.updated.end"),
+    TAXON_FILTER_TIME_CREATED_START("taxon.filter.time.created.start"),
+    TAXON_FILTER_TIME_CREATED_END("taxon.filter.time.created.end"),
+    TAXON_FILTER_TIME_UPDATED_START("taxon.filter.time.updated.start"),
+    TAXON_FILTER_TIME_UPDATED_END("taxon.filter.time.updated.end"),
+    REFERENCE_DATA_TOOLTIP_REFRESH_AVAILABLE("reference.data.tooltip.refresh.available"),
     REFERENCE_DATA_USAGE_COUNT("reference.data.usage.count"),
 
     // === Category Overlay ===
@@ -581,6 +615,7 @@ public enum I18nKey {
     MODERATION_NOTIFICATION_APPROVED("moderation.notification.approved"),
     MODERATION_NOTIFICATION_CONFIRMED("moderation.notification.confirmed"),
     MODERATION_NOTIFICATION_ERROR("moderation.notification.error"),
+    MODERATION_NOTIFICATION_LOAD_ERROR("moderation.notification.loadError"),
 
     // === Moderation Filter ===
     MODERATION_FILTER_TYPE("moderation.filter.type"),

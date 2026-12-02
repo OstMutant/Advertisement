@@ -1,3 +1,7 @@
+# Description: Settings shared by every profile -- server port, Spring web and upload limits, Vaadin, actuator, console logging.
+# Usage: read automatically by the app on startup; a profile file overrides it.
+# Env: PORT (optional, default 8080), APP_PUBLIC_URL (optional, default http://localhost:8080).
+
 # Server connection settings
 server:
   port: ${PORT:8080}
@@ -38,12 +42,18 @@ spring:
   datasource:
     driver-class-name: org.postgresql.Driver
 
-# Monitoring and Management
+# Actuator: only these endpoints are switched on; SecurityConfig makes health public and the rest ADMIN-only
 management:
   endpoints:
     web:
       exposure:
-        include: "*"
+        include: health,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when-authorized
+      roles: ADMIN
 
 # Application settings
 app:

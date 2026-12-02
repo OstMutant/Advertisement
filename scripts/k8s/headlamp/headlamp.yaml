@@ -1,0 +1,109 @@
+# Description: Headlamp, a web interface to the local cluster, for verification only: a one-replica
+#   Deployment with 256Mi of memory (request and limit) and a 50m CPU request, without a login, naming
+#   the cluster "advertisement" in its addresses, ready once its page answers, and the NodePort Service
+#   "headlamp" (node port 30466). Whoever opens it controls the whole cluster, as every request runs
+#   as the pod's account, which is bound to "cluster-admin"; a NetworkPolicy therefore lets no pod of
+#   the cluster reach it, only a caller from outside the pod network.
+# Usage: applied by the group's run script into the namespace "headlamp".
+# Env: POD_SUBNET (placeholder, the pod network, filled automatically by the applying script).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: headlamp
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: headlamp
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+  - kind: ServiceAccount
+    name: headlamp
+    namespace: headlamp
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: headlamp
+  labels:
+    app.kubernetes.io/name: headlamp
+    app.kubernetes.io/part-of: advertisement
+spec:
+  type: NodePort
+  # Keeps the caller's address, which the NetworkPolicy below decides by
+  externalTrafficPolicy: Local
+  selector:
+    app.kubernetes.io/name: headlamp
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      nodePort: 30466
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: headlamp
+  labels:
+    app.kubernetes.io/name: headlamp
+    app.kubernetes.io/part-of: advertisement
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: headlamp
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: headlamp
+        app.kubernetes.io/part-of: advertisement
+    spec:
+      serviceAccountName: headlamp
+      containers:
+        - name: headlamp
+          image: ghcr.io/headlamp-k8s/headlamp:v0.46.0
+          args:
+            - -in-cluster
+            # Without it the name is read from the cluster at start and falls back to "main" while the API is not ready
+            - -in-cluster-context-name=advertisement
+            - -plugins-dir=/headlamp/plugins
+            - -unsafe-use-service-account-token
+          ports:
+            - name: http
+              containerPort: 4466
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 256Mi
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 5
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: headlamp
+  labels:
+    app.kubernetes.io/name: headlamp
+    app.kubernetes.io/part-of: advertisement
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: headlamp
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - ${POD_SUBNET}
+      ports:
+        - port: http

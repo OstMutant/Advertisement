@@ -7,7 +7,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Verifies the builder-based deserialization applies Lombok's {@code @Builder.Default timelinePageSize}/{@code providerProfilesPageSize} when the JSON payload omits that key -- the shape an old {@code user_preferences} row written before a field existed deserializes as. */
+/** Verifies the builder-based deserialization applies Lombok's {@code @Builder.Default timelinePageSize}/{@code providerProfilesPageSize}/{@code taxonPageSize} when the JSON payload omits that key, and keeps the values it carries -- the shape an old {@code user_preferences} row written before a field existed deserializes as. */
 class UserSettingsDtoTest {
 
     private final ObjectMapper mapper = JsonMapper.builder().build();
@@ -46,5 +46,16 @@ class UserSettingsDtoTest {
         assertThat(settings.getUsersPageSize()).isEqualTo(40);
         assertThat(settings.getTimelinePageSize()).isEqualTo(50);
         assertThat(settings.getProviderProfilesPageSize()).isEqualTo(60);
+    }
+
+    @Test
+    void deserialize_missingTaxonPageSizeKey_fallsBackToBuilderDefault() throws Exception {
+        String json = """
+                {"adsPageSize":30,"usersPageSize":30,"timelinePageSize":30,"providerProfilesPageSize":30}
+                """;
+
+        UserSettingsDto settings = mapper.readValue(json, UserSettingsDto.class);
+
+        assertThat(settings.getTaxonPageSize()).isEqualTo(20);
     }
 }

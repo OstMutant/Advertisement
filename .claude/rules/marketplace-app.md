@@ -163,12 +163,12 @@ private void refresh() {
         // fetch + render logic
     } catch (ConstraintViolationException ex) {
         log.warn("Validation error: {}", ex.getMessage(), ex);
-        showValidationErrors(ex);
+        notificationService.validationFailed(VALIDATION_FAILED_KEY, ex);
         clearContent();
         paginationBar.setTotalCount(0);
     } catch (Exception ex) {
         log.error("Failed to refresh view", ex);
-        notificationService.error(...);
+        notificationService.failure(LOAD_ERROR_KEY, ex);
         clearContent();
         paginationBar.setTotalCount(0);
     } finally {
@@ -178,6 +178,12 @@ private void refresh() {
 ```
 
 Never leave `refresh()` without try/catch — an unhandled exception means a blank screen for the user.
+
+### Error messages — never an exception's own text
+A user sees only translated text. A catch logs the exception and then calls
+`NotificationService.failure(fallbackKey, ex)` (the reason of a known refusal, otherwise the fallback)
+or `validationFailed(headingKey, ex)`; `error(key)` takes no arguments. A new refusal the user should
+understand gets its case in `failure`.
 
 ### Refresh method name
 The data refresh method in a View is always named `refresh()`, never `refreshGrid()`,
@@ -286,12 +292,20 @@ Translation keys — single consolidated enum:
   rules are independent of which module physically contains the controller class.
 - `SecurityConfig` uses `anyRequest().permitAll()` at the URL layer — deny-by-default does not
   apply to this app's single-route Vaadin SPA model (see `.claude/nav/adr-index.md`).
+- Actuator endpoints have their own rules ahead of the catch-all: health, `/livez` and `/readyz` are
+  public, Prometheus is public only on a separate management port, every other exposed endpoint needs
+  `ADMIN`, so adding an endpoint to the exposure list never makes it public.
+- The health component `drain` is out of service while the file of `marketplace.drain.marker-file`
+  exists (empty by default); a readiness group that includes it lets a deployment move traffic away
+  from an instance before stopping it.
 - Login (`AuthService.login()`) and registration (`UserPort.register()` → `UserService.register()`)
   are rate-limited via an in-memory Caffeine cache (5 attempts / 15 min), counting only real
   failures — never successes (see `.claude/nav/adr-index.md`).
-- `application-prod.yml` sets `server.forward-headers-strategy: framework` — required for
-  `request.getRemoteAddr()` to resolve the real client IP behind Render's proxy, not Render's
-  own internal edge address (see `.claude/nav/adr-index.md`).
+- `application-prod.yml` sets `server.forward-headers-strategy: native`: Tomcat takes the client
+  address and the scheme from the `X-Forwarded-*` headers of an internal address only, so rate limits
+  see the real client and an HTTPS request gets a `Secure` session cookie. A proxy with a public
+  address needs `server.tomcat.remoteip.internal-proxies`, and the `Forwarded` header is not read
+  (see `.claude/nav/adr-index.md`).
 
 ---
 

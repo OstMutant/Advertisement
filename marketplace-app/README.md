@@ -38,4 +38,4 @@ Prototype beans use `Configurable<T, Parameters>` + `UiComponentFactory`. See [`
 - `platform-commons` — SPI contracts and DTOs
 - `marketplace-rest-api` — the external REST API adapter, bundled into the application
 - `marketplace-mcp` — the MCP server adapter, bundled together with the REST API
-- Vaadin 25, Spring Boot 4, Spring Security
+- Vaadin 25, Spring Boot 4, Spring Security, Spring Boot Actuator

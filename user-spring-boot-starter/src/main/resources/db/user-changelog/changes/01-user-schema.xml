@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Description: creates the user_information and user_preferences tables with their index, the role check constraint, the email check constraint and the foreign key, then once, on an empty user table with an administrator configured, the first administrator account. -->
+<!-- Description: creates the user_information and user_preferences tables with the user index, the role check constraint, the email check constraint and the foreign key, then once, on an empty user table with an administrator configured, the first administrator account and its settings row. -->
 <databaseChangeLog
         xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -28,7 +28,7 @@
                 <constraints nullable="false"/>
             </column>
             <column name="updated_at" type="TIMESTAMP WITH TIME ZONE" remarks="Last profile update"/>
-            <column name="version" type="BIGINT" defaultValueNumeric="0" remarks="Optimistic-lock counter, checked by Spring Data via @Version on UserEditableFields (profile edits save through editableFieldsCrud)">
+            <column name="version" type="BIGINT" defaultValueNumeric="0" remarks="Optimistic-lock counter, checked by Spring Data via @Version on User and on UserEditableFields (profile edits save through editableFieldsCrud)">
                 <constraints nullable="false"/>
             </column>
             <column name="deleted_at" type="TIMESTAMP WITH TIME ZONE" remarks="Soft-delete timestamp"/>
@@ -74,7 +74,7 @@
                 <constraints nullable="false" unique="true"/>
             </column>
             <column name="locale" type="VARCHAR(10)" remarks="BCP-47 language tag (e.g., 'en', 'uk')"/>
-            <column name="settings" type="JSONB" defaultValue='{"adsPageSize":20,"usersPageSize":20,"timelinePageSize":20,"providerProfilesPageSize":20,"feedbackPageSize":20,"moderationPageSize":20,"version":0}'
+            <column name="settings" type="JSONB" defaultValue='{"adsPageSize":20,"usersPageSize":20,"timelinePageSize":20,"providerProfilesPageSize":20,"feedbackPageSize":20,"moderationPageSize":20,"taxonPageSize":20,"version":0}'
                     remarks="Pagination defaults; own optimistic-lock version embedded in the JSONB, not a SQL column -- see marketplace-app/DECISIONS.md ADR-044 (superseded by ADR-070)">
                 <constraints nullable="false"/>
             </column>
@@ -86,7 +86,7 @@
 
     </changeSet>
 
-    <!-- Inserts the account only while the user table is empty; runOnChange lets a changed address or hash re-run the check without a checksum error, and a table with accounts is left untouched. The changelog parameters come from marketplace.registration.bootstrap-admin-email and bootstrap-admin-password-hash (UserAutoConfiguration). -->
+    <!-- Inserts the account only while the user table is empty; runOnChange lets a changed address or hash re-run the check. -->
     <changeSet id="02-bootstrap-administrator" author="ostap" runOnChange="true">
         <preConditions onFail="MARK_RAN">
             <changeLogPropertyDefined property="bootstrapAdminEmail"/>

@@ -6,9 +6,9 @@
  * Usage: None -- a library only, required by spec files (see Input).
  * Uses: ../_helpers (screenshot), ./user-management.flow, ./settings.flow, ./entity-activity.flow.
  * Env: None.
- * Input: required by 02-marketplace-authentication-flow.spec.js
- *   (runVerifySettingsAfterSignupFlow, runVerifyUserAuditActivityFlow), and by
- *   04-provider-profile-flow.spec.js (runOpenSettingsFlow, runCloseSettingsFlow).
+ * Input: required by 02-marketplace-authentication-flow.spec.js (runVerifySettingsAfterSignupFlow),
+ *   and by 04-provider-profile-flow.spec.js and global.setup.js (runOpenSettingsFlow,
+ *   runCloseSettingsFlow).
  * Outputs: exports runOpenSettingsFlow, runCloseSettingsFlow, runVerifyEntityActivityFlow,
  *   runVerifySettingsAfterSignupFlow, runVerifyUserAuditActivityFlow.
  * Returns: N/A
@@ -18,11 +18,21 @@ const { runOpenUserEditViaListFlow, runOpenUserViewDialogFlow, closeUserOverlay,
 const { openHistory, closeHistory, pageSizeField } = require('./settings.flow');
 const { openEntityActivity } = require('./entity-activity.flow');
 
+/**
+ * Opens the Settings overlay and waits until it is shown.
+ * @param {import('@playwright/test').Page} page
+ * @returns {Promise<void>}
+ */
 async function runOpenSettingsFlow(page) {
   await page.getByRole('button', { name: /^(settings|налаштування)$/i }).click();
   await accountOverlay(page).waitFor({ timeout: 5000 });
 }
 
+/**
+ * Closes the Settings overlay with its close icon and waits until it is hidden.
+ * @param {import('@playwright/test').Page} page
+ * @returns {Promise<void>}
+ */
 async function runCloseSettingsFlow(page) {
   await page.locator('.account-overlay vaadin-button')
     .filter({ has: page.locator('vaadin-icon[icon="vaadin:close"]') })
@@ -31,7 +41,16 @@ async function runCloseSettingsFlow(page) {
   await accountOverlay(page).waitFor({ state: 'hidden', timeout: 5000 });
 }
 
-// rows: [{ action, version, actor, changesIncludes, hasUnchangedItem, hasDiff }] — all fields optional
+/**
+ * Asserts the rows of an entity-activity list within a scope.
+ * @param {import('@playwright/test').Page} page
+ * @param {import('@playwright/test').Expect} expect
+ * @param {import('@playwright/test').Locator} scope the locator that holds the activity list.
+ * @param {object} params
+ * @param {string} [params.screenshotName]
+ * @param {Array<{action?: string, version?: string, actor?: string, changesIncludes?: string[], hasUnchangedItem?: boolean, hasDiff?: boolean}>} params.rows the expected rows, newest first; every field is optional.
+ * @returns {Promise<void>}
+ */
 async function runVerifyEntityActivityFlow(page, expect, scope, { screenshotName, rows }) {
   const list = scope.locator('.entity-activity-list');
   await list.waitFor({ timeout: 5000 });
@@ -70,18 +89,19 @@ async function runVerifyEntityActivityFlow(page, expect, scope, { screenshotName
 async function runVerifySettingsAfterSignupFlow(page, expect, { screenshotName, privileged = false }) {
   await runOpenSettingsFlow(page);
 
-  // ads, providerProfiles, feedback are ungated (every role); users, timeline, moderation are privileged-only.
+  // ads, providerProfiles, feedback are ungated (every role); users, timeline, moderation, taxon are privileged-only.
   const content = page.locator('.settings-overlay-content');
   const sizeOf = key => pageSizeField(page, key).inputValue();
-  await expect(content.getByRole('spinbutton')).toHaveCount(privileged ? 6 : 3, { timeout: 5000 });
+  await expect(content.getByRole('spinbutton')).toHaveCount(privileged ? 7 : 3, { timeout: 5000 });
   const adsValue = await sizeOf('ads');
   const providersValue = await sizeOf('providerProfiles');
   const feedbackValue = await sizeOf('feedback');
-  let usersValue, timelineValue, moderationValue;
+  let usersValue, timelineValue, moderationValue, taxonValue;
   if (privileged) {
     usersValue = await sizeOf('users');
     timelineValue = await sizeOf('timeline');
     moderationValue = await sizeOf('moderation');
+    taxonValue = await sizeOf('taxon');
   }
   await screenshot(page, `${screenshotName}-defaults`);
 
@@ -98,6 +118,7 @@ async function runVerifySettingsAfterSignupFlow(page, expect, { screenshotName, 
     await expect(row).toContainText(usersValue);
     await expect(row).toContainText(timelineValue);
     await expect(row).toContainText(moderationValue);
+    await expect(row).toContainText(taxonValue);
   }
   await screenshot(page, `${screenshotName}-activity`);
   await closeHistory(page);

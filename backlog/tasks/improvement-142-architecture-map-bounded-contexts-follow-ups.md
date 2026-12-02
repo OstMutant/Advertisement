@@ -318,7 +318,7 @@ standard pattern). *Password Storage* (LOW — `PasswordEncoderFactories
 .createDelegatingPasswordEncoder()`, `{bcrypt}`-prefixed hashes allow a future algorithm migration
 e.g. to Argon2id without a data rewrite). *Rate Limiting* (LOW — Caffeine cache, 5 attempts/15 min,
 `login()` keyed `remoteAddr + "|" + email`, `register()` keyed on the real client IP via
-`server.forward-headers-strategy: framework`; both increment only on real failure, never success —
+`server.forward-headers-strategy: native`; both increment only on real failure, never success —
 whether Render actually forwards `X-Forwarded-For` isn't verifiable outside a real deployment).
 *URL-Level Access Control* (LOW-MEDIUM — `anyRequest().permitAll()` is deliberate: Vaadin's root
 route bootstrap isn't recognized by `HandlerHelper.isFrameworkInternalRequest()`, so deny-by-default

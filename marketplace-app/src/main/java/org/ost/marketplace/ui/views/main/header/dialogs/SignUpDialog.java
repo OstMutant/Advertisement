@@ -1,5 +1,6 @@
 package org.ost.marketplace.ui.views.main.header.dialogs;
 
+import org.springframework.dao.DuplicateKeyException;
 import com.vaadin.flow.data.binder.BeanValidationBinder;
 import com.vaadin.flow.spring.annotation.SpringComponent;
 import jakarta.annotation.PostConstruct;
@@ -95,7 +96,8 @@ public class SignUpDialog extends BaseDialog implements I18nParams {
                         return email != null && userProfileService.findByEmail(new EmailAddress(email)).isEmpty();
                     } catch (Exception e) {
                         log.warn("Failed to check email uniqueness", e);
-                        return false;
+                        // Registration itself reports the failure, and the unique index still refuses a taken e-mail.
+                        return email != null;
                     }
                 }, getValue(SIGNUP_ERROR_EMAIL_EXISTS))
                 .bind(SignUpDto::getEmail, SignUpDto::setEmail);
@@ -114,9 +116,11 @@ public class SignUpDialog extends BaseDialog implements I18nParams {
             close();
         } catch (TooManyAttemptsException _) {
             notificationService.error(SIGNUP_ERROR_TOO_MANY_ATTEMPTS);
+        } catch (DuplicateKeyException _) {
+            notificationService.error(SIGNUP_ERROR_EMAIL_EXISTS);
         } catch (Exception ex) {
             log.error("Registration failed unexpectedly", ex);
-            notificationService.error(SIGNUP_ERROR_EMAIL_EXISTS);
+            notificationService.failure(SIGNUP_ERROR_UNAVAILABLE, ex);
         }
     }
 }
