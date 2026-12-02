@@ -11,7 +11,7 @@
 #   to change a single run's behavior, use the params below instead.
 # Uses: bash, docker, python3 (pipeline-metrics.py), shellcheck, find, xargs, cat, rm, touch, mkdir, and the project scripts each step
 #   calls: build-and-test.sh, deploy-and-run.sh, playwright/run.sh, sonar.sh, the API collection
-#   runner, scripts/k8s/check-manifests.sh, .claude/nav/scripts/check-*.sh and
+#   runner, scripts/k8s/check-manifests.sh (when the Kubernetes layer is present), .claude/nav/scripts/check-*.sh and
 #   generate-architecture-model.sh.
 # Env: MAVEN_CACHE_VOLUME=ci-maven-cache, VAADIN_CACHE_VOLUME=ci-vaadin-cache, TEST_REPORTS_VOLUME=ci-test-reports,
 #   SONAR_SCANNER_CONTAINER=sonar-scanner-ci and SONAR_BUILD_CONTAINER_NAME=advertisement-build-only-ci-sonar, set for
@@ -258,10 +258,15 @@ steps:
       - condition: "${params.shellcheck}"
         expected: "true"
 
-  # Renders and validates the Kubernetes manifests with no cluster; the script installs kubectl and kubeconform on first use.
+  # Renders and validates the Kubernetes manifests with no cluster, and is skipped when the Kubernetes layer is absent from the tree.
   - id: manifests
     depends: build
-    run: bash scripts/k8s/check-manifests.sh
+    run: |
+      if [ ! -f scripts/k8s/check-manifests.sh ]; then
+        echo "No Kubernetes layer in this tree, manifests stage skipped."
+        exit 0
+      fi
+      bash scripts/k8s/check-manifests.sh
     continue_on:
       failure: true
       skipped: true

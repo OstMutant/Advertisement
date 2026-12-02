@@ -58,6 +58,14 @@ The investigation must answer these questions:
 
 Out of scope: protection against spam and abuse ([improvement-262](improvement-262-assistant-created-content-is-limited-marked-and-reviewable-spam-and-abuse-protection.md)); the generic MCP engine ([improvement-259](improvement-259-generic-openapi-mcp-engine-no-per-operation-code-serves-several-rest-apis.md)); the self-description of the REST API ([improvement-260](improvement-260-rest-api-describes-itself-completely-and-writes-its-catalog-file-at-build.md)).
 
+## Phase: running in several instances in the Kubernetes cluster (moved here from improvement-267, step 5.3, 2026-12-02)
+
+Runs after the sign-in server is written, as the counters sit behind its sign-in filter. The local cluster of [improvement-267](improvement-267-use-kubernetes-for-the-project.md) runs two or more instances; until this phase every instance counts failed attempts on its own, so with two instances a limit is up to twice as high.
+
+1. Shared failure counters. Decision of the user (2026-11-27): the counters live in the database, switched on by a setting and in memory by default; preferably in an existing starter, no new module; the cleanups get no run marker. Every current and planned limit uses `FailureRateLimiter` (improvement-262 adds one more the same way), so only the storage behind it changes, once, after the new sign-in filter exists; the owner of the table is chosen then, between the `auth` starter and the user starter. This fit comes from the plan of this task, not from code.
+2. Cluster settings the sign-in server needs: the `AUTH_*` values as a Secret and settings (the signing key is read from the settings and passes and consents are kept in the database, which suits several instances); sticky sessions, as the login pages use the HTTP session; whether several instances may register the site's client at start-up at once (to be checked); one public sign-in address, while the cluster answers on `http://localhost:8091` (browser tests) and `https://localhost:8443`, so sign-in will most likely work on one of them only and one is chosen.
+3. Overlaps when the branches meet: both have an `ADR-097` in `marketplace-app/DECISIONS.md` with different content (the branch merged second renumbers its record); `BACKLOG.md`, the decision index, the architecture map and `marketplace-app/DECISIONS.md` are changed on both; both change `SecurityConfig` (actuator rules in the cluster branch, the sign-in chains here).
+
 ## Related
 
 - [improvement-257](../completed/tasks/improvement-257-mcp-tool-layer-duplicates-the-rest-api-find-the-simplest-way-to-remove-it.md): the web-chat scenario. Its sign-in decisions 5 to 8 are handled here.
