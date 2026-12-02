@@ -592,7 +592,7 @@ Step 6.4, done 2026-12-02 (committed; the browser suite passed with 71 passed an
 | What | If it shows up as | Known so far |
 |---|---|---|
 | Cluster Playwright run time varies | slow runs, requests over the 10 s test timeout | 21.6, 15.5 and (with requests and limits) 20.1 min; Compose 18.2 min; load average was about 8 on 4 CPUs just after the first run |
-| Answer while no pod is ready | a database outage looks like a missing page | the ingress answers 404 and the node port refuses; whether it should answer 503 is not decided (phase 6) |
+| Open page while no pod is ready | the page shows "reconnecting" for up to 60 s after the server answers again, until the next click | the ingress answers 503 on both ports (checked); the indicator is a known framework defect (vaadin/flow issue 26306), fixed in 25.4.0-alpha4, no backport to 25.3 found |
 | The page reloads during a browser test | a first attempt times out while Playwright reports a navigation to `/` | solved 2026-11-28: the system clock of the Docker virtual machine stepped; after a restart of the host the same test passed 30 times. If it returns, run the clock check of the resume point first |
 | Media on the `https` page | images missing on `https://localhost:8443` | media is served from `http://localhost:9091`; not checked in a browser |
 | Production-like overlay | a real deployment fails where the dry run passed | never deployed; the dry run checks the objects only, not the referenced Secrets, addresses or certificate |
@@ -630,6 +630,8 @@ Not taken: a sign-in for Headlamp (decided 2026-11-29: none locally) and a multi
 Points 3-7 applied (2026-11-30): shellcheck and the CI definition check passed; `bash scripts/k8s.sh` through the activity monitor showed all 14 steps and passed; the cleanup left the host tags `k8s` and the deployed one, one image in the node and one `app-config` ConfigMap (five removed); the rendered production overlay holds the origin setting. Not verified: the removal of the jar volume (a CI run of the `e2e` stage), and the node image pin on a new cluster (the running cluster was not created again). Seen: the monitor orders steps that end within the same second by name, so `web-interface` was listed after `production-overlay` with their durations swapped; not changed.
 
 Point 10, investigated (2026-12-01): the cause is in the application, not in the cluster setup, and is recorded with its measurements in [improvement-109](../completed/tasks/improvement-109-reference-data-view-no-pagination.md), where the fix belongs. Further checks of the same day: the pinned node image started a new temporary cluster; the CI run removed the jar volume and passed every step but `lint` (871 warnings against a limit of 870 after the category picker change, fixed by one locator: 869, `05:405` passed); the full browser suite on the cluster then ran 59 passed, 10 failed, 1 flaky, 2 skipped, with `OutOfMemoryError` in both pods. The architecture map was not regenerated after these changes.
+
+Point 10, done (2026-12-02): the fix is the paging of the reference data lists in improvement-109; the full browser suite on the cluster since then passed (71 passed, 2 skipped, 0 failed), and the logs of the application pods since the last deployment hold no `OutOfMemoryError` (no restarts).
 
 Point 8, plan (2026-12-02, approved and done):
 
