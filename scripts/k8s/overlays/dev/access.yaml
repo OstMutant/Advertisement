@@ -16,7 +16,7 @@ kind: Deployment
 metadata:
   name: app
 spec:
-  # More than one only here: the failure counters are still kept per instance
+  # More than one only here, equal to the autoscaler's minimum, so each apply returns to two pods
   replicas: 2
   strategy:
     type: RollingUpdate

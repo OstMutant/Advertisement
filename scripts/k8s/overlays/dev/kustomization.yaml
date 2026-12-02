@@ -3,7 +3,8 @@
 #   plain HTTP, which the browser tests use), developer tools, raised REST write and registration
 #   limits, the API description generated at start for en, en-US and uk (so a first request in those
 #   languages does not wait for it), the Ingress host localhost, a second Ingress for plain HTTP, an
-#   Ingress for the storage's master UI, and a patch that runs two replicas replaced one at a time,
+#   Ingress for the storage's master UI, an autoscaler of two to three replicas, and a patch that runs
+#   two replicas replaced one at a time,
 #   lets the instance cookie travel over plain HTTP and marks the pods with the Secret versions.
 # Usage: rendered by the group's run script with "kubectl kustomize" after the services are ready.
 # Env: None.
@@ -13,6 +14,7 @@ resources:
   - ../../base
   - ingress-http.yaml
   - ingress-s3-admin.yaml
+  - autoscaler.yaml
 configMapGenerator:
   - name: app-config
     behavior: merge

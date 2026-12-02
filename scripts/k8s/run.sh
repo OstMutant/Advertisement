@@ -5,12 +5,13 @@
 #   "SELECT 1" and that the SeaweedFS shell lists the bucket, then runs the database migrations in a
 #   Job (after waiting for one still running) and changes the application only after it succeeded, and
 #   checks that the application answers GET /readyz through the ingress over plain HTTP and over HTTPS
-#   (with the certificate of the Secret "app-tls"), that the ingress spreads new users over two pods
-#   and keeps each on one, that MCP calls without a session are answered, that the SeaweedFS master UI
+#   (with the certificate of the Secret "app-tls"), that the disruption budget allows one pod to be
+#   taken down, that the ingress spreads new users over two pods and keeps each on one, that MCP calls without a session are answered, that the SeaweedFS master UI
 #   answers on http://s3-admin.localhost:8091, that the session cookie over HTTPS is Secure, that the
 #   plain-HTTP port gives no Prometheus metrics, and that the cluster accepts the production-like
 #   overlay in a dry run. It also installs the metrics-server and the web interface Headlamp (no login,
-#   full control of the cluster), and checks that node usage figures are served, that Headlamp lists
+#   full control of the cluster), and checks that node usage figures are served, that the autoscaler
+#   reads the CPU and memory use of the application pods, that Headlamp lists
 #   the namespaces and that the cluster's pods cannot reach it. In Kubernetes it acts only on cluster
 #   "advertisement" (context kind-advertisement, node container advertisement-control-plane):
 #   namespaces advertisement-dev, traefik and headlamp, the metrics-server in "kube-system", the
@@ -41,7 +42,8 @@
 #   metrics-server and Headlamp (on http://localhost:8466); Secrets "db", "storage" and "app" (values
 #   from .env, handed over through owner-only temporary files removed on exit) and "app-tls" (a
 #   self-signed certificate for localhost, created when missing or expiring within 30 days),
-#   StatefulSets "db" and "seaweedfs", Deployment "app", their Services, the Ingresses, a ConfigMap
+#   StatefulSets "db" and "seaweedfs", Deployment "app" with its PodDisruptionBudget and
+#   HorizontalPodAutoscaler, their Services, the Ingresses, a ConfigMap
 #   "app-config-<hash>" (the ones neither workload reads are removed), Job "seaweedfs-bucket" and Job
 #   "migrate" (both replaced by a new one on every run); the database schema brought up to date by the
 #   Job "migrate", with the administrator account created while the user table is empty; the
@@ -50,7 +52,8 @@
 #   of a bucket or migration Job that did not complete and of an application or component that did not
 #   start on stderr. Waits up to 120 s for the cluster API, then up to 120 s for the node, up to 300 s
 #   for each rollout and for the bucket Job, up to 1320 s for the migration Job and as long again for
-#   one still running, up to 300 s for its removal, up to 120 s for the usage figures, and starts
+#   one still running, up to 300 s for its removal, up to 120 s for the usage figures and as long for
+#   the autoscaler's readings, up to 60 s for the disruption budget, and starts
 #   retries of each checked address for up to 60 s (10 s per attempt), as long for pods to be refused
 #   by Headlamp. A changed Secret "db", "storage" or "app" replaces the pods that read it; a changed
 #   database name, user or password, or administrator email or password hash, is not applied to an
@@ -59,7 +62,7 @@
 #   image tag, arguments given, an existing cluster without the port mappings, a cluster API not ready
 #   in time, an incomplete bucket Job, a migration Job that fails or does not end in time (an earlier
 #   one still running is left to run), an application or component that does not start, usage figures
-#   not served in time or a failed check; otherwise the failing command's status.
+#   or the autoscaler's readings not served in time or a failed check; otherwise the failing command's status.
 # ────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 SECONDS=0
@@ -323,6 +326,27 @@ require_sticky_instances() {
   echo "$url spreads new users over two pods and keeps each on one."
 }
 
+# Checks that the disruption budget allows one pod to be taken down, which it does once two pods are ready.
+require_disruption_budget() {
+  local allowed end=$((SECONDS + ANSWER_TIMEOUT_SECONDS))
+  until allowed="$(kc get poddisruptionbudget app -o jsonpath='{.status.disruptionsAllowed}')" && [ "$allowed" = "1" ]; do
+    [ $SECONDS -lt $end ] || fail "the disruption budget allows $allowed pods to be taken down, not 1"
+    sleep 2
+  done
+  echo "The disruption budget allows one pod to be taken down."
+}
+
+# Checks that the autoscaler reads both the CPU and the memory use of the application pods.
+require_autoscaler_reads() {
+  local read end=$((SECONDS + METRICS_TIMEOUT_SECONDS))
+  until read="$(kc get horizontalpodautoscaler app -o jsonpath='{.status.currentMetrics[*].resource.name}')" &&
+    [[ $read == *cpu* && $read == *memory* ]]; do
+    [ $SECONDS -lt $end ] || fail "the autoscaler does not read CPU and memory within ${METRICS_TIMEOUT_SECONDS}s (reads: ${read:-nothing})"
+    sleep 5
+  done
+  echo "The autoscaler reads the CPU and memory use of the application pods."
+}
+
 # Checks that MCP calls with no session and no cookie are answered, one after another.
 require_stateless_mcp() {
   local url="$1" i
@@ -426,6 +450,7 @@ if ! kc rollout status deployment/app --timeout="$ROLLOUT_TIMEOUT"; then
   fail "the application did not start"
 fi
 require_answer "$APP_URL/readyz"
+require_disruption_budget
 # Saved first: with pipefail, grep closing a pipe early would turn a match into a failed command.
 curl -sS --max-time 10 -o "$SECRETS_DIR/metrics.txt" "$APP_URL/actuator/prometheus" ||
   fail "no answer from $APP_URL/actuator/prometheus"
@@ -455,6 +480,7 @@ until usage="$(kc get --raw=/apis/metrics.k8s.io/v1beta1/nodes 2>/dev/null || tr
   sleep 2
 done
 echo "Node usage figures are served."
+require_autoscaler_reads
 
 step web-interface
 echo "=== Web interface ==="

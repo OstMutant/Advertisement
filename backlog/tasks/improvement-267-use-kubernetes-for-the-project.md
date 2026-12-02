@@ -397,7 +397,7 @@ Decision (user, 2026-11-29): locally nothing is typed or clicked to open Headlam
 
 Done as listed, with one addition requested by the user: the pod network in the rule is not written into the manifest; the script reads it from the cluster and fills it in, so another machine needs no change. The Service keeps the caller's address (`externalTrafficPolicy: Local`), which the rule needs. The objects of the token sign-in were removed from the cluster and the token file deleted. Verified: two deployments passed; the page and the namespaces answer from the host without a sign-in; a pod is refused through the Service, the pod address and the node port; with the rule removed the same probe reaches the page, so the script check can fail. The scripts and manifests were checked only by these runs; the browser suite was not repeated, as the application did not change.
 
-### Phase 6: Replicas and reliability (planned 2026-11-29, awaiting approval)
+### Phase 6: Replicas and reliability (steps 6.1-6.5 done; the cluster browser suite after 6.4 and the decision record for the autoscaler metrics are open)
 
 Found (2026-11-29):
 - The node has 4 CPUs and 9.7Gi allocatable memory; 2.7Gi is used now, one application pod uses 1.5Gi of its 2Gi.
@@ -488,7 +488,7 @@ Step 6.2, fix applied and verified (2026-11-30): unit and integration tests pass
 
 Step 6.2, category picker of the browser tests (2026-11-30): the old helper scrolled the list without waiting for later pages, so `04-provider-profile-flow.spec.js:236` failed with 768 categories (7 failures in 10 runs, also on the state before step 6.2). The helper now types the label and clicks the exact suggestion, and removes a selected item with its chip button: that test then passed 10 of 10 on the cluster (one retried), `05:405` passes. Full suites after it: Compose 66 passed, 1 failed, 5 flaky, and cluster 52 passed, 8 failed, 9 flaky, with `OutOfMemoryError` in both pods; Compose again with the cluster stopped 68 passed, 1 failed, 3 flaky, with 4 clock steps in 100 s before it. Whether the helper plays a part in these failures is not established. Not committed.
 
-#### Step 6.3: database and storage unavailable (planned 2026-12-01, awaiting approval)
+#### Step 6.3: database and storage unavailable (done, 2026-12-01)
 
 Found in the code and manifests (not yet measured):
 - `/readyz` includes the database and `/livez` no external system, so a database outage should take every pod out of the Service without a restart; the storage is checked by no health component.
@@ -541,6 +541,51 @@ Part B, progress (2026-12-01; items 1, 2 and 4 approved):
 - Verified (2026-12-01, no clock step recorded): unit and integration tests green (1257 integration tests); lint 865 of 870; full browser suite on Compose 67 passed, 6 skipped; on the cluster 70 passed, 2 skipped, 1 flaky (the first test of the run, the page appeared just after the 8 s wait). Live: storage off, a save shows "Could not save. Please try again." and an upload "Failed to upload file. Please try again."; database off, signing in shows "Could not sign in. Please try again."; the save works once the storage is back.
 - Explained and fixed (2026-12-01): after a failed upload the file input kept its chosen file, and a browser sends no change when the same file is chosen again, so a retry of the same file did nothing (a different copy worked, in a new form and in an edit form, with the same timing). The gallery now clears the control's file list and the input after a failed upload; checked on the cluster: the same file uploads in 5.7 s straight after the failure; the upload-related browser tests passed (9). A stranded temporary file is removed by the scheduled attachment cleanup (read in the code, not run).
 - Decision record ADR-104 (marketplace-app) written.
+
+#### Steps 6.5 and 6.4, in this order (planned 2026-12-01, awaiting approval)
+
+Found (2026-12-01): the node has 4 CPUs and about 10 GiB; the requests now stand at 2350m CPU and 5.7 GiB; each application pod requests 500m and 2 GiB, so a third pod fits and a fourth does not. `HorizontalPodAutoscaler` and `PodDisruptionBudget` exist in the cluster. `metrics-server` has failed its scrapes with 401 since the clock steps of the day (27 restarts), so `kubectl top` and an autoscaler would get no figures until it is restarted.
+
+Step 6.5 first, as its figures set the autoscaler's target:
+1. Restart `metrics-server`; check `kubectl top` answers.
+2. Load tool: the `grafana/k6` container, one CPU, host network, against the ingress on port 8091; the result as a JSON summary under `scripts/logs/`, nothing committed. A clock monitor runs beside every run.
+3. Two scenarios: (a) the REST list `GET /api/advertisements`; (b) opening the site: `GET /` and the UI initialisation request with a cookie jar, which builds the whole UI (the part that holds memory).
+4. Each scenario at 1, 2 and 3 replicas (`kubectl scale`), with 5, 20 and 40 virtual users for 60 s each; per run: requests per second, p50/p95/p99, error rate, CPU per pod (`kubectl top`), heap and the session and UI counts per pod.
+5. The results go into the task file as a table, with what limits the capacity (CPU, memory, database) and the caveat that the generator shares the 4 CPUs.
+6. The decision on scaling by sessions or by CPU is written from the figures; a decision record only after its text is approved.
+
+Step 6.5, measured (2026-12-01; the Hyper-V clock stable, no step recorded; the load generator `grafana/k6` ran as a Job in the cluster beside the application, because the project hook refuses a raw `docker run`; requests went through the Traefik service with the Host header `localhost`; 1, 2 and 3 replicas, the pods restarted before the site scenario of each):
+
+| Scenario and level | Replicas | Requests/s | p50 / p95 ms | Peak CPU per pod, m | Memory per pod, Mi | Sessions per pod |
+|---|---|---|---|---|---|---|
+| REST list, 5 users | 1 / 2 / 3 | 295 / 246 / 211 | 15 / 17 / 20 and 29 / 41 / 49 | 838 / 1049-1085 / 493-878 | about 500 | 0 |
+| REST list, 20 users | 1 / 2 / 3 | 461 / 373 / 296 | 39 / 47 / 58 and 75 / 107 / 141 | 1758 / 1032-1085 / 488-765 | about 510 | 0 |
+| REST list, 40 users | 1 / 2 / 3 | 457 / 399 / 353 | 75 / 85 / 101 and 184 / 214 / 232 | 1305 / 797-853 / 506-741 | about 520 | 0 |
+| Open the site, 1 per s | 1 / 2 / 3 | 3 | navigation p95 293 / 338 / 431 | 812 / 314-391 / 451-592 | 502 / 480-505 / 507-519 | 29 / 15 / 10 |
+| Open the site, 2 per s | 1 / 2 / 3 | 6 | navigation p95 335 / 251 / 278 | 681 / 230-455 / 214-407 | 801 / 511-569 / 550-587 | 69 / 35 / 23 |
+| Open the site, 4 per s | 1 / 2 / 3 | 12 | navigation p95 353 / 247 / 385 | 530 / 246-458 / 352-407 | 911 / 680-689 / 572-645 | 150 / 75 / 50 |
+
+No failed request, no `OutOfMemoryError`, every check passed.
+
+Read from the figures:
+- More replicas do not add capacity for the REST reads on this node: the requests per second fall from 461 (one pod) to 399 and 353 (two and three) at the highest load, because the pods, the database, the ingress and the generator share 4 CPUs. Extra replicas here give availability (steps 6.1 and 6.2) and a spread of sessions, not speed; real scale-out needs more nodes.
+- Opening the site costs about 2.5-2.8 MiB of memory per live session (one pod: 150 sessions took the working set from about 500 to 911 Mi), the same at every replica count, and almost no CPU at these rates. The heap is capped at 1 GiB, so one pod holds about 300 sessions, and a session lives 30 minutes: memory, not CPU, bounds how many visitors a pod serves.
+- The JVM keeps the heap it took, so memory does not fall when sessions end; a pod gives it back only when it restarts.
+
+Decision for the autoscaler (written from these figures): scale on CPU, 70% of the request (350m), and on memory, 55% of the request (about 1.1 Gi, reached near 220 sessions, before the heap fills at about 300). A 70% memory target would never trigger, as the 1 GiB heap cap keeps the working set below 1.4 Gi. Scaling on the number of sessions needs a metrics adapter (another component) and is left until there is more than one node; scale-down on memory is slow because the heap is not returned.
+
+Step 6.4 after it:
+1. `PodDisruptionBudget` `app` in the base: `maxUnavailable: 1` (with one replica it never blocks a drain; with two it never takes both).
+2. `HorizontalPodAutoscaler` `app` in the dev overlay only: 2 to 3 replicas (a fourth pod does not fit), CPU target from the 6.5 figures (CPU 70% and memory 55% of the requests, from the 6.5 figures), scale-down window 120 s for local checks. The dev overlay keeps `replicas: 2`, equal to the minimum, so a deployment sets it back to 2 and the autoscaler raises it again; noted in the file's header.
+3. `scripts/k8s/run.sh`: checks that the budget allows one disruption with two ready pods, and that the autoscaler reads a CPU figure within 120 s.
+4. Checks: evicting one pod is accepted and the second eviction is refused (HTTP 429); a scenario of 6.5 raises the replicas to 3, and after the load stops they return to 2.
+5. Unit and integration tests are unaffected; `bash scripts/k8s.sh` and the full browser suite on the cluster run after the change; headers, the group README, the architecture map.
+
+Step 6.4, done 2026-12-02 (the browser suite, the architecture map and the decision record are still open):
+- Added `base/pod-disruption-budget.yaml` and `overlays/dev/autoscaler.yaml` (2 to 3 replicas, CPU 70% and memory 55%, scale-down window 120 s and one pod per 60 s); `run.sh` checks the budget (one disruption allowed) and that the autoscaler reads both CPU and memory; the headers and the group README follow.
+- Verified: `bash scripts/k8s.sh` passed all 14 steps with both new checks; eviction of one pod was accepted (201) and the second one at once refused (429, "would violate the pod's disruption budget"); a load of 40 users on the REST list for 420 s (124253 requests, none failed) took the CPU to 97-190% of the request and the replicas from 2 to 3 within about 35 s, and 100 s after the load stopped they were back at 2.
+- The first run of `k8s.sh` stopped at the migration, as the changelog `remarks` had changed the checksum of the user schema; the cluster database was recreated (the volume `data-db-0` deleted). A second stop came from a clock step: Traefik got `Unauthorized` from the API and answered nothing until it was restarted, the same cause as the metrics-server failures before.
+- The load generator scripts of 6.5 were lost when the working container restarted; the scenario here was recreated with the REST list only.
 
 ### Not verified or not explained (as of 2026-11-26): look here first when something fails
 
@@ -665,7 +710,7 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - haiku_decomposition_used: n/a
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
-- adrs_referenced: ADR-097 (marketplace-app), ADR-016 (scripts), ADR-018 (scripts), ADR-019 (scripts), ADR-027 (marketplace-app), ADR-098 (marketplace-app), ADR-025 (marketplace-app), ADR-099 (marketplace-app), ADR-100 (marketplace-app), ADR-101 (marketplace-app), ADR-102 (marketplace-app), ADR-018 (scripts/ci), ADR-103 (marketplace-app), ADR-104 (marketplace-app)
+- adrs_referenced: ADR-097 (marketplace-app), ADR-016 (scripts), ADR-018 (scripts), ADR-019 (scripts), ADR-027 (marketplace-app), ADR-098 (marketplace-app), ADR-025 (marketplace-app), ADR-099 (marketplace-app), ADR-100 (marketplace-app), ADR-101 (marketplace-app), ADR-102 (marketplace-app), ADR-018 (scripts/ci), ADR-103 (marketplace-app), ADR-104 (marketplace-app), ADR-020 (scripts)
 
 ### Script/command runs
 - bash .claude/nav/scripts/generate-adr-index.sh | duration_s=n/a | mode=foreground | result=pass

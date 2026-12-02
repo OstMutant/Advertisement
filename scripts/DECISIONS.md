@@ -2,6 +2,22 @@
 
 ---
 
+## ADR-020: The application scales on CPU and memory, and the heap cap sets the memory target
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Context:** A user's session lives in the memory of one instance, which the ingress keeps the user on. Measured on the single 4-CPU node: more replicas gave no more throughput, as the pods, the database, the ingress and the load generator share the same CPUs; a live session costs about 2.5-2.8 MiB; the heap is capped at half of the 2 GiB limit, so one pod holds about 300 sessions, and memory is not returned after they end.
+
+**Decision:** A HorizontalPodAutoscaler in the local overlay only scales the application from 2 to 3 replicas (a fourth pod's requests do not fit the node) on two resource metrics, both as a share of the pod's request: CPU at 70% and memory at 55%, about 1.1 GiB, reached near 220 sessions, before the heap is full. The memory target comes from the heap cap, not from the 2 GiB limit. Scale-down waits 120 s and removes one pod per 60 s. A PodDisruptionBudget in the base, `maxUnavailable: 1`, lets a drain take down one pod at a time. The overlay keeps `replicas` equal to the autoscaler's minimum, so each apply returns to two pods.
+
+**Consequences:** Memory scale-down is slow, as the heap is not returned until a pod restarts. With one replica the budget protects nothing. The figures hold for one node and are measured again when the cluster has more.
+
+**Rejected alternatives:** Scaling on the number of sessions (needs a metrics adapter, another component, and gives no gain on one node); a memory target of 70% or more (the heap cap keeps the working set below 1.4 GiB, so it never triggers); CPU only (sessions fill memory long before the CPU rises).
+
+---
+
 ## ADR-019: HTTPS enters the cluster through an Ingress served by Traefik, and Tomcat reads the proxy headers there
 
 **Status:** Accepted
