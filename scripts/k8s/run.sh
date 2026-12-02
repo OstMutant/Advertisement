@@ -51,7 +51,8 @@
 #   application on http://localhost:8091 and https://localhost:8443, the S3 port on 9091, the SeaweedFS
 #   master UI on http://s3-admin.localhost:8091; progress and check results on stdout, errors, the log
 #   of a bucket or migration Job that did not complete and of an application or component that did not
-#   start on stderr. Waits up to 120 s for the cluster API, then up to 120 s for the node, up to 300 s
+#   start on stderr; the full log and description of a migration Job that did not complete in
+#   scripts/logs/k8s/migrate-<time>.log. Waits up to 120 s for the cluster API, then up to 120 s for the node, up to 300 s
 #   for each rollout and for the bucket Job, up to 1320 s for the migration Job and as long again for
 #   one still running, up to 300 s for its removal, up to 120 s for the usage figures and as long for
 #   the autoscaler's readings, up to 60 s for the disruption budget, and starts
@@ -443,8 +444,12 @@ if [ -n "$(kc get job migrate --ignore-not-found -o name)" ]; then
 fi
 kc apply -f "$SECRETS_DIR/application.yaml" -l advertisement/before-app=true
 if ! await_migrations; then
-  kc logs -l batch.kubernetes.io/job-name=migrate --prefix --tail=40 >&2 || true
-  fail "the database migration did not complete; the application was not changed"
+  # Kept apart, as the log of the run is replaced by the next run
+  MIGRATION_LOG="$ROOT/scripts/logs/k8s/migrate-$(date -u +%Y%m%dT%H%M%SZ).log"
+  mkdir -p "$(dirname "$MIGRATION_LOG")"
+  { kc logs -l batch.kubernetes.io/job-name=migrate --prefix --tail=-1; kc describe job migrate; } > "$MIGRATION_LOG" 2>&1 || true
+  tail -40 "$MIGRATION_LOG" >&2
+  fail "the database migration did not complete; the application was not changed (full log: $MIGRATION_LOG)"
 fi
 echo "Database migrations ran."
 

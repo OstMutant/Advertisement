@@ -127,6 +127,8 @@ flowchart TD
 
 ## A migration stopped halfway
 
+A migration that does not complete stops the script and saves the full log of the Job in `scripts/logs/k8s/migrate-<time>.log`.
+
 If a later migration fails with `Could not acquire change log lock` and no Job is running, release the
 lock and run the script again:
 
