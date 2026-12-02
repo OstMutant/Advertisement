@@ -2,6 +2,22 @@
 
 ---
 
+## ADR-021: Each workload admits only its known callers, and the deploy script checks that a stranger is refused
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Context:** The application's namespace had no network policy, so any pod reached the application's management port, the database and the storage ports. The callers are few and known: the ingress controller reaches the application and the storage's master UI; the application and the migration Job reach the database; the application reaches the storage's S3 port; the bucket Job reaches the storage's master and filer gRPC ports; a browser reaches the S3 port through the node port.
+
+**Decision:** One ingress `NetworkPolicy` per workload, none for egress. The database admits its port from the application and the migration Job only. The storage admits the S3 port from the application and from outside the pod network (`ipBlock` excluding the pod network; its node-port Service keeps the caller's address with `externalTrafficPolicy: Local`, as Headlamp's does), the master port from the ingress controller's pods and the bucket Job, and the gRPC ports of the master and of the filer, which the container does not name, from the bucket Job only. The application admits its application port from the ingress controller's pods only and has no rule for its management port; its policy is in the local overlay, as the ingress controller's namespace differs per environment. Probes come from the node and are not cut. The deploy script checks from a pod that must be refused, for every rule, and retries until the refusal shows. A new caller of one of these services needs its own rule.
+
+**Consequences:** A pod that is refused fails to start or to answer, and the deploy script then fails on the step that needs it (the bucket Job showed this). A cluster whose network plugin does not enforce policies fails the refusal checks.
+
+**Rejected alternatives:** A default-deny policy for the whole namespace (every new pod, a Job included, would first need a rule); egress policies (more rules for the same threat); one shared policy for all workloads (the callers of each target would not stand beside it).
+
+---
+
 ## ADR-020: The application scales on CPU and memory, and the heap cap sets the memory target
 
 **Status:** Accepted

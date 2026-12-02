@@ -6,13 +6,13 @@
 #   Job (after waiting for one still running) and changes the application only after it succeeded, and
 #   checks that the application answers GET /readyz through the ingress over plain HTTP and over HTTPS
 #   (with the certificate of the Secret "app-tls"), that the disruption budget allows one pod to be
-#   taken down, that the ingress spreads new users over two pods and keeps each on one, that MCP calls without a session are answered, that the SeaweedFS master UI
+#   taken down, that other pods are refused the database, the storage and the application's ports, that the ingress spreads new users over two pods and keeps each on one, that MCP calls without a session are answered, that the SeaweedFS master UI
 #   answers on http://s3-admin.localhost:8091, that the session cookie over HTTPS is Secure, that the
 #   plain-HTTP port gives no Prometheus metrics, and that the cluster accepts the production-like
 #   overlay in a dry run. It also installs the metrics-server and the web interface Headlamp (no login,
 #   full control of the cluster), and checks that node usage figures are served, that the autoscaler
 #   reads the CPU and memory use of the application pods, that Headlamp lists
-#   the namespaces and that the cluster's pods cannot reach it. In Kubernetes it acts only on cluster
+#   the namespaces and that a pod of the cluster cannot reach it. In Kubernetes it acts only on cluster
 #   "advertisement" (context kind-advertisement, node container advertisement-control-plane):
 #   namespaces advertisement-dev, traefik and headlamp, the metrics-server in "kube-system", the
 #   cluster-wide access objects, IngressClass and APIService these components need, and a dry run in
@@ -30,8 +30,9 @@
 # Input: the repo-root .env (PROJECT_LABEL, POSTGRES_IMAGE, DB_NAME, DB_USER, DB_PASSWORD,
 #   S3_ACCESS_KEY, S3_SECRET_KEY, S3_BUCKET, S3_REGION, ADMIN_EMAIL, ADMIN_PASSWORD_HASH), the
 #   SeaweedFS image tag in the SeaweedFS Compose file, the cluster configuration beside this file, the
-#   manifests in base/, overlays/, services/, ingress/, metrics-server/ and headlamp/, the root
-#   Dockerfile with the repo source it builds.
+#   manifests in base/, overlays/, services/, ingress/, metrics-server/ and headlamp/, the pod network
+#   in the ConfigMap "kubeadm-config" of "kube-system", the root Dockerfile with the repo source it
+#   builds.
 # Outputs: one AGENTIC_SUCCESS_BLOCK line on stdout after each step, or an AGENTIC_ERROR_BLOCK line for
 #   the step that failed; the ConfigMap "seaweedfs-bucket-script"; the cluster created if missing, its
 #   node container started if stopped, its kubeconfig entry written again and made the current context,
@@ -43,7 +44,7 @@
 #   from .env, handed over through owner-only temporary files removed on exit) and "app-tls" (a
 #   self-signed certificate for localhost, created when missing or expiring within 30 days),
 #   StatefulSets "db" and "seaweedfs", Deployment "app" with its PodDisruptionBudget and
-#   HorizontalPodAutoscaler, their Services, the Ingresses, a ConfigMap
+#   HorizontalPodAutoscaler, the network policies of the application and the services, their Services, the Ingresses, a ConfigMap
 #   "app-config-<hash>" (the ones neither workload reads are removed), Job "seaweedfs-bucket" and Job
 #   "migrate" (both replaced by a new one on every run); the database schema brought up to date by the
 #   Job "migrate", with the administrator account created while the user table is empty; the
@@ -261,17 +262,18 @@ await_migrations() {
   return 2
 }
 
-# Waits until a connection from a pod to the web interface is refused; fails when it still connects.
-require_blocked_from_pods() {
-  local address="$1.$WEB_UI_NAMESPACE" end=$((SECONDS + ANSWER_TIMEOUT_SECONDS)) result
+# Checks that a pod is refused a TCP connection to an address and port (retrying, as a policy takes a moment to apply); an unresolvable name is an error.
+require_refused() {
+  local from="$1" address="$2" port="$3" end=$((SECONDS + ANSWER_TIMEOUT_SECONDS)) result
   while :; do
-    result="$(kc exec db-0 -- bash -c "getent hosts $address >/dev/null || exit 1
-      if timeout 5 bash -c 'exec 3<>/dev/tcp/$address/80' 2>/dev/null; then echo reached; else echo blocked; fi")"
+    result="$(kc exec "$from" -- sh -c "case '$address' in *[!0-9.]*) getent hosts '$address' >/dev/null || exit 1;; esac
+      if command -v bash >/dev/null; then timeout 5 bash -c 'exec 3<>/dev/tcp/$address/$port' 2>/dev/null
+      else timeout 5 nc -z '$address' '$port' 2>/dev/null; fi && echo reached || echo blocked")"
     [ "$result" != blocked ] || break
-    [ $SECONDS -lt $end ] || fail "a pod still reaches http://$address after ${ANSWER_TIMEOUT_SECONDS}s"
+    [ $SECONDS -lt $end ] || fail "$from still reaches $address:$port after ${ANSWER_TIMEOUT_SECONDS}s"
     sleep 2
   done
-  echo "http://$address is refused to the cluster's pods."
+  echo "$from is refused $address:$port."
 }
 
 # Removes the generated ConfigMaps "app-config-<hash>" that neither the Deployment nor the Job reads.
@@ -397,6 +399,10 @@ APP_SECRET_VERSIONS="$DB_SECRET_VERSION-$STORAGE_SECRET_VERSION-$(secret_version
 
 step services
 echo "=== Services ==="
+# Read from the cluster, so the network rule fits whatever pod network it was created with.
+POD_SUBNET="$(kc --namespace kube-system get configmap kubeadm-config -o jsonpath='{.data.ClusterConfiguration}' |
+  sed -n 's/^ *podSubnet: *//p')"
+[ -n "$POD_SUBNET" ] || fail "the cluster does not tell its pod network"
 kubectl kustomize "$K8S/services" | fill | kc apply -f -
 kc rollout status statefulset/db --timeout="$ROLLOUT_TIMEOUT"
 kc rollout status statefulset/seaweedfs --timeout="$ROLLOUT_TIMEOUT"
@@ -451,6 +457,13 @@ if ! kc rollout status deployment/app --timeout="$ROLLOUT_TIMEOUT"; then
 fi
 require_answer "$APP_URL/readyz"
 require_disruption_budget
+APP_POD_IP="$(kc get pod -l app.kubernetes.io/name=app -o jsonpath='{.items[0].status.podIP}')"
+require_refused seaweedfs-0 db 5432
+require_refused db-0 seaweedfs 9000
+require_refused db-0 seaweedfs 9333
+require_refused db-0 seaweedfs 19333
+require_refused db-0 app 8080
+require_refused db-0 "$APP_POD_IP" 8081
 # Saved first: with pipefail, grep closing a pipe early would turn a match into a failed command.
 curl -sS --max-time 10 -o "$SECRETS_DIR/metrics.txt" "$APP_URL/actuator/prometheus" ||
   fail "no answer from $APP_URL/actuator/prometheus"
@@ -484,14 +497,10 @@ require_autoscaler_reads
 
 step web-interface
 echo "=== Web interface ==="
-# Read from the cluster, so the network rule fits whatever pod network it was created with.
-POD_SUBNET="$(kc --namespace kube-system get configmap kubeadm-config -o jsonpath='{.data.ClusterConfiguration}' |
-  sed -n 's/^ *podSubnet: *//p')"
-[ -n "$POD_SUBNET" ] || fail "the cluster does not tell its pod network"
 deploy_component "$WEB_UI_NAMESPACE" headlamp/headlamp.yaml headlamp
 require_answer "$WEB_UI_URL/"
 require_answer "$WEB_UI_URL/clusters/$CLUSTER/api/v1/namespaces"
-require_blocked_from_pods headlamp
+require_refused db-0 "headlamp.$WEB_UI_NAMESPACE" 80
 
 step production-overlay
 echo "=== Production-like overlay ==="

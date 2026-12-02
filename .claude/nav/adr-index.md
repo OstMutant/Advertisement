@@ -295,6 +295,7 @@ yet — not zero.
 | ADR-005 (query-lib) | query-lib | Accepted |  |  | `SqlOperator.ANY_OF` / `SqlCondition.anyOf(Set<Long>)` — a second `IN`-shaped operator, for id sets specifically |
 | ADR-006 (query-lib) | query-lib | Accepted |  |  | `anyOf`/`inSet` empty-input null (= "no restriction") must never back an access-narrowing predicate |
 | ADR-007 (query-lib) | query-lib | Accepted **Changed:** 2026-11-23 **Applied:** 1 |  |  | `SqlCondition.like()` escapes `%`/`_`/`\` before wrapping and treats a blank text as no condition |
+| ADR-021 (scripts) | scripts | Accepted |  | 1 | Each workload admits only its known callers, and the deploy script checks that a stranger is refused |
 | ADR-020 (scripts) | scripts | Accepted |  | 1 | The application scales on CPU and memory, and the heap cap sets the memory target |
 | ADR-019 (scripts) | scripts | Accepted |  | 1 | HTTPS enters the cluster through an Ingress served by Traefik, and Tomcat reads the proxy headers there |
 | ADR-018 (scripts) | scripts | Accepted |  | 1 | Kubernetes manifests are Kustomize folders: one base and one overlay per environment |

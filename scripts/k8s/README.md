@@ -117,7 +117,7 @@ flowchart TD
     M3 --> M4{Job succeeded?}
     M4 -->|no| M5([stop: the application<br/>is not changed])
     M4 -->|yes| P[apply overlays/dev/]
-    P --> Q[wait for the rollout, check the budget,<br/>the application over HTTP and HTTPS]
+    P --> Q[wait for the rollout, check the budget,<br/>refused callers, the application over HTTP and HTTPS]
     Q --> V[apply metrics-server/, wait for usage<br/>figures and the autoscaler's readings]
     V --> W[apply headlamp/ and check it]
     W --> S[/base/ with overlays/prod//]
