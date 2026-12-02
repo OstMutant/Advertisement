@@ -397,7 +397,7 @@ Decision (user, 2026-11-29): locally nothing is typed or clicked to open Headlam
 
 Done as listed, with one addition requested by the user: the pod network in the rule is not written into the manifest; the script reads it from the cluster and fills it in, so another machine needs no change. The Service keeps the caller's address (`externalTrafficPolicy: Local`), which the rule needs. The objects of the token sign-in were removed from the cluster and the token file deleted. Verified: two deployments passed; the page and the namespaces answer from the host without a sign-in; a pod is refused through the Service, the pod address and the node port; with the rule removed the same probe reaches the page, so the script check can fail. The scripts and manifests were checked only by these runs; the browser suite was not repeated, as the application did not change.
 
-### Phase 6: Replicas and reliability (steps 6.1-6.5 done; the cluster browser suite after 6.4 and the decision record for the autoscaler metrics are open)
+### Phase 6: Replicas and reliability (steps 6.1-6.5 done)
 
 Found (2026-11-29):
 - The node has 4 CPUs and 9.7Gi allocatable memory; 2.7Gi is used now, one application pod uses 1.5Gi of its 2Gi.
@@ -466,7 +466,7 @@ Memory plan (2026-11-30, awaiting approval): the Docker machine has 9.7 GiB; mea
 
 Memory settings, verified (2026-11-30): the first run with them failed `e2e` (exit 143): `lint`, now starting during the tests, ran the Playwright runner, which killed every Playwright process in the shared container; the kill moved to test runs only. The second full run (`ci-20261130T113023Z-4516-138706874`) with the cluster and the Compose application running succeeded in every step in 19.7 min: browser suite 72, integration 1249, Sonar gate passed; lowest free memory 1721 MB, highest swap use 638 MB; the CI stacks were removed and the Sonar server stopped at the end. Decision recorded in `scripts/ci` (2026-11-30).
 
-#### Step 6.2: pod restart and rolling update (planned 2026-11-30, awaiting approval)
+#### Step 6.2: pod restart and rolling update (done, 2026-11-30)
 
 Found: the Deployment replaces pods with `Recreate`, so every update stops both pods before a new one starts.
 
@@ -542,7 +542,7 @@ Part B, progress (2026-12-01; items 1, 2 and 4 approved):
 - Explained and fixed (2026-12-01): after a failed upload the file input kept its chosen file, and a browser sends no change when the same file is chosen again, so a retry of the same file did nothing (a different copy worked, in a new form and in an edit form, with the same timing). The gallery now clears the control's file list and the input after a failed upload; checked on the cluster: the same file uploads in 5.7 s straight after the failure; the upload-related browser tests passed (9). A stranded temporary file is removed by the scheduled attachment cleanup (read in the code, not run).
 - Decision record ADR-104 (marketplace-app) written.
 
-#### Steps 6.5 and 6.4, in this order (planned 2026-12-01, awaiting approval)
+#### Steps 6.5 and 6.4, in this order (done, 2026-12-02)
 
 Found (2026-12-01): the node has 4 CPUs and about 10 GiB; the requests now stand at 2350m CPU and 5.7 GiB; each application pod requests 500m and 2 GiB, so a third pod fits and a fourth does not. `HorizontalPodAutoscaler` and `PodDisruptionBudget` exist in the cluster. `metrics-server` has failed its scrapes with 401 since the clock steps of the day (27 restarts), so `kubectl top` and an autoscaler would get no figures until it is restarted.
 
@@ -581,7 +581,7 @@ Step 6.4 after it:
 4. Checks: evicting one pod is accepted and the second eviction is refused (HTTP 429); a scenario of 6.5 raises the replicas to 3, and after the load stops they return to 2.
 5. Unit and integration tests are unaffected; `bash scripts/k8s.sh` and the full browser suite on the cluster run after the change; headers, the group README, the architecture map.
 
-Step 6.4, done 2026-12-02 (the browser suite, the architecture map and the decision record are still open):
+Step 6.4, done 2026-12-02 (committed; the browser suite passed with 71 passed and 2 skipped, the architecture map was regenerated, the decision record is the autoscaler entry of `scripts/DECISIONS.md`):
 - Added `base/pod-disruption-budget.yaml` and `overlays/dev/autoscaler.yaml` (2 to 3 replicas, CPU 70% and memory 55%, scale-down window 120 s and one pod per 60 s); `run.sh` checks the budget (one disruption allowed) and that the autoscaler reads both CPU and memory; the headers and the group README follow.
 - Verified: `bash scripts/k8s.sh` passed all 14 steps with both new checks; eviction of one pod was accepted (201) and the second one at once refused (429, "would violate the pod's disruption budget"); a load of 40 users on the REST list for 420 s (124253 requests, none failed) took the CPU to 97-190% of the request and the replicas from 2 to 3 within about 35 s, and 100 s after the load stopped they were back at 2.
 - The first run of `k8s.sh` stopped at the migration, as the changelog `remarks` had changed the checksum of the user schema; the cluster database was recreated (the volume `data-db-0` deleted). A second stop came from a clock step: Traefik got `Unauthorized` from the API and answered nothing until it was restarted, the same cause as the metrics-server failures before.
@@ -606,7 +606,7 @@ Step 6.4, done 2026-12-02 (the browser suite, the architecture map and the decis
 | API description in other languages | a slow first `/v3/api-docs` request | cached per language; only no header, `en-US` and `uk` were timed |
 | Slow SeaweedFS start after a restart | the pod stays not ready for about 15-20 s | the master takes that long to elect a leader; the reason is unknown |
 
-### Phase 7: Fixes from external code reviews (2026-11-30; points 3-7 done, 8-10 open)
+### Phase 7: Fixes from external code reviews (2026-11-30; points 3-8 and 10 done, 9 open)
 
 Each point checked in the code. Points 1 (compose build context) and 2 (`clean.bat`) moved to
 [improvement-268](improvement-268-improvements-found-by-external-reviews.md).
@@ -630,6 +630,20 @@ Not taken: a sign-in for Headlamp (decided 2026-11-29: none locally) and a multi
 Points 3-7 applied (2026-11-30): shellcheck and the CI definition check passed; `bash scripts/k8s.sh` through the activity monitor showed all 14 steps and passed; the cleanup left the host tags `k8s` and the deployed one, one image in the node and one `app-config` ConfigMap (five removed); the rendered production overlay holds the origin setting. Not verified: the removal of the jar volume (a CI run of the `e2e` stage), and the node image pin on a new cluster (the running cluster was not created again). Seen: the monitor orders steps that end within the same second by name, so `web-interface` was listed after `production-overlay` with their durations swapped; not changed.
 
 Point 10, investigated (2026-12-01): the cause is in the application, not in the cluster setup, and is recorded with its measurements in [improvement-109](../completed/tasks/improvement-109-reference-data-view-no-pagination.md), where the fix belongs. Further checks of the same day: the pinned node image started a new temporary cluster; the CI run removed the jar volume and passed every step but `lint` (871 warnings against a limit of 870 after the category picker change, fixed by one locator: 869, `05:405` passed); the full browser suite on the cluster then ran 59 passed, 10 failed, 1 flaky, 2 skipped, with `OutOfMemoryError` in both pods. The architecture map was not regenerated after these changes.
+
+Point 8, plan (2026-12-02, approved and done):
+
+Found: every kind in the manifests is a built-in one (no custom resource), so a strict schema check needs no extra schemas; the schemas for the cluster's Kubernetes version exist in the `yannh/kubernetes-json-schema` repository; `kubectl kustomize` renders without a cluster; the `ci-runner` image has neither `kubectl` nor a schema checker, and the development container has `kubectl` only.
+
+1. `scripts/utils/ensure-kube-tools.sh` (new, sourced): `ensure_kubectl` and `ensure_kubeconform`, each doing nothing when the tool is present, otherwise installing a pinned release into `/usr/local/bin` after a SHA-256 check (the kubectl version is read from `ARG KUBECTL_VERSION` in `Dockerfile.claude`, kubeconform v0.8.0 is pinned in the file with the checksum from the release's `CHECKSUMS`). Same pattern as `ensure-docker-plugins.sh`; no image change.
+2. `scripts/k8s/check-manifests.sh` (new): renders `services`, `overlays/dev` and `overlays/prod` with `kubectl kustomize` (a broken kustomization fails here), and validates the output and the plain manifests (`ingress/traefik.yaml`, `metrics-server/metrics-server.yaml`, `headlamp/headlamp.yaml`) with `kubeconform -strict` against the Kubernetes version of the node image in `kind-cluster.yaml`; needs no cluster; prints a count per file and exits 1 on any invalid object.
+3. CI: a step `manifests` in `scripts/ci/dagu/ci.yaml` (after `build`, in parallel with `lint` and `shellcheck`, parameter `manifests`, on by default, `continue_on` as theirs, listed before `pipeline_metrics`), a flag `--no-manifests` in `scripts/ci/run.sh` (also off with `--docs-only`), the step in the Dagu monitor and the activity-monitor profile where the other steps are named.
+4. Documentation: headers of the new files and changed ones, `scripts/k8s/README.md` (how to run it by hand), `scripts/ci/README.md`, `.claude/rules/scripts.md` (the stage list), the decision record of the CI stages updated in place if it names the stage list.
+5. Verification: the script passes on the current manifests; it fails on a copy with a wrong field type and on a copy with an unknown field; shellcheck on both new scripts; a CI run with the new stage; headers; `/sync-docs`.
+
+Not taken: validating against the live cluster (a server-side dry run needs one, and `scripts/k8s/run.sh` already does it for the production overlay); a pinned local copy of the schemas (the schema repository is fetched at run time, as the CI downloads its other tools).
+
+Point 8, done (2026-12-02): `scripts/utils/ensure-kube-tools.sh` and `scripts/k8s/check-manifests.sh` written as planned, the stage `manifests` added to `scripts/ci/dagu/ci.yaml` and the flag `--no-manifests` to `scripts/ci/run.sh` (also off with `--docs-only`), the stage lists of `.claude/rules/scripts.md` and `scripts/k8s/README.md` updated. Verified: on the current manifests the script finds 40 objects in 6 files, all valid, with `kubectl` and `kubeconform` installed by it from a bare PATH (both checksums matched); on a copy with a wrong field type (`replicas: "two"`) and on a copy with an unknown field it exits 1 and names the object; a CI run with the build, unit, shellcheck and manifests stages passed (6 min, `manifests` 8 s, `shellcheck` 10 s over the new scripts); there is no flag that runs only this stage, so that run used `--unit` with the other extras off. Open: the decision record of the CI stages still lists the default stage set without `manifests` (the change needs its approval), the documentation sync of this change.
 
 ## Related
 
@@ -710,7 +724,7 @@ Before the task is closed: give these notes to the user in chat, then delete thi
 - haiku_decomposition_used: n/a
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
-- adrs_referenced: ADR-097 (marketplace-app), ADR-016 (scripts), ADR-018 (scripts), ADR-019 (scripts), ADR-027 (marketplace-app), ADR-098 (marketplace-app), ADR-025 (marketplace-app), ADR-099 (marketplace-app), ADR-100 (marketplace-app), ADR-101 (marketplace-app), ADR-102 (marketplace-app), ADR-018 (scripts/ci), ADR-103 (marketplace-app), ADR-104 (marketplace-app), ADR-020 (scripts)
+- adrs_referenced: ADR-097 (marketplace-app), ADR-016 (scripts), ADR-018 (scripts), ADR-019 (scripts), ADR-027 (marketplace-app), ADR-098 (marketplace-app), ADR-025 (marketplace-app), ADR-099 (marketplace-app), ADR-100 (marketplace-app), ADR-101 (marketplace-app), ADR-102 (marketplace-app), ADR-018 (scripts/ci), ADR-103 (marketplace-app), ADR-104 (marketplace-app), ADR-020 (scripts), ADR-003 (scripts/ci), ADR-009 (scripts/ci)
 
 ### Script/command runs
 - bash .claude/nav/scripts/generate-adr-index.sh | duration_s=n/a | mode=foreground | result=pass

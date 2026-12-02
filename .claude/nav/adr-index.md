@@ -319,7 +319,7 @@ yet — not zero.
 | ADR-011 (scripts/ci) | scripts/ci | Accepted |  |  | `run.sh`'s ci-runner startup wait checks the container's own ID, not its mutable name |
 | ADR-001 (scripts/ci) | scripts/ci | Accepted | 2026-11-15 |  | ci-runner container via Docker-outside-of-Docker, not Docker-in-Docker |
 | ADR-002 (scripts/ci) | scripts/ci | Superseded by ADR-009 — the `progress.txt`-polling mechanism no longer exists in code |  |  | Background by default, live progress via `docker cp`-polled `progress.txt` |
-| ADR-003 (scripts/ci) | scripts/ci | Accepted | 2026-11-15 |  | Default stage selection is the most extensive run, not the narrowest |
+| ADR-003 (scripts/ci) | scripts/ci | Accepted | 2026-12-02 |  | Default stage selection is the most extensive run, not the narrowest |
 | ADR-004 (scripts/ci) | scripts/ci | Superseded by ADR-009 — the `--keep-reports`/report-retention mechanism no longer exists in code |  |  | Report retention — keep the last N runs, prune the rest |
 | ADR-005 (scripts/ci) | scripts/ci | Superseded by ADR-015 -- the volumes, container names and ports are now the CI's own; the two remaining limits are restated there **Applied:** 1 |  |  | Concurrency with normal dev work — genuine isolation, one real resource caveat |
 | ADR-008 (scripts/ci) | scripts/ci | Superseded by ADR-009 -- the DAG has separate `unit` and `integration` steps; the reactor is installed once in the `build` step (ADR-016) |  |  | `unit`/`integration` stages merged into one `build_and_test` stage |

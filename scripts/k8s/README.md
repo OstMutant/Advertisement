@@ -59,6 +59,17 @@ kubectl --context kind-advertisement -n advertisement-dev logs <pod>
 Unit tests, integration tests, Sonar and the run history belong to the local CI, which does not use
 the cluster.
 
+## Checking the manifests without a cluster
+
+```bash
+bash scripts/k8s/check-manifests.sh
+```
+
+It renders the Kustomize folders and validates every object strictly against the Kubernetes schemas
+of the node image's version, so an unknown field or a wrong type is found before a deployment. It
+needs no cluster and installs `kubectl` and `kubeconform` on first use. The local CI runs it as the
+stage `manifests`.
+
 ## Stopping the cluster
 
 ```bash

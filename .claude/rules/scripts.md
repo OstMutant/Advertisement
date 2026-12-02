@@ -330,12 +330,12 @@ from the current source tree and run with the host's `/var/run/docker.sock` moun
 (Docker-outside-of-Docker) — it creates and tears down its own isolated `ci-*`-named sibling
 containers, never touching the persistent dev stack. `ci-runner` runs Dagu
 (https://github.com/dagucloud/dagu), a single-binary DAG engine with a built-in web UI, orchestrating
-the stage sequence defined in `scripts/ci/dagu/ci.yaml` (`build` once, then `unit`/`integration` in parallel with `e2e`/`api_flows`/`archunit_metrics`/`lint`/`shellcheck`, `sonar` after `unit`+`integration` → `pipeline_metrics` → `docs`; a failed `build` stops the run) — each
+the stage sequence defined in `scripts/ci/dagu/ci.yaml` (`build` once, then `unit`/`integration` in parallel with `e2e`/`api_flows`/`archunit_metrics`/`lint`/`shellcheck`/`manifests`, `sonar` after `unit`+`integration` → `pipeline_metrics` → `docs`; a failed `build` stops the run) — each
 step calls the same existing scripts (`build-and-test.sh`/`deploy-and-run.sh`+`playwright/run.sh`/
 `sonar.sh`) directly, no stage logic reimplemented (`lint` calls `playwright/run.sh --lint`, which
 manages its own `pw-runner`/Node.js environment — `ci-runner` itself never installs Node;
 `shellcheck` runs directly inside `ci-runner`, since the binary is baked into that image's own
-Dockerfile, `--severity=error` only — a warning/info/style finding never fails this gate). `unit`/
+Dockerfile, `--severity=error` only — a warning/info/style finding never fails this gate; `manifests` runs `scripts/k8s/check-manifests.sh`, which installs `kubectl` and `kubeconform` on first use and needs no cluster). `unit`/
 `integration`/`archunit_metrics` pass `--skip-vaadin` and `--no-install` to
 `build-and-test.sh` (skip the Vaadin frontend bundle none of them need and the reactor install, testing against the jars `build` left in the CI's own Maven volume `ci-maven-cache`; `e2e` starts from that jar via `deploy-and-run.sh --reuse-jar` — see
 `.claude/nav/adr-index.md`). See `.claude/nav/adr-index.md` for the DooD (Docker-outside-of-Docker)
@@ -345,7 +345,7 @@ design, the Dagu migration, and the pipeline-metrics/ArchUnit-export follow-up.
 bash scripts/ci.sh                                        # build the image, start the persistent
                                                             # container, trigger the most extensive
                                                             # run (unit+integration+e2e+sonar+
-                                                            # archunit_metrics+lint+shellcheck+docs)
+                                                            # archunit_metrics+lint+shellcheck+manifests+docs)
 bash scripts/ci.sh --unit --integration --e2e              # chosen stages only
 bash scripts/ci.sh --all --sonar                            # everything, explicit
 bash scripts/ci.sh --no-docs                                 # skip the doc-freshness stage
@@ -378,6 +378,8 @@ bash scripts/ci.sh --no-lint                                              # skip
                                                                             # (on by default)
 bash scripts/ci.sh --no-shellcheck                                          # skip the ShellCheck
                                                                               # stage (on by default)
+bash scripts/ci.sh --no-manifests                                             # skip the manifest check
+                                                                                # (on by default)
 bash scripts/ci.sh --sync-artifacts                                      # pull architecture-metrics.json/
                                                                            # pipeline-metrics.json onto
                                                                            # the host without

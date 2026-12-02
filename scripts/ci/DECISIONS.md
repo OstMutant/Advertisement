@@ -441,7 +441,7 @@ within one 5s cycle of that stage finishing, not after the whole run.
 ## ADR-003: Default stage selection is the most extensive run, not the narrowest
 **Status:** Accepted
 
-**Verified:** 2026-11-15
+**Verified:** 2026-12-02
 
 **Context:** The original design required at least one explicit stage flag (`--unit`, `--e2e`,
 etc.) and errored with no flags at all ("No stage selected"). In practice, the most useful default
@@ -449,7 +449,7 @@ for "just run the CI checks" is the most thorough one, not an error — mirrorin
 `playwright.sh e2e --full --ux` (not the bare, narrower default) is what actually gets reached for
 when someone wants a real answer to "did I break anything."
 
-**Decision:** No stage flag at all now means `--unit --integration --e2e --api-flows --sonar` plus `archunit_metrics`, `lint`, `shellcheck` and `docs`, and the e2e
+**Decision:** No stage flag at all now means `--unit --integration --e2e --api-flows --sonar` plus `archunit_metrics`, `lint`, `shellcheck`, `manifests` and `docs`, and the e2e
 stage's own Playwright invocation defaults to `"e2e --full --ux"` (overridable via
 `--playwright-args "..."`) rather than Playwright's own bare default. Explicit stage flags (e.g.
 `bash scripts/ci.sh --unit`) still scope the run to only what's asked, unchanged.
@@ -567,7 +567,7 @@ with `--unit`/`--no-unit` and `--integration`/`--no-integration` set accordingly
 
 **Status:** Accepted
 
-**Changed:** 2026-11-15
+**Changed:** 2026-12-02
 
 **Applied:** 1
 
@@ -585,7 +585,7 @@ is passed) and keeps the running container otherwise, then syncs the working tre
 inside it via `docker exec`, instead of waiting on the whole container to exit. `scripts/ci/entrypoint.sh` (the
 in-container orchestrator `progress.txt` polling depended on) is deleted; `scripts/ci/dagu/ci.yaml`
 defines the same stage sequence as a real DAG (`build` first; then `unit`, `integration`, `e2e`,
-`api_flows`, `archunit_metrics`, `lint` and `shellcheck` in parallel, each depending on `build`; `sonar` depends on `unit` and
+`api_flows`, `archunit_metrics`, `lint`, `shellcheck` and `manifests` in parallel, each depending on `build`; `sonar` depends on `unit` and
 `integration`; `pipeline_metrics` depends on all of those; `docs` depends on `pipeline_metrics`), each step calling the exact same existing scripts
 (`build-and-test.sh`/`deploy-and-run.sh`+`playwright/run.sh`/`sonar.sh`) `entrypoint.sh` used to —
 Dagu replaces only the orchestration/UI layer, none of the actual build/test logic.
@@ -664,6 +664,7 @@ run starts from that path. The steps still run in `/app` (`working_dir`) and cal
 **History:**
 - 2026-11-15: was an image rebuilt and a container started fresh on every run, with `--no-rebuild` to reuse them; now the image is rebuilt only on a Dockerfile change and the working tree is synced into the running container before each run; reason: a cached `COPY . .` layer served a stale source tree
 - 2026-11-15: was `build` → `unit`/`integration`/`e2e`/`sonar` in parallel → `docs`; now `build` → `unit`/`integration`/`e2e`/`api_flows`/`archunit_metrics`/`lint`/`shellcheck` in parallel, `sonar` after `unit` and `integration`, then `pipeline_metrics`, then `docs`; reason: `sonar` imports the JaCoCo reports of `unit` and `integration` instead of running the tests again
+- 2026-12-02: was `build` → `unit`/`integration`/`e2e`/`api_flows`/`archunit_metrics`/`lint`/`shellcheck` in parallel, `sonar` after `unit` and `integration`, then `pipeline_metrics`, then `docs`; now the same with `manifests` in parallel and before `pipeline_metrics`; reason: the CI did not check the Kubernetes manifests at all, and rendering them and validating them against the Kubernetes schemas needs no cluster
 
 ---
 
