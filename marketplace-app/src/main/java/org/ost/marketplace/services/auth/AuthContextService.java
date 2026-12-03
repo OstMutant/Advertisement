@@ -12,11 +12,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.Optional;
 
-/**
- * Resolves the acting user from {@code SecurityContextHolder}, relying on one contract: on every authenticated request
- * of the Vaadin chain and of both REST chains (bearer and Basic), {@code Authentication.getName()} is the decimal
- * local actor id. The account and its saved language are read by that id, once per HTTP request.
- */
+/** {@code Authentication.getName()} is the decimal actor id on every chain; the account and its saved language are read by it. */
 @Service
 @RequiredArgsConstructor
 public class AuthContextService implements CurrentUserHook {

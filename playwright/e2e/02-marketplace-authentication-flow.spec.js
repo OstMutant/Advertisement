@@ -29,7 +29,7 @@
  * Uses: @playwright/test.
  * Env: None.
  * Input: ./_fixtures (test, expect, createUser, unique), ./_helpers (screenshot,
- *   closeNotification), ./_flows/auth.flow (runFillLoginFormFlow, runSubmitLoginFlow,
+ *   closeNotification, accountOverlay), ./_flows/auth.flow (runFillLoginFormFlow, runSubmitLoginFlow,
  *   runCancelLogoutFlow, runLogoutFlow), ./_flows/signup.flow (runSignUpFlow),
  *   ./_flows/language-switch.flow (runSwitchToUkrainianFlow, runSwitchToUkrainianLoggedInFlow,
  *   runSwitchToEnglishLoggedInFlow), ./_flows/audit.flow (runVerifySettingsAfterSignupFlow), ./_flows/seed.flow (issueApiKeyViaApi),

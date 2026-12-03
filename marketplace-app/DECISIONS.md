@@ -417,7 +417,7 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Context:** The external REST API had one security chain for `/api/**` with HTTP Basic enabled everywhere. Basic authenticates the request with an `AuthenticatedPrincipal`, while every bearer-only controller method takes `@AuthenticationPrincipal Long actorId`, so a Basic request to such an endpoint reached the controller with a null id and ended as a 500 instead of a 401. In the other direction a Bearer request to the key-issuance endpoint left its `AuthenticatedPrincipal` null. Each 401 also carried a Basic challenge, which makes browsers open their login prompt and keep sending the credentials (seen in Swagger UI). No test sent the wrong kind of credential to an endpoint, and guessing passwords at the Basic key-issuance endpoint was not limited, unlike the UI login.
 
-**Decision:** Two chains in `ApiSecurityConfig`. The first, `@Order(1)`, matches only `POST /api/api-keys`, accepts HTTP Basic, and keeps the Basic challenge. The second, `@Order(2)`, matches `/api/**`, has no Basic and reads a bearer value: an API key, or, when `marketplace.auth.issuer` is set, a signed pass. It keeps the public read rules and answers an unauthenticated request with 401 and a Bearer challenge (`realm="api"`, plus `error="invalid_token"` when a bearer header was sent but failed, per RFC 6750). A value that cannot be authenticated is answered 401 on every path, public reads included; signing keys that cannot be fetched answer 503; a pass writes only with the `marketplace.own` scope (403 `insufficient_scope`) and never manages API keys. A Basic header on those endpoints is ignored, so the request is anonymous and answered 401. In front of Basic on the key-issuance chain, `BasicLoginRateLimitFilter` counts failed logins in the existing in-memory `FailureRateLimiter`: one counter per client address and normalised email, 5 failures in 15 minutes, a success clears it, and a blocked caller gets 429 with `Retry-After` before the credentials are checked again.
+**Decision:** Two chains in `ApiSecurityConfig`. The first, `@Order(1)`, matches only `POST /api/api-keys`, accepts HTTP Basic, and keeps the Basic challenge. The second, `@Order(2)`, matches `/api/**`, has no Basic and reads a bearer value: an API key, or, when `marketplace.auth.issuer` is set, a signed pass. It keeps the public read rules and answers an unauthenticated request with 401 and a Bearer challenge (`realm="api"`, plus `error="invalid_token"` when a bearer header was sent but failed, per RFC 6750). A value that cannot be authenticated is answered 401 on every path, public reads included; signing keys are cached and fetched at a limited rate, so within one window a pass with an unknown key id is answered 401 without a new fetch, and keys that cannot be fetched answer 503; the key address is the optional `marketplace.auth.jwk-set-uri`; a pass writes only with the `marketplace.own` scope (403 `insufficient_scope`) and never manages API keys. A Basic header on those endpoints is ignored, so the request is anonymous and answered 401. In front of Basic on the key-issuance chain, `BasicLoginRateLimitFilter` counts failed logins in the existing in-memory `FailureRateLimiter`: one counter per client address and normalised email, 5 failures in 15 minutes, a success clears it, and a blocked caller gets 429 with `Retry-After` before the credentials are checked again.
 
 **Rejected alternatives:** One chain with Basic kept and a custom entry point: Basic would still authenticate every path, so the principal-type mismatch would remain. A request-rate library (Bucket4j, Resilience4j, Guava): they count requests, not failed logins, and cannot know the outcome before consuming; the existing limiter already is the failure counter. Three counters (address and email, email, address): more moving parts than this size needs; the accepted limits are that a changed address gives a fresh counter and that any lockout can delay a victim's key issuance, never their bearer-key requests. A 401 without any challenge header: HTTP requires a challenge on 401.
 
@@ -425,6 +425,7 @@ Extending the module with write tools or an admin page does not change this shap
 
 **History:**
 - 2026-12-03: was a bearer-key filter on the second chain that left a bad key on a public read anonymous; now the bearer filter of Spring with API keys and signed passes; reason: passes beside keys, and a client must learn that its credential expired.
+- 2026-12-03: was a key fetch for every unknown key id at a fixed address; now a cached, rate-limited fetch from a configurable address; reason: anonymous callers could force a fetch per request, and another issuer serves its keys elsewhere.
 
 ---
 
@@ -1253,7 +1254,8 @@ and `UserPrincipal` directly — violating the module import rule.
 **Decision:**
 - A password sign-in yields the decimal actor id as the principal; on every chain `Authentication.getName()` is that id, and
   `AuthContextService` reads the account and the saved language by it, once per request (`CurrentUserMemo`, dropped through
-  `CurrentUserChangeHook` by the profile write path).
+  `CurrentUserChangeHook` by the profile write path and by account deletion). The site's security chain ends the session of an
+  account that is no longer active.
 - `UserAccountPort` (split out of `UserPort`) has `save(UserProfileDto, Long actingUserId)`; no starter writes the security context.
 - All 22 files now use `UserDto`/`UserPort` from platform-commons exclusively.
 
@@ -1262,6 +1264,7 @@ literals (field names are stable). `UserMapper` maps `UserDto → UserEditDto`.
 
 **History:**
 - 2026-12-03: was an `AuthenticatedPrincipal` contract with a principal refresh through `UserAccountPort`; now the id as the principal and a read by id; reason: one principal shape for every sign-in path, without type branching, and no stale name after a rename.
+- 2026-12-03: was a request memo dropped by profile writes only, with a deleted account keeping its site session; now deletion drops it too and the session is ended; reason: saving a form failed and the language could not be changed in such a session.
 
 ---
 
@@ -3400,6 +3403,10 @@ Provider-profile work attaches to its own table/module, never to this one.
 
 **Status:** Accepted
 
+**Changed:** 2026-12-03
+
+**Verified:** 2026-12-03
+
 **Also affects:** user-spring-boot-starter
 
 **Context:** Reviewing the first slice's diff, the user flagged that `UserDto` still carried `locale`
@@ -3415,18 +3422,14 @@ mutation / authorization / preferences). See `platform-commons/DECISIONS.md` ADR
 starter-module-level rationale for the port split itself.
 
 **Decision:**
-- `UserDto` (platform-commons) loses `locale`. The current session's locale is read from
-  `AuthenticatedPrincipal.locale()` (new interface method; `UserPrincipal`, already a record with
-  a `locale` component since the first slice, satisfies it for free) via a new
-  `AuthContextService.getCurrentUserLocale()`, which reads the already-resolved,
-  session-cached `SecurityContextHolder` principal — no extra DB call versus before.
-  `VaadinLocaleProvider` repointed accordingly. `User.toDto()` reverts to a plain no-arg method;
+- `UserDto` (platform-commons) loses `locale`. The current user's saved locale is read by actor id through
+  `AuthContextService.getCurrentUserLocale()` and remembered for one request; the principal carries no locale.
+  `VaadinLocaleProvider` reads it there. `User.toDto()` is a plain no-arg method;
   `UserService`'s `enrichWithLocale()`/private `toDto(User)` composition helpers (added in the first slice)
   are deleted entirely — `getFiltered`/`getFilteredByOffset`/`findById`/`findDtoByEmail`/`findByIds`
-  all go back to a plain `User::toDto` method reference, touching `user_preferences` not at all.
+  all use a plain `User::toDto` method reference, touching `user_preferences` not at all.
   `UserPreferencesRepository.findLocalesByActorIds()` (the bulk lookup added in the first slice) is deleted as
-  dead code — the only remaining locale read is `UserService.toPrincipal()`'s single-actor lookup
-  at login/`refreshSecurityContext()` time, confirmed via grep to be the sole call site left.
+  dead code; the single-actor lookup `findLocaleByActorId` is the only locale read.
 - `UserProfileUpdate` → `UserEditableFields` (`user-spring-boot-starter` only — internal rename,
   `UserProfileDto`, the platform-commons DTO, is unchanged). `UserProfileCrudRepository` →
   `UserEditableFieldsCrudRepository`.
@@ -3442,10 +3445,7 @@ starter-module-level rationale for the port split itself.
   `AuditDomainHookImpl`, plus their test files) repointed to inject only the port(s) it actually
   calls, verified against the live codebase via grep before editing, not assumed.
 
-**Found and fixed during `/code-review`'s 8-angle pass:** `AuthenticatedPrincipal` gained a second
-abstract method (`locale()`), which silently breaks any lambda-based implementation (no longer a
-functional interface) — the one such site (`AuthContextServiceTest`) was converted to an anonymous
-class. Two of the three new port-impl classes (`UserAccountPortImpl`, `UserPreferencesPortImpl`)
+**Found and fixed during `/code-review`'s 8-angle pass:** Two of the three new port-impl classes (`UserAccountPortImpl`, `UserPreferencesPortImpl`)
 initially omitted the class-level `@Transactional(readOnly = true)` the pre-split `UserPortImpl`
 and every other established `*PortImpl` in this codebase carries — added for consistency. A stale
 `{@link UserPort}` Javadoc reference survived in `AccessEvaluatorTest` after its field was renamed
@@ -3454,6 +3454,9 @@ to `UserAuthorizationPort` — corrected.
 **Consequence:** `UserDto` is now a pure identity/auth view — no field on it exists for the benefit
 of exactly one consumer. Any future addition to `UserDto` should clear the same bar: is this read
 by more than the one place asking for it, or does it belong behind a narrower lookup instead.
+
+**History:**
+- 2026-12-03: was the session locale read from `AuthenticatedPrincipal.locale()` without a database call; now read by actor id, once per request; reason: the principal is the id alone.
 
 ## ADR-073: `AdvertisementSaveService`/`UserDeleteService` move to `marketplace-orchestrator`; `AdvertisementAuditEnrichService` stays
 **Status:** Accepted — the "`AdvertisementAuditEnrichService` stays in `marketplace-app`" call below

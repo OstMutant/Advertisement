@@ -27,7 +27,7 @@ fire on settings change.
 ## Schema
 
 Liquibase changelog: `db/user-changelog/user-changelog-master.xml`  
-Tables: `user_information` (auth only — email stored lower-case and kept so by a check constraint, password hash, role, name), `user_preferences`
+Tables: `user_information` (the account row: the sign-in data — email stored lower-case and kept so by a check constraint, and password hash — plus the account's own fields, role and name), `user_preferences`
 (locale + settings JSONB, one row per actor, keyed by `actor_id` with no FK — matches this
 codebase's actor-reference-column convention, e.g. `advertisement.created_by`), `user_external_identity`
 (the issuer and subject a token names, mapped to `actor_id`, no FK; one row per actor and issuer)

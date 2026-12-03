@@ -1,6 +1,9 @@
 package org.ost.marketplace.config;
 
+import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
+import org.ost.marketplace.services.auth.AuthContextService;
+import org.ost.marketplace.services.auth.AuthService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
@@ -10,11 +13,12 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.util.matcher.AndRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
-/** Permits all URL requests except actuator endpoints, which need ADMIN unless a rule ahead of the catch-all makes them public. */
+/** Permits all URL requests except actuator endpoints, which need ADMIN unless a rule ahead of the catch-all makes them public; a session of an account that is no longer active is ended first. */
 @Configuration
 @EnableMethodSecurity
 @RequiredArgsConstructor
@@ -25,7 +29,9 @@ public class SecurityConfig {
 
     @Bean
     @SuppressWarnings({"java:S112", "java:S1130"})
-    public SecurityFilterChain securityFilterChain(HttpSecurity http,
+    public SecurityFilterChain securityFilterChain(@NonNull HttpSecurity http,
+                                                   @NonNull AuthContextService authContextService,
+                                                   @NonNull AuthService authService,
                                                    @Value("${server.port:8080}") int serverPort,
                                                    @Value("${management.server.port:-1}") int managementPort) throws Exception {
         http
@@ -40,6 +46,7 @@ public class SecurityConfig {
                         .anyRequest().permitAll()
                 )
                 .securityContext(ctx -> ctx.securityContextRepository(securityContextRepository))
+                .addFilterBefore(new InactiveAccountSessionFilter(authContextService, authService), AnonymousAuthenticationFilter.class)
                 .csrf(csrf -> csrf.ignoringRequestMatchers(vaadinInternalRequestMatcher))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .formLogin(AbstractHttpConfigurer::disable)

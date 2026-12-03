@@ -5,7 +5,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.MediaType;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.AuthenticationEntryPoint;
@@ -18,7 +18,7 @@ import java.io.IOException;
 @Slf4j
 public class BearerAuthenticationFailureHandler implements AuthenticationFailureHandler {
 
-    private static final String UNAVAILABLE_BODY = "{\"message\":\"Authentication is temporarily unavailable.\"}";
+    private static final String UNAVAILABLE_MESSAGE = "Authentication is temporarily unavailable.";
 
     private final AuthenticationFailureHandler refusal;
 
@@ -34,9 +34,7 @@ public class BearerAuthenticationFailureHandler implements AuthenticationFailure
             refusal.onAuthenticationFailure(request, response, exception);
         } catch (AuthenticationServiceException failure) {
             log.warn("A bearer value could not be checked: {}", failure.getMessage());
-            response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
-            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-            response.getWriter().write(UNAVAILABLE_BODY);
+            FilterErrorResponse.write(response, HttpStatus.SERVICE_UNAVAILABLE, UNAVAILABLE_MESSAGE);
         }
     }
 }

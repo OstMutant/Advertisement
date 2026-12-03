@@ -117,6 +117,8 @@ Paths are relative to that package; the `levelN/` prefix is the test level. Clas
 | `level1/providerprofile/ProviderProfileServiceTest` | Plain JUnit + Mockito | SUPPORT-privilege authorization, HTML sanitization and `TaxonPort` filter resolution in `ProviderProfileService` |
 | `level1/providerprofile/ProviderProfileSnapshotDtoTest` | Plain JUnit | `ProviderProfileSnapshotDto.diff`, plus a Jackson polymorphic (de)serialization round-trip |
 | `level1/providerprofile/ProviderProfileStarterIndependenceTest` | Testcontainers + Spring | The provider profile starter starts and creates its own schema without the user starter on the classpath |
+| `level1/query/EndOfDayBindTest` | Testcontainers, no Spring context | How Postgres binds the last instant of a day: nanoseconds round up to the next midnight, microseconds stay in the day |
+| `level1/taxon/SqlPredicateTest` | Plain JUnit | `SqlPredicate` refuses text and parameter names that could carry a value or a second statement, and wraps itself as an AND clause |
 | `level1/taxon/TaxonAssignmentRepositoryTest` | Testcontainers + Spring | `TaxonAssignmentRepository` on real PostgreSQL: idempotent `assign`, `unassign`, the entity lookups and `countByTaxonIds` |
 | `level1/taxon/TaxonAssignmentServiceTest` | Plain JUnit + Mockito | `TaxonAssignmentService.replaceAssignments` refuses an unknown taxon id and an id of another type than listed and assigns nothing, assigns each new id when all are as listed, and clears the type absent from the map |
 | `level1/taxon/TaxonCategoryAndCityPredicateTest` | Testcontainers + Spring | The predicate `Taxon` builds for a consumer's statement, run against a table the test owns, the way a consumer appends it |
@@ -127,6 +129,7 @@ Paths are relative to that package; the `levelN/` prefix is the test level. Clas
 | `level1/taxon/TaxonServiceRestoreRaceTest` | Plain JUnit + Mockito | A restore that loses the race fails and records no audit entry |
 | `level1/taxon/TaxonServiceTest` | Testcontainers + Spring | `TaxonService.update` keeps `deleted_by` on an already soft-deleted taxon |
 | `level1/taxon/TaxonSnapshotDtoTest` | Plain JUnit | `TaxonSnapshotDto.diff`, with no Spring context and no database |
+| `level1/user/EmailAddressTest` | Plain JUnit | `EmailAddress` is held trimmed and lower-cased, so every spelling of one address is equal, and a null value is refused |
 | `level1/user/SettingsSnapshotDtoTest` | Plain JUnit | `SettingsSnapshotDto.diff`, pure field comparison |
 | `level1/user/PasswordSignInTest` | Testcontainers + Spring | A password sign-in over `UserAutoConfiguration` returns the decimal user id as the principal name |
 | `level1/user/UserExternalIdentityRepositoryTest` | Testcontainers + Spring | External identities: lookup, one subject per account and issuer under concurrency, duplicate links refused, a deleted account resolving to nobody, rows removed on soft delete and purge |
@@ -136,16 +139,19 @@ Paths are relative to that package; the `levelN/` prefix is the test level. Clas
 | `level1/user/BootstrapAdministratorChangelogTest` | Testcontainers | The one-time administrator changeset of the user changelog, on a database of its own: it creates the account once with its preferences row and a password that authenticates, creates nothing when no administrator is configured, and a second run with another address changes nothing |
 | `level1/user/RegistrationPropertiesTest` | Plain JUnit | The bootstrap administrator settings: address and bcrypt hash set together or not at all, a non-bcrypt hash is invalid, the changelog parameters carry the normalized address |
 | `level1/user/UserRepositoryTest` | Testcontainers + Spring | `UserRepository.updateProfile` applies optimistic locking and cannot change `email` or `passwordHash`; the lookup of ids by name keeps soft-deleted accounts |
-| `level1/user/UserServiceTest` | Plain JUnit + Mockito | The registration rate-limit counter in `UserService.register`: keyed on the client IP, counts only `DuplicateKeyException` failures, throws `TooManyAttemptsException` at the threshold |
+| `level1/user/UserServiceTest` | Plain JUnit + Mockito | The registration rate-limit counter in `UserService.register`: keyed on the client IP, counts only `DuplicateKeyException` failures, throws `TooManyAttemptsException` at the threshold; the hourly cap of successful registrations per address; `delete` and `save` refuse a soft-deleted user; `delete` soft-deletes with a pre-delete snapshot; `purge` removes each id's preferences and row |
 | `level1/user/UserSettingsDtoTest` | Plain JUnit | Builder-based deserialization applies the `@Builder.Default` page sizes when a JSON payload omits the key, and keeps the values it carries |
+| `level2/orchestrator/AbstractOrchestratorTransactionTest` | Testcontainers + Spring (abstract base) | The shared context of the all-or-nothing delete tests: the orchestrator over the user, taxon, provider profile, contact, feedback and promotion starters, the shell's hooks mocked, and an empty database before every test |
 | `level2/orchestrator/ConcurrentCleanupTest` | Testcontainers + Spring | Every scheduled cleanup run twice with overlapping transactions: neither run fails, expired rows are gone, recent ones stay |
 | `level2/orchestrator/FeedbackAccessServiceTest` | Testcontainers + Spring | `FeedbackAccessService`'s merged moderation queue (filter, sort, status transitions) across real starters |
 | `level2/orchestrator/FeedbackCommentWriteServiceTest` | Testcontainers + Spring | The owner check of `FeedbackCommentWriteService`, composed through real domain starters |
 | `level2/orchestrator/OptionalStarterAbsenceTest` | Testcontainers + Spring | The orchestrator and domain starters start against real Postgres with each optional starter's configuration left out |
 | `level2/orchestrator/ProviderProfileDeleteTransactionTest` | Testcontainers + Spring | Deleting a provider profile is all-or-nothing: a rejected or failing delete leaves the profile, its contact, reviews, replies and rating summary in place |
+| `level2/orchestrator/ProviderProfileFeedbackCreateVsDeleteTest` | Testcontainers + Spring | A review written while its provider profile is being deleted is either refused or removed with the profile, never left behind |
+| `level2/orchestrator/ProviderProfileReplyVsDeleteTest` | Testcontainers + Spring | A reply written while its provider profile is being deleted is either refused or removed with the profile, never left behind |
 | `level2/orchestrator/UserDeleteTransactionTest` | Testcontainers + Spring | Deleting a user is all-or-nothing: a failing account delete leaves the provider profile in place, and a deleted administrator holds no rights (shares its context with the profile delete test through `AbstractOrchestratorTransactionTest`) |
 | `level2/restapi/DevToolsConfigTest` | Spring MockMvc (full stack) | The REST and MCP flow runner pages and their Postman collections are served only when `marketplace.dev-tools.enabled` is true |
-| `level2/restapi/RestJwtAuthenticationTest` | Spring MockMvc (full stack) | Signed passes against a stub key address: accepted ones read and write own content; every wrong claim or signature, a deleted account and an unreachable key address are refused; scope, credential management and the write limit |
+| `level2/restapi/RestJwtAuthenticationTest` | Spring MockMvc (full stack) | Signed passes against a stub key address: accepted ones read and write own content; every wrong claim or signature and a deleted account are refused; an unreachable key address answers 503 while API keys still work; scope, credential management and the write limit |
 | `level2/restapi/OptionalStarterRestAbsenceTest` | Spring MockMvc (full stack) | Every REST operation answers without a server fault with each optional starter left out, and the operations that need it answer 503 |
 | `level3/mcp/AbstractMcpEndToEndTest` | Testcontainers + Spring | The MCP endpoint over real HTTP with JSON-RPC: `tools/list` matches the live OpenAPI operation ids, and a subset of tools is invoked through the loopback REST call |
 | `level3/mcp/McpEndToEndTest` | Testcontainers + Spring | Those checks in the default server mode, with a session |
@@ -156,7 +162,7 @@ Paths are relative to that package; the `levelN/` prefix is the test level. Clas
 | `level3/restapi/AdvertisementMediaMatrixScenarioTest` | Spring MockMvc (full stack) | Every advertisement media operation (gallery list, upload, video link, item delete) across four roles, with validation edges |
 | `level3/restapi/AdvertisementMediaScenarioTest` | Spring MockMvc (full stack) | An advertisement's photo and video gallery through its media endpoints, with the gallery's history and restore |
 | `level3/restapi/AdvertisementPaginationScenarioTest` | Spring MockMvc (full stack) | The filter, sort and pagination requests of `GET /api/advertisements` against real data, for every field the UI query bar exposes |
-| `level3/restapi/ApiAuthenticationChainScenarioTest` | Spring MockMvc (full stack) | Which credential each endpoint accepts on the real security chains, the failed-login limit on API-key issuance, that a password with edge spaces is kept as typed, and that the API key filter is no servlet filter bean outside those chains |
+| `level3/restapi/ApiAuthenticationChainScenarioTest` | Spring MockMvc (full stack) | Which credential each endpoint accepts on the real security chains, the failed-login limit on API-key issuance, that a password with edge spaces is kept as typed, and that the bearer token filter and the write limit filter are no servlet filter beans outside those chains |
 | `level3/restapi/ApiKeyMatrixScenarioTest` | Spring MockMvc (full stack) | API-key issuance, listing and revocation across the anonymous, bearer and basic credential shapes |
 | `level3/restapi/ApiWriteRateLimitScenarioTest` | Spring MockMvc (full stack) | The per-account write limit on the bearer chain: 429 on the 61st write in a minute, while reads and other accounts pass |
 | `level3/restapi/AuditHistoryScenarioTest` | Spring MockMvc (full stack) | Who may read per-entity history, the global timeline and a snapshot, and restoring a snapshot through a normal update |
@@ -287,6 +293,12 @@ can't produce.
 | `register_successAfterDuplicateKeyFailures_doesNotResetAttempts` | The register/login rate-limit asymmetry: unlike login, a successful registration does **not** reset the IP's attempt counter |
 | `register_differentIpsTrackedSeparately` | Two different IPs never share a rate-limit bucket |
 | `register_passwordWithEdgeSpaces_isHashedAsTyped` | The password reaches the encoder exactly as typed, edge spaces included |
+| `register_hourlyLimitReached_refusesAndSavesNothingMore` | Once the hourly cap of successful registrations is reached, a further sign-up from that address is refused and nothing more is saved |
+| `register_hourlyLimitReached_otherAddressIsNotRefused` | The hourly cap is per address: another address still registers |
+| `delete_userAlreadySoftDeleted_throwsNotFoundAndWritesNothing` | Deleting an already soft-deleted user is refused without a soft delete or an audit entry |
+| `save_softDeletedUser_throwsNotFoundAndUpdatesNothing` | Saving a soft-deleted user is refused and updates nothing |
+| `delete_softDeletesAndCapturesDeletionWithPreDeleteSnapshot` | Delete is a soft delete, and the audit entry captures the snapshot taken before it |
+| `purge_deletesEachIdsPreferencesAndRow` | Purge removes each given id's preferences and then its row |
 
 ### `level1/user/SettingsSnapshotDtoTest`
 

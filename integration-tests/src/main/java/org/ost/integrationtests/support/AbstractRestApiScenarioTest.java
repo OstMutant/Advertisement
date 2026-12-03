@@ -21,7 +21,7 @@ import java.util.Base64;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Shared Level 3 scaffolding: real security-chain MockMvc, DB cleanup, S3 stubs, and a register-user-plus-issue-key step every scenario starts with. */
+/** Shared Level 3 scaffolding: DB cleanup and a real security-chain MockMvc before each test, S3 stubs, and helpers that register users and issue their keys. */
 public abstract class AbstractRestApiScenarioTest extends AbstractPostgresIntegrationTest {
 
     @MockitoBean protected S3Client s3Client;

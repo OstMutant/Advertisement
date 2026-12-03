@@ -1,8 +1,13 @@
 package org.ost.restapi.config;
 
+import com.nimbusds.jose.jwk.source.JWKSource;
+import com.nimbusds.jose.jwk.source.JWKSourceBuilder;
+import com.nimbusds.jose.jwk.source.RateLimitReachedException;
+import com.nimbusds.jose.proc.SecurityContext;
+import com.nimbusds.jose.util.DefaultResourceRetriever;
+import com.nimbusds.jose.util.health.HealthStatus;
 import lombok.NonNull;
 import lombok.experimental.UtilityClass;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
@@ -17,26 +22,30 @@ import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.util.StringUtils;
-import org.springframework.web.client.RestTemplate;
-import org.springframework.web.util.UriComponentsBuilder;
 
+import java.net.MalformedURLException;
+import java.net.URI;
+import java.net.URL;
 import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
-/** Builds the decoder of signed passes: RS256 under a key from the configured key address (first fetched when a pass arrives), the configured issuer, one of the configured audiences, a required expiry and subject, and no key-bound pass. */
+/** Builds the decoder of signed passes: RS256 under a key from the configured key address (first fetched when a pass arrives, cached, and fetched at a limited rate), the configured issuer, one of the configured audiences, a required expiry and subject, and no key-bound pass. */
 @UtilityClass
 class PassDecoderFactory {
 
-    private static final String KEY_SET_PATH = "/oauth2/jwks";
     private static final String CONFIRMATION_CLAIM = "cnf";
     private static final Duration KEY_FETCH_TIMEOUT = Duration.ofSeconds(2);
+    private static final Duration KEY_FETCH_INTERVAL = Duration.ofMillis(JWKSourceBuilder.DEFAULT_RATE_LIMIT_MIN_INTERVAL);
 
     JwtDecoder create(@NonNull RestApiAuthProperties properties) {
-        String keySetUri = UriComponentsBuilder.fromUriString(properties.internalBaseUrl()).path(KEY_SET_PATH).toUriString();
-        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(keySetUri)
+        return create(properties, KEY_FETCH_INTERVAL);
+    }
+
+    JwtDecoder create(@NonNull RestApiAuthProperties properties, @NonNull Duration keyFetchInterval) {
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSource(keySource(properties.jwkSetUri(), keyFetchInterval))
                 .jwsAlgorithm(SignatureAlgorithm.RS256)
-                .restOperations(boundedClient())
                 .build();
         JwtTimestampValidator timestamps = new JwtTimestampValidator();
         timestamps.setAllowEmptyExpiryClaim(false);
@@ -49,12 +58,39 @@ class PassDecoderFactory {
         return decoder;
     }
 
-    // A hanging key address must not hold request threads for the library's long default.
-    private RestTemplate boundedClient() {
-        SimpleClientHttpRequestFactory requests = new SimpleClientHttpRequestFactory();
-        requests.setConnectTimeout(KEY_FETCH_TIMEOUT);
-        requests.setReadTimeout(KEY_FETCH_TIMEOUT);
-        return new RestTemplate(requests);
+    // At most two fetches per interval, so passes naming unknown key ids cannot flood the key address.
+    private JWKSource<SecurityContext> keySource(String address, Duration fetchInterval) {
+        AtomicBoolean lastFetchSucceeded = new AtomicBoolean();
+        JWKSource<SecurityContext> limited = JWKSourceBuilder.<SecurityContext>create(url(address), boundedRetriever())
+                .refreshAheadCache(false)
+                .rateLimited(fetchInterval.toMillis())
+                .healthReporting(report -> lastFetchSucceeded.set(report.getHealthStatus() == HealthStatus.HEALTHY))
+                .build();
+        return (selector, context) -> {
+            try {
+                return limited.get(selector, context);
+            } catch (RateLimitReachedException ex) {
+                // After a good fetch an unknown key id is a bad pass; after a failed one the pass cannot be checked.
+                if (lastFetchSucceeded.get()) {
+                    return List.of();
+                }
+                throw ex;
+            }
+        };
+    }
+
+    private URL url(String address) {
+        try {
+            return URI.create(address).toURL();
+        } catch (MalformedURLException ex) {
+            throw new IllegalArgumentException("Not a key address: " + address, ex);
+        }
+    }
+
+    // A hanging key address must not hold request threads.
+    private DefaultResourceRetriever boundedRetriever() {
+        int timeout = Math.toIntExact(KEY_FETCH_TIMEOUT.toMillis());
+        return new DefaultResourceRetriever(timeout, timeout, JWKSourceBuilder.DEFAULT_HTTP_SIZE_LIMIT);
     }
 
     // A key-bound pass is only good together with a proof of the key, which a plain bearer request does not carry.

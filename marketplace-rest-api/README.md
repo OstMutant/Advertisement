@@ -16,8 +16,8 @@ Vaadin's server-push UI. No persistence, no Vaadin dependency, same shape as
 - Promoted provider profiles inside the one list: the list and the single read carry `promoted`,
   `promotionReason`; `promoted=true`
   keeps only promoted profiles, and the default order lists them first (`sort=promoted,asc` last).
-- Bearer API-key authentication (issuance gated by HTTP Basic) for every write; reads are public
-  (mirroring the existing public Vaadin browsing experience) except the history, which needs a key. The caller's own key list hides revoked
+- Bearer authentication for every write: an API key (issuance gated by HTTP Basic) or, when an issuer is configured, a signed pass; reads are public
+  (mirroring the existing public Vaadin browsing experience) except the history, which needs a key, and the contact view counts, which need authentication. The caller's own key list hides revoked
   keys unless `includeRevoked=true` is passed, which returns them with a non-null `revokedAt`.
 - Optimistic concurrency over HTTP's own mechanism: every `GET .../{id}` returns an `ETag` response
   header carrying the resource's version; every write reads the expected version back from an
@@ -89,7 +89,10 @@ to keep in sync.
 
 - `marketplace-orchestrator` — every controller composes results from this module's services only,
   never a domain `*Port` directly.
+- `platform-commons` — the shared DTOs and contracts (`org.ost.platform`) that the controllers and their responses are built from.
+- `spring-boot-starter-validation` — the Bean Validation (`jakarta.validation`) constraints on request bodies, checked by the controllers' `@Valid` parameters.
 - `spring-boot-starter-security-oauth2-resource-server` — the bearer token filter and the validation of signed passes.
+- `nimbus-jose-jwt` — the rate-limited source of the keys that signed passes are checked with.
 - `springdoc-openapi-starter-webmvc-ui` — generates `/v3/api-docs`/`/swagger-ui/index.html` live
   from the controllers/DTOs already here; no hand-written endpoint descriptions to keep in sync.
 - No dependency on any starter's internal `util`/`services`/`repository` package — enforced by

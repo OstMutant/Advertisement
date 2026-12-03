@@ -2,25 +2,12 @@ package org.ost.integrationtests.level3.mcp;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.ost.advertisement.config.AdvertisementAutoConfiguration;
-import org.ost.auth.config.AuthAutoConfiguration;
-import org.ost.attachment.config.AttachmentAutoConfiguration;
 import org.ost.attachment.services.StorageService;
-import org.ost.audit.config.AuditAutoConfiguration;
-import org.ost.contact.config.ContactAutoConfiguration;
-import org.ost.feedback.config.FeedbackAutoConfiguration;
 import org.ost.integrationtests.AbstractPostgresIntegrationTest;
-import org.ost.integrationtests.support.RepositoryTestSupport;
 import org.ost.integrationtests.support.RestApiTestAutoConfig;
-import org.ost.integrationtests.support.RestApiTestSupport;
+import org.ost.integrationtests.support.RestApiTestStack;
 import org.ost.integrationtests.support.TestDataCleaner;
 import org.ost.mcp.config.McpAutoConfiguration;
-import org.ost.orchestrator.config.OrchestratorAutoConfiguration;
-import org.ost.provider.config.ProviderProfileAutoConfiguration;
-import org.ost.promotion.config.PromotionAutoConfiguration;
-import org.ost.restapi.config.RestApiAutoConfiguration;
-import org.ost.taxon.config.TaxonAutoConfiguration;
-import org.ost.user.config.UserAutoConfiguration;
 import org.springdoc.core.configuration.SpringDocConfiguration;
 import org.springdoc.core.properties.SpringDocConfigProperties;
 import org.springdoc.webmvc.core.configuration.SpringDocWebMvcConfiguration;
@@ -57,23 +44,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** Drives the MCP endpoint, in the server mode a subclass sets, over real HTTP with JSON-RPC against a real embedded server: compares tools/list by name with the live OpenAPI operation ids, invokes a subset of tools (identity, pagination, single read, create/patch/delete, taxon listing, moderator and user roles) through the real loopback REST call, and checks the Origin filter on initialize. */
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @SpringBootTest(
-        classes = {
-                UserAutoConfiguration.class,
-                AuthAutoConfiguration.class,
-                TaxonAutoConfiguration.class,
-                AttachmentAutoConfiguration.class,
-                AuditAutoConfiguration.class,
-                AdvertisementAutoConfiguration.class,
-                ProviderProfileAutoConfiguration.class,
-                ContactAutoConfiguration.class,
-                FeedbackAutoConfiguration.class,
-                PromotionAutoConfiguration.class,
-                OrchestratorAutoConfiguration.class,
-                RestApiAutoConfiguration.class,
-                RestApiTestSupport.class,
-                RepositoryTestSupport.class,
-                McpAutoConfiguration.class
-        },
+        classes = {RestApiTestStack.class, McpAutoConfiguration.class},
         webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT,
         properties = {
                 "spring.ai.mcp.server.name=marketplace",

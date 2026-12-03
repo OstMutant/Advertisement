@@ -4,15 +4,17 @@
  *   keeps the card, confirm removes it and the title-filtered list goes from one ad to none) and
  *   the user grid's delete action (an administrator deletes a user created for the test, cancel
  *   keeps the row, confirm removes it, and the deleted user stays absent after clearing the grid
- *   filter and searching the e-mail again). The deleted user owns no advertisements, because a user
- *   who owns advertisements cannot be deleted due to the FK constraint from advertisement.created_by.
+ *   filter and searching the e-mail again). The deleted user owns no advertisements of its own; the
+ *   user delete cascades to any advertisements it owns.
  *   Per test:
  *   - "user deletes advertisement -- cancel keeps card, confirm removes card and the filtered list
  *     goes to none": create ad -> filter by its title -> cancel delete -> card still visible ->
  *     confirm delete -> card gone -> filtered list empty.
  *   - "administrator deletes user -- cancel keeps row, confirm removes row, absent after clearing
- *     the filter, own row has no delete button, own account delete answers 403": filter by e-mail -> cancel delete -> row still visible -> confirm delete -> row
- *     gone -> filter clear -> e-mail search finds no row; the administrator's own row has no delete
+ *     the filter, own row has no delete button, own account delete answers 403, the signed-in
+ *     deleted user turns into a visitor": filter by e-mail -> cancel delete -> row still visible ->
+ *     confirm delete -> row gone -> the deleted user's own open page shows a visitor after the next
+ *     click -> filter clear -> e-mail search finds no row; the administrator's own row has no delete
  *     button while another row has one, and the REST delete of the own account answers 403.
  * Usage: run via the Playwright test runner -- `bash playwright/run.sh 07-marketplace-
  *   delete-flow --ux` (runs alone or with any other spec), or as part of the full e2e suite
@@ -21,7 +23,7 @@
  * Env: None.
  * Input: ./_fixtures (test, expect, pageAs, userAccount, adminAccount, createUser, unique),
  *   ./_helpers (screenshot), ./_flows/user-management.flow, ./_flows/delete.flow,
- *   ./_flows/advertisement-filter.flow.
+ *   ./_flows/advertisement-filter.flow, ./_flows/seed.flow (issueApiKeyViaApi).
  * Outputs: Playwright HTML report entries (one per test/test.step), PNG screenshots attached to
  *   the report when PW_SCREENSHOTS is set. Creates one uniquely titled advertisement and deletes
  *   it, and creates one uniquely named user and deletes it.
@@ -36,6 +38,9 @@ const { cancelDeleteDialog, confirmDeleteDialog, runCreateSimpleAdvertisementFlo
 const { runOpenFilterPanelFlow, runFillTitleFilterFlow, runApplyFilterFlow } = require('./_flows/advertisement-filter.flow');
 
 const DELETE_BUTTON = /^(Delete|Видалити)$/;
+const SETTINGS_BUTTON = /^(settings|налаштування)$/i;
+const LOGIN_BUTTON = /log in|увійти/i;
+const SYSTEM_ERROR = /internal error|session expired/i;
 
 test.describe('Delete flow', () => {
 
@@ -74,8 +79,9 @@ test.describe('Delete flow', () => {
     });
   });
 
-  test('administrator deletes user — cancel keeps row, confirm removes row, absent after clearing the filter, own row has no delete button, own account delete answers 403', async ({ pageAs, adminAccount, createUser, request }) => {
+  test('administrator deletes user — cancel keeps row, confirm removes row, absent after clearing the filter, own row has no delete button, own account delete answers 403, the signed-in deleted user turns into a visitor', async ({ pageAs, adminAccount, createUser, request }) => {
     const target = await createUser();
+    const targetPage = await pageAs(target);
     const page = await pageAs(adminAccount);
 
     await runNavigateToUsersTabFlow(page, expect);
@@ -115,13 +121,22 @@ test.describe('Delete flow', () => {
       await screenshot(page, 'delete-user-04-row-gone');
     });
 
+    await test.step('the deleted user\'s next action shows a visitor without errors', async () => {
+      await targetPage.getByRole('button', { name: SETTINGS_BUTTON }).click();
+      await expect(targetPage.getByRole('button', { name: LOGIN_BUTTON }).first()).toBeVisible({ timeout: 15000 });
+      await expect(targetPage.getByRole('button', { name: SETTINGS_BUTTON })).toHaveCount(0);
+      await expect(targetPage.getByRole('tab', { name: 'Advertisements' }).first()).toBeVisible();
+      await expect(targetPage.getByText(SYSTEM_ERROR)).toHaveCount(0);
+      await screenshot(targetPage, 'delete-user-05-deleted-user-is-visitor');
+    });
+
     await test.step('clear filter and search the e-mail again — deleted user absent', async () => {
       await clearUserFilter(page);
       await runFilterUserByEmailFlow(page, target.email);
       await expect(
         userNames.filter({ hasText: target.name })
       ).toHaveCount(0, { timeout: 5000 });
-      await screenshot(page, 'delete-user-05-absent-in-full-list');
+      await screenshot(page, 'delete-user-06-absent-in-full-list');
     });
   });
 });

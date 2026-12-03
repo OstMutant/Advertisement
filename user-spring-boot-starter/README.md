@@ -54,8 +54,8 @@ Each `User*Port` interface has its own `*PortImpl` in `org.ost.user.spi`, wired 
 
 ## Schema
 
-Liquibase changelog: `db/user-changelog/user-changelog-master.xml` (single change file,
-`changes/01-user-schema.xml`) — column-by-column business meaning lives in that file's own
+Liquibase changelog: [`db/user-changelog/user-changelog-master.xml`](src/main/resources/db/user-changelog/user-changelog-master.xml) (single change file,
+[`changes/01-user-schema.xml`](src/main/resources/db/user-changelog/changes/01-user-schema.xml)) — column-by-column business meaning lives in that file's own
 `remarks=` attributes, not repeated here. Three tables, linked by `actor_id`: `user_information`
 (the account row), `user_external_identity` (issuer and subject of an account) and `user_preferences` (per-actor settings/locale, created unconditionally by
 `UserService.register()` for every new account, never lazily). `user_information.deleted_by` is a

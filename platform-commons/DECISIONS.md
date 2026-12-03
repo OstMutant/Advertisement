@@ -278,7 +278,7 @@ user.dto       — UserDto, UserFilterDto, UserProfileDto, UserSettingsDto,
                  UserSnapshotDto, SettingsSnapshotDto, SignUpDto
 user.model     — Role
 user.spi       — UserPort, UserAccountPort, UserAuthorizationPort, UserPreferencesPort,
-                 UserSettingsChangedHook
+                 UserIdentityPort, UserSettingsChangedHook
 
 advertisement.dto  — AdvertisementInfoDto, AdvertisementFilterDto,
                      AdvertisementSaveDto, AdvertisementSnapshotDto

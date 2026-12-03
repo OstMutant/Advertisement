@@ -6,6 +6,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.ost.orchestrator.spi.CurrentUserChangeHook;
 import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
 import org.ost.platform.advertisement.spi.AdvertisementPort;
 import org.ost.platform.apikey.spi.ApiKeyPort;
@@ -45,12 +46,13 @@ class UserDeleteServiceTest {
     @Mock private UserAccountPort accountPort;
     @Mock private AuthorizationService authorizationService;
     @Mock private TransactionTemplate tx;
+    @Mock private CurrentUserChangeHook currentUserChangeHook;
 
     private UserDeleteService service;
 
     @BeforeEach
     void setUp() {
-        service = new UserDeleteService(advertisementPortFactory, apiKeyPortFactory, advertisementSaveService, providerProfileSaveService, accountPort, authorizationService, tx);
+        service = new UserDeleteService(advertisementPortFactory, apiKeyPortFactory, advertisementSaveService, providerProfileSaveService, accountPort, authorizationService, tx, currentUserChangeHook);
         lenient().doAnswer(inv -> {
             Consumer<TransactionStatus> callback = inv.getArgument(0);
             callback.accept(mock(TransactionStatus.class));
@@ -98,6 +100,15 @@ class UserDeleteServiceTest {
 
         verify(advertisementSaveService, never()).delete(any(), any(), any());
         verify(accountPort).delete(USER_ID, ACTOR_ID);
+    }
+
+    @Test
+    void delete_reportsTheDeletedAccountAfterTheDelete() {
+        service.delete(USER_ID, ACTOR_ID);
+
+        InOrder order = inOrder(accountPort, currentUserChangeHook);
+        order.verify(accountPort).delete(USER_ID, ACTOR_ID);
+        order.verify(currentUserChangeHook).onUserChanged(USER_ID);
     }
 
     @Test
@@ -169,6 +180,7 @@ class UserDeleteServiceTest {
         verify(advertisementPortFactory, never()).ifAvailable(any());
         verify(apiKeyPortFactory, never()).ifAvailable(any());
         verify(accountPort, never()).delete(any(), any());
+        verify(currentUserChangeHook, never()).onUserChanged(any());
     }
 
     @Test

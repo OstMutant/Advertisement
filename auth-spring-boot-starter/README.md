@@ -39,7 +39,7 @@ delegates every call, unchanged, straight to `ApiKeyService`.
 
 ## Schema
 
-Liquibase changelog: `db/auth-changelog/`. Table: `api_key` — `actor_id` with **no FK**
+Liquibase changelog: [`db/auth-changelog/`](src/main/resources/db/auth-changelog/). Table: `api_key` — `actor_id` with **no FK**
 (matches this codebase's actor-reference-column convention; a deleted actor's key rows are removed
 via `ApiKeyPort.deleteAllForActor`, an application-level cascade, not a DB-level one), `key_hash`
 (unique), `key_prefix` (first ~10 chars in the clear, for a human-readable list without ever

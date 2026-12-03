@@ -1,5 +1,6 @@
 package org.ost.restapi.config;
 
+import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.ost.orchestrator.services.ActorIdentityService;
 import org.ost.orchestrator.services.ApiKeyManagementService;
@@ -111,7 +112,7 @@ public class ApiSecurityConfig {
     private static ObjectPostProcessor<BearerTokenAuthenticationFilter> failureHandling(BearerAuthenticationFailureHandler handler) {
         return new ObjectPostProcessor<>() {
             @Override
-            public <O extends BearerTokenAuthenticationFilter> O postProcess(O filter) {
+            public <O extends BearerTokenAuthenticationFilter> O postProcess(@NonNull O filter) {
                 filter.setAuthenticationFailureHandler(handler);
                 return filter;
             }

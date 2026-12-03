@@ -7,7 +7,7 @@
 
 ## Execution status and resume point (snapshot of 2026-11-24)
 
-**2026-12-02:** `feature/backlog-work` is merged into this branch (`994f47d1`). **The phase 1 gate passed** (see the two gate sections below): review, documentation sync, architecture-map check and the full CI (1209 unit and 1257 integration tests, 73 Playwright tests, API collection flows 786 steps passed and 2 skipped, Sonar quality gate passed, lint, ShellCheck, manifests). The gate is committed as `57ad6ca2`. Phase 2 steps 2.1 to 2.3 are done; **next: the phase 2 gate**. The bullets below describe the earlier snapshot. The local cluster database was not checked for the old change set (no cluster context in this session); reset it before the next cluster deploy if it holds `01-apikey-schema`.
+**2026-12-02:** `feature/backlog-work` is merged into this branch (`994f47d1`). **The phase 1 gate passed** (see the two gate sections below): review, documentation sync, architecture-map check and the full CI (1209 unit and 1257 integration tests, 73 Playwright tests, API collection flows 786 steps passed and 2 skipped, Sonar quality gate passed, lint, ShellCheck, manifests). The gate is committed as `57ad6ca2`. Phase 2 is done and its gate passed (2026-12-03); **next: phase 5 (pass rights)**. The bullets below describe the earlier snapshot. The local cluster database was not checked for the old change set (no cluster context in this session); reset it before the next cluster deploy if it holds `01-apikey-schema`.
 
 Work is paused after phase 1 steps 1.1 and 1.2; the phase 1 gate has not run yet.
 
@@ -287,7 +287,7 @@ Gate as above. Done when the build, the tests and `ArchitectureRulesTest` are gr
   and domain decision reads the account afresh.
 
 **2.3 REST accepts standard JWT passes next to API keys.** Executor: sonnet. Depends on 2.1, 2.2. Checked against the code and the
-Spring Security 7.1.2 libraries on 2026-12-03. Code and tests done on 2026-12-03 (1230 unit and 1279 integration tests green); not committed.
+Spring Security 7.1.2 libraries on 2026-12-03. Code and tests done on 2026-12-03 (1230 unit and 1279 integration tests green); committed as `4a816e47`.
   Beyond the text: a pass with a `cnf` claim is refused; a `nimbus-jose-jwt` version pin in the root pom; only Level 3 classes record
   operation coverage. The key fetch is bounded by 2-second timeouts; the REST records are changed. Open before phase 3 sets the issuer: every unknown key id forces a fetch;
   the accepted `typ` and an issuer with a trailing slash are to be checked against the server.
@@ -325,6 +325,45 @@ Spring Security 7.1.2 libraries on 2026-12-03. Code and tests done on 2026-12-03
 - ADR-087 changes through `/record-decision` (text shown for approval after the code), the REST rules and README, the map.
 - Verify: `bash scripts/build-and-test.sh --unit --integration --sandbox`; the phase 2 gate follows.
 - For phase 5, not decided here: whether a delegated pass may delete or edit the account itself.
+
+**2.4 Findings of the two phase 2 reviews (`83feddf5..4a816e47`) and the open points of 2.3.** Proposed 2026-12-03; waits for approval.
+Both `/code-review` (7 findings, no verification step) and `/deep-review` (5 confirmed, 6 left unverified because the run was cut
+short; checked by reading afterwards) ran; they share no finding.
+- A site session of a deleted account: saving fails with a `NullPointerException` and the saved language keeps overriding the choice.
+  Fix at the root: a filter in the site's security chain ends a session whose id no longer resolves to an active account; unit test and a
+  Playwright step (an administrator deletes a signed-in user).
+- `UserDeleteService` reports the deleted account to `CurrentUserChangeHook`; unit test.
+- `PassDecoderFactory`: an unknown key id must not force a fetch every time (rate-limited cached Nimbus key source with the same
+  timeouts, verified against the library first; a test counts fetches); the key address becomes the optional setting
+  `marketplace.auth.jwk-set-uri`, default `<internal-base-url>/oauth2/jwks`, so another issuer needs no code change.
+- `RestApiAuthProperties`: default audiences from the issuer without its trailing slash.
+- One writer for the filter-level JSON errors (401, 403, 429, 503) built on `ErrorResponse`.
+- `@NonNull` on the post processor parameter in `ApiSecurityConfig`.
+- The REST test stack list gets one home shared by `@Level3ScenarioTest`, `RestJwtAuthenticationTest` and the MCP end-to-end test.
+- Documents: `integration-tests/README.md` row of `ApiAuthenticationChainScenarioTest`; `marketplace-rest-api/README.md` (writes take a key
+  or a pass); `platform-commons/DECISIONS.md` ADR-001 port list gains `UserIdentityPort`; `marketplace-app/DECISIONS.md` ADR-071 (the locale
+  no longer comes from the principal, through `/record-decision`); the user note of `spi-map.sh`; the map regenerated with a fresh
+  ArchUnit export.
+- Not changed: an administrator's pass keeps administrator rights until phase 5, which is next and precedes any issued pass; the
+  `link` method stays for the planned social sign-in.
+- Verify: `bash scripts/build-and-test.sh --unit --integration --sandbox --archunit-metrics`; then the rest of the phase 2 gate
+  (`/sync-docs task 261`, `/check-architecture-map`, full `bash scripts/ci.sh`).
+
+**2.4 gate result (2026-12-03):** unit, integration, API flows, Sonar, lint, ShellCheck and manifests passed; **E2E failed**, 72 passed,
+1 failed on both attempts: the new step of `07-marketplace-delete-flow` (the signed-in deleted user). Evidence in the trace: after the
+session ends the page reloads without end, every following request gets a new session id and each UIDL call answers
+`sessionExpired`, the screen stays blank. Reproduced locally (205 session ends in 20 s). Cause: Vaadin installs its own `SecurityContextHolderStrategy` after all singletons are
+created, while the filter's `SecurityContextLogoutHandler` field keeps the strategy of the moment the filter chain was built; the handler
+clears the wrong context, the request stays authenticated and the new session gets the context again. Proposed, waits for approval: the
+filter ends the session through `AuthService.logout()`, the application's own sign-out, which reads the strategy when called; a unit test
+that swaps the strategy after the filter is built; the spec and the full CI again. The corrections of `/sync-docs` and the record texts
+wait for approval too.
+
+**2.4 fixed and the gate rerun (2026-12-03):** the filter signs out through `AuthService.logout()`; spec 07 green with one session end.
+Full CI green: 1240 unit and 1279 integration tests, 73 Playwright tests, API collection flows 786 steps passed and 2 skipped, Sonar
+quality gate passed with no code smells, lint, ShellCheck, manifests, ArchUnit, documents.
+The corrections of `/sync-docs` and the changes of the three records were applied on 2026-12-03. **The phase 2 gate is passed;
+not committed.**
 
 Gate as above; done when nothing changed for users and the tests are green.
 
@@ -727,7 +766,7 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - [`.claude/rules/marketplace-mcp.md`](../../.claude/rules/marketplace-mcp.md), [`.claude/rules/marketplace-rest-api.md`](../../.claude/rules/marketplace-rest-api.md), [`.claude/rules/marketplace-app.md`](../../.claude/rules/marketplace-app.md), [`.claude/rules/auth-spring-boot-starter.md`](../../.claude/rules/auth-spring-boot-starter.md).
 
 ## Operational notes
-- token_cost_review: 930831
+- token_cost_review: 1839025
 - token_cost_research: 918355
 - token_cost_verification: n/a
 - review_signal_ratio: n/a
@@ -738,9 +777,9 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - flows_chosen: /code-review, /sync-docs, /check-architecture-map, scripts/ci.sh
 - flows_matched: yes
 - haiku_decomposition_used: yes
-- haiku_decomposition_dispatch_count: 11
-- haiku_decomposition_rework_needed: 4 / 11
-- adrs_referenced: ADR-078 (marketplace-app), ADR-087 (marketplace-app), ADR-088 (marketplace-app), ADR-092 (marketplace-app), ADR-105 (marketplace-app), ADR-003 (platform-commons), ADR-016 (marketplace-app), ADR-070 (marketplace-app), ADR-001 (platform-commons), ADR-026 (platform-commons), ADR-091 (marketplace-app)
+- haiku_decomposition_dispatch_count: 16
+- haiku_decomposition_rework_needed: 4 / 16
+- adrs_referenced: ADR-078 (marketplace-app), ADR-087 (marketplace-app), ADR-088 (marketplace-app), ADR-092 (marketplace-app), ADR-105 (marketplace-app), ADR-003 (platform-commons), ADR-016 (marketplace-app), ADR-070 (marketplace-app), ADR-001 (platform-commons), ADR-026 (platform-commons), ADR-091 (marketplace-app), ADR-071 (marketplace-app)
 
 ### Agent calls
 - deep research of the sign-in design and the plan | subagent_type=deep-researcher | tokens=253236 | tool_uses=108 | duration_s=5902 | mode=background | batch=solo
@@ -759,6 +798,14 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - sync-docs check: integration-tests | subagent_type=general-purpose (haiku) | tokens=144298 | tool_uses=21 | duration_s=186 | mode=background | batch=sync-docs
 - sync-docs check: auth starter | subagent_type=general-purpose (haiku) | tokens=99186 | tool_uses=8 | duration_s=137 | mode=background | batch=sync-docs
 - sync-docs check: build and tooling | subagent_type=general-purpose (haiku) | tokens=203873 | tool_uses=28 | duration_s=290 | mode=background | batch=sync-docs
+- phase 2 gate code review | subagent_type=code-review (forked skill) | tokens=197520 | tool_uses=27 | duration_s=245 | mode=background | batch=phase2-review
+- phase 2 gate deep review (orchestrator only; its subagents are not counted) | subagent_type=deep-review-orchestrator | tokens=147741 | tool_uses=36 | duration_s=3578 | mode=background | batch=phase2-review
+- phase 2 documentation corrections | subagent_type=general-purpose (haiku) | tokens=124905 | tool_uses=37 | duration_s=156 | mode=background | batch=solo
+- step 2.4 code and tests | subagent_type=general-purpose (sonnet) | tokens=259447 | tool_uses=49 | duration_s=1500 | mode=background | batch=solo
+- sync-docs check: rest-api (phase 2) | subagent_type=general-purpose (haiku) | tokens=122889 | tool_uses=27 | duration_s=191 | mode=background | batch=sync-docs-2
+- sync-docs check: user and platform (phase 2) | subagent_type=general-purpose (haiku) | tokens=148113 | tool_uses=16 | duration_s=220 | mode=background | batch=sync-docs-2
+- sync-docs check: app and orchestrator (phase 2) | subagent_type=general-purpose (haiku) | tokens=132580 | tool_uses=23 | duration_s=231 | mode=background | batch=sync-docs-2
+- sync-docs check: tests and tooling (phase 2) | subagent_type=general-purpose (haiku) | tokens=159351 | tool_uses=26 | duration_s=232 | mode=background | batch=sync-docs-2
 - step 2.3 code and tests | subagent_type=general-purpose (sonnet) | tokens=310107 | tool_uses=46 | duration_s=872 | mode=background | batch=solo
 - step 2.2 code and tests | subagent_type=general-purpose (sonnet) | tokens=322266 | tool_uses=45 | duration_s=340 | mode=background | batch=solo
 - step 2.1 code and tests | subagent_type=general-purpose (sonnet) | tokens=154781 | tool_uses=16 | duration_s=176 | mode=background | batch=solo
@@ -773,14 +820,20 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - scripts/deploy-and-run.sh --reset-only-db | duration_s=115 | mode=background | result=pass
 - scripts/build-and-test.sh --unit --integration --sandbox (step 2.3) | duration_s=511 | mode=background | result=pass
 - scripts/build-and-test.sh --unit --integration --sandbox (step 2.3, key fetch timeout) | duration_s=503 | mode=background | result=pass
+- scripts/build-and-test.sh --unit --integration --sandbox --archunit-metrics (step 2.4) | duration_s=528 | mode=background | result=pass
+- scripts/ci.sh --foreground (phase 2 gate) | duration_s=n/a | mode=background | result=fail (E2E, 1 of 73)
+- scripts/ci.sh --foreground (phase 2 gate, after the sign-out fix) | duration_s=1363 | mode=background | result=pass
 - scripts/ci.sh --foreground | duration_s=4789 (the compile stage includes a jump of the machine clock of about 56 minutes) | mode=background | result=pass
 - scripts/build-and-test.sh --unit --integration --sandbox --archunit-metrics | duration_s=742 | mode=background | result=pass
 
 ### Commands used
-- /code-review | uses=1 | failed=0 | note=found the architecture rule that no longer covered the renamed starter
+- /code-review | uses=2 | failed=0 | note=found an architecture rule that stopped covering a renamed starter, and two bugs of a deleted account's session
+- /deep-review | uses=1 | failed=1 | note=the run was cut short before its cross-checks; found stale documents and duplication, no runtime bug
 - /sync-docs | uses=1 | failed=0 | note=one of the checker findings was wrong and was rejected after verification
-- /record-decision | uses=4 | failed=0 | note=name drift fixed in place with Verified stamps; four records changed with History lines
+- /record-decision | uses=5 | failed=0 | note=name drift fixed in place with Verified stamps; four records changed with History lines
 - /check-architecture-map | uses=2 | failed=1 | note=the first call came back as rejected although the user rejected nothing
 
 ### Coverage
+- sync-docs | scope=phase 2 diff (83feddf5 and the uncommitted step 2.4) | in_scope=91 | covered=86 | not_covered=18 | not_covered_list=test method comments of the changed REST tests; method bodies of several changed app and orchestrator classes and tests; claims needing a build or a dependency tree; support classes without README rows | confirmed=n/a | rejected=n/a | corrected=14 | level=n/a
+- review | scope=83feddf5..4a816e47 | in_scope=75 | covered=73 | not_covered=2 | not_covered_list=docs/architecture/architecture-map.html (not read whole); docs/architecture/data/architecture-model.json (one long line seen only through search) | confirmed=5 | rejected=0 | corrected=0 | level=n/a
 - sync-docs | scope=task 261 | in_scope=56 | covered=92 | not_covered=20 | not_covered_list=DECISIONS.md of the changed modules (searched for the old names only); README and rule sections unrelated to the task; INFRASTRUCTURE.md claims unrelated to the auth starter and the manifests stage | confirmed=n/a | rejected=n/a | corrected=16 | level=n/a

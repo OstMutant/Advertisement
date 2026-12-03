@@ -113,7 +113,7 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
   (the best-ranked placement of each profile). One place for the Vaadin list, the REST endpoint and the
   MCP tool, so all three behave alike.
 - `UserDeleteService` — cascades a user's own dependent data (advertisements, provider profile, API keys)
-  before deleting the account itself, all in one transaction.
+  before deleting the account itself, all in one transaction; the deleted account is then reported to `CurrentUserChangeHook`.
 - `ActorIdentityService` — the external identities of local accounts (`findActorId`/`subjectFor`/`link`)
   over a direct, mandatory `UserIdentityPort` field.
 - `ApiKeyManagementService` — wraps `ComponentFactory<ApiKeyPort>` (create, resolve, list, revoke,
@@ -209,12 +209,12 @@ starter-optionality boundary. Six so far:
 
 | Forwarder SPI | Real caller | `marketplace-app` implementor | Wraps |
 |---|---|---|---|
-| `UiLabelHook` | `AuditDomainHookImpl` (actor-deleted suffix), `AdvertisementAuditEnrichService` (`AdKind` label, no-media text) | `UiLabelHookImpl` | `I18nService` |
+| `UiLabelHook` | `UserActorNameService` (actor-deleted suffix), `AdvertisementAuditEnrichService` (`AdKind` label, no-media text) | `UiLabelHookImpl` | `I18nService` |
 | `SessionActorHook` | `CurrentActorHookImpl` | `SessionActorHookImpl` | `AuthContextService` (actor id only) |
 | `UiLocaleHook` | `CurrentLocaleService` | `UiLocaleHookImpl` | `LocaleProvider` (inside a UI thread only) |
 | `SettingsChangeHook` | `UserSettingsChangedHookImpl` | `SettingsPaginationService` | live `PaginationBar` push (100% Vaadin, nothing to split out) |
 | `CurrentUserHook` | `CurrentUserService` | `AuthContextService` | `SecurityContextHolder` (the actor id, then `UserDto` + saved locale read by it) |
-| `CurrentUserChangeHook` | `UserProfileService` | `CurrentUserMemo` | the per-request memo of the current user |
+| `CurrentUserChangeHook` | `UserProfileService`, `UserDeleteService` | `CurrentUserMemo` | the per-request memo of the current user |
 
 None of these six live in `platform-commons`: all are called only by this module's own Hook
 implementations or services, never a starter, and this module is a mandatory, never-optional

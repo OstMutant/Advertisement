@@ -17,24 +17,11 @@ import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
-import org.ost.advertisement.config.AdvertisementAutoConfiguration;
-import org.ost.attachment.config.AttachmentAutoConfiguration;
-import org.ost.audit.config.AuditAutoConfiguration;
-import org.ost.auth.config.AuthAutoConfiguration;
-import org.ost.contact.config.ContactAutoConfiguration;
-import org.ost.feedback.config.FeedbackAutoConfiguration;
 import org.ost.integrationtests.support.AbstractRestApiScenarioTest;
 import org.ost.integrationtests.support.JsonScenarioUtils;
-import org.ost.integrationtests.support.RepositoryTestSupport;
 import org.ost.integrationtests.support.RestApiTestAutoConfig;
-import org.ost.integrationtests.support.RestApiTestSupport;
-import org.ost.orchestrator.config.OrchestratorAutoConfiguration;
+import org.ost.integrationtests.support.RestApiTestStack;
 import org.ost.orchestrator.services.ActorIdentityService;
-import org.ost.promotion.config.PromotionAutoConfiguration;
-import org.ost.provider.config.ProviderProfileAutoConfiguration;
-import org.ost.restapi.config.RestApiAutoConfiguration;
-import org.ost.taxon.config.TaxonAutoConfiguration;
-import org.ost.user.config.UserAutoConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
@@ -72,22 +59,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** The real REST security chain with an issuer configured: signed passes, checked against a stub key address on loopback, work next to API keys. */
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
-@SpringBootTest(classes = {
-        UserAutoConfiguration.class,
-        AuthAutoConfiguration.class,
-        TaxonAutoConfiguration.class,
-        AttachmentAutoConfiguration.class,
-        AuditAutoConfiguration.class,
-        AdvertisementAutoConfiguration.class,
-        ProviderProfileAutoConfiguration.class,
-        ContactAutoConfiguration.class,
-        FeedbackAutoConfiguration.class,
-        PromotionAutoConfiguration.class,
-        OrchestratorAutoConfiguration.class,
-        RestApiAutoConfiguration.class,
-        RestApiTestSupport.class,
-        RepositoryTestSupport.class
-}, properties = {
+@SpringBootTest(classes = RestApiTestStack.class, properties = {
         "marketplace.registration.max-per-hour=100000",
         "marketplace.rest-api.write-limit.max-requests=5",
         "spring.datasource.hikari.maximum-pool-size=2"
@@ -126,6 +98,23 @@ class RestJwtAuthenticationTest extends AbstractRestApiScenarioTest {
     @Order(1)
     void applicationStart_doesNotCallTheKeyAddress() {
         assertThat(KEY_REQUESTS).hasValue(0);
+    }
+
+    // Runs before any pass was checked: with cached keys, a fetch over the rate limit would not be attempted.
+    @Test
+    @Order(2)
+    void unreachableKeyAddress_answersServiceUnavailable() throws Exception {
+        RegisteredUser user = registerUserAndIssueApiKey("Key Outage");
+        String pass = pass(user, claims -> { });
+        KEY_ADDRESS_DOWN.set(true);
+        try {
+            perform(get("/api/users/me"), pass)
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(jsonPath("$.message", containsString("temporarily unavailable")));
+            perform(get("/api/users/me"), user.rawApiKey()).andExpect(status().isOk());
+        } finally {
+            KEY_ADDRESS_DOWN.set(false);
+        }
     }
 
     @Test
@@ -234,22 +223,6 @@ class RestJwtAuthenticationTest extends AbstractRestApiScenarioTest {
         perform(get("/api/advertisements"), pass(user, claims -> claims.audience("elsewhere")))
                 .andExpect(status().isUnauthorized());
         perform(get("/api/advertisements"), pass(user, claims -> { })).andExpect(status().isOk());
-    }
-
-    @Test
-    void unreachableKeyAddress_answersServiceUnavailable() throws Exception {
-        RegisteredUser user = registerUserAndIssueApiKey("Key Outage");
-        // A key id nobody has seen forces a fresh fetch, whatever is cached.
-        String pass = signed(newKey("outage-" + UUID.randomUUID()), JWSAlgorithm.RS256, claims(user).build());
-        KEY_ADDRESS_DOWN.set(true);
-        try {
-            perform(get("/api/users/me"), pass)
-                    .andExpect(status().isServiceUnavailable())
-                    .andExpect(jsonPath("$.message", containsString("temporarily unavailable")));
-            perform(get("/api/users/me"), user.rawApiKey()).andExpect(status().isOk());
-        } finally {
-            KEY_ADDRESS_DOWN.set(false);
-        }
     }
 
     @Test

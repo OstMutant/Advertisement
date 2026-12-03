@@ -96,7 +96,7 @@ diagram_groups_json="  {\"key\": \"bounded-contexts\", \"label\": \"Bounded Cont
 # per-interface extraction, mechanical or not, has any way to produce on its own.
 declare -A SPI_SUBSYSTEM_NOTE=(
   [attachment]="AttachmentMediaChangeHook does not exist -- there is no starter->marketplace media-change callback. Media summaries are computed at read time via AttachmentPort.getMediaSummaries() instead (see marketplace-app/DECISIONS.md ADR-035)."
-  [user]="Split into 4 narrow ports (see platform-commons/DECISIONS.md ADR-026 for the rationale -- interface cohesion, not runtime-toggle behavior; all 4 are always implemented by user-spring-boot-starter)."
+  [user]="Split into narrow ports (see platform-commons/DECISIONS.md ADR-026 for the rationale -- interface cohesion, not runtime-toggle behavior; all of them are always implemented by user-spring-boot-starter)."
 )
 spi_kind_for() {
   case "$1" in
