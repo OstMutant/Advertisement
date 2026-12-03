@@ -2,6 +2,7 @@ package org.ost.orchestrator.services;
 
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
+import org.ost.orchestrator.spi.CurrentUserChangeHook;
 import org.ost.platform.user.dto.SignUpDto;
 import org.ost.platform.user.dto.UserDto;
 import org.ost.platform.user.dto.UserFilterDto;
@@ -18,7 +19,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.Optional;
 
-/** Profile and settings read and write; {@link #save} enforces self-or-admin authorization. */
+/** Profile and settings read and write; {@link #save} enforces self-or-admin authorization, and a profile or language write is reported to {@link CurrentUserChangeHook}. */
 @Service
 @RequiredArgsConstructor
 public class UserProfileService {
@@ -27,6 +28,7 @@ public class UserProfileService {
     private final UserAccountPort     accountPort;
     private final UserPreferencesPort preferencesPort;
     private final AuthorizationService authorizationService;
+    private final CurrentUserChangeHook currentUserChangeHook;
 
     public Optional<UserDto> findById(@NonNull Long id) {
         return userPort.findById(id);
@@ -51,6 +53,7 @@ public class UserProfileService {
             authorizationService.requireCanEditRole(actor.get(), dto.id());
         }
         accountPort.save(dto, actingUserId);
+        currentUserChangeHook.onUserChanged(dto.id());
     }
 
     public UserSettingsDto loadSettings(@NonNull Long userId) {
@@ -117,14 +120,11 @@ public class UserProfileService {
 
     public void updateLocale(@NonNull Long userId, @NonNull String locale) {
         preferencesPort.updateLocale(userId, locale);
+        currentUserChangeHook.onUserChanged(userId);
     }
 
     /** The user's saved UI language tag, empty when none was ever chosen. */
     public Optional<String> findLocale(@NonNull Long userId) {
         return preferencesPort.findLocale(userId);
-    }
-
-    public void refreshCurrentUserInContext(@NonNull Long userId) {
-        accountPort.refreshCurrentUserInContext(userId);
     }
 }

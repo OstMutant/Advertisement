@@ -123,7 +123,8 @@ class ArchitectureRulesTest {
 
     // The forwarder SPIs live in org.ost.orchestrator.spi, not platform-commons: see .claude/rules/marketplace-orchestrator.md "Forwarder SPI pattern".
     private static final List<String> ORCHESTRATOR_HOOK_ALLOWLIST = List.of(
-            "UiLabelHook", "SessionActorHook", "UiLocaleHook", "SettingsChangeHook", "CurrentUserHook");
+            "UiLabelHook", "SessionActorHook", "UiLocaleHook", "SettingsChangeHook", "CurrentUserHook",
+            "CurrentUserChangeHook");
 
     @ArchTest
     static final ArchRule hooks_live_only_in_platform_commons =
@@ -139,7 +140,7 @@ class ArchitectureRulesTest {
                             + "sees the type regardless of which starters are present — see "
                             + ".claude/rules/platform-commons.md \"Why ports and hooks must live in "
                             + "platform-commons\". UiLabelHook/SessionActorHook/UiLocaleHook/"
-                            + "SettingsChangeHook/CurrentUserHook are allow-listed above: called only by "
+                            + "SettingsChangeHook/CurrentUserHook/CurrentUserChangeHook are allow-listed above: called only by "
                             + "the mandatory marketplace-orchestrator dependency, never a starter, so they live in "
                             + "org.ost.orchestrator.spi.");
 

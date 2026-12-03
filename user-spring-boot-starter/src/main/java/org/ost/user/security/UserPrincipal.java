@@ -1,8 +1,6 @@
 package org.ost.user.security;
 
 import org.jspecify.annotations.NonNull;
-import org.ost.platform.user.dto.UserDto;
-import org.ost.platform.user.model.AuthenticatedPrincipal;
 import org.ost.user.entity.User;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -11,17 +9,8 @@ import org.springframework.security.core.userdetails.UserDetails;
 import java.util.Collection;
 import java.util.List;
 
-/**
- * Spring Security {@code UserDetails} implementation wrapping a {@link User} entity and its
- * resolved locale -- also implements {@link AuthenticatedPrincipal} so the rest of the application
- * can read the current actor without a Spring Security dependency.
- */
-public record UserPrincipal(User user, String locale) implements UserDetails, AuthenticatedPrincipal {
-
-    @Override
-    public UserDto toUserDto() {
-        return user.toDto();
-    }
+/** Spring Security {@code UserDetails} over a {@link User} entity, used to check a password sign-in; its username is the decimal user id. */
+public record UserPrincipal(User user) implements UserDetails {
 
     @Override
     public @NonNull Collection<? extends GrantedAuthority> getAuthorities() {
@@ -35,7 +24,7 @@ public record UserPrincipal(User user, String locale) implements UserDetails, Au
 
     @Override
     public @NonNull String getUsername() {
-        return user.getEmail();
+        return String.valueOf(user.getId());
     }
 
     @Override

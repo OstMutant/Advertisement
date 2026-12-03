@@ -1229,25 +1229,25 @@ corresponding `*Service` and delegate.
 ## ADR-016: Full user decoupling — marketplace no longer imports org.ost.user.* internals
 **Status:** Accepted
 
-**Verified:** 2026-11-15
+**Changed:** 2026-12-03
+
+**Verified:** 2026-12-03
 
 **Context:** marketplace-app previously imported `User` entity, `UserService`, `UserSettingsService`,
 and `UserPrincipal` directly — violating the module import rule.
 
 **Decision:**
-- `AuthenticatedPrincipal` added to `platform-commons` (`org.ost.platform.user.model`, a data contract rather than a Port or Hook, so it needs no ArchUnit allow-list entry).
-- `UserPrincipal` (user-starter) implements `AuthenticatedPrincipal.toUserDto()`.
-- `AuthContextService` rewritten: reads `AuthenticatedPrincipal` via pattern matching; returns `Optional<UserDto>`.
-- `UserAccountPort` (split out of `UserPort`) gains `save(UserProfileDto, Long actingUserId)` and `refreshCurrentUserInContext(Long userId)`.
+- A password sign-in yields the decimal actor id as the principal; on every chain `Authentication.getName()` is that id, and
+  `AuthContextService` reads the account and the saved language by it, once per request (`CurrentUserMemo`, dropped through
+  `CurrentUserChangeHook` by the profile write path).
+- `UserAccountPort` (split out of `UserPort`) has `save(UserProfileDto, Long actingUserId)`; no starter writes the security context.
 - All 22 files now use `UserDto`/`UserPort` from platform-commons exclusively.
-
-Key design — `refreshCurrentUserInContext` in `UserAccountPort`: updating the Spring Security principal
-requires `UserPrincipal(User)` — which needs the password hash (not in `UserDto`). Moving this
-responsibility into the port implementation avoids exposing the `User` entity or password hash across the
-module boundary.
 
 **Consequences:** `UserSortMeta` and `UserQueryConfig`: `User.Fields.*` replaced with string
 literals (field names are stable). `UserMapper` maps `UserDto → UserEditDto`.
+
+**History:**
+- 2026-12-03: was an `AuthenticatedPrincipal` contract with a principal refresh through `UserAccountPort`; now the id as the principal and a read by id; reason: one principal shape for every sign-in path, without type branching, and no stale name after a rename.
 
 ---
 
@@ -3309,9 +3309,9 @@ concrete precedent alongside `AttachmentSnapshotService`.
 
 **Status:** Accepted
 
-**Changed:** 2026-11-15
+**Changed:** 2026-12-03
 
-**Verified:** 2026-11-15
+**Verified:** 2026-12-03
 
 **Context:** F-04 (provider profiles) originally planned to merge `locale`/
 `settings` together with the new provider-facing fields into one `actor_profile` table/module.
@@ -3345,10 +3345,8 @@ boot-starter` module) is tracked separately in the backlog.
 - `User.toDto()` (ADR-069) stays zero-arg — the entity no longer carries `locale` at all and
   `UserDto` carries none; the one place that reads the locale is the single-actor
   `UserPreferencesRepository.findLocaleByActorId` lookup.
-  `UserPrincipal` gained a second constructor component (`locale`) for the same reason; both
-  construction sites (`UserAutoConfiguration`'s `UserDetailsService` bean, `UserService
-  .refreshSecurityContext()`) now go through one `UserService.toPrincipal(User)` method rather than
-  each independently resolving the locale.
+  The principal carries no locale; the saved language is read by actor id through
+  `UserPreferencesRepository.findLocaleByActorId`.
 - `UserPort`'s external contract (`updateLocale`, `loadSettings`/`saveSettings`)
   is unchanged — marketplace-app (`VaadinLocaleProvider`, `LocaleSelectorComponent`) needed zero
   changes.
@@ -3382,6 +3380,7 @@ Provider-profile work attaches to its own table/module, never to this one.
 
 **History:**
 - 2026-11-15: was a bulk `findLocalesByActorIds`, `User.toDto(String locale)` and `UserService` helpers `toDto(User)`/`enrichWithLocale`, with the retention purge in `UserService.cleanup()`; now only `findLocaleByActorId`, a zero-arg `User.toDto()`, no composition helpers, and the per-id delete in `UserService.purge()`; reason: `UserDto` no longer carries `locale`
+- 2026-12-03: was a `locale` component of `UserPrincipal`; now read by actor id; reason: the principal is the id alone.
 
 ## ADR-071: `UserDto.locale` removed, `UserProfileUpdate` renamed, `UserPort` split
 

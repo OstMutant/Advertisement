@@ -250,6 +250,8 @@ listing) that does not exist today.
 ## ADR-001: Package restructure — core / audit / attachment / user / advertisement
 **Status:** Accepted
 
+**Verified:** 2026-12-03
+
 **Context:** The old flat structure mixed audit, attachment, and shared types in `events.*`
 with no clear ownership, making it impossible to tell which package belonged to which subsystem.
 
@@ -276,7 +278,7 @@ user.dto       — UserDto, UserFilterDto, UserProfileDto, UserSettingsDto,
                  UserSnapshotDto, SettingsSnapshotDto, SignUpDto
 user.model     — Role
 user.spi       — UserPort, UserAccountPort, UserAuthorizationPort, UserPreferencesPort,
-                 AuthenticatedPrincipal, UserSettingsChangedHook
+                 UserSettingsChangedHook
 
 advertisement.dto  — AdvertisementInfoDto, AdvertisementFilterDto,
                      AdvertisementSaveDto, AdvertisementSnapshotDto
@@ -792,6 +794,8 @@ findings, grouped together since both touch this module's own naming/package rul
 
 **Status:** Accepted
 
+**Verified:** 2026-12-03
+
 **Applied:** 1
 
 **Also affects:** user-spring-boot-starter
@@ -811,7 +815,7 @@ span two concerns and inject two ports — not a sign the split is wrong, just t
 flows touch two bounded contexts in one user action.
 
 **Decision:** `UserPort` (platform-commons) split into 4 interfaces, same `org.ost.platform.user.spi`
-package: `UserPort` (narrowed to query only), `UserAccountPort` (save/delete/register/refresh),
+package: `UserPort` (narrowed to query only), `UserAccountPort` (save/delete/register/purge),
 `UserAuthorizationPort` (isAdmin/isModerator/isOwner), `UserPreferencesPort` (settings/locale, plus
 a new `findLocale(Long)` for a future admin-views-another-user case). `UserPortImpl` (starter) split
 into 4 correspondingly-named thin-delegation impl classes; `UserAutoConfiguration` gained 3 more

@@ -58,12 +58,6 @@ public final class RestApiMockMvcTestSupport {
                 new PreAuthenticatedAuthenticationToken(actorId, null, List.of()));
     }
 
-    /** Pushes a resolved Basic-auth authentication carrying the given principal onto the security context. */
-    public static void authenticateAs(Object principal) {
-        SecurityContextHolder.getContext().setAuthentication(
-                new PreAuthenticatedAuthenticationToken(principal, null, List.of()));
-    }
-
     public static void clearAuthentication() {
         SecurityContextHolder.clearContext();
     }

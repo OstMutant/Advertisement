@@ -21,7 +21,8 @@
  *   Per test -- API key self-service:
  *   - "user reviews and revokes own API keys": open the account API keys tab (empty state) -> two
  *     REST-issued keys listed by label and prefix, never the key value -> cancel keeps the key ->
- *     confirm revokes it -> revoked key gets 401 on REST, other key still 200 -> show-revoked toggle.
+ *     confirm revokes it -> revoked key gets 401 on REST, other key still 200 -> show-revoked toggle -> rename the own account
+ *     in the Name tab -> the history breadcrumb and the view card show the new name at once.
  * Usage: run via the Playwright test runner -- bash playwright/run.sh
  *   02-marketplace-authentication-flow --ux (runs alone or with any other spec), or as part of the
  *   full suite: bash playwright/run.sh e2e --ux.
@@ -31,7 +32,9 @@
  *   closeNotification), ./_flows/auth.flow (runFillLoginFormFlow, runSubmitLoginFlow,
  *   runCancelLogoutFlow, runLogoutFlow), ./_flows/signup.flow (runSignUpFlow),
  *   ./_flows/language-switch.flow (runSwitchToUkrainianFlow, runSwitchToUkrainianLoggedInFlow,
- *   runSwitchToEnglishLoggedInFlow), ./_flows/audit.flow (runVerifySettingsAfterSignupFlow), ./_flows/seed.flow (issueApiKeyViaApi).
+ *   runSwitchToEnglishLoggedInFlow), ./_flows/audit.flow (runVerifySettingsAfterSignupFlow), ./_flows/seed.flow (issueApiKeyViaApi),
+ *   ./_flows/user-management.flow (runFillUserRoleFlow, runSaveUserEditFlow, closeUserOverlay),
+ *   ./_flows/entity-activity.flow (openEntityActivity, closeEntityActivity).
  * Outputs: Playwright HTML report entries for each test. Creates only its own uniquely named
  *   accounts (signed up through the UI or created through the REST API) and the API keys issued
  *   for them, no other data.
@@ -39,12 +42,14 @@
  *   passes, non-zero otherwise.
  * ──────────────────────────────────────────────────────────────────────────── */
 const { test, expect } = require('./_fixtures');
-const { screenshot, closeNotification } = require('./_helpers');
+const { screenshot, closeNotification, accountOverlay } = require('./_helpers');
 const { runFillLoginFormFlow, runSubmitLoginFlow, runCancelLogoutFlow, runLogoutFlow } = require('./_flows/auth.flow');
 const { runSignUpFlow } = require('./_flows/signup.flow');
 const { runSwitchToUkrainianFlow, runSwitchToUkrainianLoggedInFlow, runSwitchToEnglishLoggedInFlow } = require('./_flows/language-switch.flow');
 const { runVerifySettingsAfterSignupFlow } = require('./_flows/audit.flow');
 const { issueApiKeyViaApi } = require('./_flows/seed.flow');
+const { runFillUserRoleFlow, runSaveUserEditFlow, closeUserOverlay } = require('./_flows/user-management.flow');
+const { openEntityActivity, closeEntityActivity } = require('./_flows/entity-activity.flow');
 
 const SETTINGS_BUTTON = /^(settings|налаштування)$/i;
 const INVALID_CREDENTIALS = /Invalid email or password|Невірна пошта або пароль/i;
@@ -181,7 +186,7 @@ test.describe('Authentication flow', () => {
 
   // === Section 3: API key self-service ===
 
-  test('user reviews and revokes own API keys — empty state, two REST-issued keys listed by label and prefix with no key value, cancel keeps the key, confirm revokes it, revoked key gets 401 on REST, show-revoked toggle lists it as revoked, other key still works', async ({ pageAs, createUser, request, unique }) => {
+  test('user reviews and revokes own API keys — empty state, two REST-issued keys listed by label and prefix with no key value, cancel keeps the key, confirm revokes it, revoked key gets 401 on REST, show-revoked toggle lists it as revoked, other key still works, own account rename shows in the account overlay at once', async ({ pageAs, createUser, request, unique }) => {
     const user = await createUser();
     const page = await pageAs(user);
     const grid = page.getByRole('treegrid');
@@ -241,6 +246,27 @@ test.describe('Authentication flow', () => {
       await expect(grid.getByRole('gridcell', { name: labelA, exact: true })).toBeVisible();
       await expect(grid.getByRole('gridcell', { name: /^Revoked / })).toBeVisible();
       await screenshot(page, 'api-keys-show-revoked');
+    });
+
+    await test.step('the user renames their own account and the account overlay shows the new name at once', async () => {
+      const newName = unique('Renamed');
+      await accountOverlay(page).getByRole('tab', { name: 'Name', exact: true }).click();
+      await accountOverlay(page).getByRole('button', { name: 'Edit' }).click();
+      await runFillUserRoleFlow(page, { name: newName });
+      await runSaveUserEditFlow(page, expect, 'self-rename');
+
+      await openEntityActivity(page, '.user-history-button');
+      await expect(page.locator('.entity-activity-breadcrumb-parent')).toContainText(newName);
+      await closeEntityActivity(page);
+
+      await accountOverlay(page).locator('vaadin-button')
+        .filter({ has: page.locator('vaadin-icon[icon="vaadin:close"]') })
+        .first().click();
+      await expect(accountOverlay(page).locator('.user-view-name')).toHaveText(newName, { timeout: 5000 });
+      await screenshot(page, 'self-rename-overlay-view');
+
+      await closeUserOverlay(page);
+      await expect(page.getByText(`Signed in as: ${user.email}`)).toBeVisible();
     });
   });
 

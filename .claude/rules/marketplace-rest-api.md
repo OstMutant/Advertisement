@@ -119,8 +119,8 @@ Every authenticated endpoint carries `@SecurityRequirement(name = "bearerKey")` 
 - `ApiSecurityConfig` creates `ApiKeyAuthenticationFilter`, `ApiWriteRateLimitFilter` and
   `BasicLoginRateLimitFilter` with `new`; none is a Spring component, so none joins the global
   servlet chain outside the `/api/**` security chains.
-- HTTP Basic is accepted only by the key-issuance chain: `POST /api/api-keys` takes
-  `@AuthenticationPrincipal AuthenticatedPrincipal` (HTTP Basic) while every other authenticated
+- HTTP Basic is accepted only by the key-issuance chain: `POST /api/api-keys` takes the
+  `Authentication` and reads the actor id from its name (HTTP Basic) while every other authenticated
   endpoint takes `@AuthenticationPrincipal Long actorId` (bearer key). A Basic header anywhere else
   is ignored and the request is answered 401; a Bearer header on the key endpoint is answered 401
   with a Basic challenge. Never re-enable `httpBasic` on the general `/api/**` chain — a Basic

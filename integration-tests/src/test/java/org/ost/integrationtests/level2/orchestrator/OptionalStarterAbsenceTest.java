@@ -13,6 +13,7 @@ import org.ost.orchestrator.services.ContactAccessService;
 import org.ost.orchestrator.services.FeedbackAccessService;
 import org.ost.orchestrator.services.ProviderProfileReadService;
 import org.ost.orchestrator.services.TaxonCatalogService;
+import org.ost.orchestrator.spi.CurrentUserChangeHook;
 import org.ost.orchestrator.spi.CurrentUserHook;
 import org.ost.orchestrator.spi.SessionActorHook;
 import org.ost.orchestrator.spi.SettingsChangeHook;
@@ -119,6 +120,7 @@ class OptionalStarterAbsenceTest extends AbstractPostgresIntegrationTest {
                 .withBean(UiLabelHook.class, () -> mock(UiLabelHook.class))
                 .withBean(UiLocaleHook.class, () -> mock(UiLocaleHook.class))
                 .withBean(CurrentUserHook.class, () -> mock(CurrentUserHook.class))
+                .withBean(CurrentUserChangeHook.class, () -> mock(CurrentUserChangeHook.class))
                 .withBean(SessionActorHook.class, () -> mock(SessionActorHook.class))
                 .withBean(SettingsChangeHook.class, () -> mock(SettingsChangeHook.class))
                 .withPropertyValues(

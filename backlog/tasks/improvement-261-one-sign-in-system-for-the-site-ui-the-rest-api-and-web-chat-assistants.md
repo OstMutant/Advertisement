@@ -7,7 +7,7 @@
 
 ## Execution status and resume point (snapshot of 2026-11-24)
 
-**2026-12-02:** `feature/backlog-work` is merged into this branch (`994f47d1`). **The phase 1 gate passed** (see the two gate sections below): review, documentation sync, architecture-map check and the full CI (1209 unit and 1257 integration tests, 73 Playwright tests, API collection flows 786 steps passed and 2 skipped, Sonar quality gate passed, lint, ShellCheck, manifests). The gate is committed as `57ad6ca2`. Phase 2 step 2.1 is done; **next: step 2.2**. The bullets below describe the earlier snapshot. The local cluster database was not checked for the old change set (no cluster context in this session); reset it before the next cluster deploy if it holds `01-apikey-schema`.
+**2026-12-02:** `feature/backlog-work` is merged into this branch (`994f47d1`). **The phase 1 gate passed** (see the two gate sections below): review, documentation sync, architecture-map check and the full CI (1209 unit and 1257 integration tests, 73 Playwright tests, API collection flows 786 steps passed and 2 skipped, Sonar quality gate passed, lint, ShellCheck, manifests). The gate is committed as `57ad6ca2`. Phase 2 steps 2.1 and 2.2 are done; **next: step 2.3**. The bullets below describe the earlier snapshot. The local cluster database was not checked for the old change set (no cluster context in this session); reset it before the next cluster deploy if it holds `01-apikey-schema`.
 
 Work is paused after phase 1 steps 1.1 and 1.2; the phase 1 gate has not run yet.
 
@@ -249,29 +249,42 @@ Gate as above. Done when the build, the tests and `ArchitectureRulesTest` are gr
   `/record-decision`, then the ADR index), the architecture map.
 - Verify: `bash scripts/build-and-test.sh --unit --integration --sandbox`. The phase gate follows after step 2.3.
 
-**2.2 One principal shape, no type branching.** Executor: sonnet (the design is fixed here; the edits span four modules). Depends on 2.1, D4.
-- Contract, written once in the Javadoc of `AuthContextService`: on every authenticated request of the Vaadin and REST
-  chains, `Authentication.getName()` is the decimal local actor id.
-- `marketplace-app/.../services/auth/AuthService.java:48-56`: after `authenticationManager.authenticate(...)`, store
-  `UsernamePasswordAuthenticationToken.authenticated(actorId, null, auth.getAuthorities())`, with `actorId` taken from the returned
-  `AuthenticatedPrincipal.toUserDto().id()`. The limiter, `changeSessionId` and repository save stay unchanged (this class goes away in phase 4).
-- `AuthContextService` (`:42-75`): `getCurrentActorId()` = `Optional.ofNullable(auth).filter(trustResolver::isAuthenticated).map(Authentication::getName).map(Long::valueOf)`,
-  with `AuthenticationTrustResolverImpl`, so there is no `instanceof`. `getCurrentUser()` = `getCurrentActorId().flatMap(actorLookupService::findActiveById)`, memoised per
-  HTTP request in a request attribute (D4 option b). `getCurrentUserLocale()` = `getCurrentActorId().flatMap(userProfileService::findLocale)`.
-  Remove `currentPrincipal()`.
-- Remove the stale-principal refresh path: `LocaleSelectorComponent.java:77`, `UserProfileService.java:127-128`,
-  `UserAccountPort.java:21`, `UserAccountPortImpl.java:41-43` and `UserService.java:184-196`. After this, `user-spring-boot-starter` writes no
-  security context. Remove `AuthenticatedPrincipal.locale()` (`AuthenticatedPrincipal.java:11`) only if a grep shows no reader after this
-  step. `UserPrincipal` stays for the Basic chain and the sign-in server's login.
-- Vaadin's `AuthenticationContext.getAuthenticatedUser(Class)` casts the principal to the given class (`ClassCastException` on a mismatch), and after the
-  site logs in through OIDC the principal is `ActorOidcUser`. Grep `marketplace-app` for `getAuthenticatedUser(` and for any cast or `instanceof` to
-  `UserPrincipal` or `AuthenticatedPrincipal`; every reader switches to `AuthContextService` or `AuthenticationContext.getPrincipalName()`.
-- Update the Javadoc of `CurrentUserHook.java` and the `CurrentUserHook` row of `.claude/rules/marketplace-orchestrator.md:212`; `/sync-docs` catches the rest.
-- Tests: `AuthContextServiceTest` covers a `Long`-principal token, a `PreAuthenticatedAuthenticationToken(Long)`, an anonymous token (empty),
-  no authentication (empty), and the memo (one lookup per request). It also asserts that `getName()` of both token types is the id. Run the existing
-  `SettingsPaginationServiceTest`, `CurrentLocaleServiceTest` and the Playwright language-switch flow (locale after a change, without the refresh).
-- Also a test: a user renames their own account in the account overlay and the new name shows at once in the header and the overlay, with no refresh of the principal (the stale name after a rename is removed by this step).
-- Risk: the number of user lookups per page. Measure it once with a SQL log on the main view (owner-visible number in the task file).
+**2.2 One principal shape, no type branching.** Executor: sonnet. Depends on 2.1, D4. Code and tests done on 2026-12-03: CI unit (1221) and integration (1268) tests and 73 Playwright tests green; rules, READMEs, decision records and the map updated; not committed. Query measurement (local deployment after a development schema reset, one load of the main view by a signed-in administrator, Postgres statement log): 5 HTTP requests, 91 statements, of them the account read by id 4 times and the saved locale once; the settings are read 7 times by code this step does not change. The records of the user-object principal are changed.
+- Contract, written once in the Javadoc of `AuthContextService`: on every authenticated request of the Vaadin chain and of both REST
+  chains (bearer and Basic), `Authentication.getName()` is the decimal local actor id.
+- Changed after the check: the contract is met at the one source of a password sign-in, so no login path has to remember it.
+  `UserPrincipal.getUsername()` returns the decimal user id (the lookup stays by e-mail) and the `DaoAuthenticationProvider` of
+  `UserAutoConfiguration` sets `forcePrincipalAsString`; the site session and the Basic chain then hold the id as the principal, and no
+  user entity or password hash stays in the session. `AuthService` keeps storing the returned authentication. `AuthenticatedPrincipal`
+  is removed from `platform-commons` (no reader is left), as are `UserPrincipal.locale` and the locale read in `UserService.toPrincipal`.
+  Reason: the earlier text converted the token only in `AuthService`, so on the Basic chain, whose messages are translated through the
+  same `AuthContextService`, the name would have stayed the e-mail.
+- `marketplace-rest-api/.../api/ApiKeyController.create` takes the `Authentication` and reads the id from its name.
+- `AuthContextService`: `getCurrentActorId()` filters with `AuthenticationTrustResolverImpl.isAuthenticated` and maps `getName()` to
+  `Long`, with no `instanceof`; `getCurrentUser()` looks the id up with `ActorLookupService.findActiveById`; `getCurrentUserLocale()`
+  uses `UserProfileService.findLocale`.
+- Changed after the check: both lookups are memoised per HTTP request in one request attribute keyed by the actor id (without a request,
+  as on a background UI thread, they read directly). The locale needs it as much as the user does: every translated string in a UI thread
+  asks for the current locale.
+- Changed on review of the plan: no screen has to remember to drop the memo. The memo is a small bean of its own in `marketplace-app`
+  that implements a new forwarder hook `marketplace-orchestrator/.../spi/CurrentUserChangeHook`; `UserProfileService`, the one write path
+  of a name, a role and a locale, calls it after `save` and `updateLocale`, so restores and any later caller are covered. The bean depends
+  on nothing, which avoids a cycle with `AuthContextService` (it reads through `UserProfileService`). The hook joins the allow-list of
+  `ArchitectureRulesTest`, the forwarder table of the orchestrator rules and the test stand-ins.
+- Remove the principal refresh path: `LocaleSelectorComponent` (the `refreshCurrentUserInContext` call),
+  `UserProfileService.refreshCurrentUserInContext`, `UserAccountPort.refreshCurrentUserInContext`, `UserAccountPortImpl`,
+  `UserService.refreshSecurityContext`. After this, `user-spring-boot-starter` writes no security context.
+- `RestApiTestSupport` reads the id from `getName()`. Javadoc of `CurrentUserHook`, the `CurrentUserHook` row of
+  `.claude/rules/marketplace-orchestrator.md`, the user starter rules and README, the `platform-commons` README.
+- Tests: `AuthContextServiceTest` (a `String`-principal token, a `PreAuthenticatedAuthenticationToken(Long)`, anonymous and absent
+  authentication, one lookup per request, a read after the hook sees the new data, a deleted account has no current user); a
+  `UserProfileService` unit test (both writes call the hook); the sign-in
+  returns the id as the name (integration test over `UserAutoConfiguration`); `ApiKeyControllerTest`; Playwright: a user renames their own
+  account and the header and the overlay show the new name at once; the existing language-switch flows.
+- Verify: `bash scripts/ci.sh --unit --integration --e2e` (the site's sign-in is touched). Measure once the user and preference queries of
+  one load of the main view with a SQL log and write the numbers here.
+- Not changed: a demoted administrator keeps the role authority of the session until sign-out for the actuator rules, as today; every UI
+  and domain decision reads the account afresh.
 
 **2.3 REST accepts standard JWT passes next to API keys.** Executor: sonnet. Depends on 2.1, 2.2.
 - `marketplace-rest-api/pom.xml`: `spring-boot-starter-security-oauth2-resource-server`.
@@ -713,7 +726,7 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - haiku_decomposition_used: yes
 - haiku_decomposition_dispatch_count: 11
 - haiku_decomposition_rework_needed: 4 / 11
-- adrs_referenced: ADR-078 (marketplace-app), ADR-087 (marketplace-app), ADR-088 (marketplace-app), ADR-092 (marketplace-app), ADR-105 (marketplace-app), ADR-003 (platform-commons)
+- adrs_referenced: ADR-078 (marketplace-app), ADR-087 (marketplace-app), ADR-088 (marketplace-app), ADR-092 (marketplace-app), ADR-105 (marketplace-app), ADR-003 (platform-commons), ADR-016 (marketplace-app), ADR-070 (marketplace-app), ADR-001 (platform-commons), ADR-026 (platform-commons)
 
 ### Agent calls
 - deep research of the sign-in design and the plan | subagent_type=deep-researcher | tokens=253236 | tool_uses=108 | duration_s=5902 | mode=background | batch=solo
@@ -732,6 +745,7 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - sync-docs check: integration-tests | subagent_type=general-purpose (haiku) | tokens=144298 | tool_uses=21 | duration_s=186 | mode=background | batch=sync-docs
 - sync-docs check: auth starter | subagent_type=general-purpose (haiku) | tokens=99186 | tool_uses=8 | duration_s=137 | mode=background | batch=sync-docs
 - sync-docs check: build and tooling | subagent_type=general-purpose (haiku) | tokens=203873 | tool_uses=28 | duration_s=290 | mode=background | batch=sync-docs
+- step 2.2 code and tests | subagent_type=general-purpose (sonnet) | tokens=322266 | tool_uses=45 | duration_s=340 | mode=background | batch=solo
 - step 2.1 code and tests | subagent_type=general-purpose (sonnet) | tokens=154781 | tool_uses=16 | duration_s=176 | mode=background | batch=solo
 - phase 1 documentation corrections | subagent_type=general-purpose (haiku) | tokens=95648 | tool_uses=8 | duration_s=87 | mode=background | batch=solo
 
@@ -739,13 +753,16 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - scripts/build-and-test.sh --unit-test ArchitectureRulesTest --no-integration | duration_s=158 | mode=background | result=pass
 - docs/architecture/scripts/generate-architecture-model.sh (twice) | duration_s=n/a | mode=foreground | result=pass
 - scripts/build-and-test.sh --unit --integration --sandbox (step 2.1) | duration_s=667 | mode=background | result=pass
+- scripts/ci.sh --unit --integration --e2e --foreground (step 2.2) | duration_s=1263 | mode=background | result=pass
+- scripts/deploy-and-run.sh (step 2.2 measurement) | duration_s=170 | mode=background | result=fail
+- scripts/deploy-and-run.sh --reset-only-db | duration_s=115 | mode=background | result=pass
 - scripts/ci.sh --foreground | duration_s=4789 (the compile stage includes a jump of the machine clock of about 56 minutes) | mode=background | result=pass
 - scripts/build-and-test.sh --unit --integration --sandbox --archunit-metrics | duration_s=742 | mode=background | result=pass
 
 ### Commands used
 - /code-review | uses=1 | failed=0 | note=found the architecture rule that no longer covered the renamed starter
 - /sync-docs | uses=1 | failed=0 | note=one of the checker findings was wrong and was rejected after verification
-- /record-decision | uses=1 | failed=0 | note=a name drift fixed in place with a Verified stamp
+- /record-decision | uses=3 | failed=0 | note=name drift fixed in place with Verified stamps; two records changed with History lines
 - /check-architecture-map | uses=2 | failed=1 | note=the first call came back as rejected although the user rejected nothing
 
 ### Coverage

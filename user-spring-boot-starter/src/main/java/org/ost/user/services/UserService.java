@@ -25,9 +25,6 @@ import org.ost.user.security.UserPrincipal;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,7 +40,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** User domain logic: filtered queries, registration (every new account is a plain user; rate limits on failed and on successful registrations), profile update, soft-delete and retention purge (both remove the external identities of the account), and security principal refresh. */
+/** User domain logic: filtered queries, registration (every new account is a plain user; rate limits on failed and on successful registrations), profile update, soft-delete and retention purge (both remove the external identities of the account). */
 @Slf4j
 @Service
 @Validated
@@ -184,21 +181,7 @@ public class UserService {
     }
 
     public UserPrincipal toPrincipal(@NonNull User user) {
-        return new UserPrincipal(user, preferencesService.findLocale(user.getId()));
-    }
-
-    public void refreshSecurityContext(@NonNull Long userId) {
-        try {
-            User user = repository.findById(userId).orElseThrow();
-            UserPrincipal principal = toPrincipal(user);
-            Authentication currentAuth = SecurityContextHolder.getContext().getAuthentication();
-            Authentication newAuth = new UsernamePasswordAuthenticationToken(
-                    principal, currentAuth != null ? currentAuth.getCredentials() : null, principal.getAuthorities());
-            SecurityContextHolder.getContext().setAuthentication(newAuth);
-            log.debug("Refreshed security principal for user id={}", userId);
-        } catch (Exception ex) {
-            log.error("Failed to refresh security principal for user id={}", userId, ex);
-        }
+        return new UserPrincipal(user);
     }
 
     public Optional<User> findByEmail(@NonNull EmailAddress email) {

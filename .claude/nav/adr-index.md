@@ -180,7 +180,7 @@ yet — not zero.
 | ADR-013 (marketplace-app) | marketplace-app | Superseded by current code, corrected 2026-07-27 (see ADR-057, which already removed this class's secondary/tertiary-tab machinery — this entry hadn't been updated to match) |  |  | AbstractViewOverlayModeHandler — template method for view overlays; tab machinery has since moved to AbstractFormOverlayModeHandler |
 | ADR-014 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | Audit writes belong in the service layer, not the UI |
 | ADR-015 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | *HookImpl — no snapshot inspection, pure delegation |
-| ADR-016 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | Full user decoupling — marketplace no longer imports org.ost.user.* internals |
+| ADR-016 (marketplace-app) | marketplace-app | Accepted | 2026-12-03 |  | Full user decoupling — marketplace no longer imports org.ost.user.* internals |
 | ADR-018 (marketplace-app) | marketplace-app | Accepted (done 2026-06-23) |  |  | Top-level Timeline tab |
 | ADR-019 (marketplace-app) | marketplace-app | Accepted (done 2026-06-26) |  |  | Taxon/Category domain extracted as standalone starter |
 | ADR-020 (marketplace-app) | marketplace-app | Accepted (done 2026-07-01) | 2026-11-15 |  | AbstractEntityOverlay<H> — currentFormHandler and save/cancel lifecycle in base class |
@@ -219,7 +219,7 @@ yet — not zero.
 | ADR-066 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | F-03 listing types (Offer/Request/Product) — new `ad_kind` column, `RadioButtonGroup` (first use in this codebase), multi-select filter |
 | ADR-067 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | Activity/restore moved from an "Activity" tab to a stacked nested overlay |
 | ADR-068 (marketplace-app) | marketplace-app | Accepted — two later changes moved past what's described below: `AdvertisementPort .findById()`'s `Locale` parameter was subsequently removed again (category/city enrichment moved to read-time display composition in `marketplace-orchestrator`, which resolves locale itself); and `AdvertisementEnrichmentService` was renamed/relocated to `marketplace-orchestrator`'s `AdvertisementDisplayEnrichmentService` (see ADR-073). This entry's own reasoning for extracting enrichment out of `AdvertisementService` still holds — only the exact signature/location changed. |  |  | `findById()` locale fix + `AdvertisementEnrichmentService` extraction |
-| ADR-070 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | F-04 — `locale`/`settings` split out of `user_information` into `user_preferences` |
+| ADR-070 (marketplace-app) | marketplace-app | Accepted | 2026-12-03 |  | F-04 — `locale`/`settings` split out of `user_information` into `user_preferences` |
 | ADR-071 (marketplace-app) | marketplace-app | Accepted |  |  | `UserDto.locale` removed, `UserProfileUpdate` renamed, `UserPort` split |
 | ADR-071 (marketplace-app) | user-spring-boot-starter | Accepted |  |  | `UserDto.locale` removed, `UserProfileUpdate` renamed, `UserPort` split |
 | ADR-073 (marketplace-app) | marketplace-app | Accepted — the "`AdvertisementAuditEnrichService` stays in `marketplace-app`" call below was itself reversed shortly after, see `marketplace-orchestrator/DECISIONS.md` ADR-005: its two real UI-shell touchpoints (current locale, an `AdKind` label) turned out to be single-value lookups rather than the HTML-diff formatting itself, so both moved behind the `UiLocaleHook`/ `UiLabelHook` forwarder-SPI pair and `AdvertisementAuditEnrichService` now lives in `marketplace-orchestrator` too, not `marketplace-app`. | 2026-11-15 |  | `AdvertisementSaveService`/`UserDeleteService` move to `marketplace-orchestrator`; `AdvertisementAuditEnrichService` stays |
@@ -261,7 +261,7 @@ yet — not zero.
 | ADR-031 (platform-commons) | provider-profile-spring-boot-starter | Accepted |  |  | Provider profile city storage unified to `taxon_assignment`, matching Advertisement — scalar shape kept, not converted to a list |
 | ADR-031 (platform-commons) | marketplace-orchestrator | Accepted |  |  | Provider profile city storage unified to `taxon_assignment`, matching Advertisement — scalar shape kept, not converted to a list |
 | ADR-031 (platform-commons) | marketplace-app | Accepted |  |  | Provider profile city storage unified to `taxon_assignment`, matching Advertisement — scalar shape kept, not converted to a list |
-| ADR-001 (platform-commons) | platform-commons | Accepted |  |  | Package restructure — core / audit / attachment / user / advertisement |
+| ADR-001 (platform-commons) | platform-commons | Accepted | 2026-12-03 |  | Package restructure — core / audit / attachment / user / advertisement |
 | ADR-002 (platform-commons) | platform-commons | Accepted |  |  | Package semantics — api vs spi vs dto |
 | ADR-003 (platform-commons) | platform-commons | Accepted **Verified:** 2026-12-03 |  |  | SPI naming convention — Port and Hook suffixes |
 | ADR-004 (platform-commons) | platform-commons | Accepted **Changed:** 2026-11-15 |  |  | Shared kernel — contracts only, no implementations |
@@ -279,8 +279,8 @@ yet — not zero.
 | ADR-023 (platform-commons) | platform-commons | Accepted | 2026-11-19 |  | `Class<T> targetClass` type-token added to `AuditPort.getSnapshotContent()` / `AuditDomainHook.castIfKnown()` |
 | ADR-024 (platform-commons) | platform-commons | Accepted **Verified:** 2026-11-15 |  |  | Snapshot schema versioning — a real `schemaVersion` field everywhere, no reflection |
 | ADR-025 (platform-commons) | platform-commons | Accepted | 2026-11-15 |  | Governance cleanup — DTO boundary, Hook→Port rename |
-| ADR-026 (platform-commons) | platform-commons | Accepted |  | 1 | One starter, multiple `*Port` interfaces — `UserPort` split into 4 |
-| ADR-026 (platform-commons) | user-spring-boot-starter | Accepted |  | 1 | One starter, multiple `*Port` interfaces — `UserPort` split into 4 |
+| ADR-026 (platform-commons) | platform-commons | Accepted | 2026-12-03 | 1 | One starter, multiple `*Port` interfaces — `UserPort` split into 4 |
+| ADR-026 (platform-commons) | user-spring-boot-starter | Accepted | 2026-12-03 | 1 | One starter, multiple `*Port` interfaces — `UserPort` split into 4 |
 | ADR-027 (platform-commons) | platform-commons | Accepted (the `city_taxon_id`-is-a-plain-column portion reversed by ADR-031; every other divergence below remains Accepted) | 2026-11-15 |  | `ProviderProfilePort` added — `provider-profile-spring-boot-starter` |
 | ADR-027 (platform-commons) | provider-profile-spring-boot-starter | Accepted (the `city_taxon_id`-is-a-plain-column portion reversed by ADR-031; every other divergence below remains Accepted) | 2026-11-15 |  | `ProviderProfilePort` added — `provider-profile-spring-boot-starter` |
 | ADR-028 (platform-commons) | platform-commons | Accepted |  |  | `AdvertisementPort`/`ProviderProfilePort` drop `Locale` from `getFiltered`/`findById`/`findByActorId` |

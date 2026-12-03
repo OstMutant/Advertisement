@@ -83,6 +83,8 @@ public class UserAutoConfiguration {
                                                        PasswordEncoder passwordEncoder) {
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
         provider.setPasswordEncoder(passwordEncoder);
+        // The signed-in principal is the user id alone, so no entity or password hash stays in a session.
+        provider.setForcePrincipalAsString(true);
         return new ProviderManager(provider);
     }
 

@@ -168,7 +168,7 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
   otherwise `AccessDeniedException`; the snapshot must belong to the given entity, a snapshot of another entity reads as absent.
 - `UserProfileService` — mandatory direct `UserPort`/`UserAccountPort`/`UserPreferencesPort` fields
   (matching `UserDeleteService`'s existing `UserAccountPort` precedent) for profile/settings
-  read+write (`findById`/`save`/`loadSettings`/`saveSettings`).
+  read+write (`findById`/`save`/`loadSettings`/`saveSettings`); `save` and `updateLocale` report to `CurrentUserChangeHook`.
 - `EntityExistenceService` — a named, documented exception to the ≤2-port rule (see below): holds
   `AdvertisementPort`/`UserPort`/`TaxonPort`/`ProviderProfilePort`/`FeedbackPort` directly for pure
   per-`EntityType` existence-check routing (`findExisting`).
@@ -205,7 +205,7 @@ real resource. This is distinct from a genuine `platform-commons` `*Port`/`*Hook
 `UserAuthorizationPort`, wrapped by `AuthorizationService`): a forwarder SPI's only real caller and
 only real implementor are both inside this app (no starter involved), and it exists purely to keep
 a UI-shell dependency out of `marketplace-orchestrator` rather than to cross the
-starter-optionality boundary. Five so far:
+starter-optionality boundary. Six so far:
 
 | Forwarder SPI | Real caller | `marketplace-app` implementor | Wraps |
 |---|---|---|---|
@@ -213,9 +213,10 @@ starter-optionality boundary. Five so far:
 | `SessionActorHook` | `CurrentActorHookImpl` | `SessionActorHookImpl` | `AuthContextService` (actor id only) |
 | `UiLocaleHook` | `CurrentLocaleService` | `UiLocaleHookImpl` | `LocaleProvider` (inside a UI thread only) |
 | `SettingsChangeHook` | `UserSettingsChangedHookImpl` | `SettingsPaginationService` | live `PaginationBar` push (100% Vaadin, nothing to split out) |
-| `CurrentUserHook` | `CurrentUserService` | `AuthContextService` | `SecurityContextHolder` (full `UserDto` + locale) |
+| `CurrentUserHook` | `CurrentUserService` | `AuthContextService` | `SecurityContextHolder` (the actor id, then `UserDto` + saved locale read by it) |
+| `CurrentUserChangeHook` | `UserProfileService` | `CurrentUserMemo` | the per-request memo of the current user |
 
-None of these five live in `platform-commons`: all are called only by this module's own Hook
+None of these six live in `platform-commons`: all are called only by this module's own Hook
 implementations or services, never a starter, and this module is a mandatory, never-optional
 dependency of `marketplace-app` — the *Port/*Hook-must-live-in-platform-commons rule exists
 specifically for starter optionality, which doesn't apply here. Each `marketplace-app` `*Impl`

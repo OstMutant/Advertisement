@@ -36,15 +36,16 @@ codebase's actor-reference-column convention, e.g. `advertisement.created_by`), 
 
 ## Key constraints
 
-- `UserPort` (query), `UserAccountPort` (save/delete/register/refresh), `UserAuthorizationPort`
+- `UserPort` (query), `UserAccountPort` (save/delete/register/purge), `UserAuthorizationPort`
   (isAdmin/isModerator/isOwner), `UserPreferencesPort` (settings/locale), `UserIdentityPort`
-  (issuer and subject to account), `AuthenticatedPrincipal`,
+  (issuer and subject to account),
   `UserSettingsChangedHook` all live in `platform-commons`. Split into narrow ports (not 1) —
   each consumer injects only the port(s) it actually calls; no runtime-toggle benefit (all are
   always implemented by this one module), the split is purely for interface cohesion. See
   `.claude/nav/adr-index.md` for both the `UserDto`/consumer-repointing side and the
   starter-module-level port-split rationale.
 - An external identity never resolves to a deleted account: `findActorId` joins `user_information` on `deleted_at IS NULL`, and `UserService.delete`/`purge` remove the account's rows in the same transaction. A new path that retires an account does both.
+- A password sign-in yields the decimal user id as the principal (`UserPrincipal.getUsername()` and `forcePrincipalAsString`), so every chain's `Authentication.getName()` is the actor id; the starter writes no security context.
 - `@EnableJdbcRepositories(basePackages = "org.ost.user.repository")` declared in `UserAutoConfiguration`.
 - Registration never creates an administrator: `UserService.register` always saves a `USER`. The one `ADMIN` account is inserted once by changeSet `02-bootstrap-administrator` of `01-user-schema.xml` when `marketplace.registration.bootstrap-admin-email` and `bootstrap-admin-password-hash` (`RegistrationProperties`, a bcrypt hash; required in the `prod` profile as `ADMIN_EMAIL` and `ADMIN_PASSWORD_HASH`, set in `application-dev.yml` for development) are configured and the user table is empty; with them unset the changeSet is recorded as run and nothing is created. A reset database must be recreated through Liquibase (a schema drop), because a truncate leaves the changeset marked as run. A further administrator is made by an administrator.
 - The last active administrator cannot be deleted or demoted: `UserService.delete` takes a transaction-scoped advisory lock (`UserRepository.lockAdministrators`) first, and `UserService.save` does when the new role is not `ADMIN`; after the lock the stored target is read and `LastAdministratorException` (`platform-commons`) is thrown when it is an administrator and no other active one exists, so two administrators removing each other at once cannot leave none. The REST adapter answers 409. See `.claude/nav/adr-index.md` for the lock rule.

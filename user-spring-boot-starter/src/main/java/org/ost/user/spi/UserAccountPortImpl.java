@@ -38,11 +38,6 @@ public class UserAccountPortImpl implements UserAccountPort {
     }
 
     @Override
-    public void refreshCurrentUserInContext(@NonNull Long userId) {
-        userService.refreshSecurityContext(userId);
-    }
-
-    @Override
     @Transactional
     public void purge(@NonNull Set<Long> ids) {
         userService.purge(ids);

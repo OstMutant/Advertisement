@@ -20,9 +20,7 @@ Spring Security principal construction, exposed to the rest of the reactor as na
   `AuthenticationManager`, and `UserPrincipal` (the `UserDetails` implementation loaded on login).
 - Per-actor settings (page sizes) and locale, stored separately from the account row, with
   change-event dispatch via `UserSettingsChangedHook`.
-- **SPI implementations:** `UserPort`, `UserAccountPort`, `UserPreferencesPort` (called by `marketplace-orchestrator`'s `UserProfileService`), `UserAuthorizationPort` (called by `marketplace-orchestrator`'s `AuthorizationService`), `UserIdentityPort` (called by `marketplace-orchestrator`'s `ActorIdentityService`),
-  plus `AuthenticatedPrincipal` (called by `marketplace-app`'s `AuthContextService` and
-  `marketplace-rest-api`'s `ApiKeyController`).
+- **SPI implementations:** `UserPort`, `UserAccountPort`, `UserPreferencesPort` (called by `marketplace-orchestrator`'s `UserProfileService`), `UserAuthorizationPort` (called by `marketplace-orchestrator`'s `AuthorizationService`), `UserIdentityPort` (called by `marketplace-orchestrator`'s `ActorIdentityService`).
 
 ## Data flow
 
@@ -49,12 +47,10 @@ Each `User*Port` interface has its own `*PortImpl` in `org.ost.user.spi`, wired 
 - **Authorization:** `UserAuthorizationPortImpl` delegates straight to `RoleChecker`/
   `OwnershipChecker` — plain field comparisons on an already-loaded `UserDto`, no repository
   access.
-- **Login:** the `UserDetailsService` bean (`UserAutoConfiguration`) calls
-  `UserService.findByEmail` then `UserService.toPrincipal`, which wraps the `User` entity and
-  `UserPreferencesService.findLocale` into a `UserPrincipal`; Spring Security's
-  `AuthenticationManager` then verifies its password via the delegating `PasswordEncoder`.
-  `UserService.refreshSecurityContext` rebuilds and re-installs the `UserPrincipal` in place after
-  a profile/role change, without forcing a re-login.
+- **Login:** the `UserDetailsService` bean (`UserAutoConfiguration`) looks the account up by e-mail
+  (`UserService.findByEmail`) and wraps it into a `UserPrincipal`, whose username is the decimal user
+  id; the `AuthenticationManager` verifies the password through the delegating `PasswordEncoder` and
+  returns that id as the principal.
 
 ## Schema
 
@@ -69,7 +65,7 @@ actor-reference-column, no-FK convention instead, as does `user_external_identit
 ## Dependencies
 
 - `platform-commons` — `UserPort`/`UserAccountPort`/`UserAuthorizationPort`/`UserPreferencesPort`/
-  `UserIdentityPort`/`AuthenticatedPrincipal`/`UserSettingsChangedHook` and the `user.dto`/`user.model` types.
+  `UserIdentityPort`/`UserSettingsChangedHook` and the `user.dto`/`user.model` types.
 - `query-lib` — `SqlFilterBuilder`, `OrderByBuilder` for `UserRepository`'s dynamic filter/sort.
 - Spring Boot Security/JDBC/Liquibase/Validation starters, plus Caffeine (rate-limit cache) and
   Jackson 3.x (`tools.jackson.core`, JSONB settings serialization).

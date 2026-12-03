@@ -3,8 +3,10 @@ package org.ost.orchestrator.services;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.ost.orchestrator.spi.CurrentUserChangeHook;
 import org.ost.platform.user.dto.UserDto;
 import org.ost.platform.user.dto.UserProfileDto;
 import org.ost.platform.user.dto.UserSettingsDto;
@@ -20,11 +22,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/** Pins {@link UserProfileService#save}'s server-side role guard, so the role field cannot bypass the UI's read-only check. */
+/** Pins {@link UserProfileService#save}'s server-side role guard, so the role field cannot bypass the UI's read-only check, and that profile and language writes are reported to {@link CurrentUserChangeHook}. */
 @ExtendWith(MockitoExtension.class)
 class UserProfileServiceTest {
 
@@ -35,12 +39,13 @@ class UserProfileServiceTest {
     @Mock private UserAccountPort     accountPort;
     @Mock private UserPreferencesPort preferencesPort;
     @Mock private AuthorizationService authorizationService;
+    @Mock private CurrentUserChangeHook currentUserChangeHook;
 
     private UserProfileService service;
 
     @BeforeEach
     void setUp() {
-        service = new UserProfileService(userPort, accountPort, preferencesPort, authorizationService);
+        service = new UserProfileService(userPort, accountPort, preferencesPort, authorizationService, currentUserChangeHook);
     }
 
     private static UserDto user(Long id, Role role) {
@@ -156,6 +161,41 @@ class UserProfileServiceTest {
         assertThatThrownBy(() -> service.save(dto, ACTOR_ID))
                 .isInstanceOf(AccessDeniedException.class);
         verify(accountPort, never()).save(any(), any());
+    }
+
+    // --- a write of the name, role or language is reported ---
+
+    @Test
+    void save_reportsTheChangedAccountAfterWritingIt() {
+        UserDto actor = user(ACTOR_ID, Role.ADMIN);
+        UserProfileDto dto = new UserProfileDto(TARGET_ID, "New Name", Role.USER, 1L);
+        when(userPort.findActiveById(ACTOR_ID)).thenReturn(Optional.of(actor));
+
+        service.save(dto, ACTOR_ID);
+
+        InOrder order = inOrder(accountPort, currentUserChangeHook);
+        order.verify(accountPort).save(dto, ACTOR_ID);
+        order.verify(currentUserChangeHook).onUserChanged(TARGET_ID);
+    }
+
+    @Test
+    void save_whenTheWriteFails_reportsNothing() {
+        UserDto self = user(ACTOR_ID, Role.USER);
+        UserProfileDto dto = new UserProfileDto(ACTOR_ID, "New Name", Role.USER, 1L);
+        when(userPort.findActiveById(ACTOR_ID)).thenReturn(Optional.of(self));
+        doThrow(new IllegalStateException("write failed")).when(accountPort).save(dto, ACTOR_ID);
+
+        assertThatThrownBy(() -> service.save(dto, ACTOR_ID)).isInstanceOf(IllegalStateException.class);
+        verifyNoInteractions(currentUserChangeHook);
+    }
+
+    @Test
+    void updateLocale_reportsTheChangedAccountAfterWritingIt() {
+        service.updateLocale(ACTOR_ID, "uk");
+
+        InOrder order = inOrder(preferencesPort, currentUserChangeHook);
+        order.verify(preferencesPort).updateLocale(ACTOR_ID, "uk");
+        order.verify(currentUserChangeHook).onUserChanged(ACTOR_ID);
     }
 
     // --- settings are personal: only the owner may save them ---

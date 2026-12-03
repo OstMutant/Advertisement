@@ -23,7 +23,7 @@ any of them. No business logic lives here — only the shapes other modules agre
   `UserPreferencesPort`/`UserIdentityPort` — one logical domain split across narrow interfaces, plus
   `UserSettingsChangedHook`), `user.dto` (`UserDto`, `UserFilterDto`,
   `UserProfileDto`, `UserSettingsDto`, `UserSnapshotDto`, `SettingsSnapshotDto`, `SignUpDto`),
-  `user.model` (`Role`, `EmailAddress`, `AuthenticatedPrincipal`, `PageSizeLimits`).
+  `user.model` (`Role`, `EmailAddress`, `PageSizeLimits`).
 - **`apikey.*`** — `apikey.spi` (`ApiKeyPort`), `apikey.dto` (`ApiKeySummaryDto`), `apikey.model`
   (`ApiKeyAlreadyRevokedException`).
 - **`advertisement.*`** — `advertisement.spi` (`AdvertisementPort`), `advertisement.dto`

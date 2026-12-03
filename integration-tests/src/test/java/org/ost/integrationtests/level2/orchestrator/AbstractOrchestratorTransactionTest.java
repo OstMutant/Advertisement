@@ -9,6 +9,7 @@ import org.ost.integrationtests.support.RepositoryTestSupport;
 import org.ost.integrationtests.support.TestDataCleaner;
 import org.ost.orchestrator.config.OrchestratorAutoConfiguration;
 import org.ost.orchestrator.services.ProviderProfileSaveService;
+import org.ost.orchestrator.spi.CurrentUserChangeHook;
 import org.ost.orchestrator.spi.CurrentUserHook;
 import org.ost.orchestrator.spi.SessionActorHook;
 import org.ost.orchestrator.spi.SettingsChangeHook;
@@ -48,6 +49,7 @@ abstract class AbstractOrchestratorTransactionTest extends AbstractPostgresInteg
     @MockitoBean private UiLabelHook uiLabelHook;
     @MockitoBean private UiLocaleHook uiLocaleHook;
     @MockitoBean private CurrentUserHook currentUserHook;
+    @MockitoBean private CurrentUserChangeHook currentUserChangeHook;
     @MockitoBean private SessionActorHook sessionActorHook;
     @MockitoBean private SettingsChangeHook settingsChangeHook;
 

@@ -9,9 +9,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.ost.orchestrator.services.ApiKeyManagementService;
 import org.ost.platform.apikey.dto.ApiKeySummaryDto;
 import org.ost.platform.apikey.model.ApiKeyAlreadyRevokedException;
-import org.ost.platform.user.dto.UserDto;
-import org.ost.platform.user.model.AuthenticatedPrincipal;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Instant;
@@ -53,11 +52,10 @@ class ApiKeyControllerTest {
     // ── create (Basic auth) ──────────────────────────────────────────────────
 
     @Test
-    void create_withLabel_delegatesToServiceWithPrincipalsUserId() throws Exception {
-        authenticateAs(testPrincipal());
+    void create_withLabel_delegatesToServiceWithTheIdTheAuthenticationNames() throws Exception {
         when(apiKeyManagementService.create(ACTOR_ID, "my key")).thenReturn("raw-key");
 
-        mockMvc.perform(post("/api/api-keys").contentType(MediaType.APPLICATION_JSON).content("""
+        mockMvc.perform(post("/api/api-keys").principal(basicSignIn()).contentType(MediaType.APPLICATION_JSON).content("""
                         {"label":"my key"}"""))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.rawKey").value("raw-key"));
@@ -65,10 +63,9 @@ class ApiKeyControllerTest {
 
     @Test
     void create_noRequestBody_passesNullLabel() throws Exception {
-        authenticateAs(testPrincipal());
         when(apiKeyManagementService.create(ACTOR_ID, null)).thenReturn("raw-key");
 
-        mockMvc.perform(post("/api/api-keys")).andExpect(status().isCreated());
+        mockMvc.perform(post("/api/api-keys").principal(basicSignIn())).andExpect(status().isCreated());
 
         verify(apiKeyManagementService).create(ACTOR_ID, null);
     }
@@ -128,18 +125,8 @@ class ApiKeyControllerTest {
                 .andExpect(jsonPath("$.message").value("API key is already revoked"));
     }
 
-    private static AuthenticatedPrincipal testPrincipal() {
-        UserDto userDto = new UserDto(ACTOR_ID, "Name", "user@example.com", null, null, null, 0L);
-        return new AuthenticatedPrincipal() {
-            @Override
-            public UserDto toUserDto() {
-                return userDto;
-            }
-
-            @Override
-            public String locale() {
-                return "en";
-            }
-        };
+    // Standalone MockMvc has no security filters, so the signed-in authentication is put on the request itself.
+    private static UsernamePasswordAuthenticationToken basicSignIn() {
+        return new UsernamePasswordAuthenticationToken(String.valueOf(ACTOR_ID), null, List.of());
     }
 }
