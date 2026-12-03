@@ -30,12 +30,12 @@ public class ApiWriteRateLimitFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response, @NonNull FilterChain filterChain)
             throws ServletException, IOException {
-        Optional<Long> actorId = writingActor(request);
-        if (actorId.isEmpty()) {
+        Optional<String> account = writingAccount(request);
+        if (account.isEmpty()) {
             filterChain.doFilter(request, response);
             return;
         }
-        String key = actorId.get().toString();
+        String key = account.get();
         try {
             limiter.checkAllowed(key, BLOCKED_MESSAGE);
         } catch (TooManyAttemptsException ex) {
@@ -46,13 +46,11 @@ public class ApiWriteRateLimitFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
-    private static Optional<Long> writingActor(HttpServletRequest request) {
+    private static Optional<String> writingAccount(HttpServletRequest request) {
         if (!WRITE_METHODS.contains(request.getMethod())) {
             return Optional.empty();
         }
         return Optional.ofNullable(SecurityContextHolder.getContext().getAuthentication())
-                .map(Authentication::getPrincipal)
-                .filter(Long.class::isInstance)
-                .map(Long.class::cast);
+                .map(Authentication::getName);
     }
 }

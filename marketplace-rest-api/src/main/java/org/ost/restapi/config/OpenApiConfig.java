@@ -5,10 +5,10 @@ import io.swagger.v3.oas.annotations.enums.SecuritySchemeIn;
 import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
 import org.springframework.context.annotation.Configuration;
 
-/** Declares the bearer-key and HTTP Basic schemes that {@link ApiSecurityConfig} enforces, for Swagger UI's Authorize flow. */
+/** Declares the bearer (API key or pass) and HTTP Basic schemes that {@link ApiSecurityConfig} enforces, for Swagger UI's Authorize flow. */
 @Configuration
 @SecurityScheme(name = "bearerKey", type = SecuritySchemeType.HTTP, scheme = "bearer", in = SecuritySchemeIn.HEADER,
-        description = "API key issued via POST /api/api-keys, sent as 'Authorization: Bearer <key>'.")
+        description = "API key issued via POST /api/api-keys, or a signed access pass (JWT), sent as 'Authorization: Bearer <key or pass>'.")
 @SecurityScheme(name = "basicAuth", type = SecuritySchemeType.HTTP, scheme = "basic", in = SecuritySchemeIn.HEADER,
         description = "Account email/password — used only to issue a new API key via POST /api/api-keys.")
 public class OpenApiConfig {

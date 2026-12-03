@@ -35,13 +35,14 @@ public abstract class AbstractRestApiScenarioTest extends AbstractPostgresIntegr
 
     @BeforeEach
     void setUpRestApiScenario() {
+        boolean countsAsCoverage = getClass().isAnnotationPresent(Level3ScenarioTest.class);
         ExercisedOperations.recordScenarioClass(getClass());
         TestDataCleaner.cleanAll(jdbcClient);
         // A request counts only when it reached a handler; a security rejection does not exercise an operation.
         mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).addFilters(springSecurityFilterChain)
                 .alwaysDo(result -> {
                     Object pattern = result.getRequest().getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
-                    if (pattern != null) {
+                    if (countsAsCoverage && pattern != null) {
                         ExercisedOperations.recordRequest(result.getRequest().getMethod(), pattern.toString(), result.getResponse().getStatus());
                     }
                 }).build();

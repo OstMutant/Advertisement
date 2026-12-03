@@ -61,10 +61,11 @@ Vaadin's server-push UI. No persistence, no Vaadin dependency, same shape as
 Every request enters through one of two `ApiSecurityConfig` filter chains. `POST /api/api-keys` has
 its own chain, the only one that accepts HTTP Basic, where `BasicLoginRateLimitFilter` first blocks
 a client address and email after 5 failed logins in 15 minutes. Every other `/api/**` request goes
-through the second chain: `ApiKeyAuthenticationFilter` resolves an `Authorization: Bearer <key>`
-header into a `PreAuthenticatedAuthenticationToken` before Spring's own authorization check runs,
-a Basic header is ignored, and a request without a valid key is answered 401 with a Bearer
-challenge. Right after it, `ApiWriteRateLimitFilter` answers 429 with `Retry-After` once one
+through the second chain: Spring's bearer token filter reads the `Authorization: Bearer` value and
+authenticates it either as an API key (`ApiKeyAuthenticationProvider`) or, when an issuer is
+configured and the value is a signed pass, through the pass decoder and
+`JwtActorAuthenticationConverter`; both yield the local user id. A Basic header is ignored, and a
+request without a valid value is answered 401 with a Bearer challenge. Right after it, `ApiWriteRateLimitFilter` answers 429 with `Retry-After` once one
 account has sent more POST/PUT/PATCH/DELETE requests than `ApiWriteLimitProperties` allows
 (`marketplace.rest-api.write-limit.*`, 60 per minute by default). From there, each per-resource controller
 (`AdvertisementApiController`, `AdvertisementMediaApiController`, `ProviderProfileApiController`,
@@ -88,6 +89,7 @@ to keep in sync.
 
 - `marketplace-orchestrator` — every controller composes results from this module's services only,
   never a domain `*Port` directly.
+- `spring-boot-starter-security-oauth2-resource-server` — the bearer token filter and the validation of signed passes.
 - `springdoc-openapi-starter-webmvc-ui` — generates `/v3/api-docs`/`/swagger-ui/index.html` live
   from the controllers/DTOs already here; no hand-written endpoint descriptions to keep in sync.
 - No dependency on any starter's internal `util`/`services`/`repository` package — enforced by

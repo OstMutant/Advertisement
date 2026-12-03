@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.preauth.PreAuthenticatedAuthenticationToken;
 
@@ -74,6 +75,16 @@ class ApiWriteRateLimitFilterTest {
         authenticateAs(43L);
 
         assertThat(run("POST").getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void credentialsThatNameTheSameAccount_shareOneCounter() throws Exception {
+        authenticateAs(42L);
+        run("POST");
+        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("42", "pass", "DELEGATED_PASS"));
+        run("POST");
+
+        assertThat(run("POST").getStatus()).isEqualTo(429);
     }
 
     @Test

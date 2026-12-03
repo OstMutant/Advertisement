@@ -7,7 +7,7 @@
 
 ## Execution status and resume point (snapshot of 2026-11-24)
 
-**2026-12-02:** `feature/backlog-work` is merged into this branch (`994f47d1`). **The phase 1 gate passed** (see the two gate sections below): review, documentation sync, architecture-map check and the full CI (1209 unit and 1257 integration tests, 73 Playwright tests, API collection flows 786 steps passed and 2 skipped, Sonar quality gate passed, lint, ShellCheck, manifests). The gate is committed as `57ad6ca2`. Phase 2 steps 2.1 and 2.2 are done; **next: step 2.3**. The bullets below describe the earlier snapshot. The local cluster database was not checked for the old change set (no cluster context in this session); reset it before the next cluster deploy if it holds `01-apikey-schema`.
+**2026-12-02:** `feature/backlog-work` is merged into this branch (`994f47d1`). **The phase 1 gate passed** (see the two gate sections below): review, documentation sync, architecture-map check and the full CI (1209 unit and 1257 integration tests, 73 Playwright tests, API collection flows 786 steps passed and 2 skipped, Sonar quality gate passed, lint, ShellCheck, manifests). The gate is committed as `57ad6ca2`. Phase 2 steps 2.1 to 2.3 are done; **next: the phase 2 gate**. The bullets below describe the earlier snapshot. The local cluster database was not checked for the old change set (no cluster context in this session); reset it before the next cluster deploy if it holds `01-apikey-schema`.
 
 Work is paused after phase 1 steps 1.1 and 1.2; the phase 1 gate has not run yet.
 
@@ -249,7 +249,7 @@ Gate as above. Done when the build, the tests and `ArchitectureRulesTest` are gr
   `/record-decision`, then the ADR index), the architecture map.
 - Verify: `bash scripts/build-and-test.sh --unit --integration --sandbox`. The phase gate follows after step 2.3.
 
-**2.2 One principal shape, no type branching.** Executor: sonnet. Depends on 2.1, D4. Code and tests done on 2026-12-03: CI unit (1221) and integration (1268) tests and 73 Playwright tests green; rules, READMEs, decision records and the map updated; not committed. Query measurement (local deployment after a development schema reset, one load of the main view by a signed-in administrator, Postgres statement log): 5 HTTP requests, 91 statements, of them the account read by id 4 times and the saved locale once; the settings are read 7 times by code this step does not change. The records of the user-object principal are changed.
+**2.2 One principal shape, no type branching.** Executor: sonnet. Depends on 2.1, D4. Code and tests done on 2026-12-03: CI unit (1221) and integration (1268) tests and 73 Playwright tests green; rules, READMEs, decision records and the map updated; committed as `8e5a5f7c`. Query measurement (local deployment after a development schema reset, one load of the main view by a signed-in administrator, Postgres statement log): 5 HTTP requests, 91 statements, of them the account read by id 4 times and the saved locale once; the settings are read 7 times by code this step does not change. The records of the user-object principal are changed.
 - Contract, written once in the Javadoc of `AuthContextService`: on every authenticated request of the Vaadin chain and of both REST
   chains (bearer and Basic), `Authentication.getName()` is the decimal local actor id.
 - Changed after the check: the contract is met at the one source of a password sign-in, so no login path has to remember it.
@@ -286,31 +286,45 @@ Gate as above. Done when the build, the tests and `ArchitectureRulesTest` are gr
 - Not changed: a demoted administrator keeps the role authority of the session until sign-out for the actuator rules, as today; every UI
   and domain decision reads the account afresh.
 
-**2.3 REST accepts standard JWT passes next to API keys.** Executor: sonnet. Depends on 2.1, 2.2.
+**2.3 REST accepts standard JWT passes next to API keys.** Executor: sonnet. Depends on 2.1, 2.2. Checked against the code and the
+Spring Security 7.1.2 libraries on 2026-12-03. Code and tests done on 2026-12-03 (1230 unit and 1279 integration tests green); not committed.
+  Beyond the text: a pass with a `cnf` claim is refused; a `nimbus-jose-jwt` version pin in the root pom; only Level 3 classes record
+  operation coverage. The key fetch is bounded by 2-second timeouts; the REST records are changed. Open before phase 3 sets the issuer: every unknown key id forces a fetch;
+  the accepted `typ` and an issuer with a trailing slash are to be checked against the server.
 - `marketplace-rest-api/pom.xml`: `spring-boot-starter-security-oauth2-resource-server`.
-- New `config/RestApiAuthProperties` (record, reads the shared `marketplace.auth.*` keys, see the settings table).
-- New `config/ApiKeyAuthenticationProvider` (`AuthenticationProvider` for `BearerTokenAuthenticationToken` without a dot). It calls
-  `ApiKeyManagementService.resolveActorId` and returns `PreAuthenticatedAuthenticationToken(actorId, null, List.of())`. This replaces
-  `ApiKeyAuthenticationFilter.java`, which is deleted.
-- New `config/JwtActorAuthenticationConverter implements Converter<Jwt, AbstractAuthenticationToken>`: it maps (`iss`,`sub`) through
-  `ActorIdentityService.findActorId`; an unknown subject gives `InvalidBearerTokenException` (401 `invalid_token`). It returns
-  `PreAuthenticatedAuthenticationToken(actorId, jwt, authorities)` with authorities `SCOPE_<s>` for each scope plus
-  `CredentialScopeHook.DELEGATED_PASS_AUTHORITY` (constant introduced in 5.1; in this step define it as
-  `public static final String DELEGATED_PASS_AUTHORITY = "CREDENTIAL_DELEGATED_PASS"` in a new
-  `marketplace-orchestrator/.../spi/CredentialScopeHook.java` with only that constant and its Javadoc).
-- `ApiSecurityConfig.java:45-72` (the `@Order(2)` chain): `oauth2ResourceServer(o -> o.authenticationManagerResolver(resolver))`. The resolver picks the JWT
-  `AuthenticationManager` (decoder: `NimbusJwtDecoder.withJwkSetUri(jwkSetUri)` wrapped in `SupplierJwtDecoder`, so the decoder is built
-  lazily; validators: issuer, audience ∈ `audiences`, timestamps) for a token that contains a dot, and the API-key provider otherwise. When
-  `issuer` is unset, only the API-key provider runs. Use Spring's `BearerTokenAuthenticationEntryPoint` with realm `api`
-  (delete `BearerChallengeEntryPoint.java`). Put `ApiWriteRateLimitFilter` after `BearerTokenAuthenticationFilter`. Writes (POST, PUT, PATCH,
-  DELETE) of a request carrying `DELEGATED_PASS_AUTHORITY` need `SCOPE_marketplace.own`, through a new
-  `config/DelegatedWriteAuthorizationManager`; a missing scope gives 403 `insufficient_scope`. The `@Order(1)` Basic chain is unchanged.
-- `OpenApiConfig`: keep `bearerKey`; the description says a key or a pass.
-- Tests (`integration-tests/.../level2/restapi/RestJwtAuthenticationTest`, JWTs signed in the test with a test RSA key served by a
-  stub JWKS on loopback): a valid pass reads and writes its own content; a pass without the scope gets 403 on writes; a wrong audience, a wrong issuer
-  or an expiry gives 401; an unknown subject gives 401; an API key still works; a 401 carries a Bearer challenge; the write limit
-  counts JWT writes. All existing REST and Level 3 tests pass.
-- ADR-087 changes in this commit through `/record-decision` (bearer chain shape, the entry point).
+- New `config/RestApiAuthProperties` (record, `marketplace.auth.*`: `issuer`, `internal-base-url`, `audiences`; unset base url falls back
+  to the issuer, unset audiences to `<issuer>/api` and `<issuer>/mcp`). The JWT path is off when `issuer` is unset, and no application
+  configuration sets it in this step (phase 3 wires the `AUTH_*` variables together with the server), so the running application is unchanged.
+- New `config/ApiKeyAuthenticationProvider` (bearer token without a dot; a generated key never has one): resolves through
+  `ApiKeyManagementService`, returns `PreAuthenticatedAuthenticationToken(actorId, null, List.of())`, an unknown key gives
+  `InvalidBearerTokenException`. `ApiKeyAuthenticationFilter` is deleted.
+- New `config/JwtActorAuthenticationConverter`: (`iss`,`sub`) through `ActorIdentityService.findActorId` (a deleted account resolves to
+  nobody); authorities from Spring's `JwtGrantedAuthoritiesConverter` plus `CredentialScopeHook.DELEGATED_PASS_AUTHORITY`; returns
+  `PreAuthenticatedAuthenticationToken(actorId, jwt, authorities)`. The constant lives in a new `marketplace-orchestrator/.../spi/CredentialScopeHook`
+  (allow-list of `ArchitectureRulesTest`).
+- `ApiSecurityConfig`, `@Order(2)` chain: `oauth2ResourceServer` with an authentication-manager resolver (dot: JWT; otherwise the key
+  provider; issuer unset: keys only). Decoder: `NimbusJwtDecoder.withJwkSetUri(<internal-base-url>/oauth2/jwks)` (RS256), validators:
+  issuer, audience in `audiences`, timestamps. Changed after the check: `JwtTimestampValidator.setAllowEmptyExpiryClaim(false)`, because the
+  library accepts a token without `exp` by default; a token without `sub` is refused too. The lazy wrapper of the earlier text is dropped
+  unless a test shows that building the decoder calls the key address.
+- Changed after the check: `BearerChallengeEntryPoint` stays (Spring's own entry point would drop the JSON body, change the challenge and
+  point to a metadata address that does not exist before phase 6). A failure to fetch the signing keys answers 503, not 500.
+- Writes: after the public POST rules, `POST|PUT|PATCH|DELETE` go through a new `config/DelegatedWriteAuthorizationManager` (authenticated,
+  and a request with the delegated marker also needs `SCOPE_marketplace.own`); the chain's refusal answers 403 with
+  `error="insufficient_scope"` from an own handler, as Spring's handler adds it only to its own token types.
+- Added after the check: a delegated pass is refused on `/api/api-keys/**` (read and revoke): managing credentials is not the person's content.
+- `ApiWriteRateLimitFilter` moves after `BearerTokenAuthenticationFilter` and keys on `Authentication.getName()`, with no type filter.
+- Behaviour that changes: a request that carries a bad or revoked bearer value on a public read is answered 401; today it is served as
+  anonymous. This is the standard bearer behaviour and lets a client learn that its pass expired.
+- `OpenApiConfig`: `bearerKey` stays, the description says a key or a pass.
+- Tests (`integration-tests/.../level2/restapi/RestJwtAuthenticationTest`, a test RSA key served by a stub key address on loopback): a valid
+  pass reads and writes own content; no scope: reads, 403 on a write; wrong audience (also the site client id, as an identity token has),
+  wrong issuer, expired, without `exp`, without `sub`, signed by another key, unsigned, unknown subject, deleted account: 401 with a Bearer
+  challenge; key address unreachable: 503; the start does not call it; a pass on `/api/api-keys`: 403; an API key still works; a bad value
+  on a public read: 401; the write limit counts pass writes. Existing REST and Level 3 tests pass.
+- ADR-087 changes through `/record-decision` (text shown for approval after the code), the REST rules and README, the map.
+- Verify: `bash scripts/build-and-test.sh --unit --integration --sandbox`; the phase 2 gate follows.
+- For phase 5, not decided here: whether a delegated pass may delete or edit the account itself.
 
 Gate as above; done when nothing changed for users and the tests are green.
 
@@ -726,7 +740,7 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - haiku_decomposition_used: yes
 - haiku_decomposition_dispatch_count: 11
 - haiku_decomposition_rework_needed: 4 / 11
-- adrs_referenced: ADR-078 (marketplace-app), ADR-087 (marketplace-app), ADR-088 (marketplace-app), ADR-092 (marketplace-app), ADR-105 (marketplace-app), ADR-003 (platform-commons), ADR-016 (marketplace-app), ADR-070 (marketplace-app), ADR-001 (platform-commons), ADR-026 (platform-commons)
+- adrs_referenced: ADR-078 (marketplace-app), ADR-087 (marketplace-app), ADR-088 (marketplace-app), ADR-092 (marketplace-app), ADR-105 (marketplace-app), ADR-003 (platform-commons), ADR-016 (marketplace-app), ADR-070 (marketplace-app), ADR-001 (platform-commons), ADR-026 (platform-commons), ADR-091 (marketplace-app)
 
 ### Agent calls
 - deep research of the sign-in design and the plan | subagent_type=deep-researcher | tokens=253236 | tool_uses=108 | duration_s=5902 | mode=background | batch=solo
@@ -745,6 +759,7 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - sync-docs check: integration-tests | subagent_type=general-purpose (haiku) | tokens=144298 | tool_uses=21 | duration_s=186 | mode=background | batch=sync-docs
 - sync-docs check: auth starter | subagent_type=general-purpose (haiku) | tokens=99186 | tool_uses=8 | duration_s=137 | mode=background | batch=sync-docs
 - sync-docs check: build and tooling | subagent_type=general-purpose (haiku) | tokens=203873 | tool_uses=28 | duration_s=290 | mode=background | batch=sync-docs
+- step 2.3 code and tests | subagent_type=general-purpose (sonnet) | tokens=310107 | tool_uses=46 | duration_s=872 | mode=background | batch=solo
 - step 2.2 code and tests | subagent_type=general-purpose (sonnet) | tokens=322266 | tool_uses=45 | duration_s=340 | mode=background | batch=solo
 - step 2.1 code and tests | subagent_type=general-purpose (sonnet) | tokens=154781 | tool_uses=16 | duration_s=176 | mode=background | batch=solo
 - phase 1 documentation corrections | subagent_type=general-purpose (haiku) | tokens=95648 | tool_uses=8 | duration_s=87 | mode=background | batch=solo
@@ -756,13 +771,15 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - scripts/ci.sh --unit --integration --e2e --foreground (step 2.2) | duration_s=1263 | mode=background | result=pass
 - scripts/deploy-and-run.sh (step 2.2 measurement) | duration_s=170 | mode=background | result=fail
 - scripts/deploy-and-run.sh --reset-only-db | duration_s=115 | mode=background | result=pass
+- scripts/build-and-test.sh --unit --integration --sandbox (step 2.3) | duration_s=511 | mode=background | result=pass
+- scripts/build-and-test.sh --unit --integration --sandbox (step 2.3, key fetch timeout) | duration_s=503 | mode=background | result=pass
 - scripts/ci.sh --foreground | duration_s=4789 (the compile stage includes a jump of the machine clock of about 56 minutes) | mode=background | result=pass
 - scripts/build-and-test.sh --unit --integration --sandbox --archunit-metrics | duration_s=742 | mode=background | result=pass
 
 ### Commands used
 - /code-review | uses=1 | failed=0 | note=found the architecture rule that no longer covered the renamed starter
 - /sync-docs | uses=1 | failed=0 | note=one of the checker findings was wrong and was rejected after verification
-- /record-decision | uses=3 | failed=0 | note=name drift fixed in place with Verified stamps; two records changed with History lines
+- /record-decision | uses=4 | failed=0 | note=name drift fixed in place with Verified stamps; four records changed with History lines
 - /check-architecture-map | uses=2 | failed=1 | note=the first call came back as rejected although the user rejected nothing
 
 ### Coverage

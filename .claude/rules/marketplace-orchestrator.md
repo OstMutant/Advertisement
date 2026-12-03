@@ -193,7 +193,7 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
 
 `org.ost.orchestrator.spi` — the `*Hook` implementations (see "Hook implementations" below):
 `AuditDomainHookImpl`, `CurrentActorHookImpl`, `ActivityEnrichHookImpl`, `UserSettingsChangedHookImpl`
-(the field-name-to-label mapping lives directly in `marketplace-app`'s `AuditTimelineRowRenderer`, with no per-domain Hook; see `.claude/nav/adr-index.md`).
+(the field-name-to-label mapping lives directly in `marketplace-app`'s `AuditTimelineRowRenderer`, with no per-domain Hook; see `.claude/nav/adr-index.md`). `CredentialScopeHook` names the authority an adapter grants a request authenticated by a delegated access pass.
 
 ### Forwarder SPI pattern
 

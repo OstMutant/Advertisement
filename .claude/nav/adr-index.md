@@ -138,8 +138,8 @@ yet — not zero.
 | ADR-093 (marketplace-app) | marketplace-mcp | Accepted |  | 1 | External REST API carries no hypermedia — no per-resource links, no action list; agents learn the caller from `getMe` and the operations from the MCP tool list |
 | ADR-092 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 | 2 | The MCP server is a separate module with no project dependencies that wraps the REST API over HTTP |
 | ADR-092 (marketplace-app) | marketplace-mcp | Accepted | 2026-11-15 | 2 | The MCP server is a separate module with no project dependencies that wraps the REST API over HTTP |
-| ADR-091 (marketplace-app) | marketplace-app | Accepted |  | 2 | External REST API limits write requests per account in a bearer-chain filter |
-| ADR-091 (marketplace-app) | marketplace-rest-api | Accepted |  | 2 | External REST API limits write requests per account in a bearer-chain filter |
+| ADR-091 (marketplace-app) | marketplace-app | Accepted | 2026-12-03 | 2 | External REST API limits write requests per account in a bearer-chain filter |
+| ADR-091 (marketplace-app) | marketplace-rest-api | Accepted | 2026-12-03 | 2 | External REST API limits write requests per account in a bearer-chain filter |
 | ADR-090 (marketplace-app) | marketplace-app | Accepted |  | 1 | An administrator cannot delete their own account |
 | ADR-090 (marketplace-app) | marketplace-orchestrator | Accepted |  | 1 | An administrator cannot delete their own account |
 | ADR-090 (marketplace-app) | marketplace-rest-api | Accepted |  | 1 | An administrator cannot delete their own account |
@@ -148,8 +148,8 @@ yet — not zero.
 | ADR-089 (marketplace-app) | marketplace-orchestrator | Accepted |  | 1 | External REST API partial updates use JSON Merge Patch applied over the PUT write record |
 | ADR-088 (marketplace-app) | marketplace-app | Accepted |  | 1 | API keys tab in the account overlay — own keys only, revoked keys behind a toggle, revoke behind a confirmation, no audit entry |
 | ADR-088 (marketplace-app) | auth-spring-boot-starter | Accepted |  | 1 | API keys tab in the account overlay — own keys only, revoked keys behind a toggle, revoke behind a confirmation, no audit entry |
-| ADR-087 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 | 4 | External REST API accepts HTTP Basic only on API-key issuance, in its own security chain, with a failed-login limit |
-| ADR-087 (marketplace-app) | marketplace-rest-api | Accepted | 2026-11-15 | 4 | External REST API accepts HTTP Basic only on API-key issuance, in its own security chain, with a failed-login limit |
+| ADR-087 (marketplace-app) | marketplace-app | Accepted | 2026-12-03 | 4 | External REST API accepts HTTP Basic only on API-key issuance, in its own security chain, with a failed-login limit |
+| ADR-087 (marketplace-app) | marketplace-rest-api | Accepted | 2026-12-03 | 4 | External REST API accepts HTTP Basic only on API-key issuance, in its own security chain, with a failed-login limit |
 | ADR-086 (marketplace-app) | marketplace-app | Accepted |  |  | `AbstractEntityOverlay.onPostSaveRefetchMissing` — defined fallback for a post-save refetch that races a concurrent delete; skip the refetch where a caller doesn't need fresh data |
 | ADR-085 (marketplace-app) | marketplace-app | Accepted | 2026-11-18 |  | `AbstractTaxonManagementView`/`AbstractTaxonOverlay`/`AbstractTaxonViewOverlayModeHandler`/`AbstractTaxonFormOverlayModeHandler` — shared City/Category admin-screen logic behind still-separate bean classes; `TaxonOverlay`/`TaxonManagementView`/`TaxonViewOverlayModeHandler`/`TaxonFormOverlayModeHandler`/`TaxonEditDto` renamed to `Category*` |
 | ADR-084 (marketplace-app) | marketplace-app | Accepted |  |  | Verifying CSS on Vaadin Shadow DOM components — `getComputedStyle` is unreliable for paint properties, real diagnostic color swaps are required |
@@ -165,8 +165,8 @@ yet — not zero.
 | ADR-080 (marketplace-app) | marketplace-mcp | Accepted (Taxon-specific portion reversed by ADR-081; Advertisement/ProviderProfile portions remain Accepted) | 2026-11-15 | 2 | External REST API list endpoints — filter/sort bind onto the existing domain DTOs, pagination uses RFC 8288 `Link` + `X-Total-Count` headers, never an envelope or Spring HATEOAS |
 | ADR-079 (marketplace-app) | marketplace-app | Accepted |  |  | Build-enforced ArchUnit rule blocks direct `TaxonPort.replaceAssignments()` calls from starters; the diagram category it superseded is removed |
 | ADR-079 (marketplace-app) | docs/architecture/scripts | Accepted |  |  | Build-enforced ArchUnit rule blocks direct `TaxonPort.replaceAssignments()` calls from starters; the diagram category it superseded is removed |
-| ADR-078 (marketplace-app) | marketplace-app | Accepted |  | 1 | External REST API authentication — long-lived bearer API-key, not OAuth2 |
-| ADR-078 (marketplace-app) | marketplace-mcp | Accepted |  | 1 | External REST API authentication — long-lived bearer API-key, not OAuth2 |
+| ADR-078 (marketplace-app) | marketplace-app | Accepted | 2026-12-03 | 1 | External REST API authentication — long-lived bearer API-key, not OAuth2 |
+| ADR-078 (marketplace-app) | marketplace-mcp | Accepted | 2026-12-03 | 1 | External REST API authentication — long-lived bearer API-key, not OAuth2 |
 | ADR-001 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | All Vaadin UI consolidated in marketplace-app |
 | ADR-002 (marketplace-app) | marketplace-app | Accepted |  |  | No JPA / no Hibernate — JdbcClient + inline SQL |
 | ADR-003 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 | 1 | Inline SQL repository style — no descriptor layer |

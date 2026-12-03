@@ -76,15 +76,18 @@ Java package root: `org.ost.restapi`
   `PATCH /api/users/me/settings`; the merged record then goes through the same save path as `PUT`.
 - `org.ost.restapi.config` — `ApiSecurityConfig` (two `SecurityFilterChain`s: `@Order(1)` matching
   `POST /api/api-keys` only, the one chain with HTTP Basic, and `@Order(2)` for the rest of
-  `/api/**`, bearer-only, which also requires authentication for `*/history` and `*/history/*` under
-  advertisements, provider-profiles and taxons ahead of their public GET rules, lets `POST …/contact/reveals` through publicly, and requires authentication for `GET …/provider-profiles/*/contact/views`; both coexist with
+  `/api/**`, bearer-only (an API key, or a signed pass when `marketplace.auth.issuer` is set), which also requires authentication for `*/history` and `*/history/*` under
+  advertisements, provider-profiles and taxons ahead of their public GET rules, lets `POST …/contact/reveals` through publicly, requires authentication for `GET …/provider-profiles/*/contact/views`, refuses a pass on `/api/api-keys/**` and sends every other write through `DelegatedWriteAuthorizationManager`; both coexist with
   `marketplace-app`'s own Vaadin security chain via Spring Security's ordered multi-chain matching), `BasicLoginRateLimitFilter` (blocks a client
   address and email with 429 after 5 failed Basic logins in 15 minutes, on the key-issuance chain),
   `ApiWriteRateLimitFilter` (on the bearer chain, answers 429 once one account sends more POST/PUT/PATCH/DELETE requests than `ApiWriteLimitProperties` allows, `marketplace.rest-api.write-limit.*`, 60 per minute by default), `TooManyRequestsResponse` (writes the 429 for both filters, since a filter's exceptions never reach `ApiExceptionHandler`),
   `BearerChallengeEntryPoint` (answers an unauthenticated `/api/**` request with 401 and a Bearer
-  challenge), `ApiKeyAuthenticationFilter` (resolves `Authorization: Bearer <key>` into
+  challenge), `BearerAuthenticationFailureHandler` (503 when the signing keys cannot be fetched), `InsufficientScopeAccessDeniedHandler`
+  (403 `insufficient_scope`), `ApiKeyAuthenticationProvider` (resolves a bearer API key into
   a `PreAuthenticatedAuthenticationToken` carrying a plain `Long` user id — the standard Spring
-  Security type for an identity already verified by an external mechanism), `OpenApiConfig`
+  Security type for an identity already verified by an external mechanism), `PassDecoderFactory` and
+  `JwtActorAuthenticationConverter` (validate a signed pass and turn it into the same token for the local account its issuer and subject name, with its scopes and the delegated-pass authority),
+  `RestApiAuthProperties`, `OpenApiConfig`
   (declares the `bearerKey`/`basicAuth` `@SecurityScheme`s springdoc renders in Swagger UI, matching
   the two chains' real authentication)
 
@@ -113,15 +116,14 @@ Every authenticated endpoint carries `@SecurityRequirement(name = "bearerKey")` 
   `platform-commons` contracts. Enforced by
   `ArchitectureRulesTest.marketplace_must_not_import_starter_internals`, scoped to also cover
   `org.ost.restapi..`.
-- `ApiKeyAuthenticationFilter` only resolves a bearer key when no authentication already exists on
-  the security context — it never overwrites an authentication another mechanism already
-  established.
-- `ApiSecurityConfig` creates `ApiKeyAuthenticationFilter`, `ApiWriteRateLimitFilter` and
-  `BasicLoginRateLimitFilter` with `new`; none is a Spring component, so none joins the global
+- A bearer value that cannot be authenticated is answered 401 on every path, public reads included; it is never served as anonymous.
+- A pass is accepted only with an expiry, a subject, a configured audience and issuer and an RS256 signature; a key-bound (`cnf`) pass is refused.
+- A pass writes only with the `marketplace.own` scope and never reaches `/api/api-keys/**`. A new endpoint that manages credentials gets the same refusal.
+- `ApiSecurityConfig` creates the rate limit filters and the bearer providers with `new`; none is a Spring component, so none joins the global
   servlet chain outside the `/api/**` security chains.
 - HTTP Basic is accepted only by the key-issuance chain: `POST /api/api-keys` takes the
   `Authentication` and reads the actor id from its name (HTTP Basic) while every other authenticated
-  endpoint takes `@AuthenticationPrincipal Long actorId` (bearer key). A Basic header anywhere else
+  endpoint takes `@AuthenticationPrincipal Long actorId` (API key or pass). A Basic header anywhere else
   is ignored and the request is answered 401; a Bearer header on the key endpoint is answered 401
   with a Basic challenge. Never re-enable `httpBasic` on the general `/api/**` chain — a Basic
   principal there reaches bearer-only methods as a null id.
