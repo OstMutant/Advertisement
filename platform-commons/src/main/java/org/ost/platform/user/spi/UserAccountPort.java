@@ -20,6 +20,6 @@ public interface UserAccountPort {
 
     void refreshCurrentUserInContext(@NonNull Long userId);
 
-    /** Permanently deletes these accounts and their preferences -- caller has already confirmed none are still referenced elsewhere. */
+    /** Permanently deletes these accounts, their preferences and external identities -- caller has already confirmed none are still referenced elsewhere. */
     void purge(@NonNull Set<Long> ids);
 }

@@ -7,7 +7,7 @@
 
 ## Execution status and resume point (snapshot of 2026-11-24)
 
-**2026-12-02:** `feature/backlog-work` is merged into this branch (`994f47d1`). **The phase 1 gate passed** (see the two gate sections below): review, documentation sync, architecture-map check and the full CI (1209 unit and 1257 integration tests, 73 Playwright tests, API collection flows 786 steps passed and 2 skipped, Sonar quality gate passed, lint, ShellCheck, manifests). The gate is committed as `57ad6ca2`. **Next: phase 2 (Seam), step 2.1.** The bullets below describe the earlier snapshot. The local cluster database was not checked for the old change set (no cluster context in this session); reset it before the next cluster deploy if it holds `01-apikey-schema`.
+**2026-12-02:** `feature/backlog-work` is merged into this branch (`994f47d1`). **The phase 1 gate passed** (see the two gate sections below): review, documentation sync, architecture-map check and the full CI (1209 unit and 1257 integration tests, 73 Playwright tests, API collection flows 786 steps passed and 2 skipped, Sonar quality gate passed, lint, ShellCheck, manifests). The gate is committed as `57ad6ca2`. Phase 2 step 2.1 is done; **next: step 2.2**. The bullets below describe the earlier snapshot. The local cluster database was not checked for the old change set (no cluster context in this session); reset it before the next cluster deploy if it holds `01-apikey-schema`.
 
 Work is paused after phase 1 steps 1.1 and 1.2; the phase 1 gate has not run yet.
 
@@ -220,25 +220,34 @@ Gate as above. Done when the build, the tests and `ArchitectureRulesTest` are gr
 
 ### Phase 2 — Seam
 
-**2.1 Mapping table, port and orchestrator service.** Executor: sonnet. Depends on 1.
-- `user-spring-boot-starter/src/main/resources/db/user-changelog/changes/01-user-schema.xml`: a new change set in this file (all tables
-  go into the `01` file while the application is not in production). Table `user_external_identity`: `id` BIGSERIAL PK; `issuer`
-  VARCHAR(255) not null; `subject` VARCHAR(255) not null; `actor_id` BIGINT not null (no FK, the project convention as in
-  `user_preferences`); `created_at` TIMESTAMPTZ default now(). Unique (`issuer`,`subject`), unique (`issuer`,`actor_id`), index
-  (`actor_id`). Several rows per user are allowed, one per issuer. `remarks`: the only link between an issuer's subject
-  and the local user; the site's own issuer uses a random UUID subject, never the e-mail or the numeric id.
-- `platform-commons/src/main/java/org/ost/platform/user/spi/UserIdentityPort.java` (Javadoc purpose paragraph):
-  `Optional<Long> findActorId(@NonNull String issuer, @NonNull String subject)`;
-  `String subjectFor(@NonNull String issuer, @NonNull Long actorId)` (returns the stored subject, or inserts a random UUID once with
-  `INSERT ... ON CONFLICT (issuer, actor_id) DO NOTHING` and re-reads);
-  `void link(@NonNull String issuer, @NonNull String subject, @NonNull Long actorId)` (later social login; a duplicate fails).
-- `user-spring-boot-starter`: `repository/UserExternalIdentityRepository` (JdbcClient), `services/UserIdentityService`,
-  `spi/UserIdentityPortImpl` (pure delegation), registered in `UserAutoConfiguration` like `UserPreferencesPortImpl`.
-- `marketplace-orchestrator/.../services/ActorIdentityService` over `ComponentFactory<UserIdentityPort>` (one port), with the
-  same three methods. Add a `@Bean @ConditionalOnMissingBean ComponentFactory<UserIdentityPort>` in `OrchestratorAutoConfiguration`
-  (rule `component_factory_consumers_declare_their_own_factory`).
-- Tests: `integration-tests/.../level1/user/UserExternalIdentityRepositoryTest` (find; create once; two concurrent `subjectFor`
-  calls return one subject; duplicate `link` fails; a second issuer gives a second row); orchestrator unit `ActorIdentityServiceTest`.
+**2.1 Mapping table, port and orchestrator service.** Executor: sonnet. Depends on 1. **Done 2026-12-03** (1212 unit and 1267 integration tests green; not committed).
+- `user-spring-boot-starter/src/main/resources/db/user-changelog/changes/01-user-schema.xml`: a new change set
+  `01-user-external-identity-schema` after `01-user-preferences-schema`; no existing change set changes, so no database reset; the file's
+  `Description:` header names the table. Table `user_external_identity`: `id` BIGSERIAL PK; `issuer` VARCHAR(255) not null; `subject`
+  VARCHAR(255) not null; `actor_id` BIGINT not null, no FK; `created_at` TIMESTAMPTZ not null default now(). Unique (`issuer`,`subject`),
+  unique (`issuer`,`actor_id`), index (`actor_id`). `remarks` on the table and every column; `actor_id` carries
+  `References user_information(id), no FK` (the database diagram reads that marker). Several rows per user, one per issuer; the site's own
+  issuer uses a random UUID subject, never the e-mail or the numeric id.
+- `platform-commons/.../user/spi/UserIdentityPort` (Javadoc purpose paragraph): `Optional<Long> findActorId(@NonNull String issuer,
+  @NonNull String subject)`; `String subjectFor(@NonNull String issuer, @NonNull Long actorId)`; `void link(@NonNull String issuer,
+  @NonNull String subject, @NonNull Long actorId)` (a duplicate fails).
+- `user-spring-boot-starter`: `repository/UserExternalIdentityRepository` (JdbcClient, no entity; `subjectFor` inserts a random UUID with
+  `ON CONFLICT (issuer, actor_id) DO NOTHING` and re-reads; `deleteByActorId`), `services/UserIdentityService`,
+  `spi/UserIdentityPortImpl` (pure delegation, writes `@Transactional`), a `ComponentFactory<UserIdentityPort>` bean in
+  `UserAutoConfiguration` beside the other user ports.
+- Added after the check: `UserService.delete` and `UserService.purge` delete the account's identity rows in the same transaction, so a pass
+  of a deleted account resolves to nobody, the way its API keys go with it.
+- Added on review of the plan: `findActorId` joins `user_information` and returns only an account that is not deleted, so a row written
+  while the account was being deleted resolves to nobody too; the repository test covers a row linked to a deleted account.
+- Changed after the check: `marketplace-orchestrator/.../services/ActorIdentityService` holds a direct mandatory `UserIdentityPort` field
+  (the user starter is mandatory; the shape of `AuthorizationService`), same three methods; no factory bean in the orchestrator.
+- Tests: `integration-tests/.../level1/user/UserExternalIdentityRepositoryTest` (find; create once; two concurrent `subjectFor` calls
+  return one subject; duplicate `link` fails; a second issuer gives a second row; soft delete and purge remove the rows);
+  `TestDataCleaner.cleanAll` gets the table before `user_preferences`; orchestrator unit `ActorIdentityServiceTest`.
+- Documents: the user starter rules (five ports, the table) and README, the `*Port` examples of `.claude/rules/platform-commons.md`, the
+  orchestrator rules "What it owns", the current port list of the naming record in `platform-commons/DECISIONS.md` (through
+  `/record-decision`, then the ADR index), the architecture map.
+- Verify: `bash scripts/build-and-test.sh --unit --integration --sandbox`. The phase gate follows after step 2.3.
 
 **2.2 One principal shape, no type branching.** Executor: sonnet (the design is fixed here; the edits span four modules). Depends on 2.1, D4.
 - Contract, written once in the Javadoc of `AuthContextService`: on every authenticated request of the Vaadin and REST
@@ -695,16 +704,16 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - token_cost_research: 918355
 - token_cost_verification: n/a
 - review_signal_ratio: n/a
-- context_loading_task_type: n/a
-- context_loading_consulted: n/a
-- context_loading_matched: n/a
+- context_loading_task_type: Architectural change
+- context_loading_consulted: yes
+- context_loading_matched: yes
 - flows_situation: phase gate: review, documentation sync, map check, full CI
 - flows_chosen: /code-review, /sync-docs, /check-architecture-map, scripts/ci.sh
 - flows_matched: yes
 - haiku_decomposition_used: yes
 - haiku_decomposition_dispatch_count: 11
 - haiku_decomposition_rework_needed: 4 / 11
-- adrs_referenced: ADR-078 (marketplace-app), ADR-087 (marketplace-app), ADR-088 (marketplace-app), ADR-092 (marketplace-app), ADR-105 (marketplace-app)
+- adrs_referenced: ADR-078 (marketplace-app), ADR-087 (marketplace-app), ADR-088 (marketplace-app), ADR-092 (marketplace-app), ADR-105 (marketplace-app), ADR-003 (platform-commons)
 
 ### Agent calls
 - deep research of the sign-in design and the plan | subagent_type=deep-researcher | tokens=253236 | tool_uses=108 | duration_s=5902 | mode=background | batch=solo
@@ -723,17 +732,20 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - sync-docs check: integration-tests | subagent_type=general-purpose (haiku) | tokens=144298 | tool_uses=21 | duration_s=186 | mode=background | batch=sync-docs
 - sync-docs check: auth starter | subagent_type=general-purpose (haiku) | tokens=99186 | tool_uses=8 | duration_s=137 | mode=background | batch=sync-docs
 - sync-docs check: build and tooling | subagent_type=general-purpose (haiku) | tokens=203873 | tool_uses=28 | duration_s=290 | mode=background | batch=sync-docs
+- step 2.1 code and tests | subagent_type=general-purpose (sonnet) | tokens=154781 | tool_uses=16 | duration_s=176 | mode=background | batch=solo
 - phase 1 documentation corrections | subagent_type=general-purpose (haiku) | tokens=95648 | tool_uses=8 | duration_s=87 | mode=background | batch=solo
 
 ### Script/command runs
 - scripts/build-and-test.sh --unit-test ArchitectureRulesTest --no-integration | duration_s=158 | mode=background | result=pass
 - docs/architecture/scripts/generate-architecture-model.sh (twice) | duration_s=n/a | mode=foreground | result=pass
+- scripts/build-and-test.sh --unit --integration --sandbox (step 2.1) | duration_s=667 | mode=background | result=pass
 - scripts/ci.sh --foreground | duration_s=4789 (the compile stage includes a jump of the machine clock of about 56 minutes) | mode=background | result=pass
 - scripts/build-and-test.sh --unit --integration --sandbox --archunit-metrics | duration_s=742 | mode=background | result=pass
 
 ### Commands used
 - /code-review | uses=1 | failed=0 | note=found the architecture rule that no longer covered the renamed starter
 - /sync-docs | uses=1 | failed=0 | note=one of the checker findings was wrong and was rejected after verification
+- /record-decision | uses=1 | failed=0 | note=a name drift fixed in place with a Verified stamp
 - /check-architecture-map | uses=2 | failed=1 | note=the first call came back as rejected although the user rejected nothing
 
 ### Coverage

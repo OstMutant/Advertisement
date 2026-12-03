@@ -42,6 +42,7 @@ public final class TestDataCleaner {
                 "feedback_comment", "feedback_rating",
                 "feedback_aggregate", "feedback", "feedback_content",
                 "api_key",
+                "user_external_identity",
                 "user_preferences",
                 "user_information");
     }

@@ -6,6 +6,7 @@ import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.user.model.EmailAddress;
 import org.ost.platform.user.spi.UserAccountPort;
 import org.ost.platform.user.spi.UserAuthorizationPort;
+import org.ost.platform.user.spi.UserIdentityPort;
 import org.ost.platform.user.spi.UserPort;
 import org.ost.platform.user.spi.UserPreferencesPort;
 import org.ost.platform.user.spi.UserSettingsChangedHook;
@@ -112,6 +113,12 @@ public class UserAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public ComponentFactory<UserPreferencesPort> userPreferencesPortFactory(ObjectProvider<UserPreferencesPort> p) {
+        return new ComponentFactory<>(p);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public ComponentFactory<UserIdentityPort> userIdentityPortFactory(ObjectProvider<UserIdentityPort> p) {
         return new ComponentFactory<>(p);
     }
 

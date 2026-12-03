@@ -263,7 +263,7 @@ yet — not zero.
 | ADR-031 (platform-commons) | marketplace-app | Accepted |  |  | Provider profile city storage unified to `taxon_assignment`, matching Advertisement — scalar shape kept, not converted to a list |
 | ADR-001 (platform-commons) | platform-commons | Accepted |  |  | Package restructure — core / audit / attachment / user / advertisement |
 | ADR-002 (platform-commons) | platform-commons | Accepted |  |  | Package semantics — api vs spi vs dto |
-| ADR-003 (platform-commons) | platform-commons | Accepted **Verified:** 2026-11-15 |  |  | SPI naming convention — Port and Hook suffixes |
+| ADR-003 (platform-commons) | platform-commons | Accepted **Verified:** 2026-12-03 |  |  | SPI naming convention — Port and Hook suffixes |
 | ADR-004 (platform-commons) | platform-commons | Accepted **Changed:** 2026-11-15 |  |  | Shared kernel — contracts only, no implementations |
 | ADR-006 (platform-commons) | platform-commons | Accepted **Applied:** 1 **Verified:** 2026-11-11 |  |  | ComponentFactory<T> — typed wrapper over ObjectProvider<T> |
 | ADR-008 (platform-commons) | platform-commons | Accepted |  | 1 | AuditableSnapshot uses Id.NAME polymorphism; subtypes listed on the interface |

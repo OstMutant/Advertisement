@@ -20,10 +20,10 @@ any of them. No business logic lives here — only the shapes other modules agre
   (`AttachmentMediaContentType`, `AttachmentAllowedContentTypes`), `attachment.util`
   (`YoutubeUtil`).
 - **`user.*`** — `user.spi` (`UserPort`/`UserAccountPort`/`UserAuthorizationPort`/
-  `UserPreferencesPort` — one logical domain split across four narrow interfaces, plus
-  `AuthenticatedPrincipal`, `UserSettingsChangedHook`), `user.dto` (`UserDto`, `UserFilterDto`,
+  `UserPreferencesPort`/`UserIdentityPort` — one logical domain split across narrow interfaces, plus
+  `UserSettingsChangedHook`), `user.dto` (`UserDto`, `UserFilterDto`,
   `UserProfileDto`, `UserSettingsDto`, `UserSnapshotDto`, `SettingsSnapshotDto`, `SignUpDto`),
-  `user.model` (`Role`, `EmailAddress`).
+  `user.model` (`Role`, `EmailAddress`, `AuthenticatedPrincipal`, `PageSizeLimits`).
 - **`apikey.*`** — `apikey.spi` (`ApiKeyPort`), `apikey.dto` (`ApiKeySummaryDto`), `apikey.model`
   (`ApiKeyAlreadyRevokedException`).
 - **`advertisement.*`** — `advertisement.spi` (`AdvertisementPort`), `advertisement.dto`

@@ -316,7 +316,7 @@ facades and passive marker types — two very different things demanding differe
 
 ## ADR-003: SPI naming convention — Port and Hook suffixes
 **Status:** Accepted
-**Verified:** 2026-11-15
+**Verified:** 2026-12-03
 
 **Context:** The initial 7-suffix convention (`*Extension`, `*Consumer`, `*Provider`, `*Resolver`,
 `*Checker`, `*Binding`) created too many distinctions with no practical difference in implementation
@@ -330,7 +330,7 @@ strategy.
 | `*Hook` | starter → marketplace | Starter calls back for domain data, events, or UI contributions |
 
 Current `*Port` interfaces: `AuditPort`, `AttachmentPort`, `AttachmentAuditPort`, `UserPort`,
-`UserAccountPort`, `UserAuthorizationPort`, `UserPreferencesPort`, `AdvertisementPort`, `TaxonPort`,
+`UserAccountPort`, `UserAuthorizationPort`, `UserPreferencesPort`, `UserIdentityPort`, `AdvertisementPort`, `TaxonPort`,
 `ProviderProfilePort`, `ApiKeyPort`, `ContactPort`, `FeedbackPort`, `PromotionPlacementPort`.
 Current `*Hook` interfaces: `CurrentActorHook`, `AuditDomainHook`, `AuditActivityEnrichHook`,
 `UserSettingsChangedHook`.

@@ -128,6 +128,7 @@ Paths are relative to that package; the `levelN/` prefix is the test level. Clas
 | `level1/taxon/TaxonServiceTest` | Testcontainers + Spring | `TaxonService.update` keeps `deleted_by` on an already soft-deleted taxon |
 | `level1/taxon/TaxonSnapshotDtoTest` | Plain JUnit | `TaxonSnapshotDto.diff`, with no Spring context and no database |
 | `level1/user/SettingsSnapshotDtoTest` | Plain JUnit | `SettingsSnapshotDto.diff`, pure field comparison |
+| `level1/user/UserExternalIdentityRepositoryTest` | Testcontainers + Spring | External identities: lookup, one subject per account and issuer under concurrency, duplicate links refused, a deleted account resolving to nobody, rows removed on soft delete and purge |
 | `level1/user/UserPreferencesRepositoryTest` | Testcontainers + Spring | `UserPreferencesRepository`: optimistic locking embedded in the `settings` JSONB `version` field, and locale persistence |
 | `level1/user/AdministratorSetRaceTest` | Testcontainers + Spring | The last active administrator cannot be deleted or demoted, also when two administrators delete or demote each other at the same time (exactly one succeeds); a non-administrator can always be deleted and a role change that keeps an administrator is allowed |
 | `level1/user/UserRegistrationRaceTest` | Testcontainers + Spring | Sign-ups are serialized: a registration waits while another one holds the registration lock, and concurrent sign-ups from one address never exceed the hourly cap |

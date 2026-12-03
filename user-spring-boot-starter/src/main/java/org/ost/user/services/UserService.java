@@ -18,6 +18,7 @@ import org.ost.platform.user.model.Role;
 import org.ost.user.config.RegistrationProperties;
 import org.ost.user.entity.User;
 import org.ost.query.sort.OffsetPageable;
+import org.ost.user.repository.UserExternalIdentityRepository;
 import org.ost.user.repository.UserPreferencesRepository;
 import org.ost.user.repository.UserRepository;
 import org.ost.user.security.UserPrincipal;
@@ -42,7 +43,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** User domain logic: filtered queries, registration (every new account is a plain user; rate limits on failed and on successful registrations), profile update, soft-delete, retention purge and security principal refresh. */
+/** User domain logic: filtered queries, registration (every new account is a plain user; rate limits on failed and on successful registrations), profile update, soft-delete and retention purge (both remove the external identities of the account), and security principal refresh. */
 @Slf4j
 @Service
 @Validated
@@ -54,6 +55,7 @@ public class UserService {
 
     private final UserRepository            repository;
     private final UserPreferencesRepository preferencesRepository;
+    private final UserExternalIdentityRepository identityRepository;
     private final PasswordEncoder           passwordEncoder;
     private final UserPreferencesService    preferencesService;
     private final ComponentFactory<AuditPort> auditPortFactory;
@@ -61,12 +63,14 @@ public class UserService {
 
     public UserService(@NonNull UserRepository repository,
                        @NonNull UserPreferencesRepository preferencesRepository,
+                       @NonNull UserExternalIdentityRepository identityRepository,
                        @NonNull PasswordEncoder passwordEncoder,
                        @NonNull UserPreferencesService preferencesService,
                        @NonNull ComponentFactory<AuditPort> auditPortFactory,
                        @NonNull RegistrationProperties registrationProperties) {
         this.repository = repository;
         this.preferencesRepository = preferencesRepository;
+        this.identityRepository = identityRepository;
         this.passwordEncoder = passwordEncoder;
         this.preferencesService = preferencesService;
         this.auditPortFactory = auditPortFactory;
@@ -113,6 +117,7 @@ public class UserService {
         if (repository.softDelete(userId, actingUserId) == 0) {
             throw new NoSuchElementException("User " + userId + " not found");
         }
+        identityRepository.deleteByActorId(userId);
         auditPortFactory.ifAvailable(p -> p.captureDeletion(userId, toSnapshot(before), actingUserId));
     }
 
@@ -134,6 +139,7 @@ public class UserService {
     public void purge(@NonNull Set<Long> ids) {
         for (Long id : ids) {
             preferencesRepository.deleteByActorId(id);
+            identityRepository.deleteByActorId(id);
             repository.deleteById(id);
         }
         log.info("User purge finished: purged={}", ids.size());

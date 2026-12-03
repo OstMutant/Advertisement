@@ -16,6 +16,7 @@ import org.ost.platform.user.dto.UserSnapshotDto;
 import org.ost.platform.user.model.Role;
 import org.ost.user.config.RegistrationProperties;
 import org.ost.user.entity.User;
+import org.ost.user.repository.UserExternalIdentityRepository;
 import org.ost.user.repository.UserPreferencesRepository;
 import org.ost.user.repository.UserRepository;
 import org.ost.user.services.UserPreferencesService;
@@ -57,6 +58,9 @@ class UserServiceTest {
     private UserPreferencesRepository preferencesRepository;
 
     @Mock
+    private UserExternalIdentityRepository identityRepository;
+
+    @Mock
     private PasswordEncoder passwordEncoder;
 
     @Mock
@@ -77,7 +81,7 @@ class UserServiceTest {
         auditPortProvider = mock(ObjectProvider.class);
         ComponentFactory<AuditPort> auditPortFactory = new ComponentFactory<>(auditPortProvider);
         auditPortFactoryUnderTest = auditPortFactory;
-        userService = new UserService(userRepository, preferencesRepository, passwordEncoder, preferencesService, auditPortFactory, new RegistrationProperties("", "", 10));
+        userService = new UserService(userRepository, preferencesRepository, identityRepository, passwordEncoder, preferencesService, auditPortFactory, new RegistrationProperties("", "", 10));
         lenient().when(passwordEncoder.encode(org.mockito.ArgumentMatchers.anyString())).thenReturn("encoded");
     }
 
@@ -148,12 +152,12 @@ class UserServiceTest {
     }
 
     private UserService serviceWithBootstrapAdmin(String bootstrapAdminEmail) {
-        return new UserService(userRepository, preferencesRepository, passwordEncoder, preferencesService,
+        return new UserService(userRepository, preferencesRepository, identityRepository, passwordEncoder, preferencesService,
                 auditPortFactoryUnderTest, new RegistrationProperties(bootstrapAdminEmail, "$2b$10$" + "a".repeat(53), 10));
     }
 
     private UserService serviceWithHourlyLimit(int maxPerHour) {
-        return new UserService(userRepository, preferencesRepository, passwordEncoder, preferencesService,
+        return new UserService(userRepository, preferencesRepository, identityRepository, passwordEncoder, preferencesService,
                 auditPortFactoryUnderTest, new RegistrationProperties("", "", maxPerHour));
     }
 

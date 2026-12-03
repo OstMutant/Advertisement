@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Description: creates the user_information and user_preferences tables with the user index, the role check constraint, the email check constraint and the foreign key, then once, on an empty user table with an administrator configured, the first administrator account and its settings row. -->
+<!-- Description: creates the user_information, user_preferences and user_external_identity tables with the user and identity indexes, the identity unique constraints, the role check constraint, the email check constraint and the foreign key, then once, on an empty user table with an administrator configured, the first administrator account and its settings row. -->
 <databaseChangeLog
         xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -83,6 +83,40 @@
             </column>
             <column name="updated_at" type="TIMESTAMP WITH TIME ZONE" remarks="Last settings update"/>
         </createTable>
+
+    </changeSet>
+
+    <changeSet id="01-user-external-identity-schema" author="ostap">
+
+        <!-- ── user_external_identity ──────────────────────────────────────── -->
+        <createTable tableName="user_external_identity"
+                      remarks="Maps the identity a token issuer names (issuer and subject) to a local account, so a signed pass resolves to a user. A user has at most one row per issuer; the rows are removed when the account is deleted.">
+            <column name="id" type="BIGSERIAL" remarks="Auto-increment">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="issuer" type="VARCHAR(255)" remarks="Identifier of the token issuer that names the subject">
+                <constraints nullable="false"/>
+            </column>
+            <column name="subject" type="VARCHAR(255)" remarks="Identifier of the account as this issuer names it; the site's own issuer uses a random UUID, never the e-mail or the numeric id">
+                <constraints nullable="false"/>
+            </column>
+            <column name="actor_id" type="BIGINT" remarks="The local account this identity belongs to. References user_information(id), no FK">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP WITH TIME ZONE" defaultValueComputed="NOW()" remarks="Row creation timestamp">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addUniqueConstraint tableName="user_external_identity" columnNames="issuer, subject"
+                             constraintName="uq_user_external_identity_issuer_subject"/>
+
+        <addUniqueConstraint tableName="user_external_identity" columnNames="issuer, actor_id"
+                             constraintName="uq_user_external_identity_issuer_actor"/>
+
+        <createIndex indexName="idx_user_external_identity_actor" tableName="user_external_identity">
+            <column name="actor_id"/>
+        </createIndex>
 
     </changeSet>
 
