@@ -33,10 +33,17 @@ class ArchitectureMetricsExport {
         MODULE_PACKAGES.put("advertisement-spring-boot-starter", "org.ost.advertisement");
         MODULE_PACKAGES.put("taxon-spring-boot-starter", "org.ost.taxon");
         MODULE_PACKAGES.put("provider-profile-spring-boot-starter", "org.ost.provider");
+        MODULE_PACKAGES.put("auth-spring-boot-starter", "org.ost.auth");
+        MODULE_PACKAGES.put("contact-spring-boot-starter", "org.ost.contact");
+        MODULE_PACKAGES.put("feedback-spring-boot-starter", "org.ost.feedback");
+        MODULE_PACKAGES.put("promotion-spring-boot-starter", "org.ost.promotion");
         MODULE_PACKAGES.put("platform-commons", "org.ost.platform");
         MODULE_PACKAGES.put("marketplace-app", "org.ost.marketplace");
         MODULE_PACKAGES.put("query-lib", "org.ost.query");
         MODULE_PACKAGES.put("marketplace-orchestrator", "org.ost.orchestrator");
+        MODULE_PACKAGES.put("marketplace-rest-api", "org.ost.restapi");
+        MODULE_PACKAGES.put("marketplace-mcp", "org.ost.mcp");
+        MODULE_PACKAGES.put("html-sanitizer-lib", "org.ost.sanitizer");
     }
 
     @ArchTest

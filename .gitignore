@@ -46,9 +46,6 @@
 # Integration test artifacts
 /integration-tests/reports/
 
-# Unit test artifacts
-/scripts/unit-tests/reports/
-
 # build-and-test artifacts
 /scripts/build-and-test/reports/
 
@@ -64,8 +61,6 @@
 
 # scripts/ci consolidated report output
 /scripts/ci/reports/
-/user-spring-boot-starter/target
-/advertisement-spring-boot-starter/target
 
 # collect-code.bat output (external audit dump — may be large, never commit)
 /all-code.txt

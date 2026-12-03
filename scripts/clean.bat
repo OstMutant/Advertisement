@@ -79,6 +79,10 @@ if defined DO_BUILD (
         taxon-spring-boot-starter\target
         provider-profile-spring-boot-starter\target
         auth-spring-boot-starter\target
+        contact-spring-boot-starter\target
+        feedback-spring-boot-starter\target
+        promotion-spring-boot-starter\target
+        html-sanitizer-lib\target
         marketplace-orchestrator\target
         marketplace-rest-api\target
         marketplace-mcp\target

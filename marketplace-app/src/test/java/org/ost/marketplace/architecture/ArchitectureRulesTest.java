@@ -155,7 +155,7 @@ class ArchitectureRulesTest {
                         }
                     })
                     .because("marketplace-app and marketplace-rest-api should have zero direct "
-                            + "*Port/*Hook usage from platform-commons — cross-domain composition "
+                            + "dependencies on a platform-commons *.spi package — cross-domain composition "
                             + "routes through marketplace-orchestrator instead, see .claude/rules/marketplace-orchestrator.md \"Key constraints\".");
 
     @ArchTest
@@ -218,7 +218,7 @@ class ArchitectureRulesTest {
                     .should().dependOnClassesThat().resideInAPackage("java.util.stream..")
                     .orShould().dependOnClassesThat().resideInAnyPackage(
                             "com.fasterxml.jackson.databind..", "com.fasterxml.jackson.core..", "tools.jackson..")
-                    .because("*PortImpl/*HookImpl classes are pure delegation, no business logic and no Jackson "
+                    .because("*PortImpl/*HookImpl classes are pure delegation: no stream pipelines and no Jackson "
                             + "serialization (annotations excepted) — "
                             + "see .claude/rules/platform-commons.md \"Hook and Port Implementation Rules\". "
                             + "Coordination-layer implementations use the Default*Port naming instead "

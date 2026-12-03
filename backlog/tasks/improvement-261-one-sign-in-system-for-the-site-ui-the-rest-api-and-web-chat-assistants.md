@@ -7,7 +7,7 @@
 
 ## Execution status and resume point (snapshot of 2026-11-24)
 
-**2026-12-02:** `feature/backlog-work` is merged into this branch (`994f47d1`). **The phase 1 gate passed** (see the two gate sections below): review, documentation sync, architecture-map check and the full CI (1209 unit and 1257 integration tests, 73 Playwright tests, API collection flows 786 steps passed and 2 skipped, Sonar quality gate passed, lint, ShellCheck, manifests). Nothing of the gate is committed yet. **Next: phase 2 (Seam), step 2.1.** The bullets below describe the earlier snapshot. The local cluster database was not checked for the old change set (no cluster context in this session); reset it before the next cluster deploy if it holds `01-apikey-schema`.
+**2026-12-02:** `feature/backlog-work` is merged into this branch (`994f47d1`). **The phase 1 gate passed** (see the two gate sections below): review, documentation sync, architecture-map check and the full CI (1209 unit and 1257 integration tests, 73 Playwright tests, API collection flows 786 steps passed and 2 skipped, Sonar quality gate passed, lint, ShellCheck, manifests). The gate is committed as `57ad6ca2`. **Next: phase 2 (Seam), step 2.1.** The bullets below describe the earlier snapshot. The local cluster database was not checked for the old change set (no cluster context in this session); reset it before the next cluster deploy if it holds `01-apikey-schema`.
 
 Work is paused after phase 1 steps 1.1 and 1.2; the phase 1 gate has not run yet.
 
@@ -37,6 +37,10 @@ Applied (documents and comments only): `ApiKeyService` and `ApiKeyPort` Javadoc;
 Rejected: `ci.yaml` header (`docker-entrypoint.sh` does copy the file); the orchestrator rules sentence on concrete starter classes (a constraint); a comment on `lombok-mapstruct-binding`.
 
 Code findings, not fixed by the sync: `ArchitectureMetricsExport.MODULE_PACKAGES` lacks several modules, the auth starter among them; `clean.bat --build` skips four module `target` folders; unused `org.jetbrains:annotations` dependency in the auth starter pom; dead and repeated `.gitignore` entries; several `because(...)` texts of `ArchitectureRulesTest` say more or less than their rule checks.
+
+## Phase 1 gate: package of the code findings (2026-12-02/03)
+
+Done on 2026-12-03, verified by `build-and-test.sh --unit --integration --sandbox --archunit-metrics` (1209 unit and 1257 integration tests green, the metrics file lists 17 modules): the metrics export lists the auth, contact, feedback, promotion, REST, MCP and sanitizer modules; `clean.bat --build` removes their missing `target` folders; the unused `org.jetbrains:annotations` dependency of the auth starter is gone; the dead and repeated `.gitignore` entries are gone; two `because(...)` texts of `ArchitectureRulesTest` follow their checks. The other three reported texts stay: the taxon rule has no such text, and the SQL predicate and util class rules read correctly.
 
 ## Current state (checked on 2026-11-23)
 
@@ -725,6 +729,7 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - scripts/build-and-test.sh --unit-test ArchitectureRulesTest --no-integration | duration_s=158 | mode=background | result=pass
 - docs/architecture/scripts/generate-architecture-model.sh (twice) | duration_s=n/a | mode=foreground | result=pass
 - scripts/ci.sh --foreground | duration_s=4789 (the compile stage includes a jump of the machine clock of about 56 minutes) | mode=background | result=pass
+- scripts/build-and-test.sh --unit --integration --sandbox --archunit-metrics | duration_s=742 | mode=background | result=pass
 
 ### Commands used
 - /code-review | uses=1 | failed=0 | note=found the architecture rule that no longer covered the renamed starter
