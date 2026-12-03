@@ -10,7 +10,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.Optional;
 
-/** Wraps {@link ApiKeyPort} so marketplace-app never holds a direct {@code ApiKeyPort} reference. */
+/** Wraps {@link ApiKeyPort} so neither marketplace-app nor marketplace-rest-api holds a direct reference to it. */
 @Service
 @RequiredArgsConstructor
 public class ApiKeyManagementService {

@@ -1,8 +1,8 @@
 # auth-spring-boot-starter
 
 Auto-configures the API-key credential domain — issuance, resolution, listing, and revocation of
-per-user bearer API keys, the sole authentication mechanism for the external
-`marketplace-rest-api` module (see [`marketplace-app/DECISIONS.md`](../marketplace-app/DECISIONS.md) for why a long-lived bearer key
+per-user bearer API keys, which authenticate callers of the external
+`marketplace-rest-api` module; issuing a key itself uses HTTP Basic (see [`marketplace-app/DECISIONS.md`](../marketplace-app/DECISIONS.md) for why a long-lived bearer key
 was chosen over OAuth2 for this).
 
 ## What it provides
@@ -23,8 +23,7 @@ was chosen over OAuth2 for this).
 ## Data flow
 
 Every operation enters through `ApiKeyPortImpl`, the sole implementation of `ApiKeyPort` — it
-delegates every call, unchanged, straight to `ApiKeyService`, the module's only business-logic
-class.
+delegates every call, unchanged, straight to `ApiKeyService`.
 
 - **Issuance:** `ApiKeyPort.create(actorId, label)` → `ApiKeyService.create` calls
   `ApiKeyHasher.generate()` for a raw 32-byte `SecureRandom` key, hashes it (`ApiKeyHasher.hash`),
@@ -54,7 +53,6 @@ re-showing the secret), `label`, `created_at`, `last_used_at`, `revoked_at`.
 - No dependency on `user-spring-boot-starter` — `api_key.actor_id` carries no FK, so this
   starter's own Liquibase changelog can run against a database that has never seen
   `user-spring-boot-starter` at all.
-- Consumed only by `marketplace-rest-api` (via `ApiKeyPort`, never directly) and
-  `marketplace-orchestrator` (account-deletion cascade) — no Vaadin flow ever issues or checks an
-  API key, which is why this stayed its own starter rather than folding into
+- Called only by `marketplace-orchestrator`, through `ApiKeyPort` — no Vaadin flow authenticates
+  with an API key, which is why this stayed its own starter rather than folding into
   `user-spring-boot-starter` despite the natural credential-domain fit.

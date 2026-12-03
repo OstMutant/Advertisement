@@ -172,7 +172,7 @@ These boundaries aren't just documented convention —
 enforces them with ArchUnit on every build: no UI class may touch a repository, no starter may
 import Vaadin or a sibling starter's package, every `*Port`/`*Hook` interface must live in
 `platform-commons` (except the forwarder SPIs in `marketplace-orchestrator`'s `spi` package), and no `marketplace-orchestrator` class may depend on more than two domain
-`*Port`s or touch `JdbcClient` directly. A boundary violation fails the build, not a code review.
+`*Port`s (apart from one allow-listed class) or touch `JdbcClient` directly. A boundary violation fails the build, not a code review.
 
 Per-module documentation:
 

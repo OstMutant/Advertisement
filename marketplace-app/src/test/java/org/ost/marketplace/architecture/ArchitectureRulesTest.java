@@ -107,8 +107,7 @@ class ArchitectureRulesTest {
     @ArchTest
     static final ArchRule starters_must_not_depend_on_vaadin =
             noClasses().that().resideInAnyPackage(
-                            "org.ost.audit..", "org.ost.attachment..", "org.ost.user..",
-                            "org.ost.advertisement..", "org.ost.taxon..", "org.ost.auth..")
+                            STARTER_PACKAGES.stream().map(p -> p + "..").toArray(String[]::new))
                     .should().dependOnClassesThat().resideInAPackage("com.vaadin..")
                     .because("starters have no Vaadin dependency — UI code lives only in "
                             + "marketplace-app, see each starter's rules file under .claude/rules/, \"Key constraints\"");
@@ -260,7 +259,7 @@ class ArchitectureRulesTest {
                         public boolean test(JavaClass input) {
                             String pkg = input.getPackageName();
                             return STARTER_PACKAGES.stream().anyMatch(p -> pkg.matches(
-                                    Pattern.quote(p) + "\\.(util|services|repository)(\\..*)?"));
+                                    Pattern.quote(p) + "(\\..*)?\\.(util|services|repository)(\\..*)?"));
                         }
                     })
                     .because("marketplace/orchestrator/marketplace-rest-api may import from starters "

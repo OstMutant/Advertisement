@@ -15,10 +15,7 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 
-/**
- * Issues, resolves, lists, revokes, and bulk-deletes API keys -- the only business-logic class
- * this starter carries.
- */
+/** Issues, resolves, lists, revokes, and bulk-deletes API keys. */
 @Slf4j
 @Service
 @RequiredArgsConstructor

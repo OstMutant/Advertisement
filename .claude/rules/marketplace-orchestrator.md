@@ -114,6 +114,8 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
   MCP tool, so all three behave alike.
 - `UserDeleteService` — cascades a user's own dependent data (advertisements, provider profile, API keys)
   before deleting the account itself, all in one transaction.
+- `ApiKeyManagementService` — wraps `ComponentFactory<ApiKeyPort>` (create, resolve, list, revoke,
+  availability) so neither `marketplace-app` nor `marketplace-rest-api` holds an `ApiKeyPort` directly.
 - `UserCleanupService` — the scheduled retention-purge use case: finds soft-deleted accounts past
   the retention window (`UserPort`) and permanently deletes whichever the `UserPurgeEligibilityService`
   collaborator confirms aren't still referenced (`UserAccountPort`). Its own `SchedulingConfigurer`

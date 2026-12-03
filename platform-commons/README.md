@@ -39,7 +39,7 @@ any of them. No business logic lives here — only the shapes other modules agre
 
 Domain packages follow a three-way split: `<domain>.spi` (interfaces a starter
 implements and `marketplace-orchestrator`/`marketplace-app` call through), `<domain>.dto`
-(request/response/snapshot records crossing module boundaries), `<domain>.model` (narrow domain enums; `audit` has none); `audit.api` (marker interfaces) and `attachment.util` (a shared utility) are the two extra
+(request/response/snapshot records crossing module boundaries), `<domain>.model` (narrow domain enums, exceptions and constants; `audit` has none); `audit.api` (marker interfaces) and `attachment.util` (a shared utility) are the two extra
 sub-packages. This split — not a single flat package per domain — is what lets a consumer depend on just
 the DTO shapes without pulling in SPI contracts it doesn't need, and is why `platform-commons`
 itself carries no Spring Boot starter dependency: it's pure contracts, auto-configured nowhere.

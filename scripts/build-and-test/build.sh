@@ -18,9 +18,8 @@
 #       --with-archunit); several minutes even on a warm build, grouped sequentially with
 #       RUN_UNIT (both touch marketplace-app's own target/), parallel-safe against
 #       RUN_INTEGRATION only.
-#     UNIT_TEST_ARG (default empty) -- narrows RUN_UNIT to one module (query-lib/marketplace-app/
-#       marketplace-orchestrator/marketplace-rest-api/marketplace-mcp) or one test class by name; empty runs all
-#       modules that have tests.
+#     UNIT_TEST_ARG (default empty) -- narrows RUN_UNIT to one module (any with its own src/test/java)
+#       or one test class by name; empty runs all modules that have tests.
 #     INTEGRATION_TEST_ARG (default empty) -- narrows RUN_INTEGRATION to one scenario ("smoke") or
 #       one test class by name; empty runs the whole integration-tests module.
 #     SKIP_VAADIN (true/false, default false) -- adds -Dvaadin.skip=true to the reactor install,

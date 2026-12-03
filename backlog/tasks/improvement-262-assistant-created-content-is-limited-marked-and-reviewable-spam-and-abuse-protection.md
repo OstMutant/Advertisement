@@ -10,7 +10,7 @@
 - The REST API limits write requests per account: `ApiWriteRateLimitFilter` answers HTTP 429 once one account has sent `maxRequests` POST, PUT, PATCH or DELETE requests within `window`. Defaults of `ApiWriteLimitProperties` (prefix `marketplace.rest-api.write-limit`): 60 requests per 1 minute. Reads and anonymous requests are not counted. The limit counts requests, not created entries, and it is the same for a person and for an assistant.
 - The MCP module forwards the caller's API key unchanged and shows a 429 as a readable tool error.
 - `AdvertisementService` and `ProviderProfileService` run the description and the "about" text through `HtmlSanitizer.sanitize(...)` with a maximum length before saving (`html-sanitizer-lib`).
-- No field in the advertisement or provider profile records says how an entry was created: a search of `advertisement-spring-boot-starter`, `provider-profile-spring-boot-starter` and `apikey-spring-boot-starter` for "assistant", "created via" and "created through" found nothing.
+- No field in the advertisement or provider profile records says how an entry was created: a search of `advertisement-spring-boot-starter`, `provider-profile-spring-boot-starter` and `auth-spring-boot-starter` for "assistant", "created via" and "created through" found nothing.
 - The moderation queue covers feedback only; advertisements and profiles appear immediately.
 - Whether Claude, ChatGPT and Gemini always ask the person to confirm a write action: UNVERIFIED (the first research read their documentation; it was not tried with real clients).
 

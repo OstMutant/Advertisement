@@ -7,6 +7,8 @@
 
 ## Execution status and resume point (snapshot of 2026-11-24)
 
+**2026-12-02:** `feature/backlog-work` is merged into this branch (`994f47d1`). **The phase 1 gate passed** (see the two gate sections below): review, documentation sync, architecture-map check and the full CI (1209 unit and 1257 integration tests, 73 Playwright tests, API collection flows 786 steps passed and 2 skipped, Sonar quality gate passed, lint, ShellCheck, manifests). Nothing of the gate is committed yet. **Next: phase 2 (Seam), step 2.1.** The bullets below describe the earlier snapshot. The local cluster database was not checked for the old change set (no cluster context in this session); reset it before the next cluster deploy if it holds `01-apikey-schema`.
+
 Work is paused after phase 1 steps 1.1 and 1.2; the phase 1 gate has not run yet.
 
 - **Branch:** `feature/improvement-261-sign-in-server`, cut from `feature/backlog-work` at `a6bbf80a`; at the snapshot it is 3 commits ahead of it (the plan `4ced058f`, step 1.1 `33145e01`, step 1.2 `ceb7a354`) plus the commit that holds this section. The work was paused on `feature/backlog-work`. At the end this branch is merged back into `feature/backlog-work` on the owner's command, nothing is pushed.
@@ -15,6 +17,26 @@ Work is paused after phase 1 steps 1.1 and 1.2; the phase 1 gate has not run yet
 - **State of the machine at the snapshot:** the working tree was clean on this branch; the development database was reset and the application ran at `http://localhost:8081` (stop it with `/docker-clean` if the ports are needed).
 - **To resume:** `git switch feature/improvement-261-sign-in-server`; if `feature/backlog-work` moved meanwhile, merge it into this branch first; read this section and "Executor steps", and start with the phase 1 gate.
 - **Open items for the owner, not blocking:** the fate of the API keys (question 3 of the design); the Thymeleaf idea for exporting advertisements is deferred; the open question about the `promoted` sort display sits in [improvement-269](improvement-269-minor-review-fixes-rest-list-enrichment-page-validation-mcp-description-ui-cleanups.md).
+
+## Phase 1 gate: review findings (2026-12-02)
+
+`/code-review a6bbf80a..ceb7a354` (static, no separate verification step; its report names no level). Items 1-4 fixed on 2026-12-02; `ArchitectureRulesTest` 27 tests green.
+
+1. `ArchitectureRulesTest.marketplace_must_not_import_starter_internals`: the pattern allows no segment between the starter package and `util|services|repository`, so `org.ost.auth.apikey.services` is not covered. Done.
+2. `ArchitectureRulesTest.starters_must_not_depend_on_vaadin` (older than this task): the hand-written list omits four starters; build it from `STARTER_PACKAGES`. Done.
+3. Related section: the link to `apikey-spring-boot-starter.md` is dead. Done.
+4. `OptionalStarterAbsenceTest`, `OptionalStarterRestAbsenceTest`: missing space after a comma. Done.
+5. A database that holds `01-apikey-schema` fails on the new change set unless reset (intended by D7); check the CI database and the local cluster database. No code change.
+
+## Phase 1 gate: documentation sync (2026-12-02)
+
+`/sync-docs task 261`, six read-only haiku checkers. The corrections below were applied on 2026-12-02, with the second consumer (`marketplace-rest-api`) added to the `ApiKeyManagementService` wording; the architecture map was regenerated and its freshness check passed.
+
+Applied (documents and comments only): `ApiKeyService` and `ApiKeyPort` Javadoc; the auth starter README; `platform-commons` README (`<domain>.model` wording); `integration-tests` pom description and two README rows; `ApiKeyManagementService` in the orchestrator rules inventory; root README (the allow-listed exception of the two-port rule); headers of `build.sh`, `sonar-project.properties`, `clean.bat`; the CI README intro; two `.gitignore` group comments; the old starter name in improvement-248 and improvement-262.
+
+Rejected: `ci.yaml` header (`docker-entrypoint.sh` does copy the file); the orchestrator rules sentence on concrete starter classes (a constraint); a comment on `lombok-mapstruct-binding`.
+
+Code findings, not fixed by the sync: `ArchitectureMetricsExport.MODULE_PACKAGES` lacks several modules, the auth starter among them; `clean.bat --build` skips four module `target` folders; unused `org.jetbrains:annotations` dependency in the auth starter pom; dead and repeated `.gitignore` entries; several `because(...)` texts of `ArchitectureRulesTest` say more or less than their rule checks.
 
 ## Current state (checked on 2026-11-23)
 
@@ -662,22 +684,22 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - [improvement-259](improvement-259-generic-openapi-mcp-engine-no-per-operation-code-serves-several-rest-apis.md) and [improvement-260](improvement-260-rest-api-describes-itself-completely-and-writes-its-catalog-file-at-build.md): the tool-layer and REST description lines that run next to this task.
 - [improvement-258](improvement-258-mcp-prompts-and-resources-carry-the-site-filters-and-the-creation-checklists-pilot.md): which actions the assistant sees, and "Testing locally" with Claude Code.
 - [improvement-100](improvement-100-forgot-password-flow-missing.md): password recovery; social login and e-mail infrastructure come later and touch it.
-- [`.claude/rules/marketplace-mcp.md`](../../.claude/rules/marketplace-mcp.md), [`.claude/rules/marketplace-rest-api.md`](../../.claude/rules/marketplace-rest-api.md), [`.claude/rules/marketplace-app.md`](../../.claude/rules/marketplace-app.md), [`.claude/rules/apikey-spring-boot-starter.md`](../../.claude/rules/apikey-spring-boot-starter.md).
+- [`.claude/rules/marketplace-mcp.md`](../../.claude/rules/marketplace-mcp.md), [`.claude/rules/marketplace-rest-api.md`](../../.claude/rules/marketplace-rest-api.md), [`.claude/rules/marketplace-app.md`](../../.claude/rules/marketplace-app.md), [`.claude/rules/auth-spring-boot-starter.md`](../../.claude/rules/auth-spring-boot-starter.md).
 
 ## Operational notes
-- token_cost_review: n/a
+- token_cost_review: 930831
 - token_cost_research: 918355
 - token_cost_verification: n/a
 - review_signal_ratio: n/a
 - context_loading_task_type: n/a
 - context_loading_consulted: n/a
 - context_loading_matched: n/a
-- flows_situation: n/a
-- flows_chosen: n/a
-- flows_matched: n/a
+- flows_situation: phase gate: review, documentation sync, map check, full CI
+- flows_chosen: /code-review, /sync-docs, /check-architecture-map, scripts/ci.sh
+- flows_matched: yes
 - haiku_decomposition_used: yes
-- haiku_decomposition_dispatch_count: 2
-- haiku_decomposition_rework_needed: 1 / 2
+- haiku_decomposition_dispatch_count: 11
+- haiku_decomposition_rework_needed: 4 / 11
 - adrs_referenced: ADR-078 (marketplace-app), ADR-087 (marketplace-app), ADR-088 (marketplace-app), ADR-092 (marketplace-app), ADR-105 (marketplace-app)
 
 ### Agent calls
@@ -688,3 +710,26 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - web check of four open points | subagent_type=general-purpose (sonnet) | tokens=88395 | tool_uses=40 | duration_s=371 | mode=background | batch=readers
 - machine plan rewrite against the code | subagent_type=general-purpose (fable) | tokens=232305 | tool_uses=36 | duration_s=697 | mode=background | batch=solo
 - step 1.2 documentation of the rename | subagent_type=general-purpose (haiku) | tokens=79281 | tool_uses=21 | duration_s=78 | mode=background | batch=solo
+- phase 1 gate code review | subagent_type=code-review (forked skill) | tokens=175004 | tool_uses=26 | duration_s=140 | mode=background | batch=solo
+- phase 1 review fixes (changed nothing, asked for approval) | subagent_type=general-purpose (haiku) | tokens=87836 | tool_uses=4 | duration_s=34 | mode=background | batch=solo
+- phase 1 review fixes, retry | subagent_type=general-purpose (haiku) | tokens=82492 | tool_uses=9 | duration_s=114 | mode=background | batch=solo
+- sync-docs check: ApiKeyPort | subagent_type=general-purpose (haiku) | tokens=103414 | tool_uses=10 | duration_s=96 | mode=background | batch=sync-docs
+- sync-docs check: architecture test | subagent_type=general-purpose (haiku) | tokens=105253 | tool_uses=7 | duration_s=117 | mode=background | batch=sync-docs
+- sync-docs check: orchestrator | subagent_type=general-purpose (haiku) | tokens=99803 | tool_uses=10 | duration_s=113 | mode=background | batch=sync-docs
+- sync-docs check: integration-tests | subagent_type=general-purpose (haiku) | tokens=144298 | tool_uses=21 | duration_s=186 | mode=background | batch=sync-docs
+- sync-docs check: auth starter | subagent_type=general-purpose (haiku) | tokens=99186 | tool_uses=8 | duration_s=137 | mode=background | batch=sync-docs
+- sync-docs check: build and tooling | subagent_type=general-purpose (haiku) | tokens=203873 | tool_uses=28 | duration_s=290 | mode=background | batch=sync-docs
+- phase 1 documentation corrections | subagent_type=general-purpose (haiku) | tokens=95648 | tool_uses=8 | duration_s=87 | mode=background | batch=solo
+
+### Script/command runs
+- scripts/build-and-test.sh --unit-test ArchitectureRulesTest --no-integration | duration_s=158 | mode=background | result=pass
+- docs/architecture/scripts/generate-architecture-model.sh (twice) | duration_s=n/a | mode=foreground | result=pass
+- scripts/ci.sh --foreground | duration_s=4789 (the compile stage includes a jump of the machine clock of about 56 minutes) | mode=background | result=pass
+
+### Commands used
+- /code-review | uses=1 | failed=0 | note=found the architecture rule that no longer covered the renamed starter
+- /sync-docs | uses=1 | failed=0 | note=one of the checker findings was wrong and was rejected after verification
+- /check-architecture-map | uses=2 | failed=1 | note=the first call came back as rejected although the user rejected nothing
+
+### Coverage
+- sync-docs | scope=task 261 | in_scope=56 | covered=92 | not_covered=20 | not_covered_list=DECISIONS.md of the changed modules (searched for the old names only); README and rule sections unrelated to the task; INFRASTRUCTURE.md claims unrelated to the auth starter and the manifests stage | confirmed=n/a | rejected=n/a | corrected=16 | level=n/a

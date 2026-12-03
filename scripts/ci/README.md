@@ -3,8 +3,8 @@
 Dagu (https://github.com/dagucloud/dagu) is a single-binary, no-database DAG/workflow engine with a
 built-in web UI — clickable "Start", live per-stage status/logs, run history. This project runs it
 in one persistent `ci-runner` container to orchestrate the same checks a hosted CI would (compile,
-unit tests, Testcontainers integration tests, Playwright e2e, optionally SonarQube and an ArchUnit
-module-coupling export), isolated from the normal dev stack and safe to run alongside it.
+tests, SonarQube and static checks; the full stage list is in the header of [`ci.yaml`](dagu/ci.yaml)),
+isolated from the normal dev stack and safe to run alongside it.
 
 ## Requirements
 

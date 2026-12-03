@@ -18,8 +18,8 @@
     <name>Integration Tests</name>
     <description>
         Sole home for every Testcontainers-based repository test and its supporting fixtures,
-        across every domain starter. Domain starters (advertisement/audit/attachment/user/taxon
-        -spring-boot-starter) never carry test code for this purpose themselves — this module
+        across every domain starter. Domain starters never carry test code for this purpose
+        themselves — this module
         depends on whichever starters it needs to test (compile scope; it is never shipped or
         deployed, so this does not violate the "starters must not depend on each other" rule,
         which governs production runtime composability, not test-time verification). One

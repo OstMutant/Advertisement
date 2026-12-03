@@ -52,12 +52,14 @@
 # build-and-test artifacts
 /scripts/build-and-test/reports/
 
-# run-all-tests artifacts
+# Script logs
 /scripts/logs/
 
 # SonarQube
 /target/sonar
 /scripts/sonar/report
+
+# Claude Code worktrees
 /.claude/worktrees
 
 # scripts/ci consolidated report output

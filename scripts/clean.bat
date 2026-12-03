@@ -17,14 +17,14 @@ REM   --integration  scripts\build-and-test\reports (whole) + integration-tests\
 REM                   scripts\logs\build-and-test (contents) + scripts\logs\run-all-tests (whole)
 REM   --playwright   playwright\pw-report, playwright\screenshots,
 REM                   scripts\logs\playwright (contents) + scripts\logs\run-all-tests (whole)
-REM   --sonar        scripts\sonar\report
+REM   --sonar        scripts\sonar\report + scripts\logs\sonar (contents)
 REM   Flags combine -- e.g. `--unit --integration` cleans only those two.
 REM Uses: cmd.exe (rmdir/del only, no external tools).
 REM Env: None.
 REM Input: repo source -- a fixed list of module target/ dirs, frontend-generated paths, and
 REM   report directories.
 REM Outputs: deletes each listed path if present, printing "Removed <path>" for each one actually
-REM   removed.
+REM   removed. Also creates scripts\logs if missing.
 REM Returns: 0 always.
 REM ---------------------------------------------------------------------------
 setlocal enabledelayedexpansion

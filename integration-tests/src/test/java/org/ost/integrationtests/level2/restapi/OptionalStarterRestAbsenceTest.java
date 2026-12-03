@@ -54,7 +54,7 @@ class OptionalStarterRestAbsenceTest extends AbstractPostgresIntegrationTest {
                 new Starter("attachment", "org.ost.attachment.", List.of()),
                 new Starter("advertisement", "org.ost.advertisement.", List.of()),
                 new Starter("provider-profile", "org.ost.provider.", List.of()),
-                new Starter("auth", "org.ost.auth.",List.of("POST /api/api-keys")),
+                new Starter("auth", "org.ost.auth.", List.of("POST /api/api-keys")),
                 new Starter("contact", "org.ost.contact.", List.of()),
                 new Starter("feedback", "org.ost.feedback.", List.of(
                         "POST /api/moderation/feedback/{id}/approve", "POST /api/moderation/feedback/{id}/confirm-violation",

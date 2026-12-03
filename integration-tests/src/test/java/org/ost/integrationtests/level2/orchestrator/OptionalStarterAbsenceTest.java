@@ -65,7 +65,7 @@ class OptionalStarterAbsenceTest extends AbstractPostgresIntegrationTest {
                         List.of(c -> c.getBean(AdvertisementReadService.class).isAvailable())),
                 new Starter("provider-profile", "org.ost.provider", List.of(ProviderProfilePort.class),
                         List.of(c -> c.getBean(ProviderProfileReadService.class).isAvailable())),
-                new Starter("auth", "org.ost.auth",List.of(ApiKeyPort.class),
+                new Starter("auth", "org.ost.auth", List.of(ApiKeyPort.class),
                         List.of(c -> c.getBean(ApiKeyManagementService.class).isAvailable())),
                 new Starter("contact", "org.ost.contact", List.of(ContactPort.class),
                         List.of(c -> c.getBean(ContactAccessService.class).isAvailable())),
