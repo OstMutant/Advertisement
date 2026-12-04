@@ -1,9 +1,11 @@
 package org.ost.integrationtests.support;
 
 import jakarta.servlet.Filter;
+import lombok.NonNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.ost.attachment.services.StorageService;
 import org.ost.integrationtests.AbstractPostgresIntegrationTest;
+import org.ost.platform.user.model.Role;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpHeaders;
@@ -54,15 +56,16 @@ public abstract class AbstractRestApiScenarioTest extends AbstractPostgresIntegr
 
     /** Registers a plain user through the API (registration never creates an administrator) and issues its bearer key. */
     protected RegisteredUser registerUserAndIssueApiKey(String namePrefix) throws Exception {
-        return registerAccount(namePrefix, false);
+        return registerAndIssueApiKey(namePrefix, Role.USER);
     }
 
     /** Registers a user through the API, makes it an administrator with one update, and issues its bearer key. */
     protected RegisteredUser registerAdministratorAndIssueApiKey(String namePrefix) throws Exception {
-        return registerAccount(namePrefix, true);
+        return registerAndIssueApiKey(namePrefix, Role.ADMIN);
     }
 
-    private RegisteredUser registerAccount(String namePrefix, boolean administrator) throws Exception {
+    /** Registers a user through the API, sets its role with one update when it is not USER, and issues its bearer key. */
+    protected RegisteredUser registerAndIssueApiKey(@NonNull String namePrefix, @NonNull Role role) throws Exception {
         String email = namePrefix.toLowerCase().replace(" ", "") + "-" + System.nanoTime() + "@example.com";
         String password = "password123";
         String registerBody = """
@@ -71,8 +74,8 @@ public abstract class AbstractRestApiScenarioTest extends AbstractPostgresIntegr
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         long userId = JsonScenarioUtils.extractId(registerResponse);
-        if (administrator) {
-            jdbcClient.sql("UPDATE user_information SET role = 'ADMIN' WHERE id = :id").param("id", userId).update();
+        if (role != Role.USER) {
+            jdbcClient.sql("UPDATE user_information SET role = :role WHERE id = :id").param("role", role.name()).param("id", userId).update();
         }
 
         String basicAuth = Base64.getEncoder().encodeToString((email + ":" + password).getBytes());

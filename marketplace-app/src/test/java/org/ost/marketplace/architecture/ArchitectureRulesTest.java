@@ -17,6 +17,7 @@ import org.ost.platform.audit.api.AuditableSnapshot;
 import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.taxon.spi.TaxonPort;
+import org.ost.platform.user.spi.UserAuthorizationPort;
 import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -158,6 +159,14 @@ class ArchitectureRulesTest {
                     .because("marketplace-app and marketplace-rest-api should have zero direct "
                             + "dependencies on a platform-commons *.spi package — cross-domain composition "
                             + "routes through marketplace-orchestrator instead, see .claude/rules/marketplace-orchestrator.md \"Key constraints\".");
+
+    @ArchTest
+    static final ArchRule only_authorization_service_asks_the_user_authorization_port =
+            noClasses().that().resideInAnyPackage("org.ost.orchestrator..", "org.ost.restapi..", "org.ost.marketplace..")
+                    .and().doNotHaveFullyQualifiedName("org.ost.orchestrator.services.AuthorizationService")
+                    .should().dependOnClassesThat().areAssignableTo(UserAuthorizationPort.class)
+                    .because("a role decided straight from the port skips the delegated-pass check of AuthorizationService, "
+                            + "see .claude/rules/marketplace-orchestrator.md \"Key constraints\"");
 
     @ArchTest
     static final ArchRule no_class_level_preauthorize_on_services =

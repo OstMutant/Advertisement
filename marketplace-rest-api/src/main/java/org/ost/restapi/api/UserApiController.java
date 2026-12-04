@@ -178,7 +178,7 @@ public class UserApiController {
         return ETagUtil.withVersion(ResponseEntity.ok(), restored.version()).body(restored);
     }
 
-    @Operation(operationId = "deleteUser", summary = "Delete a user", description = "Allowed for the account's owner or an administrator, as in the UI; an administrator cannot delete their own account (403). The user's advertisements, provider profile and API keys are removed first. 409 when it would leave no active administrator.")
+    @Operation(operationId = "deleteUser", summary = "Delete a user", description = "Allowed for the account's owner or an administrator, as in the UI; an administrator cannot delete their own account (403). A signed access pass deletes no account (403). The user's advertisements, provider profile and API keys are removed first. 409 when it would leave no active administrator.")
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

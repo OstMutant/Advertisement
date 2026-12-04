@@ -87,7 +87,7 @@ Java package root: `org.ost.restapi`
   a `PreAuthenticatedAuthenticationToken` carrying a plain `Long` user id — the standard Spring
   Security type for an identity already verified by an external mechanism), `PassDecoderFactory` and
   `JwtActorAuthenticationConverter` (validate a signed pass and turn it into the same token for the local account its issuer and subject name, with its scopes and the delegated-pass authority),
-  `RestApiAuthProperties` (`marketplace.auth.*`, the optional `jwk-set-uri` included), `FilterErrorResponse` (the JSON error body of every refusal decided in the filters), `OpenApiConfig`
+  `DelegatedPassCredentialScope` (implements the orchestrator's `CredentialScopeHook` from the marker authority), `RestApiAuthProperties` (`marketplace.auth.*`, the optional `jwk-set-uri` included), `FilterErrorResponse` (the JSON error body of every refusal decided in the filters), `OpenApiConfig`
   (declares the `bearerKey`/`basicAuth` `@SecurityScheme`s springdoc renders in Swagger UI, matching
   the two chains' real authentication)
 
@@ -119,6 +119,7 @@ Every authenticated endpoint carries `@SecurityRequirement(name = "bearerKey")` 
 - A bearer value that cannot be authenticated is answered 401 on every path, public reads included; it is never served as anonymous.
 - Signing keys are fetched with short timeouts and at a limited rate, so within one window a pass with an unknown key id is refused without a new fetch.
 - A pass is accepted only with an expiry, a subject, a configured audience and issuer and an RS256 signature; a key-bound (`cnf`) pass is refused.
+- A pass holds no administrator or moderator right and deletes no account, the person's own included.
 - A pass writes only with the `marketplace.own` scope and never reaches `/api/api-keys/**`. A new endpoint that manages credentials gets the same refusal.
 - `ApiSecurityConfig` creates the rate limit filters and the bearer providers with `new`; none is a Spring component, so none joins the global
   servlet chain outside the `/api/**` security chains.

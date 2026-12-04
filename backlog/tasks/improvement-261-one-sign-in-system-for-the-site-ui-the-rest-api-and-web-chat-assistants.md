@@ -7,7 +7,7 @@
 
 ## Execution status and resume point (snapshot of 2026-11-24)
 
-**2026-12-02:** `feature/backlog-work` is merged into this branch (`994f47d1`). **The phase 1 gate passed** (see the two gate sections below): review, documentation sync, architecture-map check and the full CI (1209 unit and 1257 integration tests, 73 Playwright tests, API collection flows 786 steps passed and 2 skipped, Sonar quality gate passed, lint, ShellCheck, manifests). The gate is committed as `57ad6ca2`. Phase 2 is done and its gate passed (2026-12-03); **next: phase 5 (pass rights)**. The bullets below describe the earlier snapshot. The local cluster database was not checked for the old change set (no cluster context in this session); reset it before the next cluster deploy if it holds `01-apikey-schema`.
+**2026-12-02:** `feature/backlog-work` is merged into this branch (`994f47d1`). **The phase 1 gate passed** (see the two gate sections below): review, documentation sync, architecture-map check and the full CI (1209 unit and 1257 integration tests, 73 Playwright tests, API collection flows 786 steps passed and 2 skipped, Sonar quality gate passed, lint, ShellCheck, manifests). The gate is committed as `57ad6ca2`. Phases 2 and 5 are done and their gates passed (2026-12-03, 2026-12-04); **next: phase 3 (sign-in server)**. The bullets below describe the earlier snapshot. The local cluster database was not checked for the old change set (no cluster context in this session); reset it before the next cluster deploy if it holds `01-apikey-schema`.
 
 Work is paused after phase 1 steps 1.1 and 1.2; the phase 1 gate has not run yet.
 
@@ -362,8 +362,7 @@ wait for approval too.
 **2.4 fixed and the gate rerun (2026-12-03):** the filter signs out through `AuthService.logout()`; spec 07 green with one session end.
 Full CI green: 1240 unit and 1279 integration tests, 73 Playwright tests, API collection flows 786 steps passed and 2 skipped, Sonar
 quality gate passed with no code smells, lint, ShellCheck, manifests, ArchUnit, documents.
-The corrections of `/sync-docs` and the changes of the three records were applied on 2026-12-03. **The phase 2 gate is passed;
-not committed.**
+The corrections of `/sync-docs` and the changes of the three records were applied on 2026-12-03. **The phase 2 gate is passed**, committed as `17064d27`.
 
 Gate as above; done when nothing changed for users and the tests are green.
 
@@ -371,43 +370,49 @@ Gate as above; done when nothing changed for users and the tests are green.
 
 ### Phase 5 — Pass rights (executed right after phase 2)
 
-**5.1 Delivering the granted scopes to where rights are decided.** Executor: sonnet (the design is fixed here). Depends on 2.3, D2.
-- `marketplace-orchestrator/.../spi/CredentialScopeHook.java` (forwarder SPI, orchestrator-only like `SessionActorHook`):
-  `Optional<Set<String>> getDelegatedScopes()`. It is empty when the current credential is not a delegated pass (site session, API key,
-  no authentication); otherwise it holds the pass's scopes. The constant from 2.3 stays.
-- `marketplace-app/.../services/auth/CredentialScopeReader.java` (`@Service`, **no constructor dependencies**, which avoids the cycle
-  AuthorizationService → hook → AuthContextService → UserProfileService → AuthorizationService): it reads
-  `SecurityContextHolder`; present iff the authorities contain `DELEGATED_PASS_AUTHORITY`; the scopes are the `SCOPE_`-prefixed
-  authorities without the prefix.
-- `marketplace-app/.../spi/CredentialScopeHookImpl.java`: pure delegation to `CredentialScopeReader` (rule
-  `port_and_hook_impl_classes_are_pure_delegation` forbids streams in a `*HookImpl`).
-- `AuthorizationService.java:14-23`: add field `CredentialScopeHook credentialScopeHook`. Change only
-  `isAdmin(UserDto)` → `roleRightsApply() && authorizationPort.isAdmin(user)` and `isModerator(UserDto)` → `roleRightsApply() && authorizationPort.isModerator(user)`,
-  with `private boolean roleRightsApply() { return credentialScopeHook.getDelegatedScopes().isEmpty(); }`. Every other public
-  method composes these two, so all 21 change behaviour together, with no other edit.
-- `ArchitectureRulesTest.java:126-127`: add `"CredentialScopeHook"` to `ORCHESTRATOR_HOOK_ALLOWLIST`, plus the forwarder table
-  in `.claude/rules/marketplace-orchestrator.md:206-212` (new row: `CredentialScopeHook` | `AuthorizationService` |
-  `CredentialScopeHookImpl` | `CredentialScopeReader`).
-- `integration-tests/src/main/java/org/ost/integrationtests/support/RestApiTestSupport.java:44-45`: add a `CredentialScopeHook` bean
-  that delegates to a `CredentialScopeReader` instance, so the tests see the real rule.
-- The architecture holds: no persistence in the orchestrator, and `AuthorizationService`'s domain ports via `ComponentFactory` stay unchanged
-  (a direct `UserAuthorizationPort` plus `ActorLookupService`, one hook).
-- Tests: `AuthorizationServiceTest` (orchestrator unit): an admin and a moderator with delegated scopes get `isAdmin`/`isModerator` false,
-  `canOperate(other)` false, `canOperate(own)` true, `canEditRole` false and `canEditAccount(self)` true, and `requireIsPrivileged` throws. With an empty
-  hook the results equal today's. `CredentialScopeReaderTest`.
+Checked against the code on 2026-12-03; **code and tests done on 2026-12-03** (two parallel agents; 1257 unit and 1303 integration tests green; not committed). The two records are changed; the phase gate is running. Every role decision of the orchestrator and the REST adapter goes through
+`AuthorizationService.isAdmin`/`isModerator`; the other role checks are data integrity (`UserService`, last administrator) or the
+site's own chain (actuator), which accepts no pass.
 
-**5.2 Every administrator and moderator decision point refuses a pass.** Executor: sonnet. Depends on 5.1.
-New `integration-tests/.../level3/restapi/PassRightsScenarioTest` (`@Level3ScenarioTest`, passes minted as in 2.3), with an admin and
-a moderator each calling with a pass with `marketplace.own` (expected 403) and then with an API key (expected today's status):
-`GET /api/users` (`UserApiController.list:105`, check `:107`); `GET /api/users/{other}` (`getById:127`, `:129`) and their own id → 200;
-`ModerationApiController.getModerationQueue:54` and `approveFeedback:71` → `FeedbackAccessService:150,179`; `TaxonApiController.create:76`
-and `softDelete:147` → `TaxonCatalogService:44-59`; `AuditApiController.timeline:50` → `AuditQueryService:58,65`;
-`GET /api/provider-profiles/{others}/contact/views` (`ContactApiController:84` → `ContactAccessService:52`); `PUT /api/users/{other}`
-(role change, `UserProfileService:51`); `DELETE /api/users/{other}` (`UserDeleteService:28`); an advertisement of another user
-(`AdvertisementSaveService:58`); `ProviderProfileSaveService:72` (an admin cannot set the SUPPORT type with a pass); the own
-advertisement, profile and account → 2xx. Add the new operations to the coverage records only if `OperationCoverageTest` asks.
+**5.1 A delegated pass holds no role rights, and the account is not its to delete.** Executor: sonnet. Depends on 2.3, D2.
+- `marketplace-orchestrator/.../spi/CredentialScopeHook`: one method `boolean isDelegatedPass()`; the constant stays. Changed after the
+  check: the earlier text handed over a set of scopes that no decision reads (the write scope is already checked by the REST chain).
+- Changed after the check: the implementation lives in `marketplace-rest-api` (`config/DelegatedPassCredentialScope`, no dependencies, so
+  no bean cycle), the adapter that grants the marker authority also reads it; no class in `marketplace-app` and no test stand-in that
+  copies the rule. Test contexts without the REST adapter get a stub.
+- `AuthorizationService`: `isAdmin` and `isModerator` answer false for a delegated pass; every other rule composes them.
+- Added after the check (a flaw of the earlier text): `canDeleteAccount` forbids an administrator to delete their own account by asking
+  `isAdmin`; with the role hidden, an administrator's pass could delete that account. `canDeleteAccount` therefore refuses every
+  delegated pass: deleting an account, one's own included, is not editing one's content.
+- A new architecture rule: in the orchestrator, the REST adapter and the application only `AuthorizationService` uses
+  `UserAuthorizationPort`, so no later code decides a role past this check.
+- `ArchitectureRulesTest` allow-list already names the hook; the forwarder table of the orchestrator rules and the REST rules follow.
+- Tests: `AuthorizationServiceTest` (an administrator and a moderator through a pass: no `isAdmin`/`isModerator`, no other's resource,
+  own resource and own profile edit allowed, no role change, no account deletion; without a pass the results equal today's);
+  a unit test of the hook implementation.
 
-Gate as above (`/deep-review`). ADR-078 is not yet untrue (no server), so it is not changed here.
+**5.2 Every decision point refuses a pass over HTTP.** Executor: sonnet. Depends on 5.1.
+`integration-tests/.../level2/restapi` beside the pass tests (passes are minted there; the level 3 stack carries no issuer): an
+administrator and a moderator, each with a pass with `marketplace.own` (403) and with an API key (today's status): the user list and
+another user, the moderation queue and an approval, taxon create and delete, the audit timeline, another's contact view counts, another
+user's role change and deletion, another's advertisement and provider profile, the SUPPORT profile type; with the pass the own
+advertisement, profile and name are allowed and the own account deletion is refused.
+
+Records after the code (text shown for approval): the account deletion rule and the sign-in decision. Verify:
+`bash scripts/build-and-test.sh --unit --integration --sandbox`. **Phase 5 reviews (2026-12-04):** `/code-review` and `/deep-review` on the uncommitted changes found no functional or security bug.
+Proposed fixes, wait for approval: the forwarder section of the orchestrator rules contradicts itself about where an implementor lives;
+the published API description does not say that a signed pass holds no role and deletes no account (one sentence in the scheme
+description of `OpenApiConfig` and on `deleteUser`); the register-with-role test step gets one home in `AbstractRestApiScenarioTest`;
+the title of the account deletion record names the pass too. Then `/sync-docs`, `/check-architecture-map` and the full CI.
+
+**Phase 5 gate (2026-12-04):** the review fixes are applied; full CI green (1257 unit and 1303 integration tests, 73 Playwright tests,
+API collection flows 786 steps passed and 2 skipped, Sonar quality gate passed with no code smells). `/sync-docs` on the phase diff
+found corrections, applied on 2026-12-04 (**the phase 5 gate is passed; not committed**): where forwarder implementors live (orchestrator and platform rules), how
+`EntityExistenceService` holds its ports (orchestrator rules and README), the `config/health` package (application rules), the write
+scope check in the REST README's data flow, two rows of the integration-tests README and two entries of its rules.
+
+Gate as above (`/deep-review`; `/code-review` too, as the two found
+different things in phase 2).
 
 ---
 
@@ -766,7 +771,7 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - [`.claude/rules/marketplace-mcp.md`](../../.claude/rules/marketplace-mcp.md), [`.claude/rules/marketplace-rest-api.md`](../../.claude/rules/marketplace-rest-api.md), [`.claude/rules/marketplace-app.md`](../../.claude/rules/marketplace-app.md), [`.claude/rules/auth-spring-boot-starter.md`](../../.claude/rules/auth-spring-boot-starter.md).
 
 ## Operational notes
-- token_cost_review: 1839025
+- token_cost_review: 2434650
 - token_cost_research: 918355
 - token_cost_verification: n/a
 - review_signal_ratio: n/a
@@ -777,9 +782,9 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - flows_chosen: /code-review, /sync-docs, /check-architecture-map, scripts/ci.sh
 - flows_matched: yes
 - haiku_decomposition_used: yes
-- haiku_decomposition_dispatch_count: 16
-- haiku_decomposition_rework_needed: 4 / 16
-- adrs_referenced: ADR-078 (marketplace-app), ADR-087 (marketplace-app), ADR-088 (marketplace-app), ADR-092 (marketplace-app), ADR-105 (marketplace-app), ADR-003 (platform-commons), ADR-016 (marketplace-app), ADR-070 (marketplace-app), ADR-001 (platform-commons), ADR-026 (platform-commons), ADR-091 (marketplace-app), ADR-071 (marketplace-app)
+- haiku_decomposition_dispatch_count: 21
+- haiku_decomposition_rework_needed: 4 / 21
+- adrs_referenced: ADR-078 (marketplace-app), ADR-087 (marketplace-app), ADR-088 (marketplace-app), ADR-092 (marketplace-app), ADR-105 (marketplace-app), ADR-003 (platform-commons), ADR-016 (marketplace-app), ADR-070 (marketplace-app), ADR-001 (platform-commons), ADR-026 (platform-commons), ADR-091 (marketplace-app), ADR-071 (marketplace-app), ADR-090 (marketplace-app)
 
 ### Agent calls
 - deep research of the sign-in design and the plan | subagent_type=deep-researcher | tokens=253236 | tool_uses=108 | duration_s=5902 | mode=background | batch=solo
@@ -806,6 +811,15 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - sync-docs check: user and platform (phase 2) | subagent_type=general-purpose (haiku) | tokens=148113 | tool_uses=16 | duration_s=220 | mode=background | batch=sync-docs-2
 - sync-docs check: app and orchestrator (phase 2) | subagent_type=general-purpose (haiku) | tokens=132580 | tool_uses=23 | duration_s=231 | mode=background | batch=sync-docs-2
 - sync-docs check: tests and tooling (phase 2) | subagent_type=general-purpose (haiku) | tokens=159351 | tool_uses=26 | duration_s=232 | mode=background | batch=sync-docs-2
+- phase 5 gate code review | subagent_type=code-review (forked skill) | tokens=161951 | tool_uses=21 | duration_s=n/a (the reported duration includes an idle night) | mode=background | batch=phase5-review
+- phase 5 gate deep review | subagent_type=deep-review-orchestrator | tokens=n/a (not reported) | tool_uses=n/a | duration_s=n/a | mode=background | batch=phase5-review
+- sync-docs check: orchestrator (phase 5) | subagent_type=general-purpose (haiku) | tokens=102256 | tool_uses=9 | duration_s=135 | mode=background | batch=sync-docs-5
+- sync-docs check: rest and app (phase 5) | subagent_type=general-purpose (haiku) | tokens=124763 | tool_uses=35 | duration_s=243 | mode=background | batch=sync-docs-5
+- sync-docs check: integration tests (phase 5) | subagent_type=general-purpose (haiku) | tokens=125291 | tool_uses=33 | duration_s=249 | mode=background | batch=sync-docs-5
+- phase 5 documentation corrections | subagent_type=general-purpose (haiku) | tokens=103455 | tool_uses=26 | duration_s=107 | mode=background | batch=solo
+- phase 5 review fixes | subagent_type=general-purpose (haiku) | tokens=110544 | tool_uses=21 | duration_s=87 | mode=background | batch=solo
+- step 5.1 pass rights | subagent_type=general-purpose (sonnet) | tokens=193387 | tool_uses=25 | duration_s=189 | mode=background | batch=phase5
+- step 5.2 HTTP scenarios | subagent_type=general-purpose (sonnet) | tokens=217842 | tool_uses=27 | duration_s=211 | mode=background | batch=phase5
 - step 2.3 code and tests | subagent_type=general-purpose (sonnet) | tokens=310107 | tool_uses=46 | duration_s=872 | mode=background | batch=solo
 - step 2.2 code and tests | subagent_type=general-purpose (sonnet) | tokens=322266 | tool_uses=45 | duration_s=340 | mode=background | batch=solo
 - step 2.1 code and tests | subagent_type=general-purpose (sonnet) | tokens=154781 | tool_uses=16 | duration_s=176 | mode=background | batch=solo
@@ -823,17 +837,21 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - scripts/build-and-test.sh --unit --integration --sandbox --archunit-metrics (step 2.4) | duration_s=528 | mode=background | result=pass
 - scripts/ci.sh --foreground (phase 2 gate) | duration_s=n/a | mode=background | result=fail (E2E, 1 of 73)
 - scripts/ci.sh --foreground (phase 2 gate, after the sign-out fix) | duration_s=1363 | mode=background | result=pass
+- scripts/build-and-test.sh --unit --integration --sandbox --archunit-metrics (phase 5) | duration_s=545 | mode=background | result=pass
+- scripts/ci.sh --foreground (phase 5 gate) | duration_s=5480 (includes a pause of the machine) | mode=background | result=pass
 - scripts/ci.sh --foreground | duration_s=4789 (the compile stage includes a jump of the machine clock of about 56 minutes) | mode=background | result=pass
 - scripts/build-and-test.sh --unit --integration --sandbox --archunit-metrics | duration_s=742 | mode=background | result=pass
 
 ### Commands used
-- /code-review | uses=2 | failed=0 | note=found an architecture rule that stopped covering a renamed starter, and two bugs of a deleted account's session
-- /deep-review | uses=1 | failed=1 | note=the run was cut short before its cross-checks; found stale documents and duplication, no runtime bug
-- /sync-docs | uses=1 | failed=0 | note=one of the checker findings was wrong and was rejected after verification
-- /record-decision | uses=5 | failed=0 | note=name drift fixed in place with Verified stamps; four records changed with History lines
+- /code-review | uses=3 | failed=0 | note=found an architecture rule that stopped covering a renamed starter, and two bugs of a deleted account's session
+- /deep-review | uses=2 | failed=1 | note=the run was cut short before its cross-checks; found stale documents and duplication, no runtime bug
+- /sync-docs | uses=3 | failed=0 | note=one of the checker findings was wrong and was rejected after verification
+- /record-decision | uses=6 | failed=0 | note=name drift fixed in place with Verified stamps; four records changed with History lines
 - /check-architecture-map | uses=2 | failed=1 | note=the first call came back as rejected although the user rejected nothing
 
 ### Coverage
 - sync-docs | scope=phase 2 diff (83feddf5 and the uncommitted step 2.4) | in_scope=91 | covered=86 | not_covered=18 | not_covered_list=test method comments of the changed REST tests; method bodies of several changed app and orchestrator classes and tests; claims needing a build or a dependency tree; support classes without README rows | confirmed=n/a | rejected=n/a | corrected=14 | level=n/a
+- sync-docs | scope=phase 5 diff (uncommitted) | in_scope=31 | covered=49 | not_covered=14 | not_covered_list=parts of the orchestrator rules inventory and of module READMEs outside passes, roles and configuration; record details without code yet; some assertions of changed tests; architecture test bodies | confirmed=n/a | rejected=n/a | corrected=7 | level=n/a
+- review | scope=current (phase 5) | in_scope=24 | covered=22 | not_covered=2 | not_covered_list=docs/architecture/architecture-map.html (too large for the reviewers); docs/architecture/data/architecture-model.json (too large for the reviewers) | confirmed=1 | rejected=0 | corrected=0 | level=default
 - review | scope=83feddf5..4a816e47 | in_scope=75 | covered=73 | not_covered=2 | not_covered_list=docs/architecture/architecture-map.html (not read whole); docs/architecture/data/architecture-model.json (one long line seen only through search) | confirmed=5 | rejected=0 | corrected=0 | level=n/a
 - sync-docs | scope=task 261 | in_scope=56 | covered=92 | not_covered=20 | not_covered_list=DECISIONS.md of the changed modules (searched for the old names only); README and rule sections unrelated to the task; INFRASTRUCTURE.md claims unrelated to the auth starter and the manifests stage | confirmed=n/a | rejected=n/a | corrected=16 | level=n/a

@@ -4,14 +4,10 @@ import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.MACSigner;
-import com.nimbusds.jose.crypto.RSASSASigner;
-import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
-import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.PlainJWT;
 import com.nimbusds.jwt.SignedJWT;
-import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
@@ -33,22 +29,19 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-import java.io.IOException;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.ost.integrationtests.level2.restapi.PassIssuerStub.ISSUER;
+import static org.ost.integrationtests.level2.restapi.PassIssuerStub.newKey;
+import static org.ost.integrationtests.level2.restapi.PassIssuerStub.signed;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -67,37 +60,30 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @RestApiTestAutoConfig
 class RestJwtAuthenticationTest extends AbstractRestApiScenarioTest {
 
-    private static final String ISSUER = "https://passes.example.test";
-    private static final String API_AUDIENCE = ISSUER + "/api";
-    private static final String OWN_SCOPE = "marketplace.own";
     private static final String INVALID_TOKEN = "Bearer realm=\"api\", error=\"invalid_token\"";
     private static final String INSUFFICIENT_SCOPE = "Bearer realm=\"api\", error=\"insufficient_scope\"";
     private static final String ADVERTISEMENT = """
             {"title":"Plumbing","description":"Fast","adKind":"OFFER"}""";
 
-    private static final RSAKey SIGNING_KEY = newKey("test-key");
-    private static final AtomicInteger KEY_REQUESTS = new AtomicInteger();
-    private static final AtomicBoolean KEY_ADDRESS_DOWN = new AtomicBoolean();
-    private static final HttpServer KEY_SERVER = startKeyServer();
+    private static final PassIssuerStub PASSES = new PassIssuerStub();
 
     @Autowired private ActorIdentityService actorIdentityService;
     @Autowired private JdbcClient database;
 
     @DynamicPropertySource
     static void passSettings(DynamicPropertyRegistry registry) {
-        registry.add("marketplace.auth.issuer", () -> ISSUER);
-        registry.add("marketplace.auth.internal-base-url", () -> "http://localhost:" + KEY_SERVER.getAddress().getPort());
+        PASSES.registerSettings(registry);
     }
 
     @AfterAll
     static void stopKeyServer() {
-        KEY_SERVER.stop(0);
+        PASSES.stop();
     }
 
     @Test
     @Order(1)
     void applicationStart_doesNotCallTheKeyAddress() {
-        assertThat(KEY_REQUESTS).hasValue(0);
+        assertThat(PASSES.keyRequests()).isZero();
     }
 
     // Runs before any pass was checked: with cached keys, a fetch over the rate limit would not be attempted.
@@ -106,14 +92,14 @@ class RestJwtAuthenticationTest extends AbstractRestApiScenarioTest {
     void unreachableKeyAddress_answersServiceUnavailable() throws Exception {
         RegisteredUser user = registerUserAndIssueApiKey("Key Outage");
         String pass = pass(user, claims -> { });
-        KEY_ADDRESS_DOWN.set(true);
+        PASSES.keyAddressDown(true);
         try {
             perform(get("/api/users/me"), pass)
                     .andExpect(status().isServiceUnavailable())
                     .andExpect(jsonPath("$.message", containsString("temporarily unavailable")));
             perform(get("/api/users/me"), user.rawApiKey()).andExpect(status().isOk());
         } finally {
-            KEY_ADDRESS_DOWN.set(false);
+            PASSES.keyAddressDown(false);
         }
     }
 
@@ -192,13 +178,14 @@ class RestJwtAuthenticationTest extends AbstractRestApiScenarioTest {
     void passNotSignedByTheIssuersKeyWithRs256_isRefused() throws Exception {
         RegisteredUser user = registerUserAndIssueApiKey("Wrong Signature");
         JWTClaimsSet claims = claims(user).build();
+        RSAKey signingKey = PASSES.signingKey();
 
-        assertRefused(signed(newKey(SIGNING_KEY.getKeyID()), JWSAlgorithm.RS256, claims));
+        assertRefused(signed(newKey(signingKey.getKeyID()), JWSAlgorithm.RS256, claims));
         assertRefused(signed(newKey("unpublished-key"), JWSAlgorithm.RS256, claims));
-        assertRefused(signed(SIGNING_KEY, JWSAlgorithm.RS512, claims));
+        assertRefused(signed(signingKey, JWSAlgorithm.RS512, claims));
         assertRefused(new PlainJWT(claims).serialize());
-        SignedJWT keyedWithThePublicKey = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.HS256).keyID(SIGNING_KEY.getKeyID()).build(), claims);
-        keyedWithThePublicKey.sign(new MACSigner(SIGNING_KEY.toRSAPublicKey().getEncoded()));
+        SignedJWT keyedWithThePublicKey = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.HS256).keyID(signingKey.getKeyID()).build(), claims);
+        keyedWithThePublicKey.sign(new MACSigner(signingKey.toRSAPublicKey().getEncoded()));
         assertRefused(keyedWithThePublicKey.serialize());
         assertRefused("not.a.pass");
     }
@@ -256,55 +243,12 @@ class RestJwtAuthenticationTest extends AbstractRestApiScenarioTest {
 
     /** The claims of a valid pass of the user, whose subject is linked to the account. */
     private JWTClaimsSet.Builder claims(RegisteredUser user) {
-        Instant now = Instant.now();
-        return new JWTClaimsSet.Builder()
-                .issuer(ISSUER)
-                .subject(actorIdentityService.subjectFor(ISSUER, user.id()))
-                .audience(API_AUDIENCE)
-                .issueTime(Date.from(now))
-                .expirationTime(Date.from(now.plus(5, ChronoUnit.MINUTES)))
-                .claim("scope", OWN_SCOPE);
+        return PASSES.claims(actorIdentityService.subjectFor(ISSUER, user.id()));
     }
 
     private String pass(RegisteredUser user, Consumer<JWTClaimsSet.Builder> change) throws JOSEException {
         JWTClaimsSet.Builder claims = claims(user);
         change.accept(claims);
-        return signed(SIGNING_KEY, JWSAlgorithm.RS256, claims.build());
-    }
-
-    private static String signed(RSAKey key, JWSAlgorithm algorithm, JWTClaimsSet claims) throws JOSEException {
-        SignedJWT pass = new SignedJWT(new JWSHeader.Builder(algorithm).keyID(key.getKeyID()).build(), claims);
-        pass.sign(new RSASSASigner(key));
-        return pass.serialize();
-    }
-
-    private static RSAKey newKey(String keyId) {
-        try {
-            return new RSAKeyGenerator(2048).keyID(keyId).generate();
-        } catch (JOSEException e) {
-            throw new IllegalStateException("No test key", e);
-        }
-    }
-
-    private static HttpServer startKeyServer() {
-        try {
-            HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
-            byte[] keys = new JWKSet(SIGNING_KEY.toPublicJWK()).toString().getBytes(StandardCharsets.UTF_8);
-            server.createContext("/oauth2/jwks", exchange -> {
-                KEY_REQUESTS.incrementAndGet();
-                if (KEY_ADDRESS_DOWN.get()) {
-                    exchange.sendResponseHeaders(503, -1);
-                } else {
-                    exchange.getResponseHeaders().add(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE);
-                    exchange.sendResponseHeaders(200, keys.length);
-                    exchange.getResponseBody().write(keys);
-                }
-                exchange.close();
-            });
-            server.start();
-            return server;
-        } catch (IOException e) {
-            throw new IllegalStateException("No stub key address", e);
-        }
+        return PASSES.sign(claims.build());
     }
 }

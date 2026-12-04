@@ -67,7 +67,7 @@ configured and the value is a signed pass, through the pass decoder and
 `JwtActorAuthenticationConverter`; both yield the local user id. A Basic header is ignored, and a
 request without a valid value is answered 401 with a Bearer challenge. Right after it, `ApiWriteRateLimitFilter` answers 429 with `Retry-After` once one
 account has sent more POST/PUT/PATCH/DELETE requests than `ApiWriteLimitProperties` allows
-(`marketplace.rest-api.write-limit.*`, 60 per minute by default). From there, each per-resource controller
+(`marketplace.rest-api.write-limit.*`, 60 per minute by default). A write carried by a signed pass also needs the `marketplace.own` scope (`DelegatedWriteAuthorizationManager`), and a pass is refused on `/api/api-keys`. From there, each per-resource controller
 (`AdvertisementApiController`, `AdvertisementMediaApiController`, `ProviderProfileApiController`,
 `TaxonApiController`, `UserApiController`, `ApiKeyController`, `ContactApiController`,
 `FeedbackApiController`, `ModerationApiController`) calls straight into the same `marketplace-orchestrator`

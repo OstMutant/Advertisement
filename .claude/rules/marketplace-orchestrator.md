@@ -169,15 +169,16 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
 - `UserProfileService` — mandatory direct `UserPort`/`UserAccountPort`/`UserPreferencesPort` fields
   (matching `UserDeleteService`'s existing `UserAccountPort` precedent) for profile/settings
   read+write (`findById`/`save`/`loadSettings`/`saveSettings`); `save` and `updateLocale` report to `CurrentUserChangeHook`.
-- `EntityExistenceService` — a named, documented exception to the ≤2-port rule (see below): holds
-  `AdvertisementPort`/`UserPort`/`TaxonPort`/`ProviderProfilePort`/`FeedbackPort` directly for pure
-  per-`EntityType` existence-check routing (`findExisting`).
+- `EntityExistenceService` — a named, documented exception to the ≤2-port rule (see below): holds a
+  `ComponentFactory` for each of `AdvertisementPort`/`UserPort`/`TaxonPort`/`ProviderProfilePort`/`FeedbackPort`
+  for pure per-`EntityType` existence-check routing (`findExisting`).
 - `UserActorNameService` — actor-name-resolution collaborator `AuditDomainHookImpl` (in `spi/`,
   below) delegates to; stays in `services/` since it doesn't itself implement an SPI interface.
 - `AuthorizationService` — role/ownership rule composition (`canOperate`/`canEditAccount`/
   `canDeleteAccount`/`canEditRole`/`isPrivileged`, both `UserDto`-taking and id-taking overloads, plus throwing
   `require*` variants raising `AccessDeniedException`) over a direct, mandatory
-  `UserAuthorizationPort` field (same shape as `UserDeleteService`'s `UserAccountPort`) and the
+  `UserAuthorizationPort` field (same shape as `UserDeleteService`'s `UserAccountPort`), the
+  `CredentialScopeHook` (a delegated pass holds no role and deletes no account) and the
   `ActorLookupService` collaborator (id-taking overloads resolve the actor among active, not soft-deleted, accounts, then delegate to the
   `UserDto`-taking ones — the single source of truth for each rule). Reused both by
   `marketplace-app`'s `AccessEvaluator` and by this module's own save/delete services for
@@ -193,21 +194,19 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
 
 `org.ost.orchestrator.spi` — the `*Hook` implementations (see "Hook implementations" below):
 `AuditDomainHookImpl`, `CurrentActorHookImpl`, `ActivityEnrichHookImpl`, `UserSettingsChangedHookImpl`
-(the field-name-to-label mapping lives directly in `marketplace-app`'s `AuditTimelineRowRenderer`, with no per-domain Hook; see `.claude/nav/adr-index.md`). `CredentialScopeHook` names the authority an adapter grants a request authenticated by a delegated access pass.
-
+(the field-name-to-label mapping lives directly in `marketplace-app`'s `AuditTimelineRowRenderer`, with no per-domain Hook; see `.claude/nav/adr-index.md`).
 ### Forwarder SPI pattern
 
-The same shape recurs whenever an orchestrator-owned `*Hook` implementation (or an orchestrator
-service) needs a single value only a UI-shell resource can answer (translations, the current
-locale, the HTTP session, live Vaadin UI state) — declare a small, orchestrator-owned interface in
-`org.ost.orchestrator.spi`, let `marketplace-app` implement it with a thin `*Impl` wrapping the
-real resource. This is distinct from a genuine `platform-commons` `*Port`/`*Hook` (e.g.
-`UserAuthorizationPort`, wrapped by `AuthorizationService`): a forwarder SPI's only real caller and
-only real implementor are both inside this app (no starter involved), and it exists purely to keep
-a UI-shell dependency out of `marketplace-orchestrator` rather than to cross the
-starter-optionality boundary. Six so far:
+An orchestrator-owned `*Hook` implementation or service needs a value only an adapter's resource can answer
+(translations, the current locale, the HTTP session, live Vaadin UI state, the credential of the request) —
+declare a small orchestrator-owned interface in `org.ost.orchestrator.spi` and let the adapter that owns the
+resource implement it (`marketplace-app`, or `marketplace-rest-api` for the credential). This is distinct from
+a genuine `platform-commons` `*Port`/`*Hook` (e.g. `UserAuthorizationPort`, wrapped by
+`AuthorizationService`): a forwarder SPI's caller and implementor are both inside this app (no starter
+involved), and it keeps that adapter dependency out of `marketplace-orchestrator` rather than crossing the
+starter-optionality boundary. Seven so far:
 
-| Forwarder SPI | Real caller | `marketplace-app` implementor | Wraps |
+| Forwarder SPI | Real caller | Implementor | Wraps |
 |---|---|---|---|
 | `UiLabelHook` | `UserActorNameService` (actor-deleted suffix), `AdvertisementAuditEnrichService` (`AdKind` label, no-media text) | `UiLabelHookImpl` | `I18nService` |
 | `SessionActorHook` | `CurrentActorHookImpl` | `SessionActorHookImpl` | `AuthContextService` (actor id only) |
@@ -215,13 +214,14 @@ starter-optionality boundary. Six so far:
 | `SettingsChangeHook` | `UserSettingsChangedHookImpl` | `SettingsPaginationService` | live `PaginationBar` push (100% Vaadin, nothing to split out) |
 | `CurrentUserHook` | `CurrentUserService` | `AuthContextService` | `SecurityContextHolder` (the actor id, then `UserDto` + saved locale read by it) |
 | `CurrentUserChangeHook` | `UserProfileService`, `UserDeleteService` | `CurrentUserMemo` | the per-request memo of the current user |
+| `CredentialScopeHook` | `AuthorizationService` | `DelegatedPassCredentialScope` (`marketplace-rest-api`, which grants the marker authority) | `SecurityContextHolder` (is this a delegated pass) |
 
-None of these six live in `platform-commons`: all are called only by this module's own Hook
+None of these seven live in `platform-commons`: all are called only by this module's own Hook
 implementations or services, never a starter, and this module is a mandatory, never-optional
 dependency of `marketplace-app` — the *Port/*Hook-must-live-in-platform-commons rule exists
-specifically for starter optionality, which doesn't apply here. Each `marketplace-app` `*Impl`
-lives in that module's own `spi/` package, a legal import since `marketplace-app` already depends
-on `marketplace-orchestrator`. Enforced by
+specifically for starter optionality, which doesn't apply here. Each implementor of the rows above sits in the package of the class
+that owns its resource (the table's Implementor column names it), not necessarily `spi/`; the
+adapter may import this module's SPI since it already depends on `marketplace-orchestrator`. Enforced by
 `ArchitectureRulesTest.marketplace_app_must_not_depend_on_platform_commons_spi_directly` (bans every
 direct `platform-commons` `*.spi` import from `marketplace-app`).
 Forwarder implementations are also called from the REST API, so they must not depend on a UI-scoped bean (they get the language from the orchestrator's `CurrentLocaleService`, see `.claude/nav/adr-index.md`'s matching decision).
@@ -256,8 +256,8 @@ inventing a second wiring approach for one module).
   genuinely needs more than 2 optional domain ports, extract the shared parts into a `services.*`
   collaborator (as `TaxonLookupService`/`ActorLookupService`/etc. already do) rather than holding
   every `ComponentFactory<XPort>` directly in one class. **One granted exception:**
-  `EntityExistenceService` holds all 5 of `AdvertisementPort`/`UserPort`/`TaxonPort`/
-  `ProviderProfilePort`/`FeedbackPort` directly, allow-listed by name in the ArchUnit test — its `findExisting()`
+  `EntityExistenceService` holds a `ComponentFactory` for each of all 5 of `AdvertisementPort`/`UserPort`/`TaxonPort`/
+  `ProviderProfilePort`/`FeedbackPort`, allow-listed by name in the ArchUnit test — its `findExisting()`
   is pure per-`EntityType` dispatch with no cross-port composition to extract, so splitting it into
   five single-port classes plus a coordinator would be ceremony with no cohesion benefit. This is a
   case-by-case exception evaluated on its own merit, not a loosened threshold — a new class that
@@ -271,6 +271,10 @@ inventing a second wiring approach for one module).
 - **Feedback not-found errors are `NoSuchElementException`.** The feedback services in this module
   and the feedback starter beneath them report an unknown feedback, reply or profile by throwing
   `NoSuchElementException`, never a feedback-specific type; callers map it to 404.
+- **Role rights are decided only in `AuthorizationService`.** No other class of this module, the REST adapter or the application uses
+  `UserAuthorizationPort` (`ArchitectureRulesTest.only_authorization_service_asks_the_user_authorization_port`), so a delegated pass cannot
+  be given a role past its check. A rule that restricts a role holder (as account deletion does) must refuse a pass itself, because the
+  hidden role would otherwise widen it.
 - **No persistence access.** Enforced by `ArchitectureRulesTest.orchestrator_has_no_persistence_access`
   — zero imports of `JdbcClient`/`*Repository`/`*CrudRepository` anywhere in this module. Mirrors
   the `*PortImpl`/`*HookImpl` pure-delegation discipline one layer down — this module composes

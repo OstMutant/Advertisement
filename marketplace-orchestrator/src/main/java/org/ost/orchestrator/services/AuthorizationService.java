@@ -2,24 +2,26 @@ package org.ost.orchestrator.services;
 
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
+import org.ost.orchestrator.spi.CredentialScopeHook;
 import org.ost.platform.user.dto.UserDto;
 import org.ost.platform.user.spi.UserAuthorizationPort;
 import org.springframework.stereotype.Service;
 
-/** Role and ownership checks shared by marketplace-app's AccessEvaluator and this module's save and delete services. */
+/** Role and ownership checks shared by marketplace-app's AccessEvaluator and this module's save and delete services; a delegated pass holds no role. */
 @Service
 @RequiredArgsConstructor
 public class AuthorizationService {
 
     private final UserAuthorizationPort authorizationPort;
     private final ActorLookupService    actorLookupService;
+    private final CredentialScopeHook   credentialScopeHook;
 
     public boolean isAdmin(@NonNull UserDto user) {
-        return authorizationPort.isAdmin(user);
+        return !credentialScopeHook.isDelegatedPass() && authorizationPort.isAdmin(user);
     }
 
     public boolean isModerator(@NonNull UserDto user) {
-        return authorizationPort.isModerator(user);
+        return !credentialScopeHook.isDelegatedPass() && authorizationPort.isModerator(user);
     }
 
     public boolean isOwner(@NonNull UserDto user, @NonNull Long ownerId) {
@@ -48,9 +50,10 @@ public class AuthorizationService {
         return isAdmin(actor) && !actor.id().equals(targetUserId);
     }
 
-    /** An administrator may remove any account except their own; a non-admin may remove only their own. */
+    /** An administrator may remove any account except their own; a non-admin may remove only their own; a delegated pass removes none. */
     public boolean canDeleteAccount(@NonNull UserDto actor, @NonNull Long targetUserId) {
-        return canEditAccount(actor, targetUserId) && !(isAdmin(actor) && actor.id().equals(targetUserId));
+        return !credentialScopeHook.isDelegatedPass()
+                && canEditAccount(actor, targetUserId) && !(isAdmin(actor) && actor.id().equals(targetUserId));
     }
 
     // ── Service-boundary checks (id-only callers, no UserDto in hand -- resolve, then delegate above) ─

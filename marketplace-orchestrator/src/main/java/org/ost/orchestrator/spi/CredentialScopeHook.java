@@ -1,6 +1,12 @@
 package org.ost.orchestrator.spi;
 
-/** What the current credential may do: an adapter that authenticates a request by a delegated access pass grants it the authority named here. */
+/**
+ * Tells whether the current request is carried by a delegated access pass, which holds no role rights; the adapter that
+ * authenticates such a request grants it the authority named here. Implemented by marketplace-rest-api's
+ * DelegatedPassCredentialScope and called by AuthorizationService.
+ */
 public interface CredentialScopeHook {
     String DELEGATED_PASS_AUTHORITY = "DELEGATED_PASS";
+
+    boolean isDelegatedPass();
 }

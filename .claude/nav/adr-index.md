@@ -102,11 +102,11 @@ yet — not zero.
 | ADR-007 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | `run.sh` auto-detects starter staleness instead of a manual skip-`-am` flag |
 | ADR-008 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | Test package-private/private internal logic through its public entry point, never through a same-package trick or a widened production visibility |
 | ADR-010 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | `@Tag("testcontainers")` on the shared base class + Surefire `excludedGroups`; `SharedEnvConfig` gains a testable overload |
-| ADR-105 (marketplace-app) | marketplace-app | Accepted |  | 1 | The sign-in server lives inside the application and issues standard passes, so people, the REST API and assistants share one login and the issuer can be replaced |
-| ADR-105 (marketplace-app) | user-spring-boot-starter | Accepted |  | 1 | The sign-in server lives inside the application and issues standard passes, so people, the REST API and assistants share one login and the issuer can be replaced |
-| ADR-105 (marketplace-app) | auth-spring-boot-starter | Accepted |  | 1 | The sign-in server lives inside the application and issues standard passes, so people, the REST API and assistants share one login and the issuer can be replaced |
-| ADR-105 (marketplace-app) | marketplace-rest-api | Accepted |  | 1 | The sign-in server lives inside the application and issues standard passes, so people, the REST API and assistants share one login and the issuer can be replaced |
-| ADR-105 (marketplace-app) | marketplace-mcp | Accepted |  | 1 | The sign-in server lives inside the application and issues standard passes, so people, the REST API and assistants share one login and the issuer can be replaced |
+| ADR-105 (marketplace-app) | marketplace-app | Accepted | 2026-12-03 | 1 | The sign-in server lives inside the application and issues standard passes, so people, the REST API and assistants share one login and the issuer can be replaced |
+| ADR-105 (marketplace-app) | user-spring-boot-starter | Accepted | 2026-12-03 | 1 | The sign-in server lives inside the application and issues standard passes, so people, the REST API and assistants share one login and the issuer can be replaced |
+| ADR-105 (marketplace-app) | auth-spring-boot-starter | Accepted | 2026-12-03 | 1 | The sign-in server lives inside the application and issues standard passes, so people, the REST API and assistants share one login and the issuer can be replaced |
+| ADR-105 (marketplace-app) | marketplace-rest-api | Accepted | 2026-12-03 | 1 | The sign-in server lives inside the application and issues standard passes, so people, the REST API and assistants share one login and the issuer can be replaced |
+| ADR-105 (marketplace-app) | marketplace-mcp | Accepted | 2026-12-03 | 1 | The sign-in server lives inside the application and issues standard passes, so people, the REST API and assistants share one login and the issuer can be replaced |
 | ADR-104 (marketplace-app) | marketplace-app | Accepted |  | 1 | A user sees only translated error messages, never an exception's own text |
 | ADR-103 (marketplace-app) | marketplace-app | Accepted |  | 1 | In a cluster a pod turns not ready before it stops, and pods are replaced one at a time |
 | ADR-103 (marketplace-app) | scripts | Accepted |  | 1 | In a cluster a pod turns not ready before it stops, and pods are replaced one at a time |
@@ -140,9 +140,9 @@ yet — not zero.
 | ADR-092 (marketplace-app) | marketplace-mcp | Accepted | 2026-11-15 | 2 | The MCP server is a separate module with no project dependencies that wraps the REST API over HTTP |
 | ADR-091 (marketplace-app) | marketplace-app | Accepted | 2026-12-03 | 2 | External REST API limits write requests per account in a bearer-chain filter |
 | ADR-091 (marketplace-app) | marketplace-rest-api | Accepted | 2026-12-03 | 2 | External REST API limits write requests per account in a bearer-chain filter |
-| ADR-090 (marketplace-app) | marketplace-app | Accepted |  | 1 | An administrator cannot delete their own account |
-| ADR-090 (marketplace-app) | marketplace-orchestrator | Accepted |  | 1 | An administrator cannot delete their own account |
-| ADR-090 (marketplace-app) | marketplace-rest-api | Accepted |  | 1 | An administrator cannot delete their own account |
+| ADR-090 (marketplace-app) | marketplace-app | Accepted | 2026-12-03 | 1 | An administrator cannot delete their own account; a delegated pass deletes none |
+| ADR-090 (marketplace-app) | marketplace-orchestrator | Accepted | 2026-12-03 | 1 | An administrator cannot delete their own account; a delegated pass deletes none |
+| ADR-090 (marketplace-app) | marketplace-rest-api | Accepted | 2026-12-03 | 1 | An administrator cannot delete their own account; a delegated pass deletes none |
 | ADR-089 (marketplace-app) | marketplace-app | Accepted |  | 1 | External REST API partial updates use JSON Merge Patch applied over the PUT write record |
 | ADR-089 (marketplace-app) | marketplace-rest-api | Accepted |  | 1 | External REST API partial updates use JSON Merge Patch applied over the PUT write record |
 | ADR-089 (marketplace-app) | marketplace-orchestrator | Accepted |  | 1 | External REST API partial updates use JSON Merge Patch applied over the PUT write record |

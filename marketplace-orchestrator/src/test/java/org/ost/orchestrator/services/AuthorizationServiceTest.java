@@ -3,8 +3,11 @@ package org.ost.orchestrator.services;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.ost.orchestrator.spi.CredentialScopeHook;
 import org.ost.platform.user.dto.UserDto;
 import org.ost.platform.user.model.Role;
 import org.ost.platform.user.spi.UserAuthorizationPort;
@@ -27,12 +30,13 @@ class AuthorizationServiceTest {
 
     @Mock private UserAuthorizationPort authorizationPort;
     @Mock private ActorLookupService    actorLookupService;
+    @Mock private CredentialScopeHook   credentialScopeHook;
 
     private AuthorizationService service;
 
     @BeforeEach
     void setUp() {
-        service = new AuthorizationService(authorizationPort, actorLookupService);
+        service = new AuthorizationService(authorizationPort, actorLookupService, credentialScopeHook);
     }
 
     private UserDto user(Role role) {
@@ -417,5 +421,65 @@ class AuthorizationServiceTest {
         stubRole(actor, true, false);
 
         service.requireCanEditRole(actor, OWNER_ID);
+    }
+
+    // --- a delegated pass: the role is hidden, ownership stays, no account is deleted ---
+
+    private UserDto actorThroughAPass(Role role) {
+        UserDto actor = user(role);
+        stubActor(actor);
+        stubRole(actor, role == Role.ADMIN, role == Role.MODERATOR);
+        when(credentialScopeHook.isDelegatedPass()).thenReturn(true);
+        return actor;
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"ADMIN", "MODERATOR"})
+    void delegatedPass_holdsNoRole(Role role) {
+        UserDto actor = actorThroughAPass(role);
+
+        assertThat(service.isAdmin(actor)).isFalse();
+        assertThat(service.isModerator(actor)).isFalse();
+        assertThat(service.isPrivileged(ACTING_ID)).isFalse();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"ADMIN", "MODERATOR"})
+    void delegatedPass_reachesNoOtherUsersResource(Role role) {
+        actorThroughAPass(role);
+
+        assertThat(service.canOperate(ACTING_ID, OWNER_ID)).isFalse();
+        assertThat(service.canEditAccount(ACTING_ID, OWNER_ID)).isFalse();
+    }
+
+    @ParameterizedTest
+    @EnumSource(Role.class)
+    void delegatedPass_keepsOwnResourceAndOwnProfileEdit(Role role) {
+        UserDto actor = actorThroughAPass(role);
+        lenient().when(authorizationPort.isOwner(actor, ACTING_ID)).thenReturn(true);
+
+        assertThat(service.canOperate(ACTING_ID, ACTING_ID)).isTrue();
+        assertThat(service.canEditAccount(ACTING_ID, ACTING_ID)).isTrue();
+    }
+
+    @ParameterizedTest
+    @EnumSource(Role.class)
+    void delegatedPass_changesNoRole(Role role) {
+        actorThroughAPass(role);
+
+        assertThat(service.canEditRole(ACTING_ID, OWNER_ID)).isFalse();
+        assertThat(service.canEditRole(ACTING_ID, ACTING_ID)).isFalse();
+    }
+
+    @ParameterizedTest
+    @EnumSource(Role.class)
+    void delegatedPass_deletesNoAccount(Role role) {
+        UserDto actor = actorThroughAPass(role);
+
+        assertThat(service.canDeleteAccount(actor, ACTING_ID)).isFalse();
+        assertThat(service.canDeleteAccount(ACTING_ID, ACTING_ID)).isFalse();
+        assertThat(service.canDeleteAccount(ACTING_ID, OWNER_ID)).isFalse();
+        assertThatThrownBy(() -> service.requireCanDeleteAccount(ACTING_ID, ACTING_ID))
+                .isInstanceOf(AccessDeniedException.class);
     }
 }

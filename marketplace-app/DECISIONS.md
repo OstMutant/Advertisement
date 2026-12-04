@@ -6,17 +6,24 @@
 
 **Status:** Accepted
 
+**Changed:** 2026-12-03
+
+**Verified:** 2026-12-03
+
 **Applied:** 1
 
 **Also affects:** user-spring-boot-starter, auth-spring-boot-starter, marketplace-rest-api, marketplace-mcp
 
 **Context:** There were three ways in: the Vaadin session, an API key issued through HTTP Basic, and the same key forwarded by the MCP module. Web-chat assistants accept only a standard OAuth sign-in, so serving them as they were would add a fourth way, with failure limits, sessions, passwords and rights spread over four places. An API key is long-lived and carries every right of its owner.
 
-**Decision:** An authorization server built on Spring Security (OAuth 2.1 and OpenID Connect) runs inside the application, in a starter made from the API-key starter; its login and consent pages are server-rendered outside Vaadin, and the site signs in as an OIDC client of the same server. An assistant receives a 15-minute pass for this site only, limited to the person's own content and never allowed an administrator or moderator operation; its renewal pass lasts 30 days and is rotated on each use with reuse detection. Clients register by dynamic client registration or by client ID metadata documents (own resolver with an SSRF guard). The REST API and the MCP module only validate standard tokens, with the issuer and every other setting taken from one group `marketplace.auth.*` driven by `AUTH_*` variables. One table maps an issuer and a subject to the local user id, and the security context carries that id, so the domain code sees only the local id. API keys keep working beside passes; their fate is decided separately.
+**Decision:** An authorization server built on Spring Security (OAuth 2.1 and OpenID Connect) runs inside the application, in a starter made from the API-key starter; its login and consent pages are server-rendered outside Vaadin, and the site signs in as an OIDC client of the same server. An assistant receives a 15-minute pass for this site only, limited to the person's own content and never allowed an administrator or moderator operation, the deletion of an account, or the management of API keys; its renewal pass lasts 30 days and is rotated on each use with reuse detection. Clients register by dynamic client registration or by client ID metadata documents (own resolver with an SSRF guard). The REST API and the MCP module only validate standard tokens, with the issuer and every other setting taken from one group `marketplace.auth.*` driven by `AUTH_*` variables. One table maps an issuer and a subject to the local user id, and the security context carries that id, so the domain code sees only the local id. API keys keep working beside passes; their fate is decided separately.
 
 **Consequences:** ADR-078, ADR-087 and ADR-092 change in place in the commits that make them untrue. The starter owns four tables (clients, issued passes, consents, use of renewal passes) and the signing key comes from configuration, so a restart disconnects nobody. Renewal passes for public clients are own code (Spring issues none and has no reuse detection) and need their own tests; open registration needs cleanup of unused clients. A later move to Keycloak or another issuer replaces the server, the pages and the migration of users and nothing past the mapping table.
 
 **Rejected alternatives:** Keycloak now (a second service with its own database, CIMD experimental and unusable with one major chat client, no bcrypt import without an extension; kept as a later move); a managed service (users and login pages at a vendor, a per-user cost); Ory Hydra (CIMD only in the enterprise licence, a second service for the same hand-written pages); the community library for client ID metadata documents (a security hook skipped on a newer Spring Boot, classes inside Spring's own package names, one active maintainer, not endorsed); a shared form-login session for the site (two paths in for people and assistants; the written fallback only if the first proof on the real Vaadin version fails).
+
+**History:**
+- 2026-12-03: was the role restriction alone; now account deletion and API keys are refused too; reason: neither is the content of the person.
 
 ---
 
@@ -338,11 +345,13 @@ Extending the module with write tools or an admin page does not change this shap
 
 ---
 
-## ADR-090: An administrator cannot delete their own account
+## ADR-090: An administrator cannot delete their own account; a delegated pass deletes none
 
 **Status:** Accepted
 
-**Changed:** 2026-11-19
+**Changed:** 2026-12-03
+
+**Verified:** 2026-12-03
 
 **Applied:** 1
 
@@ -350,7 +359,7 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Context:** An administrator may not change their own role, but could delete their own account. The only administrator could therefore remove themselves; the database then held users and no administrator, and nobody could become one again because the first-account rule counts non-deleted users.
 
-**Decision:** Deleting an account follows the same rule as changing a role: an administrator never deletes their own account. It is a plain authorization rule, `AuthorizationService.canDeleteAccount` (the account-edit rule, and not an administrator acting on their own id), required first by `UserDeleteService.delete`. The user list hides the delete button on the administrator's own row and the delete confirmation checks the rule again; the REST delete answers 403. Any other administrator can still delete that account.
+**Decision:** Deleting an account follows the same rule as changing a role: an administrator never deletes their own account. It is a plain authorization rule, `AuthorizationService.canDeleteAccount` (the account-edit rule, and not an administrator acting on their own id), required first by `UserDeleteService.delete`. The user list hides the delete button on the administrator's own row and the delete confirmation checks the rule again; the REST delete answers 403. Any other administrator can still delete that account. A delegated access pass deletes no account, the person's own included: `canDeleteAccount` refuses every pass, because the rule above restricts a role holder and a pass hides the role.
 
 **Rejected alternatives:** a "last administrator" guard that only counts active administrators before a delete, without a lock: two requests at the same moment can both pass.
 
@@ -358,6 +367,7 @@ Extending the module with write tools or an admin page does not change this shap
 
 **History:**
 - 2026-11-19: was a plain self-delete rule with the same-moment removal of two administrators accepted as a limit; now `UserService.delete` and `UserService.save` also refuse to remove the last active administrator under an advisory lock; reason: two administrators removing each other at once could leave none.
+- 2026-12-03: was a rule about roles only; now a pass is refused outright; reason: hiding the role from a pass would have let the pass of an administrator delete that administrator.
 
 ---
 

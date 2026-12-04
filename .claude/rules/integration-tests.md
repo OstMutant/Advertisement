@@ -30,7 +30,7 @@ Java package root: `org.ost.integrationtests`
   `marketplace-rest-api`'s controllers, real `MockMvc` bound to the real `WebApplicationContext`
   (`MockMvcBuilders.webAppContextSetup(...)`, real security filter chain included) driving real
   requests through the full stack (REST → orchestrator → starters → Postgres) end to end — no
-  mocks anywhere in the chain. The REST stack class list has one home, `RestApiTestStack` (`support/`), shared by `@Level3ScenarioTest`, the signed-pass test and the MCP end-to-end test. `RestApiTestAutoConfig` (`support/`) supplies the web/security/JSON
+  mocks anywhere in the chain. The REST stack class list has one home, `RestApiTestStack` (`support/`), shared by `@Level3ScenarioTest`, the signed-pass tests (which mint passes through `PassIssuerStub`) and the MCP end-to-end test. `RestApiTestAutoConfig` (`support/`) supplies the web/security/JSON
   autoconfiguration layer on top of `RepositoryTestAutoConfig`'s DB list.
 - **Operation coverage (Level 3)** — `OperationCoverageTest` (runs last through `junit-platform.properties`' `ClassOrderer$OrderAnnotation`) fails the build when an HTTP-mapped operation of `org.ost.restapi` was never reached by a `@Level3ScenarioTest`, and logs the statuses seen per operation. `AbstractRestApiScenarioTest` records every request that reached a handler (method, path pattern, status) in `ExercisedOperations` (`support/`). A deliberate gap goes into `level3/operation-coverage-allowlist.txt` as `METHOD /path # reason`; an entry for an operation that is now covered or gone also fails the build. The test is skipped unless every Level 3 class ran, so a single-class `-Dtest` run stays green. Only a `@Level3ScenarioTest` class counts toward that coverage, also when a test of another level extends `AbstractRestApiScenarioTest`. The `*MatrixScenarioTest` classes cover, per operation, the roles, validation, `If-Match` (missing 400, stale 412), unknown id, conflict and rate-limit cases; every write with optimistic locking requires `If-Match`, and a missing header is a 400.
 
@@ -134,6 +134,8 @@ helper, keep spec/test-specific logic local otherwise.
 - `org.ost.integrationtests.support.PromotionTestSupport` — a `@TestConfiguration` that wires the promotion
   starter plus the orchestrator beans `FeedbackAccessService` depends on, for level-2 contexts that list
   orchestrator beans one by one instead of loading `OrchestratorAutoConfiguration`.
+- `org.ost.integrationtests.support.AbstractRestApiScenarioTest` — base class of the Level 3 REST scenario tests (and of the signed-pass tests in `level2/restapi`): cleans the database, builds the real security-chain MockMvc and provides the helpers that register users and issue their keys.
+- `level2.restapi.PassIssuerStub` — a package-private test helper that signs passes with its own RSA key and publishes that key at a loopback stub address; the signed-pass tests use it instead of a real issuer.
 - `org.ost.integrationtests.support.OverlappingTransactions.run(transactionManager, jdbcClient, first, second)` — runs two operations so
   their transactions overlap: the first stays open until the second is seen blocked on a lock or finished, then commits; the race tests use it to prove a lock-guarded invariant.
 - `org.ost.integrationtests.support.TestDataCleaner.cleanAll(jdbcClient)` — deletes every row from

@@ -19,6 +19,7 @@ import org.ost.orchestrator.services.AuthorizationService;
 import org.ost.orchestrator.services.FeedbackAccessService;
 import org.ost.orchestrator.services.ProviderProfileReadService;
 import org.ost.orchestrator.services.UserActorNameService;
+import org.ost.orchestrator.spi.CredentialScopeHook;
 import org.ost.orchestrator.spi.UiLabelHook;
 import org.ost.platform.advertisement.model.AdKind;
 import org.ost.platform.audit.spi.AuditPort;
@@ -116,6 +117,9 @@ class FeedbackAccessServiceTest extends AbstractPostgresIntegrationTest {
 
     @MockitoBean
     private AuditPort auditPort;
+
+    @MockitoBean
+    private CredentialScopeHook credentialScopeHook;
 
     @Autowired
     private FeedbackAccessService feedbackAccessService;

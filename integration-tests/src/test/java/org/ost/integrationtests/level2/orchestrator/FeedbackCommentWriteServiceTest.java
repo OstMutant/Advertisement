@@ -15,6 +15,7 @@ import org.ost.orchestrator.services.FeedbackAccessService;
 import org.ost.orchestrator.services.FeedbackCommentWriteService;
 import org.ost.orchestrator.services.ProviderProfileReadService;
 import org.ost.orchestrator.services.UserActorNameService;
+import org.ost.orchestrator.spi.CredentialScopeHook;
 import org.ost.orchestrator.spi.UiLabelHook;
 import org.ost.platform.advertisement.model.AdKind;
 import org.ost.platform.core.model.EntityType;
@@ -36,6 +37,7 @@ import org.springframework.boot.validation.autoconfigure.ValidationAutoConfigura
 import org.springframework.context.annotation.Bean;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.util.UUID;
 
@@ -85,6 +87,9 @@ class FeedbackCommentWriteServiceTest extends AbstractPostgresIntegrationTest {
             };
         }
     }
+
+    @MockitoBean
+    private CredentialScopeHook credentialScopeHook;
 
     @Autowired
     private FeedbackCommentWriteService feedbackCommentWriteService;
