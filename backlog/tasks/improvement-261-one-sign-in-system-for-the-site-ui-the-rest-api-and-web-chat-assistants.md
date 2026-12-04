@@ -5,6 +5,29 @@
 **Priority:** high
 **When:** execution starts with phase 0 (the plan below is complete and its decisions are accepted); web-chat access in [improvement-257](../completed/tasks/improvement-257-mcp-tool-layer-duplicates-the-rest-api-find-the-simplest-way-to-remove-it.md) depends on it; [improvement-262](improvement-262-assistant-created-content-is-limited-marked-and-reviewable-spam-and-abuse-protection.md) is blocked on it
 
+## Resume point (2026-12-04)
+
+Phases 0, 1, 2 and 5 are done and their gates passed; the last code commit is `fef88515` on
+`feature/improvement-261-sign-in-server`. **Next: phase 3 (sign-in server)**. Nothing issues passes yet.
+
+- **Before any code:** check the phase 3 plan (written 2026-11-23) against the code as it is now and against the Spring
+  Security 7.1.2 jar; present each step for approval on its own.
+- **Shape:** the "sign-in server" is a role (the OAuth authorization server) inside the same application, process and port,
+  with its own security chains and tables. `auth-spring-boot-starter` holds the server; `marketplace-app` joins it to the
+  password check of the user starter (the two starters do not see each other); `scripts/` and `.env` carry the `AUTH_*`
+  variables; the tests go to `integration-tests`.
+- **To settle against the server:** the accepted pass `typ` and an issuer with a trailing slash (step 2.3).
+- **Parallel work:** check steps 3.3, 3.4 and 3.6 for shared files before running them side by side.
+- **Gate:** `/deep-review` and `/code-review`, `/sync-docs`, `/check-architecture-map`, `bash scripts/ci.sh`.
+- **Open, not decided:** whether API keys keep full rights; the settings are read seven times in one page load (measured
+  in the phase 2 work); improvement-133 names a method that no longer exists (nothing written there).
+- **Working agreements of the previous account:** when an approved Haiku agent refuses, retry once and then ask; write
+  into improvement-133 or improvement-223 only on an explicit request; never start `ci.sh` while a run is active (it wipes
+  the runner's copy); do not pass a flaky test by raising timeouts or adding waits; `platform-commons` own tests add no
+  Sonar coverage, so such tests go to `integration-tests`.
+- **State of the machine:** the application runs at `http://localhost:8081` with probe accounts "Loop Probe"; the CI
+  containers are up (`/docker-clean` frees them).
+
 ## Execution status and resume point (snapshot of 2026-11-24)
 
 **2026-12-02:** `feature/backlog-work` is merged into this branch (`994f47d1`). **The phase 1 gate passed** (see the two gate sections below): review, documentation sync, architecture-map check and the full CI (1209 unit and 1257 integration tests, 73 Playwright tests, API collection flows 786 steps passed and 2 skipped, Sonar quality gate passed, lint, ShellCheck, manifests). The gate is committed as `57ad6ca2`. Phases 2 and 5 are done and their gates passed (2026-12-03, 2026-12-04); **next: phase 3 (sign-in server)**. The bullets below describe the earlier snapshot. The local cluster database was not checked for the old change set (no cluster context in this session); reset it before the next cluster deploy if it holds `01-apikey-schema`.
@@ -220,7 +243,7 @@ Gate as above. Done when the build, the tests and `ArchitectureRulesTest` are gr
 
 ### Phase 2 — Seam
 
-**2.1 Mapping table, port and orchestrator service.** Executor: sonnet. Depends on 1. **Done 2026-12-03** (1212 unit and 1267 integration tests green; not committed).
+**2.1 Mapping table, port and orchestrator service.** Executor: sonnet. Depends on 1. **Done 2026-12-03** (1212 unit and 1267 integration tests green).
 - `user-spring-boot-starter/src/main/resources/db/user-changelog/changes/01-user-schema.xml`: a new change set
   `01-user-external-identity-schema` after `01-user-preferences-schema`; no existing change set changes, so no database reset; the file's
   `Description:` header names the table. Table `user_external_identity`: `id` BIGSERIAL PK; `issuer` VARCHAR(255) not null; `subject`
@@ -370,7 +393,7 @@ Gate as above; done when nothing changed for users and the tests are green.
 
 ### Phase 5 — Pass rights (executed right after phase 2)
 
-Checked against the code on 2026-12-03; **code and tests done on 2026-12-03** (two parallel agents; 1257 unit and 1303 integration tests green; not committed). The two records are changed; the phase gate is running. Every role decision of the orchestrator and the REST adapter goes through
+Checked against the code on 2026-12-03; **code and tests done on 2026-12-03** (two parallel agents; 1257 unit and 1303 integration tests green). The two records are changed. Every role decision of the orchestrator and the REST adapter goes through
 `AuthorizationService.isAdmin`/`isModerator`; the other role checks are data integrity (`UserService`, last administrator) or the
 site's own chain (actuator), which accepts no pass.
 
@@ -407,7 +430,7 @@ the title of the account deletion record names the pass too. Then `/sync-docs`, 
 
 **Phase 5 gate (2026-12-04):** the review fixes are applied; full CI green (1257 unit and 1303 integration tests, 73 Playwright tests,
 API collection flows 786 steps passed and 2 skipped, Sonar quality gate passed with no code smells). `/sync-docs` on the phase diff
-found corrections, applied on 2026-12-04 (**the phase 5 gate is passed; not committed**): where forwarder implementors live (orchestrator and platform rules), how
+found corrections, applied on 2026-12-04 (**the phase 5 gate is passed**, commit `fef88515`): where forwarder implementors live (orchestrator and platform rules), how
 `EntityExistenceService` holds its ports (orchestrator rules and README), the `config/health` package (application rules), the write
 scope check in the REST README's data flow, two rows of the integration-tests README and two entries of its rules.
 
