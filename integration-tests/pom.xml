@@ -110,6 +110,13 @@
             <artifactId>spring-boot-starter-test</artifactId>
         </dependency>
 
+        <!-- AuthorizationServerSchemaTest drives Spring's own JDBC services against the auth schema; the plain jar brings no auto-configuration. -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-oauth2-authorization-server</artifactId>
+            <scope>test</scope>
+        </dependency>
+
         <!-- AbstractPostgresIntegrationTest (src/main/java) uses @Tag, so junit-jupiter-api must
              be visible at compile scope here, not just test scope via spring-boot-starter-test. -->
         <dependency>

@@ -6,9 +6,7 @@ import jakarta.servlet.http.HttpSession;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.ost.platform.core.FailureRateLimiter;
 import org.ost.platform.core.TooManyAttemptsException;
-import org.ost.platform.user.model.EmailAddress;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -18,27 +16,22 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.stereotype.Service;
 
-import java.time.Duration;
-
 /** Handles login with per-IP-and-email failure rate limiting and session-id rotation on success. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class AuthService {
 
-    private static final int MAX_LOGIN_ATTEMPTS = 5;
-
-    private final FailureRateLimiter loginLimiter = new FailureRateLimiter(MAX_LOGIN_ATTEMPTS, Duration.ofMinutes(15));
-
     private final AuthenticationManager authenticationManager;
     private final SecurityContextRepository securityContextRepository;
     private final HttpServletRequest request;
     private final HttpServletResponse response;
+    private final LoginAttemptLimiter loginLimiter;
 
     public boolean login(@NonNull String email, @NonNull String rawPassword) {
-        String key = request.getRemoteAddr() + "|" + new EmailAddress(email).value();
+        String key = loginLimiter.key(request.getRemoteAddr(), email);
         try {
-            loginLimiter.checkAllowed(key, "Too many failed login attempts, try again later");
+            loginLimiter.checkAllowed(key);
         } catch (TooManyAttemptsException ex) {
             log.warn("Login blocked (rate limit): email={}", email);
             throw ex;

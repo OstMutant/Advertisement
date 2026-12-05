@@ -8,6 +8,7 @@ any of them. No business logic lives here — only the shapes other modules agre
 
 - **`core.*`** — cross-cutting types shared by every module: `ComponentFactory` (top-level) and the
   `OptionalComponentUnavailableException` it throws when an optional component is not installed,
+  `AuthServerSessionKeys` (the session attribute of the sign-in server's own login session),
   `core.model` (`ActionType`, `ChangeEntry`, `EntityRef`, `EntityType`, `SqlColumn`, `SqlPredicate`,
   `SupportedLocales`), `core.config`
   (`CleanupProperties`), `core.spi` (`CurrentActorHook`), `core.validation` (`ValidRange`).

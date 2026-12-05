@@ -108,7 +108,7 @@ public class ApiSecurityConfig {
                 : keys.authenticate(authentication);
     }
 
-    // An anonymous class, not a lambda: the post processor is matched to the filter by its generic type.
+    // Builds the post processor that sets the failure handler, as an anonymous class because it is matched to the filter by its generic type.
     private static ObjectPostProcessor<BearerTokenAuthenticationFilter> failureHandling(BearerAuthenticationFailureHandler handler) {
         return new ObjectPostProcessor<>() {
             @Override

@@ -41,6 +41,7 @@ public final class TestDataCleaner {
                 "promotion_placement",
                 "feedback_comment", "feedback_rating",
                 "feedback_aggregate", "feedback", "feedback_content",
+                "oauth2_refresh_token_use", "oauth2_authorization_consent", "oauth2_authorization", "oauth2_registered_client",
                 "api_key",
                 "user_external_identity",
                 "user_preferences",

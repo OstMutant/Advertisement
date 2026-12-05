@@ -165,8 +165,8 @@ yet — not zero.
 | ADR-080 (marketplace-app) | marketplace-mcp | Accepted (Taxon-specific portion reversed by ADR-081; Advertisement/ProviderProfile portions remain Accepted) | 2026-11-15 | 2 | External REST API list endpoints — filter/sort bind onto the existing domain DTOs, pagination uses RFC 8288 `Link` + `X-Total-Count` headers, never an envelope or Spring HATEOAS |
 | ADR-079 (marketplace-app) | marketplace-app | Accepted |  |  | Build-enforced ArchUnit rule blocks direct `TaxonPort.replaceAssignments()` calls from starters; the diagram category it superseded is removed |
 | ADR-079 (marketplace-app) | docs/architecture/scripts | Accepted |  |  | Build-enforced ArchUnit rule blocks direct `TaxonPort.replaceAssignments()` calls from starters; the diagram category it superseded is removed |
-| ADR-078 (marketplace-app) | marketplace-app | Accepted | 2026-12-03 | 1 | External REST API authentication — long-lived bearer API-key, not OAuth2 |
-| ADR-078 (marketplace-app) | marketplace-mcp | Accepted | 2026-12-03 | 1 | External REST API authentication — long-lived bearer API-key, not OAuth2 |
+| ADR-078 (marketplace-app) | marketplace-app | Accepted | 2026-12-04 | 1 | External REST API authentication — a long-lived bearer API key for scripting, beside signed passes from the sign-in server |
+| ADR-078 (marketplace-app) | marketplace-mcp | Accepted | 2026-12-04 | 1 | External REST API authentication — a long-lived bearer API key for scripting, beside signed passes from the sign-in server |
 | ADR-001 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | All Vaadin UI consolidated in marketplace-app |
 | ADR-002 (marketplace-app) | marketplace-app | Accepted |  |  | No JPA / no Hibernate — JdbcClient + inline SQL |
 | ADR-003 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 | 1 | Inline SQL repository style — no descriptor layer |

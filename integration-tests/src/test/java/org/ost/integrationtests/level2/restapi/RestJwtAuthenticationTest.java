@@ -86,7 +86,7 @@ class RestJwtAuthenticationTest extends AbstractRestApiScenarioTest {
         assertThat(PASSES.keyRequests()).isZero();
     }
 
-    // Runs before any pass was checked: with cached keys, a fetch over the rate limit would not be attempted.
+    // Answers 503 for a pass while the key address is down, the API key still working; runs before any key is cached.
     @Test
     @Order(2)
     void unreachableKeyAddress_answersServiceUnavailable() throws Exception {

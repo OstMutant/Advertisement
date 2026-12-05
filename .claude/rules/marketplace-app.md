@@ -302,7 +302,8 @@ Translation keys — single consolidated enum:
   signed-in request always has a current user. It is created in `SecurityConfig`, never a bean. A site session is ended
   only through `AuthService.logout()`, because Vaadin installs its own security context holder strategy after the beans
   are built, so an object that captured the strategy earlier clears the wrong context.
-- Login (`AuthService.login()`) and registration (`UserPort.register()` → `UserService.register()`)
+- Login (`AuthService.login()` and the sign-in server's `/login` through `SubjectAuthenticationProvider`, which share one
+  `LoginAttemptLimiter`) and registration (`UserPort.register()` → `UserService.register()`)
   are rate-limited via an in-memory Caffeine cache (5 attempts / 15 min), counting only real
   failures — never successes (see `.claude/nav/adr-index.md`).
 - `application-prod.yml` sets `server.forward-headers-strategy: native`: Tomcat takes the client
@@ -326,8 +327,8 @@ Translation keys — single consolidated enum:
 → SPI interface naming (`*Port`, `*Hook`): `.claude/rules/platform-commons.md`
 
 ### Package structure
-- `config/` — app-level Spring configuration (`config/db/`, `config/ui/`, `config/seo/`, `config/health/` for sub-domains)
-- `services/auth/` — authentication (`AuthService` — login/logout + rate limiting, `AuthContextService` — current-user context, read by the actor id the authentication names; `CurrentUserMemo` — its per-request memo)
+- `config/` — app-level Spring configuration (`config/db/`, `config/ui/`, `config/seo/`, `config/health/`, `config/auth/` — the sign-in server's login chain `AuthServerLoginConfig` and `SiteLoginProperties` — for sub-domains)
+- `services/auth/` — authentication (`AuthService` — login/logout, `LoginAttemptLimiter` — the shared failed-sign-in counter, `SubjectAuthenticationProvider` — the password check that signs a person in under the stable subject for the sign-in server, `AuthContextService` — current-user context, read by the actor id the authentication names; `CurrentUserMemo` — its per-request memo)
 - `services/i18n/` — `I18nKey` enum, `I18nService`, `I18nServiceImpl`, `LocaleProvider`, `InstantFormatter`
 - `services/security/` — `AccessEvaluator` (delegates role/ownership checks to `marketplace-orchestrator`'s `AuthorizationService` — see `.claude/rules/marketplace-orchestrator.md`)
 - `spi/` — thin, dedicated forwarders over a UI-shell resource, implementing the `UiLabelHook`/`SessionActorHook` SPIs that `marketplace-orchestrator`'s own `AuditDomainHookImpl`/`CurrentActorHookImpl`/`ActivityEnrichHookImpl` call through — see `.claude/rules/marketplace-orchestrator.md`'s "Forwarder SPI pattern" for the full table. `UiLabelHookImpl` wraps `I18nService` (`translateActorDeletedSuffix`, `labelFor(AdKind)`, `noMediaPlaceholder()` — one interface, since all three wrap the same resource); `SessionActorHookImpl` wraps `AuthContextService`. `CurrentUserMemo` (`services/auth/`) implements `CurrentUserChangeHook`. Three more forwarder SPIs are implemented directly by an existing class in its own natural package instead of a dedicated `spi/` wrapper, since each already owns the wrapped resource: `UiLocaleHookImpl` (`ui/views/services/`) implements `UiLocaleHook` over the UI-scoped `LocaleProvider`; `SettingsPaginationService` (`ui/views/services/pagination/`) implements `SettingsChangeHook`; `AuthContextService` (`services/auth/`) implements `CurrentUserHook` against `SecurityContextHolder`. `AuditActivityEnrichHook`'s implementation, `ActivityEnrichHookImpl`, lives in `marketplace-orchestrator` — see `.claude/rules/marketplace-orchestrator.md`.

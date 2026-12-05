@@ -63,8 +63,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @TestPropertySource(properties = "spring.datasource.hikari.maximum-pool-size=2")
 class FeedbackCommentWriteServiceTest extends AbstractPostgresIntegrationTest {
 
-    /** {@link UiLabelHook} is only implemented in marketplace-app in production (not a dependency
-     *  of integration-tests) -- this stub satisfies UserActorNameService's transitive dependency. */
+    /** Stands in for the {@link UiLabelHook} that only marketplace-app implements, which UserActorNameService needs. */
     @TestConfiguration
     static class StubUiLabelHookConfig {
         @Bean

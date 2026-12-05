@@ -1,0 +1,61 @@
+package org.ost.marketplace.services.auth;
+
+import org.junit.jupiter.api.Test;
+import org.ost.platform.core.TooManyAttemptsException;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/** Tests the shared failed-sign-in counter: five failures lock a key, a success or another key does not. */
+class LoginAttemptLimiterTest {
+
+    private final LoginAttemptLimiter limiter = new LoginAttemptLimiter();
+
+    @Test
+    void keyJoinsTheRemoteAddressAndTheEmail() {
+        String key = limiter.key("1.2.3.4", "a@example.com");
+
+        assertThat(key).startsWith("1.2.3.4|");
+        assertThat(key).isNotEqualTo(limiter.key("5.6.7.8", "a@example.com"));
+    }
+
+    @Test
+    void fiveFailuresLockTheKey() {
+        String key = limiter.key("1.2.3.4", "a@example.com");
+        failTimes(key, 5);
+
+        assertThatThrownBy(() -> limiter.checkAllowed(key)).isInstanceOf(TooManyAttemptsException.class);
+    }
+
+    @Test
+    void fourFailuresDoNotLockTheKey() {
+        String key = limiter.key("1.2.3.4", "a@example.com");
+        failTimes(key, 4);
+
+        assertThatCode(() -> limiter.checkAllowed(key)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void clearingTheKeyUnlocksIt() {
+        String key = limiter.key("1.2.3.4", "a@example.com");
+        failTimes(key, 5);
+
+        limiter.clear(key);
+
+        assertThatCode(() -> limiter.checkAllowed(key)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void failuresOfOneKeyDoNotLockAnother() {
+        failTimes(limiter.key("1.2.3.4", "a@example.com"), 5);
+
+        assertThatCode(() -> limiter.checkAllowed(limiter.key("1.2.3.4", "b@example.com"))).doesNotThrowAnyException();
+    }
+
+    private void failTimes(String key, int times) {
+        for (int i = 0; i < times; i++) {
+            limiter.recordFailure(key);
+        }
+    }
+}

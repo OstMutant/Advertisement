@@ -930,11 +930,13 @@ instead of build-time).
 
 ---
 
-## ADR-078: External REST API authentication — long-lived bearer API-key, not OAuth2
+## ADR-078: External REST API authentication — a long-lived bearer API key for scripting, beside signed passes from the sign-in server
 
 **Status:** Accepted
 
-**Verified:** 2026-12-03
+**Changed:** 2026-12-04
+
+**Verified:** 2026-12-04
 
 **Applied:** 1
 
@@ -943,13 +945,14 @@ instead of build-time).
 **Context:** Building an external, Postman/Swagger-testable REST API (`marketplace-rest-api`) needed
 a real authentication mechanism beyond the existing Vaadin session login. The API serves
 programmatic/script access to a user's own account (external integrations, Playwright test
-seeding) — not third-party apps acting on behalf of a user. Considered reshaping the
-credential-issuance endpoint into a genuine OAuth2 client-credentials flow, since that is what
-Postman natively auto-refreshes without a custom script, and OpenAPI models declaratively via
-`securitySchemes: oauth2`.
+seeding). Considered reshaping the credential-issuance endpoint into a genuine OAuth2
+client-credentials flow, since that is what Postman natively auto-refreshes without a custom script,
+and OpenAPI models declaratively via `securitySchemes: oauth2`. People and web-chat assistants,
+which a key cannot serve (it is long-lived and carries every right of its owner), come in with a pass
+of the sign-in server instead.
 
-**Decision:** Kept the simpler, already-implemented pattern: a per-user, long-lived, revocable
-bearer API key (`POST /api/api-keys` issues it behind HTTP Basic auth; `Authorization: Bearer
+**Decision:** For scripting the simpler, already-implemented pattern stays: a per-user, long-lived,
+revocable bearer API key (`POST /api/api-keys` issues it behind HTTP Basic auth; `Authorization: Bearer
 <key>` authenticates every other call, resolved via `ApiKeyAuthenticationProvider` →
 `ApiKeyManagementService`). This is the same pattern Stripe, GitHub, OpenAI, and Anthropic's own
 API use for exactly this use case (a user scripting against their own account) — a legitimate,
@@ -958,8 +961,14 @@ standard pattern in its own right, not a simplified OAuth2. Key hashing is SHA-2
 low-entropy human password against offline brute-force; it buys nothing for an already-random
 256-bit token and would add real latency to every authenticated request.
 
-The MCP server (`marketplace-mcp`) reuses this credential unchanged: an agent's connection carries
-the person's own key, the module forwards the `Authorization` header to the REST API as received,
+Beside the key, a signed pass of the sign-in server is accepted: `PassDecoderFactory` checks the signature
+(the signing keys are fetched from the issuer at a limited rate), the issuer, the audience (`<issuer>/api` or
+`<issuer>/mcp`) and the expiry, and refuses key-bound passes; the person is the local user the subject maps to.
+A pass holds no administrator or moderator right, cannot manage API keys or delete an account, and a write needs
+the scope `marketplace.own`.
+
+The MCP server (`marketplace-mcp`) reuses these credentials unchanged: an agent's connection carries
+the person's own key or pass, the module forwards the `Authorization` header to the REST API as received,
 holds no credential of its own and never authenticates on the caller's behalf, so every tool call
 is authorized, rate-limited and audited as that account.
 
@@ -969,15 +978,18 @@ is authorized, rate-limited and audited as that account.
 - **`mcp-server-security` (community project)** — OAuth2 with JWT only, a basic API-key mode, not
   endorsed by Spring AI, and no stated Spring Boot 4 compatibility; the forwarded key needs none
   of it.
-- **OAuth2 client-credentials flow** — the natural fit for Postman/Swagger's native no-script
-  auto-auth, but solves a different problem: delegated third-party authorization, multiple
-  registered clients, short-lived token rotation. None apply here (no third-party apps, one
-  "client" = the account owner). Doing it properly would need a refresh-token mechanism, a
-  client-registration concept, and scopes — solving problems this app doesn't have, purely so
-  Postman's UI doesn't need a 5-line pre-request script. Rejected as disproportionate complexity
-  (YAGNI) for the actual requirement.
+- **OAuth2 client-credentials flow as the scripting key** — the natural fit for Postman/Swagger's native
+  no-script auto-auth, but solves a different problem: delegated third-party authorization, multiple
+  registered clients, short-lived token rotation. None apply to a person scripting their own account (one
+  "client" = the account owner); third-party clients are served by the sign-in server, not by reshaping the
+  key. Doing it for the key would need a refresh-token mechanism, a client-registration concept, and
+  scopes, purely so Postman's UI doesn't need a 5-line pre-request script. Rejected as disproportionate
+  complexity (YAGNI) for the actual requirement.
 - **bcrypt/`PasswordEncoder` for key hashing** — no benefit for an already-high-entropy random
   token; only adds latency.
+
+**History:**
+- 2026-12-04: was the API key as the only credential of the REST API, OAuth2 rejected; now a signed pass of the sign-in server is accepted beside the key, the key staying for scripting; reason: web-chat assistants accept only a standard sign-in and a key is long-lived and carries every right of its owner.
 
 ---
 

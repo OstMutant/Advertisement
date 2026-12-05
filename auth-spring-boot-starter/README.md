@@ -1,9 +1,10 @@
 # auth-spring-boot-starter
 
-Auto-configures the API-key credential domain — issuance, resolution, listing, and revocation of
+Auto-configures the credential domain: the API-key credential domain — issuance, resolution, listing, and revocation of
 per-user bearer API keys, which authenticate callers of the external
 `marketplace-rest-api` module; issuing a key itself uses HTTP Basic (see [`marketplace-app/DECISIONS.md`](../marketplace-app/DECISIONS.md) for why a long-lived bearer key
-was chosen over OAuth2 for this).
+was chosen for scripting) — and the sign-in server, an OAuth 2.0 authorization server that issues signed
+passes to the site, web-chat assistants and the REST API (only in a servlet application with `marketplace.auth.server.enabled` true; an `issuer` alone names an external issuer that the REST API trusts).
 
 ## What it provides
 
@@ -19,6 +20,22 @@ was chosen over OAuth2 for this).
   `ApiKeyManagementService`/`UserDeleteService`, which `marketplace-rest-api`'s `ApiKeyController`/
   `ApiKeyAuthenticationProvider` and `marketplace-app`'s account API keys tab go through — this starter
   is never imported directly by any of them).
+
+### Sign-in server (`org.ost.auth.server`)
+
+- **Protocol** (`config/AuthorizationServerConfig`): authorization code with PKCE and consent, token, key set, metadata,
+  open dynamic client registration; the chain runs before every other chain and matches only these endpoints.
+- **Clients** (`client/`): every self-registered client becomes a public client — authentication method none, PKCE and
+  consent required, scope `marketplace.own`, the configured token lifetimes (`ClientSettingsPolicy`). A client whose id is a URL
+  is read from its metadata document (`cimd/`): https only, no redirects, 3 s timeouts, 64 KiB at most, blocked
+  internal addresses, a 5-minute cache, the stored copy standing in while the document cannot be reached and a 404 or 410
+  refusing the client.
+- **Passes** (`token/`): the audience is the requested `resource` (default `/mcp`) and `client_id` is added, no role;
+  a public client refreshes by `client_id` alone, each refresh token once — a second use revokes the whole grant
+  (`RefreshTokenReuseGuard`).
+- **Limits** (`limits/OpenEntranceLimitFilter`, `cimd/CimdDocumentFetcher`): per client address, registrations and requests naming a URL client are counted and answered 429 over the limit (`marketplace.auth.limits.*`); at most 8 client metadata documents are fetched at once and a refused document is remembered for a minute.
+- **Clean-up** (`services/AuthorizationServerCleanupService`, on the shared `app.cleanup` schedule): expired authorizations,
+  clients no authorization refers to, consents of missing clients and used-token records.
 
 ## Data flow
 
@@ -45,6 +62,11 @@ via `ApiKeyPort.deleteAllForActor`, an application-level cascade, not a DB-level
 (unique), `key_prefix` (first ~10 chars in the clear, for a human-readable list without ever
 re-showing the secret), `label`, `created_at`, `last_used_at`, `revoked_at`.
 
+The sign-in server adds `oauth2_registered_client`, `oauth2_authorization` (with `created_at`),
+`oauth2_authorization_consent` and `oauth2_refresh_token_use` (token hash and authorization id of every refresh token
+already exchanged) in the same change set, all without FKs. Spring's own schema is followed, with `blob` as `TEXT`, `timestamp` as
+`TIMESTAMPTZ` and client id columns 2048 wide because a client's id can be its URL.
+
 ## Dependencies
 
 - `platform-commons` — `ApiKeyPort`/`ApiKeySummaryDto`, in their own `apikey.spi`/`apikey.dto`
@@ -53,6 +75,9 @@ re-showing the secret), `label`, `created_at`, `last_used_at`, `revoked_at`.
 - No dependency on `user-spring-boot-starter` — `api_key.actor_id` carries no FK, so this
   starter's own Liquibase changelog can run against a database that has never seen
   `user-spring-boot-starter` at all.
+- Spring Security's OAuth 2.0 authorization server, Apache HttpClient 5 (reads client metadata documents), Jackson 3 and
+  Caffeine for the sign-in server; `platform-commons` also holds `AuthServerSessionKeys`, the session attribute the
+  application's login chain shares with the server's own chain.
 - Called only by `marketplace-orchestrator`, through `ApiKeyPort` — no Vaadin flow authenticates
   with an API key, which is why this stayed its own starter rather than folding into
   `user-spring-boot-starter` despite the natural credential-domain fit.

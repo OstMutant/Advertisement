@@ -123,10 +123,8 @@ else
   # copy below) when SKIP_VAADIN=true -- its target/classes and jar are missing the Vaadin frontend
   # bundle in that case, and both this shared volume path and $ARTIFACT are read by other callers
   # (sonar, deploy-and-run.sh/e2e) that need the real thing, not a partial one. ──────────
-  # Module list derived from root pom.xml (excluding integration-tests) instead of hand-maintained --
-  # a separately hardcoded copy here silently drifted out of sync before (confirmed directly:
-  # auth-spring-boot-starter/marketplace-rest-api were missing, so scripts/sonar/run.sh's
-  # sonar.java.binaries pointed at directories that were never populated).
+  # Module list derived from root pom.xml (excluding integration-tests), so scripts/sonar/run.sh's sonar.java.binaries
+  # always points at populated directories.
   TARGET_CLASSES_DIR=/root/.m2/target-classes
   mkdir -p "$TARGET_CLASSES_DIR"
   # Pure grep/sed, not python3 -- this script runs inside the minimal (JDK-only) build container,
@@ -187,7 +185,7 @@ trap - ERR
 # against each other. They touch different target/ dirs too (query-lib/marketplace-app/
 # marketplace-orchestrator/marketplace-rest-api/marketplace-mcp vs integration-tests), so no output collision either.
 run_unit_tests() {
-  # Module list derived from root pom.xml (modules with their own src/test/java), never hand-maintained: a hardcoded copy silently skipped html-sanitizer-lib's tests.
+  # Module list derived from root pom.xml (modules with their own src/test/java), never hand-maintained.
   ALL_UNIT_MODULES=$(sed -n '/<modules>/,/<\/modules>/p' "$ROOT/pom.xml" \
     | grep -oE '<module>[^<]+</module>' | sed -E 's#</?module>##g' \
     | grep -v '^integration-tests$' \

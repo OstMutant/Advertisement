@@ -126,6 +126,20 @@ class PassDecoderFactoryTest {
         }
     }
 
+    @Test
+    void passWithoutAudience_isABadPass_notAnError() throws IOException, JOSEException {
+        RSAKey key = newKey("k");
+        try (KeyAddress address = new KeyAddress(key)) {
+            JwtDecoder decoder = PassDecoderFactory.create(properties(address.port()));
+            SignedJWT pass = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.getKeyID()).build(),
+                    new JWTClaimsSet.Builder().issuer(ISSUER).subject("s")
+                            .expirationTime(Date.from(Instant.now().plusSeconds(300))).build());
+            pass.sign(new RSASSASigner(key));
+
+            assertThatThrownBy(() -> decoder.decode(pass.serialize())).isInstanceOf(BadJwtException.class);
+        }
+    }
+
     private static void assertCannotBeChecked(JwtDecoder decoder, String pass) {
         assertThatThrownBy(() -> decoder.decode(pass))
                 .isInstanceOf(JwtException.class)

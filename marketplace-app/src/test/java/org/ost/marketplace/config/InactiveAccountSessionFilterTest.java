@@ -7,6 +7,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.ost.marketplace.services.auth.AuthContextService;
 import org.ost.marketplace.services.auth.AuthService;
+import org.ost.marketplace.services.auth.LoginAttemptLimiter;
 import org.ost.platform.user.dto.UserDto;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -115,7 +116,8 @@ class InactiveAccountSessionFilterTest {
 
     private InactiveAccountSessionFilter newFilter() {
         return new InactiveAccountSessionFilter(authContextService,
-                new AuthService(mock(AuthenticationManager.class), mock(SecurityContextRepository.class), request, response));
+                new AuthService(mock(AuthenticationManager.class), mock(SecurityContextRepository.class), request, response,
+                        new LoginAttemptLimiter()));
     }
 
     private void run(InactiveAccountSessionFilter filter) throws Exception {

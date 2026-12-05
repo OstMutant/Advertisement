@@ -5,28 +5,16 @@
 **Priority:** high
 **When:** execution starts with phase 0 (the plan below is complete and its decisions are accepted); web-chat access in [improvement-257](../completed/tasks/improvement-257-mcp-tool-layer-duplicates-the-rest-api-find-the-simplest-way-to-remove-it.md) depends on it; [improvement-262](improvement-262-assistant-created-content-is-limited-marked-and-reviewable-spam-and-abuse-protection.md) is blocked on it
 
-## Resume point (2026-12-04)
+## Resume point (2026-12-05)
 
-Phases 0, 1, 2 and 5 are done and their gates passed; the last code commit is `fef88515` on
-`feature/improvement-261-sign-in-server`. **Next: phase 3 (sign-in server)**. Nothing issues passes yet.
+Phases 0, 1, 2, 3, 3a and 5 are done. The gate of phase 3 passed on 2026-12-05 (deep review of the server package and of the tracked changes, code review, documentation sync, map check, full CI). Nothing of phases 3 and 3a is committed: it is all in the working tree and the index of `feature/improvement-261-sign-in-server` (last commit `c66d6922`). **Next: phase 4 (pages and the site's sign-in).**
 
-- **Before any code:** check the phase 3 plan (written 2026-11-23) against the code as it is now and against the Spring
-  Security 7.1.2 jar; present each step for approval on its own.
-- **Shape:** the "sign-in server" is a role (the OAuth authorization server) inside the same application, process and port,
-  with its own security chains and tables. `auth-spring-boot-starter` holds the server; `marketplace-app` joins it to the
-  password check of the user starter (the two starters do not see each other); `scripts/` and `.env` carry the `AUTH_*`
-  variables; the tests go to `integration-tests`.
-- **To settle against the server:** the accepted pass `typ` and an issuer with a trailing slash (step 2.3).
-- **Parallel work:** check steps 3.3, 3.4 and 3.6 for shared files before running them side by side.
-- **Gate:** `/deep-review` and `/code-review`, `/sync-docs`, `/check-architecture-map`, `bash scripts/ci.sh`.
-- **Open, not decided:** whether API keys keep full rights; the settings are read seven times in one page load (measured
-  in the phase 2 work); improvement-133 names a method that no longer exists (nothing written there).
-- **Working agreements of the previous account:** when an approved Haiku agent refuses, retry once and then ask; write
-  into improvement-133 or improvement-223 only on an explicit request; never start `ci.sh` while a run is active (it wipes
-  the runner's copy); do not pass a flaky test by raising timeouts or adding waits; `platform-commons` own tests add no
-  Sonar coverage, so such tests go to `integration-tests`.
-- **State of the machine:** the application runs at `http://localhost:8081` with probe accounts "Loop Probe"; the CI
-  containers are up (`/docker-clean` frees them).
+- **First:** commit phases 3 and 3a, on the owner's command only. Phase 3a (limits on the open entrances) was written after the gate; its tests cover it, and a full CI run after it is still to be made, no separate `/code-review` of its diff ran.
+- **Facts phase 4 relies on:** the server is switched on by `marketplace.auth.server.enabled` (`AUTH_SERVER_ENABLED`, true in the dev and prod files); an `issuer` alone names an external issuer. The login chain `AuthServerLoginConfig` (app) uses Spring's default form login on `/login` with a session key of its own (`AuthServerSessionKeys` in `platform-commons`), and `/oauth2/consent` has no page yet. The site client is not registered anywhere. The clean-up removes clients no authorization refers to after `app.cleanup.retention-days`, so the site client must be protected by id when phase 4 defines it. `SiteLoginProperties` holds only `issuer`, phase 4 extends it.
+- **Proof still to give (4.1):** the login pages and the site as an OIDC client on the real Vaadin version; the real `/login` form, the shared session key and the redirect back are proven by no test yet (the scenario tests sign in through a test-only chain).
+- **Open, not decided:** whether API keys keep full rights; the settings are read seven times in one page load (measured in the phase 2 work); improvement-133 names a method that no longer exists (nothing written there); the committed `sonar.token` in `scripts/sonar/sonar-project.properties` is for the owner to rotate; the drift found by the documentation sync outside this task is not filed (one new task, not one per finding).
+- **State of the databases:** `remarks` and a column of the `01` change sets changed in place (D7); every development, CI and cluster database that holds `01-auth-schema` or `01-user-schema` must be reset once.
+- **Working agreements:** when an approved Haiku agent refuses, retry once and then ask (in the phase 3 work three Haiku agents refused edits even with the approval relayed; the read-only audit agents and the test writers were not refused); write into improvement-133 or improvement-223 only on an explicit request; never start `ci.sh` while a run is active (it wipes the runner's copy); do not pass a flaky test by raising timeouts or adding waits; `platform-commons` own tests add no Sonar coverage, so such tests go to `integration-tests`.
 
 ## Execution status and resume point (snapshot of 2026-11-24)
 
@@ -150,6 +138,8 @@ Execution order: **0, 1, 2, 5, 3, 4, 6, 7, 8** (the rights of a pass come before
 | 2. Seam | Mapping table in `user-spring-boot-starter`; REST accepts standard JWT next to API keys; one principal shape, no type branching | Nothing changed for users, tests green |
 | 5. Pass rights | `CredentialScopeHook` and the marker authority; every administrator and moderator decision point refuses a restricted pass | Tests for an administrator and a moderator with a restricted pass |
 | 3. Sign-in server | Four tables and the protocol configuration in the new starter; DCR, own CIMD, renewal passes with reuse detection, signing key, pass content | Integration tests for DCR and CIMD; a restart disconnects nobody |
+| 3a. Limits on the open entrances | The sign-in server's unauthenticated entrances (registration, URL clients, authorize and token requests) get a bounded, remembered document lookup and per-source limits; the blocklist of the document fetch is completed | Flood tests: concurrent fetches bounded, repeated refusals answered from memory, the 21st registration of an hour refused with 429 |
+| 3b. The Sonar token stays out of the repository | The local Sonar token is written by a script into a tracked file and gets committed with every regeneration; it moves to a git-ignored file that the existing self-healing check creates when it is missing or invalid | planned |
 | 4. Pages and the site's sign-in | Proof against Vaadin 25.3.5 first; login and consent pages; the site as an OIDC client; Playwright; old dialog removed last | Full Playwright run green |
 | 6. `/mcp` | `/mcp` validates passes and describes itself; sign-in at the first write; the two audiences | Any other audience is refused |
 | 7. End to end | Scenario and restart tests; a local walk-through with Claude Code, then a real web-chat client (connect, sign in, create a provider profile, create an advertisement, hit a validation error, recover) | The scenario of this task passes |
@@ -441,11 +431,11 @@ different things in phase 2).
 
 ### Phase 3 — Sign-in server (in `auth-spring-boot-starter`)
 
-**3.1 Tables.** Executor: sonnet. Depends on 1.
+**3.1 Tables.** Executor: sonnet. Depends on 1. **Done 2026-12-04** (all four tables in the `01` change set; `AuthorizationServerSchemaTest` covers all four; uncommitted).
 `auth-spring-boot-starter/src/main/resources/db/auth-changelog/changes/01-auth-schema.xml` (new change sets in the file of step 1.1): `oauth2_registered_client`,
 `oauth2_authorization` and `oauth2_authorization_consent`, column for column from the 7.1.2 jar's
 `oauth2-registered-client-schema.sql`, `oauth2-authorization-schema.sql` and `oauth2-authorization-consent-schema.sql`, with every `blob` → `TEXT` and every
-`timestamp` → `TIMESTAMPTZ`. And `oauth2_refresh_token_use` (`token_hash` CHAR(64) PK, SHA-256 hex;
+`timestamp` → `TIMESTAMPTZ`. Verified against the 7.1.2 jar on 2026-12-04: `oauth2_registered_client.id` and `client_id`, and `registered_client_id` in `oauth2_authorization` and `oauth2_authorization_consent`, are `VARCHAR(2048)` instead of the jar's 100, because a CIMD client's id is its URL (the id stays `VARCHAR(100)` where Spring generates it, as in `oauth2_authorization.id`). The columns are written into the `01` change set in place (D7), no `02`. And `oauth2_refresh_token_use` (`token_hash` CHAR(64) PK, SHA-256 hex;
 `authorization_id` VARCHAR(100) not null; `used_at` TIMESTAMPTZ not null default now()), index (`authorization_id`), no FK
 (row cleanup in 3.6). `remarks` on every table and column. All of them are in the one `01` file included from `auth-changelog-master.xml`.
 Test: `level1/auth/AuthorizationServerSchemaTest` saves and reads one `RegisteredClient` and one `OAuth2Authorization` through
@@ -475,6 +465,14 @@ Test: `level1/auth/AuthorizationServerSchemaTest` saves and reads one `Registere
   and `authorization_response_iss_parameter_supported` only if the executor proves in the 7.1.2 source that `iss` is sent.
 - Tests (3.7).
 
+Refinements checked against the code on 2026-12-04 (approved; split into 3.2a pom and properties, 3.2b variable wiring, 3.2c protocol classes). **3.2a and 3.2b done 2026-12-04** (`AuthServerProperties` with `AuthServerPropertiesTest`, 5 tests green; the `AUTH_*` variables in `.env`, both profile files, Compose, `run.sh`, `run-local.bat`, `INFRASTRUCTURE.md`); **3.2c done 2026-12-04** (`AuthorizationServerConfig`, `AuthorizationServerBeans`, `RegisteredClientRepositoryConfig`, `ClientSettingsPolicy`, `ResourceAudienceTokenCustomizer`, `AuthorizationRequestValidator`, `AllowedResources`, `AuthServerSessionKeys`; 30 level 1 tests green; the running chain is proven only by 3.7); uncommitted:
+- The server configuration is `@ConditionalOnProperty("marketplace.auth.issuer")` and `@ConditionalOnWebApplication`, as the REST API's pass path is off without an `issuer`; contexts without the key (level 1 tests, absence tests) start unchanged.
+- `AUTH_SIGNING_KEY` is the base64 of the PKCS#8 private key (one line, no PEM header), so the repo-root `.env`, Compose and `run.sh` carry it without multi-line values; `AuthServerProperties` decodes it.
+- 3.2c checked against the 7.1.2 sources on 2026-12-04: `http.oauth2AuthorizationServer(...)` exists and `getConfigurer(...).getEndpointsMatcher()` gives the matcher; open registration is `clientRegistrationEndpoint(e -> e.openRegistrationAllowed(true))` at `/oauth2/register` (OIDC registration is off unless asked for, so there is one registration path to police) and the metadata then lists `registration_endpoint` itself; `code_challenge_methods_supported` is `S256` by default; `client_id_metadata_document_supported` is not a built-in claim (added through `authorizationServerMetadataCustomizer`); the response carries no `iss`, so `authorization_response_iss_parameter_supported` is not advertised; no `resource` support exists, so the `resource` parameter is read from the stored authorization request or the token request (extra parameters) and `invalid_target` is a plain string, not a constant; the access token `aud` defaults to the client id and the customizer replaces it; the extra check on the authorization request goes through `OAuth2AuthorizationCodeRequestAuthenticationProvider.setAuthenticationValidator` composed with the public `DEFAULT_REDIRECT_URI_VALIDATOR` and `DEFAULT_SCOPE_VALIDATOR` (the provider adds grant type, PKCE and prompt checks around it); the default redirect check lets a loopback client change its port, which is kept (RFC 8252).
+- The `site-client.*` keys and `AUTH_SITE_CLIENT_*` variables move to phase 4 (nothing reads them in phase 3).
+- The Kubernetes scripts are not touched here (phase 5.3 owns them); the local CI starts the application through `deploy-and-run.sh`, so `run.sh` and the Compose file cover it.
+- Setting `AUTH_ISSUER` in dev switches the REST API's pass path on (its record reads the same key); the JWKS is then fetched from `<internal-base-url>/oauth2/jwks`.
+
 **3.3 CIMD (D1 = A2, own code).** Executor: opus. Depends on 3.2.
 - `org.ost.auth.server.client.CimdDocumentFetcher`: Apache HttpClient 5 (Boot-managed) with a `DnsResolver` that drops loopback,
   site-local, link-local, any-local, multicast, `fc00::/7` and IPv4-mapped forms of these at connect time, which also closes DNS rebinding.
@@ -482,11 +480,20 @@ Test: `level1/auth/AuthorizationServerSchemaTest` saves and reads one `Registere
   profile), follows no redirects, uses 3 s connect and read timeouts, accepts 64 KiB at most and treats any non-200 as an error.
 - `CimdClientResolver`: it parses the document, requires `client_id` equal to the URL, requires `redirect_uris` to be present and
   `token_endpoint_auth_method` absent or `none`, builds a `RegisteredClient` with `ClientSettingsPolicy`, and caches it in Caffeine for 5 min.
+- A `client_id` URL longer than 2048 characters is refused (the column width of 3.1).
 - `CimdRegisteredClientRepository implements RegisteredClientRepository`, the only `RegisteredClientRepository` bean, defined in one
   configuration class `RegisteredClientRepositoryConfig`. A URL-shaped `clientId` is resolved (fresh, through the cache) and upserted into the
   JDBC table (D11), so that `findById` after a restart (the token endpoint, refresh) works from the stored row. Every other id goes to
   `JdbcRegisteredClientRepository`.
 - Source to adapt: `lukas-grigis/spring-oauth2-mcp-cimd` (MIT); record its commit in the class Javadoc's `@see`, not as a ticket.
+
+**3.3 done 2026-12-04** (package `org.ost.auth.server.cimd`: `CimdClientIdUrl`, `CimdAddressPolicy`, `CimdDnsResolver`, `CimdDocumentFetcher`, `CimdClientResolver`, `CimdRegisteredClientRepository`, `CimdProperties`; `RegisteredClientRepositoryConfig` now builds the only `RegisteredClientRepository`; 81 level 1 tests green with a loopback document server; the running authorize and token endpoints are proven only by 3.7; uncommitted). Refinements for 3.3 checked against the code on 2026-12-04 (approved):
+- The Caffeine cache sits in `CimdRegisteredClientRepository`, not in the resolver: the upsert must follow a fresh fetch only, which the cache loader there guarantees (`Cache.get(url, loader)`; a loader exception is not cached). `CimdClientResolver` only parses, validates and builds.
+- The token endpoint and the refresh call `findByClientId` as well, so "no dependence on the document host" is met by stale-if-error: when the fetch fails (connection, timeout, blocked address, non-200, oversized) the stored row of that id is returned, and an unknown id gives `null`. A document that is fetched but invalid never falls back (the client is refused and the stored row is left as it was). `findById` always reads the stored row.
+- A refused client answers `null` from `findByClientId`, which Spring turns into `invalid_client`; the reason is logged, never returned to the caller.
+- Redirect URIs get the checks of Spring's own registration validator (parseable, no fragment, a scheme, no unsafe scheme); the exact match with the request stays Spring's.
+- The client id URL must be https (http only with `marketplace.auth.cimd.allow-loopback`), have a host and a path other than `/`, no user info, no fragment, no `.` or `..` segment, at most 2048 characters (the column width). Blocked addresses add `0.0.0.0/8` and `100.64.0.0/10` to the planned list.
+- Dependencies: `httpclient5` (managed by Boot) and `caffeine` (as in the user starter); the document is read with Jackson 3 (`JsonMapper`).
 
 **3.4 Renewal passes: public clients, rotation, reuse detection.** Executor: opus. Depends on 3.2.
 Design (documented in the starter rule file and in the new decision record):
@@ -506,6 +513,14 @@ Design (documented in the starter rule file and in the new decision record):
   token of that grant dies), logs a security warning and answers `invalid_grant`. The unique key makes two
   concurrent uses race-safe. Access passes already issued stay valid until they expire (at most 15 min); this is accepted and documented.
   There is no grace window (0 s).
+- **3.4 done 2026-12-04** (`PublicClientRefreshTokenGenerator`, `PublicClientRefreshAuthenticationConverter` and `Provider`, `RefreshTokenUseRepository`, `RefreshTokenReuseGuard`, one `OAuth2TokenGenerator` bean; 83 level 1 tests green in the auth package including `RefreshRotationIntegrationTest`, 7 cases; the running token endpoint is proven only by 3.7; uncommitted). Found while testing: a `List.of` audience cannot be read back from the stored claims (Spring's JSON allowlist), so `aud` is written as `Collections.singletonList`. For the phase gate: `.claude/rules/auth-spring-boot-starter.md` and the starter README still describe only the API keys.
+- Refinements checked against the 7.1.2 sources on 2026-12-04 (approved):
+  - The stock `OAuth2RefreshTokenGenerator` refuses a refresh token only for a public client on the `authorization_code` grant; on the `refresh_token` grant it generates one. `PublicClientRefreshTokenGenerator` therefore only has to lift that one refusal; the authorization-code provider asks the generator whenever the client has the `refresh_token` grant type.
+  - The stock `PublicClientAuthenticationProvider` always demands a `code_verifier` of the code grant, so a refresh by a method-`none` client fails with `invalid_grant`; the own converter and provider come first in the client-authentication lists and return a token only for `grant_type=refresh_token` with a `client_id` and no client secret (no `client_id` is refused with `invalid_request`).
+  - After a rotation the old token is no longer found, so a reuse cannot be traced to its grant through the authorization service. `RefreshTokenReuseGuard` therefore looks the token's hash up in `oauth2_refresh_token_use` first (a hit means reuse, the stored `authorization_id` names the grant to remove), and otherwise claims the hash with the found authorization's id. The whole guard runs in one transaction (a second claim of the same hash waits for the first to commit, so two parallel uses give one success and one revoked grant); the revocation is committed before `invalid_grant` is thrown, and a failed refresh rolls its claim back so a failed attempt does not use the token up.
+  - `ProviderManager` tries the next provider after an `AuthenticationException`, so the guard replaces the stock refresh provider in the token-endpoint list instead of standing beside it.
+  - The token generator becomes one `OAuth2TokenGenerator` bean (JWT with the customizer, opaque access, own refresh generator); the configurer then uses it for every grant.
+  - The hash is the SHA-256 hex of `ApiKeyHasher`, which already lives in this starter.
 - Tests: `RefreshRotationIntegrationTest` covers these cases. A refresh returns a new refresh token and the old one fails. A reuse of the old one revokes
   the new one too. Two parallel refreshes with one token give one success and a revoked grant. A public client without `client_id` is refused.
   The refresh of another client's token is refused. The audience of the new access pass never exceeds the audience of the original grant
@@ -515,17 +530,31 @@ Design (documented in the starter rule file and in the new decision record):
 - `marketplace-app/.../config/auth/AuthServerLoginConfig`: an `@Order(4)` `SecurityFilterChain` matching `/login`, `/oauth2/consent` and
   `/auth-assets/**`, with `formLogin(loginPage("/login"))` (Spring's default page in this phase) and the same
   `SPRING_SECURITY_CONTEXT_AUTH_SERVER` repository as 3.2. That key is the one constant `AuthServerSessionKeys.CONTEXT_KEY` in the starter,
-  which the app reads through the starter's public API package `org.ost.auth.server.api`. See the "Differences" section.
+  which the app reads from `platform-commons` (`org.ost.platform.core`). See the "Differences" section.
 - `marketplace-app/.../services/auth/SubjectAuthenticationProvider`: it delegates the password check to the user starter's
   `AuthenticationManager` bean and returns `UsernamePasswordAuthenticationToken.authenticated(subject, null, authorities)` with
   `subject = ActorIdentityService.subjectFor(issuer, actorId)`. Spring then uses the subject as the principal name and `sub`, and the
   stored principal is a plain `String` (no custom type in the JDBC JSON allowlist).
 
+**3.5 done 2026-12-04** (`LoginAttemptLimiter` shared by `AuthService` and `SubjectAuthenticationProvider`, `SiteLoginProperties`, `AuthServerLoginConfig`; 51 unit and architecture tests green in `marketplace-app`; the login chain with the shared session and the redirect back to the authorize request is proven only by 3.7; uncommitted). Found while working: the session key constant lives in `platform-commons` (`org.ost.platform.core.AuthServerSessionKeys`), because the app sees the starters only at run time, so the earlier "transitive dependency" bullet below no longer holds and the `api` package of the starter is gone; `EmailAddress` only trims and lower-cases, it does not validate the format. For the phase gate: `.claude/rules/marketplace-app.md` still says the login limit lives in `AuthService` and does not list `LoginAttemptLimiter`, `SubjectAuthenticationProvider` or `config/auth/`. Refinements for 3.5 checked against the code on 2026-12-04 (approved):
+- Spring generates its login page only when `loginPage` is not set, so the chain uses `formLogin(Customizer.withDefaults())` (page and processing URL `/login`); the saved authorization request lives in the shared session, so a successful sign-in returns to `/oauth2/authorize`.
+- The existing sign-in limits failures (5 per 15 minutes per client address and e-mail) inside `AuthService`; a new `/login` without it would allow unlimited password guessing. The limiter moves into a `LoginAttemptLimiter` component used by both `AuthService` and the new provider (one shared counter, so the two entrances do not give an attacker two budgets); a throttled attempt fails with `LockedException`.
+- The password check is the user starter's `AuthenticationManager` (its principal is the decimal user id); the provider maps that id to `ActorIdentityService.subjectFor(issuer, id)` and returns a token with the subject as principal and no authorities (the server chain needs an identity only, and no role is stored in the session or can reach a pass).
+- `marketplace.auth.issuer` is read by a minimal `SiteLoginProperties(issuer)` in the app, which phase 4 extends; the chain and provider exist only when the key is set.
+- `/oauth2/consent` is authenticated but has no page until phase 4 (3.7 posts the consent form directly).
+- The app reaches the session key constant through `platform-commons` (the orchestrator holds the starters at run time only).
+
 **3.6 Clean-up job.** Executor: sonnet. Depends on 3.1, 3.4. `org.ost.auth.server.services.AuthorizationServerCleanup`
 `@Scheduled(cron = "${marketplace.auth.cleanup-cron:0 30 3 * * *}")`, following the scheduling precedent in `AdvertisementAutoConfiguration`.
 It deletes DCR clients (not a URL id, not the site client) with no `oauth2_authorization` row issued in the last 30 days, expired
-`oauth2_authorization` rows, and `oauth2_refresh_token_use` rows older than the refresh TTL. The SQL lives in `AuthorizationServerCleanupRepository`. Flooding is out of scope
-(improvement-262). Test: `level1/auth/AuthorizationServerCleanupRepositoryTest`.
+`oauth2_authorization` rows, and `oauth2_refresh_token_use` rows older than the refresh TTL. The SQL lives in `AuthorizationServerCleanupRepository`. Flooding of the open entrances is phase 3a. Test: `level1/auth/AuthorizationServerCleanupRepositoryTest`.
+
+**3.6 done 2026-12-04** (`AuthorizationServerCleanupRepository`, `AuthorizationServerCleanupService`, `AuthorizationServerCleanupConfig`, column `oauth2_authorization.created_at`; `AuthorizationServerCleanupRepositoryTest`, 4 cases, green with the schema, rotation and API-key tests; the scheduler itself is proven only by 3.7; the site client is still to be protected by id in phase 4; uncommitted). Refinements for 3.6 checked against the code on 2026-12-04 (approved):
+- The scheduling precedent is not `@Scheduled`: every starter registers a `SchedulingConfigurer` bean with a `CronTrigger` over the shared `CleanupProperties` (`app.cleanup`: `retention-days`, `cron-expression`, `timezone`) and a `*CleanupService.cleanup(retentionDays)`. 3.6 follows it (`AuthorizationServerCleanupService`, a configuration class with `@EnableScheduling`, active only with the server), so there is no `marketplace.auth.cleanup-cron` key.
+- An abandoned consent leaves an `oauth2_authorization` row with a state and no token, which carries no timestamp, so it could never be told from a live one. The `01` change set gets `oauth2_authorization.created_at` (`TIMESTAMPTZ`, default `NOW()`, not null); Spring's INSERT and UPDATE name their columns, so the extra column is safe. An authorization expires when the latest of its token expiry times has passed, or, without any token, one day after `created_at`.
+- A client registered by DCR (an id that is not a URL) is removed when its `client_id_issued_at` is older than `retention-days` and no authorization refers to it any more (expired authorizations are removed first, so a client with a live grant stays). The plan's 30 days become the shared `retention-days`. The site client is protected by id once phase 4 defines it.
+- Consents whose client no longer exists are removed too (the original list missed them).
+- Refresh-token use rows older than the refresh token lifetime (`AuthServerProperties.refreshTokenTtl`) are removed. The SQL uses the database clock and interval parameters, no timestamp conversion.
 
 **3.7 Server tests.** Executor: sonnet. Depends on 3.2–3.6. `integration-tests/.../level3/auth/AuthorizationServerScenarioTest`
 (full app context on a random port, Testcontainers):
@@ -537,9 +566,56 @@ It deletes DCR clients (not a URL id, not the site client) with no `oauth2_autho
 - After a restart (a second context on the same database and the same key), the client, the refresh token and the old pass still work.
 - The pass is accepted by REST (2.3) and refused for admin operations (5.2 shape).
 
+**3.7 and 3.7b done 2026-12-04** (3.7b: `AuthorizationServerRestartTest`, a second context on the same database and signing key; the old pass is still accepted by REST, a registered client and a URL client renew their refresh tokens, the URL client with its document server gone; the scenario classes share `AbstractAuthorizationServerTest` and `TestLoginChain`; 16 cases green in total) (`level3/auth/AuthorizationServerScenarioTest`, 14 cases green over real HTTP: metadata, registration, URL clients, code flow with PKCE and consent, renewal with reuse revocation, refusals, a pass accepted by REST and refused for admin operations; the real login form is left to the phase 4 Playwright flow; uncommitted). The test found four faults the unit tests could not: the bean name `authorizationService` collided with the orchestrator service (the application would not start with an issuer set); the server chain needs a `JwtDecoder` bean (named `authorizationServerJwtDecoder`) for OIDC; Spring's default registration validator rejects any `scope`, so the registration provider takes the simple scope validator and the policy limits scopes; and `ProviderManager` tries the next provider after a refusal, so every replaced provider (authorization request, registration, refresh) removes the stock provider of its request type through `replacing(...)`. Refinements for 3.7 checked against the code on 2026-12-04 (approved):
+- The harness follows the MCP end-to-end test: `RestApiTestStack` with a pre-chosen free port (`webEnvironment = DEFINED_PORT`), the issuer `http://localhost:<port>`, a development signing key and `marketplace.auth.cimd.allow-loopback=true` set through `@DynamicPropertySource`, plain `java.net.http` with a cookie jar and no automatic redirects. The REST adapter then fetches the key set of the real server over HTTP, so "the pass is accepted by REST" is proven on the real path (the stub issuer of the older signed-pass tests is not used).
+- The login chain lives in `marketplace-app`, whose jar is repackaged and so cannot be a dependency of `integration-tests`. The test therefore signs the person in through a tiny test-only chain (`/test-login?subject=`, same `AuthServerSessionKeys.CONTEXT_KEY` repository, `@Order(4)`), and asserts that an anonymous `/oauth2/authorize` answers a redirect to `/login`. The real form, the shared session key and the redirect back are proven by the Playwright sign-in flow of phase 4.
+- The test needs no mock for the starters beyond what the MCP test already mocks (`S3Client`, `StorageService`).
+- The restart case (a second context on the same database and key) is a separate step 3.7b, after the main scenario passes.
+
 ADR-078 changes in the commit of 3.2/3.7 (the pass now exists) through `/record-decision`. Gate as above (`/deep-review`).
 
 ---
+
+### Phase 3a — Limits on the open entrances of the sign-in server (after phase 3, before phase 4) — done 2026-12-05
+
+What can be flooded today: three requests need no sign-in and each costs the server something. A request to `/oauth2/authorize` or `/oauth2/token` naming a URL `client_id` makes the server fetch that address (a request thread for up to about 6 seconds, and the server probes a host the sender chose); only a document that resolved is remembered, so each new or failing address costs a fresh fetch. Every distinct valid document is stored as a client row (up to 2048 characters of id each), kept until the clean-up removes it after `app.cleanup.retention-days`. `/oauth2/register` is open by design and creates a row per call. `ApiWriteRateLimitFilter` does not apply (it limits signed-in writes), and improvement-262 concerns content created through passes, not these entrances.
+
+**3a.1 Bounded and remembered lookups.** Executor: opus. Depends on 3.3.
+- `CimdDocumentFetcher`: a `Semaphore` of 8 permits taken with `tryAcquire()` around the fetch; no permit is a `CimdFetchException` ("busy"), so the stored copy stands in as for any unreachable host.
+- `CimdRegisteredClientRepository`: a second Caffeine cache, 60 seconds, of client ids whose lookup ended refused (`InvalidCimdDocumentException`, `CimdDocumentGoneException`); a repeat inside the window answers `null` without a fetch.
+- Tests (level 1, loopback stub): many parallel lookups of distinct slow addresses never hold more than 8 connections; a refused id is fetched once within the window.
+
+**3a.2 Per-source limits.** Executor: opus. Depends on 3.2.
+- `OpenEntranceLimitFilter` (starter, in the server chain before authentication) counts attempts per remote address with the shared `FailureRateLimiter`: registrations (`POST` of the registration endpoint) and requests naming a URL `client_id` on the authorization and token endpoints, each with its own limit; over the limit answers 429 with `Retry-After` and never reaches the endpoint.
+- `AuthLimitProperties` (`marketplace.auth.limits.*`, defaults in the record: 20 registrations per hour, 60 URL-client requests per minute); no new environment variable. The client address is the servlet remote address, which `server.forward-headers-strategy: native` makes the real one behind the proxy.
+- Tests (level 3, in the scenario classes): the 21st registration from one address in an hour is 429; the 61st URL-client request in a minute is 429; another address is unaffected.
+
+**3a.3 Complete the blocklist of the document fetch.** Executor: opus. Depends on 3.3.
+- `CimdAddressPolicy` unwraps the IPv4 embedded in NAT64 (`64:ff9b::/96`), 6to4 (`2002::/16`) and IPv4-compatible (`::/96`) addresses and applies the IPv4 rules to it, and adds `192.0.0.0/24`, `198.18.0.0/15` and `240.0.0.0/4`.
+- Tests: each of those forms is blocked, public addresses stay allowed.
+
+Gate as for every phase (`/code-review`, `/sync-docs`, `/check-architecture-map`, full CI); the rule files and the starter README name the limits.
+
+---
+
+### Phase 3b — The Sonar token stays out of the repository (after phase 3a, before phase 4)
+
+**Problem:** `ensure_sonar_token` already creates a new token when the stored one is missing or no longer valid, but it writes it into `scripts/sonar/sonar-project.properties`, a tracked file, so every regeneration shows up as a change and has been committed before. A token of a local server belongs in no commit.
+
+**Design:** the token lives in the git-ignored file `scripts/sonar/.sonar-token` (one line, the token). `ensure_sonar_token` takes that file instead of the properties file; a missing file counts as an invalid token, so it is created on the first run. `sonar-project.properties` carries no token; the scanner gets it as `-Dsonar.token`. One reader, `read_sonar_token <file>`, in the same script replaces the four copies of the `grep | cut | tr` line.
+
+| Step | File | Change |
+|---|---|---|
+| 3b.1 | `scripts/utils/ensure-sonar-token.sh` | `ensure_sonar_token <compose_file> <token_file> <sonar_url>`: reads the token with the new `read_sonar_token`, writes a regenerated one with `printf '%s\n' "$new_token" > "$token_file"`; new function `read_sonar_token <token_file>` prints the token or nothing when the file is absent; header and function comments follow the change |
+| 3b.2 | `scripts/sonar/sonar-project.properties` | the `sonar.token=` line and the words "and the local dev instance's auth token" in the header are removed |
+| 3b.3 | `scripts/sonar/run.sh` | `TOKEN_FILE="$ROOT/scripts/sonar/.sonar-token"`; `ensure_sonar_token "$COMPOSE_FILE" "$TOKEN_FILE" "$SONAR_URL"`; `SONAR_TOKEN=$(read_sonar_token "$TOKEN_FILE")` read once after that call, passed to the scanner as `-Dsonar.token="$SONAR_TOKEN"` and reused by the report step; the header paragraph on the self-healed token names the new file |
+| 3b.4 | `.claude/agents/sonar/ensure-token-and-launch.sh` | same file and `read_sonar_token` call; header Input line updated |
+| 3b.5 | `docs/architecture/scripts/model/metrics.sh`, `docs/architecture/scripts/generate-architecture-model.sh` | both read the token with `read_sonar_token` from the new file (the script sources `ensure-sonar-token.sh`); no token file still means no scan and `null` metrics, as before; the option text names the token file |
+| 3b.6 | `.gitignore` | `/scripts/sonar/.sonar-token` |
+| 3b.7 | `scripts/sonar/README.md`, `scripts/sonar/DECISIONS.md` | the README names the token file in its flow; the decision record that describes the token check gets the new location through `/record-decision` (content change, History line); the ADR index is regenerated |
+| 3b.8 | proof | `bash -n` and `shellcheck` on the five scripts; remove the token file and run `bash scripts/sonar.sh --no-gate`, which must create it and finish; run it again, which must reuse it; `git status` shows no change in `sonar-project.properties`; the final full CI |
+
+**Not done here:** the token already in the git history is not rewritten; it belongs to a throw-away local server (admin/admin) and the new run replaces it. Nothing in a cluster or CI image reads the properties token (searched `scripts/ci`, `ci.yaml`, `scripts/k8s*`).
 
 ### Phase 4 — Pages and the site's sign-in (U2)
 
@@ -688,7 +764,7 @@ Options, recommendation and reason of each decision; the owner accepted the reco
 - `.claude/rules/marketplace-orchestrator.md:212` (`CurrentUserHook` = "full `UserDto` + locale" from the principal). Becomes a lookup by id (2.2), and a new forwarder row is added (5.1).
 - `marketplace-app/src/test/java/org/ost/marketplace/architecture/ArchitectureRulesTest.java:111` (hard-coded `org.ost.apikey..`), `:126-127` (hook allow-list) and `:216-227` (no streams in `*HookImpl`, hence `CredentialScopeReader`).
 - `.claude/rules/user-spring-boot-starter.md:38-44` ("split into 4 narrow ports"). This adds a fifth, `UserIdentityPort` (a separate concern with separate callers, per the evidence rule in `platform-commons.md:95`). The refresh method of `UserAccountPort` is removed.
-- 3.5 needs one constant shared by the starter (3.2) and the app (the context key). Exposing it in a starter's public `api` package is new; the alternative is a property `marketplace.auth.session-context-key` read by both sides, which is chosen if the review finds the package exception unacceptable (`ArchitectureRulesTest.marketplace_must_not_import_starter_internals` blocks only `util`/`services`/`repository`).
+- 3.5 needs one constant shared by the starter (3.2) and the app (the context key). It lives in `platform-commons` (`org.ost.platform.core.AuthServerSessionKeys`): the application sees the starters only at run time, so a starter's own package could not be imported there.
 - `CLAUDE.md` guideline 7 / the starters' "no UI code": met. The starter holds security configuration only, and the pages stay in the app. `user-spring-boot-starter` already carries Spring Security, which is the precedent.
 
 ## Cost
@@ -847,6 +923,18 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - step 2.2 code and tests | subagent_type=general-purpose (sonnet) | tokens=322266 | tool_uses=45 | duration_s=340 | mode=background | batch=solo
 - step 2.1 code and tests | subagent_type=general-purpose (sonnet) | tokens=154781 | tool_uses=16 | duration_s=176 | mode=background | batch=solo
 - phase 1 documentation corrections | subagent_type=general-purpose (haiku) | tokens=95648 | tool_uses=8 | duration_s=87 | mode=background | batch=solo
+- phase 3 gate deep review of the tracked changes | subagent_type=deep-review-orchestrator | tokens=69363 | tool_uses=15 | duration_s=2790 | mode=background | batch=phase3-review
+- phase 3 gate deep review of the server package | subagent_type=deep-review-orchestrator | tokens=55223 | tool_uses=10 | duration_s=3044 | mode=background | batch=phase3-review
+- phase 3 gate code review | subagent_type=code-review (forked skill) | tokens=119846 | tool_uses=15 | duration_s=211 | mode=background | batch=phase3-review
+- sync-docs check: auth starter (phase 3) | subagent_type=general-purpose (haiku) | tokens=132424 | tool_uses=43 | duration_s=172 | mode=background | batch=sync-docs-3
+- sync-docs check: rest api (phase 3) | subagent_type=general-purpose (haiku) | tokens=129526 | tool_uses=32 | duration_s=272 | mode=background | batch=sync-docs-3
+- sync-docs check: marketplace app (phase 3) | subagent_type=general-purpose (haiku) | tokens=130173 | tool_uses=24 | duration_s=272 | mode=background | batch=sync-docs-3
+- sync-docs check: orchestrator, user, commons (phase 3) | subagent_type=general-purpose (haiku) | tokens=147692 | tool_uses=31 | duration_s=269 | mode=background | batch=sync-docs-3
+- sync-docs check: integration tests (phase 3) | subagent_type=general-purpose (haiku) | tokens=281250 | tool_uses=60 | duration_s=280 | mode=background | batch=sync-docs-3
+- sync-docs check: infra and tooling (phase 3) | subagent_type=general-purpose (haiku) | tokens=205465 | tool_uses=26 | duration_s=376 | mode=background | batch=sync-docs-3
+- CI failure logs (integration, docs, sonar) | subagent_type=dagu-analyst | tokens=94438 | tool_uses=18 | duration_s=n/a | mode=background | batch=ci-3
+- step 3.2 to 3.6 test writers (eleven test classes) | subagent_type=general-purpose (haiku) | tokens=n/a (about 80000 each) | tool_uses=n/a | duration_s=n/a | mode=background | batch=phase3
+- step 3.2 to 3.5 edits refused (three agents, the Approval Rule) | subagent_type=general-purpose (haiku) | tokens=203999 | tool_uses=5 | duration_s=n/a | mode=background | batch=phase3
 
 ### Script/command runs
 - scripts/build-and-test.sh --unit-test ArchitectureRulesTest --no-integration | duration_s=158 | mode=background | result=pass
@@ -864,13 +952,18 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - scripts/ci.sh --foreground (phase 5 gate) | duration_s=5480 (includes a pause of the machine) | mode=background | result=pass
 - scripts/ci.sh --foreground | duration_s=4789 (the compile stage includes a jump of the machine clock of about 56 minutes) | mode=background | result=pass
 - scripts/build-and-test.sh --unit --integration --sandbox --archunit-metrics | duration_s=742 | mode=background | result=pass
+- scripts/build-and-test.sh --no-unit --integration-test <auth classes> (phase 3, about twenty runs) | duration_s=n/a | mode=background | result=pass
+- scripts/ci.sh (phase 3 gate, first run) | duration_s=1208 | mode=background | result=partial (integration, sonar and docs failed)
+- scripts/ci.sh (phase 3 gate, after the switch of the server) | duration_s=1348 | mode=background | result=pass
+- docs/architecture/scripts/check-architecture-model-freshness.sh | duration_s=n/a | mode=background | result=pass
 
 ### Commands used
-- /code-review | uses=3 | failed=0 | note=found an architecture rule that stopped covering a renamed starter, and two bugs of a deleted account's session
-- /deep-review | uses=2 | failed=1 | note=the run was cut short before its cross-checks; found stale documents and duplication, no runtime bug
-- /sync-docs | uses=3 | failed=0 | note=one of the checker findings was wrong and was rejected after verification
-- /record-decision | uses=6 | failed=0 | note=name drift fixed in place with Verified stamps; four records changed with History lines
-- /check-architecture-map | uses=2 | failed=1 | note=the first call came back as rejected although the user rejected nothing
+- /code-review | uses=4 | failed=0 | note=found an architecture rule that stopped covering a renamed starter, two bugs of a deleted account's session and, in phase 3, a stale-copy hole, unthrottled lookups and gaps of the address blocklist
+- /deep-review | uses=4 | failed=1 | note=the phase 2 run was cut short before its cross-checks; the phase 3 runs found nothing, because its lenses look at structure and not at behaviour (the bugs of phase 3 came from the tests)
+- /sync-docs | uses=4 | failed=0 | note=two of the phase 3 checker findings (a script and a config file said to be missing) were wrong and were rejected after verification
+- /record-decision | uses=7 | failed=0 | note=name drift fixed in place with Verified stamps; five records changed with History lines; the sign-in server needed no new record
+- /check-architecture-map | uses=3 | failed=1 | note=the first call came back as rejected although the user rejected nothing
+- /ci | uses=2 | failed=1 | note=the first run failed on the integration stage (the server started without a key where an external issuer was meant), sonar and docs failed as its consequences; the second run passed in full
 
 ### Coverage
 - sync-docs | scope=phase 2 diff (83feddf5 and the uncommitted step 2.4) | in_scope=91 | covered=86 | not_covered=18 | not_covered_list=test method comments of the changed REST tests; method bodies of several changed app and orchestrator classes and tests; claims needing a build or a dependency tree; support classes without README rows | confirmed=n/a | rejected=n/a | corrected=14 | level=n/a
@@ -878,3 +971,6 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - review | scope=current (phase 5) | in_scope=24 | covered=22 | not_covered=2 | not_covered_list=docs/architecture/architecture-map.html (too large for the reviewers); docs/architecture/data/architecture-model.json (too large for the reviewers) | confirmed=1 | rejected=0 | corrected=0 | level=default
 - review | scope=83feddf5..4a816e47 | in_scope=75 | covered=73 | not_covered=2 | not_covered_list=docs/architecture/architecture-map.html (not read whole); docs/architecture/data/architecture-model.json (one long line seen only through search) | confirmed=5 | rejected=0 | corrected=0 | level=n/a
 - sync-docs | scope=task 261 | in_scope=56 | covered=92 | not_covered=20 | not_covered_list=DECISIONS.md of the changed modules (searched for the old names only); README and rule sections unrelated to the task; INFRASTRUCTURE.md claims unrelated to the auth starter and the manifests stage | confirmed=n/a | rejected=n/a | corrected=16 | level=n/a
+- review | scope=uncommitted changes (phase 3, tracked files only) | in_scope=16 | covered=14 | not_covered=2 | not_covered_list=.env (secrets file); the task file (not code) | confirmed=0 | rejected=0 | corrected=0 | level=default
+- review | scope=path auth-spring-boot-starter/src/main/java/org/ost/auth/server | in_scope=26 | covered=26 | not_covered=0 | not_covered_list=none | confirmed=0 | rejected=0 | corrected=0 | level=default
+- sync-docs | scope=task improvement-261 (phase 3) | in_scope=215 | covered=178 | not_covered=37 | not_covered_list=five rules files, five READMEs, eight DECISIONS.md, eight other backlog files, two navigation files, three generated map files and six more documents (not checked claim by claim in diff mode) | confirmed=n/a | rejected=n/a | corrected=25 | level=n/a

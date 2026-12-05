@@ -212,6 +212,13 @@ Key variables used by the application.
 | `APP_PUBLIC_URL` | Public base URL of the app itself — used to build absolute deep-link/OG/sitemap URLs; required in the `prod` profile (the app does not start without it) | `http://localhost:8080` |
 | `ADMIN_EMAIL` | The address of the administrator the application creates once, on a database with no accounts, together with `ADMIN_PASSWORD_HASH`; required in the `prod` profile (the app does not start without it). Registration never creates an administrator, a further one is made by an administrator | `admin.en@example.com` |
 | `ADMIN_PASSWORD_HASH` | The bcrypt hash of that administrator's password, never the password itself; required in the `prod` profile. Make it with `htpasswd -bnBC 10 "" '<password>' \| tr -d ':\n'`; in the repo-root `.env` put the hash in single quotes, in a Compose file write each `$` as `$$` | the bcrypt hash of the `.env` development password |
+| `AUTH_ISSUER` | The public address of the application as seen by browsers and clients; it is the issuer of every sign-in pass, so it must not change once passes exist; required in the `prod` profile, `run.sh` defaults it to the public address | `http://localhost:8080` |
+| `AUTH_INTERNAL_BASE_URL` | Optional; the address the application uses to reach its own sign-in endpoints, defaults to the issuer; `run.sh` sets the container's own port | `http://localhost:8080` |
+| `AUTH_SIGNING_KEY` | The Base64 of the PKCS#8 RSA private key that signs the passes; required in the `prod` profile. Make it with `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 \| openssl pkcs8 -topk8 -nocrypt -outform DER \| base64 -w0` | the development key of the repo-root `.env` |
+| `AUTH_SIGNING_KEY_ID` | The `kid` that names that key in the published key set; required in the `prod` profile | `dev-signing-key-1` |
+| `AUTH_SERVER_ENABLED` | Optional; whether this application runs its own sign-in server (`true`, the default). Set `false` when `AUTH_ISSUER` names an external issuer, which the REST API then only trusts | `true` (default) |
+| `AUTH_ACCESS_TOKEN_TTL` | Optional; lifetime of an access token | `15m` (default) |
+| `AUTH_REFRESH_TOKEN_TTL` | Optional; lifetime of a refresh token | `30d` (default) |
 | `MARKETPLACE_REGISTRATION_MAXPERHOUR` | Optional. Successful registrations allowed per client address per hour (`marketplace.registration.max-per-hour`); `run.sh` sets it to 100000 on the container it starts | `10` |
 
 ---

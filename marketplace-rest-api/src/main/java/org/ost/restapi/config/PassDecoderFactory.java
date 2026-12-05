@@ -50,7 +50,7 @@ class PassDecoderFactory {
         JwtTimestampValidator timestamps = new JwtTimestampValidator();
         timestamps.setAllowEmptyExpiryClaim(false);
         OAuth2TokenValidator<Jwt> audience = new JwtClaimValidator<Collection<String>>(JwtClaimNames.AUD,
-                values -> values.stream().anyMatch(properties.audiences()::contains));
+                values -> values != null && values.stream().anyMatch(properties.audiences()::contains));
         OAuth2TokenValidator<Jwt> subject = new JwtClaimValidator<String>(JwtClaimNames.SUB, StringUtils::hasText);
         List<OAuth2TokenValidator<Jwt>> validators = List.of(
                 timestamps, new JwtIssuerValidator(properties.issuer()), audience, subject, PassDecoderFactory::refuseKeyBound);
@@ -87,13 +87,13 @@ class PassDecoderFactory {
         }
     }
 
-    // A hanging key address must not hold request threads.
+    // Builds a retriever whose connect and read time out after two seconds, so a hanging key address cannot hold a request thread.
     private DefaultResourceRetriever boundedRetriever() {
         int timeout = Math.toIntExact(KEY_FETCH_TIMEOUT.toMillis());
         return new DefaultResourceRetriever(timeout, timeout, JWKSourceBuilder.DEFAULT_HTTP_SIZE_LIMIT);
     }
 
-    // A key-bound pass is only good together with a proof of the key, which a plain bearer request does not carry.
+    // Refuses a pass that carries a key-bound claim, as a plain bearer request cannot prove the key.
     private OAuth2TokenValidatorResult refuseKeyBound(Jwt jwt) {
         return jwt.hasClaim(CONFIRMATION_CLAIM)
                 ? OAuth2TokenValidatorResult.failure(new OAuth2Error(OAuth2ErrorCodes.INVALID_TOKEN, "Key-bound passes are not accepted", null))

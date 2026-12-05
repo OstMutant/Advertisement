@@ -4,7 +4,7 @@ paths: ["auth-spring-boot-starter/**"]
 
 ## auth-spring-boot-starter
 
-Auto-configures the credential domain: API keys, and later the sign-in server. Active whenever the jar is on the classpath.
+Auto-configures the credential domain: API keys, and the sign-in server (an OAuth 2.0 authorization server for the site, web-chat assistants and the REST API). The API keys are active whenever the jar is on the classpath; the sign-in server only in a servlet application with `marketplace.auth.server.enabled` true (an `issuer` alone names an external issuer that the REST API trusts).
 
 Java package root: `org.ost.auth`
 
@@ -21,6 +21,12 @@ Java package root: `org.ost.auth`
   with an already-revoked error (`ApiKeyAlreadyRevokedException`) for a revoked one
 - `ApiKeyPortImpl` — implements `ApiKeyPort`; thin delegation to `ApiKeyService`
 
+**Sign-in server** (`org.ost.auth.server`, switched on by `ConditionalOnAuthorizationServer`):
+- `config/` — `AuthorizationServerConfig` (the protocol security chain at the highest precedence, matching only the server's endpoints), `AuthorizationServerBeans` (JDBC authorization and consent services, the signing key set, `JwtDecoder`, settings, the token generator), `RegisteredClientRepositoryConfig` (the one `RegisteredClientRepository` bean and the document lookup behind it), `AuthorizationServerCleanupConfig` (the cleanup on the shared `app.cleanup` schedule), `AuthServerProperties` (the `marketplace.auth.*` keys; the signing key is the Base64 of a PKCS#8 RSA key; the `/mcp` address must be among `audiences`), `AuthLimitProperties` (`marketplace.auth.limits.*`).
+- `client/` — `ClientSettingsPolicy` (every self-registered client becomes a public client: method none, PKCE and consent required, scope `marketplace.own`, the configured token lifetimes), `PublicClientRefreshAuthenticationConverter`/`Provider` (a refresh authenticated by `client_id` alone).
+- `cimd/` — clients whose id is a URL: `CimdClientIdUrl`, `CimdAddressPolicy`, `CimdDnsResolver`, `CimdDocumentFetcher` (https, no redirects, 3 s timeouts, 64 KiB), `CimdClientResolver`, `CimdRegisteredClientRepository` (5-minute cache; the stored copy stands in while the document cannot be reached, a 404 or 410 refuses the client), `CimdProperties`, the two exceptions.
+- `token/` — `ResourceAudienceTokenCustomizer` (audience and `client_id`, no role), `PublicClientRefreshTokenGenerator`, `RefreshTokenReuseGuard` (each refresh token once; a second use revokes the grant); `limits/` — `OpenEntranceLimitFilter`; `authorization/` — `AuthorizationRequestValidator`; `resource/` — `AllowedResources`; `repository/` — `RefreshTokenUseRepository`, `AuthorizationServerCleanupRepository`; `services/` — `AuthorizationServerCleanupService`.
+
 **Autoconfiguration entry point:** `AuthAutoConfiguration` (`org.ost.auth.config`)
 
 ---
@@ -30,7 +36,10 @@ Java package root: `org.ost.auth`
 Liquibase changelog: `db/auth-changelog/auth-changelog-master.xml`
 Tables: `api_key` (`actor_id`, **no FK** — matches this codebase's actor-reference-column
 convention; a user's key rows are removed via `ApiKeyPort.deleteAllForActor`, called from
-`marketplace-orchestrator`'s `UserDeleteService`, not a DB-level cascade)
+`marketplace-orchestrator`'s `UserDeleteService`, not a DB-level cascade); `oauth2_registered_client`,
+`oauth2_authorization` (with `created_at`), `oauth2_authorization_consent` and `oauth2_refresh_token_use`,
+all in the same `01` change set, no FKs. They follow Spring's own schema with `blob` as `TEXT` and `timestamp` as
+`TIMESTAMPTZ`; the client id columns are 2048 wide because a client's id can be its URL.
 
 ---
 
@@ -52,3 +61,20 @@ convention; a user's key rows are removed via `ApiKeyPort.deleteAllForActor`, ca
 - `touchLastUsed()` is deliberately best-effort: it catches and logs any failure rather than
   propagating, since a failure to update `last_used_at` must never break the request the key is
   authenticating.
+- `ProviderManager` tries the next provider after a refusal, so the authorization-request, registration and
+  refresh providers are put in place of the stock ones (`AuthorizationServerConfig.replacing`); a stock provider
+  left beside them would accept what ours refused.
+- The server's bean names `oauth2AuthorizationService`, `oauth2AuthorizationConsentService` and
+  `authorizationServerJwtDecoder` are explicit: `authorizationService` is the name of the orchestrator's own service.
+- `aud` is written with `Collections.singletonList`: a `List.of` value cannot be read back from the stored claims
+  (Spring's JSON type allow-list).
+- The registration validator accepts any `scope` (`SIMPLE_SCOPE_VALIDATOR`) and `ClientSettingsPolicy` is the one
+  place that limits scopes, grants and the authentication method, for registered and URL clients alike.
+- `RefreshTokenReuseGuard` runs in one transaction, so two uses of one token give one success and one revoked grant,
+  and commits the revocation before answering `invalid_grant`.
+- The session key of the server's own login session is `AuthServerSessionKeys.CONTEXT_KEY` in `platform-commons`
+  (`core`): the application, which sees this starter only at run time, signs people in under it.
+- The entrances that need no sign-in are limited per client address by `OpenEntranceLimitFilter` (registrations per hour and requests naming a URL client per minute, 429 over the limit), a document fetch takes one of 8 permits (the stored copy stands in when none is free) and a refused document is not fetched again for a minute; `CimdAddressPolicy` also blocks an IPv4 address carried inside a NAT64, 6to4 or IPv4-compatible address.
+- The cleanup removes expired authorizations, clients no authorization refers to after `app.cleanup.retention-days`
+  (URL clients too, they are stored again when next used), consents of missing clients and used-token records older
+  than the refresh token lifetime.

@@ -40,12 +40,12 @@ public class AuthorizationService {
         return isAdmin(actor) || isModerator(actor) || (ownerId != null && isOwner(actor, ownerId));
     }
 
-    /** Admin or self only, never a moderator; mirrors marketplace-app's AccessEvaluator.canEditUserAccount. */
+    /** Admin or self only, never a moderator. */
     public boolean canEditAccount(@NonNull UserDto actor, @NonNull Long targetUserId) {
         return isAdmin(actor) || actor.id().equals(targetUserId);
     }
 
-    /** Admin editing another account only, never self; mirrors marketplace-app's AccessEvaluator.canEditRole. */
+    /** Admin editing another account only, never self. */
     public boolean canEditRole(@NonNull UserDto actor, @NonNull Long targetUserId) {
         return isAdmin(actor) && !actor.id().equals(targetUserId);
     }

@@ -26,7 +26,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Tests the login rate limiter in {@link AuthService} (5 attempts per 15 minutes, keyed on remote address and email); Caffeine time-based expiry is not exercised. */
+/** Tests the login rate limit {@link AuthService} applies through {@link LoginAttemptLimiter} (5 attempts per 15 minutes, keyed on remote address and email); Caffeine time-based expiry is not exercised. */
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
 
@@ -48,7 +48,7 @@ class AuthServiceTest {
 
     @BeforeEach
     void setUp() {
-        authService = new AuthService(authenticationManager, securityContextRepository, request, response);
+        authService = new AuthService(authenticationManager, securityContextRepository, request, response, new LoginAttemptLimiter());
         when(request.getRemoteAddr()).thenReturn(REMOTE_ADDR);
     }
 
@@ -57,7 +57,7 @@ class AuthServiceTest {
         SecurityContextHolder.clearContext();
     }
 
-    // doReturn/doThrow avoid invoking the mock while re-stubbing it within one test.
+    // Stubs the password check to authenticate, with doReturn so the mock is not invoked while stubbing.
     private void stubSuccess() {
         Authentication authentication = mock(Authentication.class);
         doReturn(authentication).when(authenticationManager).authenticate(any());

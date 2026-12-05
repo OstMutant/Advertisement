@@ -28,7 +28,7 @@
  *   full suite: bash playwright/run.sh e2e --ux.
  * Uses: @playwright/test.
  * Env: None.
- * Input: ./_fixtures (test, expect, createUser, unique), ./_helpers (screenshot,
+ * Input: ./_fixtures (test, expect, createUser, pageAs, unique), ./_helpers (screenshot,
  *   closeNotification, accountOverlay), ./_flows/auth.flow (runFillLoginFormFlow, runSubmitLoginFlow,
  *   runCancelLogoutFlow, runLogoutFlow), ./_flows/signup.flow (runSignUpFlow),
  *   ./_flows/language-switch.flow (runSwitchToUkrainianFlow, runSwitchToUkrainianLoggedInFlow,
