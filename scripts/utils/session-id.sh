@@ -17,6 +17,6 @@ export SESSION_ID="${SESSION_ID:-$(date -u +%Y%m%d%H%M%S)}"
 write_session_info() {
   local dir="$1" script="$2"
   mkdir -p "$dir" 2>/dev/null || return 0
-  printf 'SESSION_ID=%s\nscript=%s\ntimestamp=%s\n' "$SESSION_ID" "$script" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-    > "$dir/session-info.txt" 2>/dev/null || true
+  { printf 'SESSION_ID=%s\nscript=%s\ntimestamp=%s\n' "$SESSION_ID" "$script" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    > "$dir/session-info.txt"; } 2>/dev/null || true
 }
