@@ -13,11 +13,17 @@
  *     logout dialog -> confirm logout.
  *   - "user -- locale persists across logout and re-login": login -> switch to UK -> logout ->
  *     login -> UK locale active -> switch to EN -> logout -> login -> EN locale active -> logout.
- *   - "wrong password -- login rejected with an error, user stays logged out": fill wrong password
- *     -> submit -> invalid-credentials notification -> header settings button not visible.
- *   - "new user exceeds login attempts -- 5 wrong passwords in mixed letter case rejected, 6th blocked with
- *     too-many-attempts message, correct password still blocked during lockout": sign up a unique
- *     e-mail -> 5 rejected attempts -> 6th blocked -> correct password blocked.
+ *   - "wrong password -- ...": the sign-in server's /login page answers with the error text and the
+ *     header settings button stays hidden.
+ *   - "new user exceeds login attempts -- ...": sign up a unique e-mail -> 5 rejected attempts ->
+ *     6th blocked -> correct password blocked, all as text on the /login page.
+ *   - "user signs in through the header button -- ...": the header entry URL, the return to the
+ *     original route, the signed-in e-mail in the header and the account name in its overlay.
+ *   - "visitor with a Ukrainian UI -- ...": the language of the sign-in page; "user with a saved
+ *     Ukrainian locale -- ...": the language of the site after the return.
+ *   - "user signs out -- ...": no console error or failed response, the next sign-in asks for the password.
+ *   - "a foreign continue address -- ...": the person stays on the site's own origin.
+ *   - "signed-in user opens the sign-in entry again -- ...": returned to the site with no password prompt.
  *   Per test -- API key self-service:
  *   - "user reviews and revokes own API keys": open the account API keys tab (empty state) -> two
  *     REST-issued keys listed by label and prefix, never the key value -> cancel keeps the key ->
@@ -29,7 +35,7 @@
  * Uses: @playwright/test.
  * Env: None.
  * Input: ./_fixtures (test, expect, createUser, pageAs, unique), ./_helpers (screenshot,
- *   closeNotification, accountOverlay), ./_flows/auth.flow (runFillLoginFormFlow, runSubmitLoginFlow,
+ *   closeNotification, accountOverlay, closeOverlay), ./_flows/auth.flow (runFillLoginFormFlow, runSubmitLoginFlow,
  *   runCancelLogoutFlow, runLogoutFlow), ./_flows/signup.flow (runSignUpFlow),
  *   ./_flows/language-switch.flow (runSwitchToUkrainianFlow, runSwitchToUkrainianLoggedInFlow,
  *   runSwitchToEnglishLoggedInFlow), ./_flows/audit.flow (runVerifySettingsAfterSignupFlow), ./_flows/seed.flow (issueApiKeyViaApi),
@@ -42,7 +48,7 @@
  *   passes, non-zero otherwise.
  * ──────────────────────────────────────────────────────────────────────────── */
 const { test, expect } = require('./_fixtures');
-const { screenshot, closeNotification, accountOverlay } = require('./_helpers');
+const { screenshot, closeNotification, accountOverlay, closeOverlay } = require('./_helpers');
 const { runFillLoginFormFlow, runSubmitLoginFlow, runCancelLogoutFlow, runLogoutFlow } = require('./_flows/auth.flow');
 const { runSignUpFlow } = require('./_flows/signup.flow');
 const { runSwitchToUkrainianFlow, runSwitchToUkrainianLoggedInFlow, runSwitchToEnglishLoggedInFlow } = require('./_flows/language-switch.flow');
@@ -54,6 +60,8 @@ const { openEntityActivity, closeEntityActivity } = require('./_flows/entity-act
 const SETTINGS_BUTTON = /^(settings|налаштування)$/i;
 const INVALID_CREDENTIALS = /Invalid email or password|Невірна пошта або пароль/i;
 const TOO_MANY_ATTEMPTS = /Too many login attempts|Забагато спроб входу/i;
+const LOGIN_ENTRY = '/oauth2/authorization/site';
+const SUBMIT_BUTTON = /^(log in|увійти)$/i;
 
 // Builds a sign-up account whose name and lower-case e-mail both derive from one unique value.
 function newSignUpAccount(unique, prefix) {
@@ -62,17 +70,40 @@ function newSignUpAccount(unique, prefix) {
   return { name, email, password: 'password', role: 'USER', locale: 'en' };
 }
 
-// Opens the login dialog from the signed-out header.
-async function openLoginDialog(page) {
-  await page.getByRole('button', { name: /log in|увійти/i }).first().click();
-  await page.getByTestId('login-email-label').waitFor({ timeout: 5000 });
+// Submits the sign-in page the browser is on and waits for the server's answer (the same page with an error marker).
+async function submitSignInPage(page) {
+  await page.getByRole('button', { name: SUBMIT_BUTTON }).click();
+  await page.waitForURL(url => url.pathname === '/login' && url.search.startsWith('?error'), { timeout: 10000 });
 }
 
-// Submits the already-open login dialog with the given credentials.
-async function submitLogin(page, email, password) {
-  await page.getByTestId('login-email-label').getByRole('textbox').fill(email);
-  await page.getByTestId('login-password-label').locator('input').fill(password);
-  await page.getByRole('button', { name: /log in|увійти/i }).last().click();
+// Fills the sign-in page with the given credentials and submits it expecting a rejection.
+async function failSignIn(page, email, password) {
+  await runFillLoginFormFlow(page, { email, password });
+  await submitSignInPage(page);
+}
+
+// Records the address of every top-level navigation request, redirects included.
+function recordNavigations(page) {
+  const hops = [];
+  page.on('request', request => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) hops.push(request.url());
+  });
+  return hops;
+}
+
+// Records console errors, failed responses and redirected Vaadin UIDL calls from now on.
+function recordProblems(page) {
+  const problems = [];
+  page.on('console', message => {
+    if (message.type() === 'error') problems.push(`console: ${message.text()}`);
+  });
+  page.on('response', response => {
+    const uidl = response.url().includes('v-r=uidl');
+    if (response.status() >= 400 || (uidl && response.status() >= 300)) {
+      problems.push(`${response.status()} ${response.request().method()} ${response.url()}`);
+    }
+  });
+  return problems;
 }
 
 test.describe('Authentication flow', () => {
@@ -139,49 +170,161 @@ test.describe('Authentication flow', () => {
     });
   });
 
-  test('wrong password — login rejected with an error, user stays logged out', async ({ page, createUser }) => {
+  test('wrong password — the sign-in page shows the invalid-credentials error, user stays logged out', async ({ page, createUser }) => {
     const user = await createUser();
 
-    await openLoginDialog(page);
-    await submitLogin(page, user.email, 'wrongpassword123');
+    await failSignIn(page, user.email, 'wrongpassword123');
     await screenshot(page, 'auth-failure-submitted');
 
-    await expect(page.locator('vaadin-notification-container')).toContainText(INVALID_CREDENTIALS, { timeout: 5000 });
-    await expect(page.getByRole('button', { name: SETTINGS_BUTTON })).toBeHidden();
+    await expect(page.getByRole('alert')).toContainText(INVALID_CREDENTIALS);
+    await expect(page.getByLabel(/^(email|електронна пошта)$/i)).toBeVisible();
     await screenshot(page, 'auth-failure-not-logged-in');
-    await closeNotification(page);
 
-    await page.keyboard.press('Escape');
-    await page.getByTestId('login-email-label').waitFor({ state: 'hidden', timeout: 5000 });
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: /log in|увійти/i }).first()).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('button', { name: SETTINGS_BUTTON })).toBeHidden();
   });
 
   test('new user exceeds login attempts — 5 wrong passwords in mixed letter case rejected, 6th blocked with too-many-attempts message, correct password still blocked during lockout', async ({ page, unique }) => {
     const rateLimitUser = newSignUpAccount(unique, 'Rate Limit User');
     await runSignUpFlow(page, expect, rateLimitUser, 'USER');
-
-    await openLoginDialog(page);
+    await page.goto('/');
 
     // wrong attempts with another letter case of the address count against the same limit
     for (let attempt = 1; attempt <= 5; attempt++) {
-      await submitLogin(page, attempt % 2 === 0 ? rateLimitUser.email.toUpperCase() : rateLimitUser.email, 'wrongpassword123');
-      await expect(page.locator('vaadin-notification-container')).toContainText(INVALID_CREDENTIALS, { timeout: 5000 });
-      await closeNotification(page);
+      await failSignIn(page, attempt % 2 === 0 ? rateLimitUser.email.toUpperCase() : rateLimitUser.email, 'wrongpassword123');
+      await expect(page.getByRole('alert')).toContainText(INVALID_CREDENTIALS);
     }
     await screenshot(page, 'login-rate-limit-attempts-exhausted');
 
     // 6th attempt — limiter now blocks before checking credentials at all
-    await submitLogin(page, rateLimitUser.email, 'wrongpassword123');
-    await expect(page.locator('vaadin-notification-container')).toContainText(TOO_MANY_ATTEMPTS, { timeout: 5000 });
-    await closeNotification(page);
+    await runFillLoginFormFlow(page, { email: rateLimitUser.email, password: 'wrongpassword123' });
+    await page.getByRole('button', { name: SUBMIT_BUTTON }).click();
+    await page.waitForURL(url => url.pathname === '/login' && url.search === '?error=too_many', { timeout: 10000 });
+    await expect(page.getByRole('alert')).toContainText(TOO_MANY_ATTEMPTS);
     await screenshot(page, 'login-rate-limit-message');
 
     // Correct password is also blocked while the lockout window is active
-    await submitLogin(page, rateLimitUser.email, rateLimitUser.password);
-    await expect(page.locator('vaadin-notification-container')).toContainText(TOO_MANY_ATTEMPTS, { timeout: 5000 });
-    await closeNotification(page);
+    await runFillLoginFormFlow(page, rateLimitUser);
+    await page.getByRole('button', { name: SUBMIT_BUTTON }).click();
+    await page.waitForURL(url => url.pathname === '/login' && url.search === '?error=too_many', { timeout: 10000 });
+    await expect(page.getByRole('alert')).toContainText(TOO_MANY_ATTEMPTS);
+    await expect(page.getByRole('button', { name: SETTINGS_BUTTON })).toBeHidden();
+  });
 
-    await page.keyboard.press('Escape');
-    await page.getByTestId('login-email-label').waitFor({ state: 'hidden', timeout: 5000 });
+  test('user signs in through the header button — entry URL carries language and route, round trip back to the original route, actor id in the view', async ({ page, createUser, baseURL }) => {
+    const user = await createUser();
+    const issuer = new URL(baseURL).origin;
+
+    await page.goto('/?probe=1');
+    await expect(page.getByRole('button', { name: /log in/i }).first()).toBeVisible({ timeout: 15000 });
+    await screenshot(page, 'site-oidc-header-english');
+
+    const hops = recordNavigations(page);
+    await page.getByRole('button', { name: /log in/i }).first().click();
+    await expect(page).toHaveURL(`${issuer}/login`);
+    const entry = new URL(hops.find(hop => new URL(hop).pathname === LOGIN_ENTRY));
+    expect(entry.searchParams.get('ui_locales')).toMatch(/^en(-[A-Z]{2})?$/);
+    expect(entry.searchParams.get('continue')).toBe('/?probe=1');
+    await screenshot(page, 'site-oidc-server-login-page');
+
+    await runFillLoginFormFlow(page, user);
+    await runSubmitLoginFlow(page, expect, user);
+    await expect(page).toHaveURL(`${issuer}/?probe=1`);
+    await screenshot(page, 'site-oidc-returned-probe');
+
+    const paths = hops.map(hop => new URL(hop).pathname);
+    expect(paths).toEqual(expect.arrayContaining([LOGIN_ENTRY, '/login', '/oauth2/authorize', '/login/oauth2/code/site', '/']));
+    expect(hops.filter(hop => new URL(hop).pathname === '/oauth2/authorize').every(hop => hop.startsWith(`${issuer}/`))).toBe(true);
+
+    await expect(page.getByText(`Signed in as: ${user.email}`)).toBeVisible();
+    await page.getByRole('button', { name: SETTINGS_BUTTON }).click();
+    await accountOverlay(page).getByRole('tab', { name: 'Name', exact: true }).click();
+    await expect(accountOverlay(page).getByText(user.name, { exact: true }).first()).toBeVisible({ timeout: 10000 });
+    await screenshot(page, 'site-oidc-account-overlay');
+    await closeOverlay(page);
+  });
+
+  test('visitor with a Ukrainian UI signs in — the sign-in page is Ukrainian, the chosen language stays after the return', async ({ page, createUser, baseURL }) => {
+    const user = await createUser();
+    const issuer = new URL(baseURL).origin;
+
+    await runSwitchToUkrainianFlow(page, expect);
+    await screenshot(page, 'site-oidc-header-ukrainian');
+
+    await page.getByRole('button', { name: 'Увійти' }).first().click();
+    await expect(page).toHaveURL(`${issuer}/login`);
+    await expect(page.getByLabel('Електронна пошта')).toBeVisible();
+    await expect(page.getByLabel('Пароль')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Увійти' })).toBeVisible();
+    await screenshot(page, 'site-oidc-login-page-ukrainian');
+
+    await runFillLoginFormFlow(page, user);
+    await runSubmitLoginFlow(page, expect, user, 'uk');
+    await screenshot(page, 'site-oidc-returned-chosen-ukrainian');
+  });
+
+  test('user with a saved Ukrainian locale signs in from an English page — the site opens in Ukrainian after the return', async ({ page, createUser }) => {
+    const user = await createUser({ locale: 'uk' });
+
+    await page.goto('/');
+    await runFillLoginFormFlow(page, user);
+    await runSubmitLoginFlow(page, expect, user);
+    await expect(page.getByRole('button', { name: /^налаштування$/i })).toBeVisible({ timeout: 15000 });
+    await screenshot(page, 'site-oidc-returned-ukrainian');
+  });
+
+  test('user signs out — settings button gone, no console error or failed response, next sign-in asks for the password again', async ({ page, createUser, baseURL }) => {
+    const user = await createUser();
+    const issuer = new URL(baseURL).origin;
+
+    await runFillLoginFormFlow(page, user);
+    await runSubmitLoginFlow(page, expect, user);
+
+    const problems = recordProblems(page);
+    await runLogoutFlow(page, expect);
+    await expect(page.getByRole('button', { name: SETTINGS_BUTTON })).toBeHidden();
+    expect(problems).toEqual([]);
+
+    await page.getByRole('button', { name: /log in|увійти/i }).first().click();
+    await expect(page).toHaveURL(`${issuer}/login`);
+    await expect(page.getByLabel('Password')).toBeVisible();
+    await screenshot(page, 'site-oidc-password-asked-again');
+  });
+
+  test('a foreign continue address — the person stays on the site origin after signing in and the entry still redirects to the authorize endpoint', async ({ page, request, createUser, baseURL }) => {
+    const user = await createUser();
+    const origin = new URL(baseURL).origin;
+
+    const response = await request.get(`${LOGIN_ENTRY}?ui_locales=uk&continue=https://evil.example/`, { maxRedirects: 0 });
+    expect(response.status()).toBe(302);
+    expect(response.headers().location).toContain('/oauth2/authorize');
+    expect(response.headers().location).toContain('ui_locales=uk');
+
+    const hops = recordNavigations(page);
+    await page.goto(`${LOGIN_ENTRY}?continue=https://evil.example/`);
+    await expect(page).toHaveURL(`${origin}/login`);
+    await runFillLoginFormFlow(page, user);
+    await runSubmitLoginFlow(page, expect, user);
+
+    expect(page.url()).toBe(`${origin}/`);
+    expect(hops.filter(hop => new URL(hop).hostname === 'evil.example')).toEqual([]);
+    await screenshot(page, 'site-oidc-foreign-continue-ignored');
+  });
+
+  test('signed-in user opens the sign-in entry again — returned to the site signed in with no password prompt while the server session lives', async ({ page, createUser, baseURL }) => {
+    const user = await createUser();
+    const origin = new URL(baseURL).origin;
+
+    await runFillLoginFormFlow(page, user);
+    await runSubmitLoginFlow(page, expect, user);
+
+    const hops = recordNavigations(page);
+    await page.goto(LOGIN_ENTRY);
+    await page.waitForURL(url => url.pathname === '/');
+    await expect(page.getByRole('button', { name: SETTINGS_BUTTON })).toBeVisible({ timeout: 15000 });
+    expect(hops.map(hop => new URL(hop).pathname)).not.toContain('/login');
+    expect(page.url()).toBe(`${origin}/`);
   });
 
   // === Section 3: API key self-service ===

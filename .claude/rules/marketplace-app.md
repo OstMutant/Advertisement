@@ -294,7 +294,8 @@ Translation keys — single consolidated enum:
   apply to this app's single-route Vaadin SPA model (see `.claude/nav/adr-index.md`).
 - Actuator endpoints have their own rules ahead of the catch-all: health, `/livez` and `/readyz` are
   public, Prometheus is public only on a separate management port, every other exposed endpoint needs
-  `ADMIN`, so adding an endpoint to the exposure list never makes it public.
+  `ADMIN`, so adding an endpoint to the exposure list never makes it public; an anonymous request to one of them
+  gets 401, never a redirect to the sign-in page.
 - The health component `drain` is out of service while the file of `marketplace.drain.marker-file`
   exists (empty by default); a readiness group that includes it lets a deployment move traffic away
   from an instance before stopping it.
@@ -302,7 +303,7 @@ Translation keys — single consolidated enum:
   signed-in request always has a current user. It is created in `SecurityConfig`, never a bean. A site session is ended
   only through `AuthService.logout()`, because Vaadin installs its own security context holder strategy after the beans
   are built, so an object that captured the strategy earlier clears the wrong context.
-- Login (`AuthService.login()` and the sign-in server's `/login` through `SubjectAuthenticationProvider`, which share one
+- Login (the sign-in server's `/login` through `SubjectAuthenticationProvider`, which counts in the shared
   `LoginAttemptLimiter`) and registration (`UserPort.register()` → `UserService.register()`)
   are rate-limited via an in-memory Caffeine cache (5 attempts / 15 min), counting only real
   failures — never successes (see `.claude/nav/adr-index.md`).
@@ -327,12 +328,13 @@ Translation keys — single consolidated enum:
 → SPI interface naming (`*Port`, `*Hook`): `.claude/rules/platform-commons.md`
 
 ### Package structure
-- `config/` — app-level Spring configuration (`config/db/`, `config/ui/`, `config/seo/`, `config/health/`, `config/auth/` — the sign-in server's login chain `AuthServerLoginConfig` and `SiteLoginProperties` — for sub-domains)
-- `services/auth/` — authentication (`AuthService` — login/logout, `LoginAttemptLimiter` — the shared failed-sign-in counter, `SubjectAuthenticationProvider` — the password check that signs a person in under the stable subject for the sign-in server, `AuthContextService` — current-user context, read by the actor id the authentication names; `CurrentUserMemo` — its per-request memo)
+- `config/` — app-level Spring configuration (`config/db/`, `config/ui/`, `config/seo/`, `config/health/`, `config/auth/` — the sign-in server's login chain `AuthServerLoginConfig` (with the `localeResolver` bean of its pages), `SiteLoginProperties`, `SiteClientRegistrationConfig` (the site as an OIDC client) and `SiteAuthorizationRequestResolver` (copies `ui_locales` and a validated `continue` into the sign-in request and returns the person to it) — for sub-domains)
+- `services/auth/` — authentication (`AuthService` — logout, `LoginAttemptLimiter` — the shared failed-sign-in counter, `SiteOidcUserService`/`ActorOidcUser` — the site's OIDC principal whose name is the local actor id, `SubjectAuthenticationProvider` — the password check that signs a person in under the stable subject for the sign-in server, `AuthContextService` — current-user context, read by the actor id the authentication names; `CurrentUserMemo` — its per-request memo)
 - `services/i18n/` — `I18nKey` enum, `I18nService`, `I18nServiceImpl`, `LocaleProvider`, `InstantFormatter`
 - `services/security/` — `AccessEvaluator` (delegates role/ownership checks to `marketplace-orchestrator`'s `AuthorizationService` — see `.claude/rules/marketplace-orchestrator.md`)
 - `spi/` — thin, dedicated forwarders over a UI-shell resource, implementing the `UiLabelHook`/`SessionActorHook` SPIs that `marketplace-orchestrator`'s own `AuditDomainHookImpl`/`CurrentActorHookImpl`/`ActivityEnrichHookImpl` call through — see `.claude/rules/marketplace-orchestrator.md`'s "Forwarder SPI pattern" for the full table. `UiLabelHookImpl` wraps `I18nService` (`translateActorDeletedSuffix`, `labelFor(AdKind)`, `noMediaPlaceholder()` — one interface, since all three wrap the same resource); `SessionActorHookImpl` wraps `AuthContextService`. `CurrentUserMemo` (`services/auth/`) implements `CurrentUserChangeHook`. Three more forwarder SPIs are implemented directly by an existing class in its own natural package instead of a dedicated `spi/` wrapper, since each already owns the wrapped resource: `UiLocaleHookImpl` (`ui/views/services/`) implements `UiLocaleHook` over the UI-scoped `LocaleProvider`; `SettingsPaginationService` (`ui/views/services/pagination/`) implements `SettingsChangeHook`; `AuthContextService` (`services/auth/`) implements `CurrentUserHook` against `SecurityContextHolder`. `AuditActivityEnrichHook`'s implementation, `ActivityEnrichHookImpl`, lives in `marketplace-orchestrator` — see `.claude/rules/marketplace-orchestrator.md`.
 - `ui/core/` — `Configurable<T,P>`, `Initialization<T>`, `UiComponentFactory<T, P>`, `PaginationDefaults`
+- `ui/auth/` — the pages of the sign-in server: `AuthPagesController` (GET `/login` and `/oauth2/consent`, rendered from the Thymeleaf templates under `templates/auth/` and the `static/auth-assets/` styles with the `auth.*` message keys), `AuthPageLocaleResolver`, `AuthPageFailureHandler`; the header button and the sign-up dialog reach the sign-in through `ui/views/main/header/SiteSignInUrl`
 - `ui/dto/` — `Identifiable` and other shared UI DTOs
 - `ui/mappers/` — UI-form ↔ DTO mappers (`AdvertisementMapper`, `UserMapper`, `*FilterMapper`)
 - `ui/query/` — query-bar infrastructure (`QueryBlock`, `QueryStatusBar`, `filter/`, `sort/`, `elements/`, `utils/`)

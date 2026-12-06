@@ -50,17 +50,18 @@ class AuthorizationServerCleanupRepositoryTest extends AbstractPostgresIntegrati
     }
 
     @Test
-    void idleClientsAreRemovedOnlyWhenOldAndUnused() {
+    void idleClientsAreRemovedOnlyWhenOldAndUnusedAndNotKept() {
         insertClient("dcr-idle", 100);
         insertClient("dcr-used", 100);
         insertAuthorization("a1", "dcr-used", "NOW() + INTERVAL '1 hour'", "NULL", 0);
         insertClient("dcr-recent", 10);
         insertClient("https://client.example.com/doc.json", 100);
+        insertClient("site-client", 100);
 
-        int removed = repository.deleteIdleClients(90);
+        int removed = repository.deleteIdleClients(90, "site-client");
 
         assertThat(removed).isEqualTo(2);
-        assertThat(ids("oauth2_registered_client")).containsExactlyInAnyOrder("dcr-used", "dcr-recent");
+        assertThat(ids("oauth2_registered_client")).containsExactlyInAnyOrder("dcr-used", "dcr-recent", "site-client");
     }
 
     @Test

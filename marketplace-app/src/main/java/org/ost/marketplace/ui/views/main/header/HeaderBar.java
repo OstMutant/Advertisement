@@ -1,5 +1,6 @@
 package org.ost.marketplace.ui.views.main.header;
 
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.html.Span;
@@ -11,9 +12,9 @@ import com.vaadin.flow.spring.annotation.UIScope;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import org.ost.marketplace.services.i18n.I18nService;
+import org.ost.marketplace.services.i18n.LocaleProvider;
 import org.ost.marketplace.services.auth.AuthContextService;
 import org.ost.marketplace.ui.views.components.buttons.UiPrimaryButton;
-import org.ost.marketplace.ui.views.main.header.dialogs.LoginDialog;
 import org.ost.marketplace.ui.views.main.header.dialogs.LogoutDialog;
 import org.ost.marketplace.ui.views.main.header.dialogs.SignUpDialog;
 import org.ost.marketplace.ui.views.components.audit.EntityActivityOverlay;
@@ -28,13 +29,13 @@ import static org.ost.marketplace.services.i18n.I18nKey.*;
 public class HeaderBar extends HorizontalLayout {
 
     private final LocaleSelectorComponent localeSelectorComponent;
-    private final LoginDialog             loginDialog;
     private final LogoutDialog            logoutDialog;
     private final SignUpDialog            signUpDialog;
     private final AccountOverlay          accountOverlay;
     private final EntityActivityOverlay   entityActivityOverlay;
     private final transient I18nService          i18n;
     private final transient AuthContextService   authContextService;
+    private final transient LocaleProvider       localeProvider;
 
     @SuppressWarnings("java:S1450")
     private Runnable onSettingsClosed = () -> { };
@@ -102,7 +103,7 @@ public class HeaderBar extends HorizontalLayout {
 
     private UiPrimaryButton createLoginButton() {
         UiPrimaryButton loginButton = new UiPrimaryButton(i18n.get(HEADER_LOGIN), VaadinIcon.SIGN_IN.create());
-        loginButton.addClickListener(_ -> loginDialog.open());
+        loginButton.addClickListener(_ -> SiteSignInUrl.open(UI.getCurrent(), localeProvider.getCurrentLocale()));
         loginButton.addClassName("header-login-button");
         return loginButton;
     }

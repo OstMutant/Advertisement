@@ -30,6 +30,7 @@ allowed to perform directly against multiple domain `*Port`s.
 | `TaxonLookupService`/`ActorLookupService`/`TaxonAssignmentWriteService` | Shared read/write collaborators every domain's save path reuses, instead of each domain re-implementing the same `TaxonPort`/`UserPort` calls. |
 | `EntityExistenceService` | The one class allowed to hold more than two domain `*Port` `ComponentFactory`s (all five) — pure per-`EntityType` existence-check dispatch with no cross-port composition to extract. |
 | `ActorIdentityService` | Resolves and records the issuer and subject pairs of local accounts over a direct `UserIdentityPort`, for the sign-in adapters. |
+| `SignInClientLookupService` | Wraps `ComponentFactory<SignInClientPort>` so `marketplace-app` reads a sign-in client's display name and host for its consent page without holding a `*Port`. |
 | `ApiKeyManagementService` | Wraps `ComponentFactory<ApiKeyPort>` so neither `marketplace-rest-api` nor `marketplace-app` holds a `*Port` directly; `isAvailable()` lets the UI hide its API keys tab when the starter is absent — same shape as every other `*ReadService`/`*CatalogService` here. |
 
 ## Dependencies

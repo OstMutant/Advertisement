@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="#{auth.consent.title}">Allow access</title>
+  <link rel="stylesheet" th:href="@{/auth-assets/auth.css}">
+</head>
+<body>
+<main class="card">
+  <h1 th:text="#{auth.consent.title}">Allow access</h1>
+  <p class="error" role="alert" th:text="#{auth.consent.unknown.client}">Unknown application</p>
+</main>
+</body>
+</html>

@@ -1,6 +1,6 @@
 /* ── Header ──────────────────────────────────────────────────────────────────
  * Description: Smoke checks for the external REST API's own infrastructure -- the session cookie
- *   behind an HTTPS proxy (skipped behind the cluster's ingress), the health endpoint, and the OpenAPI/Swagger surface (springdoc). The Swagger checks confirm the
+ *   behind an HTTPS proxy (skipped behind the cluster's ingress), the health endpoint, the sign-in server's OIDC metadata, and the OpenAPI/Swagger surface (springdoc). The Swagger checks confirm the
  *   generated spec actually describes this API's real dual-auth model (bearer key + HTTP basic,
  *   both declared in OpenApiConfig) rather than just that springdoc itself boots, and that
  *   Swagger UI is reachable past the security filter chain. No browser needed for any check --
@@ -54,6 +54,16 @@ test.describe('REST API infrastructure', () => {
 
     expect(schemes.bearerKey).toMatchObject({ type: 'http', scheme: 'bearer' });
     expect(schemes.basicAuth).toMatchObject({ type: 'http', scheme: 'basic' });
+  });
+
+  test('sign-in server publishes its OIDC metadata — the public issuer and the logout endpoint under it', async ({ request, baseURL }) => {
+    const issuer = new URL(baseURL).origin;
+    const response = await request.get('/.well-known/openid-configuration');
+    expect(response.ok()).toBeTruthy();
+
+    const metadata = await response.json();
+    expect(metadata.issuer).toBe(issuer);
+    expect(metadata.end_session_endpoint).toBe(`${issuer}/connect/logout`);
   });
 
   test('Swagger UI is reachable', async ({ request }) => {

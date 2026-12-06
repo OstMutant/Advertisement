@@ -14,6 +14,8 @@ import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.FactorGrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.web.authentication.WebAuthenticationDetails;
 
@@ -26,7 +28,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Tests that a password check becomes a sign-in under the subject with no authorities, behind the shared failure limit. */
+/** Tests that a password check becomes a sign-in under the subject holding only the password factor, behind the shared failure limit. */
 @ExtendWith(MockitoExtension.class)
 class SubjectAuthenticationProviderTest {
 
@@ -61,7 +63,7 @@ class SubjectAuthenticationProviderTest {
     }
 
     @Test
-    void successSignsThePersonInUnderTheSubjectWithNoAuthorities() {
+    void successSignsThePersonInUnderTheSubjectWithOnlyThePasswordFactor() {
         when(passwordCheck.authenticate(any())).thenReturn(passwordCheckedAs42());
         when(identities.subjectFor(ISSUER, 42L)).thenReturn("subject-42");
 
@@ -69,7 +71,9 @@ class SubjectAuthenticationProviderTest {
 
         assertThat(result.isAuthenticated()).isTrue();
         assertThat(result.getName()).isEqualTo("subject-42");
-        assertThat(result.getAuthorities()).isEmpty();
+        assertThat(result.getAuthorities()).singleElement()
+                .isInstanceOf(FactorGrantedAuthority.class)
+                .extracting(GrantedAuthority::getAuthority).isEqualTo(FactorGrantedAuthority.PASSWORD_AUTHORITY);
         assertThat(result.getDetails()).isEqualTo(details);
         ArgumentCaptor<Authentication> checked = ArgumentCaptor.forClass(Authentication.class);
         verify(passwordCheck).authenticate(checked.capture());

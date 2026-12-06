@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="#{auth.consent.title}">Allow access</title>
+  <link rel="stylesheet" th:href="@{/auth-assets/auth.css}">
+</head>
+<body>
+<main class="card">
+  <h1 th:text="#{auth.consent.title}">Allow access</h1>
+  <p class="client" th:text="${clientName}">Client</p>
+  <p class="host" th:text="${clientHost}">client.example.org</p>
+  <p class="lead" th:text="#{auth.consent.lead}">This application asks to:</p>
+  <form method="post" th:action="@{/oauth2/authorize}">
+    <input type="hidden" name="client_id" th:value="${clientId}">
+    <input type="hidden" name="state" th:value="${state}">
+    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+    <ul class="scopes">
+      <li th:each="scope, row : ${scopes}">
+        <label th:for="${'scope-' + row.index}">
+          <input type="checkbox" name="scope" checked th:id="${'scope-' + row.index}" th:value="${scope.name}">
+          <span th:text="#{${scope.messageKey}(${scope.name})}">Scope</span>
+        </label>
+      </li>
+    </ul>
+    <button type="submit" th:text="#{auth.consent.allow}">Allow</button>
+  </form>
+  <form method="post" th:action="@{/oauth2/authorize}">
+    <input type="hidden" name="client_id" th:value="${clientId}">
+    <input type="hidden" name="state" th:value="${state}">
+    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+    <button type="submit" class="secondary" th:text="#{auth.consent.deny}">Deny</button>
+  </form>
+</main>
+</body>
+</html>

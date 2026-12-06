@@ -49,7 +49,9 @@ import static org.assertj.core.api.Assertions.assertThat;
                 "marketplace.registration.max-per-hour=100000",
                 "marketplace.auth.server.enabled=true",
                 "marketplace.auth.signing-key-id=scenario-key",
-                "marketplace.auth.cimd.allow-loopback=true"
+                "marketplace.auth.cimd.allow-loopback=true",
+                "marketplace.auth.site-client.secret=scenario-site-secret",
+                "marketplace.auth.site-client.redirect-uri=https://site.example.com/login/oauth2/code/site"
         })
 @RestApiTestAutoConfig
 @ImportAutoConfiguration(TomcatServletWebServerAutoConfiguration.class)

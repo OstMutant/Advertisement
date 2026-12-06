@@ -1604,14 +1604,15 @@ catch-all, as a discipline/process rule rather than a global switch.
 
 **Status:** Accepted
 
-**Verified:** 2026-11-15
+**Changed:** 2026-12-06
+
+**Verified:** 2026-12-06
 
 **Applied:** 1
 
-**Context:** Rate limiting (a Caffeine cache wrapped by `FailureRateLimiter` in `platform-commons`) was added to `AuthService.login()`
-(`org.ost.marketplace.services.auth` — corrected 2026-07-13; `AuthService` lives in
-marketplace-app, not `org.ost.user.services`) and `UserService.register()` (`org.ost.user.services`,
-correct as originally written). The first version incremented the attempt counter on *every* call
+**Context:** Rate limiting (a Caffeine cache wrapped by `FailureRateLimiter` in `platform-commons`) guards the sign-in
+password check (`LoginAttemptLimiter` in `org.ost.marketplace.services.auth`) and `UserService.register()` (`org.ost.user.services`).
+The first version incremented the attempt counter on *every* call
 regardless of outcome. This broke the Playwright e2e suite:
 all signups run from the same client IP (the test-runner container), and the 6th successful
 signup within the 15-minute window was rejected as "too many attempts" — the generic
@@ -1619,17 +1620,18 @@ signup within the 15-minute window was rejected as "too many attempts" — the g
 masking the real cause.
 
 **Decision:** Both limiters now increment only on an actual failure:
-- `AuthService.login()` — increments on `BadCredentialsException`, invalidates the cache entry
-  on success (unchanged from the original design — this one was correct from the start).
+- the sign-in password check (`SubjectAuthenticationProvider` behind `LoginAttemptLimiter`, shared by every entrance that
+  checks a password) — increments on every authentication failure except a lock already in force, clears the entry on
+  success; a key over the limit is refused before the password is checked.
 - `UserService.register()` — increments only on `DuplicateKeyException` from `repository.save()`
   (a TOCTOU race past the client-side email-uniqueness check); the client-side binder validator
   already rejects duplicate emails before `register()` is ever called, so this path is rare by
   design. Successful registrations never count toward the limit.
 
-Both dialogs (`LoginDialog`, `SignUpDialog`) catch `TooManyAttemptsException` (`platform-commons`, thrown when the
-limit is exceeded) separately from the generic exception handler, showing a dedicated
-"too many attempts, try again later" notification (`LOGIN_ERROR_TOO_MANY_ATTEMPTS`,
-`SIGNUP_ERROR_TOO_MANY_ATTEMPTS`) instead of a misleading generic error.
+The sign-in page shows a blocked key as its own text (`/login?error=too_many`, message `login.error.too.many.attempts`), and
+`SignUpDialog` catches `TooManyAttemptsException` (`platform-commons`, thrown when the limit is exceeded) separately from the
+generic exception handler, showing a dedicated "too many attempts, try again later" notification
+(`SIGNUP_ERROR_TOO_MANY_ATTEMPTS`) instead of a misleading generic error.
 
 **Consequences:**
 - e2e coverage: `02-marketplace-authentication-flow.spec.js` — `rateLimitUser exceeds login
@@ -1638,6 +1640,9 @@ limit is exceeded) separately from the generic exception handler, showing a dedi
 - No equivalent e2e test exists for the registration limiter's `DuplicateKeyException` path —
   it is not reachable through the normal UI flow (client-side check intercepts first) and would
   require bypassing that check to force a real race.
+
+**History:**
+- 2026-12-06: was the limiter inside `AuthService.login()`, counting `BadCredentialsException`, with a dialog notification; now `LoginAttemptLimiter` behind `SubjectAuthenticationProvider`, counting every authentication failure except a lock, shown on the sign-in page; reason: the site signs in through the sign-in server's own page and one counter is shared by every entrance that checks a password (stated in `LoginAttemptLimiter`'s own Javadoc).
 
 ---
 
@@ -1828,7 +1833,7 @@ softDeleteAll), `TaxonAssignmentService` (assign/unassign/replaceAssignments),
 `AdvertisementSaveService` (the marketplace-app-level save transaction, distinct from
 `AdvertisementService.save()` which already logged), and both cleanup services
 (`AuditCleanupService`/`AdvertisementService.cleanup()`, which discarded the deleted-row count).
-`LoginDialog` also lacked the generic catch-all exception log that `SignUpDialog` already had.
+The former login dialog also lacked the generic catch-all exception log that `SignUpDialog` already had.
 
 **Decision:**
 1. `RequestCorrelationFilter` (`marketplace-app/config`, extends `OncePerRequestFilter`) puts a
@@ -2598,8 +2603,8 @@ again later from `activate()`/`buildBinder()` (e.g. `saveButton`/`discardButton`
 `DeleteActionButton`/`EditActionButton`) simplified to a plain
 `applyConfig(String tooltip, Runnable onClick, String cssClassName)`. `BaseDialog.buildLayout()`
 (the niladic lifecycle hook, previously `abstract`) became a no-op default method —
-`LoginDialog`/`SignUpDialog` still override and `@PostConstruct`-annotate it (they remain Spring
-beans, holding real dependencies like `AuthService`/`UserPort`), but `ConfirmActionDialog` calls
+`SignUpDialog` still overrides and `@PostConstruct`-annotates it (it remains a Spring
+bean, holding real dependencies like `UserPort`), but `ConfirmActionDialog` calls
 `buildLayout(layout)` inline in its own constructor instead. Dead code found and removed along the
 way: `QueryComboField<T>` and `QueryNumberField` had zero real construction sites anywhere in the
 app.

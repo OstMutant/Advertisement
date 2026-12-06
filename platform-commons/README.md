@@ -9,6 +9,7 @@ any of them. No business logic lives here — only the shapes other modules agre
 - **`core.*`** — cross-cutting types shared by every module: `ComponentFactory` (top-level) and the
   `OptionalComponentUnavailableException` it throws when an optional component is not installed,
   `AuthServerSessionKeys` (the session attribute of the sign-in server's own login session),
+  `AuthServerClients` (the id of the site's own client of the sign-in server),
   `core.model` (`ActionType`, `ChangeEntry`, `EntityRef`, `EntityType`, `SqlColumn`, `SqlPredicate`,
   `SupportedLocales`), `core.config`
   (`CleanupProperties`), `core.spi` (`CurrentActorHook`), `core.validation` (`ValidRange`).
@@ -27,6 +28,8 @@ any of them. No business logic lives here — only the shapes other modules agre
   `user.model` (`Role`, `EmailAddress`, `PageSizeLimits`).
 - **`apikey.*`** — `apikey.spi` (`ApiKeyPort`), `apikey.dto` (`ApiKeySummaryDto`), `apikey.model`
   (`ApiKeyAlreadyRevokedException`).
+- **`auth.*`** — `auth.spi` (`SignInClientPort`, the display name and host of a sign-in client for the consent page),
+  `auth.dto` (`SignInClientDto`).
 - **`advertisement.*`** — `advertisement.spi` (`AdvertisementPort`), `advertisement.dto`
   (`AdvertisementInfoDto`, `AdvertisementFilterDto`, `AdvertisementSaveDto`,
   `AdvertisementSnapshotDto`), `advertisement.model` (`AdKind`).

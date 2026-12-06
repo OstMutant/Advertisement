@@ -16,7 +16,7 @@ passes to the site, web-chat assistants and the REST API (only in a servlet appl
   `UserDeleteService` when the owning account is deleted), all scoped to a single actor's own keys.
   `revoke` fails with not-found for an unknown or foreign key, and with an already-revoked error
   (`ApiKeyAlreadyRevokedException`) for a key that is already revoked.
-- **SPI implementation:** `ApiKeyPort` (called by `marketplace-orchestrator`'s
+- **SPI implementation:** `SignInClientPort` (called by `marketplace-orchestrator`'s `SignInClientLookupService`) and `ApiKeyPort` (called by `marketplace-orchestrator`'s
   `ApiKeyManagementService`/`UserDeleteService`, which `marketplace-rest-api`'s `ApiKeyController`/
   `ApiKeyAuthenticationProvider` and `marketplace-app`'s account API keys tab go through — this starter
   is never imported directly by any of them).
@@ -34,8 +34,10 @@ passes to the site, web-chat assistants and the REST API (only in a servlet appl
   a public client refreshes by `client_id` alone, each refresh token once — a second use revokes the whole grant
   (`RefreshTokenReuseGuard`).
 - **Limits** (`limits/OpenEntranceLimitFilter`, `cimd/CimdDocumentFetcher`): per client address, registrations and requests naming a URL client are counted and answered 429 over the limit (`marketplace.auth.limits.*`); at most 8 client metadata documents are fetched at once and a refused document is remembered for a minute.
+- **The site's own client** (`services/SiteClientRegistrar`, `config/SiteClientProperties`): at start the confidential client `marketplace-site` (id in `platform-commons`' `AuthServerClients`) is stored with its secret hashed, so the site signs in through the server it runs.
+- **Consent data** (`services/SignInClientService`, `spi/SignInClientPortImpl`): the display name and host of a client, read through the same client repository, for the consent page of `marketplace-app`.
 - **Clean-up** (`services/AuthorizationServerCleanupService`, on the shared `app.cleanup` schedule): expired authorizations,
-  clients no authorization refers to, consents of missing clients and used-token records.
+  clients no authorization refers to (never the site client), consents of missing clients and used-token records.
 
 ## Data flow
 

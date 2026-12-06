@@ -1,5 +1,6 @@
 package org.ost.auth.server.repository;
 
+import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
@@ -20,13 +21,14 @@ public class AuthorizationServerCleanupRepository {
                 """).update();
     }
 
-    /** Removes clients issued before the retention window that no authorization refers to; a metadata-document client is stored again when it is next used. */
-    public int deleteIdleClients(int retentionDays) {
+    /** Removes clients issued before the retention window that no authorization refers to, except the kept one. */
+    public int deleteIdleClients(int retentionDays, @NonNull String keptClientId) {
         return jdbcClient.sql("""
                 DELETE FROM oauth2_registered_client c
                 WHERE c.client_id_issued_at < NOW() - CAST(:retentionDays AS integer) * INTERVAL '1 day'
+                  AND c.id <> :keptClientId
                   AND NOT EXISTS (SELECT 1 FROM oauth2_authorization a WHERE a.registered_client_id = c.id)
-                """).param("retentionDays", retentionDays).update();
+                """).param("retentionDays", retentionDays).param("keptClientId", keptClientId).update();
     }
 
     /** Removes consents whose client no longer exists. */

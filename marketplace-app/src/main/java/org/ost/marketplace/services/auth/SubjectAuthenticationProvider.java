@@ -10,12 +10,13 @@ import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.authority.FactorGrantedAuthority;
 import org.springframework.security.web.authentication.WebAuthenticationDetails;
 
 import java.util.List;
 import java.util.Optional;
 
-/** Checks a password with the user module and signs the person in under their stable subject, with no authorities, so that name becomes the {@code sub} of every pass. */
+/** Checks a password with the user module and signs the person in under their stable subject, holding only the password factor (its time is the ID token's auth_time) and no role, so that name becomes the {@code sub} of every pass. */
 @RequiredArgsConstructor
 public class SubjectAuthenticationProvider implements AuthenticationProvider {
 
@@ -39,7 +40,8 @@ public class SubjectAuthenticationProvider implements AuthenticationProvider {
                     new UsernamePasswordAuthenticationToken(authentication.getName(), authentication.getCredentials()));
             limiter.clear(key);
             UsernamePasswordAuthenticationToken signedIn = UsernamePasswordAuthenticationToken.authenticated(
-                    identities.subjectFor(issuer, Long.valueOf(checked.getName())), null, List.of());
+                    identities.subjectFor(issuer, Long.valueOf(checked.getName())), null,
+                    List.of(FactorGrantedAuthority.fromAuthority(FactorGrantedAuthority.PASSWORD_AUTHORITY)));
             signedIn.setDetails(authentication.getDetails());
             return signedIn;
         } catch (AuthenticationException e) {

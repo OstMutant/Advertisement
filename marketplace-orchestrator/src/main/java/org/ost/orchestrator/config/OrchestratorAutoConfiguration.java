@@ -4,6 +4,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.ost.orchestrator.services.UserCleanupService;
 import org.ost.platform.advertisement.spi.AdvertisementPort;
 import org.ost.platform.apikey.spi.ApiKeyPort;
+import org.ost.platform.auth.spi.SignInClientPort;
 import org.ost.platform.attachment.spi.AttachmentAuditPort;
 import org.ost.platform.attachment.spi.AttachmentPort;
 import org.ost.platform.audit.spi.AuditPort;
@@ -56,6 +57,12 @@ public class OrchestratorAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public ComponentFactory<ApiKeyPort> apiKeyPortFactory(ObjectProvider<ApiKeyPort> p) {
+        return new ComponentFactory<>(p);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public ComponentFactory<SignInClientPort> signInClientPortFactory(ObjectProvider<SignInClientPort> p) {
         return new ComponentFactory<>(p);
     }
 

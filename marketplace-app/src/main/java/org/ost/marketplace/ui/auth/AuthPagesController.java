@@ -1,0 +1,76 @@
+package org.ost.marketplace.ui.auth;
+
+import lombok.NonNull;
+import lombok.RequiredArgsConstructor;
+import org.ost.orchestrator.services.SignInClientLookupService;
+import org.ost.platform.auth.dto.SignInClientDto;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.ModelAndView;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+
+/** Serves the login page and the consent page of the sign-in server; the consent page shows who asks and what for, and refuses a request naming an unknown client with a plain 400 page. */
+@Controller
+@RequiredArgsConstructor
+@ConditionalOnProperty(prefix = "marketplace.auth.server", name = "enabled", havingValue = "true")
+public class AuthPagesController {
+
+    private static final String OPENID_SCOPE = "openid";
+    private static final String OWN_SCOPE = "marketplace.own";
+
+    private final SignInClientLookupService clients;
+
+    /** A requested scope with the message key that words it. */
+    public record ScopeView(String name, String messageKey) {
+    }
+
+    @GetMapping("/login")
+    public String login(@NonNull Model model, @RequestParam(required = false) String error) {
+        model.addAttribute("failed", "".equals(error));
+        model.addAttribute("tooManyAttempts", "too_many".equals(error));
+        return "auth/login";
+    }
+
+    @GetMapping("/oauth2/consent")
+    public ModelAndView consent(@RequestParam(name = "client_id", required = false) String clientId,
+                                @RequestParam(required = false) String scope,
+                                @RequestParam(required = false) String state) {
+        Optional<SignInClientDto> client = Optional.ofNullable(clientId).filter(id -> !id.isBlank())
+                .flatMap(clients::describe);
+        if (client.isEmpty()) {
+            ModelAndView refused = new ModelAndView("auth/unknown-client");
+            refused.setStatus(HttpStatus.BAD_REQUEST);
+            return refused;
+        }
+        ModelAndView page = new ModelAndView("auth/consent");
+        page.addObject("clientId", clientId);
+        page.addObject("clientName", client.get().name());
+        page.addObject("clientHost", client.get().host());
+        page.addObject("state", state);
+        page.addObject("scopes", scopesOf(scope));
+        return page;
+    }
+
+    private static List<ScopeView> scopesOf(String scope) {
+        if (scope == null) {
+            return List.of();
+        }
+        return Arrays.stream(scope.trim().split("\\s+")).filter(name -> !name.isEmpty())
+                .map(name -> new ScopeView(name, messageKeyOf(name))).toList();
+    }
+
+    private static String messageKeyOf(String scope) {
+        return switch (scope) {
+            case OPENID_SCOPE -> "auth.consent.scope.openid";
+            case OWN_SCOPE -> "auth.consent.scope.marketplace.own";
+            default -> "auth.consent.scope.other";
+        };
+    }
+}

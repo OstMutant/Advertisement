@@ -118,6 +118,7 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
   over a direct, mandatory `UserIdentityPort` field.
 - `ApiKeyManagementService` — wraps `ComponentFactory<ApiKeyPort>` (create, resolve, list, revoke,
   availability) so neither `marketplace-app` nor `marketplace-rest-api` holds an `ApiKeyPort` directly.
+- `SignInClientLookupService` — wraps `ComponentFactory<SignInClientPort>` so `marketplace-app` reads a sign-in client's display name and host for the consent page without holding the `*Port`.
 - `UserCleanupService` — the scheduled retention-purge use case: finds soft-deleted accounts past
   the retention window (`UserPort`) and permanently deletes whichever the `UserPurgeEligibilityService`
   collaborator confirms aren't still referenced (`UserAccountPort`). Its own `SchedulingConfigurer`

@@ -32,16 +32,11 @@ public enum I18nKey {
     LOGOUT_CONFIRM_CANCEL("logout.confirm.cancel"),
 
     // === Login ===
-    LOGIN_HEADER_TITLE("login.header.title"),
     LOGIN_EMAIL_LABEL("login.email.label"),
     LOGIN_PASSWORD_LABEL("login.password.label"),
     LOGIN_BUTTON_SUBMIT("login.button.submit"),
-    LOGIN_BUTTON_CANCEL("login.button.cancel"),
-    LOGIN_SUCCESS("login.success"),
     LOGIN_ERROR("login.error"),
     LOGIN_ERROR_TOO_MANY_ATTEMPTS("login.error.too.many.attempts"),
-    LOGIN_ERROR_UNAVAILABLE("login.error.unavailable"),
-    LOGIN_WELCOME("login.welcome"),
 
     // === Signup ===
     SIGNUP_HEADER_TITLE("signup.header.title"),

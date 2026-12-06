@@ -8,14 +8,18 @@ import com.nimbusds.jose.proc.SecurityContext;
 import org.ost.auth.server.client.ClientSettingsPolicy;
 import org.ost.auth.server.repository.RefreshTokenUseRepository;
 import org.ost.auth.server.resource.AllowedResources;
+import org.ost.auth.server.services.SiteClientRegistrar;
 import org.ost.auth.server.token.PublicClientRefreshTokenGenerator;
 import org.ost.auth.server.token.ResourceAudienceTokenCustomizer;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcOperations;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.config.annotation.web.configuration.OAuth2AuthorizationServerConfiguration;
+import org.springframework.security.crypto.factory.PasswordEncoderFactories;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.core.OAuth2Token;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
@@ -35,7 +39,7 @@ import org.springframework.security.oauth2.server.authorization.token.OAuth2Toke
 /** The stores, the signing key, the settings and the policies the sign-in server's protocol chain is built from. */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnAuthorizationServer
-@EnableConfigurationProperties({AuthServerProperties.class, AuthLimitProperties.class})
+@EnableConfigurationProperties({AuthServerProperties.class, AuthLimitProperties.class, SiteClientProperties.class})
 public class AuthorizationServerBeans {
 
     @Bean("oauth2AuthorizationService")
@@ -95,5 +99,15 @@ public class AuthorizationServerBeans {
     @Bean
     public RefreshTokenUseRepository refreshTokenUseRepository(JdbcClient jdbcClient) {
         return new RefreshTokenUseRepository(jdbcClient);
+    }
+
+    /** The application's password encoder hashes the site secret; a delegating one stands in when the application has none. */
+    @Bean
+    public SiteClientRegistrar siteClientRegistrar(RegisteredClientRepository registeredClientRepository,
+                                                   ObjectProvider<PasswordEncoder> passwordEncoder,
+                                                   SiteClientProperties siteClient,
+                                                   AuthServerProperties properties) {
+        return new SiteClientRegistrar(registeredClientRepository,
+                passwordEncoder.getIfAvailable(PasswordEncoderFactories::createDelegatingPasswordEncoder), siteClient, properties);
     }
 }

@@ -1,30 +1,36 @@
 /* ── Header ──────────────────────────────────────────────────────────────────
- * Description: Flow helpers for the login/logout cycle -- opening the login form and filling
- *   credentials, submitting login and asserting the post-login header/tabs match the user's role
- *   and locale, canceling a logout confirmation, and completing a full logout.
+ * Description: Flow helpers for the login/logout cycle -- going to the sign-in server's /login page
+ *   through the header login button (unless the browser is already there) and filling the e-mail and
+ *   password by their labels, submitting it and asserting the return to the site with the header/tabs
+ *   matching the user's role and locale, canceling a logout confirmation, and completing a full logout.
  * Usage: None -- a library only, required by spec files (see Input).
  * Uses: ../_helpers (screenshot).
  * Env: None.
  * Input: required by 02-marketplace-authentication-flow.spec.js,
- *   03-marketplace-promotion-flow.spec.js, 04-provider-profile-flow.spec.js,
- *   05-marketplace-advertisement-flow.spec.js, 07-marketplace-delete-flow.spec.js,
- *   08-accessibility.spec.js, and _flows/signup.flow.js.
+ *   03-marketplace-promotion-flow.spec.js, _fixtures.js, global.setup.js and _flows/signup.flow.js.
  * Outputs: exports runFillLoginFormFlow, runSubmitLoginFlow, runCancelLogoutFlow, runLogoutFlow.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
 const { screenshot } = require('../_helpers');
 
+const LOG_IN_BUTTON = /log in|увійти/i;
+const EMAIL_LABEL = /^(email|електронна пошта)$/i;
+const PASSWORD_LABEL = /^(password|пароль)$/i;
+
 /**
- * Opens the login form and fills in the given user's email and password.
+ * Reaches the sign-in server's /login page (through the header login button unless the browser is
+ * already on it) and fills in the given user's email and password.
  * @param {import('@playwright/test').Page} page
  * @param {{email: string, password: string}} user
  * @returns {Promise<void>}
  */
 async function runFillLoginFormFlow(page, user) {
-  await page.getByRole('button', { name: /log in|увійти/i }).first().click();
-  await page.getByTestId('login-email-label').waitFor({ timeout: 5000 });
-  await page.getByTestId('login-email-label').getByRole('textbox').fill(user.email);
-  await page.getByTestId('login-password-label').locator('input').fill(user.password);
+  if (new URL(page.url()).pathname !== '/login') {
+    await page.getByRole('button', { name: LOG_IN_BUTTON }).first().click();
+    await page.waitForURL(url => url.pathname === '/login', { timeout: 15000 });
+  }
+  await page.getByLabel(EMAIL_LABEL).fill(user.email);
+  await page.getByLabel(PASSWORD_LABEL).fill(user.password);
   await screenshot(page, 'auth-fill-credentials-entered');
 }
 
@@ -37,7 +43,7 @@ const TAB_LABELS = {
 };
 
 /**
- * Submits the login form and asserts the post-login header/tabs match the user's role and locale.
+ * Submits the sign-in page and asserts the return to the site with the post-login header/tabs match the user's role and locale.
  * @param {import('@playwright/test').Page} page
  * @param {import('@playwright/test').Expect} expect
  * @param {{role: string, locale: string}} user
@@ -45,11 +51,8 @@ const TAB_LABELS = {
  * @returns {Promise<void>}
  */
 async function runSubmitLoginFlow(page, expect, user, locale = user.locale) {
-  // waitForURL is more reliable than waitForLoadState here -- it confirms the real post-login navigation instead of racing a stale "already loaded" state on the pre-login page.
-  await Promise.all([
-    page.waitForURL(() => true, { waitUntil: 'load' }),
-    page.getByRole('button', { name: /log in|увійти/i }).last().click(),
-  ]);
+  await page.getByRole('button', { name: LOG_IN_BUTTON }).click();
+  await page.waitForURL(url => url.pathname !== '/login', { timeout: 15000 });
   await expect(page.getByRole('button', { name: SETTINGS_BUTTON })).toBeVisible({ timeout: 15000 });
 
   const labels = TAB_LABELS[locale];

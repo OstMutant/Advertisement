@@ -50,10 +50,10 @@
 #   scripts/ci/dagu/ci.yaml's e2e and api_flows steps set every one of them except APP_JAR_VOLUME and SEAWEEDFS_IMAGE for
 #   their isolated stacks, a person running the script by hand sets none and gets the defaults shown. DB_NAME/DB_USER/DB_PASSWORD/
 #   S3_ACCESS_KEY/S3_SECRET_KEY/S3_BUCKET/S3_REGION fall back to the repo-root .env, then a
-#   hardcoded default. ADMIN_EMAIL and ADMIN_PASSWORD_HASH (the administrator the app creates once on an empty database) have no default: they come from the environment or the repo-root .env, like POSTGRES_IMAGE below. AUTH_SIGNING_KEY and AUTH_SIGNING_KEY_ID likewise have no default; AUTH_ISSUER defaults to the public address http://localhost:<APP_PORT>. POSTGRES_IMAGE has no default: it comes from the environment or the repo-root
+#   hardcoded default. ADMIN_EMAIL and ADMIN_PASSWORD_HASH (the administrator the app creates once on an empty database) have no default: they come from the environment or the repo-root .env, like POSTGRES_IMAGE below. AUTH_SIGNING_KEY, AUTH_SIGNING_KEY_ID and AUTH_SITE_CLIENT_SECRET likewise have no default; AUTH_ISSUER defaults to the public address http://localhost:<APP_PORT>. POSTGRES_IMAGE has no default: it comes from the environment or the repo-root
 #   .env, and the script stops with an error when neither has it.
 #   MAVEN_CACHE_VOLUME (default maven-cache) -- name of the Docker volume the app jar is copied from.
-# Input: repo source, .env (POSTGRES_IMAGE, ADMIN_EMAIL, ADMIN_PASSWORD_HASH, AUTH_SIGNING_KEY, AUTH_SIGNING_KEY_ID and the DB_*/S3_* fallback defaults, as the docker-compose
+# Input: repo source, .env (POSTGRES_IMAGE, ADMIN_EMAIL, ADMIN_PASSWORD_HASH, AUTH_SIGNING_KEY, AUTH_SIGNING_KEY_ID, AUTH_SITE_CLIENT_SECRET and the DB_*/S3_* fallback defaults, as the docker-compose
 #   files read them),
 #   the Maven cache Docker volume (its jar is copied into the app container's own <APP_CONTAINER>-jar volume
 #   unless --from-scratch).
@@ -73,7 +73,7 @@
 #   version (a throw-away container of POSTGRES_IMAGE) and stops when it differs from the image's
 #   (skipped for a tag that does not start with a number); a container that still exits at start
 #   stops the run within seconds with its last log lines instead of waiting for it.
-# Returns: 0 on success, non-zero on build/startup failure, a missing POSTGRES_IMAGE, ADMIN_EMAIL, ADMIN_PASSWORD_HASH, AUTH_SIGNING_KEY or AUTH_SIGNING_KEY_ID, a DB volume of
+# Returns: 0 on success, non-zero on build/startup failure, a missing POSTGRES_IMAGE, ADMIN_EMAIL, ADMIN_PASSWORD_HASH, AUTH_SIGNING_KEY, AUTH_SIGNING_KEY_ID or AUTH_SITE_CLIENT_SECRET, a DB volume of
 #   another PostgreSQL major version, or a DB container that is not running or not ready within 120 s; 2 when
 #   --reuse-jar is combined with --from-scratch or --with-tests.
 # ────────────────────────────────────────────────────────────────────────────
@@ -120,6 +120,7 @@ ADMIN_EMAIL="${ADMIN_EMAIL:-${ENV_ADMIN_EMAIL:?ADMIN_EMAIL is set neither in the
 ADMIN_PASSWORD_HASH="${ADMIN_PASSWORD_HASH:-${ENV_ADMIN_PASSWORD_HASH:?ADMIN_PASSWORD_HASH is set neither in the environment nor in the repo-root .env}}"
 AUTH_SIGNING_KEY="${AUTH_SIGNING_KEY:-${ENV_AUTH_SIGNING_KEY:?AUTH_SIGNING_KEY is set neither in the environment nor in the repo-root .env}}"
 AUTH_SIGNING_KEY_ID="${AUTH_SIGNING_KEY_ID:-${ENV_AUTH_SIGNING_KEY_ID:?AUTH_SIGNING_KEY_ID is set neither in the environment nor in the repo-root .env}}"
+AUTH_SITE_CLIENT_SECRET="${AUTH_SITE_CLIENT_SECRET:-${ENV_AUTH_SITE_CLIENT_SECRET:?AUTH_SITE_CLIENT_SECRET is set neither in the environment nor in the repo-root .env}}"
 
 # ── Parse args ────────────────────────────────────────────────────────────────
 MODE="default"
@@ -371,7 +372,7 @@ start_app_container() {
     -e S3_PUBLIC_URL="http://localhost:$SEAWEEDFS_PORT/$S3_BUCKET"
     -e APP_PUBLIC_URL="http://localhost:$APP_PORT"
     -e ADMIN_EMAIL="$ADMIN_EMAIL" -e ADMIN_PASSWORD_HASH="$ADMIN_PASSWORD_HASH"
-    -e AUTH_ISSUER="$AUTH_ISSUER" -e AUTH_INTERNAL_BASE_URL=http://localhost:8080 -e AUTH_SIGNING_KEY="$AUTH_SIGNING_KEY" -e AUTH_SIGNING_KEY_ID="$AUTH_SIGNING_KEY_ID"
+    -e AUTH_ISSUER="$AUTH_ISSUER" -e AUTH_INTERNAL_BASE_URL=http://localhost:8080 -e AUTH_SIGNING_KEY="$AUTH_SIGNING_KEY" -e AUTH_SIGNING_KEY_ID="$AUTH_SIGNING_KEY_ID" -e AUTH_SITE_CLIENT_SECRET="$AUTH_SITE_CLIENT_SECRET"
     -e MARKETPLACE_RESTAPI_WRITELIMIT_MAXREQUESTS=100000
     -e MARKETPLACE_REGISTRATION_MAXPERHOUR=100000
     -e JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=50.0 -XX:+UseG1GC")
