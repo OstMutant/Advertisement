@@ -9,8 +9,8 @@ REM   extensions of --all and every Dockerfile*) and writes core-scripts-code.tx
 REM   every source file of the whole project (by extension .java/.css/.yml/.yaml/.properties/.xml/
 REM   .sql/.imports/.bat/.json/.js/.mjs/.py/.sh/.md/.html, every Dockerfile*, .gitignore,
 REM   .gitattributes and .dockerignore, plus fixed root files and the .claude/ operating-context
-REM   files) into all-code.txt. No mode takes the .env file or sonar-project.properties, as they
-REM   hold credentials. --claude-only bundles just the Claude-facing operating context instead.
+REM   files) into all-code.txt. No mode takes the .env file, as it holds credentials, or
+REM   sonar-project.properties. --claude-only bundles just the Claude-facing operating context instead.
 REM Usage: scripts\collect-code.bat [--scripts | --all | --claude-only]
 REM   (no flags)      minimal bundle -> core-code.txt (src\main of every module + pom.xml files
 REM                   + CLAUDE.md + .claude rules)

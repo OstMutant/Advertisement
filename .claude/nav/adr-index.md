@@ -335,9 +335,9 @@ yet — not zero.
 | ADR-010 (scripts/sonar) | scripts/sonar | Accepted -- with `SONAR_JACOCO_FROM` set the tests are skipped and reports imported (see ADR-016 in `scripts/ci`) | 2026-11-15 |  | JaCoCo coverage wired reactor-wide; `sonar.sh` now runs real tests, not `--no-unit --no-integration` |
 | ADR-001 (scripts/sonar) | scripts/sonar | Accepted — the "no pom.xml changes" constraint is partially revised by ADR-010 (`jacoco-maven-plugin` added to root `pom.xml`); every other decision in this entry (Docker-based scanner, no Sonar-specific plugin/properties in `pom.xml`) still holds. |  |  | SonarQube setup via Docker, no pom.xml changes |
 | ADR-003 (scripts/sonar) | scripts/sonar | Accepted |  |  | `sonar.java.libraries` intentionally left empty |
-| ADR-004 (scripts/sonar) | scripts/sonar | Accepted |  |  | Quality gate blocking by default, opt-out via `--no-gate` |
+| ADR-004 (scripts/sonar) | scripts/sonar | Accepted | 2026-12-05 |  | Quality gate blocking by default, opt-out via `--no-gate` |
 | ADR-006 (scripts/sonar) | scripts/sonar | Accepted |  | 1 | SonarQube server and scanner containers get a pull-then-up freshness check, not just an API health check |
-| ADR-008 (scripts/sonar) | scripts/sonar | Accepted |  |  | `sonar.sources`/`sonar.java.binaries` module list auto-validated against `pom.xml` before every run, not hand-maintained |
+| ADR-008 (scripts/sonar) | scripts/sonar | Accepted | 2026-12-05 |  | `sonar.sources`/`sonar.java.binaries` module list auto-validated against `pom.xml` before every run, not hand-maintained |
 | ADR-009 (scripts/sonar) | scripts/sonar | Accepted | 2026-11-15 |  | dashboard browsable anonymously — `sonar.forceAuthentication` set to `false` every run, not once by hand |
 | ADR-006 (taxon-spring-boot-starter) | taxon-spring-boot-starter | Accepted |  | 1 | Category and city filter is a Taxon-built SQL predicate the owner splices into its own statement |
 | ADR-006 (taxon-spring-boot-starter) | advertisement-spring-boot-starter | Accepted |  | 1 | Category and city filter is a Taxon-built SQL predicate the owner splices into its own statement |

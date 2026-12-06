@@ -12,7 +12,7 @@ Phases 0, 1, 2, 3, 3a and 5 are done. The gate of phase 3 passed on 2026-12-05 (
 - **First:** commit phases 3 and 3a, on the owner's command only. Phase 3a (limits on the open entrances) was written after the gate; its tests cover it, and a full CI run after it is still to be made, no separate `/code-review` of its diff ran.
 - **Facts phase 4 relies on:** the server is switched on by `marketplace.auth.server.enabled` (`AUTH_SERVER_ENABLED`, true in the dev and prod files); an `issuer` alone names an external issuer. The login chain `AuthServerLoginConfig` (app) uses Spring's default form login on `/login` with a session key of its own (`AuthServerSessionKeys` in `platform-commons`), and `/oauth2/consent` has no page yet. The site client is not registered anywhere. The clean-up removes clients no authorization refers to after `app.cleanup.retention-days`, so the site client must be protected by id when phase 4 defines it. `SiteLoginProperties` holds only `issuer`, phase 4 extends it.
 - **Proof still to give (4.1):** the login pages and the site as an OIDC client on the real Vaadin version; the real `/login` form, the shared session key and the redirect back are proven by no test yet (the scenario tests sign in through a test-only chain).
-- **Open, not decided:** whether API keys keep full rights; the settings are read seven times in one page load (measured in the phase 2 work); improvement-133 names a method that no longer exists (nothing written there); the committed `sonar.token` in `scripts/sonar/sonar-project.properties` is for the owner to rotate; the drift found by the documentation sync outside this task is not filed (one new task, not one per finding).
+- **Open, not decided:** whether API keys keep full rights; the settings are read seven times in one page load (measured in the phase 2 work); improvement-133 names a method that no longer exists (nothing written there); the old Sonar token stays in the git history and stays valid on the local server until revoked there (the owner's call); the drift found by the documentation sync outside this task is not filed (one new task, not one per finding).
 - **State of the databases:** `remarks` and a column of the `01` change sets changed in place (D7); every development, CI and cluster database that holds `01-auth-schema` or `01-user-schema` must be reset once.
 - **Working agreements:** when an approved Haiku agent refuses, retry once and then ask (in the phase 3 work three Haiku agents refused edits even with the approval relayed; the read-only audit agents and the test writers were not refused); write into improvement-133 or improvement-223 only on an explicit request; never start `ci.sh` while a run is active (it wipes the runner's copy); do not pass a flaky test by raising timeouts or adding waits; `platform-commons` own tests add no Sonar coverage, so such tests go to `integration-tests`.
 
@@ -139,7 +139,8 @@ Execution order: **0, 1, 2, 5, 3, 4, 6, 7, 8** (the rights of a pass come before
 | 5. Pass rights | `CredentialScopeHook` and the marker authority; every administrator and moderator decision point refuses a restricted pass | Tests for an administrator and a moderator with a restricted pass |
 | 3. Sign-in server | Four tables and the protocol configuration in the new starter; DCR, own CIMD, renewal passes with reuse detection, signing key, pass content | Integration tests for DCR and CIMD; a restart disconnects nobody |
 | 3a. Limits on the open entrances | The sign-in server's unauthenticated entrances (registration, URL clients, authorize and token requests) get a bounded, remembered document lookup and per-source limits; the blocklist of the document fetch is completed | Flood tests: concurrent fetches bounded, repeated refusals answered from memory, the 21st registration of an hour refused with 429 |
-| 3b. The Sonar token stays out of the repository | The local Sonar token is written by a script into a tracked file and gets committed with every regeneration; it moves to a git-ignored file that the existing self-healing check creates when it is missing or invalid | planned |
+| 3b. The Sonar token stays out of the repository | The local Sonar token is written by a script into a tracked file and gets committed with every regeneration; it moves to a git-ignored file that the existing self-healing check creates when it is missing or invalid | done 2026-12-05 |
+| 3c. The CI cache reset removes stopped containers that hold the volumes | `--reset-cache` removed one container by name, so a stopped build container left by an earlier run blocked the reset for good; it now removes every stopped container that mounts either volume | done 2026-12-05 |
 | 4. Pages and the site's sign-in | Proof against Vaadin 25.3.5 first; login and consent pages; the site as an OIDC client; Playwright; old dialog removed last | Full Playwright run green |
 | 6. `/mcp` | `/mcp` validates passes and describes itself; sign-in at the first write; the two audiences | Any other audience is refused |
 | 7. End to end | Scenario and restart tests; a local walk-through with Claude Code, then a real web-chat client (connect, sign in, create a provider profile, create an advertisement, hit a validation error, recover) | The scenario of this task passes |
@@ -598,7 +599,7 @@ Gate as for every phase (`/code-review`, `/sync-docs`, `/check-architecture-map`
 
 ---
 
-### Phase 3b — The Sonar token stays out of the repository (after phase 3a, before phase 4)
+### Phase 3b — The Sonar token stays out of the repository (after phase 3a, before phase 4) — done 2026-12-05
 
 **Problem:** `ensure_sonar_token` already creates a new token when the stored one is missing or no longer valid, but it writes it into `scripts/sonar/sonar-project.properties`, a tracked file, so every regeneration shows up as a change and has been committed before. A token of a local server belongs in no commit.
 
@@ -615,7 +616,17 @@ Gate as for every phase (`/code-review`, `/sync-docs`, `/check-architecture-map`
 | 3b.7 | `scripts/sonar/README.md`, `scripts/sonar/DECISIONS.md` | the README names the token file in its flow; the decision record that describes the token check gets the new location through `/record-decision` (content change, History line); the ADR index is regenerated |
 | 3b.8 | proof | `bash -n` and `shellcheck` on the five scripts; remove the token file and run `bash scripts/sonar.sh --no-gate`, which must create it and finish; run it again, which must reuse it; `git status` shows no change in `sonar-project.properties`; the final full CI |
 
+**Result (2026-12-05):** steps 3b.1 to 3b.7 applied; the decision record about the token location changed in place with a History line and two names fixed with a Verified stamp; `bash -n` passed on the five scripts (`shellcheck` is not installed in the working container, so it did not run here; the CI `shellcheck` stage covers it). Proof: a scan with no token file created `scripts/sonar/.sonar-token` and `git status` showed no change from it; a second scan reused it and ended with EXECUTION SUCCESS. The first scan stopped with `syntax error near unexpected token 'fi'` in `run.sh` because the script was edited while it was running; the same files ran clean on the second scan.
+
 **Not done here:** the token already in the git history is not rewritten; it belongs to a throw-away local server (admin/admin) and the new run replaces it. Nothing in a cluster or CI image reads the properties token (searched `scripts/ci`, `ci.yaml`, `scripts/k8s*`).
+
+### Phase 3c — The cache reset of the CI removes stopped containers that hold the volumes (after phase 3b, before phase 4) — done 2026-12-05
+
+**Problem:** `--reset-ci-cache` ended the first maximum run in under a second with `volume ci-maven-cache is still in use`: `scripts/build-and-test/run.sh` removed only the scanner container by its name, and the stopped build container of an earlier Sonar stage still mounted the volume.
+
+**Change:** in the `--reset-cache` block of `scripts/build-and-test/run.sh`, every container in state exited, created or dead that mounts one of the two volumes is removed before the volumes are; a running container still stops the run with the existing error, so a parallel run is never touched. The header of that script and the paragraph of `scripts/ci/README.md` about `--reset-ci-cache` say so.
+
+**Proof:** `bash -n` passed; the next maximum run (`--all --sonar --reset-ci-cache --reset-e2e-stack`) must pass its `build` stage with the stopped container `advertisement-build-only-ci-sonar` still in place.
 
 ### Phase 4 — Pages and the site's sign-in (U2)
 
@@ -935,6 +946,8 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - CI failure logs (integration, docs, sonar) | subagent_type=dagu-analyst | tokens=94438 | tool_uses=18 | duration_s=n/a | mode=background | batch=ci-3
 - step 3.2 to 3.6 test writers (eleven test classes) | subagent_type=general-purpose (haiku) | tokens=n/a (about 80000 each) | tool_uses=n/a | duration_s=n/a | mode=background | batch=phase3
 - step 3.2 to 3.5 edits refused (three agents, the Approval Rule) | subagent_type=general-purpose (haiku) | tokens=203999 | tool_uses=5 | duration_s=n/a | mode=background | batch=phase3
+- step 3b edits of five scripts, .gitignore and README | subagent_type=general-purpose (haiku) | tokens=121309 | tool_uses=34 | duration_s=129 | mode=background | batch=phase3b
+- step 3b sync-docs header audit | subagent_type=general-purpose (haiku) | tokens=137716 | tool_uses=14 | duration_s=185 | mode=background | batch=phase3b
 
 ### Script/command runs
 - scripts/build-and-test.sh --unit-test ArchitectureRulesTest --no-integration | duration_s=158 | mode=background | result=pass
@@ -956,11 +969,13 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - scripts/ci.sh (phase 3 gate, first run) | duration_s=1208 | mode=background | result=partial (integration, sonar and docs failed)
 - scripts/ci.sh (phase 3 gate, after the switch of the server) | duration_s=1348 | mode=background | result=pass
 - docs/architecture/scripts/check-architecture-model-freshness.sh | duration_s=n/a | mode=background | result=pass
+- scripts/sonar.sh --no-gate (phase 3b, no token file) | duration_s=n/a | mode=background | result=fail (run.sh edited while it ran)
+- scripts/sonar.sh --no-gate (phase 3b, token file present) | duration_s=n/a | mode=background | result=pass
 
 ### Commands used
 - /code-review | uses=4 | failed=0 | note=found an architecture rule that stopped covering a renamed starter, two bugs of a deleted account's session and, in phase 3, a stale-copy hole, unthrottled lookups and gaps of the address blocklist
 - /deep-review | uses=4 | failed=1 | note=the phase 2 run was cut short before its cross-checks; the phase 3 runs found nothing, because its lenses look at structure and not at behaviour (the bugs of phase 3 came from the tests)
-- /sync-docs | uses=4 | failed=0 | note=two of the phase 3 checker findings (a script and a config file said to be missing) were wrong and were rejected after verification
+- /sync-docs | uses=5 | failed=0 | note=two of the phase 3 checker findings (a script and a config file said to be missing) were wrong and were rejected after verification; the phase 3b run found stale header lines in four scripts that the token change touched
 - /record-decision | uses=7 | failed=0 | note=name drift fixed in place with Verified stamps; five records changed with History lines; the sign-in server needed no new record
 - /check-architecture-map | uses=3 | failed=1 | note=the first call came back as rejected although the user rejected nothing
 - /ci | uses=2 | failed=1 | note=the first run failed on the integration stage (the server started without a key where an external issuer was meant), sonar and docs failed as its consequences; the second run passed in full
@@ -974,3 +989,4 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - review | scope=uncommitted changes (phase 3, tracked files only) | in_scope=16 | covered=14 | not_covered=2 | not_covered_list=.env (secrets file); the task file (not code) | confirmed=0 | rejected=0 | corrected=0 | level=default
 - review | scope=path auth-spring-boot-starter/src/main/java/org/ost/auth/server | in_scope=26 | covered=26 | not_covered=0 | not_covered_list=none | confirmed=0 | rejected=0 | corrected=0 | level=default
 - sync-docs | scope=task improvement-261 (phase 3) | in_scope=215 | covered=178 | not_covered=37 | not_covered_list=five rules files, five READMEs, eight DECISIONS.md, eight other backlog files, two navigation files, three generated map files and six more documents (not checked claim by claim in diff mode) | confirmed=n/a | rejected=n/a | corrected=25 | level=n/a
+- sync-docs | scope=uncommitted changes (phase 3b) | in_scope=10 | covered=10 | not_covered=0 | not_covered_list=generate-architecture-model.sh header lines about unrelated options were not checked claim by claim | confirmed=n/a | rejected=n/a | corrected=5 | level=n/a

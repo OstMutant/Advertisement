@@ -18,10 +18,10 @@
 #   (no flags)           build the full reactor, then run both unit and integration tests (the
 #                         build-and-test.properties defaults, both true)
 #   --reset-cache        wipe the Maven cache volume and the Vaadin cache volume (MAVEN_CACHE_VOLUME / VAADIN_CACHE_VOLUME,
-#                         defaults maven-cache / vaadin-cache) before building; stops with an error if a container still mounts one
+#                         defaults maven-cache / vaadin-cache) before building; stops with an error if a running container still mounts one
 #                         (re-downloads every Maven dependency and Vaadin's own Node.js install);
 #                         first removes the Sonar scanner container (SONAR_SCANNER_CONTAINER, default sonar-scanner),
-#                         because that container mounts the Maven volume
+#                         because that container mounts the Maven volume, and every stopped container that mounts either volume
 #   --rebuild-image      force-rebuild the build-and-test image even if one already exists -- the
 #                         image also auto-rebuilds without this flag whenever the Dockerfile's own
 #                         mtime is newer than the existing image's creation time
@@ -80,7 +80,7 @@
 #   manual builds cannot change the jars a CI run reuses.
 #   VAADIN_CACHE_VOLUME (default vaadin-cache) -- name of the Docker volume mounted at /root/.vaadin.
 #   TEST_REPORTS_VOLUME (default test-reports) -- name of the Docker volume mounted at /reports.
-#   SONAR_SCANNER_CONTAINER (default sonar-scanner) -- name of the Sonar scanner container that --reset-cache removes.
+#   SONAR_SCANNER_CONTAINER (default sonar-scanner) -- name of the Sonar scanner container that --reset-cache removes even when running.
 # Input: root build files (pom.xml, mvnw, .mvn, lombok.config, .env), scripts/build-and-test/build.sh
 #   itself (the container's own entry point), each Maven module's own directory, per pom.xml's
 #   <module> list, and docs/api-collections (the REST API module packs the flow runner page and
@@ -190,6 +190,9 @@ fi
 if $RESET_CACHE; then
   echo "=== Clearing build caches (${MAVEN_CACHE_VOLUME:-maven-cache}, ${VAADIN_CACHE_VOLUME:-vaadin-cache}) ==="
   docker rm -f "${SONAR_SCANNER_CONTAINER:-sonar-scanner}" >/dev/null 2>&1 || true
+  for volume in "${MAVEN_CACHE_VOLUME:-maven-cache}" "${VAADIN_CACHE_VOLUME:-vaadin-cache}"; do
+    docker ps -aq --filter "volume=$volume" --filter status=exited --filter status=created --filter status=dead | xargs -r docker rm >/dev/null
+  done
   docker volume rm "${MAVEN_CACHE_VOLUME:-maven-cache}" "${VAADIN_CACHE_VOLUME:-vaadin-cache}" 2>/dev/null || true
   for volume in "${MAVEN_CACHE_VOLUME:-maven-cache}" "${VAADIN_CACHE_VOLUME:-vaadin-cache}"; do
     if docker volume inspect "$volume" >/dev/null 2>&1; then

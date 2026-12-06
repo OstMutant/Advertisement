@@ -10,7 +10,7 @@
 #   supported, not a viable alternative.
 # Usage: invoked by Claude Code itself as sonar-analyst.md's mcpServers command -- never run
 #   directly.
-# Uses: bash, docker, curl, scripts/utils/ensure-sonar-token.sh's ensure_sonar_token,
+# Uses: bash, docker, curl, scripts/utils/ensure-sonar-token.sh's ensure_sonar_token and read_sonar_token,
 #   scripts/utils/ensure-docker-plugins.sh's ensure_docker_compose, scripts/utils/docker-pull-retry.sh's
 #   docker_pull_missing_retry.
 # Env: SONARQUBE_URL, SONARQUBE_TOOLSETS -- set by the agent's own mcpServers env block, forwarded
@@ -18,12 +18,14 @@
 #   actually needs -- quality-gates/issues/measures, keeping it within the ~4-5-tools-per-agent
 #   range instead of the server's full ~20-tool default). SONARQUBE_TOKEN -- set by this script
 #   itself (computed fresh below), not by the agent's env block -- never export this yourself.
-# Input: scripts/sonar/docker-compose.sonar.yml, scripts/sonar/sonar-project.properties.
-# Outputs: starts the SonarQube server container if not already running; regenerates
-#   sonar-project.properties's token if invalid; pulls the sonarsource/sonarqube-mcp image if not
-#   already present locally.
-# Returns: whatever the real sonarqube-mcp container process returns -- exec replaces this
-#   script's own process, so this script's own exit code is never observed.
+# Input: scripts/sonar/docker-compose.sonar.yml, scripts/sonar/.sonar-token (git-ignored).
+# Outputs: starts the SonarQube server container if not already running (wiping its local scan
+#   history with `docker compose down -v` when the embedded database cannot migrate); sets
+#   sonar.forceAuthentication=false; regenerates scripts/sonar/.sonar-token if its token is invalid
+#   or missing; pulls the sonarsource/sonarqube-mcp image if not already present locally.
+# Returns: non-zero (set -e) when the token check or the image pull fails, before the exec;
+#   otherwise whatever the real sonarqube-mcp container process returns -- exec replaces this
+#   script's own process.
 # ────────────────────────────────────────────────────────────────────────────
 set -e
 
@@ -34,12 +36,12 @@ source "$ROOT/scripts/utils/docker-pull-retry.sh"
 ensure_docker_compose
 
 COMPOSE_FILE="$ROOT/scripts/sonar/docker-compose.sonar.yml"
-PROPS_FILE="$ROOT/scripts/sonar/sonar-project.properties"
+TOKEN_FILE="$ROOT/scripts/sonar/.sonar-token"
 SONAR_URL="${SONARQUBE_URL:-http://localhost:9099}"
 
-ensure_sonar_token "$COMPOSE_FILE" "$PROPS_FILE" "$SONAR_URL"
+ensure_sonar_token "$COMPOSE_FILE" "$TOKEN_FILE" "$SONAR_URL"
 
-SONARQUBE_TOKEN=$(grep "^sonar.token=" "$PROPS_FILE" | cut -d= -f2 | tr -d '\r')
+SONARQUBE_TOKEN=$(read_sonar_token "$TOKEN_FILE")
 
 # Pulls only when missing locally: this wrapper runs on every agent dispatch, too often for a Hub check.
 docker_pull_missing_retry sonarsource/sonarqube-mcp

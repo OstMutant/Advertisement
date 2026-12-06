@@ -111,7 +111,7 @@ skipping itself. The API collection flows for every role (REST and MCP) run in t
 toggleable flag) — `ci-runner`'s own Docker-outside-of-Docker nature hits the same
 dynamically-assigned-port problem regardless of host machine.
 
-`--reset-ci-cache` (Dagu parameter `reset_ci_cache`, a checkbox in the "Start" dialog) wipes the CI's own build caches, the volumes `ci-maven-cache` (Maven dependencies and built jars) and `ci-vaadin-cache` (Node.js for the Vaadin build), and removes the `sonar-scanner-ci` container that mounts the first one, before the build. It does not wipe `ci-test-reports` (test results) or `ci-dagu-home` (run history). It is off by default, and the next run then downloads the dependencies and Node.js again.
+`--reset-ci-cache` (Dagu parameter `reset_ci_cache`, a checkbox in the "Start" dialog) wipes the CI's own build caches, the volumes `ci-maven-cache` (Maven dependencies and built jars) and `ci-vaadin-cache` (Node.js for the Vaadin build), and removes the `sonar-scanner-ci` container that mounts the first one and every stopped container that mounts either volume, before the build. It does not wipe `ci-test-reports` (test results) or `ci-dagu-home` (run history). It is off by default, and the next run then downloads the dependencies and Node.js again.
 
 ## Can I develop and run the app/tests myself while this runs?
 

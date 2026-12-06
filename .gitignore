@@ -55,6 +55,7 @@
 # SonarQube
 /target/sonar
 /scripts/sonar/report
+/scripts/sonar/.sonar-token
 
 # Claude Code worktrees
 /.claude/worktrees
