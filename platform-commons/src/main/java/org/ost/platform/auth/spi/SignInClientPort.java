@@ -6,11 +6,11 @@ import org.ost.platform.auth.dto.SignInClientDto;
 import java.util.Optional;
 
 /**
- * Describes a client registered at the sign-in server (its display name and host) so the consent page can show who asks for access.
+ * Describes the client of one authorization awaiting consent at the sign-in server (its name and where the access will be sent) so the consent page can show who asks.
  * Implementation lives in auth-spring-boot-starter.
  */
 public interface SignInClientPort {
 
-    /** Returns the client's display data, or empty when no client has this id or none of its addresses has a host. */
-    Optional<SignInClientDto> describe(@NonNull String clientId);
+    /** Returns the display data, or empty unless {@code state} names a pending authorization of this client and this person whose redirect address is determined. */
+    Optional<SignInClientDto> describe(@NonNull String clientId, @NonNull String state, @NonNull String principalName);
 }

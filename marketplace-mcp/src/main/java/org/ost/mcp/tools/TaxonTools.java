@@ -24,6 +24,7 @@ public class TaxonTools {
 
     private final RestApiClient restApi;
 
+    @PublicOperation
     @McpTool(name = "listTaxons",
             description = "Lists all categories and cities, or only one type. The list is public, no API key is needed. "
                     + "The ids are what the category and city filters of listAdvertisements and listProviderProfiles take. "
@@ -37,6 +38,7 @@ public class TaxonTools {
         return ToolResults.list(restApi.get(path));
     }
 
+    @PublicOperation
     @McpTool(name = "getTaxon",
             description = "Returns one category or city by id. Falls back to English names when the locale has none. "
                     + "The result has item and etag. Public, no API key needed. Answers an error when the id is unknown.",

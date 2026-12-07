@@ -25,6 +25,7 @@ public class ProviderProfileTools {
 
     private final RestApiClient restApi;
 
+    @PublicOperation
     @McpTool(name = "listProviderProfiles",
             description = "Lists provider profiles (kinds MASTER, SHOP, SUPPORT), one page at a time, optionally filtered and sorted. Each item says whether it is promoted and why. "
                     + "The list is public, no API key is needed. Page size is not a parameter: it comes from the caller's saved "
@@ -54,6 +55,7 @@ public class ProviderProfileTools {
         return ToolResults.paged(restApi.get(path), pageNumber);
     }
 
+    @PublicOperation
     @McpTool(name = "getProviderProfile",
             description = "Returns one provider profile by id with its category and city names. "
                     + "The result has item and etag; the etag is the version a later update or delete must send as If-Match. "

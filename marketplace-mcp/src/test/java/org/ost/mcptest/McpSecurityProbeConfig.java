@@ -1,7 +1,9 @@
 package org.ost.mcptest;
 
 import java.util.List;
+import org.ost.mcp.config.McpAuthProperties;
 import org.ost.mcp.config.McpProperties;
+import org.ost.mcp.config.McpPublicOperations;
 import org.ost.mcp.config.McpSecurityConfig;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -18,12 +20,17 @@ import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 @Configuration
 @EnableWebSecurity
 @EnableWebMvc
-@Import(McpSecurityConfig.class)
+@Import({McpSecurityConfig.class, McpPublicOperations.class})
 public class McpSecurityProbeConfig {
 
     @Bean
     McpProperties mcpProperties() {
         return new McpProperties("http://localhost:8080", List.of("http://localhost:*"));
+    }
+
+    @Bean
+    McpAuthProperties mcpAuthProperties() {
+        return new McpAuthProperties(null, null);
     }
 
     @Bean

@@ -24,6 +24,7 @@ public class UserTools {
 
     private final RestApiClient restApi;
 
+    @PublicOperation
     @McpTool(name = "registerUser",
             description = "Registers a new user account with a name, email and password. No API key is needed. "
                     + "Registration is rate limited per client address to 5 failed attempts per 15 minutes; a new account is always "

@@ -126,6 +126,8 @@ The server answers a request either as `application/json` or as `text/event-stre
 const body = pm.response.text(); const rpc = JSON.parse(body.includes("data:") ? body.slice(body.lastIndexOf("data:") + 5) : body);
 ```
 
+A step that calls a secured tool without a key accepts both shapes of the refusal: HTTP 401 with a `WWW-Authenticate: Bearer` header and an empty body from a server with an issuer, or a tool error that starts with `HTTP 401` from a server without one; it reads the JSON-RPC answer only in the second case.
+
 A version that a step takes from an `etag` field is stored without its quotes, because the next step puts it into a JSON string; a version taken from `item.version` needs no change.
 
 Collection variables:

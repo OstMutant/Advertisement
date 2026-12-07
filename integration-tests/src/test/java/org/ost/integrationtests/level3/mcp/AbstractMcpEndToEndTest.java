@@ -65,19 +65,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 })
 abstract class AbstractMcpEndToEndTest extends AbstractPostgresIntegrationTest {
 
-    private static final String PROTOCOL_VERSION = "2025-11-25";
-    private static final int PORT = freePort();
-    private static final JsonMapper MAPPER = JsonMapper.builder().build();
+    static final String PROTOCOL_VERSION = "2025-11-25";
+    static final int PORT = freePort();
+    static final JsonMapper MAPPER = JsonMapper.builder().build();
 
     @MockitoBean S3Client s3Client;
     @MockitoBean StorageService storageService;
 
-    @Autowired private JdbcClient jdbcClient;
+    @Autowired JdbcClient jdbcClient;
 
-    private final HttpClient http = HttpClient.newHttpClient();
-    private long userId;
-    private String rawKey;
-    private String sessionId;
+    final HttpClient http = HttpClient.newHttpClient();
+    long userId;
+    String rawKey;
+    String sessionId;
     private int requestId;
 
     @DynamicPropertySource
@@ -130,11 +130,18 @@ abstract class AbstractMcpEndToEndTest extends AbstractPostgresIntegrationTest {
         assertThat(result.path("structuredContent").path("item").path("id").asLong()).isEqualTo(userId);
     }
 
-    @Test
-    void getMe_withoutKey_isAnErrorStartingWithHttp401() throws Exception {
+    /** For a server without an issuer: an anonymous getMe runs and the REST refusal comes back as a tool error that starts with HTTP 401. */
+    void assertAnonymousGetMeIsAToolError() throws Exception {
         JsonNode result = callTool("getMe", "{}", null);
         assertThat(result.path("isError").asBoolean()).isTrue();
         assertThat(result.path("content").path(0).path("text").asString()).startsWith("HTTP 401");
+    }
+
+    /** For a server with an issuer: an anonymous getMe is refused before it runs, with HTTP 401 and a challenge that names the resource metadata. */
+    void assertAnonymousGetMeIsChallenged() throws Exception {
+        HttpResponse<String> response = mcpPost(sessionId, request("tools/call", "{\"name\":\"getMe\",\"arguments\":{}}"), null);
+        assertThat(response.statusCode()).isEqualTo(401);
+        assertThat(response.headers().firstValue("WWW-Authenticate").orElse("")).contains("resource_metadata=");
     }
 
     @Test
@@ -270,14 +277,14 @@ abstract class AbstractMcpEndToEndTest extends AbstractPostgresIntegrationTest {
         return MAPPER.readTree(response.body()).path("id").asLong();
     }
 
-    private JsonNode callTool(String name, String arguments, String authorization) throws Exception {
+    JsonNode callTool(String name, String arguments, String authorization) throws Exception {
         String params = "{\"name\":\"%s\",\"arguments\":%s}".formatted(name, arguments);
         HttpResponse<String> response = mcpPost(sessionId, request("tools/call", params), authorization);
         assertThat(response.statusCode()).isEqualTo(200);
         return MAPPER.readTree(extractJson(response.body())).path("result");
     }
 
-    private String request(String method, String params) {
+    String request(String method, String params) {
         return "{\"jsonrpc\":\"2.0\",\"id\":%d,\"method\":\"%s\",\"params\":%s}".formatted(++requestId, method, params);
     }
 
@@ -285,7 +292,7 @@ abstract class AbstractMcpEndToEndTest extends AbstractPostgresIntegrationTest {
         return mcpPost(session, body, null);
     }
 
-    private HttpResponse<String> mcpPost(String session, String body, String authorization) throws Exception {
+    HttpResponse<String> mcpPost(String session, String body, String authorization) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + PORT + "/mcp"))
                 .header("Content-Type", "application/json")
                 .header("Accept", "application/json,text/event-stream")

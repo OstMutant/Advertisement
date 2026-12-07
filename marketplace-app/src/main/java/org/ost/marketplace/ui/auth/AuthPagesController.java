@@ -12,11 +12,12 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 
+import java.security.Principal;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
-/** Serves the login page and the consent page of the sign-in server; the consent page shows who asks and what for, and refuses a request naming an unknown client with a plain 400 page. */
+/** Serves the login page and the consent page of the sign-in server; the consent page shows who asks and what for, and refuses a request that matches no pending authorization of the signed-in person with a plain 400 page. */
 @Controller
 @RequiredArgsConstructor
 @ConditionalOnProperty(prefix = "marketplace.auth.server", name = "enabled", havingValue = "true")
@@ -41,9 +42,11 @@ public class AuthPagesController {
     @GetMapping("/oauth2/consent")
     public ModelAndView consent(@RequestParam(name = "client_id", required = false) String clientId,
                                 @RequestParam(required = false) String scope,
-                                @RequestParam(required = false) String state) {
+                                @RequestParam(required = false) String state,
+                                @NonNull Principal principal) {
         Optional<SignInClientDto> client = Optional.ofNullable(clientId).filter(id -> !id.isBlank())
-                .flatMap(clients::describe);
+                .flatMap(id -> Optional.ofNullable(state).filter(value -> !value.isBlank())
+                        .flatMap(value -> clients.describe(id, value, principal.getName())));
         if (client.isEmpty()) {
             ModelAndView refused = new ModelAndView("auth/unknown-client");
             refused.setStatus(HttpStatus.BAD_REQUEST);
@@ -52,7 +55,8 @@ public class AuthPagesController {
         ModelAndView page = new ModelAndView("auth/consent");
         page.addObject("clientId", clientId);
         page.addObject("clientName", client.get().name());
-        page.addObject("clientHost", client.get().host());
+        page.addObject("redirectTarget", client.get().redirectTarget());
+        page.addObject("clientHost", client.get().clientHost());
         page.addObject("state", state);
         page.addObject("scopes", scopesOf(scope));
         return page;

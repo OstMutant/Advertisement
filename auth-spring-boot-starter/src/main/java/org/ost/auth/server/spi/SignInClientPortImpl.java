@@ -15,7 +15,7 @@ public class SignInClientPortImpl implements SignInClientPort {
     @NonNull private final SignInClientService service;
 
     @Override
-    public Optional<SignInClientDto> describe(@NonNull String clientId) {
-        return service.describe(clientId);
+    public Optional<SignInClientDto> describe(@NonNull String clientId, @NonNull String state, @NonNull String principalName) {
+        return service.describe(clientId, state, principalName);
     }
 }

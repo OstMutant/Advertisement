@@ -18,6 +18,7 @@ public class ContactTools {
 
     private final RestApiClient restApi;
 
+    @PublicOperation
     @McpTool(name = "getAdvertisementContact",
             description = "Tells which contact channels (PHONE, TELEGRAM, VIBER) an advertisement has set, without revealing their values. "
                     + "The list is public, no API key is needed. The id is the advertisement id. "
@@ -29,6 +30,7 @@ public class ContactTools {
         return ToolResults.object(restApi.get(RestPath.of("/api/advertisements/{id}/contact", id).build()));
     }
 
+    @PublicOperation
     @McpTool(name = "getProviderProfileContact",
             description = "Tells which contact channels (PHONE, TELEGRAM, VIBER) a provider profile has set, without revealing their values. "
                     + "The list is public, no API key is needed. The id is the provider profile id. "
@@ -40,6 +42,7 @@ public class ContactTools {
         return ToolResults.object(restApi.get(RestPath.of("/api/provider-profiles/{id}/contact", id).build()));
     }
 
+    @PublicOperation
     @McpTool(name = "revealAdvertisementContact",
             description = "Reveals the value of one contact channel (PHONE, TELEGRAM or VIBER) of an advertisement. "
                     + "Public, no API key is needed, but reveals are rate limited and every reveal is recorded and counted. "
@@ -53,6 +56,7 @@ public class ContactTools {
                 reveal(channel), JsonBody.JSON, null));
     }
 
+    @PublicOperation
     @McpTool(name = "revealProviderProfileContact",
             description = "Reveals the value of one contact channel (PHONE, TELEGRAM or VIBER) of a provider profile. "
                     + "Public, no API key is needed, but reveals are rate limited and every reveal is recorded and counted. "

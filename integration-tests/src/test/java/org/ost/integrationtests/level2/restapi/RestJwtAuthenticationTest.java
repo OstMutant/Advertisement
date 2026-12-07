@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.ost.integrationtests.support.AbstractRestApiScenarioTest;
 import org.ost.integrationtests.support.JsonScenarioUtils;
+import org.ost.integrationtests.support.PassIssuerStub;
 import org.ost.integrationtests.support.RestApiTestAutoConfig;
 import org.ost.integrationtests.support.RestApiTestStack;
 import org.ost.orchestrator.services.ActorIdentityService;
@@ -39,9 +40,9 @@ import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
-import static org.ost.integrationtests.level2.restapi.PassIssuerStub.ISSUER;
-import static org.ost.integrationtests.level2.restapi.PassIssuerStub.newKey;
-import static org.ost.integrationtests.level2.restapi.PassIssuerStub.signed;
+import static org.ost.integrationtests.support.PassIssuerStub.ISSUER;
+import static org.ost.integrationtests.support.PassIssuerStub.newKey;
+import static org.ost.integrationtests.support.PassIssuerStub.signed;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -117,6 +118,13 @@ class RestJwtAuthenticationTest extends AbstractRestApiScenarioTest {
     }
 
     @Test
+    void passForTheApiAudience_isAccepted() throws Exception {
+        RegisteredUser user = registerUserAndIssueApiKey("Api Audience");
+
+        perform(get("/api/users/me"), pass(user, claims -> claims.audience(ISSUER + "/api"))).andExpect(status().isOk());
+    }
+
+    @Test
     void passForTheMcpAudience_isAccepted() throws Exception {
         RegisteredUser user = registerUserAndIssueApiKey("Mcp Audience");
 
@@ -157,6 +165,8 @@ class RestJwtAuthenticationTest extends AbstractRestApiScenarioTest {
         List<Consumer<JWTClaimsSet.Builder>> faults = List.of(
                 claims -> claims.audience("https://other.example.test/api"),
                 claims -> claims.audience("marketplace-site"),
+                claims -> claims.audience(ISSUER),
+                claims -> claims.audience(ISSUER + "/admin"),
                 claims -> claims.claim("aud", null),
                 claims -> claims.issuer("https://other.example.test"),
                 claims -> claims.claim("iss", null),

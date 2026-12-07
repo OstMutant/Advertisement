@@ -1,5 +1,6 @@
 package org.ost.integrationtests.level3.mcp;
 
+import org.junit.jupiter.api.Test;
 import org.springframework.ai.mcp.server.common.autoconfigure.McpServerAutoConfiguration;
 import org.springframework.ai.mcp.server.common.autoconfigure.ToolCallbackConverterAutoConfiguration;
 import org.springframework.ai.mcp.server.common.autoconfigure.annotations.McpServerSpecificationFactoryAutoConfiguration;
@@ -20,5 +21,10 @@ class McpEndToEndTest extends AbstractMcpEndToEndTest {
     @Override
     boolean keepsSessions() {
         return true;
+    }
+
+    @Test
+    void getMe_withoutKey_isRefusedWith401() throws Exception {
+        assertAnonymousGetMeIsAToolError();
     }
 }

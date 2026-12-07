@@ -27,7 +27,7 @@ Java package root: `org.ost.auth`
 - `cimd/` — clients whose id is a URL: `CimdClientIdUrl`, `CimdAddressPolicy`, `CimdDnsResolver`, `CimdDocumentFetcher` (https, no redirects, 3 s timeouts, 64 KiB), `CimdClientResolver`, `CimdRegisteredClientRepository` (5-minute cache; the stored copy stands in while the document cannot be reached, a 404 or 410 refuses the client), `CimdProperties`, the two exceptions.
 - `token/` — `ResourceAudienceTokenCustomizer` (audience and `client_id`, no role), `PublicClientRefreshTokenGenerator`, `RefreshTokenReuseGuard` (each refresh token once; a second use revokes the grant); `limits/` — `OpenEntranceLimitFilter`; `authorization/` — `AuthorizationRequestValidator`; `resource/` — `AllowedResources`; `repository/` — `RefreshTokenUseRepository`, `AuthorizationServerCleanupRepository`; `services/` — `AuthorizationServerCleanupService`.
 
-- `services/` — also `SiteClientRegistrar` (at start it stores the site's own confidential client `marketplace-site`, id in `AuthServerClients` of `platform-commons`, secret hashed with the application's `PasswordEncoder`) and `SignInClientService`; `spi/` — `SignInClientPortImpl` (the display name and host of a client for the consent page; the contract `SignInClientPort` lives in `platform-commons` `auth.spi`).
+- `services/` — also `SiteClientRegistrar` (at start it stores the site's own confidential client `marketplace-site`, id in `AuthServerClients` of `platform-commons`, secret hashed with the application's `PasswordEncoder`) and `SignInClientService`; `spi/` — `SignInClientPortImpl` (the name of a client and where one pending authorization sends the access, for the consent page; the contract `SignInClientPort` lives in `platform-commons` `auth.spi`).
 
 **Autoconfiguration entry point:** `AuthAutoConfiguration` (`org.ost.auth.config`)
 
@@ -60,6 +60,7 @@ all in the same `01` change set, no FKs. They follow Spring's own schema with `b
   no FK, so this starter's own changelog can run against a database that has never seen
   `user-spring-boot-starter` at all.
 - `ApiKeyPortImpl` is pure delegation — no business logic inside the port.
+- What the consent page names as the receiver comes from the redirect address of the pending authorization (looked up by its consent `state`, for the same client and person), never from the client's registered list or name: registration is open, so both are the client's own claim.
 - `touchLastUsed()` is deliberately best-effort: it catches and logs any failure rather than
   propagating, since a failure to update `last_used_at` must never break the request the key is
   authenticating.

@@ -16,7 +16,7 @@ public class SignInClientLookupService {
 
     private final ComponentFactory<SignInClientPort> signInClientPortFactory;
 
-    public Optional<SignInClientDto> describe(@NonNull String clientId) {
-        return signInClientPortFactory.findIfAvailable().flatMap(port -> port.describe(clientId));
+    public Optional<SignInClientDto> describe(@NonNull String clientId, @NonNull String state, @NonNull String principalName) {
+        return signInClientPortFactory.findIfAvailable().flatMap(port -> port.describe(clientId, state, principalName));
     }
 }

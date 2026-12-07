@@ -136,8 +136,8 @@ yet — not zero.
 | ADR-093 (marketplace-app) | marketplace-app | Accepted |  | 1 | External REST API carries no hypermedia — no per-resource links, no action list; agents learn the caller from `getMe` and the operations from the MCP tool list |
 | ADR-093 (marketplace-app) | marketplace-rest-api | Accepted |  | 1 | External REST API carries no hypermedia — no per-resource links, no action list; agents learn the caller from `getMe` and the operations from the MCP tool list |
 | ADR-093 (marketplace-app) | marketplace-mcp | Accepted |  | 1 | External REST API carries no hypermedia — no per-resource links, no action list; agents learn the caller from `getMe` and the operations from the MCP tool list |
-| ADR-092 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 | 2 | The MCP server is a separate module with no project dependencies that wraps the REST API over HTTP |
-| ADR-092 (marketplace-app) | marketplace-mcp | Accepted | 2026-11-15 | 2 | The MCP server is a separate module with no project dependencies that wraps the REST API over HTTP |
+| ADR-092 (marketplace-app) | marketplace-app | Accepted | 2026-12-07 | 2 | The MCP server is a separate module with no project dependencies that wraps the REST API over HTTP |
+| ADR-092 (marketplace-app) | marketplace-mcp | Accepted | 2026-12-07 | 2 | The MCP server is a separate module with no project dependencies that wraps the REST API over HTTP |
 | ADR-091 (marketplace-app) | marketplace-app | Accepted | 2026-12-03 | 2 | External REST API limits write requests per account in a bearer-chain filter |
 | ADR-091 (marketplace-app) | marketplace-rest-api | Accepted | 2026-12-03 | 2 | External REST API limits write requests per account in a bearer-chain filter |
 | ADR-090 (marketplace-app) | marketplace-app | Accepted | 2026-12-03 | 1 | An administrator cannot delete their own account; a delegated pass deletes none |

@@ -7,6 +7,7 @@ import org.ost.platform.core.ComponentFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
 
 /** The consent page's view of a client: the service, the {@link SignInClientPort} over it and the optional-port factory, present only with the sign-in server. */
@@ -15,8 +16,8 @@ import org.springframework.security.oauth2.server.authorization.client.Registere
 public class SignInClientConfig {
 
     @Bean
-    public SignInClientService signInClientService(RegisteredClientRepository clients) {
-        return new SignInClientService(clients);
+    public SignInClientService signInClientService(RegisteredClientRepository clients, OAuth2AuthorizationService authorizations) {
+        return new SignInClientService(clients, authorizations);
     }
 
     @Bean

@@ -26,8 +26,10 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Renders both sign-in pages through the real templates and message bundles: language, CSRF input, error messages, scopes and the 400 for an unknown client. */
+/** Renders both sign-in pages through the real templates and message bundles: language, CSRF input, error messages, scopes, where the access goes and the 400 for a request matching no pending authorization. */
 class AuthPagesControllerTest {
+
+    private static final String PERSON = "subject-1";
 
     private MockMvc mvc;
     private SignInClientLookupService lookup;
@@ -35,8 +37,11 @@ class AuthPagesControllerTest {
     @BeforeEach
     void setUp() {
         lookup = mock(SignInClientLookupService.class);
-        when(lookup.describe(anyString())).thenReturn(Optional.empty());
-        when(lookup.describe("assistant")).thenReturn(Optional.of(new SignInClientDto("Chat assistant", "assistant.example.org")));
+        when(lookup.describe(anyString(), anyString(), anyString())).thenReturn(Optional.empty());
+        when(lookup.describe("assistant", "s-1", PERSON))
+                .thenReturn(Optional.of(new SignInClientDto("Chat assistant", "app.example.net", null)));
+        when(lookup.describe("url-client", "s-1", PERSON))
+                .thenReturn(Optional.of(new SignInClientDto("Docs client", "app.example.net", "docs.example.com")));
 
         StaticApplicationContext context = new StaticApplicationContext();
         SpringResourceTemplateResolver resolver = new SpringResourceTemplateResolver();
@@ -88,29 +93,45 @@ class AuthPagesControllerTest {
     }
 
     @Test
-    void consentPageListsClientHostScopesAndBothButtons() throws Exception {
-        String html = body(page(get("/oauth2/consent").param("client_id", "assistant")
-                .param("scope", "openid marketplace.own").param("state", "s-1")));
+    void consentPageListsClientTargetScopesAndBothButtons() throws Exception {
+        String html = body(page(consent("assistant").param("scope", "openid marketplace.own")));
 
-        assertThat(html).contains("Chat assistant", "assistant.example.org", "Sign you in", "Act on your own data",
+        assertThat(html).contains("Chat assistant", "Access will be sent to", "app.example.net", "Sign you in", "Act on your own data",
                         "name=\"scope\"", "value=\"openid\"", "value=\"marketplace.own\"", "name=\"client_id\"",
                         "value=\"assistant\"", "value=\"s-1\"", "name=\"_csrf\"", "action=\"/oauth2/authorize\"", "Allow", "Deny")
-                .contains("checked");
+                .contains("checked")
+                .doesNotContain("client-host");
+    }
+
+    @Test
+    void consentPageShowsBothHostsForAUrlClient() throws Exception {
+        String html = body(page(consent("url-client")));
+
+        assertThat(html).contains("Docs client", "app.example.net", "docs.example.com");
     }
 
     @Test
     void consentPageRendersInUkrainian() throws Exception {
-        String html = body(page(get("/oauth2/consent").param("client_id", "assistant")
-                .param("scope", "marketplace.own").param("lang", "uk")));
+        String html = body(page(consent("assistant").param("scope", "marketplace.own").param("lang", "uk")));
 
-        assertThat(html).contains("Дозволити", "Відхилити", "Діяти з вашими даними");
+        assertThat(html).contains("Доступ буде надіслано на", "Дозволити", "Відхилити", "Діяти з вашими даними");
     }
 
     @Test
-    void unknownClientGetsPlainBadRequest() throws Exception {
-        mvc.perform(get("/oauth2/consent").param("client_id", "nobody").requestAttr("_csrf", csrf()))
-                .andExpect(status().isBadRequest());
-        mvc.perform(get("/oauth2/consent").requestAttr("_csrf", csrf())).andExpect(status().isBadRequest());
+    void requestMatchingNoPendingAuthorizationGetsPlainBadRequest() throws Exception {
+        refused(consent("nobody"));
+        refused(get("/oauth2/consent").principal(() -> PERSON).param("state", "s-1"));
+        refused(get("/oauth2/consent").principal(() -> PERSON).param("client_id", "assistant"));
+        refused(get("/oauth2/consent").principal(() -> "subject-2").param("client_id", "assistant").param("state", "s-1")
+                .param("principal_name", PERSON));
+    }
+
+    private static MockHttpServletRequestBuilder consent(String clientId) {
+        return get("/oauth2/consent").principal(() -> PERSON).param("client_id", clientId).param("state", "s-1");
+    }
+
+    private void refused(MockHttpServletRequestBuilder request) throws Exception {
+        mvc.perform(request.requestAttr("_csrf", csrf())).andExpect(status().isBadRequest());
     }
 
     private org.springframework.test.web.servlet.MvcResult page(MockHttpServletRequestBuilder request) throws Exception {

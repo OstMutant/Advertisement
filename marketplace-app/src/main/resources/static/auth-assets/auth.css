@@ -88,8 +88,10 @@ button.secondary:hover { background: #f1f5f9; }
   font-size: 0.9rem;
 }
 
-.client { margin: 0 0 4px; color: #1e293b; font-size: 1.125rem; font-weight: 600; }
-.host { margin: 0 0 20px; color: #64748b; font-size: 0.875rem; }
+.client { margin: 0 0 4px; color: #1e293b; font-size: 1.125rem; font-weight: 600; overflow-wrap: anywhere; }
+.note { margin: 0 0 4px; color: #64748b; font-size: 0.875rem; overflow-wrap: anywhere; }
+.destination { margin: 16px 0 20px; padding: 12px; border: 2px solid #d97706; border-radius: 8px; background: #fffbeb; color: #78350f; }
+.destination .target { display: block; margin-top: 4px; color: #1e293b; font-size: 1.25rem; overflow-wrap: anywhere; }
 .lead { margin: 0 0 8px; }
 
 ul.scopes { margin: 0; padding: 0; list-style: none; }

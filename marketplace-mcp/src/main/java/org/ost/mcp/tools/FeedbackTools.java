@@ -23,6 +23,7 @@ public class FeedbackTools {
 
     private final RestApiClient restApi;
 
+    @PublicOperation
     @McpTool(name = "listProviderProfileFeedback",
             description = "Lists the reviews of one provider profile, newest first, one page at a time. "
                     + "The list is public, no API key is needed. Page size is not a parameter: it comes from the caller's saved "
@@ -40,6 +41,7 @@ public class FeedbackTools {
         return ToolResults.paged(restApi.get(path), pageNumber);
     }
 
+    @PublicOperation
     @McpTool(name = "getProviderProfileFeedbackAggregate",
             description = "Returns the average rating and the number of visible reviews of one provider profile. "
                     + "Public, no API key needed.",

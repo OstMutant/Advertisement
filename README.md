@@ -157,7 +157,7 @@ flowchart LR
 An arrow points from a module to the module that uses it. `platform-commons` is the contract module every starter depends on, and `query-lib`/`html-sanitizer-lib` are shared libraries that only the starters using SQL filters or sanitized text pull in; each domain starter owns one bounded context; `marketplace-orchestrator` composes
 cross-domain use cases for two delivery channels — `marketplace-app` (Vaadin UI) and
 `marketplace-rest-api` (external REST API). `marketplace-mcp` is a third adapter: an MCP server that
-lets AI agents use the REST API over HTTP with the caller's own API key, so it depends on no other
+lets AI agents use the REST API over HTTP with the caller's own API key or signed pass, so it depends on no other
 project module; `marketplace-app` bundles it together with the REST API. `integration-tests`
 (Testcontainers repository tests, test-only, not shown above) depends on every starter without any of
 them depending on it back.

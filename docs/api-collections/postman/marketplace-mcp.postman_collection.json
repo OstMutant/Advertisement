@@ -507,8 +507,12 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const body = pm.response.text(); const rpc = JSON.parse(body.includes(\"data:\") ? body.slice(body.lastIndexOf(\"data:\") + 5) : body);",
                   "pm.test(\"rejected without a key\", function () {",
+                  "  if (pm.response.code === 401) {",
+                  "    if (!String(pm.response.headers.get(\"WWW-Authenticate\")).startsWith(\"Bearer\")) { throw new Error(\"expected a Bearer challenge\"); }",
+                  "    return;",
+                  "  }",
+                  "  const body = pm.response.text(); const rpc = JSON.parse(body.includes(\"data:\") ? body.slice(body.lastIndexOf(\"data:\") + 5) : body);",
                   "  if (!(rpc.result.isError === true)) { throw new Error(\"expected a tool error\"); }",
                   "  if (!(rpc.result.content[0].text.startsWith(\"HTTP 401\"))) { throw new Error(\"expected HTTP 401\"); }",
                   "});"
@@ -557,7 +561,7 @@
             "auth": {
               "type": "noauth"
             },
-            "description": "step: account.nokey\nlabel: Get account no key\nkind: required\n\nWithout a key the tool answers a readable HTTP 401 error."
+            "description": "step: account.nokey\nlabel: Get account no key\nkind: required\n\nWithout a key the call is refused: HTTP 401 with a Bearer challenge, or, on a server without an issuer, a tool error that starts with HTTP 401."
           }
         },
         {
@@ -3768,8 +3772,12 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const body = pm.response.text(); const rpc = JSON.parse(body.includes(\"data:\") ? body.slice(body.lastIndexOf(\"data:\") + 5) : body);",
                   "pm.test(\"views need a key\", function () {",
+                  "  if (pm.response.code === 401) {",
+                  "    if (!String(pm.response.headers.get(\"WWW-Authenticate\")).startsWith(\"Bearer\")) { throw new Error(\"expected a Bearer challenge\"); }",
+                  "    return;",
+                  "  }",
+                  "  const body = pm.response.text(); const rpc = JSON.parse(body.includes(\"data:\") ? body.slice(body.lastIndexOf(\"data:\") + 5) : body);",
                   "  if (!(rpc.result.isError === true)) { throw new Error(\"expected a tool error\"); }",
                   "  if (!(rpc.result.content[0].text.startsWith(\"HTTP 401\"))) { throw new Error(\"expected HTTP 401\"); }",
                   "});"
@@ -3818,7 +3826,7 @@
             "auth": {
               "type": "noauth"
             },
-            "description": "step: contacts.viewsanon\nlabel: Views need a key\nkind: optional\n\nReads the contact view counts without a key and expects a 401."
+            "description": "step: contacts.viewsanon\nlabel: Views need a key\nkind: optional\n\nReads the contact view counts without a key and expects a refusal: HTTP 401 with a Bearer challenge, or, on a server without an issuer, a tool error that starts with HTTP 401."
           }
         },
         {

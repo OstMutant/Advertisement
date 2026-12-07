@@ -7,6 +7,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.ost.integrationtests.support.CimdStubServer;
 import org.ost.integrationtests.support.TestDataCleaner;
+import org.ost.platform.auth.spi.SignInClientPort;
+import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
 
 import java.net.URI;
@@ -18,6 +20,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** Drives the sign-in server over real HTTP: metadata, registration, URL clients, the code flow with PKCE and consent, renewal, the refusals, and a pass accepted by the REST API. */
 class AuthorizationServerScenarioTest extends AbstractAuthorizationServerTest {
+
+    @Autowired private SignInClientPort signInClients;
 
     private CimdStubServer documents;
 
@@ -86,6 +90,25 @@ class AuthorizationServerScenarioTest extends AbstractAuthorizationServerTest {
         assertThat(claims.getStringClaim("client_id")).isEqualTo(clientId);
         assertThat(claims.getStringListClaim("scope")).containsExactly(SCOPE);
         assertThat(tokens.path("refresh_token").asString()).isNotBlank();
+    }
+
+    @Test
+    void consentDataNamesTheRedirectAddressThisRequestAskedFor() throws Exception {
+        String second = "https://second.example.net/callback";
+        String clientId = MAPPER.readTree(postJson(BASE + "/oauth2/register", registrationBody(SCOPE)
+                .replace("\"" + REDIRECT_URI + "\"", "\"" + REDIRECT_URI + "\",\"" + second + "\"")).body())
+                .path("client_id").asString();
+        login();
+
+        String consentLocation = get(authorizeUrl(clientId, pkce().challenge(), API).replace(encode(REDIRECT_URI), encode(second)))
+                .headers().firstValue("Location").orElseThrow();
+        String consentState = queryParameter(consentLocation, "state");
+
+        assertThat(signInClients.describe(clientId, consentState, subject).orElseThrow().redirectTarget())
+                .isEqualTo("second.example.net");
+        HttpResponse<String> granted = postForm(BASE + "/oauth2/authorize",
+                Map.of("client_id", clientId, "state", consentState, "scope", SCOPE));
+        assertThat(granted.headers().firstValue("Location").orElseThrow()).startsWith(second);
     }
 
     @Test

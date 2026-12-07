@@ -28,7 +28,7 @@ any of them. No business logic lives here — only the shapes other modules agre
   `user.model` (`Role`, `EmailAddress`, `PageSizeLimits`).
 - **`apikey.*`** — `apikey.spi` (`ApiKeyPort`), `apikey.dto` (`ApiKeySummaryDto`), `apikey.model`
   (`ApiKeyAlreadyRevokedException`).
-- **`auth.*`** — `auth.spi` (`SignInClientPort`, the display name and host of a sign-in client for the consent page),
+- **`auth.*`** — `auth.spi` (`SignInClientPort`, who asks for access in a pending authorization and where it is sent, for the consent page),
   `auth.dto` (`SignInClientDto`).
 - **`advertisement.*`** — `advertisement.spi` (`AdvertisementPort`), `advertisement.dto`
   (`AdvertisementInfoDto`, `AdvertisementFilterDto`, `AdvertisementSaveDto`,

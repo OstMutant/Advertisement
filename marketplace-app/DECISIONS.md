@@ -266,9 +266,9 @@ not hypermedia-driven REST.
 
 **Status:** Accepted
 
-**Changed:** 2026-11-15
+**Changed:** 2026-12-07
 
-**Verified:** 2026-11-15
+**Verified:** 2026-12-07
 
 **Applied:** 2
 
@@ -286,8 +286,17 @@ run by default.
 `marketplace-app` the same way. It depends on no project module (no `platform-commons`,
 `marketplace-orchestrator`, starter or Vaadin) and reaches the REST API over HTTP at
 `marketplace.mcp.rest-base-url`; `ArchitectureTest` in the module enforces this. `/mcp` has its own
-stateless `@Order(3)` chain (no CSRF, `permitAll`, since the forwarded key is checked by the REST
-API) kept disjoint from the REST `/api/**` chains and the application's catch-all chain. A tool is
+stateless `@Order(3)` chain (no CSRF) kept disjoint from the REST `/api/**` chains and the application's catch-all
+chain, and serving the protected-resource metadata at `/.well-known/oauth-protected-resource/mcp`. The forwarded
+`Authorization` header is checked by the REST API; the chain itself checks only a signed pass: with an issuer set it
+validates it with its own decoder (a deliberate copy of the REST adapter's rules, because the module may depend on no
+project module, so a change to one is made in both), and a bad pass gets 401 with `resource_metadata`. A value with no dot
+is an API key and is left to REST, and anonymous requests pass. The challenge follows REST: the tools marked
+`@PublicOperation` are the operations that need no authentication (one source, guarded by a test against the live
+OpenAPI), and an anonymous `tools/call` of anything else gets 401 with `resource_metadata` and `scope`, which makes a web
+chat client sign in at its first call REST would refuse; that filter reads at most 64 KiB of the body, refuses a body with duplicate keys, and never
+reads the body of a request that carries an `Authorization` header. The REST API accepts by default exactly the
+audiences `<issuer>/api` and `<issuer>/mcp` (`marketplace.auth.audiences` overrides them). A tool is
 named after the REST `operationId` it wraps and returns paging as `{items, totalCount, page,
 hasMore, nextPage}`; a REST 429 or 401 reaches the agent as a readable tool error. The same chain
 checks the `Origin` header with the MCP SDK's `DefaultServerTransportSecurityValidator`
@@ -295,6 +304,9 @@ checks the `Origin` header with the MCP SDK's `DefaultServerTransportSecurityVal
 agents), one whose `Origin` is not in `marketplace.mcp.allowed-origins` gets 403 before any session
 opens. The default list is `http://localhost:*` and `http://127.0.0.1:*`; the allowed origins are
 never derived from the request's `Host`. The tool surface is 71 tools, read and write.
+
+**Consequences:** A REST contract change is an MCP change. Tool names are stable by contract.
+Extending the module with write tools or an admin page does not change this shape.
 
 **Rejected alternatives:**
 - **Tools generated from the OpenAPI specification** — no generator reads springdoc output
@@ -312,11 +324,10 @@ never derived from the request's `Host`. The tool surface is 71 tools, read and 
 - **Validating `Host`, or deriving the allowed origin from it** — an attacker controls `Host` in a
   DNS-rebinding attack, so deriving the allowed origin from it lets the attack through.
 
-**Consequences:** A REST contract change is an MCP change. Tool names are stable by contract.
-Extending the module with write tools or an admin page does not change this shape.
-
 **History:**
 - 2026-11-15: was a read-only first release of 11 tools with writes planned for a later wave; now 71 tools including write tools
+- 2026-12-06: was a `permitAll` chain whose forwarded key only REST checked; now the chain validates signed passes, serves the protected-resource metadata and challenges the first anonymous write; reason: web chat clients sign in through the sign-in server and need a 401 with the metadata address to start it
+- 2026-12-07: was a public read set of the GET operations only; now every public operation; reason: registration needs no account to exist and a contact reveal is part of reading the catalogue (the owner's decision, found by the CI `api_flows` stage)
 
 ---
 

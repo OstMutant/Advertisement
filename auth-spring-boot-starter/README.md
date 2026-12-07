@@ -35,7 +35,7 @@ passes to the site, web-chat assistants and the REST API (only in a servlet appl
   (`RefreshTokenReuseGuard`).
 - **Limits** (`limits/OpenEntranceLimitFilter`, `cimd/CimdDocumentFetcher`): per client address, registrations and requests naming a URL client are counted and answered 429 over the limit (`marketplace.auth.limits.*`); at most 8 client metadata documents are fetched at once and a refused document is remembered for a minute.
 - **The site's own client** (`services/SiteClientRegistrar`, `config/SiteClientProperties`): at start the confidential client `marketplace-site` (id in `platform-commons`' `AuthServerClients`) is stored with its secret hashed, so the site signs in through the server it runs.
-- **Consent data** (`services/SignInClientService`, `spi/SignInClientPortImpl`): the display name and host of a client, read through the same client repository, for the consent page of `marketplace-app`.
+- **Consent data** (`services/SignInClientService`, `spi/SignInClientPortImpl`): from the client repository and the pending authorization, the client's name and where that authorization sends the access, for the consent page of `marketplace-app`.
 - **Clean-up** (`services/AuthorizationServerCleanupService`, on the shared `app.cleanup` schedule): expired authorizations,
   clients no authorization refers to (never the site client), consents of missing clients and used-token records.
 

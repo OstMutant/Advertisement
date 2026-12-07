@@ -7,6 +7,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.ost.integrationtests.support.AbstractRestApiScenarioTest;
 import org.ost.integrationtests.support.JsonScenarioUtils;
+import org.ost.integrationtests.support.PassIssuerStub;
 import org.ost.integrationtests.support.RestApiTestAutoConfig;
 import org.ost.integrationtests.support.RestApiTestStack;
 import org.ost.orchestrator.services.ActorIdentityService;
@@ -21,7 +22,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-import static org.ost.integrationtests.level2.restapi.PassIssuerStub.ISSUER;
+import static org.ost.integrationtests.support.PassIssuerStub.ISSUER;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;

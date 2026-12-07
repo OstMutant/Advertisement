@@ -10,7 +10,15 @@
 <main class="card">
   <h1 th:text="#{auth.consent.title}">Allow access</h1>
   <p class="client" th:text="${clientName}">Client</p>
-  <p class="host" th:text="${clientHost}">client.example.org</p>
+  <p class="note" th:text="#{auth.consent.name.note}">The application chose this name itself.</p>
+  <p class="note" th:if="${clientHost != null}">
+    <span th:text="#{auth.consent.identity}">Application's own address:</span>
+    <span class="client-host" th:text="${clientHost}">client.example.org</span>
+  </p>
+  <div class="destination">
+    <span th:text="#{auth.consent.destination}">Access will be sent to:</span>
+    <strong class="target" th:text="${redirectTarget}">app.example.org</strong>
+  </div>
   <p class="lead" th:text="#{auth.consent.lead}">This application asks to:</p>
   <form method="post" th:action="@{/oauth2/authorize}">
     <input type="hidden" name="client_id" th:value="${clientId}">

@@ -35,7 +35,7 @@ advertisement-parent (root pom)
 ├── integration-tests                 — Testcontainers repository tests + fixtures for every starter (test-only, never shipped)
 ├── marketplace-orchestrator           — application/BFF layer: cross-domain use-case orchestration between marketplace-app and the domain starters
 ├── marketplace-rest-api               — external REST API adapter: non-Vaadin HTTP delivery channel over marketplace-orchestrator, sibling to marketplace-app
-├── marketplace-mcp                    — MCP server adapter: wraps the REST API for AI agents over HTTP with the caller's own API key, no project dependencies
+├── marketplace-mcp                    — MCP server adapter: wraps the REST API for AI agents over HTTP with the caller's own API key or signed pass, no project dependencies
 └── marketplace-app                   — main Vaadin application (all UI)
 ```
 

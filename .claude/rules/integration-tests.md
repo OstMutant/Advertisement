@@ -135,7 +135,7 @@ helper, keep spec/test-specific logic local otherwise.
   starter plus the orchestrator beans `FeedbackAccessService` depends on, for level-2 contexts that list
   orchestrator beans one by one instead of loading `OrchestratorAutoConfiguration`.
 - `org.ost.integrationtests.support.AbstractRestApiScenarioTest` — base class of the Level 3 REST scenario tests (and of the signed-pass tests in `level2/restapi`): cleans the database, builds the real security-chain MockMvc and provides the helpers that register users and issue their keys.
-- `level2.restapi.PassIssuerStub` — a package-private test helper that signs passes with its own RSA key and publishes that key at a loopback stub address; the signed-pass tests use it instead of a real issuer.
+- `org.ost.integrationtests.support.PassIssuerStub` — a test helper that signs passes with its own RSA key and publishes that key at a loopback stub address; the signed-pass tests of `level2.restapi` and the MCP tests of `level3.mcp` with an issuer set (`McpPassAuthenticationTest`, `McpLazySignInTest`) use it instead of a real issuer.
 - `org.ost.integrationtests.support.OverlappingTransactions.run(transactionManager, jdbcClient, first, second)` — runs two operations so
   their transactions overlap: the first stays open until the second is seen blocked on a lock or finished, then commits; the race tests use it to prove a lock-guarded invariant.
 - `org.ost.integrationtests.support.TestDataCleaner.cleanAll(jdbcClient)` — deletes every row from

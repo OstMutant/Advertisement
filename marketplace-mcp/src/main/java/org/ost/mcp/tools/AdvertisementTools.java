@@ -25,6 +25,7 @@ public class AdvertisementTools {
 
     private final RestApiClient restApi;
 
+    @PublicOperation
     @McpTool(name = "listAdvertisements",
             description = "Lists marketplace advertisements, one page at a time, optionally filtered and sorted. "
                     + "The list is public, no API key is needed. Page size is not a parameter: it comes from the caller's saved "
@@ -54,6 +55,7 @@ public class AdvertisementTools {
         return ToolResults.paged(restApi.get(path), pageNumber);
     }
 
+    @PublicOperation
     @McpTool(name = "getAdvertisement",
             description = "Returns one advertisement by id with its category and city names, author and media summary. "
                     + "The result has item and etag; the etag is the version a later update or delete must send as If-Match. "
@@ -67,6 +69,7 @@ public class AdvertisementTools {
         return ToolResults.single("item", restApi.get(path));
     }
 
+    @PublicOperation
     @McpTool(name = "listAdvertisementMedia",
             description = "Lists the photos and videos in one advertisement's gallery, in display order. "
                     + "The result has items and totalCount. Public, no API key needed. Answers an error when the id is unknown.",

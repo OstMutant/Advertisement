@@ -2,7 +2,7 @@
  * Description: Checks the MCP client against a stub fetch: the initialize / initialized handshake and
  *   its session header, JSON and event-stream answers, tools/list pagination, the Authorization header
  *   on callTool, one session restart after a 404, a server
- *   without sessions, and a JSON-RPC error. No API is needed.
+ *   without sessions, a 401 with an empty body, and a JSON-RPC error. No API is needed.
  * Usage: bash docs/api-collections/scripts/run-node.sh mcp-client.test.mjs
  * Uses: flow-runner/page/js/mcp-client.js (the page's own module), ./test-runner.mjs. No dependencies.
  * Env: None.
@@ -121,6 +121,23 @@ const CASES = [
       await client.listTools();
       await client.close();
       return calls.length === 3 && calls.every((call) => call.headers['Mcp-Session-Id'] === undefined && call.method === 'POST');
+    },
+  },
+  {
+    name: 'a 401 with an empty body is an error result naming the challenge for a tool call, and throws for tools/list',
+    run: async () => {
+      const challenge = 'Bearer resource_metadata="http://stub/meta", scope="marketplace.own"';
+      const { fetchImpl } = stub(() => new Response(null, { status: 401, headers: { 'WWW-Authenticate': challenge } }));
+      const client = createMcpClient({ endpoint: ENDPOINT, fetchImpl });
+      await client.open();
+      const result = await client.callTool('getMe', {});
+      const refused = result.isError === true && result.content[0].text.startsWith('HTTP 401') && result.content[0].text.includes(challenge);
+      try {
+        await client.listTools();
+      } catch (error) {
+        return refused && error.message.includes('HTTP 401');
+      }
+      return false;
     },
   },
   {
