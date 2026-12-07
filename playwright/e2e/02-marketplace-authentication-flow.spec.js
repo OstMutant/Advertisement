@@ -413,4 +413,32 @@ test.describe('Authentication flow', () => {
     });
   });
 
+  test('visitor opens the authorize address of an unknown client — refused before login in English and Ukrainian with status 400, refused heading and alert visible, no Whitelabel page', async ({ page, browser, baseURL }) => {
+    const AUTHORIZE = '/oauth2/authorize?response_type=code&client_id=unknown-client&redirect_uri=http%3A%2F%2Flocalhost%2Fcallback&state=x';
+
+    await test.step('English page', async () => {
+      const response = await page.goto(AUTHORIZE);
+      expect(response.status()).toBe(400);
+      await expect(page.getByRole('heading', { name: 'Sign-in refused' })).toBeVisible();
+      await expect(page.getByRole('alert')).toContainText('The application sent a sign-in request that cannot be accepted.');
+      await expect(page.locator('body')).not.toContainText('Whitelabel');
+      await screenshot(page, 'auth-refused-en');
+    });
+
+    await test.step('Ukrainian page', async () => {
+      const context = await browser.newContext({ baseURL, locale: 'uk-UA' });
+      try {
+        const ukPage = await context.newPage();
+        const response = await ukPage.goto(AUTHORIZE);
+        expect(response.status()).toBe(400);
+        await expect(ukPage.getByRole('heading', { name: 'Вхід відхилено' })).toBeVisible();
+        await expect(ukPage.getByRole('alert')).toContainText('Застосунок надіслав запит на вхід');
+        await expect(ukPage.locator('body')).not.toContainText('Whitelabel');
+        await screenshot(ukPage, 'auth-refused-uk');
+      } finally {
+        await context.close();
+      }
+    });
+  });
+
 });

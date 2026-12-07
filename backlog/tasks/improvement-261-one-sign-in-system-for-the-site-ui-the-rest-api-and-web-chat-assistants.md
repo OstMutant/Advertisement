@@ -975,6 +975,21 @@ The texts of `marketplace-mcp` describe the API key as the only way in. A sign-i
 
 **7.2b done (2026-12-07).** Applied by a Haiku agent: the failure is a 502 answer, so every tool reports it the usual way. CI `ci-20261207T193750Z-262685-1388231712` with 7.2a and 7.2b passed: unit 1379, integration 1547, e2e 80 of 80, API flows 155 and 1 skipped, quality gate PASSED, 0 issues. Not tried on a running application: a real transport failure.
 
+**7.2c (approved): a readable page for a refused sign-in request, and `none` in the metadata.** Executor: Haiku agent, then the main thread checks the diff and runs the tests.
+
+Read from the code: the library answers a request whose client or redirect address it cannot trust with `sendError(400, <OAuth error>)`, which ends on the "Whitelabel Error Page" and is logged at trace level only. A refusal that can be sent back to the client is a redirect and stays as it is.
+
+1. New `marketplace-app/.../ui/auth/RefusedSignInViewResolver implements ErrorViewResolver`, a component under `@ConditionalOnProperty(prefix = "marketplace.auth.server", name = "enabled", havingValue = "true")`. It answers only when the status is 400 and the request attribute `jakarta.servlet.error.request_uri` ends with `/oauth2/authorize`: view `auth/refused`, status 400, and one WARN `Sign-in request refused: {error message attribute} (client_id {parameter})`. Otherwise `null`. The library's error handler is not replaced.
+2. New `templates/auth/refused.html`, the shape of `unknown-client.html`: heading `auth.refused.title`, alert `auth.refused.text`. Neither the OAuth error nor any request parameter is shown.
+3. Texts: en `auth.refused.title=Sign-in refused`, `auth.refused.text=The application sent a sign-in request that cannot be accepted. Nothing was shared with it. Return to the application and try again.`; uk `auth.refused.title=Вхід відхилено`, `auth.refused.text=Застосунок надіслав запит на вхід, який неможливо прийняти. Жодних даних йому не передано. Поверніться до застосунку та спробуйте ще раз.`
+4. `AuthorizationServerConfig`: both metadata documents add the token endpoint authentication method `none` (`authorizationServerMetadataCustomizer`, and `oidc` → `providerConfigurationEndpoint` → `providerConfigurationCustomizer`).
+5. Tests: `RefusedSignInViewResolverTest` (the authorize address with 400; another address; another status); `AuthorizationServerScenarioTest.metadataShowsRegistrationUrlClientsAndPkce` asserts `none` in both documents; one Playwright test in `02-marketplace-authentication-flow.spec.js`: an authorize request with an unknown `client_id` shows the page in en and uk, status 400, no "Whitelabel".
+6. `.claude/rules/marketplace-app.md` `ui/auth/` line names the resolver.
+- Verify: full CI, then a screenshot of the page at 360 px.
+
+**7.2c done (2026-12-07).** Applied by a Haiku agent. CI `ci-20261207T201052Z-301474-588230938` passed: unit 1383, integration 1547, e2e 81 of 81, quality gate PASSED, 0 issues. Deployed: a request with a foreign redirect address shows the page (uk, 360 px, no horizontal scroll), the log has the WARN with the reason, both metadata documents list `none`.
+- After the check, a needless type test of the request attribute was removed (Haiku agent); its unit test passed 4 of 4, the full CI was not repeated.
+
 ---
 
 ### Phase 8 — Documentation and close
@@ -1215,6 +1230,8 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - phase 6a consent page fix (sonnet executor) | subagent_type=general-purpose (sonnet) | tokens=230657 | tool_uses=41 | duration_s=1365 | mode=background | batch=phase6a
 - keep the application log of the e2e stage in CI | subagent_type=general-purpose (haiku) | tokens=78348 | tool_uses=8 | duration_s=37 | mode=background | batch=solo
 - log and answer REST transport failures in marketplace-mcp | subagent_type=general-purpose (haiku) | tokens=77406 | tool_uses=15 | duration_s=102 | mode=background | batch=solo
+- refused sign-in page and the none method in the metadata | subagent_type=general-purpose (haiku) | tokens=102825 | tool_uses=18 | duration_s=109 | mode=background | batch=solo
+- drop the type check of the refused-page resolver | subagent_type=general-purpose (haiku) | tokens=66693 | tool_uses=3 | duration_s=26 | mode=background | batch=solo
 
 ### Script/command runs
 - scripts/build-and-test.sh --unit-test ArchitectureRulesTest --no-integration | duration_s=158 | mode=background | result=pass

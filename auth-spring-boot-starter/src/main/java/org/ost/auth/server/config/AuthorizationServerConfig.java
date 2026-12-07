@@ -23,6 +23,7 @@ import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.config.annotation.web.configurers.oauth2.server.authorization.OAuth2AuthorizationServerConfigurer;
+import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.core.OAuth2Token;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationConsentService;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
@@ -95,8 +96,12 @@ public class AuthorizationServerConfig {
                 .tokenEndpoint(endpoint -> endpoint.authenticationProviders(
                         replacing(OAuth2RefreshTokenAuthenticationToken.class, refreshGuard)))
                 .authorizationServerMetadataEndpoint(endpoint -> endpoint
-                        .authorizationServerMetadataCustomizer(metadata -> metadata.claim("client_id_metadata_document_supported", true)))
-                .oidc(oidc -> { }));
+                        .authorizationServerMetadataCustomizer(metadata -> metadata
+                                .claim("client_id_metadata_document_supported", true)
+                                .tokenEndpointAuthenticationMethod(ClientAuthenticationMethod.NONE.getValue())))
+                .oidc(oidc -> oidc.providerConfigurationEndpoint(endpoint -> endpoint
+                        .providerConfigurationCustomizer(configuration -> configuration
+                                .tokenEndpointAuthenticationMethod(ClientAuthenticationMethod.NONE.getValue())))));
 
         RequestMatcher endpoints = http.getConfigurer(OAuth2AuthorizationServerConfigurer.class).getEndpointsMatcher();
         HttpSessionSecurityContextRepository contextRepository = new HttpSessionSecurityContextRepository();

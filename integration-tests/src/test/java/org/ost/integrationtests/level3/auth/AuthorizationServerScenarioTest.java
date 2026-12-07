@@ -45,7 +45,11 @@ class AuthorizationServerScenarioTest extends AbstractAuthorizationServerTest {
         assertThat(metadata.path("registration_endpoint").asString()).isEqualTo(BASE + "/oauth2/register");
         assertThat(metadata.path("client_id_metadata_document_supported").asBoolean()).isTrue();
         assertThat(metadata.path("code_challenge_methods_supported").valueStream().map(JsonNode::asString)).contains("S256");
+        assertThat(metadata.path("token_endpoint_auth_methods_supported").valueStream().map(JsonNode::asString)).contains("none");
         assertThat(get(metadata.path("jwks_uri").asString()).statusCode()).isEqualTo(200);
+
+        JsonNode openid = MAPPER.readTree(get(BASE + "/.well-known/openid-configuration").body());
+        assertThat(openid.path("token_endpoint_auth_methods_supported").valueStream().map(JsonNode::asString)).contains("none");
     }
 
     @Test
