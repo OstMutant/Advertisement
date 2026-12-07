@@ -28,7 +28,7 @@ public class ProviderProfileTools {
     @PublicOperation
     @McpTool(name = "listProviderProfiles",
             description = "Lists provider profiles (kinds MASTER, SHOP, SUPPORT), one page at a time, optionally filtered and sorted. Each item says whether it is promoted and why. "
-                    + "The list is public, no API key is needed. Page size is not a parameter: it comes from the caller's saved "
+                    + "The list is public, no sign-in is needed. Page size is not a parameter: it comes from the caller's saved "
                     + "settings. " + ToolDescriptions.TOTAL_COUNT_NOTE
                     + "The result has items, totalCount, page, returned, hasMore and nextPage; when hasMore is true "
                     + "call again with page = nextPage to continue.",
@@ -59,7 +59,7 @@ public class ProviderProfileTools {
     @McpTool(name = "getProviderProfile",
             description = "Returns one provider profile by id with its category and city names. "
                     + "The result has item and etag; the etag is the version a later update or delete must send as If-Match. "
-                    + "Public, no API key needed. Answers an error when the id is unknown.",
+                    + "Public, no sign-in is needed. Answers an error when the id is unknown.",
             annotations = @McpTool.McpAnnotations(title = "Get a provider profile", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
     public CallToolResult getProviderProfile(
@@ -71,7 +71,7 @@ public class ProviderProfileTools {
 
     @McpTool(name = "createProviderProfile",
             description = "Creates a provider profile of the given kind for the caller's own account, the account cannot be chosen. "
-                    + "Needs the caller's API key; SUPPORT needs an administrator or moderator caller. "
+                    + ToolDescriptions.SIGNED_IN + "SUPPORT needs an administrator or moderator calling with an API key. "
                     + "categoryIds holds category ids and cityTaxonId a city id, both from listTaxons; about, phone, telegram and viber are optional. "
                     + "The result has status, item and etag of the new profile; the etag is its version for a later If-Match.",
             annotations = @McpTool.McpAnnotations(title = "Create a provider profile", readOnlyHint = false,
@@ -89,7 +89,7 @@ public class ProviderProfileTools {
     }
 
     @McpTool(name = "updateProviderProfile",
-            description = "Replaces all fields of one provider profile; the owner of the profile or an administrator may call it, with their API key. "
+            description = "Replaces all fields of one provider profile; the owner of the profile or an administrator may call it. " + ToolDescriptions.OWN_OR_ROLE
                     + "It is a full replace: omitting phone, telegram or viber clears them, and kind is required. "
                     + "etag is the version returned by getProviderProfile for this item; a stale etag is refused with HTTP 412. "
                     + "The result has status, item and etag; the etag is the new version for a later If-Match.",
@@ -110,8 +110,8 @@ public class ProviderProfileTools {
     }
 
     @McpTool(name = "patchProviderProfile",
-            description = "Changes only the fields given in patch of one provider profile, as a JSON merge patch; the owner of the profile or an administrator may call it, with their API key. "
-                    + "A null clears about, categoryIds, cityTaxonId, phone, telegram or viber; a null kind is refused, an unknown field is refused, and kind SUPPORT needs an administrator or moderator caller. "
+            description = "Changes only the fields given in patch of one provider profile, as a JSON merge patch; the owner of the profile or an administrator may call it. " + ToolDescriptions.OWN_OR_ROLE
+                    + "A null clears about, categoryIds, cityTaxonId, phone, telegram or viber; a null kind is refused, an unknown field is refused, and kind SUPPORT needs an administrator or moderator calling with an API key. "
                     + "etag is the version returned by getProviderProfile, sent as If-Match; a stale etag is refused with HTTP 412. "
                     + "The result has status, item and etag; the etag is the new version for a later If-Match.",
             annotations = @McpTool.McpAnnotations(title = "Patch a provider profile", readOnlyHint = false,
@@ -125,7 +125,7 @@ public class ProviderProfileTools {
     }
 
     @McpTool(name = "deleteProviderProfile",
-            description = "Deletes one provider profile. The owner of the profile or an administrator may call it, with their API key. "
+            description = "Deletes one provider profile. The owner of the profile or an administrator may call it. " + ToolDescriptions.OWN_OR_ROLE
                     + "etag is the version returned by getProviderProfile, sent as If-Match; a stale etag is refused with HTTP 412. "
                     + "The result has status (204); no etag is returned.",
             annotations = @McpTool.McpAnnotations(title = "Delete a provider profile", readOnlyHint = false,
@@ -137,8 +137,7 @@ public class ProviderProfileTools {
     }
 
     @McpTool(name = "getProviderProfileHistory",
-            description = "Lists the change history of one provider profile, newest first. Needs the caller's API key; "
-                    + "administrators and moderators see every entry, other callers only the entries they authored. "
+            description = "Lists the change history of one provider profile, newest first. " + ToolDescriptions.HISTORY_VISIBILITY
                     + "Answers an empty list when nothing is recorded for the id, an unknown or deleted one included. The result has items and totalCount; each item has a snapshotId "
                     + "that getProviderProfileHistorySnapshot takes.",
             annotations = @McpTool.McpAnnotations(title = "List provider profile history", readOnlyHint = true,
@@ -149,8 +148,7 @@ public class ProviderProfileTools {
     }
 
     @McpTool(name = "getProviderProfileHistorySnapshot",
-            description = "Returns one recorded state of a provider profile from its history. Needs the caller's API key; "
-                    + "administrators and moderators can read any snapshot, other callers only those in their own visible history. "
+            description = "Returns one recorded state of a provider profile from its history. " + ToolDescriptions.SNAPSHOT_VISIBILITY
                     + "The result has snapshot, the recorded state, and version. Answers HTTP 403 when the snapshot is not visible to the caller and HTTP 404 when it is unknown.",
             annotations = @McpTool.McpAnnotations(title = "Get a provider profile history snapshot", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
@@ -162,7 +160,7 @@ public class ProviderProfileTools {
 
     @McpTool(name = "restoreProviderProfileFromSnapshot",
             description = "Restores a provider profile to a recorded state from its history, identified by id and snapshotId. "
-                    + "It has the same permissions and validation as an update: the owner of the profile or an administrator may call it, with their API key. "
+                    + "It has the same permissions and validation as an update: the owner of the profile or an administrator may call it. " + ToolDescriptions.OWN_OR_ROLE
                     + "etag is the version returned by getProviderProfile, sent as If-Match; a stale etag is refused with HTTP 412. "
                     + "The result has status, item and etag of the restored profile; the etag is the new version for a later If-Match.",
             annotations = @McpTool.McpAnnotations(title = "Restore a provider profile from a snapshot", readOnlyHint = false,

@@ -21,9 +21,9 @@ public class AccountTools {
     private final RestApiClient restApi;
 
     @McpTool(name = "getMe",
-            description = "Returns the account the connected API key belongs to, including its id, name, role and email. "
+            description = "Returns the caller's own account, including its id, name, role and email. "
                     + "Use the id to tell which advertisements and profiles are the caller's own (ownerUserId in advertisement list items, actorId in provider profile list items). "
-                    + "Needs the API key the agent is connected with; answers an error without it. "
+                    + ToolDescriptions.SIGNED_IN
                     + "The result has item and etag.",
             annotations = @McpTool.McpAnnotations(title = "Get the connected account", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
@@ -33,7 +33,7 @@ public class AccountTools {
 
     @McpTool(name = "getMySettings",
             description = "Returns the caller's saved page-size settings, which decide the page size of the paginated list tools. "
-                    + "Needs the API key; answers an error without it. The result has settings and etag.",
+                    + ToolDescriptions.SIGNED_IN + "The result has settings and etag.",
             annotations = @McpTool.McpAnnotations(title = "Get my settings", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
     public CallToolResult getMySettings() {
@@ -44,7 +44,7 @@ public class AccountTools {
             description = "Changes the caller's page-size settings, sent as a JSON merge patch that names only the fields to change: "
                     + "adsPageSize, usersPageSize, timelinePageSize, providerProfilesPageSize, feedbackPageSize, moderationPageSize and taxonPageSize, "
                     + "each an integer within the allowed range. A field left out keeps its value; null or an unknown field is refused with HTTP 400. "
-                    + "Needs the API key. etag is the version returned by getMySettings, sent as If-Match; a stale etag is refused with HTTP 412. "
+                    + ToolDescriptions.SIGNED_IN + "etag is the version returned by getMySettings, sent as If-Match; a stale etag is refused with HTTP 412. "
                     + "The result has status, item and etag of the saved settings; the etag is the version for the next change.",
             annotations = @McpTool.McpAnnotations(title = "Update my settings", readOnlyHint = false,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
@@ -57,7 +57,7 @@ public class AccountTools {
 
     @McpTool(name = "changeMyLocale",
             description = "Changes the language of the caller's own account to en or uk; any other value is refused with HTTP 400. "
-                    + "Needs the API key; answers an error without it. The result has status; the answer carries no item.",
+                    + ToolDescriptions.SIGNED_IN + "The result has status; the answer carries no item.",
             annotations = @McpTool.McpAnnotations(title = "Change my language", readOnlyHint = false,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
     public CallToolResult changeMyLocale(
@@ -68,7 +68,7 @@ public class AccountTools {
 
     @McpTool(name = "getMySettingsHistory",
             description = "Lists the earlier recorded states of the caller's page-size settings, newest first. "
-                    + "Needs the API key; answers an error without it. The result has items and totalCount; each item has a snapshotId "
+                    + ToolDescriptions.SIGNED_IN + "The result has items and totalCount; each item has a snapshotId "
                     + "that getMySettingsHistorySnapshot takes.",
             annotations = @McpTool.McpAnnotations(title = "List my settings history", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
@@ -78,7 +78,7 @@ public class AccountTools {
 
     @McpTool(name = "getMySettingsHistorySnapshot",
             description = "Returns one recorded state of the caller's page-size settings from their history, with its version. "
-                    + "Needs the API key. Answers HTTP 403 when the snapshot is not visible to the caller and HTTP 404 when it is unknown. "
+                    + ToolDescriptions.SIGNED_IN + "Answers HTTP 403 when the snapshot is not visible to the caller and HTTP 404 when it is unknown. "
                     + "The result has snapshot, the recorded state, and version.",
             annotations = @McpTool.McpAnnotations(title = "Get a settings history snapshot", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
@@ -89,7 +89,7 @@ public class AccountTools {
 
     @McpTool(name = "restoreMySettingsFromSnapshot",
             description = "Returns the caller's page-size settings to a recorded state from their history, with the same validation as updateMySettings. "
-                    + "Needs the API key. etag is the version returned by getMySettings, sent as If-Match; a stale etag is refused with HTTP 412. "
+                    + ToolDescriptions.SIGNED_IN + "etag is the version returned by getMySettings, sent as If-Match; a stale etag is refused with HTTP 412. "
                     + "The result has status, item and etag of the restored settings; the etag is the version for the next change.",
             annotations = @McpTool.McpAnnotations(title = "Restore my settings from a snapshot", readOnlyHint = false,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))

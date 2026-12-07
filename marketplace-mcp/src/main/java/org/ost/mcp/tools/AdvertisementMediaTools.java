@@ -26,7 +26,7 @@ public class AdvertisementMediaTools {
 
     @McpTool(name = "uploadAdvertisementMedia",
             description = "Uploads one or more photos or videos to the gallery of an advertisement. "
-                    + "Only the advertisement's author, administrators and moderators may call it, with their API key; others get HTTP 403, and an unknown advertisement HTTP 404. "
+                    + "Only the advertisement's author, administrators and moderators may call it; others get HTTP 403, and an unknown advertisement HTTP 404. " + ToolDescriptions.OWN_OR_ROLE
                     + "Each file is sent as base64 text with its fileName and contentType (JPEG, PNG, WebP, GIF, MP4 or WebM); at most 10 items per advertisement and 50 MB per file. "
                     + "The result has status and item, where item lists the created gallery items with id, url, filename and contentType.",
             annotations = @McpTool.McpAnnotations(title = "Upload advertisement media", readOnlyHint = false,
@@ -57,7 +57,7 @@ public class AdvertisementMediaTools {
 
     @McpTool(name = "addAdvertisementVideo",
             description = "Adds a video link to the gallery of an advertisement. "
-                    + "Only the advertisement's author, administrators and moderators may call it, with their API key; others get HTTP 403, and an unknown advertisement HTTP 404. "
+                    + "Only the advertisement's author, administrators and moderators may call it; others get HTTP 403, and an unknown advertisement HTTP 404. " + ToolDescriptions.OWN_OR_ROLE
                     + "The url must be a YouTube or Vimeo link; any other host is refused with HTTP 400. The video counts against the limit of 10 gallery items. "
                     + "The result has status and item, the created gallery item.",
             annotations = @McpTool.McpAnnotations(title = "Add advertisement video", readOnlyHint = false,
@@ -71,7 +71,7 @@ public class AdvertisementMediaTools {
 
     @McpTool(name = "deleteAdvertisementMedia",
             description = "Removes one item from the gallery of an advertisement. "
-                    + "Only the advertisement's author, administrators and moderators may call it, with their API key; others get HTTP 403, and an unknown advertisement HTTP 404. "
+                    + "Only the advertisement's author, administrators and moderators may call it; others get HTTP 403, and an unknown advertisement HTTP 404. " + ToolDescriptions.OWN_OR_ROLE
                     + "attachmentId is the item id from listAdvertisementMedia; an item that belongs to another advertisement is refused with HTTP 404. "
                     + "The result has status.",
             annotations = @McpTool.McpAnnotations(title = "Delete advertisement media", readOnlyHint = false,

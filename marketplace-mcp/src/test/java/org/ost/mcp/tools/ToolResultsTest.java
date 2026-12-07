@@ -134,8 +134,8 @@ class ToolResultsTest {
     @Test
     void errorTexts() {
         assertThat(text(ToolResults.error(answer(401, "")))).isEqualTo(
-                "HTTP 401: the API key is missing or invalid. Connect with the header Authorization: Bearer <your API key>.");
-        assertThat(text(ToolResults.error(answer(403, "")))).isEqualTo("HTTP 403: this API key is not allowed to do that.");
+                "HTTP 401: sign in, or connect with the header Authorization: Bearer <your API key>.");
+        assertThat(text(ToolResults.error(answer(403, "")))).isEqualTo("HTTP 403: this caller is not allowed to do that. A sign-in pass holds no administrator or moderator rights, cannot delete an account and cannot manage API keys.");
         assertThat(text(ToolResults.error(answer(404, "")))).isEqualTo("HTTP 404: no such resource.");
         assertThat(text(ToolResults.error(answer(429, "{\"message\":\"slow down\"}", "Retry-After", "12")))).isEqualTo(
                 "HTTP 429: rate limit reached. Retry after 12 seconds; do not retry earlier. Server message: slow down");

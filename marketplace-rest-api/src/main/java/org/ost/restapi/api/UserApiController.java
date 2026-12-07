@@ -84,7 +84,7 @@ public class UserApiController {
     private final SnapshotRestoreService snapshotRestoreService;
     private final MergePatchSupport mergePatchSupport;
 
-    @Operation(operationId = "registerUser", summary = "Register a new account", description = "Public, no authentication needed. Rate-limited by client IP (5 failed attempts / 15 min). Follow up with POST /api/api-keys (Basic auth) to obtain a bearer key for the other endpoints.")
+    @Operation(operationId = "registerUser", summary = "Register a new account", description = "Public, no authentication needed. Rate-limited by client IP (5 failed attempts / 15 min). For the other endpoints sign in for an access pass, or obtain an API key with POST /api/api-keys (Basic auth).")
     @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(examples = @ExampleObject(value = """
             {
               "name": "Jane Doe",
@@ -112,7 +112,7 @@ public class UserApiController {
         return PagedResponseBuilder.build(httpRequest, page, size, total, items);
     }
 
-    @Operation(operationId = "getMe", summary = "Get the caller's own account", description = "Returns the account the API key belongs to, including its id. The ETag response header carries the version to send back via If-Match on PUT.")
+    @Operation(operationId = "getMe", summary = "Get the caller's own account", description = "Returns the account the API key or access pass belongs to, including its id. The ETag response header carries the version to send back via If-Match on PUT.")
     @ApiResponse(responseCode = "200", headers = @Header(name = "ETag", description = "Version to send back via If-Match on PUT"))
     @GetMapping("/me")
     @SecurityRequirement(name = "bearerKey")

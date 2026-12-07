@@ -5,16 +5,45 @@
 **Priority:** high
 **When:** execution starts with phase 0 (the plan below is complete and its decisions are accepted); web-chat access in [improvement-257](../completed/tasks/improvement-257-mcp-tool-layer-duplicates-the-rest-api-find-the-simplest-way-to-remove-it.md) depends on it; [improvement-262](improvement-262-assistant-created-content-is-limited-marked-and-reviewable-spam-and-abuse-protection.md) is blocked on it
 
-## Resume point (2026-12-07)
+## Resume point (2026-12-07, handover for a new session)
 
-Phases 0, 1, 2, 3, 3a, 3b, 3c, 4, 5 and 6 are done. Phases 3 to 4 are committed (`22702ddd`, `9d56a78f`, `7131960e`, `df0414c2`); phase 6 (steps 6.1 to 6.3 and 6.2b) is in the working tree and the index of `feature/improvement-261-sign-in-server`, not committed. The gate of phase 6 passed on 2026-12-07: deep review in two path scopes (two test findings fixed; its lenses check structure, not security), documentation sync, map check and a full CI run (`ci-20261207T071810Z-120261-1542219507`, all stages green) after a first run failed on `api_flows` and `e2e`. A security review of the whole task's code followed and found one High flaw in the consent page of phase 4 (phase 6a, fixed; the attack was reproduced as closed on the deployed application); it found nothing else of High or Medium severity by static reading. The full CI after the fix passed (`ci-20261207T114449Z-171623-743517144`, e2e 80 of 80) after one run failed on `sonar` and `e2e` while the machine clock jumped backwards. **Next: phase 7 (end to end).**
+**Where the work stands.** Phases 0, 1, 2, 3, 3a, 3b, 3c, 4, 5, 6 and 6a are done and committed on `feature/improvement-261-sign-in-server` (`22702ddd` phases 3 and 3a, `9d56a78f` 3b and 3c, `7131960e` a script fix, `df0414c2` phase 4, `09d56ce7` phases 6 and 6a). The branch is 6 commits ahead of `origin`; none was sent there. The last full CI run passed (`ci-20261207T114449Z-171623-743517144`, e2e 80 of 80). **Next: phase 7 (end to end), then phase 8 (documentation and close).** This handover itself is staged, not committed.
 
-- **First:** commit phases 6 and 6a, on the owner's command only.
-- **Facts phase 7 relies on:** `/mcp` validates passes with its own decoder, serves `/.well-known/oauth-protected-resource/mcp`, and challenges an anonymous `tools/call` of any tool whose REST operation needs authentication (`@PublicOperation` marks the others); the site signs in through the sign-in server. No real MCP client has been tried yet.
-- **Known limits, not decided:** `/mcp` forwards no client address, so all assistants share the per-address limits on registration and contact reveal; a sign-in from a deep link `/ads/<id>` or `/providers/<id>` returns to `/` because those routes forward to the root; the k8s layer passes none of the `AUTH_*` variables; `SiteSignInUrl` repeats the entry path literal of `SiteClientRegistrationConfig`; an anonymous request to an actuator endpoint that needs `ADMIN` now answers 401 (set in `SecurityConfig`).
-- **Open, not decided:** whether API keys keep full rights; the settings are read seven times in one page load (measured in the phase 2 work); improvement-133 names a method that no longer exists (nothing written there); the old Sonar token stays in the git history and stays valid on the local server until revoked there (the owner's call).
-- **State of the databases:** `remarks` and a column of the `01` change sets changed in place (D7); every development, CI and cluster database that holds `01-auth-schema` or `01-user-schema` must be reset once.
-- **Working agreements:** every step is presented with the Approval Rule's two layers and runs only after a literal yes; a review that hands back without results is not a clean result and is repeated on smaller scopes; write into improvement-133 or improvement-223 only on an explicit request; never start `ci.sh` while a run is active; do not pass a flaky test by raising timeouts or adding waits; `platform-commons` own tests add no Sonar coverage, so such tests go to `integration-tests`.
+**What works now (facts later phases rely on).**
+- The application runs its own sign-in server (`marketplace.auth.server.enabled`): open dynamic client registration at `/oauth2/register`, clients named by a URL, PKCE and consent, rotating refresh tokens, passes with the requested resource as audience and no role.
+- The site signs in through it as the confidential client `marketplace-site` (header button, `/login` in en and uk, return to the page; sign-up leads to `/login`). The old login dialog is gone.
+- The consent page `/oauth2/consent` shows where the code will go (looked up by the `state` of the pending authorization). It cannot be opened without a real authorization request, so it has not been looked at since phase 6a.
+- `/mcp` validates passes with its own decoder (a copy of the REST rules: change both), serves `/.well-known/oauth-protected-resource/mcp`, leaves a bearer value with no dot (an API key) to REST, and challenges an anonymous `tools/call` of any operation REST would refuse (`@PublicOperation` marks the 16 others).
+- The local app is `http://localhost:8081`, deployed with `bash scripts/deploy-and-run.sh --dev-tools` (without the flag the pages `/dev-tools/api-flows/` and `/dev-tools/api-flows/mcp.html` do not exist, and the links of the architecture map to them fail).
+
+**Phase 7, what is left.** 7.1 the `WebChatScenarioTest` of the step text (several parts are already covered by the scenario, restart, lazy-sign-in and pass tests of `integration-tests`: check before writing). 7.2 a walk-through with the owner and a real MCP client (Claude Code first, then a web chat): connect, read without signing in, sign in at the first write, look at the consent page, create a provider profile and an advertisement, hit a validation error, recover. No real client has been tried yet. A web chat needs a public HTTPS address; the local one is not reachable from outside.
+
+**Not verified.**
+- Real `Mcp-Method`/`Mcp-Name` headers from a client; the refusal shape of a server with no issuer on a deployed stack.
+- The look of the consent page after phase 6a (no screenshot, narrow screen not checked).
+- The security review read the code statically and left out: the sign-up and header dialogs, REST controllers other than user and API key, the API-key code, the auth change log, scripts.
+
+**Known limits, not decided (owner's call).**
+- `/mcp` forwards no client address, so all assistants share the per-address limits on registration and contact reveal (belongs to improvement-262; nothing written there).
+- A sign-in from `/ads/<id>` or `/providers/<id>` returns to `/` (those routes forward to the root).
+- The k8s layer passes none of the `AUTH_*` variables.
+- A registered redirect address containing a comma is split by the library's store when read back; noted by the security review as not exploitable, not fixed.
+- Whether API keys keep full rights; the settings are read seven times in one page load; `SiteSignInUrl` repeats the entry-path literal of `SiteClientRegistrationConfig`.
+- improvement-133 names a method that no longer exists; the old Sonar token stays in the git history and valid on the local server until revoked.
+
+**Environment traps met in this work.**
+- The machine clock can jump backwards (WSL2): Sonar then refuses the analysis ("Validate project" failed) and e2e tests may time out. Check `date -u` against the run id before blaming the code.
+- The CI stops SonarQube at the end of a run that found it stopped, so the dashboard card does not open afterwards.
+- `bash scripts/ci.sh --rebuild` restarts the runner and loses a run triggered at the same moment. `--keep-e2e-stack` leaves the e2e app on port 18081, not 8081.
+- A change of `/mcp` or REST behaviour must also be checked against `docs/api-collections` (both collections and the MCP page): unit and integration tests did not catch it.
+- Databases holding `01-auth-schema` or `01-user-schema` from before phase 3 must be reset once (D7). The local dev database holds probe users and clients left by manual checks.
+- Committing passes the project hook only after the owner writes exactly «зроби коміт». A `scripts/*.sh` call is blocked until `.claude/nav/context-loading.md`, `.claude/nav/flows.md` and `.claude/rules/scripts.md` were read in the session.
+- `deep-review` of a large scope can hand back with no result: run it on path scopes of about 15 to 20 files. Its lenses check structure, not security: run `/security-review` for a phase that decides on untrusted input.
+
+**Working agreements with the owner.**
+- Every action is presented first (plain words, then the technical layer) and runs only after a literal yes. A question is answered, not turned into a change or an unasked proposal.
+- Every advice with a path, port, flag or command is checked against the code or a run before it is given. Answers are short and in Ukrainian.
+- Write into improvement-133 or improvement-223 only on request; never start `ci.sh` while a run is active; never pass a flaky test by raising timeouts or adding waits; `platform-commons` tests add no Sonar coverage, so such tests go to `integration-tests`.
 
 ## Execution status and resume point (snapshot of 2026-11-24)
 
@@ -842,6 +871,86 @@ Gate as above.
 **7.1** Executor: sonnet. Depends on 3–6. `level3/auth/WebChatScenarioTest`: DCR or CIMD client → `/mcp` read without a pass →
 401 at the first write → code+PKCE+consent → create a provider profile and an advertisement through `/mcp` → one validation error
 and a recovery → refresh → restart of the context → the session continues. Also a check that a scopeless pass cannot write. Verify with `bash scripts/ci.sh`.
+**7.1 detailed plan (2026-12-07, approved by the owner; replaces the executor and the file list of the step text above).** Executor: main thread (the context wiring needs judgment).
+
+*Covered already, not repeated:* DCR and URL clients, PKCE, consent data, refresh rotation and reuse (`AuthorizationServerScenarioTest`); passes and clients across a restart, over REST (`AuthorizationServerRestartTest`); the anonymous read, the challenge and the metadata of `/mcp` with a stub issuer (`McpLazySignInTest`, `McpPassAuthenticationTest`); the write rule for a pass without the scope, as a unit test (`DelegatedWriteAuthorizationManagerTest`). No test found that gives `/mcp` a pass of the real sign-in server.
+
+*Step A, shared MCP client (pure move).* New `integration-tests/src/main/java/org/ost/integrationtests/support/McpTestClient.java`, built from the base address: `initialize()` (handshake, keeps the session id), `post(body, authorization)`, `request(method, params)`, `callTool(name, arguments, authorization)`, the SSE `data:` extraction. `level3/mcp/AbstractMcpEndToEndTest` and its three subclasses use it; no assertion changes.
+
+*Step B, `level3/auth/WebChatScenarioTest extends AbstractAuthorizationServerTest`.* One context holding the sign-in server, REST and `/mcp`: `@ImportAutoConfiguration` of `McpAutoConfiguration` and the MCP auto-configurations the MCP base class lists, `spring.ai.mcp.server.*` as in `application.yml` (`STREAMABLE`), `marketplace.mcp.rest-base-url` = `BASE`. Not verified: that the annotations of the parent and the subclass merge; if the context does not start, the finding is reported before the layout changes. Ordered methods with a context restart between them, as in `AuthorizationServerRestartTest`:
+1. Before the restart:
+   - anonymous `initialize` and `listTaxons` succeed;
+   - anonymous `createProviderProfile` gets 401; its `resource_metadata` is read, then `authorization_servers`, then the server metadata, whose registration, authorization and token addresses are the ones used;
+   - DCR, sign-in, consent, code with PKCE and `resource` = `BASE/mcp`;
+   - with that pass: `createProviderProfile` (201), `createAdvertisement` with a blank title (tool error `HTTP 400` naming the field), then corrected (201); both rows belong to the test person;
+   - refresh; the new pass runs `getMe` through `/mcp`.
+2. After the restart: new `initialize`, refresh with the stored token, one write through `/mcp` succeeds.
+3. A pass without `marketplace.own` cannot write: `createAdvertisement` through `/mcp` is a tool error `HTTP 403`, a read with it works. Open question for the implementation: whether the real server issues such a pass (a second authorization request with no `scope` after a stored consent). If it does, that is itself reported to the owner; if it does not, the test signs a scopeless pass with the context's signing key.
+
+Not in this test: the application's login page (`TestLoginChain` stands in; Playwright `02` covers the page), URL clients.
+
+*Verify:* the new and the moved classes, then `bash scripts/ci.sh`.
+
+**7.1 result (2026-12-07).**
+- Built as planned: `McpTestClient` in `support/` (the MCP base class and its subclasses use it) and `level3/auth/WebChatScenarioTest` (3 tests). The annotations of the parent and the subclass merged; the context started as laid out.
+- Answer to the open question: the real server does issue a pass with no scope, to a client that already holds the person's consent and asks again without `scope`. Such a pass reads (`getMe`) and cannot write (403). Not decided whether to keep it (owner's call).
+- Verified: the MCP classes and the new one, 57 of 57; CI run `ci-20261207T123159Z-3627-209555708`, every stage passed (unit 1376, integration 1522).
+- `ci.sh` itself ended with code 1 after the stages: `report.html` was not copied back because `scripts/sonar/report/` does not exist on the host. The machine clock jumped backwards during the run.
+- Fixed 2026-12-07: `sync_artifacts` of `scripts/ci/run.sh` creates `scripts/sonar/report/` before copying; `bash scripts/ci.sh --sync-artifacts` then ended with code 0 and the report reached the host.
+- For 8.1: `McpTestClient` and `WebChatScenarioTest` are not yet named in `.claude/rules/integration-tests.md` and `integration-tests/README.md`.
+
+**7.1a (added by the owner 2026-12-07, after 7.1 and before 7.2; wording below approved; the owner added the REST descriptions to the step).** Executor: main thread (each tool is classified against the rules of `AuthorizationService` and the REST chain before its text changes).
+
+The texts of `marketplace-mcp` describe the API key as the only way in. A sign-in pass also works, but holds no role, cannot delete an account and is refused on `/api/api-keys` (phase 5).
+
+| Tool group | Text now | New text |
+|---|---|---|
+| Public | "no API key (is) needed" | "no sign-in is needed" |
+| Any signed-in caller, own content | "with their API key", "Needs the caller's API key" | "the caller must be signed in or send an API key" |
+| Author, or administrator/moderator | "Only its author, an administrator or a moderator ... with their API key" | the same rights, then "the author may be signed in; acting on another's content by role needs an API key" |
+| Administrator/moderator only | "with their API key" | "with their API key; a sign-in pass holds no role" |
+| API-key tools, `deleteUser` | "Needs the caller's API key" | "Needs an API key; a sign-in pass is refused" (`issueApiKey` keeps its Basic authentication text) |
+| `registerUser` | "Afterwards issue a bearer API key with issueApiKey..." | "Afterwards the person signs in when the first write asks for it; for scripts, issueApiKey with Basic authentication" |
+| `ToolResults` 401 | "the API key is missing or invalid. Connect with the header ..." | "HTTP 401: sign in, or connect with the header Authorization: Bearer <your API key>." |
+| `ToolResults` 403 | "this API key is not allowed to do that." | "HTTP 403: this caller is not allowed to do that. A sign-in pass holds no administrator or moderator rights, cannot delete an account and cannot manage API keys." |
+
+- Sentences used by several tools become constants of `tools/ToolDescriptions`.
+- `ToolResultsTest` follows the two messages; the Javadoc of `McpSecurityConfig` is checked.
+- Verify: unit tests of `marketplace-mcp`, the MCP end-to-end classes, then `bash scripts/ci.sh` (the API collection flows read these texts' behaviour).
+- REST OpenAPI descriptions in `marketplace-rest-api/.../api/`: the phrases that name the API key as the only way in are removed or name both; what a pass cannot do stays in one place, the scheme description of `OpenApiConfig`.
+- Code done 2026-12-07 (shared sentences in `ToolDescriptions`, permissions checked against the orchestrator services); full CI: see below.
+- CI run `ci-20261207T124533Z-41954-1292811935`: unit 1376, integration 1522, e2e 80 passed, API flows 155 passed and 1 skipped, lint, shellcheck, manifests and docs passed. `sonar` failed: the server ended its processing task as FAILED (`CE Task finished abnormally`), so no quality gate result. The reason was not read from the server (stopped at the end of the run); the machine clock jumped backwards several times during the run, a known cause of this, not confirmed here.
+- Repeated 2026-12-07 (`ci-20261207T145210Z-90049-2487026458`: unit, integration, sonar): passed, quality gate PASSED. With the earlier run's e2e and API flows on the same code, **7.1a is done**.
+
+**7.1b (2026-12-07, reproduction approved by the owner; the fix is not yet planned or approved). A sign-in request without `scope`.** Before any change, `WebChatScenarioTest` gets a case that shows what the server does on the *first* sign-in of a client that sends no `scope`: the consent answer posted with no scope, as the consent page would post it with an empty list. Proposed direction for the fix: a request without `scope` gets `marketplace.own`.
+
+**7.1b reproduced (2026-12-07).** `WebChatScenarioTest.firstSignInWithoutAScopeStillEndsWithACode` fails: the server sends the person to the consent page with `scope=`, and Allow answers `error=access_denied`. A client that sends no `scope` cannot sign in at all. The test stays red in the index until the fix.
+
+**7.1b fix plan (awaiting approval).** Executor: main thread.
+- New `auth-spring-boot-starter/.../server/authorization/DefaultScopeAuthorizationProvider`: wraps the authorization-code request provider, as `RefreshTokenReuseGuard` wraps the refresh provider. A request with no scope from a client that may have `marketplace.own` is restated with that scope; every other request passes through unchanged (the site client keeps asking for `openid` itself).
+- `AuthorizationServerConfig` puts the wrapper into the `replacing(...)` of the authorization endpoint.
+- Tests: the red test turns green and then finishes the flow (token carries `marketplace.own`, a write through `/mcp` succeeds); the test of a repeated request without `scope` now expects the scope; the refusal to write with a pass without the scope stays covered by a pass the test signs with the context's key, without `marketplace.own`; a unit test of the wrapper (empty scope, given scope, client without the own scope).
+- `.claude/rules/auth-spring-boot-starter.md` names the class and the rule.
+- Verify: the class and unit tests, then full `bash scripts/ci.sh`.
+
+**7.1b, first attempt failed (2026-12-07).** With `DefaultScopeAuthorizationProvider` wired, 35 tests ran and 2 failed: the consent page still got `scope=`, and `AuthorizationServerScenarioTest.resourceOutsideTheAudiencesNeverGetsACode` broke (a resource outside the audiences is no longer refused). Read from the bytecode of `spring-security-config` 7.1.2: `OAuth2AuthorizationEndpointConfigurer` takes the request validators from a provider only if it is `instanceof OAuth2AuthorizationCodeRequestAuthenticationProvider`, and gives them to a validating filter that runs ahead of the endpoint; a wrapper is not recognised, so our `resource` check drops out of that filter. Not explained yet: why the wrapper did not add the scope. The wiring in the index is broken and must not be committed.
+
+**7.1b second plan (awaiting approval).** Executor: main thread.
+- Remove the wrapper and its unit test; `AuthorizationServerConfig` returns to the provider of the library's own class.
+- Add the default where the request is read: a converter around `OAuth2AuthorizationCodeRequestAuthenticationConverter`, wired with `authorizationRequestConverters`, same rule (no scope and the client may have `marketplace.own`).
+- Before relying on it, read in the bytecode which converter the validating filter and the endpoint filter use.
+- Same tests as before; `resourceOutsideTheAudiencesNeverGetsACode` must pass again; then full CI and `/security-review` of the change.
+
+**7.1b second attempt (2026-12-07, approved).** `DefaultScopeAuthorizationRequestConverter` gives the scope where the request is read; the wrapper and its test are removed. Both filters use that converter (read from the bytecode), which also explains the first failure: the pre-login filter ran the stock validators and marked the request validated, and the consent redirect takes its scopes from the request as read. Targeted sign-in tests: 45 of 45. Full CI `ci-20261207T154011Z-124608-143189635` passed (unit 1376, integration 1528, e2e 79 passed and **1 flaky**, API flows 155 passed and 1 skipped, quality gate PASSED, 0 issues). **7.1b is not closed:** the flaky test failed in the sign-in step (`e2e/_flows/auth.flow.js:56`): the form was submitted, the page left `/login`, and the site showed "Not signed in"; the retry passed. Cause unknown, the application log of that run is gone with its stack. The machine clock jumped backwards during the run.
+
+**Reproduction of the flaky sign-in (2026-12-07, isolated CI stack).** `02-marketplace-authentication-flow --repeat-each 5`: 66 of 66 passed. `05-marketplace-advertisement-flow --repeat-each 2`: the test that had failed passed both times; 19 passed, 4 skipped, 2 other tests flaky (`:405` timeout of `setInputFiles`, `:567` timeout of a click; not investigated; the run took 88 minutes while Playwright reported 7.1, so the machine's clock or the host stalled). No "Site sign-in failed" line in that application log. **Not reproduced, cause unknown. The owner accepted 7.1b with this failure unexplained (2026-12-07).** A failed site sign-in is logged as WARN by `SecurityConfig.siteSignInFailed`, but the CI removes the e2e stack with that log.
+
+**7.1c (approved by the owner 2026-12-07): the CI keeps the application log of the e2e stage.** Executor: Haiku agent. In `scripts/ci/dagu/ci.yaml`, step `e2e`, the first line of `teardown()` (before the early return) becomes `docker logs ci-marketplace-app 2>&1 | docker exec -i ci-pw-runner sh -c 'cat > /reports/playwright-log/app.log' || true`; the existing artifact sync then brings it to `scripts/logs/playwright/app.log`. The header comment or README of `scripts/ci/` that lists the run's artifacts follows. Verify: `bash scripts/ci.sh --e2e` with one spec, the file appears on the host and holds the application's start line.
+
+**7.1c done (2026-12-07).** Applied by a Haiku agent; `ci-20261207T180909Z-203897-1649618490` (`--e2e`, one spec) passed, `scripts/logs/playwright/app.log` reached the host with the application's start line, and the e2e stack was removed.
+
+**Security review of the uncommitted changes (2026-12-07, `/security-review`).** No HIGH or MEDIUM finding. One read-only agent, by reading the code and the 7.1.2 bytecode; nothing executed. Checked: the default-scope converter (grants nothing an explicit `scope` would not, consent, validators, GET/POST/`request_uri`, the site client, the lookup behind `OpenEntranceLimitFilter`), the MCP and REST texts, the CI changes. Not verified: that `app.log` holds no secret; the library's consent-required predicate and consent POST provider; the unchanged SSRF guard.
+
 **7.2** Main thread with the owner: a local walk-through with Claude Code against `bash scripts/deploy-and-run.sh`
 (connect, read, sign in at the first write, profile, advertisement, validation error, recovery). The result goes in the task file.
 
@@ -1083,6 +1192,7 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - security review identification pass | subagent_type=general-purpose | tokens=217106 | tool_uses=22 | duration_s=225 | mode=background | batch=security-review
 - security review false-positive check | subagent_type=general-purpose | tokens=101314 | tool_uses=17 | duration_s=109 | mode=background | batch=security-review
 - phase 6a consent page fix (sonnet executor) | subagent_type=general-purpose (sonnet) | tokens=230657 | tool_uses=41 | duration_s=1365 | mode=background | batch=phase6a
+- keep the application log of the e2e stage in CI | subagent_type=general-purpose (haiku) | tokens=78348 | tool_uses=8 | duration_s=37 | mode=background | batch=solo
 
 ### Script/command runs
 - scripts/build-and-test.sh --unit-test ArchitectureRulesTest --no-integration | duration_s=158 | mode=background | result=pass
@@ -1125,6 +1235,11 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - scripts/playwright.sh 02-marketplace-authentication-flow --ux (6a) | duration_s=94 | mode=foreground | result=pass
 - scripts/ci.sh (after phase 6a, clock jumped) | duration_s=n/a | mode=background | result=fail (sonar and e2e)
 - scripts/ci.sh (after phase 6a, rerun) | duration_s=1383 | mode=background | result=pass
+- scripts/build-and-test.sh --no-unit --integration-test 'Mcp*Test,WebChatScenarioTest' | duration_s=231 | mode=background | result=pass
+- scripts/ci.sh --foreground | duration_s=n/a | mode=background | result=fail (every stage passed, artifact copy of report.html failed)
+- scripts/ci.sh --sync-artifacts | duration_s=n/a | mode=background | result=pass
+- scripts/ci.sh --foreground | duration_s=n/a | mode=background | result=fail (sonar processing task failed; every other stage passed)
+- scripts/ci.sh --unit --integration --sonar --foreground (lint, shellcheck, manifests, docs, archunit off) | duration_s=1328 | mode=background | result=pass
 
 ### Commands used
 - /code-review | uses=4 | failed=0 | note=found an architecture rule that stopped covering a renamed starter, two bugs of a deleted account's session and, in phase 3, a stale-copy hole, unthrottled lookups and gaps of the address blocklist
@@ -1153,3 +1268,4 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - review | scope=paths (phase 6 tests) | in_scope=17 | covered=17 | not_covered=0 | not_covered_list=none | confirmed=2 | rejected=1 | corrected=2 | level=default
 - sync-docs | scope=uncommitted changes (phase 6) | in_scope=46 | covered=42 | not_covered=4 | not_covered_list=the task file; the adr index and the two generated map files (regenerated, not read claim by claim) | confirmed=n/a | rejected=n/a | corrected=6 | level=n/a
 - review | scope=security review of the task's production code | in_scope=n/a | covered=n/a | not_covered=n/a | not_covered_list=sign-up and header dialogs; REST controllers other than user and API key; API-key code and auth schema; scripts | confirmed=1 | rejected=0 | corrected=1 | level=default
+- review | scope=security review of the uncommitted changes | in_scope=n/a | covered=n/a | not_covered=n/a | not_covered_list=earlier commits of the branch; test and markdown files; content of app.log; library consent predicate and consent POST provider; unchanged SSRF guard | confirmed=0 | rejected=0 | corrected=0 | level=n/a

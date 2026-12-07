@@ -148,6 +148,8 @@ steps:
     run: |
       export SESSION_ID=$DAG_RUN_ID
       teardown() {
+        # Keeps the application log of the run; the artifact sync copies it to the host with the Playwright log.
+        docker logs ci-marketplace-app 2>&1 | docker exec -i ci-pw-runner sh -c 'cat > /reports/playwright-log/app.log' || true
         [ "${params.teardown_e2e_after}" = "false" ] && return
         docker rm -f ci-marketplace-app ci-advertisement-db ci-advertisement-seaweedfs 2>/dev/null || true
         docker network rm ci-advertisement 2>/dev/null || true

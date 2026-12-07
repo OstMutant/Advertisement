@@ -26,7 +26,7 @@ public class TaxonTools {
 
     @PublicOperation
     @McpTool(name = "listTaxons",
-            description = "Lists all categories and cities, or only one type. The list is public, no API key is needed. "
+            description = "Lists all categories and cities, or only one type. The list is public, no sign-in is needed. "
                     + "The ids are what the category and city filters of listAdvertisements and listProviderProfiles take. "
                     + "The result has items and totalCount.",
             annotations = @McpTool.McpAnnotations(title = "List categories and cities", readOnlyHint = true,
@@ -41,7 +41,7 @@ public class TaxonTools {
     @PublicOperation
     @McpTool(name = "getTaxon",
             description = "Returns one category or city by id. Falls back to English names when the locale has none. "
-                    + "The result has item and etag. Public, no API key needed. Answers an error when the id is unknown.",
+                    + "The result has item and etag. Public, no sign-in is needed. Answers an error when the id is unknown.",
             annotations = @McpTool.McpAnnotations(title = "Get a category or city", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
     public CallToolResult getTaxon(
@@ -52,8 +52,7 @@ public class TaxonTools {
     }
 
     @McpTool(name = "getTaxonHistory",
-            description = "Lists the change history of one category or city, newest first. Needs the caller's API key; "
-                    + "administrators and moderators see every entry, other callers only the entries they authored. "
+            description = "Lists the change history of one category or city, newest first. " + ToolDescriptions.HISTORY_VISIBILITY
                     + "Answers an empty list when nothing is recorded for the id, an unknown or deleted one included. The result has items and totalCount; each item has a snapshotId "
                     + "that getTaxonHistorySnapshot takes.",
             annotations = @McpTool.McpAnnotations(title = "List category or city history", readOnlyHint = true,
@@ -64,8 +63,7 @@ public class TaxonTools {
     }
 
     @McpTool(name = "getTaxonHistorySnapshot",
-            description = "Returns one recorded state of a category or city from its history. Needs the caller's API key; "
-                    + "administrators and moderators can read any snapshot, other callers only those in their own visible history. "
+            description = "Returns one recorded state of a category or city from its history. " + ToolDescriptions.SNAPSHOT_VISIBILITY
                     + "The result has snapshot, the recorded state, and version. Answers an error when the snapshot is unknown or not visible to the caller.",
             annotations = @McpTool.McpAnnotations(title = "Get a category or city history snapshot", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
@@ -76,7 +74,7 @@ public class TaxonTools {
     }
 
     @McpTool(name = "createTaxon",
-            description = "Creates a category or city. Only administrators and moderators may call it, with their API key. "
+            description = "Creates a category or city. " + ToolDescriptions.ROLE_ONLY
                     + "type is CATEGORY or CITY; translations holds one entry per supported language (en and uk today), "
                     + "each with a non-blank name and description. The result has status, item and etag of the new taxon; the etag is its version for a later If-Match, and no location is returned.",
             annotations = @McpTool.McpAnnotations(title = "Create a category or city", readOnlyHint = false,
@@ -92,7 +90,7 @@ public class TaxonTools {
     }
 
     @McpTool(name = "updateTaxon",
-            description = "Changes the translations of one category or city. Only administrators and moderators may call it, with their API key. "
+            description = "Changes the translations of one category or city. " + ToolDescriptions.ROLE_ONLY
                     + "etag is the version returned by getTaxon for this item; a stale etag is refused with HTTP 412. "
                     + "translations holds one entry per supported language, each with a non-blank name and description. "
                     + "The result has status, item and etag of the updated taxon; the etag is the new version for a later If-Match.",
@@ -108,7 +106,7 @@ public class TaxonTools {
 
     @McpTool(name = "deleteTaxon",
             description = "Soft-deletes one category or city; restoreTaxon clears the deletion mark and undoes it. "
-                    + "Only administrators and moderators may call it, with their API key. "
+                    + ToolDescriptions.ROLE_ONLY
                     + "etag is the version returned by getTaxon, sent as If-Match; a stale etag is refused with HTTP 412. "
                     + "The result has status (204); no etag is returned.",
             annotations = @McpTool.McpAnnotations(title = "Delete a category or city", readOnlyHint = false,
@@ -121,7 +119,7 @@ public class TaxonTools {
 
     @McpTool(name = "restoreTaxon",
             description = "Clears the deletion mark of a soft-deleted category or city, undoing deleteTaxon. "
-                    + "Only administrators and moderators may call it, with their API key. "
+                    + ToolDescriptions.ROLE_ONLY
                     + "The result has status, item and etag of the restored taxon; the etag is the new version for a later If-Match.",
             annotations = @McpTool.McpAnnotations(title = "Restore a deleted category or city", readOnlyHint = false,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
@@ -132,7 +130,7 @@ public class TaxonTools {
 
     @McpTool(name = "restoreTaxonFromSnapshot",
             description = "Restores a category or city to a recorded state from its history, identified by id and snapshotId. "
-                    + "Only administrators and moderators may call it, with their API key. "
+                    + ToolDescriptions.ROLE_ONLY
                     + "etag is the version returned by getTaxon, sent as If-Match; a stale etag is refused with HTTP 412. "
                     + "The result has status, item and etag of the restored taxon; the etag is the new version for a later If-Match.",
             annotations = @McpTool.McpAnnotations(title = "Restore a category or city from a snapshot", readOnlyHint = false,

@@ -21,7 +21,7 @@ public class ContactTools {
     @PublicOperation
     @McpTool(name = "getAdvertisementContact",
             description = "Tells which contact channels (PHONE, TELEGRAM, VIBER) an advertisement has set, without revealing their values. "
-                    + "The list is public, no API key is needed. The id is the advertisement id. "
+                    + "The list is public, no sign-in is needed. The id is the advertisement id. "
                     + "Use revealAdvertisementContact to get the value of one channel.",
             annotations = @McpTool.McpAnnotations(title = "Get advertisement contact channels", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
@@ -33,7 +33,7 @@ public class ContactTools {
     @PublicOperation
     @McpTool(name = "getProviderProfileContact",
             description = "Tells which contact channels (PHONE, TELEGRAM, VIBER) a provider profile has set, without revealing their values. "
-                    + "The list is public, no API key is needed. The id is the provider profile id. "
+                    + "The list is public, no sign-in is needed. The id is the provider profile id. "
                     + "Use revealProviderProfileContact to get the value of one channel.",
             annotations = @McpTool.McpAnnotations(title = "Get provider profile contact channels", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
@@ -45,7 +45,7 @@ public class ContactTools {
     @PublicOperation
     @McpTool(name = "revealAdvertisementContact",
             description = "Reveals the value of one contact channel (PHONE, TELEGRAM or VIBER) of an advertisement. "
-                    + "Public, no API key is needed, but reveals are rate limited and every reveal is recorded and counted. "
+                    + "Public, no sign-in is needed, but reveals are rate limited and every reveal is recorded and counted. "
                     + "Answers HTTP 429 with a Retry-After when the limit is reached. The result has status and item, where item holds the revealed value.",
             annotations = @McpTool.McpAnnotations(title = "Reveal advertisement contact", readOnlyHint = false,
                     destructiveHint = false, idempotentHint = false, openWorldHint = false))
@@ -59,7 +59,7 @@ public class ContactTools {
     @PublicOperation
     @McpTool(name = "revealProviderProfileContact",
             description = "Reveals the value of one contact channel (PHONE, TELEGRAM or VIBER) of a provider profile. "
-                    + "Public, no API key is needed, but reveals are rate limited and every reveal is recorded and counted. "
+                    + "Public, no sign-in is needed, but reveals are rate limited and every reveal is recorded and counted. "
                     + "Answers HTTP 429 with a Retry-After when the limit is reached. The result has status and item, where item holds the revealed value.",
             annotations = @McpTool.McpAnnotations(title = "Reveal provider profile contact", readOnlyHint = false,
                     destructiveHint = false, idempotentHint = false, openWorldHint = false))
@@ -72,8 +72,8 @@ public class ContactTools {
 
     @McpTool(name = "getProviderProfileContactViews",
             description = "Returns how many times each contact channel of one provider profile was revealed this month, "
-                    + "with one count per channel that was revealed. Needs the caller's API key; allowed to the profile's owner, "
-                    + "administrators and moderators, and refused with HTTP 403 for other callers. The result is a list with one object per channel revealed this month, each with channel and count.",
+                    + "with one count per channel that was revealed. Allowed to the profile's owner, "
+                    + "administrators and moderators, and refused with HTTP 403 for other callers. " + ToolDescriptions.OWN_OR_ROLE + "The result is a list with one object per channel revealed this month, each with channel and count.",
             annotations = @McpTool.McpAnnotations(title = "Get provider profile contact views", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
     public CallToolResult getProviderProfileContactViews(

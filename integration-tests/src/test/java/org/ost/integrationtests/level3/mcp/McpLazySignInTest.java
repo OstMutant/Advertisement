@@ -88,7 +88,7 @@ class McpLazySignInTest extends AbstractMcpEndToEndTest {
 
     @Test
     void anonymousRead_runsEndToEnd() throws Exception {
-        JsonNode result = callTool("listTaxons", "{}", null);
+        JsonNode result = mcp.callTool("listTaxons", "{}", null);
 
         assertThat(result.path("isError").asBoolean()).isFalse();
         assertThat(result.path("structuredContent").has("items")).isTrue();
@@ -96,14 +96,14 @@ class McpLazySignInTest extends AbstractMcpEndToEndTest {
 
     @Test
     void anonymousSecuredWrite_isAskedToSignIn() throws Exception {
-        assertSignInRequested(mcpPost(sessionId, request("tools/call", toolCall("createAdvertisement", NEW_AD)), null));
+        assertSignInRequested(mcp.post(mcp.request("tools/call", toolCall("createAdvertisement", NEW_AD)), null));
     }
 
     @Test
     void anonymousRegistration_reachesRest() throws Exception {
         String register = "{\"name\":\"Anonymous\",\"email\":\"anon-%d@example.com\",\"password\":\"password123\"}".formatted(System.nanoTime());
 
-        JsonNode registered = callTool("registerUser", register, null);
+        JsonNode registered = mcp.callTool("registerUser", register, null);
 
         assertThat(registered.path("isError").asBoolean()).isFalse();
         assertThat(registered.path("structuredContent").path("status").asInt()).isEqualTo(201);
@@ -111,7 +111,7 @@ class McpLazySignInTest extends AbstractMcpEndToEndTest {
 
     @Test
     void anonymousContactReveal_reachesRest() throws Exception {
-        JsonNode result = callTool("revealAdvertisementContact", "{\"id\":999999999,\"channel\":\"PHONE\"}", null);
+        JsonNode result = mcp.callTool("revealAdvertisementContact", "{\"id\":999999999,\"channel\":\"PHONE\"}", null);
 
         assertThat(result.path("isError").asBoolean()).isTrue();
         assertThat(result.path("content").path(0).path("text").asString()).startsWith("HTTP 404");
@@ -119,7 +119,7 @@ class McpLazySignInTest extends AbstractMcpEndToEndTest {
 
     @Test
     void writeWithApiKey_reachesRest() throws Exception {
-        JsonNode created = callTool("createAdvertisement", NEW_AD, "Bearer " + rawKey);
+        JsonNode created = mcp.callTool("createAdvertisement", NEW_AD, "Bearer " + rawKey);
 
         assertThat(created.path("isError").asBoolean()).isFalse();
         assertThat(created.path("structuredContent").path("status").asInt()).isEqualTo(201);
@@ -130,7 +130,7 @@ class McpLazySignInTest extends AbstractMcpEndToEndTest {
         JWTClaimsSet claims = PASSES.claims(actorIdentityService.subjectFor(PassIssuerStub.ISSUER, userId))
                 .audience(PassIssuerStub.MCP_AUDIENCE).build();
 
-        JsonNode created = callTool("createAdvertisement", NEW_AD, "Bearer " + PASSES.sign(claims));
+        JsonNode created = mcp.callTool("createAdvertisement", NEW_AD, "Bearer " + PASSES.sign(claims));
 
         assertThat(created.path("isError").asBoolean()).isFalse();
         assertThat(created.path("structuredContent").path("status").asInt()).isEqualTo(201);
@@ -138,14 +138,14 @@ class McpLazySignInTest extends AbstractMcpEndToEndTest {
 
     @Test
     void anonymousOversizedBody_isAskedToSignIn() throws Exception {
-        String padded = request("tools/call", toolCall("listTaxons", "{}")) + " ".repeat(64 * 1024);
+        String padded = mcp.request("tools/call", toolCall("listTaxons", "{}")) + " ".repeat(64 * 1024);
 
-        assertSignInRequested(mcpPost(sessionId, padded, null));
+        assertSignInRequested(mcp.post(padded, null));
     }
 
     @Test
     void anonymousToolsList_stillWorks() throws Exception {
-        HttpResponse<String> response = mcpPost(sessionId, request("tools/list", "{}"), null);
+        HttpResponse<String> response = mcp.post(mcp.request("tools/list", "{}"), null);
 
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body()).contains("listTaxons").contains("createAdvertisement");

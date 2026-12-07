@@ -21,7 +21,7 @@ public class ModerationTools {
 
     @McpTool(name = "getModerationQueue",
             description = "Lists flagged feedback and comments, one page at a time, optionally filtered and sorted. "
-                    + "Only administrators and moderators may call it, with their API key; other callers are refused. "
+                    + ToolDescriptions.ROLE_ONLY
                     + "An empty statuses list means only HIDDEN entries, the ones awaiting a decision; sort is field,direction "
                     + "with field createdAt or type and defaults to newest first. Page size comes from the caller's saved settings. "
                     + ToolDescriptions.TOTAL_COUNT_NOTE + "The result has items, totalCount, page, returned, hasMore and nextPage; when hasMore is true call again with page = nextPage.",
@@ -52,7 +52,7 @@ public class ModerationTools {
 
     @McpTool(name = "approveFeedback",
             description = "Restores a flagged (HIDDEN) or confirmed (CONFIRMED_HIDDEN) review to visible. "
-                    + "Only administrators and moderators may call it, with their API key. "
+                    + ToolDescriptions.ROLE_ONLY
                     + "id is the review id as listed by getModerationQueue; the call answers HTTP 409 when the review is not awaiting that decision. "
                     + "The result has status (204); no item, location or etag is returned.",
             annotations = @McpTool.McpAnnotations(title = "Approve a flagged review", readOnlyHint = false,
@@ -64,7 +64,7 @@ public class ModerationTools {
 
     @McpTool(name = "confirmFeedbackViolation",
             description = "Keeps a flagged (HIDDEN) review hidden for good. "
-                    + "Only administrators and moderators may call it, with their API key. "
+                    + ToolDescriptions.ROLE_ONLY
                     + "id is the review id as listed by getModerationQueue; the call answers HTTP 409 when the review is not flagged. "
                     + "The result has status (204); no item, location or etag is returned.",
             annotations = @McpTool.McpAnnotations(title = "Confirm a review violation", readOnlyHint = false,
@@ -76,7 +76,7 @@ public class ModerationTools {
 
     @McpTool(name = "approveFeedbackReply",
             description = "Restores a flagged (HIDDEN) or confirmed (CONFIRMED_HIDDEN) reply to visible. "
-                    + "Only administrators and moderators may call it, with their API key. "
+                    + ToolDescriptions.ROLE_ONLY
                     + "id is the reply's own id as listed by getModerationQueue (not the id of its review); the call answers HTTP 409 when the reply is not awaiting that decision. "
                     + "The result has status (204); no item, location or etag is returned.",
             annotations = @McpTool.McpAnnotations(title = "Approve a flagged reply", readOnlyHint = false,
@@ -88,7 +88,7 @@ public class ModerationTools {
 
     @McpTool(name = "confirmFeedbackReplyViolation",
             description = "Keeps a flagged (HIDDEN) reply hidden for good. "
-                    + "Only administrators and moderators may call it, with their API key. "
+                    + ToolDescriptions.ROLE_ONLY
                     + "id is the reply's own id as listed by getModerationQueue (not the id of its review); the call answers HTTP 409 when the reply is not flagged. "
                     + "The result has status (204); no item, location or etag is returned.",
             annotations = @McpTool.McpAnnotations(title = "Confirm a reply violation", readOnlyHint = false,

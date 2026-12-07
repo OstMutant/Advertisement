@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.ost.attachment.services.StorageService;
 import org.ost.integrationtests.AbstractPostgresIntegrationTest;
+import org.ost.integrationtests.support.McpTestClient;
 import org.ost.integrationtests.support.RestApiTestAutoConfig;
 import org.ost.integrationtests.support.RestApiTestStack;
 import org.ost.integrationtests.support.TestDataCleaner;
@@ -65,7 +66,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 })
 abstract class AbstractMcpEndToEndTest extends AbstractPostgresIntegrationTest {
 
-    static final String PROTOCOL_VERSION = "2025-11-25";
     static final int PORT = freePort();
     static final JsonMapper MAPPER = JsonMapper.builder().build();
 
@@ -77,8 +77,7 @@ abstract class AbstractMcpEndToEndTest extends AbstractPostgresIntegrationTest {
     final HttpClient http = HttpClient.newHttpClient();
     long userId;
     String rawKey;
-    String sessionId;
-    private int requestId;
+    McpTestClient mcp;
 
     @DynamicPropertySource
     static void serverPort(DynamicPropertyRegistry registry) {
@@ -97,18 +96,14 @@ abstract class AbstractMcpEndToEndTest extends AbstractPostgresIntegrationTest {
         userId = first.id();
         rawKey = first.key();
 
-        HttpResponse<String> init = mcpPost(null, request("initialize", """
-                {"protocolVersion":"%s","capabilities":{},"clientInfo":{"name":"it","version":"1"}}""".formatted(PROTOCOL_VERSION)));
-        assertThat(init.statusCode()).isEqualTo(200);
-        sessionId = init.headers().firstValue("Mcp-Session-Id").orElse(null);
-        assertThat(sessionId != null).isEqualTo(keepsSessions());
-        HttpResponse<String> initialized = mcpPost(sessionId, "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}");
-        assertThat(initialized.statusCode()).isEqualTo(202);
+        mcp = new McpTestClient("http://localhost:" + PORT);
+        mcp.initialize();
+        assertThat(mcp.sessionId() != null).isEqualTo(keepsSessions());
     }
 
     @Test
     void toolsList_returnsOneToolForEveryOperationIdOfTheLiveOpenApi() throws Exception {
-        JsonNode tools = MAPPER.readTree(extractJson(mcpPost(sessionId, request("tools/list", "{}")).body())).path("result").path("tools");
+        JsonNode tools = mcp.result(mcp.post(mcp.request("tools/list", "{}"), null)).path("tools");
         List<String> names = new ArrayList<>();
         tools.forEach(tool -> names.add(tool.path("name").asString()));
 
@@ -125,21 +120,21 @@ abstract class AbstractMcpEndToEndTest extends AbstractPostgresIntegrationTest {
 
     @Test
     void getMe_withKey_returnsTheRegisteredUser() throws Exception {
-        JsonNode result = callTool("getMe", "{}", "Bearer " + rawKey);
+        JsonNode result = mcp.callTool("getMe", "{}", "Bearer " + rawKey);
         assertThat(result.path("isError").asBoolean()).isFalse();
         assertThat(result.path("structuredContent").path("item").path("id").asLong()).isEqualTo(userId);
     }
 
     /** For a server without an issuer: an anonymous getMe runs and the REST refusal comes back as a tool error that starts with HTTP 401. */
     void assertAnonymousGetMeIsAToolError() throws Exception {
-        JsonNode result = callTool("getMe", "{}", null);
+        JsonNode result = mcp.callTool("getMe", "{}", null);
         assertThat(result.path("isError").asBoolean()).isTrue();
         assertThat(result.path("content").path(0).path("text").asString()).startsWith("HTTP 401");
     }
 
     /** For a server with an issuer: an anonymous getMe is refused before it runs, with HTTP 401 and a challenge that names the resource metadata. */
     void assertAnonymousGetMeIsChallenged() throws Exception {
-        HttpResponse<String> response = mcpPost(sessionId, request("tools/call", "{\"name\":\"getMe\",\"arguments\":{}}"), null);
+        HttpResponse<String> response = mcp.post(mcp.request("tools/call", "{\"name\":\"getMe\",\"arguments\":{}}"), null);
         assertThat(response.statusCode()).isEqualTo(401);
         assertThat(response.headers().firstValue("WWW-Authenticate").orElse("")).contains("resource_metadata=");
     }
@@ -150,13 +145,13 @@ abstract class AbstractMcpEndToEndTest extends AbstractPostgresIntegrationTest {
             createAdvertisement("Paged ad " + i);
         }
 
-        JsonNode first = callTool("listAdvertisements", "{\"page\":0}", null).path("structuredContent");
+        JsonNode first = mcp.callTool("listAdvertisements", "{\"page\":0}", null).path("structuredContent");
         assertThat(first.path("hasMore").asBoolean()).isTrue();
         assertThat(first.path("nextPage").asInt()).isEqualTo(1);
         assertThat(first.path("returned").asInt()).isEqualTo(20);
         assertThat(first.path("totalCount").asInt()).isEqualTo(21);
 
-        JsonNode second = callTool("listAdvertisements", "{\"page\":1}", null).path("structuredContent");
+        JsonNode second = mcp.callTool("listAdvertisements", "{\"page\":1}", null).path("structuredContent");
         assertThat(second.path("returned").asInt()).isEqualTo(1);
         assertThat(second.path("hasMore").asBoolean()).isFalse();
         assertThat(second.path("nextPage").isNull()).isTrue();
@@ -166,7 +161,7 @@ abstract class AbstractMcpEndToEndTest extends AbstractPostgresIntegrationTest {
     void getAdvertisement_returnsTheItemAndAnEtag() throws Exception {
         long adId = createAdvertisement("Single ad");
 
-        JsonNode result = callTool("getAdvertisement", "{\"id\":" + adId + "}", null);
+        JsonNode result = mcp.callTool("getAdvertisement", "{\"id\":" + adId + "}", null);
         assertThat(result.path("isError").asBoolean()).isFalse();
         JsonNode structured = result.path("structuredContent");
         assertThat(structured.path("item").path("title").asString()).isEqualTo("Single ad");
@@ -176,32 +171,32 @@ abstract class AbstractMcpEndToEndTest extends AbstractPostgresIntegrationTest {
 
     @Test
     void listTaxons_isNotAnError() throws Exception {
-        assertThat(callTool("listTaxons", "{}", null).path("isError").asBoolean()).isFalse();
+        assertThat(mcp.callTool("listTaxons", "{}", null).path("isError").asBoolean()).isFalse();
     }
 
     @Test
     void createPatchAndDeleteAnAdvertisement_throughTheWriteTools() throws Exception {
         String bearer = "Bearer " + rawKey;
-        JsonNode created = callTool("createAdvertisement",
+        JsonNode created = mcp.callTool("createAdvertisement",
                 "{\"title\":\"Tool ad\",\"description\":\"Made by a tool\",\"adKind\":\"OFFER\"}", bearer);
         assertThat(created.path("isError").asBoolean()).isFalse();
         assertThat(created.path("structuredContent").path("status").asInt()).isEqualTo(201);
         long adId = created.path("structuredContent").path("item").path("id").asLong();
 
-        String etag = callTool("getAdvertisement", "{\"id\":" + adId + "}", null).path("structuredContent").path("etag").asString();
-        JsonNode patched = callTool("patchAdvertisement",
+        String etag = mcp.callTool("getAdvertisement", "{\"id\":" + adId + "}", null).path("structuredContent").path("etag").asString();
+        JsonNode patched = mcp.callTool("patchAdvertisement",
                 "{\"id\":%d,\"etag\":%s,\"patch\":{\"title\":\"Patched by a tool\"}}".formatted(adId, MAPPER.writeValueAsString(etag)), bearer);
         assertThat(patched.path("isError").asBoolean()).isFalse();
 
-        JsonNode read = callTool("getAdvertisement", "{\"id\":" + adId + "}", null).path("structuredContent");
+        JsonNode read = mcp.callTool("getAdvertisement", "{\"id\":" + adId + "}", null).path("structuredContent");
         assertThat(read.path("item").path("title").asString()).isEqualTo("Patched by a tool");
 
-        JsonNode deleted = callTool("deleteAdvertisement",
+        JsonNode deleted = mcp.callTool("deleteAdvertisement",
                 "{\"id\":%d,\"etag\":%s}".formatted(adId, MAPPER.writeValueAsString(read.path("etag").asString())), bearer);
         assertThat(deleted.path("isError").asBoolean()).isFalse();
         assertThat(deleted.path("structuredContent").path("status").asInt()).isEqualTo(204);
 
-        JsonNode gone = callTool("getAdvertisement", "{\"id\":" + adId + "}", null);
+        JsonNode gone = mcp.callTool("getAdvertisement", "{\"id\":" + adId + "}", null);
         assertThat(gone.path("isError").asBoolean()).isTrue();
         assertThat(gone.path("content").path(0).path("text").asString()).startsWith("HTTP 404");
     }
@@ -215,46 +210,35 @@ abstract class AbstractMcpEndToEndTest extends AbstractPostgresIntegrationTest {
                 + "{\"locale\":\"uk\",\"name\":\"Сантехніка\",\"description\":\"Сантехнічні послуги\"}]";
         String createTaxon = "{\"type\":\"CATEGORY\",\"translations\":%s}".formatted(translations);
 
-        JsonNode queue = callTool("getModerationQueue", "{}", "Bearer " + moderator.key());
+        JsonNode queue = mcp.callTool("getModerationQueue", "{}", "Bearer " + moderator.key());
         assertThat(queue.path("isError").asBoolean()).isFalse();
         assertThat(queue.path("structuredContent").path("items").isArray()).isTrue();
 
-        JsonNode taxon = callTool("createTaxon", createTaxon, "Bearer " + moderator.key());
+        JsonNode taxon = mcp.callTool("createTaxon", createTaxon, "Bearer " + moderator.key());
         assertThat(taxon.path("isError").asBoolean()).isFalse();
         assertThat(taxon.path("structuredContent").path("status").asInt()).isEqualTo(201);
 
-        JsonNode queueAsUser = callTool("getModerationQueue", "{}", "Bearer " + plain.key());
+        JsonNode queueAsUser = mcp.callTool("getModerationQueue", "{}", "Bearer " + plain.key());
         assertThat(queueAsUser.path("isError").asBoolean()).isTrue();
         assertThat(queueAsUser.path("content").path(0).path("text").asString()).startsWith("HTTP 403");
 
-        JsonNode taxonAsUser = callTool("createTaxon", createTaxon, "Bearer " + plain.key());
+        JsonNode taxonAsUser = mcp.callTool("createTaxon", createTaxon, "Bearer " + plain.key());
         assertThat(taxonAsUser.path("isError").asBoolean()).isTrue();
         assertThat(taxonAsUser.path("content").path(0).path("text").asString()).startsWith("HTTP 403");
     }
 
     @Test
     void initialize_withAForeignOrigin_isForbiddenAndOpensNoSession() throws Exception {
-        HttpResponse<String> response = initializeWithOrigin("http://evil.example");
+        HttpResponse<String> response = mcp.initializeFrom("http://evil.example");
         assertThat(response.statusCode()).isEqualTo(403);
         assertThat(response.headers().firstValue("Mcp-Session-Id")).isEmpty();
     }
 
     @Test
     void initialize_withALocalOrigin_isAccepted() throws Exception {
-        HttpResponse<String> response = initializeWithOrigin("http://localhost:" + PORT);
+        HttpResponse<String> response = mcp.initializeFrom("http://localhost:" + PORT);
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.headers().firstValue("Mcp-Session-Id").isPresent()).isEqualTo(keepsSessions());
-    }
-
-    private HttpResponse<String> initializeWithOrigin(String origin) throws Exception {
-        String body = request("initialize", """
-                {"protocolVersion":"%s","capabilities":{},"clientInfo":{"name":"it","version":"1"}}""".formatted(PROTOCOL_VERSION));
-        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + PORT + "/mcp"))
-                .header("Content-Type", "application/json")
-                .header("Accept", "application/json,text/event-stream")
-                .header("Origin", origin)
-                .POST(HttpRequest.BodyPublishers.ofString(body));
-        return http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
     }
 
     private Account registerAccount(String name) throws Exception {
@@ -277,35 +261,6 @@ abstract class AbstractMcpEndToEndTest extends AbstractPostgresIntegrationTest {
         return MAPPER.readTree(response.body()).path("id").asLong();
     }
 
-    JsonNode callTool(String name, String arguments, String authorization) throws Exception {
-        String params = "{\"name\":\"%s\",\"arguments\":%s}".formatted(name, arguments);
-        HttpResponse<String> response = mcpPost(sessionId, request("tools/call", params), authorization);
-        assertThat(response.statusCode()).isEqualTo(200);
-        return MAPPER.readTree(extractJson(response.body())).path("result");
-    }
-
-    String request(String method, String params) {
-        return "{\"jsonrpc\":\"2.0\",\"id\":%d,\"method\":\"%s\",\"params\":%s}".formatted(++requestId, method, params);
-    }
-
-    private HttpResponse<String> mcpPost(String session, String body) throws Exception {
-        return mcpPost(session, body, null);
-    }
-
-    HttpResponse<String> mcpPost(String session, String body, String authorization) throws Exception {
-        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + PORT + "/mcp"))
-                .header("Content-Type", "application/json")
-                .header("Accept", "application/json,text/event-stream")
-                .POST(HttpRequest.BodyPublishers.ofString(body));
-        if (session != null) {
-            builder.header("Mcp-Session-Id", session).header("MCP-Protocol-Version", PROTOCOL_VERSION);
-        }
-        if (authorization != null) {
-            builder.header("Authorization", authorization);
-        }
-        return http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
-    }
-
     private HttpResponse<String> rest(String method, String path, String authorization, String body) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + PORT + path))
                 .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body));
@@ -316,10 +271,6 @@ abstract class AbstractMcpEndToEndTest extends AbstractPostgresIntegrationTest {
             builder.header("Authorization", authorization);
         }
         return http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
-    }
-
-    private static String extractJson(String body) {
-        return body.lines().filter(line -> line.startsWith("data:")).map(line -> line.substring(5).trim()).findFirst().orElse(body);
     }
 
     private static int freePort() {

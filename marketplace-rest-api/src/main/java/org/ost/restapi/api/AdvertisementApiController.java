@@ -58,13 +58,13 @@ import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.Set;
 
-/** Advertisement CRUD: reads are public except history, writes need a bearer key. */
+/** Advertisement CRUD: reads are public except history, writes need bearer authentication. */
 @RestController
 @RequestMapping("/api/advertisements")
 @RequiredArgsConstructor
 public class AdvertisementApiController {
 
-    private static final String WRITE_PERMISSION = "the owner of the advertisement, an administrator or a moderator may call it, with their API key.";
+    private static final String WRITE_PERMISSION = "the owner of the advertisement, an administrator or a moderator may call it.";
 
     // Mirrors the UI sort set in AdvertisementSortMeta; this module cannot import it.
     private static final Set<String> SORTABLE_FIELDS = Set.of(

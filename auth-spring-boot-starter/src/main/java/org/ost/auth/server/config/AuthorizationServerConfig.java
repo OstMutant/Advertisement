@@ -3,6 +3,7 @@ package org.ost.auth.server.config;
 import lombok.NonNull;
 import org.ost.auth.apikey.security.ApiKeyHasher;
 import org.ost.auth.server.authorization.AuthorizationRequestValidator;
+import org.ost.auth.server.authorization.DefaultScopeAuthorizationRequestConverter;
 import org.ost.auth.server.client.ClientSettingsPolicy;
 import org.ost.auth.server.client.PublicClientRefreshAuthenticationConverter;
 import org.ost.auth.server.client.PublicClientRefreshAuthenticationProvider;
@@ -36,6 +37,7 @@ import org.springframework.security.oauth2.server.authorization.client.Registere
 import org.springframework.security.oauth2.server.authorization.converter.OAuth2ClientRegistrationRegisteredClientConverter;
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenGenerator;
+import org.springframework.security.oauth2.server.authorization.web.authentication.OAuth2AuthorizationCodeRequestAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
@@ -78,6 +80,8 @@ public class AuthorizationServerConfig {
         http.oauth2AuthorizationServer(server -> server
                 .authorizationEndpoint(endpoint -> endpoint
                         .consentPage(CONSENT_PAGE)
+                        .authorizationRequestConverter(new DefaultScopeAuthorizationRequestConverter(
+                                new OAuth2AuthorizationCodeRequestAuthenticationConverter(), registeredClients))
                         .authenticationProviders(replacing(OAuth2AuthorizationCodeRequestAuthenticationToken.class,
                                 authorizationCodeProvider(registeredClients, authorizations, consents, resources))))
                 .clientRegistrationEndpoint(endpoint -> endpoint

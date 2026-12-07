@@ -101,10 +101,10 @@ class McpPassAuthenticationTest extends AbstractMcpEndToEndTest {
     void validPass_reachesAToolAndTheForwardedCallSucceeds() throws Exception {
         String pass = pass(claims -> { });
 
-        JsonNode me = callTool("getMe", "{}", "Bearer " + pass);
+        JsonNode me = mcp.callTool("getMe", "{}", "Bearer " + pass);
         assertThat(me.path("isError").asBoolean()).isFalse();
         assertThat(me.path("structuredContent").path("item").path("id").asLong()).isEqualTo(userId);
-        assertThat(callTool("listTaxons", "{}", "Bearer " + pass).path("isError").asBoolean()).isFalse();
+        assertThat(mcp.callTool("listTaxons", "{}", "Bearer " + pass).path("isError").asBoolean()).isFalse();
     }
 
     private String pass(Consumer<JWTClaimsSet.Builder> change) throws JOSEException {
@@ -115,8 +115,8 @@ class McpPassAuthenticationTest extends AbstractMcpEndToEndTest {
     }
 
     private HttpResponse<String> toolCallWith(String pass) throws Exception {
-        String body = request("tools/call", "{\"name\":\"listTaxons\",\"arguments\":{}}");
-        return mcpPost(sessionId, body, "Bearer " + pass);
+        String body = mcp.request("tools/call", "{\"name\":\"listTaxons\",\"arguments\":{}}");
+        return mcp.post(body, "Bearer " + pass);
     }
 
     private static void assertChallenged(HttpResponse<String> response) {

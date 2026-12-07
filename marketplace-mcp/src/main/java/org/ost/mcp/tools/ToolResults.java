@@ -105,8 +105,8 @@ public class ToolResults {
 
     private String errorText(RestAnswer answer) {
         return switch (answer.status()) {
-            case 401 -> "HTTP 401: the API key is missing or invalid. Connect with the header Authorization: Bearer <your API key>.";
-            case 403 -> "HTTP 403: this API key is not allowed to do that.";
+            case 401 -> "HTTP 401: sign in, or connect with the header Authorization: Bearer <your API key>.";
+            case 403 -> "HTTP 403: this caller is not allowed to do that. A sign-in pass holds no administrator or moderator rights, cannot delete an account and cannot manage API keys.";
             case 404 -> "HTTP 404: no such resource.";
             case 429 -> "HTTP 429: rate limit reached. Retry after "
                     + (answer.headers().getFirst(HttpHeaders.RETRY_AFTER) != null ? answer.headers().getFirst(HttpHeaders.RETRY_AFTER) : "a few")

@@ -88,7 +88,8 @@
 #   pipeline-metrics.json, docs/architecture/data/architecture-model.json,
 #   docs/architecture/architecture-map.html and .claude/nav/adr-index.md (a failed copy of any of
 #   them fails the sync, as does one of the Sonar report when the sonar stage was selected),
-#   plus (whenever the matching stage ran) playwright/pw-report/, scripts/logs/playwright/,
+#   plus (whenever the matching stage ran) playwright/pw-report/, scripts/logs/playwright/
+#   (the application log of the e2e stage arrives there as scripts/logs/playwright/app.log),
 #   scripts/build-and-test/reports/advertisement-build-only-*/,
 #   scripts/logs/build-and-test/advertisement-build-only-*/,
 #   integration-tests/reports/, scripts/sonar/report/report.html and scripts/logs/sonar/, and the
@@ -183,7 +184,7 @@ $out"
 
 sync_artifacts() {
   docker_pull_missing_retry alpine
-  mkdir -p "$ROOT/scripts/build-and-test/reports" "$ROOT/scripts/ci/reports"
+  mkdir -p "$ROOT/scripts/build-and-test/reports" "$ROOT/scripts/ci/reports" "$ROOT/scripts/sonar/report"
   docker cp "$CONTAINER:/app/scripts/build-and-test/reports/architecture-metrics.json" \
     "$ROOT/scripts/build-and-test/reports/architecture-metrics.json" 2>/dev/null
   docker cp "$CONTAINER:/app/scripts/ci/reports/pipeline-metrics.json" \
