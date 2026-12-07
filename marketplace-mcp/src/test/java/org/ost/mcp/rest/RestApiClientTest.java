@@ -23,10 +23,11 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.headerDoesNotExist;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
-/** Covers header forwarding and non-throwing answers of {@link RestApiClient}. */
+/** Covers header forwarding, non-throwing answers and transport failures of {@link RestApiClient}. */
 class RestApiClientTest {
 
     private MockRestServiceServer server;
@@ -204,5 +205,37 @@ class RestApiClientTest {
 
         assertThat(answer.status()).isEqualTo(201);
         server.verify();
+    }
+
+    @Test
+    void getTransportFailureReturnsBadGatewayWithoutLeakingDetails() {
+        server.expect(requestTo("http://api.test/api/x?email=a%40b.example"))
+                .andRespond(withException(new java.io.IOException("Broken pipe")));
+
+        RestAnswer answer = client.get("/api/x?email=a%40b.example");
+
+        assertThat(answer.status()).isEqualTo(502);
+        assertThat(answer.body()).contains("could not be reached");
+        assertThat(answer.body()).doesNotContain("api.test").doesNotContain("Broken pipe");
+    }
+
+    @Test
+    void sendTransportFailureReturnsBadGatewayAndSaysAChangeMayHaveBeenMade() {
+        server.expect(requestTo("http://api.test/api/x"))
+                .andRespond(withException(new java.io.IOException("Broken pipe")));
+
+        RestAnswer answer = client.send(HttpMethod.POST, "/api/x", "{}", MediaType.APPLICATION_JSON_VALUE, null);
+
+        assertThat(answer.status()).isEqualTo(502);
+        assertThat(answer.body()).contains("may or may not have been made");
+        assertThat(answer.body()).doesNotContain("api.test");
+    }
+
+    @Test
+    void getTextTransportFailureReturnsBadGateway() {
+        server.expect(requestTo("http://api.test/api/x"))
+                .andRespond(withException(new java.io.IOException("Broken pipe")));
+
+        assertThat(client.getText("/api/x").status()).isEqualTo(502);
     }
 }

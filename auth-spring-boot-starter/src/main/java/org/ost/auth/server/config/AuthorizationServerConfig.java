@@ -4,6 +4,7 @@ import lombok.NonNull;
 import org.ost.auth.apikey.security.ApiKeyHasher;
 import org.ost.auth.server.authorization.AuthorizationRequestValidator;
 import org.ost.auth.server.authorization.DefaultScopeAuthorizationRequestConverter;
+import org.ost.auth.server.authorization.LocalhostRedirectUriValidator;
 import org.ost.auth.server.client.ClientSettingsPolicy;
 import org.ost.auth.server.client.PublicClientRefreshAuthenticationConverter;
 import org.ost.auth.server.client.PublicClientRefreshAuthenticationProvider;
@@ -128,7 +129,7 @@ public class AuthorizationServerConfig {
             OAuth2AuthorizationConsentService consents, AllowedResources resources) {
         OAuth2AuthorizationCodeRequestAuthenticationProvider provider =
                 new OAuth2AuthorizationCodeRequestAuthenticationProvider(registeredClients, authorizations, consents);
-        provider.setAuthenticationValidator(OAuth2AuthorizationCodeRequestAuthenticationValidator.DEFAULT_REDIRECT_URI_VALIDATOR
+        provider.setAuthenticationValidator(new LocalhostRedirectUriValidator()
                 .andThen(OAuth2AuthorizationCodeRequestAuthenticationValidator.DEFAULT_SCOPE_VALIDATOR)
                 .andThen(new AuthorizationRequestValidator(resources)));
         return provider;

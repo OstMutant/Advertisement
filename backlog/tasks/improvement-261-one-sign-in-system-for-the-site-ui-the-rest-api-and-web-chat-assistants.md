@@ -7,7 +7,7 @@
 
 ## Resume point (2026-12-07, handover for a new session)
 
-**Where the work stands.** Phases 0, 1, 2, 3, 3a, 3b, 3c, 4, 5, 6 and 6a are done and committed on `feature/improvement-261-sign-in-server` (`22702ddd` phases 3 and 3a, `9d56a78f` 3b and 3c, `7131960e` a script fix, `df0414c2` phase 4, `09d56ce7` phases 6 and 6a). The branch is 6 commits ahead of `origin`; none was sent there. The last full CI run passed (`ci-20261207T114449Z-171623-743517144`, e2e 80 of 80). **Next: phase 7 (end to end), then phase 8 (documentation and close).** This handover itself is staged, not committed.
+**Where the work stands.** Phases 0 to 6a, and 7.1, 7.1a, 7.1b and 7.1c of phase 7, are done and committed on `feature/improvement-261-sign-in-server` (the last commit of phase 7 is `b9248694`); nothing was sent to `origin`. Their results are in the section of phase 7. **Next: 7.2 (walk-through with the owner), then phase 8.**
 
 **What works now (facts later phases rely on).**
 - The application runs its own sign-in server (`marketplace.auth.server.enabled`): open dynamic client registration at `/oauth2/register`, clients named by a URL, PKCE and consent, rotating refresh tokens, passes with the requested resource as audience and no role.
@@ -16,7 +16,7 @@
 - `/mcp` validates passes with its own decoder (a copy of the REST rules: change both), serves `/.well-known/oauth-protected-resource/mcp`, leaves a bearer value with no dot (an API key) to REST, and challenges an anonymous `tools/call` of any operation REST would refuse (`@PublicOperation` marks the 16 others).
 - The local app is `http://localhost:8081`, deployed with `bash scripts/deploy-and-run.sh --dev-tools` (without the flag the pages `/dev-tools/api-flows/` and `/dev-tools/api-flows/mcp.html` do not exist, and the links of the architecture map to them fail).
 
-**Phase 7, what is left.** 7.1 the `WebChatScenarioTest` of the step text (several parts are already covered by the scenario, restart, lazy-sign-in and pass tests of `integration-tests`: check before writing). 7.2 a walk-through with the owner and a real MCP client (Claude Code first, then a web chat): connect, read without signing in, sign in at the first write, look at the consent page, create a provider profile and an advertisement, hit a validation error, recover. No real client has been tried yet. A web chat needs a public HTTPS address; the local one is not reachable from outside.
+**7.2, state on 2026-12-07.** The application of `b9248694` is deployed with `--dev-tools` on `http://localhost:8081`; the site, both discovery documents and the MCP page answer 200. The project's `.mcp.json` entry `marketplace` sends an API key, so the walk-through uses a second entry without a header. Seen while preparing and not yet fixed: the server metadata lists no `none` in `token_endpoint_auth_methods_supported`, although registered and URL clients are public ones; no client is known to fail on it yet.
 
 **Not verified.**
 - Real `Mcp-Method`/`Mcp-Name` headers from a client; the refusal shape of a server with no issuer on a deployed stack.
@@ -954,6 +954,27 @@ The texts of `marketplace-mcp` describe the API key as the only way in. A sign-i
 **7.2** Main thread with the owner: a local walk-through with Claude Code against `bash scripts/deploy-and-run.sh`
 (connect, read, sign in at the first write, profile, advertisement, validation error, recovery). The result goes in the task file.
 
+**7.2 walk-through (2026-12-07, run by the main thread at the owner's request, on `b9248694`, Claude Code 2.1.337, headless browser).**
+- **Blocker: Claude Code cannot sign in.** It names itself by `https://claude.ai/oauth/claude-code-client-metadata`, whose redirect addresses carry no port (`http://localhost/callback`, `http://127.0.0.1/callback`), and asks for `http://localhost:<random port>/callback`. The server answers 400. Same request with `127.0.0.1:<port>` or `localhost` with no port: 302 to the login page. The library lets the port vary only for a loopback IP address.
+- A refused authorization request shows the person the "Whitelabel Error Page", and the application log says nothing about it.
+- The server metadata lists no `none` in `token_endpoint_auth_methods_supported`.
+- Passed, with a client registered in advance (exact `localhost` redirect and a fixed port, a diagnostic detour): anonymous `listTaxons`; sign-in, consent, Allow, client authenticated; `getMe`; `createProviderProfile` 201; blank-title advertisement 400 naming the field, corrected 201; `listApiKeys` 403 with the new text. An anonymous write is answered by the client with "needs you to sign in".
+- Consent page seen at 360 px and 1280 px (en) and, for the URL client, 360 px (uk): readable, no horizontal scroll; Deny returns `access_denied`; a request with no `scope` showed the own-content permission. No ERROR, password or token in the application log.
+- Not verified: renewal after 15 minutes with the live client, the interactive `/mcp` sign-in, a web chat (needs a public HTTPS address).
+- Left in the local database: user `walkthrough-261@example.com` with a profile and an advertisement, one registered client.
+
+**7.2a (approved): a `localhost` redirect address may use any port, like a loopback IP.** A validator of our own in place of the library's redirect validator, set on the provider of the library's own class: for `http` and host exactly `localhost`, every part but the port equals a registered address; every other request goes to the library's validator unchanged. Tests first show Claude Code's request refused; refused cases: another path, host or scheme, `localhost.evil.example`, user info, fragment. Then the walk-through repeats with the real client and no detour, and `/security-review` of the change.
+
+**7.2a done (2026-12-07).** `LocalhostRedirectUriValidator`. The scenario test failed first (400 instead of 302), then 64 sign-in tests passed. CI `ci-20261207T181631Z-220233-670017885` passed: unit 1376, integration 1547, e2e 80 of 80, API flows 155 and 1 skipped, quality gate PASSED, 0 issues. `/security-review` of the change: no HIGH or MEDIUM finding (read only; not verified: the success handler that builds `Location`, whether pushed authorization requests are on, the site client's redirect address per profile).
+- Walk-through repeated with the deployed fix and no detour: Claude Code signed in with its own client document on a random `localhost` port; `getMe`, blank title 400, corrected 201, `listApiKeys` 403; the pass was renewed after the wait (one refresh token use recorded).
+- **Open:** the write made after the idle wait failed inside `/mcp` with `I/O error on POST request for "http://localhost:8080/api/advertisements": Broken pipe`; no advertisement was created, and the application log has no line about it. Cause unknown. The machine clock jumped backwards during that wait. The same log has one WARN that the client document could not be fetched and the stored copy was used.
+
+**`Broken pipe` probe (2026-12-07).** 13 writes through `/mcp` with an API key, idle 20, 45, 70 and 120 s three times each, no clock jump: all succeeded. **Not reproduced.** The REST call of `/mcp` runs on Apache HttpClient 5, which reuses connections; that the backward clock jump left a closed connection looking fresh is a hypothesis, not shown. An idle of 15 minutes or more without a jump was not tried.
+
+**7.2b (approved): a failed REST call of `/mcp` is logged and answered honestly.** Seen in the failure: no log line, and the caller got the internal address `http://localhost:8080/...` with no word on whether the change was made. A transport failure of `marketplace-mcp/.../rest/RestApiClient` is logged as WARN with method and path, and the tool answers an error without the internal address: the API could not be reached; for a change, it may or may not have been made, so read before repeating it. No retry (a write is not repeatable). Unit tests for a read and a write.
+
+**7.2b done (2026-12-07).** Applied by a Haiku agent: the failure is a 502 answer, so every tool reports it the usual way. CI `ci-20261207T193750Z-262685-1388231712` with 7.2a and 7.2b passed: unit 1379, integration 1547, e2e 80 of 80, API flows 155 and 1 skipped, quality gate PASSED, 0 issues. Not tried on a running application: a real transport failure.
+
 ---
 
 ### Phase 8 — Documentation and close
@@ -1193,6 +1214,7 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - security review false-positive check | subagent_type=general-purpose | tokens=101314 | tool_uses=17 | duration_s=109 | mode=background | batch=security-review
 - phase 6a consent page fix (sonnet executor) | subagent_type=general-purpose (sonnet) | tokens=230657 | tool_uses=41 | duration_s=1365 | mode=background | batch=phase6a
 - keep the application log of the e2e stage in CI | subagent_type=general-purpose (haiku) | tokens=78348 | tool_uses=8 | duration_s=37 | mode=background | batch=solo
+- log and answer REST transport failures in marketplace-mcp | subagent_type=general-purpose (haiku) | tokens=77406 | tool_uses=15 | duration_s=102 | mode=background | batch=solo
 
 ### Script/command runs
 - scripts/build-and-test.sh --unit-test ArchitectureRulesTest --no-integration | duration_s=158 | mode=background | result=pass
@@ -1269,3 +1291,4 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - sync-docs | scope=uncommitted changes (phase 6) | in_scope=46 | covered=42 | not_covered=4 | not_covered_list=the task file; the adr index and the two generated map files (regenerated, not read claim by claim) | confirmed=n/a | rejected=n/a | corrected=6 | level=n/a
 - review | scope=security review of the task's production code | in_scope=n/a | covered=n/a | not_covered=n/a | not_covered_list=sign-up and header dialogs; REST controllers other than user and API key; API-key code and auth schema; scripts | confirmed=1 | rejected=0 | corrected=1 | level=default
 - review | scope=security review of the uncommitted changes | in_scope=n/a | covered=n/a | not_covered=n/a | not_covered_list=earlier commits of the branch; test and markdown files; content of app.log; library consent predicate and consent POST provider; unchanged SSRF guard | confirmed=0 | rejected=0 | corrected=0 | level=n/a
+- review | scope=security review of the localhost redirect rule | in_scope=2 | covered=2 | not_covered=0 | not_covered_list=none | confirmed=0 | rejected=0 | corrected=0 | level=n/a

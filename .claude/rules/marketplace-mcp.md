@@ -29,7 +29,7 @@ Java package root: `org.ost.mcp`
   chain before `CsrfFilter`: no `Origin` passes, a disallowed `Origin` gets 403 (SDK
   `DefaultServerTransportSecurityValidator`); never derive the allowed origin from `Host`.
 - `org.ost.mcp.rest` — `RestApiClient` (GET, POST, PUT, PATCH and DELETE against `marketplace.mcp.rest-base-url` through a
-  `RestClient`: an optional JSON body, an optional `If-Match`, a multipart upload and a plain-text GET; it never throws on a non-2xx answer),
+  `RestClient`: an optional JSON body, an optional `If-Match`, a multipart upload and a plain-text GET; it never throws on a non-2xx answer, and turns a transport failure into a logged 502 answer without retrying),
   `CallerAuthorization` (reads the caller's `Authorization` header off the current request), `RestPath` (builds a REST path with its
   query string), `JsonBody` (serializes a request body and names the accepted content types), `FilePart` (one file of a multipart upload)
   and `RestAnswer` (status, body and headers of one REST response).

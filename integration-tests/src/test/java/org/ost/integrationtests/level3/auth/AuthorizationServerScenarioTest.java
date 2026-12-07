@@ -136,6 +136,28 @@ class AuthorizationServerScenarioTest extends AbstractAuthorizationServerTest {
     }
 
     @Test
+    void nativeClientListingLocalhostWithNoPortSignsInOnTheLocalhostPortItOpened() throws Exception {
+        String clientId = documents.url("/native.json");
+        documents.serveJson("/native.json", urlClientDocument(clientId).replace(REDIRECT_URI, "http://localhost/callback"));
+        String listening = "http://localhost:53999/callback";
+        login();
+        Pkce pkce = pkce();
+
+        HttpResponse<String> asked = get(authorizeUrl(clientId, pkce.challenge(), API).replace(encode(REDIRECT_URI), encode(listening)));
+        assertThat(asked.statusCode()).isEqualTo(302);
+        String consent = asked.headers().firstValue("Location").orElseThrow();
+        String granted = postForm(BASE + "/oauth2/authorize",
+                Map.of("client_id", clientId, "state", queryParameter(consent, "state"), "scope", SCOPE))
+                .headers().firstValue("Location").orElseThrow();
+        assertThat(granted).startsWith(listening + "?");
+
+        HttpResponse<String> token = postForm(BASE + "/oauth2/token", Map.of("grant_type", "authorization_code",
+                "code", queryParameter(granted, "code"), "redirect_uri", listening,
+                "client_id", clientId, "code_verifier", pkce.verifier()));
+        assertThat(token.statusCode()).isEqualTo(200);
+    }
+
+    @Test
     void urlClientWhoseDocumentNamesAnotherIdIsRefused() throws Exception {
         String clientId = documents.url("/client.json");
         documents.serveJson("/client.json", urlClientDocument("https://other.example.com/client.json"));
