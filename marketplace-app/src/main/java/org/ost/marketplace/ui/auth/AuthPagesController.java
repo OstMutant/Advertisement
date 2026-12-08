@@ -4,6 +4,8 @@ import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.ost.orchestrator.services.SignInClientLookupService;
 import org.ost.platform.auth.dto.SignInClientDto;
+import org.ost.platform.core.AuthServerAddresses;
+import org.ost.platform.core.AuthServerScopes;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
@@ -24,7 +26,6 @@ import java.util.Optional;
 public class AuthPagesController {
 
     private static final String OPENID_SCOPE = "openid";
-    private static final String OWN_SCOPE = "marketplace.own";
 
     private final SignInClientLookupService clients;
 
@@ -32,14 +33,14 @@ public class AuthPagesController {
     public record ScopeView(String name, String messageKey) {
     }
 
-    @GetMapping("/login")
+    @GetMapping(AuthServerAddresses.LOGIN_PAGE)
     public String login(@NonNull Model model, @RequestParam(required = false) String error) {
         model.addAttribute("failed", "".equals(error));
         model.addAttribute("tooManyAttempts", "too_many".equals(error));
         return "auth/login";
     }
 
-    @GetMapping("/oauth2/consent")
+    @GetMapping(AuthServerAddresses.CONSENT_PAGE)
     public ModelAndView consent(@RequestParam(name = "client_id", required = false) String clientId,
                                 @RequestParam(required = false) String scope,
                                 @RequestParam(required = false) String state,
@@ -73,7 +74,7 @@ public class AuthPagesController {
     private static String messageKeyOf(String scope) {
         return switch (scope) {
             case OPENID_SCOPE -> "auth.consent.scope.openid";
-            case OWN_SCOPE -> "auth.consent.scope.marketplace.own";
+            case AuthServerScopes.OWN_CONTENT -> "auth.consent.scope.marketplace.own";
             default -> "auth.consent.scope.other";
         };
     }

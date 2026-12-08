@@ -4,6 +4,7 @@ import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
+import org.ost.platform.core.AuthServerAddresses;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.webmvc.autoconfigure.error.ErrorViewResolver;
 import org.springframework.http.HttpStatus;
@@ -20,7 +21,6 @@ import java.util.Optional;
 public class RefusedSignInViewResolver implements ErrorViewResolver {
 
     private static final String VIEW = "auth/refused";
-    private static final String AUTHORIZE_PATH = "/oauth2/authorize";
 
     @Override
     public ModelAndView resolveErrorView(@NonNull HttpServletRequest request, @NonNull HttpStatus status,
@@ -29,7 +29,7 @@ public class RefusedSignInViewResolver implements ErrorViewResolver {
             return null;
         }
         return Optional.ofNullable((String) request.getAttribute(RequestDispatcher.ERROR_REQUEST_URI))
-                .filter(uri -> uri.endsWith(AUTHORIZE_PATH))
+                .filter(uri -> uri.endsWith(AuthServerAddresses.AUTHORIZE))
                 .map(uri -> {
                     log.warn("Sign-in request refused: {} (client_id {})",
                             request.getAttribute(RequestDispatcher.ERROR_MESSAGE), request.getParameter("client_id"));

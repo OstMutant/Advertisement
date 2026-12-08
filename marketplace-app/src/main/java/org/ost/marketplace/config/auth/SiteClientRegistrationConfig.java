@@ -1,6 +1,7 @@
 package org.ost.marketplace.config.auth;
 
 import lombok.NonNull;
+import org.ost.platform.core.AuthServerAddresses;
 import org.ost.platform.core.AuthServerClients;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -36,9 +37,9 @@ public class SiteClientRegistrationConfig {
                 .redirectUri(properties.siteClient().redirectUri())
                 .scope(OidcScopes.OPENID)
                 .issuerUri(issuer)
-                .authorizationUri(issuer + "/oauth2/authorize")
+                .authorizationUri(issuer + AuthServerAddresses.AUTHORIZE)
                 .tokenUri(internal + "/oauth2/token")
-                .jwkSetUri(internal + "/oauth2/jwks")
+                .jwkSetUri(internal + AuthServerAddresses.JWKS)
                 .userNameAttributeName(IdTokenClaimNames.SUB)
                 .providerConfigurationMetadata(Map.of("end_session_endpoint", issuer + "/connect/logout"))
                 .build();

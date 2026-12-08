@@ -1155,6 +1155,57 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 2. Cluster settings the sign-in server needs: the `AUTH_*` values as a Secret and settings (the signing key is read from the settings and passes and consents are kept in the database, which suits several instances); sticky sessions, as the login pages use the HTTP session; whether several instances may register the site's client at start-up at once (to be checked); one public sign-in address, while the cluster answers on `http://localhost:8091` (browser tests) and `https://localhost:8443`, so sign-in will most likely work on one of them only and one is chosen.
 3. Overlaps when the branches met (resolved 2026-12-02): the decision record of this task became ADR-105 (the cluster branch keeps ADR-097 to ADR-104), the small-fixes task of this branch became improvement-269 (improvement-267 is the cluster task), and the starter rename was carried into the new base class of the MCP end-to-end test; still to watch: both branches change `SecurityConfig` (actuator rules in the cluster branch, the sign-in chains here).
 
+### Phase 9 plan: shared failure counters (2026-12-08, groomed with the owner; each step still waits for its own approval)
+
+Items 2 and 3 above are done (8.A, the branch merge). This plan is item 1.
+
+**Goal and measure.** With several instances each limit equals its setting. Today it is that many times the number of instances. Measured in the cluster: wrong Basic passwords for one address, sent without cookies so they spread over the pods, give exactly 5 refusals as wrong and then 429.
+
+**Kept from the owner's decision of 2026-11-27:** the database, switched on by a setting, in memory by default; no new module; the cleanups get no run marker (ADR-099).
+
+**Ten limiters today** (class: what it counts): `LoginAttemptLimiter` (sign-in failures), `BasicLoginRateLimitFilter` (Basic failures), `UserService` (failed registrations per 15 min; registrations per hour), `FeedbackService` (reviews per day; replies per day), `ContactRevealService` (reveals), `ApiWriteRateLimitFilter` (writes per account), `OpenEntranceLimitFilter` (client registrations per hour; URL-client requests per minute). Each gets a fixed name, as one address is a key in several.
+
+**A trap found while planning, which the design must avoid.** `UserService.register` is one transaction that takes a lock shared by all registrations, and the pool has the default 10 connections. A counter write in a transaction of its own would need a second connection while the lock is held: with 10 registrations waiting for the lock, the holder gets none and all stall. So a counter write **joins the caller's transaction**, and the one write that must survive a rollback is made outside it.
+
+**Design.**
+- `platform-commons`, `core`: `AttemptCounter` (read the count, add one, add one unless the count reached a maximum, clear); `InMemoryAttemptCounter` holds today's Caffeine behaviour; `core.spi.AttemptCounterPort` gives the counter of a named limiter and window. One static factory picks the port's counter when a `ComponentFactory<AttemptCounterPort>` has one, else the in-memory one, so no consumer repeats the choice.
+- `FailureRateLimiter` takes the counter. New `acquire(key, message)`, one atomic step, replaces the pair check-then-record where both happen at once (reveals, API writes, the two open entrances). Reviews and replies count only a saved entry and keep the pair; sign-in failures keep it too.
+- **A new module `ratelimit-spring-boot-starter`** (the owner, 2026-12-08, "for now"; changes the decision of 2026-11-27 "preferably no new module"). It owns the table, the database counter, the cleanup and the setting. It depends on `platform-commons` only, takes the same Maven ban on sibling starters as every starter, is added to `marketplace-orchestrator` with runtime scope, and no consumer knows it exists. Why not `auth`: shared review and registration limits would depend on the sign-in module, which they have nothing to do with; `audit` is the precedent of a cross-cutting starter.
+- Table `rate_limit_counter` (`limiter_name`, `key_hash`, `attempts`, `expires_at`; primary key the first two; index on `expires_at`; `remarks` on each). A **new** change file, so no database needs another reset. The window stays fixed from the first count, on the database clock, which every instance shares.
+- The key is stored hashed (SHA-256 with the JDK, in the new module: the hasher of `auth` is a sibling starter's class): it holds e-mail and client addresses.
+- Setting `marketplace.rate-limit.shared`, `false` by default; the port bean exists only when `true`. **With `true` and no module that provides the port the application does not start** and says what is missing, so nobody believes a limit is shared when it is not. The check sits in `marketplace-app`, which assembles the modules: an absent module cannot check for itself.
+- **A counter that cannot be read or written fails the request**; nothing passes a limit because the database did not answer. Expired rows are deleted on the `app.cleanup` schedule.
+- `UserService.register`: the transaction moves into a `TransactionTemplate`; a duplicate e-mail is counted after the rollback. A registration that rolls back no longer uses up the hourly quota. The implementation checks that no caller wraps it in a transaction.
+- Cluster overlays set the setting to `true`; Docker Compose keeps the default.
+
+**Steps, one commit each.**
+- **9.1** contract, in-memory counter and the declaration record of a limit (name, default maximum and window, bounds); the ten limiters declare themselves and use the counter; no change of behaviour. Executor: main thread for the contract, Haiku for the consumers and their tests. Verify: unit and integration tests, unchanged expectations.
+- **9.2a** the module skeleton and every place that names a starter (about 19, measured on `promotion`). Executor: Haiku.
+- **9.2b** database counter, change file, cleanup, setting, and `acquire` in place of the check-then-record pairs named above. Executor: main thread. Tests: one contract test run against both counters; two counters on one database share a limit; many parallel `acquire` give exactly the maximum; no key in clear; a case in `ConcurrentCleanupTest`; start-up without the new starter with the setting off, and a refused start with it on; a request fails when the counter store fails.
+- **9.3** the registration transaction. Executor: main thread. Tests: the failed attempt is counted although the registration rolled back; with a pool of 2 connections, concurrent registrations all finish.
+- **9.4** cluster setting, `INFRASTRUCTURE.md`, module rules. Executor: Haiku. Verify: `bash scripts/k8s.sh` and the measure above.
+- **9.5** `/record-decision`: a new record for the shared counters; the in-memory statements of the sign-in limit record and of the write-limit record change in place. Then `/security-review` of the phase.
+
+**Decided in grooming (2026-12-08):** all ten limits move to the new module; the setting stays; limits configurable by an administrator are investigated below. The module is named `ratelimit-spring-boot-starter`. The administrator's page is a task of its own, [improvement-270](improvement-270-an-administrator-configures-the-rate-limits-on-a-page.md). **Open:** measuring the added database write per REST write.
+
+**Not in this phase:** a sliding window (an edge can still let up to twice the budget through); making the sign-in check and its count one step; the assistant's own limit (improvement-262, which takes a new name on the same counter).
+
+### Decoupling check (2026-12-08, before phase 9)
+
+**Holds:** every starter depends on `platform-commons` and the two libraries only; `marketplace-orchestrator` takes the starters with runtime scope; no production module refers to a class of a starter implementation (`integration-tests` does, as allowed); no split package; no foreign key and no SQL across modules (25 tables; the adapters hold no SQL); Maven bans and the architecture tests passed (41 tests).
+
+**Couplings the compiler does not see, from this task:**
+1. `marketplace-app` repeats the sign-in server's addresses that `auth-spring-boot-starter` also holds or relies on: `/oauth2/consent`, `/login` (both modules), `/oauth2/authorize` (twice in the application, one added in 7.2c), `/oauth2/jwks`. A change on one side breaks the other at run time only.
+2. The scope `marketplace.own` is a literal in `auth`, `marketplace-app`, `marketplace-rest-api` and `marketplace-mcp`. The first three can share a constant in `platform-commons`; `marketplace-mcp` may depend on no project module, so its copy stays.
+3. The tool texts of `marketplace-mcp` (7.1a) restate what a pass may do, which the REST chain and `AuthorizationService` decide; no test ties them together.
+4. `marketplace-mcp` copies the REST pass rules (recorded in ADR-092, deliberate).
+
+**Fixed (2026-12-08).** 1 and 2: `AuthServerAddresses` and `AuthServerScopes` in `platform-commons` (Haiku agent); the sign-in server sets its addresses from them; the copy in `marketplace-mcp` stays. 3: `McpToolRightsTest` holds the 15 tools whose text says a pass is refused to that, with an administrator's pass and key; the "only what is your own" texts are not covered. 4 stays. CI `ci-20261208T102857Z-389001-2874516327`: unit 1383, integration 1560, e2e 82 of 82, API flows 155 and 1 skipped, quality gate PASSED, 0 issues.
+
+### Limits an administrator configures
+
+Investigated on 2026-12-08; the owner chose a task of its own: [improvement-270](improvement-270-an-administrator-configures-the-rate-limits-on-a-page.md). Phase 9 only prepares it (the declaration of each limit).
+
 ## Related
 
 - [improvement-257](../completed/tasks/improvement-257-mcp-tool-layer-duplicates-the-rest-api-find-the-simplest-way-to-remove-it.md): the web-chat scenario. Its sign-in decisions 5 to 8 are handled here.
@@ -1260,6 +1311,7 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - drop the type check of the refused-page resolver | subagent_type=general-purpose (haiku) | tokens=66693 | tool_uses=3 | duration_s=26 | mode=background | batch=solo
 - browser test for the sign-in bugs (with two follow-ups) | subagent_type=general-purpose (haiku) | tokens=107388 | tool_uses=15 | duration_s=98 | mode=background | batch=solo
 - refuse a comma in a redirect address | subagent_type=general-purpose (haiku) | tokens=76872 | tool_uses=7 | duration_s=30 | mode=background | batch=solo
+- share the sign-in addresses and scope as constants | subagent_type=general-purpose (haiku) | tokens=183748 | tool_uses=75 | duration_s=356 | mode=background | batch=solo
 
 ### Script/command runs
 - scripts/build-and-test.sh --unit-test ArchitectureRulesTest --no-integration | duration_s=158 | mode=background | result=pass

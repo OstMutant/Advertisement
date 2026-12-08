@@ -2,6 +2,7 @@ package org.ost.restapi.config;
 
 import lombok.NonNull;
 import org.ost.orchestrator.spi.CredentialScopeHook;
+import org.ost.platform.core.AuthServerScopes;
 import org.springframework.security.authentication.AuthenticationTrustResolver;
 import org.springframework.security.authentication.AuthenticationTrustResolverImpl;
 import org.springframework.security.authorization.AuthorizationDecision;
@@ -15,7 +16,7 @@ import java.util.function.Supplier;
 /** Allows a write to an authenticated caller; a delegated pass also needs the own-content scope. */
 public class DelegatedWriteAuthorizationManager implements AuthorizationManager<RequestAuthorizationContext> {
 
-    private static final String OWN_CONTENT_AUTHORITY = "SCOPE_marketplace.own";
+    private static final String OWN_CONTENT_AUTHORITY = "SCOPE_" + AuthServerScopes.OWN_CONTENT;
     private static final AuthenticationTrustResolver TRUST_RESOLVER = new AuthenticationTrustResolverImpl();
 
     /** A rule that allows any authenticated caller except one carried by a delegated pass. */

@@ -3,6 +3,7 @@ package org.ost.marketplace.ui.auth;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.NonNull;
+import org.ost.platform.core.AuthServerAddresses;
 import org.ost.platform.core.model.SupportedLocales;
 import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 import org.springframework.security.web.savedrequest.SavedRequest;
@@ -19,7 +20,7 @@ import java.util.stream.Stream;
 /** Picks the language of the login and consent pages (saved request's ui_locales, then lang, then Accept-Language, then the platform default) and leaves every other path to the plain Accept-Language resolution. */
 public class AuthPageLocaleResolver implements LocaleResolver {
 
-    private static final List<String> PAGES = List.of("/login", "/oauth2/consent");
+    private static final List<String> PAGES = List.of(AuthServerAddresses.LOGIN_PAGE, AuthServerAddresses.CONSENT_PAGE);
     private static final String UI_LOCALES = "ui_locales";
     private static final String LANG = "lang";
 

@@ -10,6 +10,8 @@ any of them. No business logic lives here — only the shapes other modules agre
   `OptionalComponentUnavailableException` it throws when an optional component is not installed,
   `AuthServerSessionKeys` (the session attribute of the sign-in server's own login session),
   `AuthServerClients` (the id of the site's own client of the sign-in server),
+  `AuthServerAddresses` (the paths of the sign-in server and of the protected resource),
+  `AuthServerScopes` (the scopes the sign-in server grants that other modules decide by),
   `core.model` (`ActionType`, `ChangeEntry`, `EntityRef`, `EntityType`, `SqlColumn`, `SqlPredicate`,
   `SupportedLocales`), `core.config`
   (`CleanupProperties`), `core.spi` (`CurrentActorHook`), `core.validation` (`ValidRange`).

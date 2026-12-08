@@ -11,6 +11,7 @@ import org.ost.auth.server.resource.AllowedResources;
 import org.ost.auth.server.services.SiteClientRegistrar;
 import org.ost.auth.server.token.PublicClientRefreshTokenGenerator;
 import org.ost.auth.server.token.ResourceAudienceTokenCustomizer;
+import org.ost.platform.core.AuthServerAddresses;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -70,7 +71,11 @@ public class AuthorizationServerBeans {
 
     @Bean
     public AuthorizationServerSettings authorizationServerSettings(AuthServerProperties properties) {
-        return AuthorizationServerSettings.builder().issuer(properties.issuer()).build();
+        return AuthorizationServerSettings.builder()
+                .issuer(properties.issuer())
+                .authorizationEndpoint(AuthServerAddresses.AUTHORIZE)
+                .jwkSetEndpoint(AuthServerAddresses.JWKS)
+                .build();
     }
 
     @Bean

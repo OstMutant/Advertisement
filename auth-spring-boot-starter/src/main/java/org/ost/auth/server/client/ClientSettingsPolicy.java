@@ -3,6 +3,7 @@ package org.ost.auth.server.client;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.ost.auth.server.config.AuthServerProperties;
+import org.ost.platform.core.AuthServerScopes;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
@@ -17,7 +18,6 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class ClientSettingsPolicy {
 
-    public static final String OWN_SCOPE = "marketplace.own";
     public static final String INVALID_CLIENT_METADATA = "invalid_client_metadata";
 
     private static final Set<AuthorizationGrantType> GRANT_TYPES =
@@ -35,7 +35,7 @@ public class ClientSettingsPolicy {
             throw invalid("redirect_uris must not contain a comma");
         }
         requireWithin(client.getAuthorizationGrantTypes(), GRANT_TYPES, "grant_types");
-        requireWithin(client.getScopes(), Set.of(OWN_SCOPE), "scope");
+        requireWithin(client.getScopes(), Set.of(AuthServerScopes.OWN_CONTENT), "scope");
         return RegisteredClient.from(client)
                 .clientSecret(null)
                 .clientAuthenticationMethods(methods -> {
@@ -48,7 +48,7 @@ public class ClientSettingsPolicy {
                 })
                 .scopes(scopes -> {
                     scopes.clear();
-                    scopes.add(OWN_SCOPE);
+                    scopes.add(AuthServerScopes.OWN_CONTENT);
                 })
                 .clientSettings(ClientSettings.builder().requireProofKey(true).requireAuthorizationConsent(true).build())
                 .tokenSettings(TokenSettings.builder()

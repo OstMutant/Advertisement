@@ -1,5 +1,6 @@
 package org.ost.auth.server.config;
 
+import org.ost.platform.core.AuthServerAddresses;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.util.Assert;
 import org.springframework.util.StringUtils;
@@ -34,9 +35,9 @@ public record AuthServerProperties(String issuer, String internalBaseUrl, String
             refreshTokenTtl = Duration.ofDays(30);
         }
         if (audiences == null || audiences.isEmpty()) {
-            audiences = List.of(issuer + "/api", issuer + "/mcp");
+            audiences = List.of(issuer + "/api", issuer + AuthServerAddresses.MCP_RESOURCE);
         }
-        Assert.isTrue(audiences.contains(issuer + "/mcp"), "marketplace.auth.audiences must contain the /mcp address, the audience of a pass without a resource");
+        Assert.isTrue(audiences.contains(issuer + AuthServerAddresses.MCP_RESOURCE), "marketplace.auth.audiences must contain the /mcp address, the audience of a pass without a resource");
     }
 
     public RSAPrivateCrtKey privateKey() {

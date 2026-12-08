@@ -3,6 +3,7 @@ package org.ost.auth.server.resource;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.ost.auth.server.config.AuthServerProperties;
+import org.ost.platform.core.AuthServerAddresses;
 import org.springframework.core.convert.support.DefaultConversionService;
 
 import java.util.Arrays;
@@ -15,8 +16,6 @@ public class AllowedResources {
 
     public static final String RESOURCE_PARAMETER = "resource";
     public static final String INVALID_TARGET = "invalid_target";
-
-    private static final String MCP_PATH = "/mcp";
 
     private final AuthServerProperties properties;
 
@@ -33,7 +32,7 @@ public class AllowedResources {
     }
 
     public String defaultAudience() {
-        return properties.issuer() + MCP_PATH;
+        return properties.issuer() + AuthServerAddresses.MCP_RESOURCE;
     }
 
     private void requireAllowed(@NonNull String resource) {

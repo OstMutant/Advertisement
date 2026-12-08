@@ -1,5 +1,6 @@
 package org.ost.restapi.config;
 
+import org.ost.platform.core.AuthServerAddresses;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.util.StringUtils;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -15,14 +16,12 @@ import java.util.List;
 @ConfigurationProperties(prefix = "marketplace.auth")
 public record RestApiAuthProperties(String issuer, String internalBaseUrl, List<String> audiences, String jwkSetUri) {
 
-    private static final String DEFAULT_KEY_SET_PATH = "/oauth2/jwks";
-
     public RestApiAuthProperties {
         if (!StringUtils.hasText(internalBaseUrl)) {
             internalBaseUrl = issuer;
         }
         if (!StringUtils.hasText(jwkSetUri) && StringUtils.hasText(internalBaseUrl)) {
-            jwkSetUri = UriComponentsBuilder.fromUriString(internalBaseUrl).path(DEFAULT_KEY_SET_PATH).toUriString();
+            jwkSetUri = UriComponentsBuilder.fromUriString(internalBaseUrl).path(AuthServerAddresses.JWKS).toUriString();
         }
         if (audiences == null || audiences.isEmpty()) {
             audiences = StringUtils.hasText(issuer) ? defaultAudiences(issuer) : List.of();
@@ -35,6 +34,6 @@ public record RestApiAuthProperties(String issuer, String internalBaseUrl, List<
 
     private static List<String> defaultAudiences(String issuer) {
         String base = StringUtils.trimTrailingCharacter(issuer, '/');
-        return List.of(base + "/api", base + "/mcp");
+        return List.of(base + "/api", base + AuthServerAddresses.MCP_RESOURCE);
     }
 }

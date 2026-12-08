@@ -3,7 +3,7 @@ package org.ost.auth.server.authorization;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
-import org.ost.auth.server.client.ClientSettingsPolicy;
+import org.ost.platform.core.AuthServerScopes;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2AuthorizationCodeRequestAuthenticationToken;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
@@ -31,14 +31,14 @@ public class DefaultScopeAuthorizationRequestConverter implements Authentication
         return codeRequest.getScopes().isEmpty()
                 && Optional.ofNullable(registeredClients.findByClientId(codeRequest.getClientId()))
                 .map(RegisteredClient::getScopes)
-                .filter(scopes -> scopes.contains(ClientSettingsPolicy.OWN_SCOPE))
+                .filter(scopes -> scopes.contains(AuthServerScopes.OWN_CONTENT))
                 .isPresent();
     }
 
     private OAuth2AuthorizationCodeRequestAuthenticationToken withOwnScope(OAuth2AuthorizationCodeRequestAuthenticationToken codeRequest) {
         return new OAuth2AuthorizationCodeRequestAuthenticationToken(
                 codeRequest.getAuthorizationUri(), codeRequest.getClientId(), (Authentication) codeRequest.getPrincipal(),
-                codeRequest.getRedirectUri(), codeRequest.getState(), Set.of(ClientSettingsPolicy.OWN_SCOPE),
+                codeRequest.getRedirectUri(), codeRequest.getState(), Set.of(AuthServerScopes.OWN_CONTENT),
                 codeRequest.getAdditionalParameters());
     }
 }

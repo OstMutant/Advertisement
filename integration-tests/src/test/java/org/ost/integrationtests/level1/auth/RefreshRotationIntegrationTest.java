@@ -17,6 +17,7 @@ import org.ost.integrationtests.AbstractPostgresIntegrationTest;
 import org.ost.integrationtests.support.AuthServerTestFixtures;
 import org.ost.integrationtests.support.RepositoryTestSupport;
 import org.ost.integrationtests.support.TestDataCleaner;
+import org.ost.platform.core.AuthServerScopes;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -70,7 +71,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 })
 class RefreshRotationIntegrationTest extends AbstractPostgresIntegrationTest {
 
-    private static final String SCOPE = ClientSettingsPolicy.OWN_SCOPE;
+    private static final String SCOPE = AuthServerScopes.OWN_CONTENT;
     private static final String API = AuthServerTestFixtures.ISSUER + "/api";
     private static final String MCP = AuthServerTestFixtures.ISSUER + "/mcp";
     private static final String OLD_REFRESH_TOKEN = "old-refresh-token-value";

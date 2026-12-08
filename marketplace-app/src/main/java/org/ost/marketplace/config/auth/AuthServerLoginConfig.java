@@ -6,6 +6,7 @@ import org.ost.marketplace.services.auth.SubjectAuthenticationProvider;
 import org.ost.orchestrator.services.ActorIdentityService;
 import org.ost.marketplace.ui.auth.AuthPageFailureHandler;
 import org.ost.marketplace.ui.auth.AuthPageLocaleResolver;
+import org.ost.platform.core.AuthServerAddresses;
 import org.ost.platform.core.AuthServerSessionKeys;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -27,9 +28,7 @@ import org.springframework.web.servlet.LocaleResolver;
 @EnableConfigurationProperties(SiteLoginProperties.class)
 public class AuthServerLoginConfig {
 
-    private static final String LOGIN_PAGE = "/login";
     private static final String ASSETS = "/auth-assets/**";
-    private static final String CONSENT_PAGE = "/oauth2/consent";
 
     @Bean
     @Order(4)
@@ -43,13 +42,13 @@ public class AuthServerLoginConfig {
         // No parent manager: a failed or throttled attempt must not fall through to the plain password check.
         AuthenticationManager signIn = new ProviderManager(
                 new SubjectAuthenticationProvider(passwordCheck, identities, limiter, properties.issuer()));
-        http.securityMatcher(LOGIN_PAGE, CONSENT_PAGE, ASSETS)
+        http.securityMatcher(AuthServerAddresses.LOGIN_PAGE, AuthServerAddresses.CONSENT_PAGE, ASSETS)
                 .authenticationManager(signIn)
                 .authorizeHttpRequests(requests -> requests
-                        .requestMatchers(LOGIN_PAGE, ASSETS).permitAll()
+                        .requestMatchers(AuthServerAddresses.LOGIN_PAGE, ASSETS).permitAll()
                         .anyRequest().authenticated())
                 .securityContext(context -> context.securityContextRepository(contextRepository))
-                .formLogin(form -> form.loginPage(LOGIN_PAGE).failureHandler(new AuthPageFailureHandler()))
+                .formLogin(form -> form.loginPage(AuthServerAddresses.LOGIN_PAGE).failureHandler(new AuthPageFailureHandler()))
                 .logout(AbstractHttpConfigurer::disable);
         return http.build();
     }

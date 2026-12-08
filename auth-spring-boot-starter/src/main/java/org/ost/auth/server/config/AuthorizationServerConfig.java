@@ -12,6 +12,7 @@ import org.ost.auth.server.limits.OpenEntranceLimitFilter;
 import org.ost.auth.server.repository.RefreshTokenUseRepository;
 import org.ost.auth.server.resource.AllowedResources;
 import org.ost.auth.server.token.RefreshTokenReuseGuard;
+import org.ost.platform.core.AuthServerAddresses;
 import org.ost.platform.core.AuthServerSessionKeys;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -57,8 +58,6 @@ import java.util.function.Consumer;
 @ConditionalOnAuthorizationServer
 public class AuthorizationServerConfig {
 
-    private static final String LOGIN_PAGE = "/login";
-    private static final String CONSENT_PAGE = "/oauth2/consent";
     private static final String WELL_KNOWN = "/.well-known/**";
 
     @Bean
@@ -81,7 +80,7 @@ public class AuthorizationServerConfig {
                 authorizations, refreshTokenUses, hasher, new TransactionTemplate(transactionManager));
         http.oauth2AuthorizationServer(server -> server
                 .authorizationEndpoint(endpoint -> endpoint
-                        .consentPage(CONSENT_PAGE)
+                        .consentPage(AuthServerAddresses.CONSENT_PAGE)
                         .authorizationRequestConverter(new DefaultScopeAuthorizationRequestConverter(
                                 new OAuth2AuthorizationCodeRequestAuthenticationConverter(), registeredClients))
                         .authenticationProviders(replacing(OAuth2AuthorizationCodeRequestAuthenticationToken.class,
@@ -115,7 +114,7 @@ public class AuthorizationServerConfig {
                         .anyRequest().authenticated())
                 .csrf(csrf -> csrf.ignoringRequestMatchers(endpoints))
                 .exceptionHandling(exceptions -> exceptions.defaultAuthenticationEntryPointFor(
-                        new LoginUrlAuthenticationEntryPoint(LOGIN_PAGE), new MediaTypeRequestMatcher(MediaType.TEXT_HTML)))
+                        new LoginUrlAuthenticationEntryPoint(AuthServerAddresses.LOGIN_PAGE), new MediaTypeRequestMatcher(MediaType.TEXT_HTML)))
                 .securityContext(context -> context.securityContextRepository(contextRepository));
         return http.build();
     }
