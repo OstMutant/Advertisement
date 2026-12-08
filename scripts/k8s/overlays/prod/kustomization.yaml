@@ -17,5 +17,6 @@ configMapGenerator:
       - S3_ENDPOINT=https://storage.marketplace.example
       - S3_PUBLIC_BASE_URL=https://media.marketplace.example
       - APP_PUBLIC_URL=https://marketplace.example
+      - AUTH_ISSUER=https://marketplace.example
       # The browser origin the MCP endpoint accepts
       - MARKETPLACE_MCP_ALLOWEDORIGINS=https://marketplace.example

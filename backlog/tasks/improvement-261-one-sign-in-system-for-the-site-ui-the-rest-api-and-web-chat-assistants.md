@@ -7,7 +7,7 @@
 
 ## Resume point (2026-12-07, handover for a new session)
 
-**Where the work stands.** Phases 0 to 6a, and 7.1, 7.1a, 7.1b and 7.1c of phase 7, are done and committed on `feature/improvement-261-sign-in-server` (the last commit of phase 7 is `b9248694`); nothing was sent to `origin`. Their results are in the section of phase 7. **Next: 7.2 (walk-through with the owner), then phase 8.**
+**Where the work stands (2026-12-08).** Phases 0 to 7 are done and committed on `feature/improvement-261-sign-in-server` (last commit `987e675d`), nothing sent to `origin`. **Next: phase 8, see "Phase 8 plan".**
 
 **What works now (facts later phases rely on).**
 - The application runs its own sign-in server (`marketplace.auth.server.enabled`): open dynamic client registration at `/oauth2/register`, clients named by a URL, PKCE and consent, rotating refresh tokens, passes with the requested resource as audience and no role.
@@ -15,8 +15,6 @@
 - The consent page `/oauth2/consent` shows where the code will go (looked up by the `state` of the pending authorization). It cannot be opened without a real authorization request, so it has not been looked at since phase 6a.
 - `/mcp` validates passes with its own decoder (a copy of the REST rules: change both), serves `/.well-known/oauth-protected-resource/mcp`, leaves a bearer value with no dot (an API key) to REST, and challenges an anonymous `tools/call` of any operation REST would refuse (`@PublicOperation` marks the 16 others).
 - The local app is `http://localhost:8081`, deployed with `bash scripts/deploy-and-run.sh --dev-tools` (without the flag the pages `/dev-tools/api-flows/` and `/dev-tools/api-flows/mcp.html` do not exist, and the links of the architecture map to them fail).
-
-**7.2, state on 2026-12-07.** The application of `b9248694` is deployed with `--dev-tools` on `http://localhost:8081`; the site, both discovery documents and the MCP page answer 200. The project's `.mcp.json` entry `marketplace` sends an API key, so the walk-through uses a second entry without a header. Seen while preparing and not yet fixed: the server metadata lists no `none` in `token_endpoint_auth_methods_supported`, although registered and URL clients are public ones; no client is known to fail on it yet.
 
 **Not verified.**
 - Real `Mcp-Method`/`Mcp-Name` headers from a client; the refusal shape of a server with no issuer on a deployed stack.
@@ -1002,6 +1000,34 @@ no task or ADR numbers.
 **8.2** Main thread: check that ADR-078, 087 and 092 were changed in their commits; `/sync-docs` full diff of the task; `/check-architecture-map`;
 review; `bash scripts/ci.sh`; close the task per `.claude/rules/backlog-tasks.md`.
 
+### Phase 8 plan (2026-12-08, awaiting approval; extends 8.1 and 8.2 above)
+
+Checked on 2026-12-08: ADR-078, 087 and 092 were changed with their phases; `INFRASTRUCTURE.md` already lists the `AUTH_*` variables.
+
+1. **8.A, blocker found while planning: the cluster layer passes no `AUTH_*` value.** `scripts/k8s` runs the `prod` profile, where `AUTH_ISSUER`, `AUTH_SIGNING_KEY`, `AUTH_SIGNING_KEY_ID` and `AUTH_SITE_CLIENT_SECRET` have no default, and its ConfigMap and Secrets hold none of them. By configuration the application cannot start in the cluster on this branch; not run. Fix: issuer and internal address in the cluster settings, key, key id and client secret in a Secret from `.env`. Verify with `/k8s deploy` and one sign-in through the ingress. Executor: main thread (the two addresses are a design choice).
+2. **8.B, browser coverage of the sign-in bugs** (rule "Test Coverage After Bug Fixes"): one Playwright test: a client registered with `http://localhost/callback` asks with another port and no `scope`, the consent page shows the permission, Allow returns a code to that port. Executor: Haiku.
+3. **8.C, a comma in a redirect address** is refused at registration and for URL clients (`ClientSettingsPolicy`), with a test. Executor: Haiku.
+4. **8.D, decision record:** `/record-decision` changes ADR-105 in place: own code also covers the `localhost` port rule and the default scope.
+5. **8.E, documents:** `/sync-docs task 261` (the new test classes are not yet named in the rules and README of `integration-tests`).
+6. **8.F, review** of the phase 7 and 8 changes: `/code-review` and `/deep-review`, in path scopes of about 15 to 20 files.
+7. **8.G, close:** `/check-architecture-map` (the two regenerated map files are unstaged), full CI, then the task lifecycle of `.claude/rules/backlog-tasks.md`.
+
+**8.A, state (2026-12-08).** Settings added (`AUTH_ISSUER` per overlay, `http://localhost:8091` locally; `AUTH_INTERNAL_BASE_URL`; the three secrets in the Secret `app`) and a sign-in check in `scripts/k8s/run.sh`. First deployment stopped at the migration Job: `relation "api_key" already exists`, the cluster database predates the auth change log (D7, one reset). The running application was not changed. Waiting for the owner's approval to recreate the cluster database schema.
+
+**8.A done (2026-12-08).** The owner approved the reset; the cluster database schema was recreated and `bash scripts/k8s.sh` passed every step, the new check included. `02-marketplace-authentication-flow` against the cluster: 15 of 15. An anonymous write to `/mcp` gets 401 naming the metadata. Three pods (the autoscaler added one) each stored the site client without an error; a simultaneous first start on an empty database was not forced. Not tried: an assistant's sign-in against the cluster.
+
+**8.B done (2026-12-08).** One test in `02-marketplace-authentication-flow.spec.js` (written by a Haiku agent): a client registered with `http://localhost/callback`, a request on another port with no `scope`, consent, Allow, a code on that port. Its first version failed because `page.route` does not intercept the target of a server redirect; it now reads the redirect request. Lint and the spec in the isolated stack: 16 of 16. The full CI follows at 8.G.
+
+**8.C done (2026-12-08).** `ClientSettingsPolicy` refuses a redirect address holding a comma, for registered and URL clients (written by a Haiku agent). The policy, sign-in server, URL client and web chat test classes: 63 of 63. The full CI follows at 8.G.
+
+**8.D done (2026-12-08).** ADR-105 changed in place with `/record-decision`: the `localhost` port rule and the default scope, the library constraint, two rejected alternatives, a `History` line. The ADR index regenerates with the same lines in another order, so it is not changed.
+
+**Decided by the owner (2026-12-08):** the shared failure counters are a separate phase of this task: phase 9 below ("running in several instances"). Its item 2 is covered by 8.A. 8.G (closing) follows it.
+
+**Closes unfixed unless the owner says otherwise:** a sign-in from `/ads/<id>` returns to `/`; the settings are read seven times in one page load; `SiteSignInUrl` repeats a path literal; whether API keys keep full rights; `/mcp` forwards no client address (improvement-262); the old Sonar token is valid until revoked; one e2e sign-in failure and one `Broken pipe` stay unexplained; no web chat was tried (needs a public HTTPS address).
+
+---
+
 ## Decisions D1 to D11 (accepted 2026-11-23)
 
 Options, recommendation and reason of each decision; the owner accepted the recommendations. A step that says "if D1 = A1" or "option U1" is the written alternative, not the plan.
@@ -1121,7 +1147,7 @@ The links the research used (link, what was taken); the evidence for each claim 
 - https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http - MCP 2026-07-28 Streamable HTTP: Mcp-Method and Mcp-Name headers REQUIRED for clients and must match the body; Origin must be validated; sessions removed
 - https://docs.spring.io/spring-security/reference/7.1/servlet/oauth2/login/core.html - CommonOAuth2Provider pre-defines Google, GitHub, Facebook, X and Okta; social login is oauth2Login on the same login page chain
 
-## Phase: running in several instances in the Kubernetes cluster (moved here from improvement-267, step 5.3, 2026-12-02)
+## Phase 9: running in several instances in the Kubernetes cluster (moved here from improvement-267, step 5.3, 2026-12-02)
 
 Runs after the sign-in server is written, as the counters sit behind its sign-in filter. The local cluster of [improvement-267](../completed/tasks/improvement-267-use-kubernetes-for-the-project.md) runs two or more instances; until this phase every instance counts failed attempts on its own, so with two instances a limit is up to twice as high.
 
@@ -1232,6 +1258,8 @@ Runs after the sign-in server is written, as the counters sit behind its sign-in
 - log and answer REST transport failures in marketplace-mcp | subagent_type=general-purpose (haiku) | tokens=77406 | tool_uses=15 | duration_s=102 | mode=background | batch=solo
 - refused sign-in page and the none method in the metadata | subagent_type=general-purpose (haiku) | tokens=102825 | tool_uses=18 | duration_s=109 | mode=background | batch=solo
 - drop the type check of the refused-page resolver | subagent_type=general-purpose (haiku) | tokens=66693 | tool_uses=3 | duration_s=26 | mode=background | batch=solo
+- browser test for the sign-in bugs (with two follow-ups) | subagent_type=general-purpose (haiku) | tokens=107388 | tool_uses=15 | duration_s=98 | mode=background | batch=solo
+- refuse a comma in a redirect address | subagent_type=general-purpose (haiku) | tokens=76872 | tool_uses=7 | duration_s=30 | mode=background | batch=solo
 
 ### Script/command runs
 - scripts/build-and-test.sh --unit-test ArchitectureRulesTest --no-integration | duration_s=158 | mode=background | result=pass

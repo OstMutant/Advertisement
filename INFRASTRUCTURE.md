@@ -114,6 +114,7 @@ it.
 |---|---|
 | Container | `advertisement-control-plane` |
 | App URL | [http://localhost:8091](http://localhost:8091), and [https://localhost:8443](https://localhost:8443) with a self-signed certificate |
+| Sign-in | works through the HTTP address only, which is the issuer of the cluster's sign-in server |
 
 See [`scripts/k8s/README.md`](scripts/k8s/README.md) for what runs where and in which order.
 

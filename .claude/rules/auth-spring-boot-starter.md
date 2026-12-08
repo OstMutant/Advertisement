@@ -75,7 +75,7 @@ all in the same `01` change set, no FKs. They follow Spring's own schema with `b
 - The authorization-code request provider stays an instance of the library's own class, never a wrapper: the library takes the request validators from it only by that class, and without them the `resource` check silently stops.
 - The port of an `http://localhost` redirect address is not compared (`LocalhostRedirectUriValidator`): native clients register it with no port and listen on a free one. Nothing else about any redirect address is relaxed.
 - The registration validator accepts any `scope` (`SIMPLE_SCOPE_VALIDATOR`) and `ClientSettingsPolicy` is the one
-  place that limits scopes, grants and the authentication method, for registered and URL clients alike.
+  place that limits scopes, grants and the authentication method, for registered and URL clients alike. It also refuses a redirect address holding a comma, which the client store would read back as two.
 - `RefreshTokenReuseGuard` runs in one transaction, so two uses of one token give one success and one revoked grant,
   and commits the revocation before answering `invalid_grant`.
 - The session key of the server's own login session is `AuthServerSessionKeys.CONTEXT_KEY` in `platform-commons`

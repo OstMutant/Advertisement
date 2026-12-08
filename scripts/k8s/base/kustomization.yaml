@@ -1,6 +1,6 @@
 # Description: What every environment shares: the application, the database migration Job, the Ingress,
 #   the PodDisruptionBudget that lets one application pod at a time be taken down, and the ConfigMap "app-config" with the settings that do not differ between environments (the prod
-#   profile, the database port, a Java heap of at most half the container's memory with the G1
+#   profile, the database port, the address an instance calls its own sign-in server on, a Java heap of at most half the container's memory with the G1
 #   collector, Tomcat session metrics, an MCP server without sessions, and a management port 8081 with
 #   Prometheus metrics, while /livez and /readyz are answered on the application port, readiness
 #   including the database and the drain marker file). The generated ConfigMap name ends in a hash of
@@ -48,6 +48,8 @@ configMapGenerator:
     literals:
       - SPRING_PROFILES_ACTIVE=prod
       - DB_PORT=5432
+      # The sign-in server is called by its own instance on the container port, not through the public address
+      - AUTH_INTERNAL_BASE_URL=http://localhost:8080
       - MANAGEMENT_SERVER_PORT=8081
       # No MCP session in one instance's memory, so any instance answers any call
       - SPRING_AI_MCP_SERVER_PROTOCOL=STATELESS

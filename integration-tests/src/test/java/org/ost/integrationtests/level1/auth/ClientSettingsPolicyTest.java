@@ -77,6 +77,32 @@ class ClientSettingsPolicyTest {
                         e -> assertThat(e.getError().getErrorCode()).isEqualTo("invalid_client_metadata"));
     }
 
+    @Test
+    void apply_redirectUriWithComma_throwsInvalidClientMetadata() {
+        RegisteredClient client = clientBuilder()
+                .redirectUris(uris -> {
+                    uris.clear();
+                    uris.add("https://client.example.com/a,b");
+                })
+                .build();
+
+        assertThatThrownBy(() -> policy.apply(client))
+                .isInstanceOfSatisfying(OAuth2AuthenticationException.class,
+                        e -> assertThat(e.getError().getErrorCode()).isEqualTo("invalid_client_metadata"));
+    }
+
+    @Test
+    void apply_redirectUriWithEncodedComma_isKept() {
+        RegisteredClient client = clientBuilder()
+                .redirectUris(uris -> {
+                    uris.clear();
+                    uris.add("https://client.example.com/a%2Cb");
+                })
+                .build();
+
+        assertThat(policy.apply(client).getRedirectUris()).containsExactly("https://client.example.com/a%2Cb");
+    }
+
     private static RegisteredClient.Builder clientBuilder() {
         return baseBuilder().scope("marketplace.own");
     }

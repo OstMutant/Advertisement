@@ -1,6 +1,6 @@
 # Description: The environment for local verification, the only one that is deployed: the base plus the
 #   in-cluster service addresses, public URLs on localhost (APP_PUBLIC_URL and the storage address stay
-#   plain HTTP, which the browser tests use), developer tools, raised REST write and registration
+#   plain HTTP, which the browser tests use), the public sign-in address on the same plain HTTP, developer tools, raised REST write and registration
 #   limits, the API description generated at start for en, en-US and uk (so a first request in those
 #   languages does not wait for it), the Ingress host localhost, a second Ingress for plain HTTP, an
 #   Ingress for the storage's master UI, an autoscaler of two to three replicas, a network policy that
@@ -25,6 +25,8 @@ configMapGenerator:
       - S3_ENDPOINT=http://seaweedfs:9000
       - S3_PUBLIC_BASE_URL=http://localhost:9091
       - APP_PUBLIC_URL=http://localhost:8091
+      # The one sign-in address: signing in works through it only, not through the HTTPS port
+      - AUTH_ISSUER=http://localhost:8091
       - MARKETPLACE_RESTAPI_WRITELIMIT_MAXREQUESTS=100000
       - MARKETPLACE_REGISTRATION_MAXPERHOUR=100000
       - MARKETPLACE_DEV_TOOLS_ENABLED=true

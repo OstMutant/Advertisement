@@ -25,10 +25,14 @@ public class ClientSettingsPolicy {
 
     private final AuthServerProperties properties;
 
-    /** Returns the client restated under the policy, or fails with {@code invalid_client_metadata} when it has no redirect URIs or asks for more grant types or scopes than the policy grants. */
+    /** Returns the client restated under the policy, or fails with {@code invalid_client_metadata} when it has no redirect URIs or one holding a comma, or asks for more grant types or scopes than the policy grants. */
     public RegisteredClient apply(@NonNull RegisteredClient client) {
         if (client.getRedirectUris().isEmpty()) {
             throw invalid("redirect_uris must not be empty");
+        }
+        // The client store joins the addresses with commas, so one holding a comma would be read back as two.
+        if (client.getRedirectUris().stream().anyMatch(uri -> uri.contains(","))) {
+            throw invalid("redirect_uris must not contain a comma");
         }
         requireWithin(client.getAuthorizationGrantTypes(), GRANT_TYPES, "grant_types");
         requireWithin(client.getScopes(), Set.of(OWN_SCOPE), "scope");

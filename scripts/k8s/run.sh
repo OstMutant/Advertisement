@@ -8,7 +8,8 @@
 #   (with the certificate of the Secret "app-tls"), that the disruption budget allows one pod to be
 #   taken down, that other pods are refused the database, the storage and the application's ports, that the ingress spreads new users over two pods and keeps each on one, that MCP calls without a session are answered, that the SeaweedFS master UI
 #   answers on http://s3-admin.localhost:8091, that the session cookie over HTTPS is Secure, that the
-#   plain-HTTP port gives no Prometheus metrics, and that the cluster accepts the production-like
+#   plain-HTTP port gives no Prometheus metrics, that the plain-HTTP address is the issuer of the
+#   sign-in server and the site's sign-in goes to it, and that the cluster accepts the production-like
 #   overlay in a dry run. It also installs the metrics-server and the web interface Headlamp (no login,
 #   full control of the cluster), and checks that node usage figures are served, that the autoscaler
 #   reads the CPU and memory use of the application pods, that Headlamp lists
@@ -28,7 +29,8 @@
 # Env: the script reads none itself; KUBECONFIG, honoured by kind and kubectl, selects the kubeconfig
 #   file that is written and used.
 # Input: the repo-root .env (PROJECT_LABEL, POSTGRES_IMAGE, DB_NAME, DB_USER, DB_PASSWORD,
-#   S3_ACCESS_KEY, S3_SECRET_KEY, S3_BUCKET, S3_REGION, ADMIN_EMAIL, ADMIN_PASSWORD_HASH), the
+#   S3_ACCESS_KEY, S3_SECRET_KEY, S3_BUCKET, S3_REGION, ADMIN_EMAIL, ADMIN_PASSWORD_HASH,
+#   AUTH_SIGNING_KEY, AUTH_SIGNING_KEY_ID, AUTH_SITE_CLIENT_SECRET), the
 #   SeaweedFS image tag in the SeaweedFS Compose file, the cluster configuration beside this file, the
 #   manifests in base/, overlays/, services/, ingress/, metrics-server/ and headlamp/, the pod network
 #   in the ConfigMap "kubeadm-config" of "kube-system", the root Dockerfile with the repo source it
@@ -183,6 +185,9 @@ S3_BUCKET="$(env_value S3_BUCKET)"
 S3_REGION="$(env_value S3_REGION)"
 ADMIN_EMAIL="$(env_value ADMIN_EMAIL)"
 ADMIN_PASSWORD_HASH="$(env_value ADMIN_PASSWORD_HASH)"
+AUTH_SIGNING_KEY="$(env_value AUTH_SIGNING_KEY)"
+AUTH_SIGNING_KEY_ID="$(env_value AUTH_SIGNING_KEY_ID)"
+AUTH_SITE_CLIENT_SECRET="$(env_value AUTH_SITE_CLIENT_SECRET)"
 SEAWEEDFS_IMAGE="$(sed -n 's/^x-seaweedfs-image: &seaweedfs_image //p' "$ROOT/scripts/deploy-and-run/docker-compose.seaweedfs.yml" | tr -d '\r')"
 [ -n "$SEAWEEDFS_IMAGE" ] || fail "SeaweedFS image tag not found in the SeaweedFS Compose file"
 
@@ -350,6 +355,18 @@ require_autoscaler_reads() {
   echo "The autoscaler reads the CPU and memory use of the application pods."
 }
 
+# Checks that the sign-in server names this address as its issuer and that the site's sign-in entry sends the browser to it.
+require_site_sign_in() {
+  local url="$1" target
+  curl -sS --fail --max-time 10 -o "$SECRETS_DIR/issuer.json" "$url/.well-known/oauth-authorization-server" ||
+    fail "$url has no sign-in server"
+  grep -q "\"issuer\":\"$url\"" "$SECRETS_DIR/issuer.json" || fail "$url is not the issuer of its sign-in server"
+  target="$(curl -sS --max-time 10 -o /dev/null -w '%{redirect_url}' "$url/oauth2/authorization/site")" ||
+    fail "no answer from $url/oauth2/authorization/site"
+  [[ $target == "$url/oauth2/authorize?"* ]] || fail "$url does not send a sign-in to its sign-in server (sent to: ${target:-nowhere})"
+  echo "$url is its own sign-in server."
+}
+
 # Checks that MCP calls with no session and no cookie are answered, one after another.
 require_stateless_mcp() {
   local url="$1" i
@@ -382,6 +399,9 @@ echo "=== Secrets ==="
 mkdir "$SECRETS_DIR/db" "$SECRETS_DIR/storage" "$SECRETS_DIR/app"
 printf '%s' "$ADMIN_EMAIL" > "$SECRETS_DIR/app/ADMIN_EMAIL"
 printf '%s' "$ADMIN_PASSWORD_HASH" > "$SECRETS_DIR/app/ADMIN_PASSWORD_HASH"
+printf '%s' "$AUTH_SIGNING_KEY" > "$SECRETS_DIR/app/AUTH_SIGNING_KEY"
+printf '%s' "$AUTH_SIGNING_KEY_ID" > "$SECRETS_DIR/app/AUTH_SIGNING_KEY_ID"
+printf '%s' "$AUTH_SITE_CLIENT_SECRET" > "$SECRETS_DIR/app/AUTH_SITE_CLIENT_SECRET"
 printf '%s' "$DB_NAME" > "$SECRETS_DIR/db/POSTGRES_DB"
 printf '%s' "$DB_USER" > "$SECRETS_DIR/db/POSTGRES_USER"
 printf '%s' "$DB_PASSWORD" > "$SECRETS_DIR/db/POSTGRES_PASSWORD"
@@ -481,6 +501,7 @@ require_answer --cacert "$SECRETS_DIR/served.crt" "$APP_HTTPS_URL/readyz"
 require_sticky_instances "$APP_URL/readyz"
 require_sticky_instances "$APP_HTTPS_URL/readyz" --cacert "$SECRETS_DIR/served.crt"
 require_stateless_mcp "$APP_URL/mcp"
+require_site_sign_in "$APP_URL"
 # The address is given, as not every resolver knows names under "localhost".
 require_answer --resolve "s3-admin.localhost:$APP_PORT:127.0.0.1" "$S3_ADMIN_URL/"
 curl -sS --fail --max-time 10 --cacert "$SECRETS_DIR/served.crt" -D "$SECRETS_DIR/page.headers" -o /dev/null "$APP_HTTPS_URL/" ||

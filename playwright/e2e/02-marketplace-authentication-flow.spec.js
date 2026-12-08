@@ -24,6 +24,7 @@
  *   - "user signs out -- ...": no console error or failed response, the next sign-in asks for the password.
  *   - "a foreign continue address -- ...": the person stays on the site's own origin.
  *   - "signed-in user opens the sign-in entry again -- ...": returned to the site with no password prompt.
+ *   - "user signs a native client in -- localhost port that was never registered, no scope asked, consent shows the own-data permission, Allow returns a code to that port": register a native client -> sign in through /oauth2/authorize -> consent page -> Allow -> the code and state return to the unregistered port.
  *   Per test -- API key self-service:
  *   - "user reviews and revokes own API keys": open the account API keys tab (empty state) -> two
  *     REST-issued keys listed by label and prefix, never the key value -> cancel keeps the key ->
@@ -439,6 +440,51 @@ test.describe('Authentication flow', () => {
         await context.close();
       }
     });
+  });
+
+  test('user signs a native client in — localhost port that was never registered, no scope asked, consent shows the own-data permission, Allow returns a code to that port', async ({ page, request, createUser, unique }) => {
+    const clientName = unique('Native CLI');
+    const registration = await request.post('/oauth2/register', {
+      data: {
+        client_name: clientName,
+        redirect_uris: ['http://localhost/callback'],
+        token_endpoint_auth_method: 'none',
+        grant_types: ['authorization_code', 'refresh_token'],
+        response_types: ['code'],
+      },
+    });
+    expect(registration.status()).toBe(201);
+    const { client_id: clientId } = await registration.json();
+
+    const user = await createUser();
+    const redirect = 'http://localhost:53999/callback';
+
+    await page.goto('/oauth2/authorize?' + new URLSearchParams({
+      response_type: 'code',
+      client_id: clientId,
+      redirect_uri: redirect,
+      state: 'native-state',
+      code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+      code_challenge_method: 'S256',
+    }));
+    await runFillLoginFormFlow(page, user);
+    await page.getByRole('button', { name: /^(log in|увійти)$/i }).click();
+    await page.waitForURL(url => url.pathname === '/oauth2/consent', { timeout: 15000 });
+
+    await expect(page.getByRole('heading', { name: 'Allow access' })).toBeVisible();
+    await expect(page.getByText(clientName, { exact: true })).toBeVisible();
+    await expect(page.locator('.destination .target')).toContainText('localhost');
+    const ownData = page.locator('label', { hasText: 'Act on your own data: read it and make changes in your name' });
+    await expect(ownData).toBeVisible();
+    await expect(ownData.getByRole('checkbox')).toBeChecked();
+    await screenshot(page, 'auth-consent-native-client');
+
+    const callbackRequest = page.waitForRequest(sent => sent.url().startsWith(redirect), { timeout: 15000 });
+    await page.getByRole('button', { name: 'Allow', exact: true }).click();
+    const callback = new URL((await callbackRequest).url());
+    expect(callback.searchParams.get('code')).toBeTruthy();
+    expect(callback.searchParams.get('state')).toBe('native-state');
+    expect(callback.port).toBe('53999');
   });
 
 });
