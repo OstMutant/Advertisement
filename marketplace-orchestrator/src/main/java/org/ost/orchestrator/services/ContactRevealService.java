@@ -1,9 +1,9 @@
 package org.ost.orchestrator.services;
 
 import lombok.NonNull;
-import lombok.RequiredArgsConstructor;
 import org.ost.platform.contact.model.ContactChannel;
-import org.ost.platform.core.FailureRateLimiter;
+import org.ost.platform.core.RateLimitDefinition;
+import org.ost.platform.core.RateLimiter;
 import org.ost.platform.core.model.EntityType;
 import org.springframework.stereotype.Service;
 
@@ -18,15 +18,20 @@ import java.util.Set;
 
 /** The contact-reveal use case shared by the Vaadin UI and the REST API: rate limit, channel lookup, view recording and the deep link, in one place. */
 @Service
-@RequiredArgsConstructor
 public class ContactRevealService {
 
-    private static final int MAX_REVEALS = 30;
-    private static final Duration WINDOW = Duration.ofMinutes(15);
+    private static final RateLimitDefinition REVEALS = new RateLimitDefinition("contact-reveals", 30, Duration.ofMinutes(15));
 
-    private final FailureRateLimiter limiter = new FailureRateLimiter(MAX_REVEALS, WINDOW);
+    private final RateLimiter limiter;
     private final ContactAccessService contactAccessService;
     private final EntityExistenceService entityExistenceService;
+
+    public ContactRevealService(@NonNull RateLimiterFactory rateLimiters, @NonNull ContactAccessService contactAccessService,
+            @NonNull EntityExistenceService entityExistenceService) {
+        this.limiter = rateLimiters.create(REVEALS);
+        this.contactAccessService = contactAccessService;
+        this.entityExistenceService = entityExistenceService;
+    }
 
     /** The value of one revealed channel and, for messengers, the link that opens the chat; {@code deepLink} is null for a phone. */
     public record RevealedContact(ContactChannel channel, String value, String deepLink) {

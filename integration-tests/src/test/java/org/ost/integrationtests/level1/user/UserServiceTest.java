@@ -1,5 +1,6 @@
 package org.ost.integrationtests.level1.user;
 
+import org.ost.integrationtests.support.CounterPorts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -81,7 +82,7 @@ class UserServiceTest {
         auditPortProvider = mock(ObjectProvider.class);
         ComponentFactory<AuditPort> auditPortFactory = new ComponentFactory<>(auditPortProvider);
         auditPortFactoryUnderTest = auditPortFactory;
-        userService = new UserService(userRepository, preferencesRepository, identityRepository, passwordEncoder, preferencesService, auditPortFactory, new RegistrationProperties("", "", 10));
+        userService = new UserService(userRepository, preferencesRepository, identityRepository, passwordEncoder, preferencesService, auditPortFactory, new RegistrationProperties("", "", 10), CounterPorts.none());
         lenient().when(passwordEncoder.encode(org.mockito.ArgumentMatchers.anyString())).thenReturn("encoded");
     }
 
@@ -153,12 +154,12 @@ class UserServiceTest {
 
     private UserService serviceWithBootstrapAdmin(String bootstrapAdminEmail) {
         return new UserService(userRepository, preferencesRepository, identityRepository, passwordEncoder, preferencesService,
-                auditPortFactoryUnderTest, new RegistrationProperties(bootstrapAdminEmail, "$2b$10$" + "a".repeat(53), 10));
+                auditPortFactoryUnderTest, new RegistrationProperties(bootstrapAdminEmail, "$2b$10$" + "a".repeat(53), 10), CounterPorts.none());
     }
 
     private UserService serviceWithHourlyLimit(int maxPerHour) {
         return new UserService(userRepository, preferencesRepository, identityRepository, passwordEncoder, preferencesService,
-                auditPortFactoryUnderTest, new RegistrationProperties("", "", maxPerHour));
+                auditPortFactoryUnderTest, new RegistrationProperties("", "", maxPerHour), CounterPorts.none());
     }
 
     @Test

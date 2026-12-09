@@ -2,7 +2,6 @@ package org.ost.feedback.services;
 
 import jakarta.validation.Valid;
 import lombok.NonNull;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.ost.feedback.entity.Feedback;
 import org.ost.feedback.entity.FeedbackComment;
@@ -12,8 +11,10 @@ import org.ost.feedback.repository.FeedbackRepository.FeedbackCommentView;
 import org.ost.feedback.repository.FeedbackRepository.FeedbackView;
 import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.core.EditWindowClosedException;
-import org.ost.platform.core.FailureRateLimiter;
+import org.ost.platform.core.RateLimitDefinition;
+import org.ost.platform.core.RateLimiter;
 import org.ost.platform.core.SelfActionNotAllowedException;
+import org.ost.platform.counter.spi.CounterPort;
 import org.ost.platform.feedback.model.FeedbackHiddenException;
 import org.ost.platform.feedback.model.FeedbackNotFlaggableException;
 import org.ost.platform.feedback.model.FeedbackNotModeratableException;
@@ -53,17 +54,24 @@ import java.util.stream.Collectors;
 /** Feedback entries and their single reply: sanitization, edit window, per-day rate limits, aggregate upkeep, and flag/approve/confirm/reject moderation with its queue. */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 @Validated
 public class FeedbackService {
 
-    private static final int MAX_FEEDBACK_PER_DAY = 10;
-    private static final int MAX_COMMENTS_PER_DAY = 30;
+    private static final RateLimitDefinition REVIEWS = new RateLimitDefinition("reviews", 10, Duration.ofDays(1));
+    private static final RateLimitDefinition REPLIES = new RateLimitDefinition("replies", 30, Duration.ofDays(1));
 
     private final FeedbackRepository repository;
     private final ComponentFactory<UserPort> userPortFactory;
-    private final FailureRateLimiter feedbackRateLimiter = new FailureRateLimiter(MAX_FEEDBACK_PER_DAY, Duration.ofDays(1));
-    private final FailureRateLimiter commentRateLimiter  = new FailureRateLimiter(MAX_COMMENTS_PER_DAY, Duration.ofDays(1));
+    private final RateLimiter feedbackRateLimiter;
+    private final RateLimiter commentRateLimiter;
+
+    public FeedbackService(@NonNull FeedbackRepository repository, @NonNull ComponentFactory<UserPort> userPortFactory,
+                           @NonNull ComponentFactory<CounterPort> counterPorts) {
+        this.repository = repository;
+        this.userPortFactory = userPortFactory;
+        this.feedbackRateLimiter = RateLimiter.of(REVIEWS, counterPorts);
+        this.commentRateLimiter = RateLimiter.of(REPLIES, counterPorts);
+    }
 
     private static final String FEEDBACK_PREFIX = "Feedback ";
     private static final String FEEDBACK_COMMENT_PREFIX = "FeedbackComment ";

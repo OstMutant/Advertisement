@@ -138,8 +138,8 @@ yet — not zero.
 | ADR-093 (marketplace-app) | marketplace-mcp | Accepted |  | 1 | External REST API carries no hypermedia — no per-resource links, no action list; agents learn the caller from `getMe` and the operations from the MCP tool list |
 | ADR-092 (marketplace-app) | marketplace-app | Accepted | 2026-12-07 | 2 | The MCP server is a separate module with no project dependencies that wraps the REST API over HTTP |
 | ADR-092 (marketplace-app) | marketplace-mcp | Accepted | 2026-12-07 | 2 | The MCP server is a separate module with no project dependencies that wraps the REST API over HTTP |
-| ADR-091 (marketplace-app) | marketplace-app | Accepted | 2026-12-03 | 2 | External REST API limits write requests per account in a bearer-chain filter |
-| ADR-091 (marketplace-app) | marketplace-rest-api | Accepted | 2026-12-03 | 2 | External REST API limits write requests per account in a bearer-chain filter |
+| ADR-091 (marketplace-app) | marketplace-app | Accepted | 2026-12-09 | 2 | External REST API limits write requests per account in a bearer-chain filter |
+| ADR-091 (marketplace-app) | marketplace-rest-api | Accepted | 2026-12-09 | 2 | External REST API limits write requests per account in a bearer-chain filter |
 | ADR-090 (marketplace-app) | marketplace-app | Accepted | 2026-12-03 | 1 | An administrator cannot delete their own account; a delegated pass deletes none |
 | ADR-090 (marketplace-app) | marketplace-orchestrator | Accepted | 2026-12-03 | 1 | An administrator cannot delete their own account; a delegated pass deletes none |
 | ADR-090 (marketplace-app) | marketplace-rest-api | Accepted | 2026-12-03 | 1 | An administrator cannot delete their own account; a delegated pass deletes none |
@@ -148,8 +148,8 @@ yet — not zero.
 | ADR-089 (marketplace-app) | marketplace-orchestrator | Accepted |  | 1 | External REST API partial updates use JSON Merge Patch applied over the PUT write record |
 | ADR-088 (marketplace-app) | marketplace-app | Accepted |  | 1 | API keys tab in the account overlay — own keys only, revoked keys behind a toggle, revoke behind a confirmation, no audit entry |
 | ADR-088 (marketplace-app) | auth-spring-boot-starter | Accepted |  | 1 | API keys tab in the account overlay — own keys only, revoked keys behind a toggle, revoke behind a confirmation, no audit entry |
-| ADR-087 (marketplace-app) | marketplace-app | Accepted | 2026-12-03 | 4 | External REST API accepts HTTP Basic only on API-key issuance, in its own security chain, with a failed-login limit |
-| ADR-087 (marketplace-app) | marketplace-rest-api | Accepted | 2026-12-03 | 4 | External REST API accepts HTTP Basic only on API-key issuance, in its own security chain, with a failed-login limit |
+| ADR-087 (marketplace-app) | marketplace-app | Accepted | 2026-12-09 | 4 | External REST API accepts HTTP Basic only on API-key issuance, in its own security chain, with a failed-login limit |
+| ADR-087 (marketplace-app) | marketplace-rest-api | Accepted | 2026-12-09 | 4 | External REST API accepts HTTP Basic only on API-key issuance, in its own security chain, with a failed-login limit |
 | ADR-086 (marketplace-app) | marketplace-app | Accepted |  |  | `AbstractEntityOverlay.onPostSaveRefetchMissing` — defined fallback for a post-save refetch that races a concurrent delete; skip the refetch where a caller doesn't need fresh data |
 | ADR-085 (marketplace-app) | marketplace-app | Accepted | 2026-11-18 |  | `AbstractTaxonManagementView`/`AbstractTaxonOverlay`/`AbstractTaxonViewOverlayModeHandler`/`AbstractTaxonFormOverlayModeHandler` — shared City/Category admin-screen logic behind still-separate bean classes; `TaxonOverlay`/`TaxonManagementView`/`TaxonViewOverlayModeHandler`/`TaxonFormOverlayModeHandler`/`TaxonEditDto` renamed to `Category*` |
 | ADR-084 (marketplace-app) | marketplace-app | Accepted |  |  | Verifying CSS on Vaadin Shadow DOM components — `getComputedStyle` is unreliable for paint properties, real diagnostic color swaps are required |
@@ -190,7 +190,7 @@ yet — not zero.
 | ADR-024 (marketplace-app) | marketplace-app | Accepted (done 2026-07-04) |  |  | Jsoup-based, defense-in-depth description length validation |
 | ADR-024 (marketplace-app) | advertisement-spring-boot-starter | Accepted (done 2026-07-04) |  |  | Jsoup-based, defense-in-depth description length validation |
 | ADR-025 (marketplace-app) | marketplace-app | Accepted |  | 1 | Deny-by-default at the Spring Security URL layer is incompatible with this app's Vaadin routing model |
-| ADR-026 (marketplace-app) | marketplace-app | Accepted | 2026-12-06 | 1 | Rate limiting counts only real failures, never successful attempts |
+| ADR-026 (marketplace-app) | marketplace-app | Accepted | 2026-12-09 | 1 | Rate limiting counts only real failures, never successful attempts |
 | ADR-027 (marketplace-app) | marketplace-app | Accepted | 2026-11-29 | 1 | forward-headers-strategy so registration rate limiting sees the real client IP |
 | ADR-028 (marketplace-app) | marketplace-app | Accepted |  |  | SettingsPaginationService — per-user ownership on bindings, detach-based cleanup |
 | ADR-029 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | Optimistic locking via a stored version column — no auto-reload on conflict |

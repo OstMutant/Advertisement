@@ -20,10 +20,9 @@ Java package root: `org.ost.feedback`
   status transitions, aggregate upsert, hard-delete cascades); trivial CRUD delegates to
   `FeedbackCrudRepository`/`FeedbackContentCrudRepository`/`FeedbackCommentCrudRepository`
 - `FeedbackService` — CRUD for feedback entries and their single reply, 48h edit-window
-  enforcement (`checkWithinEditWindow`), daily submission rate limiting via `FailureRateLimiter`
-  (10 feedback/30 comments per day, `recordAttempt` — a neutrally-named alias for
-  `recordFailure`, since this call site counts successful submissions against a quota, not
-  failures), moderation transitions (flag/approve/confirm-violation/reject)
+  enforcement (`checkWithinEditWindow`), daily submission rate limiting via `RateLimiter`
+  (10 feedback/30 comments per day, counted with `recordAttempt`, since this call site counts
+  successful submissions against a quota, not failures), moderation transitions (flag/approve/confirm-violation/reject)
 - `FeedbackPortImpl` — implements `FeedbackPort`; thin delegation to `FeedbackService`
 
 **Autoconfiguration entry point:** `FeedbackAutoConfiguration`

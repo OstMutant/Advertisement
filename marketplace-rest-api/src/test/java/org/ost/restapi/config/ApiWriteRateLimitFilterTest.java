@@ -8,7 +8,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.preauth.PreAuthenticatedAuthenticationToken;
 
@@ -26,7 +28,7 @@ class ApiWriteRateLimitFilterTest {
 
     @BeforeEach
     void setUp() {
-        filter = new ApiWriteRateLimitFilter(new ApiWriteLimitProperties(2, Duration.ofMinutes(1)));
+        filter = new ApiWriteRateLimitFilter(new ApiWriteLimitProperties(2, Duration.ofMinutes(1)), InMemoryRateLimiters.create());
         chainCalls = new AtomicInteger();
     }
 
@@ -89,6 +91,15 @@ class ApiWriteRateLimitFilterTest {
 
     @Test
     void anonymousWrite_passesUntouched() throws Exception {
+        for (int attempt = 0; attempt < 10; attempt++) {
+            assertThat(run("POST").getStatus()).isEqualTo(200);
+        }
+    }
+
+    @Test
+    void anonymousTokenWrite_passesUntouched() throws Exception {
+        SecurityContextHolder.getContext().setAuthentication(
+                new AnonymousAuthenticationToken("key", "anonymousUser", AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS")));
         for (int attempt = 0; attempt < 10; attempt++) {
             assertThat(run("POST").getStatus()).isEqualTo(200);
         }

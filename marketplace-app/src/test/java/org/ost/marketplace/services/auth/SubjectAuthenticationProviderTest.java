@@ -46,7 +46,7 @@ class SubjectAuthenticationProviderTest {
 
     @BeforeEach
     void createProvider() {
-        provider = new SubjectAuthenticationProvider(passwordCheck, identities, new LoginAttemptLimiter(), ISSUER);
+        provider = new SubjectAuthenticationProvider(passwordCheck, identities, new LoginAttemptLimiter(InMemoryRateLimiters.create()), ISSUER);
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setRemoteAddr("10.0.0.1");
         details = new WebAuthenticationDetails(request);

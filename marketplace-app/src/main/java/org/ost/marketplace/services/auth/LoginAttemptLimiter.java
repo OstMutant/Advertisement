@@ -1,7 +1,9 @@
 package org.ost.marketplace.services.auth;
 
 import lombok.NonNull;
-import org.ost.platform.core.FailureRateLimiter;
+import org.ost.orchestrator.services.RateLimiterFactory;
+import org.ost.platform.core.RateLimitDefinition;
+import org.ost.platform.core.RateLimiter;
 import org.ost.platform.core.TooManyAttemptsException;
 import org.ost.platform.user.model.EmailAddress;
 import org.springframework.stereotype.Component;
@@ -14,8 +16,13 @@ public class LoginAttemptLimiter {
 
     private static final int MAX_LOGIN_ATTEMPTS = 5;
     private static final String BLOCKED_MESSAGE = "Too many failed login attempts, try again later";
+    private static final RateLimitDefinition FAILURES = new RateLimitDefinition("login-failures", MAX_LOGIN_ATTEMPTS, Duration.ofMinutes(15));
 
-    private final FailureRateLimiter limiter = new FailureRateLimiter(MAX_LOGIN_ATTEMPTS, Duration.ofMinutes(15));
+    private final RateLimiter limiter;
+
+    public LoginAttemptLimiter(@NonNull RateLimiterFactory rateLimiters) {
+        this.limiter = rateLimiters.create(FAILURES);
+    }
 
     public String key(@NonNull String remoteAddress, @NonNull String email) {
         return remoteAddress + "|" + new EmailAddress(email).value();

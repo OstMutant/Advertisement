@@ -15,7 +15,8 @@ import org.ost.integrationtests.support.AuthServerTestFixtures;
 import org.ost.integrationtests.support.CimdStubServer;
 import org.ost.integrationtests.support.RepositoryTestSupport;
 import org.ost.integrationtests.support.TestDataCleaner;
-import org.ost.platform.core.FailureRateLimiter;
+import org.ost.platform.core.RateLimitDefinition;
+import org.ost.platform.core.RateLimiter;
 import org.ost.platform.core.TooManyAttemptsException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -85,7 +86,7 @@ class CimdRegisteredClientRepositoryTest extends AbstractPostgresIntegrationTest
 
     private CimdRegisteredClientRepository limitedRepository(CimdClientResolver documents, int fetchesPerMinute) {
         return new CimdRegisteredClientRepository(stored, documents,
-                new FailureRateLimiter(fetchesPerMinute, Duration.ofMinutes(1)), () -> "203.0.113.7");
+                RateLimiter.inMemory(new RateLimitDefinition("test-fetches", fetchesPerMinute, Duration.ofMinutes(1))), () -> "203.0.113.7");
     }
 
     private static String document(String documentClientId) {

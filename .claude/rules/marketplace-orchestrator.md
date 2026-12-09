@@ -73,6 +73,9 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
   advertisement-to-profile fallback (the channel list of an entity that does not exist, checked through
   `EntityExistenceService`, throws `NoSuchElementException`), view recording, and deep-link building (Telegram and Viber
   only; a phone has none).
+- `RateLimiterFactory` — hands out the limiters of the application: over the counter of the installed
+  `CounterPort`, else over the memory of the instance; the one place `marketplace-app` and
+  `marketplace-rest-api` get a limiter from, since they do not see `*.spi`.
 - `FeedbackAccessService` — wraps `FeedbackPort` + `AuditPort` (the ≤2-port limit): feedback/reply
   CRUD, moderation transitions (flag/approve/confirm-violation/reject, each paired with an audit
   capture), and `findModerationQueue(actingUserId, filter, sort, page, size)` — the merged hidden +

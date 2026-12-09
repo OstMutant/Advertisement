@@ -3,6 +3,7 @@ package org.ost.user.config;
 import liquibase.integration.spring.SpringLiquibase;
 import org.ost.platform.audit.spi.AuditPort;
 import org.ost.platform.core.ComponentFactory;
+import org.ost.platform.counter.spi.CounterPort;
 import org.ost.platform.user.model.EmailAddress;
 import org.ost.platform.user.spi.UserAccountPort;
 import org.ost.platform.user.spi.UserAuthorizationPort;
@@ -133,6 +134,12 @@ public class UserAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public ComponentFactory<AuditPort> auditPortFactory(ObjectProvider<AuditPort> p) {
+        return new ComponentFactory<>(p);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public ComponentFactory<CounterPort> counterPortFactory(ObjectProvider<CounterPort> p) {
         return new ComponentFactory<>(p);
     }
 }

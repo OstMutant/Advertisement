@@ -8,6 +8,7 @@ import org.ost.auth.server.config.RegisteredClientRepositoryConfig;
 import org.ost.auth.server.config.SignInClientConfig;
 import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.apikey.spi.ApiKeyPort;
+import org.ost.platform.counter.spi.CounterPort;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -39,6 +40,12 @@ public class AuthAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public ComponentFactory<ApiKeyPort> apiKeyPortFactory(ObjectProvider<ApiKeyPort> p) {
+        return new ComponentFactory<>(p);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public ComponentFactory<CounterPort> counterPortFactory(ObjectProvider<CounterPort> p) {
         return new ComponentFactory<>(p);
     }
 }

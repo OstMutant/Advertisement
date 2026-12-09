@@ -1,7 +1,7 @@
 # improvement-270: An administrator sees and changes the rate limits on a page
 
 **Type:** improvement
-**Module:** `ratelimit-spring-boot-starter` (made by phase 9 of improvement-261), `platform-commons`, `marketplace-orchestrator`, `marketplace-app`, `audit-spring-boot-starter` (a new audited entity)
+**Module:** `counter-spring-boot-starter` (made by phase 9 of improvement-261), `platform-commons`, `marketplace-orchestrator`, `marketplace-app`, `audit-spring-boot-starter` (a new audited entity)
 **Priority:** medium
 **When:** blocked on [improvement-261](improvement-261-one-sign-in-system-for-the-site-ui-the-rest-api-and-web-chat-assistants.md) phase 9, which builds the rate limit module and the declaration of each limit that this task reads
 

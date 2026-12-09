@@ -4,6 +4,7 @@ import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.ost.orchestrator.services.ActorIdentityService;
 import org.ost.orchestrator.services.ApiKeyManagementService;
+import org.ost.orchestrator.services.RateLimiterFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -31,6 +32,7 @@ public class ApiSecurityConfig {
     private final ActorIdentityService actorIdentityService;
     private final ApiWriteLimitProperties writeLimitProperties;
     private final RestApiAuthProperties authProperties;
+    private final RateLimiterFactory rateLimiters;
 
     @Bean
     @Order(1)
@@ -40,7 +42,7 @@ public class ApiSecurityConfig {
                 .securityMatcher(PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/api-keys"))
                 .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
                 .httpBasic(Customizer.withDefaults())
-                .addFilterBefore(new BasicLoginRateLimitFilter(), BasicAuthenticationFilter.class)
+                .addFilterBefore(new BasicLoginRateLimitFilter(rateLimiters), BasicAuthenticationFilter.class)
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .formLogin(AbstractHttpConfigurer::disable)
@@ -86,7 +88,7 @@ public class ApiSecurityConfig {
                     server.authenticationManagerResolver(request -> bearerManager).authenticationEntryPoint(challenge);
                     server.addObjectPostProcessor(failureHandling(new BearerAuthenticationFailureHandler(challenge)));
                 })
-                .addFilterAfter(new ApiWriteRateLimitFilter(writeLimitProperties), BearerTokenAuthenticationFilter.class)
+                .addFilterAfter(new ApiWriteRateLimitFilter(writeLimitProperties, rateLimiters), BearerTokenAuthenticationFilter.class)
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .formLogin(AbstractHttpConfigurer::disable)

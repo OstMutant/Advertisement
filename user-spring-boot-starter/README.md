@@ -7,7 +7,7 @@ Spring Security principal construction, exposed to the rest of the reactor as na
 
 ## What it provides
 
-- User registration — every signup is a `USER`, protected by a Caffeine-backed rate limit on repeated failures and a per-address hourly cap on successful registrations. The one `ADMIN` account is inserted once by the user changelog from the configured address and password hash (`marketplace.registration.bootstrap-admin-email`, `bootstrap-admin-password-hash`), when the user table is empty.
+- User registration — every signup is a `USER`, protected by a rate limit on repeated failures and a per-address hourly cap on successful registrations. The one `ADMIN` account is inserted once by the user changelog from the configured address and password hash (`marketplace.registration.bootstrap-admin-email`, `bootstrap-admin-password-hash`), when the user table is empty.
 - Profile updates, scoped by construction to a narrower set of columns than registration writes
   (see Data flow below for how).
 - Soft-delete (`UserService.save`/`delete` read the account through `UserRepository.findActiveById`,
@@ -67,7 +67,7 @@ actor-reference-column, no-FK convention instead, as does `user_external_identit
 - `platform-commons` — `UserPort`/`UserAccountPort`/`UserAuthorizationPort`/`UserPreferencesPort`/
   `UserIdentityPort`/`UserSettingsChangedHook` and the `user.dto`/`user.model` types.
 - `query-lib` — `SqlFilterBuilder`, `OrderByBuilder` for `UserRepository`'s dynamic filter/sort.
-- Spring Boot Security/JDBC/Liquibase/Validation starters, plus Caffeine (rate-limit cache) and
+- Spring Boot Security/JDBC/Liquibase/Validation starters, plus
   Jackson 3.x (`tools.jackson.core`, JSONB settings serialization).
 - No Maven dependency on any sibling `*-spring-boot-starter` — enforced by this module's own
   `maven-enforcer-plugin` `enforce-no-starter-to-starter-deps` rule.

@@ -7,8 +7,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.ost.platform.contact.dto.ContactInfoDto;
 import org.ost.platform.contact.model.ContactChannel;
+import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.core.TooManyAttemptsException;
 import org.ost.platform.core.model.EntityType;
+import org.ost.platform.counter.spi.CounterPort;
+import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 
 import java.time.Duration;
 import java.util.NoSuchElementException;
@@ -39,7 +42,9 @@ class ContactRevealServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ContactRevealService(contactAccessService, entityExistenceService);
+        service = new ContactRevealService(
+                new RateLimiterFactory(new ComponentFactory<>(new DefaultListableBeanFactory().getBeanProvider(CounterPort.class))),
+                contactAccessService, entityExistenceService);
         lenient().when(entityExistenceService.findExisting(ENTITY, Set.of(ID))).thenReturn(Set.of(ID));
     }
 

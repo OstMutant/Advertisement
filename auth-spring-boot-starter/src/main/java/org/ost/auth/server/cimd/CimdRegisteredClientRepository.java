@@ -4,7 +4,7 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
-import org.ost.platform.core.FailureRateLimiter;
+import org.ost.platform.core.RateLimiter;
 import org.ost.platform.core.TooManyAttemptsException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
@@ -27,7 +27,7 @@ public class CimdRegisteredClientRepository implements RegisteredClientRepositor
 
     private final RegisteredClientRepository stored;
     private final CimdClientResolver resolver;
-    private final FailureRateLimiter fetches;
+    private final RateLimiter fetches;
     private final Supplier<String> callerAddress;
     private final Cache<String, RegisteredClient> cache = Caffeine.newBuilder()
             .expireAfterWrite(CACHE_TTL)
@@ -43,7 +43,7 @@ public class CimdRegisteredClientRepository implements RegisteredClientRepositor
             .build();
 
     public CimdRegisteredClientRepository(@NonNull RegisteredClientRepository stored, @NonNull CimdClientResolver resolver,
-                                          @NonNull FailureRateLimiter fetches, @NonNull Supplier<String> callerAddress) {
+                                          @NonNull RateLimiter fetches, @NonNull Supplier<String> callerAddress) {
         this.stored = stored;
         this.resolver = resolver;
         this.fetches = fetches;

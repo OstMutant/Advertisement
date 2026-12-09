@@ -14,6 +14,8 @@ import org.ost.auth.server.resource.AllowedResources;
 import org.ost.auth.server.token.RefreshTokenReuseGuard;
 import org.ost.platform.core.AuthServerAddresses;
 import org.ost.platform.core.AuthServerSessionKeys;
+import org.ost.platform.core.ComponentFactory;
+import org.ost.platform.counter.spi.CounterPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
@@ -74,7 +76,8 @@ public class AuthorizationServerConfig {
             @NonNull RefreshTokenUseRepository refreshTokenUses,
             @NonNull ApiKeyHasher hasher,
             @NonNull PlatformTransactionManager transactionManager,
-            @NonNull AuthLimitProperties limits) throws Exception {
+            @NonNull AuthLimitProperties limits,
+            @NonNull ComponentFactory<CounterPort> counterPorts) throws Exception {
         RefreshTokenReuseGuard refreshGuard = new RefreshTokenReuseGuard(
                 new OAuth2RefreshTokenAuthenticationProvider(authorizations, tokenGenerator),
                 authorizations, refreshTokenUses, hasher, new TransactionTemplate(transactionManager));
@@ -107,7 +110,7 @@ public class AuthorizationServerConfig {
         contextRepository.setSpringSecurityContextKey(AuthServerSessionKeys.CONTEXT_KEY);
 
         http.securityMatcher(endpoints)
-                .addFilterBefore(new OpenEntranceLimitFilter(limits, settings), SecurityContextHolderFilter.class)
+                .addFilterBefore(new OpenEntranceLimitFilter(limits, settings, counterPorts), SecurityContextHolderFilter.class)
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers(HttpMethod.GET, WELL_KNOWN, settings.getJwkSetEndpoint()).permitAll()
                         .requestMatchers(HttpMethod.POST, settings.getClientRegistrationEndpoint()).permitAll()

@@ -11,6 +11,7 @@ import org.ost.platform.audit.spi.AuditPort;
 import org.ost.platform.contact.spi.ContactPort;
 import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.core.config.CleanupProperties;
+import org.ost.platform.counter.spi.CounterPort;
 import org.ost.platform.feedback.spi.FeedbackPort;
 import org.ost.platform.promotion.spi.PromotionPlacementPort;
 import org.ost.platform.providerprofile.spi.ProviderProfilePort;
@@ -87,6 +88,12 @@ public class OrchestratorAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public ComponentFactory<ContactPort> contactPortFactory(ObjectProvider<ContactPort> p) {
+        return new ComponentFactory<>(p);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public ComponentFactory<CounterPort> counterPortFactory(ObjectProvider<CounterPort> p) {
         return new ComponentFactory<>(p);
     }
 

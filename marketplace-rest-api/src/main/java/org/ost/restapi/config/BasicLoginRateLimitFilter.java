@@ -5,7 +5,9 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.NonNull;
-import org.ost.platform.core.FailureRateLimiter;
+import org.ost.orchestrator.services.RateLimiterFactory;
+import org.ost.platform.core.RateLimitDefinition;
+import org.ost.platform.core.RateLimiter;
 import org.ost.platform.core.TooManyAttemptsException;
 import org.ost.platform.user.dto.SignUpDto;
 import org.ost.platform.user.model.EmailAddress;
@@ -26,7 +28,13 @@ public class BasicLoginRateLimitFilter extends OncePerRequestFilter {
     private static final String BASIC_PREFIX = "Basic ";
     private static final String BLOCKED_MESSAGE = "Too many failed login attempts, try again later";
 
-    private final FailureRateLimiter limiter = new FailureRateLimiter(MAX_FAILURES, Duration.ofMinutes(WINDOW_MINUTES));
+    private static final RateLimitDefinition FAILURES = new RateLimitDefinition("basic-failures", MAX_FAILURES, Duration.ofMinutes(WINDOW_MINUTES));
+
+    private final RateLimiter limiter;
+
+    public BasicLoginRateLimitFilter(@NonNull RateLimiterFactory rateLimiters) {
+        this.limiter = rateLimiters.create(FAILURES);
+    }
 
     @Override
     protected void doFilterInternal(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response, @NonNull FilterChain filterChain)

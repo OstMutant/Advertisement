@@ -6,8 +6,11 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.NonNull;
 import org.ost.auth.server.config.AuthLimitProperties;
-import org.ost.platform.core.FailureRateLimiter;
+import org.ost.platform.core.ComponentFactory;
+import org.ost.platform.core.RateLimitDefinition;
+import org.ost.platform.core.RateLimiter;
 import org.ost.platform.core.TooManyAttemptsException;
+import org.ost.platform.counter.spi.CounterPort;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
@@ -23,11 +26,12 @@ public class OpenEntranceLimitFilter extends OncePerRequestFilter {
 
     private static final String BODY = "{\"error\":\"rate_limited\",\"error_description\":\"Too many requests, try again later\"}";
 
-    private final FailureRateLimiter registrations;
+    private final RateLimiter registrations;
     private final RequestMatcher registration;
 
-    public OpenEntranceLimitFilter(@NonNull AuthLimitProperties limits, @NonNull AuthorizationServerSettings settings) {
-        this.registrations = new FailureRateLimiter(limits.registrationsPerHour(), Duration.ofHours(1));
+    public OpenEntranceLimitFilter(@NonNull AuthLimitProperties limits, @NonNull AuthorizationServerSettings settings,
+                                   @NonNull ComponentFactory<CounterPort> counterPorts) {
+        this.registrations = RateLimiter.of(new RateLimitDefinition("client-registrations", limits.registrationsPerHour(), Duration.ofHours(1)), counterPorts);
         this.registration = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, settings.getClientRegistrationEndpoint());
     }
 

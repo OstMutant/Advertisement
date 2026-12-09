@@ -5,8 +5,10 @@ import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
 import org.ost.platform.audit.spi.AuditPort;
 import org.ost.platform.core.ComponentFactory;
-import org.ost.platform.core.FailureRateLimiter;
 import org.ost.platform.core.LastAdministratorException;
+import org.ost.platform.core.RateLimitDefinition;
+import org.ost.platform.core.RateLimiter;
+import org.ost.platform.counter.spi.CounterPort;
 import org.ost.platform.user.dto.SignUpDto;
 import org.ost.platform.user.dto.UserDto;
 import org.ost.platform.user.dto.UserFilterDto;
@@ -46,9 +48,7 @@ import java.util.stream.Collectors;
 @Validated
 public class UserService {
 
-    private static final int MAX_REGISTER_ATTEMPTS = 5;
-
-    private final FailureRateLimiter registerLimiter = new FailureRateLimiter(MAX_REGISTER_ATTEMPTS, Duration.ofMinutes(15));
+    private static final RateLimitDefinition REGISTRATION_FAILURES = new RateLimitDefinition("registration-failures", 5, Duration.ofMinutes(15));
 
     private final UserRepository            repository;
     private final UserPreferencesRepository preferencesRepository;
@@ -56,7 +56,8 @@ public class UserService {
     private final PasswordEncoder           passwordEncoder;
     private final UserPreferencesService    preferencesService;
     private final ComponentFactory<AuditPort> auditPortFactory;
-    private final FailureRateLimiter        registrationLimiter;
+    private final RateLimiter registerLimiter;
+    private final RateLimiter registrationLimiter;
 
     public UserService(@NonNull UserRepository repository,
                        @NonNull UserPreferencesRepository preferencesRepository,
@@ -64,14 +65,16 @@ public class UserService {
                        @NonNull PasswordEncoder passwordEncoder,
                        @NonNull UserPreferencesService preferencesService,
                        @NonNull ComponentFactory<AuditPort> auditPortFactory,
-                       @NonNull RegistrationProperties registrationProperties) {
+                       @NonNull RegistrationProperties registrationProperties,
+                       @NonNull ComponentFactory<CounterPort> counterPorts) {
         this.repository = repository;
         this.preferencesRepository = preferencesRepository;
         this.identityRepository = identityRepository;
         this.passwordEncoder = passwordEncoder;
         this.preferencesService = preferencesService;
         this.auditPortFactory = auditPortFactory;
-        this.registrationLimiter = new FailureRateLimiter(registrationProperties.maxPerHour(), Duration.ofHours(1));
+        this.registerLimiter = RateLimiter.of(REGISTRATION_FAILURES, counterPorts);
+        this.registrationLimiter = RateLimiter.of(new RateLimitDefinition("registrations", registrationProperties.maxPerHour(), Duration.ofHours(1)), counterPorts);
     }
 
     public List<UserDto> getFiltered(@Valid @NonNull UserFilterDto filter, int page, int size, @NonNull Sort sort) {

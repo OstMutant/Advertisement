@@ -338,7 +338,7 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Changed:** 2026-12-03
 
-**Verified:** 2026-12-03
+**Verified:** 2026-12-09
 
 **Applied:** 2
 
@@ -346,9 +346,9 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Context:** Any account holder can issue themselves an API key (`POST /api/api-keys`, no approval), after which every create/update/delete endpoint accepted unlimited request volume. Each write costs a database write and an audit row, and media uploads cost storage. The host (Render) leaves application-level abuse to the owner and offers no route-level limit; Cloudflare Free/Pro rules count only by client IP, per-key counting is Enterprise-only. The existing limiters (failed logins, failed registrations, contact reveals, feedback writes) are per address or per viewer and do not bound what an authenticated account writes.
 
-**Decision:** `ApiWriteRateLimitFilter` sits in the `@Order(2)` bearer chain right after `BearerTokenAuthenticationFilter`. It counts every `POST`/`PUT`/`PATCH`/`DELETE` of an authenticated account (keyed by `Authentication.getName()`, so the keys and passes of one account share a budget) in the shared `FailureRateLimiter`, before the handler runs and whatever its outcome, and answers 429 with `Retry-After` once the budget is used. Reads, public requests and key issuance (its own chain) are not counted. The numbers are configuration, `marketplace.rest-api.write-limit.max-requests` (60) and `.window` (1 minute) in `ApiWriteLimitProperties`; the `dev` profile and the local Docker stack raise `max-requests` so e2e seeding and API flows never provoke the limiter. `TooManyRequestsResponse` writes the 429 for this filter and `BasicLoginRateLimitFilter`, because exceptions thrown in a filter never reach `ApiExceptionHandler`. Each counted endpoint documents the 429 with `@ApiResponse`. This is a per-account volume quota, the same kind `ContactRevealService` and `FeedbackService` use; it does not conflict with the rule that the login and registration limiters count only real failures, which is about address-keyed abuse of authentication.
+**Decision:** `ApiWriteRateLimitFilter` sits in the `@Order(2)` bearer chain right after `BearerTokenAuthenticationFilter`. It counts every `POST`/`PUT`/`PATCH`/`DELETE` of an authenticated account (keyed by `Authentication.getName()`, so the keys and passes of one account share a budget) in the `RateLimiter` `api-writes`, before the handler runs and whatever its outcome, and answers 429 with `Retry-After` once the budget is used. Reads, public requests and key issuance (its own chain) are not counted. The numbers are configuration, `marketplace.rest-api.write-limit.max-requests` (60) and `.window` (1 minute) in `ApiWriteLimitProperties`; the `dev` profile and the local Docker stack raise `max-requests` so e2e seeding and API flows never provoke the limiter. `TooManyRequestsResponse` writes the 429 for this filter and `BasicLoginRateLimitFilter`, because exceptions thrown in a filter never reach `ApiExceptionHandler`. Each counted endpoint documents the 429 with `@ApiResponse`. This is a per-account volume quota, the same kind `ContactRevealService` and `FeedbackService` use; it does not conflict with the rule that the login and registration limiters count only real failures, which is about address-keyed abuse of authentication.
 
-**Rejected alternatives:** A proxy or Cloudflare rule: no route-level limit on Render, IP-only counting on Free/Pro. Bucket4j: a new dependency and a second mechanism beside `FailureRateLimiter`. Resilience4j: not keyed per caller. A `HandlerInterceptor`: Spring warns against interceptors as a security layer, and multipart is parsed before `preHandle`. A stricter budget for media upload: the real cost is stored bytes, a per-account storage cap fits better. Counting key issuance: an earlier decision deferred a per-user key cap, which fits better than a rate. The draft `RateLimit` headers: still a draft, only `Retry-After` is sent.
+**Rejected alternatives:** A proxy or Cloudflare rule: no route-level limit on Render, IP-only counting on Free/Pro. Bucket4j: a new dependency and a second mechanism beside `RateLimiter`. Resilience4j: not keyed per caller. A `HandlerInterceptor`: Spring warns against interceptors as a security layer, and multipart is parsed before `preHandle`. A stricter budget for media upload: the real cost is stored bytes, a per-account storage cap fits better. Counting key issuance: an earlier decision deferred a per-user key cap, which fits better than a rate. The draft `RateLimit` headers: still a draft, only `Retry-After` is sent.
 
 **Consequences:** The counter is in memory, so with N instances the real limit is N times the setting; one instance is assumed. The window is fixed from the first request and check-then-count is not atomic, so a burst or a window edge can let through up to about twice the budget. Unlimited successful registration lets someone get around a per-account limit with many accounts; a registration volume cap, a per-user key cap and a storage cap remain open. A signed-in contact reveal also counts toward the write budget.
 
@@ -431,7 +431,7 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Changed:** 2026-12-03
 
-**Verified:** 2026-12-03
+**Verified:** 2026-12-09
 
 **Applied:** 4
 
@@ -439,7 +439,7 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Context:** The external REST API had one security chain for `/api/**` with HTTP Basic enabled everywhere. Basic authenticates the request with an `AuthenticatedPrincipal`, while every bearer-only controller method takes `@AuthenticationPrincipal Long actorId`, so a Basic request to such an endpoint reached the controller with a null id and ended as a 500 instead of a 401. In the other direction a Bearer request to the key-issuance endpoint left its `AuthenticatedPrincipal` null. Each 401 also carried a Basic challenge, which makes browsers open their login prompt and keep sending the credentials (seen in Swagger UI). No test sent the wrong kind of credential to an endpoint, and guessing passwords at the Basic key-issuance endpoint was not limited, unlike the UI login.
 
-**Decision:** Two chains in `ApiSecurityConfig`. The first, `@Order(1)`, matches only `POST /api/api-keys`, accepts HTTP Basic, and keeps the Basic challenge. The second, `@Order(2)`, matches `/api/**`, has no Basic and reads a bearer value: an API key, or, when `marketplace.auth.issuer` is set, a signed pass. It keeps the public read rules and answers an unauthenticated request with 401 and a Bearer challenge (`realm="api"`, plus `error="invalid_token"` when a bearer header was sent but failed, per RFC 6750). A value that cannot be authenticated is answered 401 on every path, public reads included; signing keys are cached and fetched at a limited rate, so within one window a pass with an unknown key id is answered 401 without a new fetch, and keys that cannot be fetched answer 503; the key address is the optional `marketplace.auth.jwk-set-uri`; a pass writes only with the `marketplace.own` scope (403 `insufficient_scope`) and never manages API keys. A Basic header on those endpoints is ignored, so the request is anonymous and answered 401. In front of Basic on the key-issuance chain, `BasicLoginRateLimitFilter` counts failed logins in the existing in-memory `FailureRateLimiter`: one counter per client address and normalised email, 5 failures in 15 minutes, a success clears it, and a blocked caller gets 429 with `Retry-After` before the credentials are checked again.
+**Decision:** Two chains in `ApiSecurityConfig`. The first, `@Order(1)`, matches only `POST /api/api-keys`, accepts HTTP Basic, and keeps the Basic challenge. The second, `@Order(2)`, matches `/api/**`, has no Basic and reads a bearer value: an API key, or, when `marketplace.auth.issuer` is set, a signed pass. It keeps the public read rules and answers an unauthenticated request with 401 and a Bearer challenge (`realm="api"`, plus `error="invalid_token"` when a bearer header was sent but failed, per RFC 6750). A value that cannot be authenticated is answered 401 on every path, public reads included; signing keys are cached and fetched at a limited rate, so within one window a pass with an unknown key id is answered 401 without a new fetch, and keys that cannot be fetched answer 503; the key address is the optional `marketplace.auth.jwk-set-uri`; a pass writes only with the `marketplace.own` scope (403 `insufficient_scope`) and never manages API keys. A Basic header on those endpoints is ignored, so the request is anonymous and answered 401. In front of Basic on the key-issuance chain, `BasicLoginRateLimitFilter` counts failed logins in the existing `RateLimiter` (`basic-failures`): one counter per client address and normalised email, 5 failures in 15 minutes, a success clears it, and a blocked caller gets 429 with `Retry-After` before the credentials are checked again.
 
 **Rejected alternatives:** One chain with Basic kept and a custom entry point: Basic would still authenticate every path, so the principal-type mismatch would remain. A request-rate library (Bucket4j, Resilience4j, Guava): they count requests, not failed logins, and cannot know the outcome before consuming; the existing limiter already is the failure counter. Three counters (address and email, email, address): more moving parts than this size needs; the accepted limits are that a changed address gives a fresh counter and that any lockout can delay a victim's key issuance, never their bearer-key requests. A 401 without any challenge header: HTTP requires a challenge on 401.
 
@@ -1618,11 +1618,11 @@ catch-all, as a discipline/process rule rather than a global switch.
 
 **Changed:** 2026-12-06
 
-**Verified:** 2026-12-06
+**Verified:** 2026-12-09
 
 **Applied:** 1
 
-**Context:** Rate limiting (a Caffeine cache wrapped by `FailureRateLimiter` in `platform-commons`) guards the sign-in
+**Context:** Rate limiting (`RateLimiter` in `platform-commons`, over an in-memory Caffeine counter) guards the sign-in
 password check (`LoginAttemptLimiter` in `org.ost.marketplace.services.auth`) and `UserService.register()` (`org.ost.user.services`).
 The first version incremented the attempt counter on *every* call
 regardless of outcome. This broke the Playwright e2e suite:

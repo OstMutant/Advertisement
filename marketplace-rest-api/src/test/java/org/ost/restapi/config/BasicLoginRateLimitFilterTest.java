@@ -20,7 +20,7 @@ class BasicLoginRateLimitFilterTest {
 
     @BeforeEach
     void setUp() {
-        filter = new BasicLoginRateLimitFilter();
+        filter = new BasicLoginRateLimitFilter(InMemoryRateLimiters.create());
     }
 
     @Test

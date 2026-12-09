@@ -5,8 +5,12 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.NonNull;
-import org.ost.platform.core.FailureRateLimiter;
+import org.ost.orchestrator.services.RateLimiterFactory;
+import org.ost.platform.core.RateLimitDefinition;
+import org.ost.platform.core.RateLimiter;
 import org.ost.platform.core.TooManyAttemptsException;
+import org.springframework.security.authentication.AuthenticationTrustResolver;
+import org.springframework.security.authentication.AuthenticationTrustResolverImpl;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -20,11 +24,12 @@ public class ApiWriteRateLimitFilter extends OncePerRequestFilter {
 
     private static final Set<String> WRITE_METHODS = Set.of("POST", "PUT", "PATCH", "DELETE");
     private static final String BLOCKED_MESSAGE = "Too many write requests, try again later";
+    private static final AuthenticationTrustResolver TRUST_RESOLVER = new AuthenticationTrustResolverImpl();
 
-    private final FailureRateLimiter limiter;
+    private final RateLimiter limiter;
 
-    public ApiWriteRateLimitFilter(@NonNull ApiWriteLimitProperties properties) {
-        this.limiter = new FailureRateLimiter(properties.maxRequests(), properties.window());
+    public ApiWriteRateLimitFilter(@NonNull ApiWriteLimitProperties properties, @NonNull RateLimiterFactory rateLimiters) {
+        this.limiter = rateLimiters.create(new RateLimitDefinition("api-writes", properties.maxRequests(), properties.window()));
     }
 
     @Override
@@ -51,6 +56,7 @@ public class ApiWriteRateLimitFilter extends OncePerRequestFilter {
             return Optional.empty();
         }
         return Optional.ofNullable(SecurityContextHolder.getContext().getAuthentication())
+                .filter(authentication -> !TRUST_RESOLVER.isAnonymous(authentication))
                 .map(Authentication::getName);
     }
 }
