@@ -13,7 +13,9 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** A loopback HTTP server that serves client metadata documents (or misbehaves on purpose) and counts the requests each path received. */
@@ -65,6 +67,21 @@ public final class CimdStubServer implements AutoCloseable {
                 Thread.currentThread().interrupt();
             }
             respond(exchange, 200, json.getBytes(StandardCharsets.UTF_8));
+        });
+    }
+
+    /** Answers 200 with the document only once the expected number of requests has arrived, so callers kept waiting elsewhere leave everyone unanswered. */
+    public void serveJsonOnceAllArrived(String path, int expected, String json) {
+        CountDownLatch arrivals = new CountDownLatch(expected);
+        serve(path, exchange -> {
+            arrivals.countDown();
+            try {
+                if (arrivals.await(10, TimeUnit.SECONDS)) {
+                    respond(exchange, 200, json.getBytes(StandardCharsets.UTF_8));
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
         });
     }
 

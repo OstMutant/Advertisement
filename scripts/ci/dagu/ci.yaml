@@ -9,8 +9,8 @@
 #   .claude/nav/adr-index.md).
 # Usage: triggered via scripts/ci/run.sh, or the "Start" button on Dagu's web UI -- never edited
 #   to change a single run's behavior, use the params below instead.
-# Uses: bash, docker, python3 (pipeline-metrics.py), shellcheck, find, xargs, cat, rm, touch, mkdir, and the project scripts each step
-#   calls: build-and-test.sh, deploy-and-run.sh, playwright/run.sh, sonar.sh, the API collection
+# Uses: bash, docker, python3 (pipeline-metrics.py), shellcheck, find, xargs, cat, rm, touch, mkdir, scripts/utils/docker-pull-retry.sh
+#   (the build step), and the project scripts each step calls: build-and-test.sh, deploy-and-run.sh, playwright/run.sh, sonar.sh, the API collection
 #   runner, scripts/k8s/check-manifests.sh (when the Kubernetes layer is present), .claude/nav/scripts/check-*.sh and
 #   generate-architecture-model.sh.
 # Env: MAVEN_CACHE_VOLUME=ci-maven-cache, VAADIN_CACHE_VOLUME=ci-vaadin-cache, TEST_REPORTS_VOLUME=ci-test-reports,
@@ -33,6 +33,7 @@
 #   selected stage that failed -- the sonar stage stops with an error instead of showing lower coverage.
 #   When it runs its own tests it uses the Postgres port 25434; the integration stage uses 25433 and manual runs 25432.
 # Outputs: PASSED/FAILED per step in Dagu's own web UI and run history; at most two steps run at once;
+#   the build step first empties the playwright, playwright-log and sonar folders of the test-reports volume;
 #   the Sonar server is stopped at the end of a run that found it stopped. With archunit_metrics
 #   enabled, refreshes scripts/build-and-test/reports/architecture-metrics.json.
 #   scripts/ci/reports/pipeline-metrics.json is refreshed unconditionally by the pipeline_metrics
@@ -116,6 +117,9 @@ steps:
       if [ "${params.reset_ci_cache}" = "true" ]; then
         RESET_FLAG="--reset-cache"
       fi
+      # Empties the previous run's browser and Sonar reports, so a stage that fails early leaves nothing old to sync.
+      bash -c '. scripts/utils/docker-pull-retry.sh && docker_pull_missing_retry alpine'
+      docker run --rm -v "$TEST_REPORTS_VOLUME:/reports" alpine rm -rf /reports/playwright /reports/playwright-log /reports/sonar
       BUILD_CPU_SHARES=$CI_LOW_PRIORITY_CPU_SHARES SESSION_ID=$DAG_RUN_ID BUILD_CONTAINER_NAME=advertisement-build-only-ci-build bash scripts/build-and-test.sh $RESET_FLAG --no-unit --no-integration
 
   - id: unit
@@ -149,7 +153,7 @@ steps:
       export SESSION_ID=$DAG_RUN_ID
       teardown() {
         # Keeps the application log of the run; the artifact sync copies it to the host with the Playwright log.
-        docker logs ci-marketplace-app 2>&1 | docker exec -i ci-pw-runner sh -c 'cat > /reports/playwright-log/app.log' || true
+        docker logs ci-marketplace-app 2>&1 | docker run --rm -i -v "$TEST_REPORTS_VOLUME:/reports" alpine sh -c 'mkdir -p /reports/playwright-log && cat > /reports/playwright-log/app.log' || true
         [ "${params.teardown_e2e_after}" = "false" ] && return
         docker rm -f ci-marketplace-app ci-advertisement-db ci-advertisement-seaweedfs 2>/dev/null || true
         docker network rm ci-advertisement 2>/dev/null || true

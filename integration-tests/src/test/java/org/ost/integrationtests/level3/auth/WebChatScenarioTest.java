@@ -60,8 +60,6 @@ class WebChatScenarioTest extends AbstractAuthorizationServerTest {
     private static final Pattern RESOURCE_METADATA = Pattern.compile("resource_metadata=\"([^\"]+)\"");
     private static final String NEW_PROFILE = "{\"kind\":\"MASTER\",\"about\":\"Made by an assistant\"}";
 
-    private static long signedInUserId;
-    private static String signedInSubject;
     private static String clientId;
     private static String refreshToken;
 
@@ -76,8 +74,6 @@ class WebChatScenarioTest extends AbstractAuthorizationServerTest {
     void assistantReadsSignsInAtItsFirstWriteAndRecoversFromAValidationError() throws Exception {
         TestDataCleaner.cleanAll(jdbcClient);
         registerTheUser();
-        signedInUserId = userId;
-        signedInSubject = subject;
         McpTestClient mcp = openMcpSession();
 
         assertThat(mcp.callTool("listTaxons", "{}", null).path("isError").asBoolean()).isFalse();
@@ -92,7 +88,7 @@ class WebChatScenarioTest extends AbstractAuthorizationServerTest {
 
         JsonNode profile = mcp.callTool("createProviderProfile", NEW_PROFILE, bearer);
         assertCreated(profile);
-        assertThat(actorOf("SELECT actor_id FROM provider_profile WHERE id = :id", profile)).isEqualTo(signedInUserId);
+        assertThat(actorOf("SELECT actor_id FROM provider_profile WHERE id = :id", profile)).isEqualTo(userId);
 
         JsonNode refused = mcp.callTool("createAdvertisement", newAdvertisement(""), bearer);
         assertThat(refused.path("isError").asBoolean()).isTrue();
@@ -100,12 +96,12 @@ class WebChatScenarioTest extends AbstractAuthorizationServerTest {
 
         JsonNode advertisement = mcp.callTool("createAdvertisement", newAdvertisement("Corrected title"), bearer);
         assertCreated(advertisement);
-        assertThat(actorOf("SELECT created_by FROM advertisement WHERE id = :id", advertisement)).isEqualTo(signedInUserId);
+        assertThat(actorOf("SELECT created_by FROM advertisement WHERE id = :id", advertisement)).isEqualTo(userId);
 
         JsonNode renewed = renew(refreshToken(tokens));
         refreshToken = refreshToken(renewed);
         JsonNode me = mcp.callTool("getMe", "{}", bearer(renewed));
-        assertThat(me.path("structuredContent").path("item").path("id").asLong()).isEqualTo(signedInUserId);
+        assertThat(me.path("structuredContent").path("item").path("id").asLong()).isEqualTo(userId);
     }
 
     @Test
@@ -120,8 +116,7 @@ class WebChatScenarioTest extends AbstractAuthorizationServerTest {
     @Test
     @Order(3)
     void assistantThatNamesNoScopeIsAskedForAndGrantedTheOwnContentScope() throws Exception {
-        openCookieJar();
-        subject = signedInSubject;
+        registerTheUser();
         login();
         String newClient = registerClient();
         Pkce pkce = pkce();
@@ -144,14 +139,13 @@ class WebChatScenarioTest extends AbstractAuthorizationServerTest {
     @Test
     @Order(4)
     void passWithoutTheOwnContentScopeReadsButCannotWrite() throws Exception {
-        openCookieJar();
-        subject = signedInSubject;
+        registerTheUser();
         login();
         String bearer = "Bearer " + withoutScope(authorizeAndExchange(registerClient(), MCP).path("access_token").asString());
         McpTestClient mcp = openMcpSession();
 
         JsonNode me = mcp.callTool("getMe", "{}", bearer);
-        assertThat(me.path("structuredContent").path("item").path("id").asLong()).isEqualTo(signedInUserId);
+        assertThat(me.path("structuredContent").path("item").path("id").asLong()).isEqualTo(userId);
 
         JsonNode refused = mcp.callTool("createAdvertisement", newAdvertisement("Never written"), bearer);
         assertThat(refused.path("isError").asBoolean()).isTrue();

@@ -39,12 +39,12 @@
 #   itself a container), the Maven cache Docker volume's target-classes/<module> (mounted into
 #   the scanner container), the running SonarQube server's own API.
 # Outputs: analysis uploaded to http://localhost:9099/dashboard?id=advertisement (anonymous
-#   browsing enabled every run -- see DECISIONS.md); local report at
+#   browsing enabled every run -- see .claude/nav/adr-index.md); local report at
 #   scripts/sonar/report/report.html. Self-heals two things every run: the sonar token in the
 #   git-ignored scripts/sonar/.sonar-token (regenerated via local admin/admin credentials and written back if
 #   invalid/missing), and a stale-image DB_MIGRATION_NEEDED dead-end on the embedded database (not
 #   supported -- local scan history is wiped via `docker compose down -v` and the server restarts
-#   fresh on the new image) -- see DECISIONS.md. Every run also rewrites sonar.sources and
+#   fresh on the new image) -- see .claude/nav/adr-index.md. Every run also rewrites sonar.sources and
 #   sonar.java.binaries in sonar-project.properties from pom.xml when they differ from it, logs to
 #   /tmp/sonar.log, and copies its run log to scripts/logs/sonar/.
 # Returns: 0 on success, and with --no-gate whatever the quality gate result (a failure before the
@@ -139,7 +139,7 @@ PYEOF
 source "$ROOT/scripts/utils/ensure-docker-plugins.sh"
 ensure_docker_compose
 
-# ── Ensure the SonarQube server image and container are up; the pull is skipped when the image exists locally, --pull-latest forces it (see DECISIONS.md) ──
+# ── Ensure the SonarQube server image and container are up; the pull is skipped when the image exists locally, --pull-latest forces it (see .claude/nav/adr-index.md) ──
 SERVER_IMAGE=$(docker compose -f "$COMPOSE_FILE" config --images)
 if [ -n "$PULL_LATEST" ] || ! docker image inspect "$SERVER_IMAGE" >/dev/null 2>&1; then
   echo "Pulling SonarQube server image..."
@@ -155,7 +155,7 @@ if ! ensure_sonar_token "$COMPOSE_FILE" "$TOKEN_FILE" "$SONAR_URL"; then
 fi
 SONAR_TOKEN=$(read_sonar_token "$TOKEN_FILE")
 
-# ── Ensure the scanner image and container are up; same pull-skip rule, --pull-latest forces it (see DECISIONS.md) ──
+# ── Ensure the scanner image and container are up; same pull-skip rule, --pull-latest forces it (see .claude/nav/adr-index.md) ──
 SCANNER_IMAGE="sonarsource/sonar-scanner-cli:12.4"
 if [ -n "$PULL_LATEST" ] || ! docker image inspect "$SCANNER_IMAGE" >/dev/null 2>&1; then
   echo "Pulling scanner image..."
@@ -177,7 +177,7 @@ fi
 # --user root: the scanner image runs as a non-root user, so the root-owned /reports volume rejects mkdir otherwise.
 docker exec --user root "$SCANNER_CONTAINER" mkdir -p /reports/sonar >/dev/null 2>&1 || true
 
-# Prune any now-dangling image left by either freshness check above (same as deploy-and-run.sh, see DECISIONS.md).
+# Prune any now-dangling image left by either freshness check above (same as deploy-and-run.sh, see .claude/nav/adr-index.md).
 docker image prune -f >/dev/null
 
 # ── Build and test all modules via build-and-test.sh (JaCoCo data comes from the test phase) unless SONAR_JACOCO_FROM names finished runs; the distinct container name allows a parallel Dagu branch ──
@@ -238,7 +238,7 @@ fi
 
 docker cp "$PROPS_FILE" "$SCANNER_CONTAINER:/tmp/sonar-src/sonar-project.properties"
 
-# ── Run analysis: exit code read via PIPESTATUS (see DECISIONS.md); qualitygate.wait stays on even with --no-gate so the HTML report finds server-side results ──
+# ── Run analysis: exit code read via PIPESTATUS (see .claude/nav/adr-index.md); qualitygate.wait stays on even with --no-gate so the HTML report finds server-side results ──
 GATE_FLAG="-Dsonar.qualitygate.wait=true"
 
 echo "Running SonarQube analysis..."

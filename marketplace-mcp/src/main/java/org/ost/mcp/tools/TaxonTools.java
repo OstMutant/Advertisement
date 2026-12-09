@@ -64,7 +64,7 @@ public class TaxonTools {
 
     @McpTool(name = "getTaxonHistorySnapshot",
             description = "Returns one recorded state of a category or city from its history. " + ToolDescriptions.SNAPSHOT_VISIBILITY
-                    + "The result has snapshot, the recorded state, and version. Answers an error when the snapshot is unknown or not visible to the caller.",
+                    + "The result has snapshot, the recorded state, and version.",
             annotations = @McpTool.McpAnnotations(title = "Get a category or city history snapshot", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
     public CallToolResult getTaxonHistorySnapshot(

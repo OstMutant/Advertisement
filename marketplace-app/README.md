@@ -21,8 +21,8 @@ one module that pulls in every starter and composes cross-domain use cases.
 | `config/` | Spring configuration (DB auditing, UI factories) |
 | `services/i18n/` | `I18nKey`, `I18nService`, `LocaleProvider`, `InstantFormatter` |
 | `services/auth/` | `AuthContextService` — current-user access; `AuthService` — logout; `LoginAttemptLimiter`, `SubjectAuthenticationProvider`, `SiteOidcUserService` — the sign-in |
-| `config/auth/` | The sign-in server's login chain and the site as its OIDC client (`SiteClientRegistrationConfig`, `SiteAuthorizationRequestResolver`) |
-| `ui/auth/` | `AuthPagesController` — the Thymeleaf login and consent pages (`templates/auth/`), `AuthPageLocaleResolver`, `AuthPageFailureHandler` |
+| `config/auth/` | The sign-in server's login chain (`AuthServerLoginConfig`, with the registration of `InactiveAccountServerSessionFilter`, which forgets the sign-in server's session of an account that is no longer active) and the site as its OIDC client (`SiteClientRegistrationConfig`, `SiteAuthorizationRequestResolver`) |
+| `ui/auth/` | `AuthPagesController` — the Thymeleaf login and consent pages (`templates/auth/`), `AuthPageLocaleResolver`, `AuthPageFailureHandler`, `RefusedSignInViewResolver`, `ConditionalOnSignInPages` |
 | `services/security/` | `AccessEvaluator` only — see "Responsibilities" above for where role/ownership checks actually live |
 | `ui/views/components/audit/` | Activity/Timeline row renderers (`AuditActivityListRenderer`, `AuditTimelineRowRenderer`, etc.) — the read-side SQL itself lives in `audit-spring-boot-starter`'s `AuditReadService`; there is no marketplace-app `repository/activity/` package |
 | `ui/views/main/tabs/timeline/` | Dedicated top-level Timeline tab (`TimelineView`) |

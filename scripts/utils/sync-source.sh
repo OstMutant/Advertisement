@@ -4,11 +4,11 @@
 #   into a running container's /app, wiping it first so a file deleted from the working tree since
 #   the last sync doesn't linger stale inside the container and break a build. File set comes from
 #   git ls-files (not a tar tree-walk) -- git already excludes .git, */target, node_modules, and
-#   report/log dirs, and never trips over sockets/FIFOs or IDE-locked artifacts. Extracted from
-#   scripts/ci/run.sh so any container needing a live working tree (ci-runner, dev-shell) shares
-#   one implementation. Also recreates gitignored output directories (scripts/logs/, playwright/pw-report/,
-#   scripts/build-and-test/reports/, scripts/sonar/report/) removed by the wipe (git can never
-#   restore them since they track no files) -- recreated via a container-internal `mkdir -p`
+#   report/log dirs, and never trips over sockets/FIFOs or IDE-locked artifacts. Shared by every
+#   container that needs a live working tree (ci-runner, dev-shell). Also recreates gitignored output
+#   directories (scripts/logs/, playwright/pw-report/, scripts/build-and-test/reports/,
+#   scripts/sonar/report/) removed by the wipe (git can never restore them since they track no
+#   files) -- recreated via a container-internal `mkdir -p`
 #   because `docker cp` can only auto-create one missing leaf directory, not a multi-level missing
 #   path, so a script writing two or more levels into a freshly-wiped root would otherwise fail
 #   silently instead of producing its own output.
@@ -18,9 +18,17 @@
 # Input: the caller's own working tree (git ls-files' tracked + untracked-not-ignored set).
 # Outputs: none on the host; wipes and repopulates /app inside the named container.
 # Returns: (via sync_source_into) 0 on success; 1 if any of git ls-files/tar/container-side
-#   extraction failed, printing which stage failed to stderr.
+#   extraction failed, or the container-side mkdir of the output directories failed, printing which stage failed to stderr.
 # ────────────────────────────────────────────────────────────────────────────
 
+#######################################
+# Wipes /app in the named container and repopulates it from the caller's git working tree.
+# Globals: none.
+# Arguments: the container name.
+# Outputs: an ERROR line on stderr naming the failed stage; no stdout on the host.
+# Returns: 0 on success; 1 when git ls-files, tar, the extraction or the container-side mkdir
+#   fails, with the error on stderr.
+#######################################
 sync_source_into() {
   local container="$1"
   local root
@@ -43,7 +51,10 @@ sync_source_into() {
     /app/scripts/logs \
     /app/playwright/pw-report \
     /app/scripts/build-and-test/reports \
-    /app/scripts/sonar/report
+    /app/scripts/sonar/report || {
+    echo "ERROR: creating the output directories in $container failed" >&2
+    return 1
+  }
 
   return 0
 }

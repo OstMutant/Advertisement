@@ -12,7 +12,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.Optional;
 
-/** {@code Authentication.getName()} is the decimal actor id on every chain; the account and its saved language are read by it. */
+/** {@code Authentication.getName()} is the decimal actor id on the site and REST chains; the account and its saved language are read by it. */
 @Service
 @RequiredArgsConstructor
 public class AuthContextService implements CurrentUserHook {

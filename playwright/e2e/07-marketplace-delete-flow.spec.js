@@ -1,21 +1,9 @@
 /* ── Header ──────────────────────────────────────────────────────────────────
- * Description: Delete-flow e2e coverage for both entity types the UI exposes a delete action for
- *   -- an advertisement card's delete button (a user creates then deletes their own ad, cancel
- *   keeps the card, confirm removes it and the title-filtered list goes from one ad to none) and
- *   the user grid's delete action (an administrator deletes a user created for the test, cancel
- *   keeps the row, confirm removes it, and the deleted user stays absent after clearing the grid
- *   filter and searching the e-mail again). The deleted user owns no advertisements of its own; the
- *   user delete cascades to any advertisements it owns.
- *   Per test:
- *   - "user deletes advertisement -- cancel keeps card, confirm removes card and the filtered list
- *     goes to none": create ad -> filter by its title -> cancel delete -> card still visible ->
- *     confirm delete -> card gone -> filtered list empty.
- *   - "administrator deletes user -- cancel keeps row, confirm removes row, absent after clearing
- *     the filter, own row has no delete button, own account delete answers 403, the signed-in
- *     deleted user turns into a visitor": filter by e-mail -> cancel delete -> row still visible ->
- *     confirm delete -> row gone -> the deleted user's own open page shows a visitor after the next
- *     click -> filter clear -> e-mail search finds no row; the administrator's own row has no delete
- *     button while another row has one, and the REST delete of the own account answers 403.
+ * Description: Delete-flow e2e coverage for the two delete actions the UI exposes: an advertisement
+ *   card's delete button and the user grid's delete action. Each is checked for cancel (nothing
+ *   removed) and confirm (removed); the administrator's own row and own account are checked for
+ *   refusal. The deleted user owns no advertisements of its own; the user delete cascades to any
+ *   advertisements it owns.
  * Usage: run via the Playwright test runner -- `bash playwright/run.sh 07-marketplace-
  *   delete-flow --ux` (runs alone or with any other spec), or as part of the full e2e suite
  *   (`bash playwright/run.sh e2e --ux`).

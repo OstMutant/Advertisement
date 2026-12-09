@@ -18,6 +18,11 @@ const { runFillLoginFormFlow, runSubmitLoginFlow, runLogoutFlow } = require('./a
  * Runs the full sign-up scenario: fills and submits the sign-up dialog, verifies the success
  * redirect to /login, signs the new user in there (verifying registeredRole and
  * sessionLocale), optionally runs afterLoginHook while still logged in, then logs out.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: screenshots named signup-dialog-open, signup-form-filled and signup-success, plus the
+ *   screenshots of the auth.flow helpers it calls.
+ * Returns: resolves after the logout is asserted; throws on a failed assertion or timeout.
  * @param {import('@playwright/test').Page} page
  * @param {import('@playwright/test').Expect} expect
  * @param {{name: string, email: string, password: string}} user

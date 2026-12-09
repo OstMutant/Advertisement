@@ -19,6 +19,13 @@
 
 const PROTOCOL_VERSION = "2025-11-25";
 
+/**
+ * Creates an MCP client bound to one streamable-HTTP endpoint.
+ * Globals: none.
+ * Arguments: endpoint, the MCP endpoint URL; fetchImpl, the fetch implementation (defaults to the global fetch).
+ * Outputs: HTTP requests to the endpoint only; no DOM or storage access.
+ * Returns: an object with open, listTools, callTool, close and parseBody.
+ */
 export function createMcpClient({ endpoint, fetchImpl = fetch }) {
   let sessionId = null;
   let protocolVersion = PROTOCOL_VERSION;

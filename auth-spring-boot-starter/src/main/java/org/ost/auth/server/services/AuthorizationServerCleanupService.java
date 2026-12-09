@@ -6,7 +6,7 @@ import org.ost.auth.server.config.AuthServerProperties;
 import org.ost.auth.server.repository.AuthorizationServerCleanupRepository;
 import org.ost.platform.core.AuthServerClients;
 
-/** Scheduled removal of stale sign-in server rows: expired authorizations first, then the clients and consents they leave idle (never the site's own client), then used-token records. */
+/** Scheduled removal of stale sign-in server rows: expired authorizations first, then the idle clients and the consents of missing clients (never the site's own client), then used-token records. */
 @Slf4j
 @RequiredArgsConstructor
 public class AuthorizationServerCleanupService {

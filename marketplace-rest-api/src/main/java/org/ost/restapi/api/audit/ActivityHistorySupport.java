@@ -20,6 +20,8 @@ import java.util.NoSuchElementException;
 @RequiredArgsConstructor
 public class ActivityHistorySupport {
 
+    public static final String SNAPSHOT_REFUSALS = "Administrators and moderators can use any snapshot and get 404 for one the history does not have; anyone else gets 403 for every snapshot outside their own visible history, a non-existing one included.";
+
     private final AuditQueryService auditQueryService;
 
     public List<HistoryEntryResponse> history(@NonNull Long actorId, @NonNull EntityType entityType, @NonNull Long entityId) {

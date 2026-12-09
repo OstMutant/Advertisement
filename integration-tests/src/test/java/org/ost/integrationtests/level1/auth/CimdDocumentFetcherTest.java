@@ -68,6 +68,38 @@ class CimdDocumentFetcherTest {
     }
 
     @Test
+    void fetch_everyPermittedCallerToOneHost_isAskedAtOnce() throws Exception {
+        try (CimdStubServer server = new CimdStubServer();
+             CimdDocumentFetcher fetcher = new CimdDocumentFetcher(new CimdAddressPolicy(true), Duration.ofSeconds(3))) {
+            server.serveJsonOnceAllArrived("/slow.json", CimdDocumentFetcher.MAX_CONCURRENT_FETCHES, "{}");
+            int callers = CimdDocumentFetcher.MAX_CONCURRENT_FETCHES;
+            ExecutorService executor = Executors.newFixedThreadPool(callers);
+            CountDownLatch start = new CountDownLatch(1);
+            List<Future<Boolean>> results = new ArrayList<>();
+            for (int i = 0; i < callers; i++) {
+                results.add(executor.submit(() -> {
+                    start.await();
+                    try {
+                        fetcher.fetch(URI.create(server.url("/slow.json")));
+                        return true;
+                    } catch (CimdFetchException e) {
+                        return false;
+                    }
+                }));
+            }
+            start.countDown();
+            int succeeded = 0;
+            for (Future<Boolean> result : results) {
+                succeeded += result.get() ? 1 : 0;
+            }
+            executor.shutdownNow();
+
+            assertThat(succeeded).isEqualTo(callers);
+            assertThat(server.requestCount("/slow.json")).isEqualTo(CimdDocumentFetcher.MAX_CONCURRENT_FETCHES);
+        }
+    }
+
+    @Test
     void fetch_notFoundOrGone_isReportedAsGone() throws Exception {
         try (CimdStubServer server = new CimdStubServer();
              CimdDocumentFetcher fetcher = new CimdDocumentFetcher(new CimdAddressPolicy(true), TIMEOUT)) {

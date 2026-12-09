@@ -280,7 +280,7 @@ class DelegatedPassRightsTest extends AbstractRestApiScenarioTest {
         return mockMvc.perform(request.header(HttpHeaders.AUTHORIZATION, "Bearer " + bearerValue));
     }
 
-    // A refusal for a missing scope carries a challenge header; a refusal for missing rights does not.
+    // A refusal for missing rights is a 403 without a challenge header.
     private void assertForbidden(MockHttpServletRequestBuilder request, String pass) throws Exception {
         perform(request, pass)
                 .andExpect(status().isForbidden())

@@ -1,16 +1,21 @@
-# Description: What every environment shares: the application, the database migration Job, the Ingress,
-#   the PodDisruptionBudget that lets one application pod at a time be taken down, and the ConfigMap "app-config" with the settings that do not differ between environments (the prod
-#   profile, the database port, the address an instance calls its own sign-in server on, a Java heap of at most half the container's memory with the G1
-#   collector, Tomcat session metrics, an MCP server without sessions, and a management port 8081 with
-#   Prometheus metrics, while /livez and /readyz are answered on the application port, readiness
-#   including the database and the drain marker file). The generated ConfigMap name ends in a hash of
-#   its content, so a changed setting replaces the application pod. Both workloads get the same
-#   environment through one patch; LIQUIBASE_SHOULD_RUN is set on each, false on the application and
-#   true on the Job, so only the Job changes the schema; these entries win over the same name in the
-#   ConfigMap or the Secret "app". The ConfigMap and the Job carry the label
-#   "advertisement/before-app", as they have to exist before the application.
+# Description: Shared base of every environment overlay: the application, the database migration Job, the
+#   Ingress and the PodDisruptionBudget, and the ConfigMap "app-config" with the settings that do not differ
+#   between environments.
 # Usage: included by an environment overlay, never applied on its own.
 # Env: None.
+# Outputs: the ConfigMap "app-config" with SPRING_PROFILES_ACTIVE=prod, DB_PORT=5432,
+#   AUTH_INTERNAL_BASE_URL=http://localhost:8080 (the sign-in server is called by its own instance on the
+#   container port, not through the public address), MANAGEMENT_SERVER_PORT=8081 with health, metrics and
+#   prometheus exposed there, while /livez and /readyz are answered on the application port too, readiness
+#   including db and drain, MARKETPLACE_DRAIN_MARKERFILE=/tmp/draining (created by a stopping pod, see app.yaml),
+#   SERVER_TOMCAT_MBEANREGISTRY_ENABLED=true, SPRING_AI_MCP_SERVER_PROTOCOL=STATELESS (no MCP session in one
+#   instance's memory, so any instance answers any call) and JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=50.0
+#   -XX:+UseG1GC (a Java heap of at most half the container's memory with the G1 collector). The name of the
+#   generated ConfigMap ends in a hash of its content, so a changed setting replaces the application pod.
+#   Both workloads get the same environment through one patch; LIQUIBASE_SHOULD_RUN is set on each, false on
+#   the application and true on the Job, so only the Job changes the schema; these entries win over the same
+#   name in the ConfigMap or the Secret "app". The ConfigMap and the Job carry the label
+#   "advertisement/before-app", as they have to exist before the application.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:

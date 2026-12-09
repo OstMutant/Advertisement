@@ -78,7 +78,7 @@ public class AccountTools {
 
     @McpTool(name = "getMySettingsHistorySnapshot",
             description = "Returns one recorded state of the caller's page-size settings from their history, with its version. "
-                    + ToolDescriptions.SIGNED_IN + "Answers HTTP 403 when the snapshot is not visible to the caller and HTTP 404 when it is unknown. "
+                    + ToolDescriptions.SNAPSHOT_VISIBILITY
                     + "The result has snapshot, the recorded state, and version.",
             annotations = @McpTool.McpAnnotations(title = "Get a settings history snapshot", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))

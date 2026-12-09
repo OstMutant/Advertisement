@@ -31,12 +31,12 @@ storage:
 vaadin:
   productionMode: false
 
-# Developer-only pages (API flow runner) served by marketplace-rest-api
 marketplace:
   # The development administrator, created once on an empty database; the hash is the bcrypt hash of the .env ADMIN_PASSWORD.
   registration:
     bootstrap-admin-email: ${ADMIN_EMAIL:admin.en@example.com}
     bootstrap-admin-password-hash: ${ADMIN_PASSWORD_HASH:$2b$10$2JpoU3mnss4UdSvUsOPjeeJsN3cTnhmg17FDYy0zri3wb0qMp817C}
+  # Developer-only pages (API flow runner) served by marketplace-rest-api
   dev-tools:
     enabled: true
   # The sign-in server; development key and address, every value except the site client's redirect address (derived from the issuer) is overridable by its AUTH_* variable.

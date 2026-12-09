@@ -111,9 +111,9 @@ public class FeedbackApiController {
     }
 
     @Operation(operationId = "updateFeedback", summary = "Edit your own review",
-            description = "If-Match must carry the version from the review's current state. Only the author may edit, and only within the edit window.")
+            description = "If-Match must carry the version from the review's current state. Only the author may edit, and only within the edit window. A hidden review cannot be edited.")
     @ApiResponse(responseCode = "403", description = "The caller is not the author")
-    @ApiResponse(responseCode = "409", description = "The edit window has closed")
+    @ApiResponse(responseCode = "409", description = "The review is hidden, or the edit window has closed")
     @ApiResponse(responseCode = "412", description = "The version is stale")
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PutMapping("/feedback/{feedbackId}")
@@ -141,8 +141,10 @@ public class FeedbackApiController {
     }
 
     @Operation(operationId = "updateFeedbackReply", summary = "Edit your reply to a review",
-            description = "If-Match must carry the reply's current version. Only the reply's author may edit it, within the edit window.")
+            description = "If-Match must carry the reply's current version. Only the reply's author may edit it, within the edit window. A hidden reply cannot be edited.")
+    @ApiResponse(responseCode = "403", description = "The caller is not the reply's author")
     @ApiResponse(responseCode = "404", description = "The review has no reply")
+    @ApiResponse(responseCode = "409", description = "The reply is hidden, or the edit window has closed")
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PutMapping("/feedback/{feedbackId}/reply")
     @SecurityRequirement(name = "bearerKey")
@@ -156,8 +158,10 @@ public class FeedbackApiController {
     }
 
     @Operation(operationId = "deleteFeedbackReply", summary = "Delete your reply to a review",
-            description = "Only the reply's author may delete it, within the edit window.")
+            description = "Only the reply's author may delete it, within the edit window. A hidden reply cannot be deleted.")
+    @ApiResponse(responseCode = "403", description = "The caller is not the reply's author")
     @ApiResponse(responseCode = "404", description = "The review has no reply")
+    @ApiResponse(responseCode = "409", description = "The reply is hidden, or the edit window has closed")
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @DeleteMapping("/feedback/{feedbackId}/reply")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -170,6 +174,7 @@ public class FeedbackApiController {
             description = "Hides the review pending moderation. The author cannot report their own review.")
     @ApiResponse(responseCode = "403", description = "The caller is the review's author")
     @ApiResponse(responseCode = "404", description = "The review does not exist")
+    @ApiResponse(responseCode = "409", description = "The review is already hidden")
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PostMapping("/feedback/{feedbackId}/flags")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -183,6 +188,7 @@ public class FeedbackApiController {
             description = "Hides the reply pending moderation. The reply's own author cannot report it.")
     @ApiResponse(responseCode = "403", description = "The caller is the reply's author")
     @ApiResponse(responseCode = "404", description = "The review has no reply")
+    @ApiResponse(responseCode = "409", description = "The reply is already hidden")
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PostMapping("/feedback/{feedbackId}/reply/flags")
     @ResponseStatus(HttpStatus.NO_CONTENT)

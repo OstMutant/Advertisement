@@ -21,7 +21,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
-/** Plain Mockito unit test for {@link AuthorizationService}'s service-boundary checks. */
+/** Plain Mockito unit test for {@link AuthorizationService}: the rule composition over a user object, the service-boundary checks, the throwing require variants and the delegated-pass cases. */
 @ExtendWith(MockitoExtension.class)
 class AuthorizationServiceTest {
 

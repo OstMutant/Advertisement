@@ -114,6 +114,15 @@ class CimdClientResolverTest {
     }
 
     @Test
+    void resolve_nullRedirectUri_throwsInvalidDocument() {
+        server.serveJson("/client.json", """
+                {"client_id":"%s","redirect_uris":[null]}""".formatted(clientId));
+
+        assertThatThrownBy(() -> resolver.resolve(clientId))
+                .isInstanceOf(InvalidCimdDocumentException.class);
+    }
+
+    @Test
     void resolve_javascriptRedirectUri_throwsInvalidDocument() {
         server.serveJson("/client.json", """
                 {"client_id":"%s","redirect_uris":["javascript:alert(1)"]}""".formatted(clientId));
@@ -134,6 +143,14 @@ class CimdClientResolverTest {
     @Test
     void resolve_bodyNotJson_throwsInvalidDocument() {
         server.serveJson("/client.json", "not json at all");
+
+        assertThatThrownBy(() -> resolver.resolve(clientId))
+                .isInstanceOf(InvalidCimdDocumentException.class);
+    }
+
+    @Test
+    void resolve_documentThatIsNull_throwsInvalidDocument() {
+        server.serveJson("/client.json", "null");
 
         assertThatThrownBy(() -> resolver.resolve(clientId))
                 .isInstanceOf(InvalidCimdDocumentException.class);

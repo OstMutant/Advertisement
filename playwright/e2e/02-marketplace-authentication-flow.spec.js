@@ -1,35 +1,9 @@
 /* ── Header ──────────────────────────────────────────────────────────────────
- * Description: Authentication e2e coverage -- sign-up through the UI (English and Ukrainian
- *   variants), login/logout, locale persistence across re-login, a rejected wrong password and the
- *   login rate limiter. Every test is independent and uses its own freshly created account.
- *   Per test -- account creation:
- *   - "new user signs up in English -- USER role assigned, settings open, activity created": sign
- *     up a unique e-mail -> login as USER -> settings defaults -> activity (v1 created) -> logout.
- *   - "new user signs up in Ukrainian -- USER role assigned, settings open, activity created":
- *     switch to Ukrainian -> sign up a unique e-mail -> login as USER with Ukrainian session
- *     locale -> settings defaults -> activity (v1 created) -> logout.
- *   Per test -- authentication:
- *   - "user logs in with the e-mail in capitals -- cancel logout keeps session, confirm logout works": login with the address in capitals -> cancel
- *     logout dialog -> confirm logout.
- *   - "user -- locale persists across logout and re-login": login -> switch to UK -> logout ->
- *     login -> UK locale active -> switch to EN -> logout -> login -> EN locale active -> logout.
- *   - "wrong password -- ...": the sign-in server's /login page answers with the error text and the
- *     header settings button stays hidden.
- *   - "new user exceeds login attempts -- ...": sign up a unique e-mail -> 5 rejected attempts ->
- *     6th blocked -> correct password blocked, all as text on the /login page.
- *   - "user signs in through the header button -- ...": the header entry URL, the return to the
- *     original route, the signed-in e-mail in the header and the account name in its overlay.
- *   - "visitor with a Ukrainian UI -- ...": the language of the sign-in page; "user with a saved
- *     Ukrainian locale -- ...": the language of the site after the return.
- *   - "user signs out -- ...": no console error or failed response, the next sign-in asks for the password.
- *   - "a foreign continue address -- ...": the person stays on the site's own origin.
- *   - "signed-in user opens the sign-in entry again -- ...": returned to the site with no password prompt.
- *   - "user signs a native client in -- localhost port that was never registered, no scope asked, consent shows the own-data permission, Allow returns a code to that port": register a native client -> sign in through /oauth2/authorize -> consent page -> Allow -> the code and state return to the unregistered port.
- *   Per test -- API key self-service:
- *   - "user reviews and revokes own API keys": open the account API keys tab (empty state) -> two
- *     REST-issued keys listed by label and prefix, never the key value -> cancel keeps the key ->
- *     confirm revokes it -> revoked key gets 401 on REST, other key still 200 -> show-revoked toggle -> rename the own account
- *     in the Name tab -> the history breadcrumb and the view card show the new name at once.
+ * Description: Authentication e2e coverage -- account sign-up through the UI, login and logout,
+ *   locale persistence, wrong-password and rate-limit rejections, sign-in through the site header,
+ *   the sign-in server's OAuth authorization (refused clients, native clients, deleted accounts) and
+ *   API key self-service. Tests are independent and each creates the accounts it uses; the
+ *   unknown-client test uses none.
  * Usage: run via the Playwright test runner -- bash playwright/run.sh
  *   02-marketplace-authentication-flow --ux (runs alone or with any other spec), or as part of the
  *   full suite: bash playwright/run.sh e2e --ux.
@@ -43,8 +17,8 @@
  *   ./_flows/user-management.flow (runFillUserRoleFlow, runSaveUserEditFlow, closeUserOverlay),
  *   ./_flows/entity-activity.flow (openEntityActivity, closeEntityActivity).
  * Outputs: Playwright HTML report entries for each test. Creates only its own uniquely named
- *   accounts (signed up through the UI or created through the REST API) and the API keys issued
- *   for them, no other data.
+ *   accounts (signed up through the UI or created through the REST API), the API keys issued for
+ *   them and the OAuth clients its sign-in tests register; the deleted-account test deletes its own account.
  * Returns: Playwright's own pass/fail exit code convention -- 0 when every test in this file
  *   passes, non-zero otherwise.
  * ──────────────────────────────────────────────────────────────────────────── */
@@ -213,7 +187,7 @@ test.describe('Authentication flow', () => {
     await expect(page.getByRole('button', { name: SETTINGS_BUTTON })).toBeHidden();
   });
 
-  test('user signs in through the header button — entry URL carries language and route, round trip back to the original route, actor id in the view', async ({ page, createUser, baseURL }) => {
+  test('user signs in through the header button — entry URL carries language and route, round trip back to the original route, signed-in e-mail in the header, account name in the account overlay', async ({ page, createUser, baseURL }) => {
     const user = await createUser();
     const issuer = new URL(baseURL).origin;
 
@@ -414,7 +388,7 @@ test.describe('Authentication flow', () => {
     });
   });
 
-  test('visitor opens the authorize address of an unknown client — refused before login in English and Ukrainian with status 400, refused heading and alert visible, no Whitelabel page', async ({ page, browser, baseURL }) => {
+  test('visitor opens the authorize address of an unknown client — refused before login in English and Ukrainian with status 400, refused heading and alert visible, no Whitelabel page, the language the request asks for wins', async ({ page, browser, baseURL }) => {
     const AUTHORIZE = '/oauth2/authorize?response_type=code&client_id=unknown-client&redirect_uri=http%3A%2F%2Flocalhost%2Fcallback&state=x';
 
     await test.step('English page', async () => {
@@ -440,9 +414,15 @@ test.describe('Authentication flow', () => {
         await context.close();
       }
     });
+
+    await test.step('English browser, a request that asks for Ukrainian', async () => {
+      const response = await page.goto(`${AUTHORIZE}&ui_locales=uk`);
+      expect(response.status()).toBe(400);
+      await expect(page.getByRole('heading', { name: 'Вхід відхилено' })).toBeVisible();
+    });
   });
 
-  test('user signs a native client in — localhost port that was never registered, no scope asked, consent shows the own-data permission, Allow returns a code to that port', async ({ page, request, createUser, unique }) => {
+  test('user signs a native client in — localhost port that was never registered, no scope asked, consent in the language the request asks for, consent shows the own-data permission, Allow returns a code to that port', async ({ page, request, createUser, unique }) => {
     const clientName = unique('Native CLI');
     const registration = await request.post('/oauth2/register', {
       data: {
@@ -459,16 +439,24 @@ test.describe('Authentication flow', () => {
     const user = await createUser();
     const redirect = 'http://localhost:53999/callback';
 
-    await page.goto('/oauth2/authorize?' + new URLSearchParams({
+    const authorize = '/oauth2/authorize?' + new URLSearchParams({
       response_type: 'code',
       client_id: clientId,
       redirect_uri: redirect,
       state: 'native-state',
       code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
       code_challenge_method: 'S256',
-    }));
-    await runFillLoginFormFlow(page, user);
-    await page.getByRole('button', { name: /^(log in|увійти)$/i }).click();
+    });
+    await test.step('after the password, the consent page keeps the language the request asked for', async () => {
+      await page.goto(`${authorize}&ui_locales=uk`);
+      await runFillLoginFormFlow(page, user);
+      await page.getByRole('button', { name: /^(log in|увійти)$/i }).click();
+      await page.waitForURL(url => url.pathname === '/oauth2/consent', { timeout: 15000 });
+      await expect(page.getByRole('heading', { name: 'Надати доступ' })).toBeVisible();
+      await screenshot(page, 'auth-consent-uk');
+    });
+
+    await page.goto(authorize);
     await page.waitForURL(url => url.pathname === '/oauth2/consent', { timeout: 15000 });
 
     await expect(page.getByRole('heading', { name: 'Allow access' })).toBeVisible();
@@ -485,6 +473,43 @@ test.describe('Authentication flow', () => {
     expect(callback.searchParams.get('code')).toBeTruthy();
     expect(callback.searchParams.get('state')).toBe('native-state');
     expect(callback.port).toBe('53999');
+  });
+
+  test('visitor whose account is deleted while signed in at the sign-in server only — Log In on the site asks for the password again', async ({ page, request, createUser, adminKey, unique }) => {
+    const redirect = 'http://localhost:53999/callback';
+    const registration = await request.post('/oauth2/register', {
+      data: {
+        client_name: unique('Deleted account CLI'),
+        redirect_uris: [redirect],
+        token_endpoint_auth_method: 'none',
+        grant_types: ['authorization_code', 'refresh_token'],
+        response_types: ['code'],
+      },
+    });
+    expect(registration.status()).toBe(201);
+    const { client_id: clientId } = await registration.json();
+    const user = await createUser();
+
+    await page.goto('/oauth2/authorize?' + new URLSearchParams({
+      response_type: 'code',
+      client_id: clientId,
+      redirect_uri: redirect,
+      state: 'deleted-account-state',
+      code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+      code_challenge_method: 'S256',
+    }));
+    await runFillLoginFormFlow(page, user);
+    await page.getByRole('button', { name: /^(log in|увійти)$/i }).click();
+    await page.waitForURL(url => url.pathname === '/oauth2/consent', { timeout: 15000 });
+
+    const deleted = await request.delete(`/api/users/${user.id}`, { headers: { Authorization: `Bearer ${adminKey}` } });
+    expect(deleted.status()).toBe(204);
+
+    await page.goto('/');
+    await page.getByRole('button', { name: /^(log in|увійти)$/i }).first().click();
+    await page.waitForURL(url => url.pathname === '/login', { timeout: 15000 });
+    await expect(page.getByLabel(/^(password|пароль)$/i)).toBeVisible();
+    await screenshot(page, 'auth-deleted-account-asks-password');
   });
 
 });

@@ -33,9 +33,9 @@ passes to the site, web-chat assistants and the REST API (only in a servlet appl
 - **Passes** (`token/`): the audience is the requested `resource` (default `/mcp`) and `client_id` is added, no role;
   a public client refreshes by `client_id` alone, each refresh token once — a second use revokes the whole grant
   (`RefreshTokenReuseGuard`).
-- **Limits** (`limits/OpenEntranceLimitFilter`, `cimd/CimdDocumentFetcher`): per client address, registrations and requests naming a URL client are counted and answered 429 over the limit (`marketplace.auth.limits.*`); at most 8 client metadata documents are fetched at once and a refused document is remembered for a minute.
+- **Limits** (`limits/OpenEntranceLimitFilter`, `cimd/CimdRegisteredClientRepository`, `cimd/CimdDocumentFetcher`): per client address, the filter counts registrations and each fetch of a client metadata document is counted where it happens, both answered 429 over the limit (`marketplace.auth.limits.*`); at most 8 documents are fetched at once, a refused or unreachable document is remembered for a minute, and a client whose document was found gone or invalid stays withdrawn in the store.
 - **The site's own client** (`services/SiteClientRegistrar`, `config/SiteClientProperties`): at start the confidential client `marketplace-site` (id in `platform-commons`' `AuthServerClients`) is stored with its secret hashed, so the site signs in through the server it runs.
-- **Consent data** (`services/SignInClientService`, `spi/SignInClientPortImpl`): from the client repository and the pending authorization, the client's name and where that authorization sends the access, for the consent page of `marketplace-app`.
+- **Consent data** (`services/SignInClientService`, `spi/SignInClientPortImpl`): from the client repository and the pending authorization, the client's name and where that authorization sends the access, the host of a URL client id and the languages the request asked for, for the consent page of `marketplace-app`.
 - **Clean-up** (`services/AuthorizationServerCleanupService`, on the shared `app.cleanup` schedule): expired authorizations,
   clients no authorization refers to (never the site client), consents of missing clients and used-token records.
 

@@ -255,6 +255,15 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
                 .andExpect(status().isNotFound());
     }
 
+    @Test
+    void owner_onUnknownSnapshot_isForbidden() throws Exception {
+        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        String adUrl = ADS + "/" + createAd(owner, "Snapshot");
+
+        mockMvc.perform(get(adUrl + "/history/" + UNKNOWN_ID).header(HttpHeaders.AUTHORIZATION, bearer(owner)))
+                .andExpect(status().isForbidden());
+    }
+
     // ── update ───────────────────────────────────────────────────────────
 
     @Test

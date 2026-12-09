@@ -10,7 +10,7 @@
 #   Override via BUILD_CONTAINER_NAME (see Env below) when a caller needs to run this script
 #   concurrently with another invocation of itself -- e.g. scripts/deploy-and-run/run.sh's own
 #   internal call, which must not collide with a caller-level direct build-and-test.sh invocation
-#   running at the same time (see scripts/DECISIONS.md).
+#   running at the same time (see .claude/nav/adr-index.md).
 # Usage: bash scripts/build-and-test/run.sh [--reset-cache] [--rebuild-image] [--unit|--no-unit]
 #   [--integration|--no-integration] [--unit-test <module-or-class>]
 #   [--integration-test <scenario-or-class>] [--sandbox|--no-sandbox] [--archunit-metrics]
@@ -140,10 +140,7 @@ RUN_INTEGRATION="$(grep '^integration=' "$PROPS_FILE" | cut -d= -f2)"
 
 RESET_CACHE=false
 REBUILD_IMAGE=false
-# Default on everywhere except GITHUB_ACTIONS -- confirmed needed on a real Docker Desktop/WSL2
-# developer machine (not just an isolated AI sandbox) whenever this container's own nested
-# Testcontainers run needs docker.sock mounted in; --sandbox/--no-sandbox below can still override
-# either way.
+# Default on everywhere except GITHUB_ACTIONS; --sandbox and --no-sandbox below override it either way.
 if [ -n "${GITHUB_ACTIONS:-}" ]; then
   SANDBOX=false
 else
@@ -242,51 +239,20 @@ SANDBOX_ENV=()
 [ -n "${TESTCONTAINERS_RYUK_DISABLED:-}" ] && SANDBOX_ENV+=(-e "TESTCONTAINERS_RYUK_DISABLED=$TESTCONTAINERS_RYUK_DISABLED")
 [ -n "${INTEGRATION_TESTS_POSTGRES_FIXED_PORT:-}" ] && SANDBOX_ENV+=(-e "INTEGRATION_TESTS_POSTGRES_FIXED_PORT=$INTEGRATION_TESTS_POSTGRES_FIXED_PORT")
 
-# No mkdir -p here -- the later `docker cp` (see below) creates its destination directory itself,
-# so a raw bash `mkdir -p` this early against a WSL/Windows-drive host path was pure redundancy,
-# vulnerable to the docker-desktop-bind-mounts issue documented in .claude/nav/adr-index.md.
+# No mkdir -p here: the later docker cp creates its destination itself, and a raw mkdir on a Windows-drive host path can fail.
 
 # ── Pipe sources + build (+ optional unit/integration tests) ─────────────────
-# Tars only what this run actually needs inside the container: build.sh itself (the entry point
-# the container executes below, via bash -c), the root build files, each module's own directory,
-# and docs/api-collections (the REST API module packs the flow runner page and the Postman
-# collection from it) -- never the whole repo.
-# .env is included even though `mvn install` itself never reads it --
-# integration-tests' own SharedEnvConfig reads it at test-runtime (POSTGRES_IMAGE for
-# Testcontainers), walking up from the JVM's working directory; missing it doesn't fail the build,
-# it fails every single integration test at startup with a hard-to-read NoClassDefFoundError/
-# IllegalStateException (confirmed directly -- this was left out once, and it broke exactly this
-# way). An include-list instead of an ever-growing exclude-list also
-# structurally avoids a real, confirmed Windows/WSL failure: tar (via WSL) has been observed unable
-# to read a file that another process (e.g. a `docker cp` from an unrelated script) still holds a
-# lock on (Permission denied) -- a file outside this include-list simply never gets read, whatever
-# it is. Module list is derived from the root pom.xml's own <module> entries so it can never drift
-# out of sync with the real reactor (matching build.sh's own per-module loop for target-classes).
+# Tars only what this run needs: build.sh, the root build files, each module's directory and docs/api-collections; .env too, which the integration tests read at run time. An include-list also avoids tar failing on a file another process holds locked.
+# The module list comes from the root pom.xml, so it cannot drift from the real reactor.
 MODULES=$(grep -oE '<module>[^<]+</module>' "$ROOT/pom.xml" | sed -E 's#</?module>##g')
 
-# No --rm here (unlike before) -- Surefire reports are pulled out via `docker cp` after this
-# container exits, the same workaround playwright/run.sh already uses, since a host-path bind
-# mount (-v host:container) resolves against the wrong filesystem when the caller is itself a
-# Docker container (e.g. this claude-dev sandbox) -- confirmed directly: an earlier -v attempt
-# here left the mount empty. The container is removed explicitly right after the copy instead.
-# Defensive rm before create -- a prior run that was interrupted or failed before reaching its own
-# cleanup below (e.g. the container-name conflict this same variable was introduced to prevent)
-# would otherwise leave a stale container behind that blocks every subsequent run with the same
-# name, requiring manual `docker rm` to recover.
-# test-reports is a shared named Docker volume (never a WSL/Windows-drive path) that build.sh
-# writes its reports into directly at /reports/$BUILD_CONTAINER_NAME -- wiped before every run so
-# nothing stale from a previous run under this same container name lingers; everything under it
-# gets freshly regenerated by whichever of RUN_UNIT/RUN_INTEGRATION/ARCHUNIT_METRICS is actually
-# set this time, same "wipe the whole thing, simpler than tracking per-category overlap" choice
-# clean.bat already makes for the host-side copies. Scoped to this run's own
-# /reports/$BUILD_CONTAINER_NAME/ subfolder, never the whole volume -- a second, concurrent
-# invocation under a different BUILD_CONTAINER_NAME (e.g. deploy-and-run.sh's own internal call,
-# which already uses a distinct name to avoid a Docker container-name collision) writes to its own
-# separate namespace in the same volume and must never wipe this one's in-progress data.
+# This run's own /reports/$BUILD_CONTAINER_NAME folder in the shared volume is wiped before the run, never the whole volume, so a concurrent run under another name keeps its data.
 docker run --rm -v "${TEST_REPORTS_VOLUME:-test-reports}:/reports" "$BUILD_IMAGE" bash -c "rm -rf /reports/$BUILD_CONTAINER_NAME" 2>/dev/null || true
 
+# A stale container of the same name from an interrupted run is removed first, as it would block every later run.
 docker rm -f "$BUILD_CONTAINER_NAME" 2>/dev/null || true
 set +e
+# No --rm: the reports are pulled out with docker cp after the container exits (a host-path bind mount fails when the caller is itself a container); the container is removed after the copy.
 tar -czf - --exclude='*/target' --exclude='marketplace-app/src/main/frontend/generated' \
   -C "$ROOT" pom.xml mvnw .mvn lombok.config .env scripts/build-and-test/build.sh docs/api-collections $MODULES \
   | docker run -i \
@@ -311,13 +277,7 @@ tar -czf - --exclude='*/target' --exclude='marketplace-app/src/main/frontend/gen
 BUILD_EXIT=$?
 set -e
 
-# Only the default-named invocation (the one run-all-tests.sh/a plain caller triggers directly,
-# which actually runs tests) lands in the shared scripts/build-and-test/reports/ -- a second,
-# concurrent invocation under a different name (e.g. deploy-and-run.sh's own internal
-# --no-unit --no-integration build) gets its own namespaced subfolder instead, so it never
-# overwrites the real invocation's build-info.txt/reports with its own empty ones (confirmed
-# real: exactly this collision happened before this fix, deploy's own no-op build-info.txt landed
-# on top of the real test run's).
+# Only the default-named invocation copies into the shared scripts/build-and-test/reports/; one under another name gets its own subfolder, so it cannot overwrite the real run's build-info.txt and reports.
 if [ "$BUILD_CONTAINER_NAME" = "advertisement-build-only" ]; then
   HOST_REPORT_DEST="$REPORT_DIR"
   HOST_LOGS_DEST="$ROOT/scripts/logs/build-and-test"
@@ -325,32 +285,17 @@ else
   HOST_REPORT_DEST="$REPORT_DIR/$BUILD_CONTAINER_NAME"
   HOST_LOGS_DEST="$ROOT/scripts/logs/build-and-test/$BUILD_CONTAINER_NAME"
 fi
-# No `mkdir -p` here -- `docker cp` creates the destination directory (and any missing
-# intermediates) itself when it doesn't exist, so the raw bash `mkdir -p` was pure redundancy that
-# cost every caller a real filesystem write against a WSL/Windows-drive host path -- confirmed
-# directly to fail with "Permission denied" on a real Docker Desktop/WSL2 machine due to the
-# docker-desktop-bind-mounts issue (see .claude/nav/adr-index.md), which crashed the whole build under
-# `set -e`. `docker cp` itself is daemon-mediated and not subject to that bug.
-# Two separate copies -- LOGS_DIR (build-info.txt, logs/*.log -- raw process narration) and
-# REPORTS_DIR (surefire/, it-mirror/, architecture-metrics.json -- actual test results) are
-# separate top-level paths inside the container specifically so each can go to its own separate
-# host destination here, without any exclusion logic.
+# No mkdir -p here: docker cp creates the destination (a raw mkdir on a Windows-drive host path can fail with Permission denied under set -e).
+# Two copies, because LOGS_DIR (process logs) and REPORTS_DIR (test results) are separate paths in the container and go to separate host destinations.
 docker cp "$BUILD_CONTAINER_NAME":/reports/logs/"$BUILD_CONTAINER_NAME"/. "$HOST_LOGS_DEST/" 2>/dev/null || true
 write_session_info "$HOST_LOGS_DEST" build-and-test
 docker cp "$BUILD_CONTAINER_NAME":/reports/"$BUILD_CONTAINER_NAME"/. "$HOST_REPORT_DEST/" 2>/dev/null || true
-# Only attempted when integration tests actually ran -- otherwise there's nothing in the
-# container's it-mirror to copy. Same reasoning as above -- no `mkdir -p` before this `docker cp`
-# either. integration-tests/reports/ gets only the surefire/ result (it-mirror no longer contains a
-# run.log of its own -- see build.sh); its matching log is not duplicated under a third location --
-# it's already at $HOST_LOGS_DEST/integration-tests.log (copied above), no separate
-# integration-tests-specific logs folder needed for one file.
+# Only when integration tests ran: integration-tests/reports/ gets the surefire/ result only; its log is already in $HOST_LOGS_DEST/integration-tests.log.
 if [ "$RUN_INTEGRATION" = "true" ]; then
   docker cp "$BUILD_CONTAINER_NAME":/reports/"$BUILD_CONTAINER_NAME"/it-mirror/. "$ROOT/integration-tests/reports/" 2>/dev/null || true
 fi
 
-# Always remove the container after the copies above -- no post-copy verification (removed per
-# direct instruction: a timing-sensitive check was producing false failures under load even when
-# the copy had genuinely succeeded, just slightly later than an arbitrary timeout allowed).
+# Always remove the container after the copies; no post-copy check, which gave false failures under load.
 docker rm -f "$BUILD_CONTAINER_NAME" >/dev/null 2>&1 || true
 
 # ── Keep the build environment clean: prune dangling images (never containers/volumes --

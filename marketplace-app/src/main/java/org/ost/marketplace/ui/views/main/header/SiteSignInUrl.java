@@ -4,6 +4,7 @@ import com.vaadin.flow.component.UI;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import lombok.NonNull;
+import org.ost.platform.core.AuthServerParameters;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -17,7 +18,7 @@ public final class SiteSignInUrl {
 
     public static String of(@NonNull Locale locale, @NonNull String currentPath) {
         return ENTRY
-                + "?ui_locales=" + URLEncoder.encode(locale.toLanguageTag(), StandardCharsets.UTF_8)
+                + "?" + AuthServerParameters.UI_LOCALES + "=" + URLEncoder.encode(locale.toLanguageTag(), StandardCharsets.UTF_8)
                 + "&continue=" + URLEncoder.encode(currentPath, StandardCharsets.UTF_8);
     }
 

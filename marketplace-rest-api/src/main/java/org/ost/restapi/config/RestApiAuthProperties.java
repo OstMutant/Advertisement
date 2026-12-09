@@ -7,12 +7,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import java.util.List;
 
-/**
- * Binds the {@code marketplace.auth.*} keys the REST API reads: passes are accepted only when {@code issuer} is set;
- * an unset {@code internal-base-url} is the issuer, an unset {@code jwk-set-uri} (where the signing keys are fetched)
- * is {@code /oauth2/jwks} under that base address, and unset {@code audiences} are the issuer's {@code /api} and
- * {@code /mcp} addresses.
- */
+/** Binds the {@code marketplace.auth.*} keys the REST API reads; an unset {@code internal-base-url}, {@code jwk-set-uri} and {@code audiences} take values derived from {@code issuer}. */
 @ConfigurationProperties(prefix = "marketplace.auth")
 public record RestApiAuthProperties(String issuer, String internalBaseUrl, List<String> audiences, String jwkSetUri) {
 

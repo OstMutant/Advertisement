@@ -15,7 +15,7 @@
 
     <artifactId>auth-spring-boot-starter</artifactId>
     <name>Auth Spring Boot Starter</name>
-    <description>Auto-configures the credential domain: API keys, and later the sign-in server</description>
+    <description>Auto-configures the credential domain: API keys and the sign-in server</description>
 
     <properties>
         <architecture.boundedContext>starter</architecture.boundedContext>

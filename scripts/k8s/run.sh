@@ -1,25 +1,9 @@
 #!/usr/bin/env bash
 # ── Header ──────────────────────────────────────────────────────────────────
-# Description: Deploys the application with its base services (PostgreSQL and SeaweedFS) and an ingress
-#   controller into the local kind cluster, for verification only. It checks that PostgreSQL answers
-#   "SELECT 1" and that the SeaweedFS shell lists the bucket, then runs the database migrations in a
-#   Job (after waiting for one still running) and changes the application only after it succeeded, and
-#   checks that the application answers GET /readyz through the ingress over plain HTTP and over HTTPS
-#   (with the certificate of the Secret "app-tls"), that the disruption budget allows one pod to be
-#   taken down, that other pods are refused the database, the storage and the application's ports, that the ingress spreads new users over two pods and keeps each on one, that MCP calls without a session are answered, that the SeaweedFS master UI
-#   answers on http://s3-admin.localhost:8091, that the session cookie over HTTPS is Secure, that the
-#   plain-HTTP port gives no Prometheus metrics, that the plain-HTTP address is the issuer of the
-#   sign-in server and the site's sign-in goes to it, and that the cluster accepts the production-like
-#   overlay in a dry run. It also installs the metrics-server and the web interface Headlamp (no login,
-#   full control of the cluster), and checks that node usage figures are served, that the autoscaler
-#   reads the CPU and memory use of the application pods, that Headlamp lists
-#   the namespaces and that a pod of the cluster cannot reach it. In Kubernetes it acts only on cluster
-#   "advertisement" (context kind-advertisement, node container advertisement-control-plane):
-#   namespaces advertisement-dev, traefik and headlamp, the metrics-server in "kube-system", the
-#   cluster-wide access objects, IngressClass and APIService these components need, and a dry run in
-#   "default"; first brings up whatever of the cluster, node and namespaces is missing or stopped.
-#   After every check passed it removes the settings objects no workload reads and the application
-#   images of earlier runs.
+# Description: Deploys the application with PostgreSQL, SeaweedFS, the ingress controller, metrics-server
+#   and the Headlamp web interface into the local kind cluster "advertisement", then runs the checks
+#   listed under Outputs; for verification only. Changes the application only after the database
+#   migrations succeeded, and removes unused settings and older images only after every check passed.
 # Usage: bash scripts/k8s.sh -- builds, deploys and checks; takes no arguments, safe to repeat.
 # Uses: scripts/utils/agentic-output.sh (the result blocks), scripts/utils/env-file.sh (read_env_value),
 #   scripts/utils/seaweedfs-bucket.sh (run by the bucket Job), bash, kind, docker, docker buildx
@@ -36,37 +20,50 @@
 #   in the ConfigMap "kubeadm-config" of "kube-system", the root Dockerfile with the repo source it
 #   builds.
 # Outputs: one AGENTIC_SUCCESS_BLOCK line on stdout after each step, or an AGENTIC_ERROR_BLOCK line for
-#   the step that failed; the ConfigMap "seaweedfs-bucket-script"; the cluster created if missing, its
-#   node container started if stopped, its kubeconfig entry written again and made the current context,
-#   the namespaces created if missing; docker buildx installed into ~/.docker/cli-plugins/ and the
-#   Dockerfile's base images pulled if missing; the image "advertisement-marketplace-app" built (tags
-#   "k8s" and the first 12 characters of its image id) and loaded into the cluster; after every check
-#   passed, the earlier tags of that image removed here and in the node; the ingress controller, the
-#   metrics-server and Headlamp (on http://localhost:8466); Secrets "db", "storage" and "app" (values
-#   from .env, handed over through owner-only temporary files removed on exit) and "app-tls" (a
-#   self-signed certificate for localhost, created when missing or expiring within 30 days),
-#   StatefulSets "db" and "seaweedfs", Deployment "app" with its PodDisruptionBudget and
-#   HorizontalPodAutoscaler, the network policies of the application and the services, their Services, the Ingresses, a ConfigMap
-#   "app-config-<hash>" (the ones neither workload reads are removed), Job "seaweedfs-bucket" and Job
-#   "migrate" (both replaced by a new one on every run); the database schema brought up to date by the
-#   Job "migrate", with the administrator account created while the user table is empty; the
-#   application on http://localhost:8091 and https://localhost:8443, the S3 port on 9091, the SeaweedFS
-#   master UI on http://s3-admin.localhost:8091; progress and check results on stdout, errors, the log
-#   of a bucket or migration Job that did not complete and of an application or component that did not
-#   start on stderr; the full log and description of a migration Job that did not complete in
-#   scripts/logs/k8s/migrate-<time>.log. Waits up to 120 s for the cluster API, then up to 120 s for the node, up to 300 s
-#   for each rollout and for the bucket Job, up to 1320 s for the migration Job and as long again for
-#   one still running, up to 300 s for its removal, up to 120 s for the usage figures and as long for
-#   the autoscaler's readings, up to 60 s for the disruption budget, and starts
-#   retries of each checked address for up to 60 s (10 s per attempt), as long for pods to be refused
-#   by Headlamp. A changed Secret "db", "storage" or "app" replaces the pods that read it; a changed
-#   database name, user or password, or administrator email or password hash, is not applied to an
-#   existing database volume; a previous bucket stays.
+#   the step that failed; progress and check results on stdout, errors, the log of a bucket or migration
+#   Job that did not complete and of an application or component that did not start on stderr; the full
+#   log and description of a migration Job that did not complete in scripts/logs/k8s/migrate-<time>.log.
+#   Acts only on the kind cluster "advertisement" (context kind-advertisement, node container
+#   advertisement-control-plane): the cluster created if missing, its node container started if stopped,
+#   its kubeconfig entry written again and made the current context; in it the namespaces
+#   advertisement-dev, traefik and headlamp created if missing, the metrics-server in "kube-system", the
+#   cluster-wide access objects, IngressClass and APIService these components need, and a dry run in
+#   "default". Docker buildx installed into ~/.docker/cli-plugins/ and the Dockerfile's base images pulled
+#   if missing; the image "advertisement-marketplace-app" built (tags "k8s" and the first 12 characters of
+#   its image id) and loaded into the cluster; after every check passed, the earlier tags of that image
+#   removed here and in the node. Created or replaced: the ConfigMap "seaweedfs-bucket-script"; Secrets
+#   "db", "storage" and "app" (values from .env, handed over through owner-only temporary files removed on
+#   exit) and "app-tls" (a self-signed certificate for localhost, created when missing or expiring within
+#   30 days); StatefulSets "db" and "seaweedfs"; Deployment "app" with its PodDisruptionBudget and
+#   HorizontalPodAutoscaler; the network policies of the application and the services; their Services and
+#   the Ingresses; a ConfigMap "app-config-<hash>" (the ones neither workload reads are removed); Job
+#   "seaweedfs-bucket" and Job "migrate" (both replaced by a new one on every run); the ingress controller,
+#   the metrics-server and Headlamp (on http://localhost:8466, no login, full control of the cluster). The
+#   database schema is brought up to date by the Job "migrate", with the administrator account created
+#   while the user table is empty. Endpoints: the application on http://localhost:8091 and
+#   https://localhost:8443, the S3 port on 9091, the SeaweedFS master UI on http://s3-admin.localhost:8091.
+#   Changed settings: a changed Secret "db", "storage" or "app" replaces the pods that read it; a changed
+#   database name, user or password, or administrator email or password hash, is not applied to an existing
+#   database volume; a previous bucket stays.
+#   Checks: PostgreSQL answers "SELECT 1" and the SeaweedFS shell lists the bucket; the disruption budget
+#   allows one pod to be taken down; other pods are refused the database, the storage and the application's
+#   ports; the application answers GET /readyz through the ingress over plain HTTP and over HTTPS (with the
+#   certificate of the Secret "app-tls"); the ingress spreads new users over two pods and keeps each on one;
+#   MCP calls without a session are answered; the SeaweedFS master UI answers; the session cookie over HTTPS
+#   is Secure; the plain-HTTP port gives no Prometheus metrics; the plain-HTTP address is the issuer of the
+#   sign-in server and the site's sign-in goes to it; node usage figures are served; the autoscaler reads the
+#   CPU and memory use of the application pods; Headlamp answers and lists the namespaces, and a pod of the
+#   cluster cannot reach it; the production-like overlay passes a dry run.
 # Returns: 0 when everything is deployed and passes its checks; 1 on a missing setting or SeaweedFS
 #   image tag, arguments given, an existing cluster without the port mappings, a cluster API not ready
 #   in time, an incomplete bucket Job, a migration Job that fails or does not end in time (an earlier
 #   one still running is left to run), an application or component that does not start, usage figures
 #   or the autoscaler's readings not served in time or a failed check; otherwise the failing command's status.
+#   Timeouts: 120 s for the cluster API, then as long for the node; 300 s for each rollout, for the bucket
+#   Job and for removing a migration Job; 1320 s for the migration Job and as long again for one still
+#   running; 120 s for the usage figures and as long for the autoscaler's readings; 60 s for the disruption
+#   budget; retries of each checked address for up to 60 s (10 s per attempt), as long for pods to be refused
+#   by Headlamp.
 # ────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 SECONDS=0

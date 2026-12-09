@@ -17,7 +17,7 @@ import java.util.List;
 
 /** Binds the marketplace.auth.* keys the sign-in server reads; signingKey is the Base64 of the PKCS#8 RSA private key. */
 @ConfigurationProperties(prefix = "marketplace.auth")
-public record AuthServerProperties(String issuer, String internalBaseUrl, String signingKey, String signingKeyId,
+public record AuthServerProperties(String issuer, String signingKey, String signingKeyId,
                                    Duration accessTokenTtl, Duration refreshTokenTtl, List<String> audiences) {
 
     public AuthServerProperties {
@@ -25,9 +25,6 @@ public record AuthServerProperties(String issuer, String internalBaseUrl, String
         Assert.hasText(signingKey, "marketplace.auth.signing-key must be set");
         Assert.hasText(signingKeyId, "marketplace.auth.signing-key-id must be set");
         issuer = StringUtils.trimTrailingCharacter(issuer, '/');
-        if (!StringUtils.hasText(internalBaseUrl)) {
-            internalBaseUrl = issuer;
-        }
         if (accessTokenTtl == null) {
             accessTokenTtl = Duration.ofMinutes(15);
         }

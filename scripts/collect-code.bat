@@ -167,14 +167,10 @@ for /f "delims=" %%A in ('dir /S /B ".claude\nav\*.md" 2^>nul') do (
 :after_claude_context
 
 if "%CLAUDE_ONLY%"=="1" (
-    REM 3c. Add every CLAUDE.md across the project, root plus every module -- the full-project
-    REM scan above is skipped entirely in this mode, so it needs its own explicit collection call
-    REM here instead of relying on the general *.md pattern to pick these up.
+    REM 3c. Add every CLAUDE.md, root plus every module: the full-project scan above is skipped in this mode.
     call :FindFiles "CLAUDE.md"
 
-    REM 3d. Add the Claude memory snapshot at private\claude\memory\ -- bypasses :FindFiles's own
-    REM \private\ exclusion, which is deliberate for the full-project bundle, since this
-    REM inclusion is intentional and scoped to --claude-only mode only.
+    REM 3d. Add the Claude memory snapshot at private\claude\memory\, bypassing the \private\ exclusion of :FindFiles; only in --claude-only mode.
     for /f "delims=" %%A in ('dir /S /B "private\claude\memory\*.md" 2^>nul') do (
         echo %%A >> "%FILE_LIST%"
     )

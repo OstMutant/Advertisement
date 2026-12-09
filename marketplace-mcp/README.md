@@ -25,7 +25,7 @@ that API: no persistence, no Vaadin, and no project dependency at all.
 - A request check on the `Origin` header (`McpOriginFilter`): a request without `Origin` passes, one whose
   `Origin` is not in `marketplace.mcp.allowed-origins` is answered with 403 before a session opens. The
   allowed origins are never derived from the request's `Host`.
-- The `marketplace.auth.issuer` and `marketplace.auth.internal-base-url` settings, the same keys the REST adapter and the sign-in server read.
+- The `marketplace.auth.issuer` setting, which the REST adapter and the sign-in server read, and `marketplace.auth.internal-base-url`, which the REST adapter and this module read.
 - Two settings: `marketplace.mcp.rest-base-url`, naming where the REST API it wraps is reachable, and
   `marketplace.mcp.allowed-origins`, the browser origins allowed to call `/mcp` (default `http://localhost:*`
   and `http://127.0.0.1:*`; a `*` after the colon matches any port).

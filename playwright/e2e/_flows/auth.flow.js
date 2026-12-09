@@ -20,6 +20,10 @@ const PASSWORD_LABEL = /^(password|пароль)$/i;
 /**
  * Reaches the sign-in server's /login page (through the header login button unless the browser is
  * already on it) and fills in the given user's email and password.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: a screenshot named auth-fill-credentials-entered.
+ * Returns: resolves once both fields are filled; nothing is submitted here.
  * @param {import('@playwright/test').Page} page
  * @param {{email: string, password: string}} user
  * @returns {Promise<void>}
@@ -44,6 +48,10 @@ const TAB_LABELS = {
 
 /**
  * Submits the sign-in page and asserts the return to the site with the post-login header/tabs match the user's role and locale.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: a screenshot named auth-submit-logged-in.
+ * Returns: resolves when every assertion passes; throws on a failed assertion or timeout.
  * @param {import('@playwright/test').Page} page
  * @param {import('@playwright/test').Expect} expect
  * @param {{role: string, locale: string}} user
@@ -69,6 +77,10 @@ async function runSubmitLoginFlow(page, expect, user, locale = user.locale) {
 
 /**
  * Opens the logout confirmation dialog and cancels it, asserting the user stays logged in.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: screenshots named auth-logout-cancel-dialog and auth-logout-cancel-stays-logged-in.
+ * Returns: resolves when the user is still logged in; throws on a failed assertion or timeout.
  * @param {import('@playwright/test').Page} page
  * @param {import('@playwright/test').Expect} expect
  * @returns {Promise<void>}
@@ -86,6 +98,10 @@ async function runCancelLogoutFlow(page, expect) {
 
 /**
  * Opens the logout confirmation dialog, confirms it, and asserts the user is logged out.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: screenshots named auth-logout-confirm-dialog and auth-logout-logged-out.
+ * Returns: resolves when the logged-out state is asserted; throws on a failed assertion or timeout.
  * @param {import('@playwright/test').Page} page
  * @param {import('@playwright/test').Expect} expect
  * @returns {Promise<void>}

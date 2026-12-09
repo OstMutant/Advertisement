@@ -24,7 +24,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
-/** Ties what the tool descriptions say a sign-in pass cannot do to what REST answers: every tool marked as role-only or key-only refuses an administrator's pass and does not refuse that administrator's API key. */
+/** Ties what the tool descriptions say a sign-in pass cannot do to what REST answers: every tool marked as role-only or key-only refuses an administrator's pass and does not refuse that administrator's API key, and a refused review of one's own provider profile carries the server's reason. */
 @TestPropertySource(properties = "spring.ai.mcp.server.protocol=STREAMABLE")
 @ImportAutoConfiguration({
         McpServerSpecificationFactoryAutoConfiguration.class,
@@ -71,6 +71,18 @@ class McpToolRightsTest extends AbstractMcpEndToEndTest {
             softly.assertThat(answer(tool, args, pass)).as("%s with an administrator's pass", tool).startsWith("HTTP 403");
             softly.assertThat(answer(tool, args, "Bearer " + rawKey)).as("%s with that administrator's key", tool).doesNotStartWith("HTTP 403");
         }));
+    }
+
+    @Test
+    void refusalOfOnesOwnProfileReview_carriesTheServersReason() throws Exception {
+        String bearer = "Bearer " + rawKey;
+        long profileId = mcp.callTool("createProviderProfile", "{\"kind\":\"MASTER\"}", bearer)
+                .path("structuredContent").path("item").path("id").asLong();
+
+        String refusal = answer("createProviderProfileFeedback",
+                "{\"id\":%d,\"rating\":5,\"text\":\"Reviewing my own profile\"}".formatted(profileId), bearer);
+
+        assertThat(refusal).startsWith("HTTP 403").contains("Cannot review your own provider profile");
     }
 
     private Set<String> markedTools() throws Exception {

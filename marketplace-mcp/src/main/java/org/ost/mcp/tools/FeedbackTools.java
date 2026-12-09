@@ -29,8 +29,7 @@ public class FeedbackTools {
                     + "The list is public, no sign-in is needed. Page size is not a parameter: it comes from the caller's saved "
                     + "settings. A hidden review carries no rating and no text. "
                     + ToolDescriptions.TOTAL_COUNT_NOTE
-                    + "The result has items, totalCount, page, returned, "
-                    + "hasMore and nextPage; when hasMore is true call again with page = nextPage to continue.",
+                    + ToolDescriptions.PAGED_RESULT,
             annotations = @McpTool.McpAnnotations(title = "List provider profile reviews", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
     public CallToolResult listProviderProfileFeedback(
@@ -55,6 +54,7 @@ public class FeedbackTools {
     @McpTool(name = "createProviderProfileFeedback",
             description = "Leaves a review on one provider profile. " + ToolDescriptions.SIGNED_IN
                     + "rating is an integer from 1 to 5 and text is required and must not be blank. "
+                    + "The owner of the profile cannot review it (HTTP 403), a second review of the same profile by the same caller is refused with HTTP 409, and a daily limit applies (HTTP 429). "
                     + "The result has status and item of the new review; the version is item.version.",
             annotations = @McpTool.McpAnnotations(title = "Review a provider profile", readOnlyHint = false,
                     destructiveHint = false, idempotentHint = false, openWorldHint = false))
@@ -68,7 +68,7 @@ public class FeedbackTools {
 
     @McpTool(name = "updateFeedback",
             description = "Changes the rating and text of one review: an integer rating from 1 to 5 and a non-blank text. "
-                    + "Only the review's author may edit it, only within the edit window; the REST API refuses later edits. " + ToolDescriptions.SIGNED_IN
+                    + "Only the review's author may edit it, only within the edit window; the REST API refuses later edits. " + ToolDescriptions.HIDDEN_IS_FROZEN + ToolDescriptions.SIGNED_IN
                     + "etag is the version of the review from listProviderProfileFeedback, sent as If-Match; a stale version is refused with HTTP 412. "
                     + "The result has status and item of the updated review; the new version is item.version.",
             annotations = @McpTool.McpAnnotations(title = "Update a review", readOnlyHint = false,
@@ -97,7 +97,7 @@ public class FeedbackTools {
 
     @McpTool(name = "updateFeedbackReply",
             description = "Changes the text of the provider's reply to one review; text must not be blank. "
-                    + "Only the reply's author may edit it, only within the edit window; the REST API refuses later edits. " + ToolDescriptions.SIGNED_IN
+                    + "Only the reply's author may edit it, only within the edit window; the REST API refuses later edits. " + ToolDescriptions.HIDDEN_IS_FROZEN + ToolDescriptions.SIGNED_IN
                     + "etag is the version of the reply from listProviderProfileFeedback, sent as If-Match; a stale version is refused with HTTP 412. "
                     + "The result has status and item of the updated reply; the new version is item.version.",
             annotations = @McpTool.McpAnnotations(title = "Update a review reply", readOnlyHint = false,
@@ -111,7 +111,7 @@ public class FeedbackTools {
     }
 
     @McpTool(name = "deleteFeedbackReply",
-            description = "Deletes the provider's reply to one review. Only the reply's author may call it. " + ToolDescriptions.SIGNED_IN
+            description = "Deletes the provider's reply to one review. Only the reply's author may call it. Only within the edit window; afterwards the call is refused with HTTP 409. " + ToolDescriptions.HIDDEN_IS_FROZEN + ToolDescriptions.SIGNED_IN
                     + "No version check is made, so no etag is needed. "
                     + "The result has status.",
             annotations = @McpTool.McpAnnotations(title = "Delete a review reply", readOnlyHint = false,
@@ -125,6 +125,7 @@ public class FeedbackTools {
     @McpTool(name = "flagFeedback",
             description = "Flags one review for moderation. " + ToolDescriptions.SIGNED_IN
                     + "reason says why and is required, up to 2000 characters. A flagged review is hidden until a moderator decides. "
+                    + "The author cannot flag their own review (HTTP 403), and an already hidden review is refused with HTTP 409. "
                     + "The result has status.",
             annotations = @McpTool.McpAnnotations(title = "Flag a review", readOnlyHint = false,
                     destructiveHint = false, idempotentHint = false, openWorldHint = false))
@@ -138,6 +139,7 @@ public class FeedbackTools {
     @McpTool(name = "flagFeedbackReply",
             description = "Flags the provider's reply to one review for moderation. " + ToolDescriptions.SIGNED_IN
                     + "reason says why and is required, up to 2000 characters. A flagged reply is hidden until a moderator decides. "
+                    + "The author cannot flag their own reply (HTTP 403), and an already hidden reply is refused with HTTP 409. "
                     + "The result has status.",
             annotations = @McpTool.McpAnnotations(title = "Flag a review reply", readOnlyHint = false,
                     destructiveHint = false, idempotentHint = false, openWorldHint = false))

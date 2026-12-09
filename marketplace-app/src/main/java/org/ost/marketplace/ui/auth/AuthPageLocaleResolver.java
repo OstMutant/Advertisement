@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.NonNull;
 import org.ost.platform.core.AuthServerAddresses;
+import org.ost.platform.core.AuthServerParameters;
 import org.ost.platform.core.model.SupportedLocales;
 import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 import org.springframework.security.web.savedrequest.SavedRequest;
@@ -17,11 +18,12 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.Stream;
 
-/** Picks the language of the login and consent pages (saved request's ui_locales, then lang, then Accept-Language, then the platform default) and leaves every other path to the plain Accept-Language resolution. */
+/** Picks the language of the login, consent and refused pages (the languages of the very request being answered, then the saved request's ui_locales, then lang, then Accept-Language, then the platform default) and leaves every other path to the plain Accept-Language resolution. */
 public class AuthPageLocaleResolver implements LocaleResolver {
 
+    static final String REQUESTED_LANGUAGES = AuthPageLocaleResolver.class.getName() + ".REQUESTED_LANGUAGES";
+
     private static final List<String> PAGES = List.of(AuthServerAddresses.LOGIN_PAGE, AuthServerAddresses.CONSENT_PAGE);
-    private static final String UI_LOCALES = "ui_locales";
     private static final String LANG = "lang";
 
     private final HttpSessionRequestCache requestCache = new HttpSessionRequestCache();
@@ -33,10 +35,13 @@ public class AuthPageLocaleResolver implements LocaleResolver {
 
     @Override
     public @NonNull Locale resolveLocale(@NonNull HttpServletRequest request) {
-        if (!isAuthPage(request)) {
+        boolean refused = RefusedSignInViewResolver.isOfAuthorizeRequest(request);
+        if (!refused && !isAuthPage(request)) {
             return others.resolveLocale(request);
         }
-        return Stream.of(savedUiLocales(request), langParameter(request), acceptLanguage(request))
+        // A refused request is still the one in hand; a consent page gets the languages from its pending authorization.
+        String asked = refused ? request.getParameter(AuthServerParameters.UI_LOCALES) : (String) request.getAttribute(REQUESTED_LANGUAGES);
+        return Stream.of(firstSupported(asked), savedUiLocales(request), langParameter(request), acceptLanguage(request))
                 .flatMap(Optional::stream)
                 .findFirst()
                 .orElse(SupportedLocales.DEFAULT);
@@ -54,8 +59,14 @@ public class AuthPageLocaleResolver implements LocaleResolver {
 
     private Optional<Locale> savedUiLocales(HttpServletRequest request) {
         return Optional.ofNullable(requestCache.getRequest(request, null))
-                .map(saved -> saved.getParameterValues(UI_LOCALES))
-                .flatMap(values -> Arrays.stream(values).flatMap(value -> Arrays.stream(value.split("\\s+"))).map(AuthPageLocaleResolver::supported)
+                .map(saved -> saved.getParameterValues(AuthServerParameters.UI_LOCALES))
+                .flatMap(values -> Arrays.stream(values).map(AuthPageLocaleResolver::firstSupported).flatMap(Optional::stream).findFirst());
+    }
+
+    /** The first supported language of one space-separated {@code ui_locales} value. */
+    private static Optional<Locale> firstSupported(String uiLocales) {
+        return Optional.ofNullable(uiLocales)
+                .flatMap(value -> Arrays.stream(value.split("\\s+")).map(AuthPageLocaleResolver::supported)
                         .flatMap(Optional::stream).findFirst());
     }
 

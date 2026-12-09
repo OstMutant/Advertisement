@@ -23,8 +23,13 @@ import org.springframework.security.oauth2.server.authorization.client.Registere
 
 import javax.sql.DataSource;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 
 /** Verifies against real Postgres that the port names where one pending authorization sends the access, and describes nothing for a state that is not this client's and this person's. */
 @SpringBootTest(classes = {
@@ -62,9 +67,9 @@ class SignInClientPortImplTest extends AbstractPostgresIntegrationTest {
         pending(client, "to-other", OTHER);
 
         assertThat(port.describe("two-hosts", "to-trusted", PERSON))
-                .contains(new SignInClientDto("Chat assistant", "assistant.example.org", null));
+                .contains(new SignInClientDto("Chat assistant", "assistant.example.org", null, null));
         assertThat(port.describe("two-hosts", "to-other", PERSON))
-                .contains(new SignInClientDto("Chat assistant", "evil.example.net", null));
+                .contains(new SignInClientDto("Chat assistant", "evil.example.net", null, null));
     }
 
     @Test
@@ -73,7 +78,7 @@ class SignInClientPortImplTest extends AbstractPostgresIntegrationTest {
         pending(register(id, OTHER), "s", OTHER);
 
         assertThat(port.describe(id, "s", PERSON))
-                .contains(new SignInClientDto("Chat assistant", "evil.example.net", "client.example.com"));
+                .contains(new SignInClientDto("Chat assistant", "evil.example.net", "client.example.com", null));
     }
 
     @Test
@@ -124,8 +129,28 @@ class SignInClientPortImplTest extends AbstractPostgresIntegrationTest {
     }
 
     @Test
+    void clientIsNeverLookedUpByTheIdOfTheAddressSoThePageFetchesNothing() {
+        JdbcRegisteredClientRepository watched = spy(stored);
+        SignInClientPortImpl watchedPort = new SignInClientPortImpl(new SignInClientService(watched, authorizations));
+        pending(register("plain", TRUSTED), "s", TRUSTED);
+
+        assertThat(watchedPort.describe("plain", "s", PERSON)).isPresent();
+        assertThat(watchedPort.describe("https://client.example.com/other.json", "another", PERSON)).isEmpty();
+
+        verify(watched, never()).findByClientId(any());
+    }
+
+    @Test
     void unknownClientIsEmpty() {
         assertThat(port.describe("nobody", "s", PERSON)).isEmpty();
+    }
+
+    @Test
+    void languagesOfTheSignInRequestAreReadBackFromThePendingAuthorization() {
+        RegisteredClient client = register("asks-ukrainian", TRUSTED);
+        pending(client, "uk-state", TRUSTED, Map.of("ui_locales", "uk en"));
+
+        assertThat(port.describe("asks-ukrainian", "uk-state", PERSON)).map(SignInClientDto::uiLocales).contains("uk en");
     }
 
     private RegisteredClient register(String clientId, String... redirectUris) {
@@ -139,6 +164,10 @@ class SignInClientPortImplTest extends AbstractPostgresIntegrationTest {
     }
 
     private void pending(RegisteredClient client, String state, String requestedRedirectUri) {
+        pending(client, state, requestedRedirectUri, Map.of());
+    }
+
+    private void pending(RegisteredClient client, String state, String requestedRedirectUri, Map<String, Object> additionalParameters) {
         authorizations.save(OAuth2Authorization.withRegisteredClient(client)
                 .principalName(PERSON)
                 .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
@@ -146,6 +175,7 @@ class SignInClientPortImplTest extends AbstractPostgresIntegrationTest {
                         .authorizationUri("https://issuer.example.com/oauth2/authorize")
                         .clientId(client.getClientId())
                         .redirectUri(requestedRedirectUri)
+                        .additionalParameters(additionalParameters)
                         .build())
                 .attribute(OAuth2ParameterNames.STATE, state)
                 .build());

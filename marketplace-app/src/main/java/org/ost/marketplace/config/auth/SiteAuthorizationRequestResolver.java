@@ -3,6 +3,7 @@ package org.ost.marketplace.config.auth;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.NonNull;
+import org.ost.platform.core.AuthServerParameters;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
@@ -17,7 +18,6 @@ import java.util.regex.Pattern;
 public class SiteAuthorizationRequestResolver implements OAuth2AuthorizationRequestResolver, AuthenticationSuccessHandler {
 
     private static final String AUTHORIZATION_BASE_URI = "/oauth2/authorization";
-    private static final String UI_LOCALES = "ui_locales";
     private static final String CONTINUE = "continue";
     private static final String TARGET_ATTRIBUTE = SiteAuthorizationRequestResolver.class.getName() + ".TARGET";
     private static final String HOME = "/";
@@ -61,12 +61,12 @@ public class SiteAuthorizationRequestResolver implements OAuth2AuthorizationRequ
             return null;
         }
         request.getSession().setAttribute(TARGET_ATTRIBUTE, localTarget(request.getParameter(CONTINUE)));
-        String languageTag = request.getParameter(UI_LOCALES);
+        String languageTag = request.getParameter(AuthServerParameters.UI_LOCALES);
         if (languageTag == null || !LANGUAGE_TAG.matcher(languageTag).matches()) {
             return resolved;
         }
         return OAuth2AuthorizationRequest.from(resolved)
-                .additionalParameters(parameters -> parameters.put(UI_LOCALES, languageTag))
+                .additionalParameters(parameters -> parameters.put(AuthServerParameters.UI_LOCALES, languageTag))
                 .build();
     }
 

@@ -29,9 +29,7 @@ public class ProviderProfileTools {
     @McpTool(name = "listProviderProfiles",
             description = "Lists provider profiles (kinds MASTER, SHOP, SUPPORT), one page at a time, optionally filtered and sorted. Each item says whether it is promoted and why. "
                     + "The list is public, no sign-in is needed. Page size is not a parameter: it comes from the caller's saved "
-                    + "settings. " + ToolDescriptions.TOTAL_COUNT_NOTE
-                    + "The result has items, totalCount, page, returned, hasMore and nextPage; when hasMore is true "
-                    + "call again with page = nextPage to continue.",
+                    + "settings. " + ToolDescriptions.TOTAL_COUNT_NOTE + ToolDescriptions.PAGED_RESULT,
             annotations = @McpTool.McpAnnotations(title = "List provider profiles", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
     public CallToolResult listProviderProfiles(
@@ -149,7 +147,7 @@ public class ProviderProfileTools {
 
     @McpTool(name = "getProviderProfileHistorySnapshot",
             description = "Returns one recorded state of a provider profile from its history. " + ToolDescriptions.SNAPSHOT_VISIBILITY
-                    + "The result has snapshot, the recorded state, and version. Answers HTTP 403 when the snapshot is not visible to the caller and HTTP 404 when it is unknown.",
+                    + "The result has snapshot, the recorded state, and version.",
             annotations = @McpTool.McpAnnotations(title = "Get a provider profile history snapshot", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
     public CallToolResult getProviderProfileHistorySnapshot(

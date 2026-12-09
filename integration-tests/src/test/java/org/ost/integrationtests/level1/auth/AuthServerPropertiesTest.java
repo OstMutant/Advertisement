@@ -14,12 +14,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class AuthServerPropertiesTest {
 
     @Test
-    void defaults_fillBaseUrlTtlsAndAudiences_fromIssuer() {
+    void defaults_fillTtlsAndAudiences_fromIssuer() {
         AuthServerProperties properties = new AuthServerProperties(
-                "https://id.example.com/", null, AuthServerTestFixtures.generateSigningKey(), "kid-1", null, null, null);
+                "https://id.example.com/", AuthServerTestFixtures.generateSigningKey(), "kid-1", null, null, null);
 
         assertThat(properties.issuer()).isEqualTo("https://id.example.com");
-        assertThat(properties.internalBaseUrl()).isEqualTo("https://id.example.com");
         assertThat(properties.accessTokenTtl()).isEqualTo(Duration.ofMinutes(15));
         assertThat(properties.refreshTokenTtl()).isEqualTo(Duration.ofDays(30));
         assertThat(properties.audiences()).containsExactly("https://id.example.com/api", "https://id.example.com/mcp");
@@ -28,10 +27,9 @@ class AuthServerPropertiesTest {
     @Test
     void explicitValues_areKept() {
         AuthServerProperties properties = new AuthServerProperties(
-                "https://id.example.com", "http://localhost:8080", AuthServerTestFixtures.generateSigningKey(), "kid-1",
+                "https://id.example.com", AuthServerTestFixtures.generateSigningKey(), "kid-1",
                 Duration.ofMinutes(5), Duration.ofDays(1), List.of("https://id.example.com/mcp"));
 
-        assertThat(properties.internalBaseUrl()).isEqualTo("http://localhost:8080");
         assertThat(properties.accessTokenTtl()).isEqualTo(Duration.ofMinutes(5));
         assertThat(properties.refreshTokenTtl()).isEqualTo(Duration.ofDays(1));
         assertThat(properties.audiences()).containsExactly("https://id.example.com/mcp");
@@ -42,7 +40,7 @@ class AuthServerPropertiesTest {
         String key = AuthServerTestFixtures.generateSigningKey();
 
         assertThatThrownBy(() -> new AuthServerProperties(
-                "https://id.example.com", null, key, "kid-1", null, null, List.of("https://id.example.com/api")))
+                "https://id.example.com", key, "kid-1", null, null, List.of("https://id.example.com/api")))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -50,18 +48,18 @@ class AuthServerPropertiesTest {
     void blankRequiredValues_throwIllegalArgumentException() {
         String key = AuthServerTestFixtures.generateSigningKey();
 
-        assertThatThrownBy(() -> new AuthServerProperties(" ", null, key, "kid-1", null, null, null))
+        assertThatThrownBy(() -> new AuthServerProperties(" ", key, "kid-1", null, null, null))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new AuthServerProperties("https://id.example.com", null, " ", "kid-1", null, null, null))
+        assertThatThrownBy(() -> new AuthServerProperties("https://id.example.com", " ", "kid-1", null, null, null))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new AuthServerProperties("https://id.example.com", null, key, " ", null, null, null))
+        assertThatThrownBy(() -> new AuthServerProperties("https://id.example.com", key, " ", null, null, null))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void privateKey_ofGeneratedKey_hasRsa2048Modulus() {
         AuthServerProperties properties = new AuthServerProperties(
-                "https://id.example.com", null, AuthServerTestFixtures.generateSigningKey(), "kid-1", null, null, null);
+                "https://id.example.com", AuthServerTestFixtures.generateSigningKey(), "kid-1", null, null, null);
 
         assertThat(properties.privateKey().getModulus().bitLength()).isEqualTo(2048);
     }
@@ -69,7 +67,7 @@ class AuthServerPropertiesTest {
     @Test
     void privateKey_notBase64Pkcs8_throwsIllegalStateException() {
         AuthServerProperties properties = new AuthServerProperties(
-                "https://id.example.com", null, "not-base64-key", "kid-1", null, null, null);
+                "https://id.example.com", "not-base64-key", "kid-1", null, null, null);
 
         assertThatThrownBy(properties::privateKey).isInstanceOf(IllegalStateException.class);
     }

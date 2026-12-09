@@ -1,5 +1,6 @@
 package org.ost.marketplace.ui.auth;
 
+import jakarta.servlet.RequestDispatcher;
 import org.junit.jupiter.api.Test;
 import org.ost.platform.core.model.SupportedLocales;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -10,7 +11,7 @@ import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Checks the four-step language order of the sign-in pages and that other paths keep the plain Accept-Language behaviour. */
+/** Checks the language order of the sign-in pages, the refused page included, and that other paths keep the plain Accept-Language behaviour. */
 class AuthPageLocaleResolverTest {
 
     private final AuthPageLocaleResolver resolver = new AuthPageLocaleResolver();
@@ -69,6 +70,35 @@ class AuthPageLocaleResolverTest {
     void otherPathsIgnoreTheLangParameter() {
         MockHttpServletRequest request = request("/api/anything");
         request.setParameter("lang", "uk");
+
+        assertThat(resolver.resolveLocale(request)).isEqualTo(Locale.ENGLISH);
+    }
+
+    @Test
+    void languagesOfTheRequestBeingAnsweredWinOnTheConsentPage() {
+        MockHttpServletRequest request = request("/oauth2/consent");
+        request.setAttribute(AuthPageLocaleResolver.REQUESTED_LANGUAGES, "de uk");
+        request.setParameter("lang", "en");
+        request.addHeader("Accept-Language", "en");
+
+        assertThat(resolver.resolveLocale(request)).isEqualTo(Locale.of("uk"));
+    }
+
+    @Test
+    void refusedAuthorizeRequestKeepsItsOwnUiLocales() {
+        MockHttpServletRequest request = request("/error");
+        request.setAttribute(RequestDispatcher.ERROR_REQUEST_URI, "/oauth2/authorize");
+        request.setParameter("ui_locales", "uk");
+        request.addHeader("Accept-Language", "en");
+
+        assertThat(resolver.resolveLocale(request)).isEqualTo(Locale.of("uk"));
+    }
+
+    @Test
+    void errorOfAnotherAddressIgnoresUiLocales() {
+        MockHttpServletRequest request = request("/error");
+        request.setAttribute(RequestDispatcher.ERROR_REQUEST_URI, "/api/anything");
+        request.setParameter("ui_locales", "uk");
 
         assertThat(resolver.resolveLocale(request)).isEqualTo(Locale.ENGLISH);
     }

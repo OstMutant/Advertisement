@@ -26,6 +26,6 @@ public class AuthServerTestFixtures {
     }
 
     public static AuthServerProperties properties() {
-        return new AuthServerProperties(ISSUER, null, generateSigningKey(), "kid-1", null, null, null);
+        return new AuthServerProperties(ISSUER, generateSigningKey(), "kid-1", null, null, null);
     }
 }

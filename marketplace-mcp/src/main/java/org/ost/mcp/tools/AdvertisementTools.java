@@ -29,9 +29,7 @@ public class AdvertisementTools {
     @McpTool(name = "listAdvertisements",
             description = "Lists marketplace advertisements, one page at a time, optionally filtered and sorted. "
                     + "The list is public, no sign-in is needed. Page size is not a parameter: it comes from the caller's saved "
-                    + "settings. " + ToolDescriptions.TOTAL_COUNT_NOTE
-                    + "The result has items, totalCount, page, returned, hasMore and nextPage; when hasMore is true "
-                    + "call again with page = nextPage to continue.",
+                    + "settings. " + ToolDescriptions.TOTAL_COUNT_NOTE + ToolDescriptions.PAGED_RESULT,
             annotations = @McpTool.McpAnnotations(title = "List advertisements", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
     public CallToolResult listAdvertisements(
@@ -153,8 +151,7 @@ public class AdvertisementTools {
     }
 
     @McpTool(name = "getAdvertisementHistorySnapshot",
-            description = "Returns one recorded state of an advertisement from its history, with its version. " + ToolDescriptions.SIGNED_IN
-                    + "Answers HTTP 403 when the snapshot is not visible to the caller and HTTP 404 when it is unknown. "
+            description = "Returns one recorded state of an advertisement from its history, with its version. " + ToolDescriptions.SNAPSHOT_VISIBILITY
                     + "The result has snapshot, the recorded state, and version.",
             annotations = @McpTool.McpAnnotations(title = "Get an advertisement history snapshot", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))

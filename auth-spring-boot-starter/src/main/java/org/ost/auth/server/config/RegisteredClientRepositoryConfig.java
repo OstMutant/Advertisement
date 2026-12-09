@@ -6,12 +6,15 @@ import org.ost.auth.server.cimd.CimdDocumentFetcher;
 import org.ost.auth.server.cimd.CimdProperties;
 import org.ost.auth.server.cimd.CimdRegisteredClientRepository;
 import org.ost.auth.server.client.ClientSettingsPolicy;
+import org.ost.platform.core.FailureRateLimiter;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcOperations;
 import org.springframework.security.oauth2.server.authorization.client.JdbcRegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.time.Duration;
 
@@ -34,7 +37,15 @@ public class RegisteredClientRepositoryConfig {
     }
 
     @Bean
-    public RegisteredClientRepository registeredClientRepository(JdbcOperations jdbcOperations, CimdClientResolver resolver) {
-        return new CimdRegisteredClientRepository(new JdbcRegisteredClientRepository(jdbcOperations), resolver);
+    public RegisteredClientRepository registeredClientRepository(JdbcOperations jdbcOperations, CimdClientResolver resolver,
+                                                                 AuthLimitProperties limits) {
+        return new CimdRegisteredClientRepository(new JdbcRegisteredClientRepository(jdbcOperations), resolver,
+                new FailureRateLimiter(limits.urlClientFetchesPerMinute(), Duration.ofMinutes(1)),
+                RegisteredClientRepositoryConfig::callerAddress);
+    }
+
+    // The remote address of the request being handled; only a request looks a client up by its URL id.
+    private static String callerAddress() {
+        return ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes()).getRequest().getRemoteAddr();
     }
 }

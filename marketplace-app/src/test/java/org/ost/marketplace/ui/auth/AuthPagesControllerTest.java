@@ -39,9 +39,12 @@ class AuthPagesControllerTest {
         lookup = mock(SignInClientLookupService.class);
         when(lookup.describe(anyString(), anyString(), anyString())).thenReturn(Optional.empty());
         when(lookup.describe("assistant", "s-1", PERSON))
-                .thenReturn(Optional.of(new SignInClientDto("Chat assistant", "app.example.net", null)));
+                .thenReturn(Optional.of(new SignInClientDto("Chat assistant", "app.example.net", null, null)));
         when(lookup.describe("url-client", "s-1", PERSON))
-                .thenReturn(Optional.of(new SignInClientDto("Docs client", "app.example.net", "docs.example.com")));
+                .thenReturn(Optional.of(new SignInClientDto("Docs client", "app.example.net", "docs.example.com", null)));
+
+        when(lookup.describe("ukrainian-request", "s-1", PERSON))
+                .thenReturn(Optional.of(new SignInClientDto("Chat assistant", "app.example.net", null, "uk")));
 
         StaticApplicationContext context = new StaticApplicationContext();
         SpringResourceTemplateResolver resolver = new SpringResourceTemplateResolver();
@@ -115,6 +118,13 @@ class AuthPagesControllerTest {
         String html = body(page(consent("assistant").param("scope", "marketplace.own").param("lang", "uk")));
 
         assertThat(html).contains("Доступ буде надіслано на", "Дозволити", "Відхилити", "Діяти з вашими даними");
+    }
+
+    @Test
+    void consentPageFollowsTheLanguageItsSignInRequestAskedFor() throws Exception {
+        String html = body(page(consent("ukrainian-request").header("Accept-Language", "en")));
+
+        assertThat(html).contains("lang=\"uk\"", "Дозволити", "Відхилити");
     }
 
     @Test

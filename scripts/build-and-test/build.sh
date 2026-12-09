@@ -52,12 +52,12 @@
 #   $REPORTS_DIR/jacoco/<module>/index.html, and RUN_INTEGRATION=true writes the aggregate as
 #   $REPORTS_DIR/jacoco/integration-tests-aggregate.xml plus HTML under
 #   $REPORTS_DIR/jacoco/integration-tests-aggregate/; the full raw console log for whichever phase
-#   actually ran (only that phase's own log file exists) also copied to $REPORTS_DIR/logs/
+#   actually ran (only that phase's own log file exists) also copied to $LOGS_DIR/
 #   (unit-tests.log/integration-tests.log/archunit-metrics.log) -- never lost to terminal
 #   scrollback, unlike the stdout copy alone. ARCHUNIT_METRICS=true -- architecture-
 #   metrics.json moved to $REPORTS_DIR/architecture-metrics.json. A build-info.txt (BUILD_CONTAINER_NAME,
 #   timestamp, which of RUN_UNIT/RUN_INTEGRATION/ARCHUNIT_METRICS/SKIP_VAADIN were set) is always
-#   written to $REPORTS_DIR/, so anyone looking at the volume can tell which invocation produced
+#   written to $LOGS_DIR/, so anyone looking at the volume can tell which invocation produced
 #   what. $REPORTS_DIR (/reports/$BUILD_CONTAINER_NAME) lives on the shared test-reports named
 #   Docker volume (never a WSL/Windows-drive path, so never subject to the docker-desktop-bind-mounts
 #   issue documented in .claude/nav/adr-index.md), reaching the host via run.sh's own `docker cp` from
@@ -72,28 +72,17 @@ set -euo pipefail
 
 ROOT=/app
 
-# Namespaced by BUILD_CONTAINER_NAME (set by run.sh, defaults to advertisement-build-only) so two
-# concurrent invocations of this script -- e.g. run-all-tests.sh's own direct call and
-# deploy-and-run.sh's internal one, which already uses a distinct BUILD_CONTAINER_NAME to avoid a
-# Docker container-name collision -- don't also collide writing into the same shared test-reports
-# volume at once.
+# Namespaced by BUILD_CONTAINER_NAME, so concurrent invocations never write into the same test-reports folder.
 REPORTS_DIR="/reports/${BUILD_CONTAINER_NAME:-advertisement-build-only}"
 # A marker left by an earlier run of the same container name must never count for this run.
 rm -f "$REPORTS_DIR/jacoco/tests.passed"
-# Separate top-level container path (not nested under REPORTS_DIR) for raw process logs
-# (build-info.txt, logs/*.log) -- kept apart from REPORTS_DIR, which is real test *results* only
-# (surefire/, it-mirror/, architecture-metrics.json), so run.sh's own host copy-out can send each
-# to its own separate host destination (scripts\logs\build-and-test\ vs
-# scripts\build-and-test\reports\) with two plain docker cp calls, no exclusion logic needed.
+# Raw process logs live apart from REPORTS_DIR (test results only), so each goes to its own host folder with one docker cp.
 LOGS_DIR="/reports/logs/${BUILD_CONTAINER_NAME:-advertisement-build-only}"
 
 trap '_rc=$?; echo ""; echo "=== FAILED (exit $_rc) ==="; exit $_rc' ERR
 
 # ── Serialize concurrent mvn invocations against the shared .m2 volume ────────
-# The lock file lives inside /root/.m2 itself -- the same named Docker volume mounted into
-# every container instance that runs this script, so the lock is visible across all of them,
-# not just within one container. A second concurrent caller blocks here until the first
-# finishes; Maven's own incremental compilation then makes that second call cheap.
+# The lock lives in the shared .m2 volume, so every container running this script sees it; a second caller waits for the first.
 MVN_LOCK=/root/.m2/.build.lock
 ARTIFACT_DIR=/root/.m2/artifacts
 ARTIFACT="$ARTIFACT_DIR/marketplace-app.jar"
@@ -106,29 +95,16 @@ else
   echo "=== Building (full reactor) ==="
   cd "$ROOT"
   mkdir -p "$ARTIFACT_DIR"
-  # SKIP_VAADIN=true adds -Dvaadin.skip=true, skipping vaadin-maven-plugin's build-frontend goal
-  # (npm install + Vite bundle, ~3-4 min) for callers that only need compiled Java classes (unit/
-  # integration tests, ArchUnit metrics) -- none of them exercise Vaadin UI rendering, so the
-  # frontend bundle is pure unneeded cost for them. Never set for the plain "prime the cache" build
-  # (no RUN_UNIT/RUN_INTEGRATION/ARCHUNIT_METRICS) or anything deploy-and-run.sh/e2e relies on --
-  # those need a real, runnable jar with the frontend actually bundled.
+  # SKIP_VAADIN=true skips the frontend bundle (about 3-4 min) for callers that need only compiled classes; never set for a jar that must run.
   MVN_INSTALL_FLAGS="-DskipTests"
   [ "$SKIP_VAADIN" = "true" ] && MVN_INSTALL_FLAGS="$MVN_INSTALL_FLAGS -Dvaadin.skip=true"
   flock "$MVN_LOCK" -c "./mvnw install $MVN_INSTALL_FLAGS"
 
-  # ── Also refresh each module's own target/classes into the shared volume, for
-  # scripts/sonar/run.sh to mount and read directly (sonar.java.binaries needs a directory of
-  # .class files, not a jar) -- excludes integration-tests, which sonar-project.properties never
-  # scans (test-only module). marketplace-app itself is excluded from this refresh (and from the JAR
-  # copy below) when SKIP_VAADIN=true -- its target/classes and jar are missing the Vaadin frontend
-  # bundle in that case, and both this shared volume path and $ARTIFACT are read by other callers
-  # (sonar, deploy-and-run.sh/e2e) that need the real thing, not a partial one. ──────────
-  # Module list derived from root pom.xml (excluding integration-tests), so scripts/sonar/run.sh's sonar.java.binaries
-  # always points at populated directories.
+  # ── Also refresh each module's target/classes in the shared volume for sonar.java.binaries; marketplace-app only without SKIP_VAADIN (its output would lack the frontend bundle) ──
+  # The module list comes from the root pom.xml, without the test-only integration-tests.
   TARGET_CLASSES_DIR=/root/.m2/target-classes
   mkdir -p "$TARGET_CLASSES_DIR"
-  # Pure grep/sed, not python3 -- this script runs inside the minimal (JDK-only) build container,
-  # unlike scripts/sonar/run.sh's own host-side module-list validator, which can use python3.
+  # Pure grep/sed, not python3: the build container has only a JDK.
   TARGET_CLASSES_MODULES=$(sed -n '/<modules>/,/<\/modules>/p' "$ROOT/pom.xml" \
     | grep -oE '<module>[^<]+</module>' | sed -E 's#</?module>##g' | grep -v '^integration-tests$')
   for module in $TARGET_CLASSES_MODULES; do
@@ -153,10 +129,7 @@ else
   echo "=== Build done ==="
 fi
 
-# ── build-info.txt: written unconditionally so anyone looking at $LOGS_DIR on the shared
-# volume (or after it lands on the host) can tell which invocation produced it, without having to
-# guess from context -- which container name, when, and with which flags. Lives in $LOGS_DIR, not
-# $REPORTS_DIR -- it's process metadata about the run itself, not a test result. ────────────────
+# ── build-info.txt: always written to $LOGS_DIR (process metadata, not a test result), so anyone can tell which invocation and flags produced the folder ──
 mkdir -p "$LOGS_DIR"
 cat > "$LOGS_DIR/build-info.txt" <<EOF
 BUILD_CONTAINER_NAME=${BUILD_CONTAINER_NAME:-advertisement-build-only}
@@ -170,20 +143,11 @@ UNIT_TEST_ARG=${UNIT_TEST_ARG:-}
 INTEGRATION_TEST_ARG=${INTEGRATION_TEST_ARG:-}
 EOF
 
-# ── From here on, test failures are captured via $? and summarized, never allowed to abort the
-# script outright -- the top-level ERR trap above exists only to catch a genuinely unexpected
-# failure during the mandatory reactor build above. Left active past this point, it fires on the
-# very first non-zero-returning top-level command in the test-running section below (confirmed
-# directly: `wait $INTEGRATION_PID` returning a failed job's real exit status was enough) and exits
-# immediately -- before print_unit_summary/print_integration_summary ever run, so a real test
-# failure's actual cause (which test, what error) never gets printed anywhere, console or file. ──
+# ── From here on test failures are read from $? and summarized, never aborting: the ERR trap above would exit on the first failed job and hide the real cause ──
 trap - ERR
 
 # ── Unit tests: plain JUnit, no Docker needed ─────────────────────────────────
-# No flock here (unlike the install step above) -- once ~/.m2 is installed, both this and the
-# integration-test block below only *read* it, never write, so they're safe to run concurrently
-# against each other. They touch different target/ dirs too (query-lib/marketplace-app/
-# marketplace-orchestrator/marketplace-rest-api/marketplace-mcp vs integration-tests), so no output collision either.
+# No flock here: once ~/.m2 is installed this block only reads it and uses other target/ folders than the integration block, so both can run at once.
 run_unit_tests() {
   # Module list derived from root pom.xml (modules with their own src/test/java), never hand-maintained.
   ALL_UNIT_MODULES=$(sed -n '/<modules>/,/<\/modules>/p' "$ROOT/pom.xml" \
@@ -234,9 +198,7 @@ print_unit_summary() {
 }
 
 # ── Integration tests: Testcontainers spins up its own Postgres via docker.sock ──
-# -Dsurefire.excludedGroups= (empty) overrides integration-tests/pom.xml's default
-# "testcontainers" exclusion -- without it, every real @Tag("testcontainers") repository test is
-# silently skipped, same override integration-tests/run.sh already applies.
+# -Dsurefire.excludedGroups= (empty) overrides the pom's "testcontainers" exclusion; without it every @Tag("testcontainers") test is skipped.
 run_integration_tests() {
   # Ryuk is disabled here, so remove a Testcontainers container a crashed earlier run left on this run's own fixed port.
   if [ -n "${TESTCONTAINERS_RYUK_DISABLED:-}" ] && [ -n "${INTEGRATION_TESTS_POSTGRES_FIXED_PORT:-}" ]; then
@@ -264,24 +226,11 @@ run_integration_tests() {
   mkdir -p "$REPORTS_DIR/surefire/integration-tests"
   cp -r "$ROOT"/integration-tests/target/surefire-reports/* "$REPORTS_DIR/surefire/integration-tests/" 2>/dev/null || true
 
-  # Mirrors integration-tests/reports/ own shape (surefire/ only -- no run.log copy here, that
-  # would just duplicate $LOGS_DIR/integration-tests.log under a second name; run.sh's own
-  # copy-out sends that one file to scripts/logs/integration-tests/run.log instead), copied out via
-  # a second, separate docker cp in run.sh (in addition to the one that copies $REPORTS_DIR/. as a
-  # whole into scripts/build-and-test/reports/) -- so integration-tests/reports/ stays fresh
-  # whenever integration tests run through this script too, not only via integration-tests/run.sh's
-  # own direct invocation. It also lands (harmlessly) as a nested it-mirror/ subfolder inside
-  # scripts/build-and-test/reports/ via the first, whole-volume copy -- not worth avoiding, both
-  # destinations reading it via `docker cp` are unaffected by that duplication.
+  # Mirrors integration-tests/reports/ (surefire/ only, no run.log); run.sh copies it out separately so that folder stays fresh when tests run through this script.
   mkdir -p "$REPORTS_DIR/it-mirror/surefire"
   cp -r "$ROOT"/integration-tests/target/surefire-reports/* "$REPORTS_DIR/it-mirror/surefire/" 2>/dev/null || true
 
-  # Attributes coverage back to the starters this run exercised. Not jacoco:report-aggregate (the
-  # Maven goal) -- that goal only sees dependency modules that are part of the *same reactor
-  # session*, which the scoped `-pl integration-tests test` above never provides, so it silently
-  # produced an empty report (see .claude/nav/adr-index.md). The standalone JaCoCo CLI jar has no
-  # such requirement -- it reads the exec file plus each dependency module's already-compiled
-  # target/classes and src/main/java straight off disk, no reactor involved.
+  # Coverage per starter comes from the standalone JaCoCo CLI: the Maven report-aggregate goal sees no dependency modules in a scoped -pl run and produced an empty report.
   mkdir -p "$REPORTS_DIR/jacoco"
   JACOCO_VERSION=$(grep -m1 '<jacoco.version>' "$ROOT/pom.xml" | sed -E 's#.*<jacoco.version>([^<]+)</jacoco.version>.*#\1#')
   JACOCO_CLI_JAR="/root/.m2/repository/org/jacoco/org.jacoco.cli/$JACOCO_VERSION/org.jacoco.cli-$JACOCO_VERSION-nodeps.jar"
@@ -296,9 +245,7 @@ deps_block = re.search(r'<dependencies>(.*?)</dependencies>', pom, re.S).group(1
 deps = re.findall(r'<dependency>\s*<groupId>org\.ost</groupId>\s*<artifactId>([^<]+)</artifactId>', deps_block)
 print(' '.join(deps))
 ")
-  # Reads each dependency's installed .m2 jar, not its sibling target/classes -- the parallel unit
-  # job's own compile can still be in flight when this runs, but the jar is already guaranteed to
-  # exist (integration-tests itself depends on it to even resolve).
+  # Reads each dependency's installed .m2 jar, not its target/classes, which the parallel unit job may still be compiling.
   PROJECT_VERSION=$(grep -A2 '<artifactId>advertisement-parent</artifactId>' "$ROOT/pom.xml" | grep -m1 '<version>' | sed -E 's#.*<version>([^<]+)</version>.*#\1#')
   CLI_REPORT_ARGS=()
   for m in $JACOCO_AGGREGATE_MODULES; do
@@ -328,11 +275,7 @@ print_integration_summary() {
   fi
 }
 
-# ── ArchUnit metrics export: needs the full reactor already installed (it scans every module's
-# classes on one combined classpath), and touches marketplace-app's own target/ the same as
-# run_unit_tests does -- grouped with it below, never run concurrently against it, to avoid both
-# writing into that same target/ at once. Off by default -- see Env below -- since a cold run
-# takes several minutes just for this one export, disproportionate to add to every build.
+# ── ArchUnit metrics export: needs the full reactor installed and shares marketplace-app's target/ with the unit tests, so it runs in their group; off by default, as a cold run takes minutes ──
 run_archunit_metrics() {
   ./mvnw -pl marketplace-app test -Dtest=ArchitectureMetricsExport -Dsurefire.failIfNoSpecifiedTests=false > /tmp/archunit-metrics.log 2>&1
   ARCHUNIT_METRICS_EXIT=$?
@@ -357,12 +300,7 @@ print_archunit_metrics_summary() {
   fi
 }
 
-# ── Everything touching marketplace-app's own target/ (unit tests, ArchUnit metrics export) is
-# grouped here and runs sequentially within the group -- integration tests are the only genuinely
-# independent piece (its own, disjoint target/ dir), so they're the one thing safe to parallelize
-# against this group. Printing happens inside the group itself (not after) so it still shows up
-# correctly even when the group runs backgrounded -- a subshell's own variables don't survive it
-# exiting, but its stdout does.
+# ── Everything touching marketplace-app's target/ (unit tests, ArchUnit export) runs in sequence in one group; only the integration tests, with their own target/, run beside it; the group prints itself, because a backgrounded subshell's variables are lost ──
 run_marketplace_app_group() {
   GROUP_EXIT=0
   if [ "$RUN_UNIT" = "true" ]; then

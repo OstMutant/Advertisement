@@ -30,7 +30,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Plain Mockito unit test for {@link UserDeleteService}'s cascade-delete order. */
+/** Plain Mockito unit test for {@link UserDeleteService}: the cascade-delete order and the refusal of a caller who may not delete. */
 @ExtendWith(MockitoExtension.class)
 class UserDeleteServiceTest {
 

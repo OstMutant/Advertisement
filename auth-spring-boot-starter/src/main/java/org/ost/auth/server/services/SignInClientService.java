@@ -4,6 +4,7 @@ import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.ost.auth.server.cimd.CimdClientIdUrl;
 import org.ost.platform.auth.dto.SignInClientDto;
+import org.ost.platform.core.AuthServerParameters;
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
 import org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames;
 import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
@@ -14,6 +15,7 @@ import org.springframework.security.oauth2.server.authorization.client.Registere
 import org.springframework.util.StringUtils;
 
 import java.net.URI;
+import java.util.Objects;
 import java.util.Optional;
 
 /** Describes the client of a pending authorization from that authorization's own redirect address, never from the client's registered list when the request named one. */
@@ -26,17 +28,22 @@ public class SignInClientService {
     @NonNull private final OAuth2AuthorizationService authorizations;
 
     public Optional<SignInClientDto> describe(@NonNull String clientId, @NonNull String state, @NonNull String principalName) {
-        return Optional.ofNullable(clients.findByClientId(clientId))
-                .flatMap(client -> pendingAuthorization(client, state, principalName)
-                        .flatMap(authorization -> redirectUriOf(authorization, client))
-                        .flatMap(SignInClientService::targetOf)
-                        .map(target -> new SignInClientDto(nameOf(client), target, idHostOf(client))));
+        return pendingAuthorization(state, principalName)
+                .flatMap(authorization -> clientOf(authorization, clientId)
+                        .flatMap(client -> redirectUriOf(authorization, client)
+                                .flatMap(SignInClientService::targetOf)
+                                .map(target -> new SignInClientDto(nameOf(client), target, idHostOf(client), uiLocalesOf(authorization)))));
     }
 
-    private Optional<OAuth2Authorization> pendingAuthorization(RegisteredClient client, String state, String principalName) {
+    private Optional<OAuth2Authorization> pendingAuthorization(String state, String principalName) {
         return Optional.ofNullable(authorizations.findByToken(state, CONSENT_STATE))
-                .filter(authorization -> authorization.getRegisteredClientId().equals(client.getId()))
                 .filter(authorization -> authorization.getPrincipalName().equals(principalName));
+    }
+
+    // Read by the stored id, never by the id from the address, so this page cannot make the server fetch anything.
+    private Optional<RegisteredClient> clientOf(OAuth2Authorization authorization, String clientId) {
+        return Optional.ofNullable(clients.findById(authorization.getRegisteredClientId()))
+                .filter(client -> client.getClientId().equals(clientId));
     }
 
     /** The address the code will be sent to: the one the request named, else the client's only registered one. */
@@ -59,6 +66,11 @@ public class SignInClientService {
             return Optional.ofNullable(address.getHost());
         }
         return Optional.ofNullable(scheme).map(name -> name + ":");
+    }
+
+    private static String uiLocalesOf(OAuth2Authorization authorization) {
+        OAuth2AuthorizationRequest request = authorization.getAttribute(OAuth2AuthorizationRequest.class.getName());
+        return Objects.toString(request.getAdditionalParameters().get(AuthServerParameters.UI_LOCALES), null);
     }
 
     private static String nameOf(RegisteredClient client) {

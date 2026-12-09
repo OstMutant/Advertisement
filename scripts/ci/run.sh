@@ -84,12 +84,12 @@
 #   UI, reachable at http://localhost:8082 through the ci-runner-dagu-proxy sidecar (ci-runner
 #   itself runs --network host, whose bound ports aren't reachable from a real browser in this
 #   sandbox -- see .claude/nav/adr-index.md). With --foreground or --sync-artifacts, also refreshes onto the
-#   host: scripts/build-and-test/reports/architecture-metrics.json, scripts/ci/reports/
-#   pipeline-metrics.json, docs/architecture/data/architecture-model.json,
-#   docs/architecture/architecture-map.html and .claude/nav/adr-index.md (a failed copy of any of
-#   them fails the sync, as does one of the Sonar report when the sonar stage was selected),
+#   host: docs/architecture/data/architecture-model.json, docs/architecture/architecture-map.html
+#   and .claude/nav/adr-index.md (a failed copy of any of them fails the sync, as does one of the
+#   Sonar report when the sonar stage was selected), and best-effort scripts/build-and-test/reports/
+#   architecture-metrics.json and scripts/ci/reports/pipeline-metrics.json (a missing one does not fail the sync),
 #   plus (whenever the matching stage ran) playwright/pw-report/, scripts/logs/playwright/
-#   (the application log of the e2e stage arrives there as scripts/logs/playwright/app.log),
+#   (the application log of the e2e stage arrives there as scripts/logs/playwright/app.log; a previous app.log is removed before the copy),
 #   scripts/build-and-test/reports/advertisement-build-only-*/,
 #   scripts/logs/build-and-test/advertisement-build-only-*/,
 #   integration-tests/reports/, scripts/sonar/report/report.html and scripts/logs/sonar/, and the
@@ -216,6 +216,8 @@ sync_artifacts() {
     docker cp "$VOL_READER:/reports/$name/it-mirror/." "$ROOT/integration-tests/reports/" 2>/dev/null
   done
   docker cp "$VOL_READER:/reports/playwright/." "$ROOT/playwright/pw-report/" 2>/dev/null
+  # An application log left on the host by an earlier run must not pass for this one's.
+  rm -f "$ROOT/scripts/logs/playwright/app.log"
   docker cp "$VOL_READER:/reports/playwright-log/." "$ROOT/scripts/logs/playwright/" 2>/dev/null
   docker cp "$VOL_READER:/reports/sonar/." "$ROOT/scripts/logs/sonar/" 2>/dev/null
   docker rm -f "$VOL_READER" >/dev/null 2>&1

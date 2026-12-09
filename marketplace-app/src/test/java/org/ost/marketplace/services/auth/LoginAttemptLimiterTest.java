@@ -7,7 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Tests the shared failed-sign-in counter: five failures lock a key, a success or another key does not. */
+/** Tests the shared failed-sign-in counter: five failures lock a key, clearing it unlocks it, and the failures of another key do not lock it. */
 class LoginAttemptLimiterTest {
 
     private final LoginAttemptLimiter limiter = new LoginAttemptLimiter();

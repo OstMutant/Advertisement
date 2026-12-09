@@ -44,7 +44,8 @@ public class CimdClientResolver {
 
     private static CimdDocument read(byte[] body) {
         try {
-            return MAPPER.readValue(body, CimdDocument.class);
+            return Optional.ofNullable(MAPPER.readValue(body, CimdDocument.class))
+                    .orElseThrow(() -> new InvalidCimdDocumentException("The client metadata document is empty"));
         } catch (JacksonException e) {
             throw new InvalidCimdDocumentException("The client metadata document is not valid JSON", e);
         }
@@ -65,6 +66,9 @@ public class CimdClientResolver {
     }
 
     private static void requireSafeRedirectUri(String redirectUri) {
+        if (redirectUri == null) {
+            throw new InvalidCimdDocumentException("A redirect URI is not valid");
+        }
         try {
             URI parsed = new URI(redirectUri);
             if (parsed.getScheme() == null || parsed.getFragment() != null || UNSAFE_SCHEMES.contains(parsed.getScheme().toLowerCase())) {

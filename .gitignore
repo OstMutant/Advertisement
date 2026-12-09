@@ -65,6 +65,9 @@
 
 # collect-code.bat output (external audit dump — may be large, never commit)
 /all-code.txt
+/core-code.txt
+/core-scripts-code.txt
+/claude-context.txt
 /temp_files_list.tmp
 
 # local-only strategy docs (also in .git/info/exclude — belt and suspenders)

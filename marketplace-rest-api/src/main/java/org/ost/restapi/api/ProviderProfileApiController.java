@@ -137,7 +137,7 @@ public class ProviderProfileApiController {
     }
 
     @Operation(operationId = "getProviderProfileHistorySnapshot", summary = "Get one recorded state of a provider profile",
-            description = "Returns the recorded state and its version, for a restoring update (PUT with If-Match). Administrators and moderators can read any snapshot; anyone else only one from their own visible history. 403 when the snapshot is not visible to the caller, 404 when unknown.")
+            description = "Returns the recorded state and its version, for a restoring update (PUT with If-Match). " + ActivityHistorySupport.SNAPSHOT_REFUSALS)
     @GetMapping("/{id}/history/{snapshotId}")
     @SecurityRequirement(name = "bearerKey")
     public ActivityHistorySupport.SnapshotResponse historySnapshot(@AuthenticationPrincipal @NonNull Long actorId,
@@ -187,7 +187,7 @@ public class ProviderProfileApiController {
     }
 
     @Operation(operationId = "restoreProviderProfileFromSnapshot", summary = "Restore a provider profile to a recorded state",
-            description = "Returns the profile to the recorded state through the normal save path (same permissions and validation as an update). If-Match carries the current version. 403 when the snapshot is not visible to the caller, 404 when unknown, 412 when the version is stale.")
+            description = "Returns the profile to the recorded state through the normal save path (same permissions and validation as an update). If-Match carries the current version. " + ActivityHistorySupport.SNAPSHOT_REFUSALS + " 412 when the version is stale.")
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PostMapping("/{id}/history/{snapshotId}/restore")
     @SecurityRequirement(name = "bearerKey")

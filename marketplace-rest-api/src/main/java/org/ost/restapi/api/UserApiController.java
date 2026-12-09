@@ -141,7 +141,7 @@ public class UserApiController {
     }
 
     @Operation(operationId = "getUserHistorySnapshot", summary = "Get one recorded state of a user",
-            description = "Returns the recorded state and its version, for a restoring update (PUT with If-Match). Administrators and moderators can read any snapshot; anyone else only one from their own visible history. 403 when the snapshot is not visible to the caller, 404 when unknown.")
+            description = "Returns the recorded state and its version, for a restoring update (PUT with If-Match). " + ActivityHistorySupport.SNAPSHOT_REFUSALS)
     @GetMapping("/{id}/history/{snapshotId}")
     @SecurityRequirement(name = "bearerKey")
     public ActivityHistorySupport.SnapshotResponse historySnapshot(@AuthenticationPrincipal @NonNull Long actorId,
@@ -166,7 +166,7 @@ public class UserApiController {
     }
 
     @Operation(operationId = "restoreUserFromSnapshot", summary = "Restore a user to a recorded state",
-            description = "Returns the user's name and role to the recorded state through the normal save path (same permissions and validation as an update); nothing else is restored. If-Match carries the current version. 403 when the snapshot is not visible to the caller, 404 when unknown, 412 when the version is stale. 409 when it would leave no active administrator.")
+            description = "Returns the user's name and role to the recorded state through the normal save path (same permissions and validation as an update); nothing else is restored. If-Match carries the current version. " + ActivityHistorySupport.SNAPSHOT_REFUSALS + " 412 when the version is stale. 409 when it would leave no active administrator.")
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PostMapping("/{id}/history/{snapshotId}/restore")
     @SecurityRequirement(name = "bearerKey")
@@ -247,7 +247,7 @@ public class UserApiController {
     }
 
     @Operation(operationId = "getMySettingsHistorySnapshot", summary = "Get one recorded state of the caller's own settings",
-            description = "Returns the recorded state and its version, for a restoring update (PATCH with If-Match). Administrators and moderators can read any snapshot; anyone else only one from their own visible history. 403 when the snapshot is not visible to the caller, 404 when unknown.")
+            description = "Returns the recorded state and its version, for a restoring update (PATCH with If-Match). " + ActivityHistorySupport.SNAPSHOT_REFUSALS)
     @GetMapping("/me/settings/history/{snapshotId}")
     @SecurityRequirement(name = "bearerKey")
     public ActivityHistorySupport.SnapshotResponse mySettingsHistorySnapshot(@AuthenticationPrincipal @NonNull Long actorId,
@@ -256,7 +256,7 @@ public class UserApiController {
     }
 
     @Operation(operationId = "restoreMySettingsFromSnapshot", summary = "Restore the caller's own settings to a recorded state",
-            description = "Returns the page-size preferences to the recorded state through the normal save path (same validation as PATCH /api/users/me/settings). If-Match carries the current version. 403 when the snapshot is not visible to the caller, 404 when unknown, 412 when the version is stale.")
+            description = "Returns the page-size preferences to the recorded state through the normal save path (same validation as PATCH /api/users/me/settings). If-Match carries the current version. " + ActivityHistorySupport.SNAPSHOT_REFUSALS + " 412 when the version is stale.")
     @ApiResponse(responseCode = "200", headers = @Header(name = "ETag", description = "Version of the restored settings, to send back via If-Match on the next change"))
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PostMapping("/me/settings/history/{snapshotId}/restore")

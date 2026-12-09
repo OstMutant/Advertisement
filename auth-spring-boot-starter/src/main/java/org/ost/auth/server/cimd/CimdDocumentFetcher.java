@@ -43,9 +43,12 @@ public class CimdDocumentFetcher implements AutoCloseable {
 
     public CimdDocumentFetcher(@NonNull CimdAddressPolicy addressPolicy, @NonNull Duration timeout) {
         Timeout limit = Timeout.ofMilliseconds(timeout.toMillis());
+        // A pool smaller than the permits would make a fetch wait for a connection and look unreachable.
         PoolingHttpClientConnectionManager connections = PoolingHttpClientConnectionManagerBuilder.create()
                 .setDnsResolver(new CimdDnsResolver(addressPolicy))
                 .setDefaultConnectionConfig(ConnectionConfig.custom().setConnectTimeout(limit).setSocketTimeout(limit).build())
+                .setMaxConnPerRoute(MAX_CONCURRENT_FETCHES)
+                .setMaxConnTotal(MAX_CONCURRENT_FETCHES)
                 .build();
         this.httpClient = HttpClients.custom()
                 .setConnectionManager(connections)
@@ -65,7 +68,7 @@ public class CimdDocumentFetcher implements AutoCloseable {
     /** Returns the body of a 200 answer; every other outcome is a {@link CimdFetchException}, a 404 or 410 the {@link CimdDocumentGoneException}. */
     public byte[] fetch(@NonNull URI uri) {
         if (!permits.tryAcquire()) {
-            throw new CimdFetchException("Too many client metadata documents are being fetched");
+            throw new CimdBusyException("Too many client metadata documents are being fetched");
         }
         HttpGet request = new HttpGet(uri);
         request.setHeader(HttpHeaders.ACCEPT, "application/json");

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.ost.auth.config.AuthAutoConfiguration;
 import org.ost.auth.server.cimd.CimdAddressPolicy;
+import org.ost.auth.server.cimd.CimdBusyException;
 import org.ost.auth.server.cimd.CimdClientResolver;
 import org.ost.auth.server.cimd.CimdDocumentFetcher;
 import org.ost.auth.server.cimd.CimdRegisteredClientRepository;
@@ -14,6 +15,8 @@ import org.ost.integrationtests.support.AuthServerTestFixtures;
 import org.ost.integrationtests.support.CimdStubServer;
 import org.ost.integrationtests.support.RepositoryTestSupport;
 import org.ost.integrationtests.support.TestDataCleaner;
+import org.ost.platform.core.FailureRateLimiter;
+import org.ost.platform.core.TooManyAttemptsException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -33,6 +36,11 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /** Verifies the client lookup of URL client ids against real Postgres and a loopback document server: caching, storing, the stored fallback and refusal. */
 @SpringBootTest(classes = {
@@ -42,6 +50,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class CimdRegisteredClientRepositoryTest extends AbstractPostgresIntegrationTest {
 
     private static final String PATH = "/client.json";
+    private static final int GENEROUS = 100;
 
     @Autowired
     private DataSource dataSource;
@@ -63,7 +72,7 @@ class CimdRegisteredClientRepositoryTest extends AbstractPostgresIntegrationTest
         fetcher = new CimdDocumentFetcher(new CimdAddressPolicy(true), Duration.ofMillis(500));
         resolver = new CimdClientResolver(fetcher, new ClientSettingsPolicy(AuthServerTestFixtures.properties()), true);
         stored = new JdbcRegisteredClientRepository(new JdbcTemplate(dataSource));
-        repository = new CimdRegisteredClientRepository(stored, resolver);
+        repository = limitedRepository(resolver, GENEROUS);
         clientId = server.url(PATH);
         server.serveJson(PATH, document(clientId));
     }
@@ -74,6 +83,11 @@ class CimdRegisteredClientRepositoryTest extends AbstractPostgresIntegrationTest
         server.close();
     }
 
+    private CimdRegisteredClientRepository limitedRepository(CimdClientResolver documents, int fetchesPerMinute) {
+        return new CimdRegisteredClientRepository(stored, documents,
+                new FailureRateLimiter(fetchesPerMinute, Duration.ofMinutes(1)), () -> "203.0.113.7");
+    }
+
     private static String document(String documentClientId) {
         return """
                 {"client_id":"%s","client_name":"Test client","redirect_uris":["https://client.example.com/callback"],
@@ -82,7 +96,7 @@ class CimdRegisteredClientRepositoryTest extends AbstractPostgresIntegrationTest
     }
 
     private CimdRegisteredClientRepository restartedRepository() {
-        return new CimdRegisteredClientRepository(stored, resolver);
+        return limitedRepository(resolver, GENEROUS);
     }
 
     @Test
@@ -140,6 +154,89 @@ class CimdRegisteredClientRepositoryTest extends AbstractPostgresIntegrationTest
         assertThat(repository.findByClientId(clientId)).isNull();
 
         assertThat(server.requestCount(PATH)).isEqualTo(1);
+    }
+
+    @Test
+    void unreachableDocumentIsNotFetchedAgainWithinTheWindow() {
+        server.serveStatus(PATH, 503);
+
+        assertThat(repository.findByClientId(clientId)).isNull();
+        assertThat(repository.findByClientId(clientId)).isNull();
+
+        assertThat(server.requestCount(PATH)).isEqualTo(1);
+    }
+
+    @Test
+    void storedClientKeepsBeingServedWhileItsUnreachableDocumentIsLeftAlone() {
+        repository.findByClientId(clientId);
+        server.serveStatus(PATH, 503);
+        CimdRegisteredClientRepository restarted = restartedRepository();
+
+        assertThat(restarted.findByClientId(clientId)).isNotNull();
+        assertThat(restarted.findByClientId(clientId)).isNotNull();
+
+        assertThat(server.requestCount(PATH)).isEqualTo(2);
+    }
+
+    @Test
+    void documentNotAskedForBecauseEveryPermitWasTakenIsAskedForAgain() {
+        CimdClientResolver busy = mock(CimdClientResolver.class);
+        when(busy.resolve(clientId)).thenThrow(new CimdBusyException("busy"));
+        CimdRegisteredClientRepository crowded = limitedRepository(busy, GENEROUS);
+
+        assertThat(crowded.findByClientId(clientId)).isNull();
+        assertThat(crowded.findByClientId(clientId)).isNull();
+
+        verify(busy, times(2)).resolve(clientId);
+    }
+
+    @Test
+    void overTheFetchLimitEvenAClientWithAStoredCopyIsRefused() {
+        repository.findByClientId(clientId);
+        CimdRegisteredClientRepository limited = limitedRepository(resolver, 1);
+        server.serveJson("/third.json", document(server.url("/third.json")));
+        limited.findByClientId(server.url("/third.json"));
+
+        assertThatThrownBy(() -> limited.findByClientId(clientId))
+                .isInstanceOf(TooManyAttemptsException.class);
+        assertThat(server.requestCount(PATH)).isEqualTo(1);
+    }
+
+    @Test
+    void clientWhoseDocumentIsGoneStaysRefusedWhileItsAddressLaterFails() {
+        repository.findByClientId(clientId);
+        server.serveStatus(PATH, 404);
+        assertThat(restartedRepository().findByClientId(clientId)).isNull();
+
+        server.serveStatus(PATH, 503);
+
+        assertThat(restartedRepository().findByClientId(clientId)).isNull();
+        assertThat(stored.findById(clientId)).isNotNull();
+    }
+
+    @Test
+    void clientWhoseDocumentBecameInvalidStaysRefusedWhileItsAddressLaterFails() {
+        repository.findByClientId(clientId);
+        server.serveJson(PATH, document("https://other.example.com/client.json"));
+        assertThat(restartedRepository().findByClientId(clientId)).isNull();
+
+        server.serveStatus(PATH, 503);
+
+        assertThat(restartedRepository().findByClientId(clientId)).isNull();
+        assertThat(stored.findById(clientId)).isNotNull();
+    }
+
+    @Test
+    void clientWhoseDocumentIsBackServesAgainAndAlsoWhileItsAddressLaterFails() {
+        repository.findByClientId(clientId);
+        server.serveStatus(PATH, 404);
+        assertThat(restartedRepository().findByClientId(clientId)).isNull();
+
+        server.serveJson(PATH, document(clientId));
+        assertThat(restartedRepository().findByClientId(clientId)).isNotNull();
+
+        server.serveStatus(PATH, 503);
+        assertThat(restartedRepository().findByClientId(clientId)).isNotNull();
     }
 
     @Test
