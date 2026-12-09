@@ -34,6 +34,7 @@
         <module>contact-spring-boot-starter</module>
         <module>feedback-spring-boot-starter</module>
         <module>promotion-spring-boot-starter</module>
+        <module>counter-spring-boot-starter</module>
         <module>marketplace-orchestrator</module>
         <module>marketplace-rest-api</module>
         <module>marketplace-mcp</module>
@@ -178,6 +179,11 @@
             <dependency>
                 <groupId>org.ost</groupId>
                 <artifactId>promotion-spring-boot-starter</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.ost</groupId>
+                <artifactId>counter-spring-boot-starter</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

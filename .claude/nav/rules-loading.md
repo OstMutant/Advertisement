@@ -34,6 +34,7 @@ does not load eagerly. Root `CLAUDE.md` keeps a one-line, always-loaded pointer 
 - [`audit-spring-boot-starter.md`](../rules/audit-spring-boot-starter.md) — `audit-spring-boot-starter/**`
 - [`backlog-tasks.md`](../rules/backlog-tasks.md) — `backlog/tasks/**`, `backlog/completed/tasks/**`
 - [`contact-spring-boot-starter.md`](../rules/contact-spring-boot-starter.md) — `contact-spring-boot-starter/**`
+- [`counter-spring-boot-starter.md`](../rules/counter-spring-boot-starter.md) — `counter-spring-boot-starter/**`
 - [`feedback-spring-boot-starter.md`](../rules/feedback-spring-boot-starter.md) — `feedback-spring-boot-starter/**`
 - [`html-sanitizer-lib.md`](../rules/html-sanitizer-lib.md) — `html-sanitizer-lib/**`
 - [`integration-tests.md`](../rules/integration-tests.md) — `integration-tests/**`

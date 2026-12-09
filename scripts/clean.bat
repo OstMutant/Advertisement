@@ -78,6 +78,7 @@ if defined DO_BUILD (
         contact-spring-boot-starter\target
         feedback-spring-boot-starter\target
         promotion-spring-boot-starter\target
+        counter-spring-boot-starter\target
         html-sanitizer-lib\target
         marketplace-orchestrator\target
         marketplace-rest-api\target

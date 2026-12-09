@@ -355,6 +355,7 @@ Generated, never hand-edited: each only links to ADRs already indexed above unde
 
 - `advertisement-spring-boot-starter/DECISIONS.md`
 - `auth-spring-boot-starter/DECISIONS.md`
+- `counter-spring-boot-starter/DECISIONS.md`
 - `feedback-spring-boot-starter/DECISIONS.md`
 - `marketplace-mcp/DECISIONS.md`
 - `marketplace-rest-api/DECISIONS.md`

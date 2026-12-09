@@ -37,6 +37,7 @@ class ArchitectureMetricsExport {
         MODULE_PACKAGES.put("contact-spring-boot-starter", "org.ost.contact");
         MODULE_PACKAGES.put("feedback-spring-boot-starter", "org.ost.feedback");
         MODULE_PACKAGES.put("promotion-spring-boot-starter", "org.ost.promotion");
+        MODULE_PACKAGES.put("counter-spring-boot-starter", "org.ost.counter");
         MODULE_PACKAGES.put("platform-commons", "org.ost.platform");
         MODULE_PACKAGES.put("marketplace-app", "org.ost.marketplace");
         MODULE_PACKAGES.put("query-lib", "org.ost.query");

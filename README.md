@@ -151,6 +151,7 @@ flowchart LR
         S8[contact-spring-boot-starter]
         S9[feedback-spring-boot-starter]
         S10[promotion-spring-boot-starter]
+        S11[counter-spring-boot-starter]
     end
 ```
 
@@ -191,6 +192,7 @@ Per-module documentation:
 | contact-spring-boot-starter | [README](contact-spring-boot-starter/README.md) | [DECISIONS](contact-spring-boot-starter/DECISIONS.md) |
 | feedback-spring-boot-starter | [README](feedback-spring-boot-starter/README.md) | [DECISIONS](feedback-spring-boot-starter/DECISIONS.md) |
 | promotion-spring-boot-starter | [README](promotion-spring-boot-starter/README.md) | [DECISIONS](promotion-spring-boot-starter/DECISIONS.md) |
+| counter-spring-boot-starter | [README](counter-spring-boot-starter/README.md) | [DECISIONS](counter-spring-boot-starter/DECISIONS.md) |
 | integration-tests | [README](integration-tests/README.md) | [DECISIONS](integration-tests/DECISIONS.md) |
 | marketplace-orchestrator | [README](marketplace-orchestrator/README.md) | [DECISIONS](marketplace-orchestrator/DECISIONS.md) |
 | marketplace-rest-api | [README](marketplace-rest-api/README.md) | [DECISIONS](marketplace-rest-api/DECISIONS.md) |

@@ -89,6 +89,11 @@
             <artifactId>promotion-spring-boot-starter</artifactId>
         </dependency>
 
+        <dependency>
+            <groupId>org.ost</groupId>
+            <artifactId>counter-spring-boot-starter</artifactId>
+        </dependency>
+
         <!-- Level 2/3 scenario tests compose use cases and HTTP endpoints across several starters at once. -->
         <dependency>
             <groupId>org.ost</groupId>
