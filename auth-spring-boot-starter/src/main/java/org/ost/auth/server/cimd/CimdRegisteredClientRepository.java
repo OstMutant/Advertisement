@@ -15,7 +15,7 @@ import java.time.Duration;
 import java.util.Optional;
 import java.util.function.Supplier;
 
-/** Serves clients whose id is a URL from their metadata document (cached, stored on each fresh read, the stored copy standing in only while the document cannot be reached, a refusal or an unreachable address remembered for a minute) and every other client from the stored table. A client whose document was found gone or invalid is marked in the store and no stored copy stands in for it until a successful read. Each fetch is charged to the caller's address; over the limit the lookup is a {@link TooManyAttemptsException}. */
+/** Serves clients whose id is a URL from their metadata document (cached, stored on each fresh read, the stored copy standing in only while the document cannot be reached or no fetch permit is free, a refusal or an unreachable address remembered for a minute) and every other client from the stored table. A client whose document was found gone or invalid is marked in the store and no stored copy stands in for it until a successful read. Each fetch is charged to the caller's address; over the limit the lookup is a {@link TooManyAttemptsException}. */
 @Slf4j
 public class CimdRegisteredClientRepository implements RegisteredClientRepository {
 
@@ -110,8 +110,7 @@ public class CimdRegisteredClientRepository implements RegisteredClientRepositor
 
     private RegisteredClient resolveAndStore(String clientId) {
         String caller = callerAddress.get();
-        fetches.checkAllowed(caller, "Too many client metadata documents were asked for from this address");
-        fetches.recordAttempt(caller);
+        fetches.acquire(caller, "Too many client metadata documents were asked for from this address");
         RegisteredClient client = resolver.resolve(clientId);
         try {
             stored.save(client);

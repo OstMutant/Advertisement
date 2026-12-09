@@ -32,6 +32,12 @@ public class InMemoryCounter implements Counter {
     }
 
     @Override
+    public boolean tryIncrement(@NonNull String key, int maximum) {
+        int before = counts.get(key, _ -> new AtomicInteger(0)).getAndUpdate(count -> count < maximum ? count + 1 : count);
+        return before < maximum;
+    }
+
+    @Override
     public void clear(@NonNull String key) {
         counts.invalidate(key);
     }

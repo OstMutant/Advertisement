@@ -32,6 +32,13 @@ public class RateLimiter {
         }
     }
 
+    /** Counts one attempt and throws {@link TooManyAttemptsException} with {@code message} when the key already used up its attempts. */
+    public void acquire(@NonNull String key, @NonNull String message) {
+        if (!counter.tryIncrement(key, definition.maxAttempts())) {
+            throw new TooManyAttemptsException(message, definition.window());
+        }
+    }
+
     public void recordFailure(@NonNull String key) {
         counter.increment(key);
     }

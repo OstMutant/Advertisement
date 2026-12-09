@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Covers the threshold, per-key isolation, the retry-after window and clear() of RateLimiter, and which counter it uses. */
+/** Covers the threshold, per-key isolation, the retry-after window, acquire and clear() of RateLimiter, and which counter it uses. */
 class RateLimiterTest {
 
     @Test
@@ -87,6 +87,58 @@ class RateLimiterTest {
     }
 
     @Test
+    void acquire_countsUpToTheMaximumAndThenRefusesWithTheMessageAndWindow() {
+        RateLimiter limiter = RateLimiter.inMemory(limit(2));
+
+        limiter.acquire("k", "blocked");
+        limiter.acquire("k", "blocked");
+
+        assertThatThrownBy(() -> limiter.acquire("k", "blocked"))
+                .isInstanceOf(TooManyAttemptsException.class)
+                .hasMessage("blocked")
+                .satisfies(ex -> assertThat(((TooManyAttemptsException) ex).retryAfter()).contains(Duration.ofMinutes(1)));
+    }
+
+    @Test
+    void acquire_refused_addsNothingToTheCount() {
+        Counter inner = new InMemoryCounter(new CounterDefinition("test", Duration.ofMinutes(1)));
+        RateLimiter limiter = new RateLimiter(limit(1), inner);
+
+        limiter.acquire("k", "blocked");
+        assertThatThrownBy(() -> limiter.acquire("k", "blocked")).isInstanceOf(TooManyAttemptsException.class);
+
+        assertThat(inner.count("k")).isEqualTo(1);
+    }
+
+    @Test
+    void acquire_counterThatFails_failsTheCall() {
+        Counter failing = new Counter() {
+            @Override
+            public int count(@NonNull String key) {
+                throw new IllegalStateException("store down");
+            }
+
+            @Override
+            public int increment(@NonNull String key) {
+                throw new IllegalStateException("store down");
+            }
+
+            @Override
+            public boolean tryIncrement(@NonNull String key, int maximum) {
+                throw new IllegalStateException("store down");
+            }
+
+            @Override
+            public void clear(@NonNull String key) {
+                throw new IllegalStateException("store down");
+            }
+        };
+        RateLimiter limiter = new RateLimiter(limit(5), failing);
+
+        assertThatThrownBy(() -> limiter.acquire("k", "blocked")).isInstanceOf(IllegalStateException.class).hasMessage("store down");
+    }
+
+    @Test
     void of_withInstalledPort_usesThePortsCounterForTheDefinition() {
         RecordingCounterPort port = new RecordingCounterPort();
         RateLimiter limiter = RateLimiter.of(limit(2), factoryWith(port));
@@ -141,6 +193,11 @@ class RateLimiterTest {
                 public int increment(@NonNull String key) {
                     increments.incrementAndGet();
                     return inner.increment(key);
+                }
+
+                @Override
+                public boolean tryIncrement(@NonNull String key, int maximum) {
+                    return inner.tryIncrement(key, maximum);
                 }
 
                 @Override

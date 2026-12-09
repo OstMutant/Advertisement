@@ -336,7 +336,7 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Status:** Accepted
 
-**Changed:** 2026-12-03
+**Changed:** 2026-12-09
 
 **Verified:** 2026-12-09
 
@@ -350,10 +350,11 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Rejected alternatives:** A proxy or Cloudflare rule: no route-level limit on Render, IP-only counting on Free/Pro. Bucket4j: a new dependency and a second mechanism beside `RateLimiter`. Resilience4j: not keyed per caller. A `HandlerInterceptor`: Spring warns against interceptors as a security layer, and multipart is parsed before `preHandle`. A stricter budget for media upload: the real cost is stored bytes, a per-account storage cap fits better. Counting key issuance: an earlier decision deferred a per-user key cap, which fits better than a rate. The draft `RateLimit` headers: still a draft, only `Retry-After` is sent.
 
-**Consequences:** The counter is in memory, so with N instances the real limit is N times the setting; one instance is assumed. The window is fixed from the first request and check-then-count is not atomic, so a burst or a window edge can let through up to about twice the budget. Unlimited successful registration lets someone get around a per-account limit with many accounts; a registration volume cap, a per-user key cap and a storage cap remain open. A signed-in contact reveal also counts toward the write budget.
+**Consequences:** The counter is in memory, so with N instances the real limit is N times the setting; one instance is assumed. The window is fixed from the first request, so a window edge can let through up to about twice the budget; the count and the check are one atomic step, so concurrent requests of one account never pass more than the budget within one window. Unlimited successful registration lets someone get around a per-account limit with many accounts; a registration volume cap, a per-user key cap and a storage cap remain open. A signed-in contact reveal also counts toward the write budget.
 
 **History:**
 - 2026-12-03: was after `ApiKeyAuthenticationFilter`, counting by the `Long` id a key resolved to; now after the bearer token filter, counting by the authentication name; reason: signed passes share the chain.
+- 2026-12-09: was a check of the count followed by a separate count, so a burst of concurrent requests could pass the check together and exceed the budget; now one atomic step; reason: the record's own consequences named that burst.
 
 ---
 

@@ -106,9 +106,9 @@ Paths are relative to that package; the `levelN/` prefix is the test level. Clas
 | `level1/contact/ContactRepositoryTest` | Testcontainers + Spring | `ContactRepository` against real Postgres; entity ids are synthetic longs because the contact tables carry no FK |
 | `level1/contact/ContactServiceTest` | Testcontainers + Spring | The `ContactService.save` upsert, which looks up an existing row by `(entityType, entityId)` itself |
 | `level1/core/ChangeEntryTest` | Plain JUnit | `ChangeEntry`'s field-name query, renaming, replacing and plain-text flattening for each variant, with no Spring context and no database |
-| `level1/core/InMemoryCounterTest` | Plain JUnit | A count reads a key without creating an entry, an increment is per key, and clear forgets only that key |
-| `level1/core/RateLimitDefinitionTest` | Plain JUnit | A limit hands its name and window to the counter that holds its counts |
-| `level1/core/RateLimiterTest` | Plain JUnit | The threshold, per-key isolation, the retry-after window, clear and `recordAttempt`; a limiter uses the counter of the installed port, else counts in memory |
+| `level1/core/InMemoryCounterTest` | Plain JUnit | A count reads a key without creating an entry, an increment is per key, an increment below a maximum adds one only while the count is under it (and exactly the maximum succeed when many threads try at once), and clear forgets only that key |
+| `level1/core/RateLimitDefinitionTest` | Plain JUnit | A limit hands its name and window to the counter that holds its counts and refuses a maximum or a window that is not positive |
+| `level1/core/RateLimiterTest` | Plain JUnit | The threshold, per-key isolation, the retry-after window, `acquire` (counts and refuses at the maximum, adds nothing when refused, fails when the counter fails), clear and `recordAttempt`; a limiter uses the counter of the installed port, else counts in memory |
 | `level1/core/SqlColumnTest` | Plain JUnit | `SqlColumn` writes `alias.column` and refuses any alias or column that is not a lower-case identifier |
 | `level1/feedback/FeedbackCommentSnapshotDtoTest` | Plain JUnit | `FeedbackCommentSnapshotDto.diff`, pure field comparison |
 | `level1/feedback/FeedbackEditableTest` | Plain JUnit | An entry is editable only while it is inside the edit window and not hidden by moderation, with no Spring context and no database |

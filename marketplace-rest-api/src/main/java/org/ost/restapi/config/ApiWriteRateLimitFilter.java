@@ -42,12 +42,11 @@ public class ApiWriteRateLimitFilter extends OncePerRequestFilter {
         }
         String key = account.get();
         try {
-            limiter.checkAllowed(key, BLOCKED_MESSAGE);
+            limiter.acquire(key, BLOCKED_MESSAGE);
         } catch (TooManyAttemptsException ex) {
             TooManyRequestsResponse.write(response, ex);
             return;
         }
-        limiter.recordAttempt(key);
         filterChain.doFilter(request, response);
     }
 

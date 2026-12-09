@@ -40,8 +40,7 @@ public class OpenEntranceLimitFilter extends OncePerRequestFilter {
                                     @NonNull FilterChain chain) throws ServletException, IOException {
         try {
             if (registration.matches(request)) {
-                registrations.checkAllowed(request.getRemoteAddr(), "Too many requests");
-                registrations.recordAttempt(request.getRemoteAddr());
+                registrations.acquire(request.getRemoteAddr(), "Too many requests");
             }
             chain.doFilter(request, response);
         } catch (TooManyAttemptsException e) {

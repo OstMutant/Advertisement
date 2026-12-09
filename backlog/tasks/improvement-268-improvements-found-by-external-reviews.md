@@ -18,7 +18,7 @@ Ten findings of external reviews of the code (2026-11-30 and 2026-12-02), each c
 7. `scripts/docker-clean.sh` does not list the volumes of the stage `api_flows` (`ci_api_advertisement_postgres_data`, `ci_api_advertisement_seaweedfs_data`, `ci-api-marketplace-app-jar`), which `ci.yaml` creates; the matching volumes of the stage `e2e` are listed.
 8. Three comments say what is no longer true: `SnapshotRestoreService.restoreSettings` names six page-size settings (there are seven), `JdbcAuditingConfig` names `@CreatedDate` and `@LastModifiedDate` for an `AuditorAware` (it serves `@CreatedBy` and `@LastModifiedBy`), and the addendum to ADR-010 in `scripts/ci/DECISIONS.md` gives `teardown_e2e_after` the default `false` (it is `true` in `ci.yaml`).
 9. `SettingsSnapshotDto` got the field `taxonPageSize` as a plain `int` with `SCHEMA_VERSION` left at 1, so a settings snapshot taken before the field reads it as 0 and its restore is refused by `@Min(PageSizeLimits.MIN_PAGE_SIZE)` of `UserSettingsDto`; the data is not damaged, the snapshot cannot be restored.
-10. `RateLimiter` splits the limit into `checkAllowed` (reads the counter) and `recordAttempt` (adds one); `ApiWriteRateLimitFilter` and the daily limits of `FeedbackService` call them one after the other, so concurrent requests of one key can pass the check together and exceed the limit by up to the number of concurrent requests. The counters are also kept per instance; that part is the shared-counters phase of improvement-261.
+10. The write limit of `ApiWriteRateLimitFilter`, the contact reveals and the open entrances of the sign-in server count in one atomic step (`RateLimiter.acquire`). The daily limits of `FeedbackService` still call `checkAllowed` and `recordAttempt` one after the other, because they count only a saved entry, so concurrent submissions of one author can pass the check together and exceed the limit by up to the number of concurrent requests. The counters are also kept per instance; that part is the shared-counters phase of improvement-261.
 
 ## Why change
 
@@ -39,7 +39,7 @@ The compose start works, a clean removes every module's output, sorted lists on 
 7. `docker-clean.sh`: add the two data volumes and the jar volume of `api_flows` to the scopes where the `e2e` ones stand; check with `--dry-run --all`.
 8. Comments: correct the two Javadocs, and the addendum of the CI decision in place (a name or value that drifted: fix the text and stamp `Verified`, no new history line), then regenerate the decision index.
 9. Settings snapshot: a default of `PageSizeLimits.DEFAULT_PAGE_SIZE` for a missing `taxonPageSize` (no snapshot version system); tests that restore an old snapshot without the field and a new one; the documentation that still names six settings.
-10. Limiter: first decide the shape (one atomic `tryAcquire` that adds and checks in one step, used by the quota callers: the REST write limit and the daily feedback limits; the failure counters of sign-in keep recording after the attempt), with a concurrency test that sends more requests than the limit at once and counts the passes.
+10. Limiter: the atomic step exists and the REST write limit uses it, with a concurrency test (many threads, exactly the maximum pass). What remains is the shape for the daily feedback limits: either keep the pair, or take the step before the save and give the attempt back when the save fails, which needs a counter operation to subtract one; decide with a concurrency test that sends more submissions than the limit at once.
 
 ## Related
 
