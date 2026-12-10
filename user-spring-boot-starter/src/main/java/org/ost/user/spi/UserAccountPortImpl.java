@@ -7,6 +7,7 @@ import org.ost.platform.user.dto.UserProfileDto;
 import org.ost.platform.user.spi.UserAccountPort;
 import org.ost.user.services.UserService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Set;
@@ -31,8 +32,9 @@ public class UserAccountPortImpl implements UserAccountPort {
         userService.delete(userId, actingUserId);
     }
 
+    /** Never inside a transaction: the service owns its own, so a failed attempt is counted after its rollback. */
     @Override
-    @Transactional
+    @Transactional(propagation = Propagation.NEVER)
     public void register(@NonNull SignUpDto dto, @NonNull String clientIp) {
         userService.register(dto, clientIp);
     }

@@ -31,7 +31,7 @@ Each `User*Port` interface has its own `*PortImpl` in `org.ost.user.spi`, wired 
   to `UserService`, which reads/writes through `UserRepository` — bespoke `JdbcClient`
   filter/sort/pagination queries plus `UserCrudRepository`/`UserEditableFieldsCrudRepository` for
   trivial save/find — against `user_information`. Registration builds and saves a full `User`
-  entity; a profile update instead goes through `UserRepository.updateProfile`, which saves the
+  entity in one transaction owned by `UserService`, and a duplicate e-mail is counted as a failed attempt once that transaction has rolled back; a profile update instead goes through `UserRepository.updateProfile`, which saves the
   narrower `UserEditableFields` entity onto the same row, so that path's generated `UPDATE` can
   never carry `email`/`passwordHash`. A save, delete, or register also fires a best-effort
   `AuditPort` capture; `purge()` deletes the `user_preferences` and `user_external_identity` rows,

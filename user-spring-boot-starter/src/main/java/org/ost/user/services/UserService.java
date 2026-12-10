@@ -29,7 +29,9 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.Duration;
@@ -58,6 +60,7 @@ public class UserService {
     private final ComponentFactory<AuditPort> auditPortFactory;
     private final RateLimiter registerLimiter;
     private final RateLimiter registrationLimiter;
+    private final TransactionTemplate transactions;
 
     public UserService(@NonNull UserRepository repository,
                        @NonNull UserPreferencesRepository preferencesRepository,
@@ -66,7 +69,8 @@ public class UserService {
                        @NonNull UserPreferencesService preferencesService,
                        @NonNull ComponentFactory<AuditPort> auditPortFactory,
                        @NonNull RegistrationProperties registrationProperties,
-                       @NonNull ComponentFactory<CounterPort> counterPorts) {
+                       @NonNull ComponentFactory<CounterPort> counterPorts,
+                       @NonNull PlatformTransactionManager transactionManager) {
         this.repository = repository;
         this.preferencesRepository = preferencesRepository;
         this.identityRepository = identityRepository;
@@ -75,6 +79,7 @@ public class UserService {
         this.auditPortFactory = auditPortFactory;
         this.registerLimiter = RateLimiter.of(REGISTRATION_FAILURES, counterPorts);
         this.registrationLimiter = RateLimiter.of(new RateLimitDefinition("registrations", registrationProperties.maxPerHour(), Duration.ofHours(1)), counterPorts);
+        this.transactions = new TransactionTemplate(transactionManager);
     }
 
     public List<UserDto> getFiltered(@Valid @NonNull UserFilterDto filter, int page, int size, @NonNull Sort sort) {
@@ -145,11 +150,21 @@ public class UserService {
         log.info("User purge finished: purged={}", ids.size());
     }
 
-    @Transactional
+    /** Owns its transaction, so a duplicate e-mail is counted as a failed attempt after the rollback; callers must not wrap it in one. */
     public void register(@Valid @NonNull SignUpDto dto, @NonNull String clientIp) {
         registerLimiter.checkAllowed(clientIp, "Too many failed registration attempts, try again later");
         log.info("User register: email={}", dto.getEmail());
         String passwordHash = passwordEncoder.encode(dto.getPassword());
+        try {
+            transactions.executeWithoutResult(status -> createAccount(dto, passwordHash, clientIp));
+        } catch (DuplicateKeyException ex) {
+            registerLimiter.recordFailure(clientIp);
+            throw ex;
+        }
+    }
+
+    /** Runs in the registration transaction: the lock, the hourly check, the save and the hourly count are one critical section. */
+    private void createAccount(SignUpDto dto, String passwordHash, String clientIp) {
         repository.lockRegistrations();
         registrationLimiter.checkAllowed(clientIp, "Too many registrations from this address, try again later");
         String email = new EmailAddress(dto.getEmail()).value();
@@ -159,13 +174,7 @@ public class UserService {
                 .passwordHash(passwordHash)
                 .role(Role.USER)
                 .build();
-        User saved;
-        try {
-            saved = repository.save(newUser);
-        } catch (DuplicateKeyException ex) {
-            registerLimiter.recordFailure(clientIp);
-            throw ex;
-        }
+        User saved = repository.save(newUser);
         registrationLimiter.recordAttempt(clientIp);
         preferencesRepository.insertDefault(saved.getId());
         UserSettingsDto defaults = UserSettingsDto.defaultSettings();

@@ -25,6 +25,7 @@ import org.ost.user.services.UserService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -65,6 +66,9 @@ class UserServiceTest {
     private PasswordEncoder passwordEncoder;
 
     @Mock
+    private PlatformTransactionManager transactionManager;
+
+    @Mock
     private UserPreferencesService preferencesService;
 
     @Mock
@@ -82,7 +86,7 @@ class UserServiceTest {
         auditPortProvider = mock(ObjectProvider.class);
         ComponentFactory<AuditPort> auditPortFactory = new ComponentFactory<>(auditPortProvider);
         auditPortFactoryUnderTest = auditPortFactory;
-        userService = new UserService(userRepository, preferencesRepository, identityRepository, passwordEncoder, preferencesService, auditPortFactory, new RegistrationProperties("", "", 10), CounterPorts.none());
+        userService = new UserService(userRepository, preferencesRepository, identityRepository, passwordEncoder, preferencesService, auditPortFactory, new RegistrationProperties("", "", 10), CounterPorts.none(), transactionManager);
         lenient().when(passwordEncoder.encode(org.mockito.ArgumentMatchers.anyString())).thenReturn("encoded");
     }
 
@@ -154,12 +158,12 @@ class UserServiceTest {
 
     private UserService serviceWithBootstrapAdmin(String bootstrapAdminEmail) {
         return new UserService(userRepository, preferencesRepository, identityRepository, passwordEncoder, preferencesService,
-                auditPortFactoryUnderTest, new RegistrationProperties(bootstrapAdminEmail, "$2b$10$" + "a".repeat(53), 10), CounterPorts.none());
+                auditPortFactoryUnderTest, new RegistrationProperties(bootstrapAdminEmail, "$2b$10$" + "a".repeat(53), 10), CounterPorts.none(), transactionManager);
     }
 
     private UserService serviceWithHourlyLimit(int maxPerHour) {
         return new UserService(userRepository, preferencesRepository, identityRepository, passwordEncoder, preferencesService,
-                auditPortFactoryUnderTest, new RegistrationProperties("", "", maxPerHour), CounterPorts.none());
+                auditPortFactoryUnderTest, new RegistrationProperties("", "", maxPerHour), CounterPorts.none(), transactionManager);
     }
 
     @Test
