@@ -1062,7 +1062,7 @@ test.describe('Provider Profile flow', () => {
     });
   });
 
-  test('user over the daily review limit submits one more review — ten reviews saved through the API, the eleventh in the UI shows the limit message and saves nothing', async ({ pageAs, createUser, request }) => {
+  test('user over the daily review limit submits one more review — eleven reviews sent at once through the API save ten, one more in the UI shows the limit message and saves nothing', async ({ pageAs, createUser, request }) => {
     test.setTimeout(120_000);
     const dailyReviewLimit = 10;
     const reviewer = await createUser();
@@ -1073,9 +1073,13 @@ test.describe('Provider Profile flow', () => {
       profileIds.push(profileId);
     }
     const oneOverLimit = profileIds.pop();
-    for (const profileId of profileIds) {
-      await postViaApi(request, reviewerKey, `/api/provider-profiles/${profileId}/feedback`, { rating: 5, text: 'Within the daily limit' });
-    }
+    const { profileId: sentAtOnce } = await createOwnerWithProfile(request, createUser, profileBody({ kind: 'MASTER', about: 'Review limit master sent at once' }));
+    const answers = await Promise.all([...profileIds, sentAtOnce].map(profileId => request.post(`/api/provider-profiles/${profileId}/feedback`, {
+      headers: bearer(reviewerKey),
+      data: { rating: 5, text: 'Sent at once' },
+    })));
+    const statuses = answers.map(answer => answer.status()).sort();
+    expect(statuses).toEqual([...Array(dailyReviewLimit).fill(201), 429]);
 
     const page = await pageAs(reviewer);
     await page.goto(deepLink(oneOverLimit));

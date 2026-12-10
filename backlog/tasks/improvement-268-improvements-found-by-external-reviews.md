@@ -143,16 +143,66 @@ Added to the plan:
 
 Found beside the task, not in the plan: `.claude/rules/java-class-patterns.md` says `@CreatedDate`/`@LastModifiedDate` rely on the `AuditorAware` bean; it serves `@CreatedBy`/`@LastModifiedBy`.
 
+## Plan for items 3 and 10 (2026-12-10, approved)
+
+Checked against the code on 2026-12-10.
+
+### Item 10 — daily review and reply limits
+
+No counter operation to subtract one is needed. `FeedbackService.save` and `saveComment` are transactions: replace `checkAllowed` before the write and `recordAttempt` after it with one `RateLimiter.acquire` placed right after the link row is inserted.
+- Only a saved entry is counted: a refused write (a second review of one profile, a missing profile) fails before the step.
+- Over the limit, `acquire` throws and the transaction takes the inserted rows back.
+- With the database counter the step joins the transaction, so a later failure takes the count back too, and parallel writes of one author wait on the counter row. With the memory counter a failure after the insert stays counted, as ADR-001 of `counter-spring-boot-starter` records for registrations.
+- No deadlock with the advisory lock of `upsertAggregate`: the counter row is always taken before it, and only writes of one author share a counter row.
+
+Tests, written first and seen failing: race tests of `integration-tests` with its overlapping-transactions helper, as ADR-095 of `marketplace-app` asks of a counter rule: an author with one review left, a first transaction held open, a second one blocked and then refused; the same for replies; both with the database counter, and a parallel test with the memory counter. Playwright: the existing daily-limit test sends its API reviews in parallel, one more than the limit.
+Documents: ADR-001 of `counter-spring-boot-starter` through `/record-decision` (reviews and replies use `acquire`); the rules file of `feedback-spring-boot-starter`.
+
+### Item 3 — descending sorts against their indexes
+
+Checked in the PostgreSQL documentation ("Indexes and ORDER BY"): a default index gives `ASC NULLS LAST` or, read backward, `DESC NULLS FIRST`, so it cannot serve the `DESC NULLS LAST` the application asks for; an index declared with that order can.
+
+**Step 1, measure, no code change.** In a throw-away database of the local PostgreSQL with the real table definitions: 1 000 000 rows of `audit_log`, 100 000 of `advertisement`; `EXPLAIN (ANALYZE, BUFFERS)` of the first page of the timeline (`created_at DESC NULLS LAST, id DESC NULLS LAST`) and of the advertisement list sorted by `created_at` descending, before and after an index `(created_at DESC NULLS LAST, id DESC NULLS LAST)`. The database is dropped afterwards.
+
+**Step 2, only where the index saves more than 10 ms on a page:** declare that index in the owning starter's changelog (an `<sql>` change, edited in place as the project does before production), in place of the single-column one it covers. `query-lib` stays as it is: its decision ADR-003 freezes its API. If nothing reaches the threshold, item 3 is closed with the numbers and no change.
+
+Rejected: a "column can be null" flag on `SortField` so that `OrderByBuilder` drops the clause (extends a frozen API and touches every repository).
+
+### Order and verification
+Item 10, then the measurement of item 3. Unit and integration tests, full Playwright, `/code-review`, the `Operational notes` kept up to date, `/check-architecture-map` before a commit.
+
+### Progress (2026-12-10)
+
+**Item 10:** code, tests, the Playwright step and the feedback rules file done. The two race tests failed before the fix; the feedback tests pass after it (63). ADR-001 of `counter-spring-boot-starter` updated.
+
+**Item 3, step 1 measured** (1 000 000 audit rows, 100 000 advertisements, first page of 20; the throw-away database is dropped):
+
+| Query | now | with an added index |
+|---|---|---|
+| timeline, newest first | 141 ms | 0.14 ms |
+| advertisements by `created_at`, newest first | 34 ms | 0.14 ms |
+| advertisements, default order (`updated_at`, `created_at` descending) | 31 ms | 0.28 ms |
+
+The existing indexes must stay: they serve the ascending sorts (0.3 ms), which the new ones cannot.
+
+**Step 2, approved and added 2026-12-10** (in the `01` changelogs, no new changeset): three added indexes — `audit_log (created_at DESC NULLS LAST, id DESC NULLS LAST)`, the same on `advertisement`, and `advertisement (updated_at DESC NULLS LAST, id DESC NULLS LAST)` — as `<sql>` changes in the changelogs of `audit-spring-boot-starter` and `advertisement-spring-boot-starter`. The third was not in the approved plan: it serves the default order of the list.
+
+**Items 3 and 10 done (2026-12-10).** Verification: unit 1408 and integration 1626 passed; Playwright `e2e --full --ux` 79 passed, 6 skipped. `/code-review` (default level) found no defect in these changes. Its findings are all older than them: item 17, and three edge cases of the sign-in server, not yet checked: a client id address with a port above 65535 likely answers 500 (`CimdDocumentFetcher`); a slow metadata host may delay other lookups, because the fetch runs inside the cache loader (`CimdRegisteredClientRepository`); the cleanup may delete a client that is still cached (`AuthorizationServerCleanupRepository`).
+
+## Item 17: the failed-registration limit can be exceeded by parallel requests (2026-12-10)
+
+Not started, no plan approved. `UserService.register` calls `registerLimiter.checkAllowed` before the registration and `recordFailure` after a duplicate e-mail, outside the lock that guards the hourly limit of successful registrations, so attempts sent at once all pass the check. Same shape as items 10 and 12.
+
 ## Related
 
 - [improvement-021](improvement-021-attachment-concurrency-and-batching.md) already tracks the attachment snapshot version race the same reviews named.
 - [improvement-267](../completed/tasks/improvement-267-use-kubernetes-for-the-project.md) keeps the findings about the cluster and its tooling.
 
 ## Operational notes
-- token_cost_review: 165300
+- token_cost_review: 382470
 - token_cost_research: n/a
 - token_cost_verification: n/a
-- review_signal_ratio: 3 / 3
+- review_signal_ratio: 7 / 7
 - context_loading_task_type: Cross-module feature
 - context_loading_consulted: yes
 - context_loading_matched: yes
@@ -162,7 +212,7 @@ Found beside the task, not in the plan: `.claude/rules/java-class-patterns.md` s
 - haiku_decomposition_used: yes
 - haiku_decomposition_dispatch_count: 6
 - haiku_decomposition_rework_needed: 3 / 6
-- adrs_referenced: ADR-026 (marketplace-app), ADR-087 (marketplace-app), ADR-001 (counter-spring-boot-starter), ADR-104 (marketplace-app), ADR-024 (platform-commons)
+- adrs_referenced: ADR-026 (marketplace-app), ADR-087 (marketplace-app), ADR-001 (counter-spring-boot-starter), ADR-104 (marketplace-app), ADR-024 (platform-commons), ADR-095 (marketplace-app), ADR-003 (query-lib)
 
 ### Agent calls
 - compose context, docker-clean volumes, stale comments | subagent_type=general-purpose | tokens=111608 | tool_uses=18 | duration_s=176 | mode=background | batch=phase1
@@ -172,6 +222,7 @@ Found beside the task, not in the plan: `.claude/rules/java-class-patterns.md` s
 - settings snapshot defaults | subagent_type=general-purpose | tokens=74892 | tool_uses=7 | duration_s=58 | mode=background | batch=phase1
 - monitor stages, reply panel, MCP address | subagent_type=general-purpose | tokens=97400 | tool_uses=19 | duration_s=89 | mode=background | batch=solo
 - code review | subagent_type=code-review | tokens=165300 | tool_uses=22 | duration_s=203 | mode=background | batch=solo
+- code review of items 3 and 10 | subagent_type=code-review | tokens=217170 | tool_uses=28 | duration_s=5763 | mode=background | batch=solo
 
 ### Script/command runs
 - build-and-test.sh --unit --integration --sandbox | duration_s=804 | mode=background | result=pass
@@ -184,8 +235,13 @@ Found beside the task, not in the plan: `.claude/rules/java-class-patterns.md` s
 - playwright.sh e2e --full --ux | duration_s=648 | mode=background | result=pass
 - playwright.sh --lint | duration_s=12 | mode=foreground | result=pass
 - docker-clean.sh --dry-run --all | duration_s=n/a | mode=foreground | result=pass
+- build-and-test.sh --no-unit --integration-test FeedbackDailyLimitRaceTest --sandbox | duration_s=n/a | mode=foreground | result=fail
+- build-and-test.sh --no-unit --integration-test FeedbackDailyLimitRaceTest,FeedbackServiceTest,FeedbackAggregateRaceTest --sandbox | duration_s=n/a | mode=foreground | result=pass
+- build-and-test.sh --unit --integration --sandbox | duration_s=n/a | mode=background | result=pass
+- deploy-and-run.sh --reset-only-db | duration_s=n/a | mode=foreground | result=pass
+- playwright.sh e2e --full --ux | duration_s=606 | mode=background | result=pass
 
 ### Commands used
 - /new-task | uses=1 | failed=0 | note=n/a
-- /record-decision | uses=2 | failed=0 | note=n/a
-- /code-review | uses=1 | failed=0 | note=found a bypass of the password limit that was already on main
+- /record-decision | uses=4 | failed=0 | note=n/a
+- /code-review | uses=2 | failed=0 | note=found a bypass of the password limit that was already on main

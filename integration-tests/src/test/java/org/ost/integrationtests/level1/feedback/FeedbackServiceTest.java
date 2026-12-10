@@ -662,6 +662,37 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
     }
 
     @Test
+    void save_parallelWritesForTheLastFreePlace_saveOnlyOne() throws InterruptedException, ExecutionException {
+        Long authorId = newAuthorId();
+        for (int i = 0; i < 9; i++) {
+            feedbackService.save(newSaveDto(null, authorId, newEntityId(), 5, "Entry " + i + ".", null), null);
+        }
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<Boolean>> writes = new ArrayList<>();
+
+        try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (int i = 0; i < 10; i++) {
+                writes.add(threads.submit(() -> {
+                    start.await();
+                    try {
+                        feedbackService.save(newSaveDto(null, authorId, newEntityId(), 5, "Parallel.", null), null);
+                        return true;
+                    } catch (TooManyAttemptsException _) {
+                        return false;
+                    }
+                }));
+            }
+            start.countDown();
+        }
+
+        int saved = 0;
+        for (Future<Boolean> write : writes) {
+            saved += write.get() ? 1 : 0;
+        }
+        assertThat(saved).isEqualTo(1);
+    }
+
+    @Test
     void save_editingExistingEntry_doesNotCountAgainstDailyLimit() {
         Long authorId = newAuthorId();
         Long entityId = newEntityId();

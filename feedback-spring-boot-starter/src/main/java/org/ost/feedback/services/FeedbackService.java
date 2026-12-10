@@ -123,7 +123,6 @@ public class FeedbackService {
                     .contentId(contentId)
                     .build();
         } else {
-            feedbackRateLimiter.checkAllowed(dto.authorId().toString(), "Too many feedback entries submitted today, try again tomorrow");
             FeedbackContent content = repository.saveContent(FeedbackContent.builder()
                     .contentText(sanitizedText)
                     .moderationStatus(FeedbackModerationStatus.NEW)
@@ -141,7 +140,8 @@ public class FeedbackService {
                     ? repository.saveLink(link)
                     : repository.saveLinkIfEntityExists(link, entityExists)
                             .orElseThrow(() -> new NoSuchElementException(dto.entityType() + " " + dto.entityId() + NOT_FOUND_SUFFIX));
-            feedbackRateLimiter.recordAttempt(dto.authorId().toString());
+            // Counted once the row is in: a refused write costs nothing, and over the limit the transaction takes the row back.
+            feedbackRateLimiter.acquire(dto.authorId().toString(), "Too many feedback entries submitted today, try again tomorrow");
         }
         repository.upsertRating(saved.getId(), dto.rating());
         repository.upsertAggregate(effectiveEntityType, effectiveEntityId);
@@ -210,7 +210,6 @@ public class FeedbackService {
                     .feedbackId(existing.feedbackId())
                     .build();
         } else {
-            commentRateLimiter.checkAllowed(dto.authorId().toString(), "Too many comments submitted today, try again tomorrow");
             FeedbackContent content = repository.saveContent(FeedbackContent.builder()
                     .contentText(sanitizedText)
                     .moderationStatus(FeedbackModerationStatus.NEW)
@@ -224,7 +223,7 @@ public class FeedbackService {
                     ? repository.saveCommentLink(link)
                     : repository.saveCommentLinkIfEntityExists(link, entityExists)
                             .orElseThrow(() -> new NoSuchElementException(FEEDBACK_PREFIX + dto.feedbackId() + NOT_FOUND_SUFFIX));
-            commentRateLimiter.recordAttempt(dto.authorId().toString());
+            commentRateLimiter.acquire(dto.authorId().toString(), "Too many comments submitted today, try again tomorrow");
         }
         FeedbackCommentView savedView = repository.findCommentViewById(saved.getId())
                 .orElseThrow(() -> new IllegalStateException(FEEDBACK_COMMENT_PREFIX + saved.getId() + NOT_FOUND_SUFFIX + " after save"));

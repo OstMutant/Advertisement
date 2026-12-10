@@ -49,6 +49,10 @@
             <column name="deleted_at"/>
         </createIndex>
 
+        <!-- The newest-first list orders are DESC NULLS LAST, which only an index declared that way serves (createIndex cannot say it, hence sql). -->
+        <sql>CREATE INDEX idx_advertisement_newest ON advertisement (created_at DESC NULLS LAST, id DESC NULLS LAST)</sql>
+        <sql>CREATE INDEX idx_advertisement_recently_changed ON advertisement (updated_at DESC NULLS LAST, id DESC NULLS LAST)</sql>
+
         <!-- Trigram index: the title filter is ILIKE '%text%', which a B-tree index cannot serve (createIndex has no operator class, hence sql). -->
         <sql>CREATE EXTENSION IF NOT EXISTS pg_trgm</sql>
         <sql>CREATE INDEX idx_advertisement_title_trgm ON advertisement USING GIN (title gin_trgm_ops)</sql>
