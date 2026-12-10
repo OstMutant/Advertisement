@@ -32,7 +32,7 @@ advertisement-parent (root pom)
 ├── contact-spring-boot-starter        — Contact domain: phone/deep-link reveal for any EntityRef-owning entity, ContactPortImpl (auto-configured starter)
 ├── feedback-spring-boot-starter       — Feedback domain: rating+text feedback and its aggregate for any EntityRef-owning entity, FeedbackPortImpl (auto-configured starter)
 ├── promotion-spring-boot-starter      — Promotion domain: promotion placements (why an entity is lifted out of the catalog) for any EntityRef-owning entity, PromotionPlacementPortImpl (auto-configured starter)
-├── counter-spring-boot-starter        — Counter domain: the home of the database store of the counters behind the limits of the application (auto-configured starter)
+├── counter-spring-boot-starter        — Counter domain: the database store of the counters behind the limits of the application, CounterPortImpl (auto-configured starter)
 ├── integration-tests                 — Testcontainers repository tests + fixtures for every starter (test-only, never shipped)
 ├── marketplace-orchestrator           — application/BFF layer: cross-domain use-case orchestration between marketplace-app and the domain starters
 ├── marketplace-rest-api               — external REST API adapter: non-Vaadin HTTP delivery channel over marketplace-orchestrator, sibling to marketplace-app

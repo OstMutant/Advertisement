@@ -110,6 +110,10 @@ Paths are relative to that package; the `levelN/` prefix is the test level. Clas
 | `level1/core/RateLimitDefinitionTest` | Plain JUnit | A limit hands its name and window to the counter that holds its counts and refuses a maximum or a window that is not positive |
 | `level1/core/RateLimiterTest` | Plain JUnit | The threshold, per-key isolation, the retry-after window, `acquire` (counts and refuses at the maximum, adds nothing when refused, fails when the counter fails), clear and `recordAttempt`; a limiter uses the counter of the installed port, else counts in memory |
 | `level1/core/SqlColumnTest` | Plain JUnit | `SqlColumn` writes `alias.column` and refuses any alias or column that is not a lower-case identifier |
+| `level1/counter/CounterContract` | Test helper (not a test) | The promises every counter keeps, run by the in-memory and the database counter |
+| `level1/counter/DatabaseCounterContractTest` | Testcontainers + Spring | The counter of the installed `CounterPort`, kept in Postgres, keeps the promises of `CounterContract`: an unknown key counts zero, an increment counts, `tryIncrement` adds up to the maximum and then refuses without adding, keys are independent, clear forgets one key |
+| `level1/counter/DatabaseCounterTest` | Testcontainers + Spring | Two services on one database share a limit, many threads give exactly the maximum, a transaction that holds the last attempt blocks the second until it commits and the second is refused, no key is stored in clear, an expired window starts again, a limit name issued twice is refused |
+| `level1/counter/InMemoryCounterContractTest` | Plain JUnit | The in-memory counter keeps the same promises of `CounterContract` |
 | `level1/feedback/FeedbackCommentSnapshotDtoTest` | Plain JUnit | `FeedbackCommentSnapshotDto.diff`, pure field comparison |
 | `level1/feedback/FeedbackEditableTest` | Plain JUnit | An entry is editable only while it is inside the edit window and not hidden by moderation, with no Spring context and no database |
 | `level1/feedback/FeedbackModerationStatusTest` | Plain JUnit | `FeedbackModerationStatus.isHidden`, a pure predicate over the enum constants |

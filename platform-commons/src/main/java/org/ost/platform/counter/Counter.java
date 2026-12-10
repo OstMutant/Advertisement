@@ -11,7 +11,7 @@ public interface Counter {
     /** Adds one to the count of the key and returns the new count. */
     int increment(@NonNull String key);
 
-    /** Adds one and returns true while the count is below {@code maximum}; returns false and adds nothing once it reached it. */
+    /** Adds one and returns true while the count is below {@code maximum}, which is at least 1; returns false and adds nothing once it reached it. */
     boolean tryIncrement(@NonNull String key, int maximum);
 
     /** Forgets the count of the key. */

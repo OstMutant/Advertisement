@@ -9,10 +9,16 @@ import org.ost.attachment.services.AttachmentCleanupService;
 import org.ost.attachment.services.StorageService;
 import org.ost.audit.config.AuditAutoConfiguration;
 import org.ost.audit.services.AuditCleanupService;
+import org.ost.auth.config.AuthAutoConfiguration;
+import org.ost.auth.server.repository.AuthorizationServerCleanupRepository;
+import org.ost.auth.server.services.AuthorizationServerCleanupService;
 import org.ost.contact.config.ContactAutoConfiguration;
 import org.ost.contact.services.ContactService;
+import org.ost.counter.config.CounterAutoConfiguration;
+import org.ost.counter.services.CounterCleanupService;
 import org.ost.integrationtests.AbstractPostgresIntegrationTest;
 import org.ost.integrationtests.UserTestFixtures;
+import org.ost.integrationtests.support.AuthServerTestFixtures;
 import org.ost.integrationtests.support.OverlappingTransactions;
 import org.ost.integrationtests.support.RepositoryTestAutoConfig;
 import org.ost.integrationtests.support.TestDataCleaner;
@@ -52,12 +58,14 @@ import static org.mockito.Mockito.verify;
         UserAutoConfiguration.class,
         AdvertisementAutoConfiguration.class,
         AuditAutoConfiguration.class,
+        AuthAutoConfiguration.class,
         AttachmentAutoConfiguration.class,
         ContactAutoConfiguration.class,
+        CounterAutoConfiguration.class,
         OrchestratorAutoConfiguration.class,
         ConcurrentCleanupTest.TestConfig.class
 })
-@TestPropertySource(properties = "app.public-base-url=http://localhost:8080")
+@TestPropertySource(properties = {"app.public-base-url=http://localhost:8080", "marketplace.rate-limit.shared=true"})
 class ConcurrentCleanupTest extends AbstractPostgresIntegrationTest {
 
     private static final int RETENTION_DAYS = 90;
@@ -90,6 +98,7 @@ class ConcurrentCleanupTest extends AbstractPostgresIntegrationTest {
     @Autowired private AttachmentCleanupService attachmentCleanupService;
     @Autowired private AuditCleanupService auditCleanupService;
     @Autowired private ContactService contactService;
+    @Autowired private CounterCleanupService counterCleanupService;
     @Autowired private UserCleanupService userCleanupService;
     @Autowired private UserRepository userRepository;
     @Autowired private UserPreferencesRepository userPreferencesRepository;
@@ -134,6 +143,29 @@ class ConcurrentCleanupTest extends AbstractPostgresIntegrationTest {
         runTwiceAtOnce(() -> contactService.cleanup(RETENTION_DAYS));
 
         assertThat(count("contact_view")).isEqualTo(1);
+    }
+
+    @Test
+    void counterCleanup_twoRunsAtOnce_removeOnlyExpiredRows() {
+        insertCounter("expired", "NOW() - INTERVAL '1 hour'");
+        insertCounter("live", "NOW() + INTERVAL '1 hour'");
+
+        runTwiceAtOnce(counterCleanupService::cleanup);
+
+        assertThat(count("rate_limit_counter")).isEqualTo(1);
+        assertThat(jdbcClient.sql("SELECT expires_at > now() FROM rate_limit_counter").query(Boolean.class).single()).isTrue();
+    }
+
+    @Test
+    void authorizationServerCleanup_twoRunsAtOnce_removeOnlyExpiredRows() {
+        AuthorizationServerCleanupService service = new AuthorizationServerCleanupService(
+                new AuthorizationServerCleanupRepository(jdbcClient), AuthServerTestFixtures.properties());
+        insertAuthorization("expired", "NOW() - INTERVAL '1 day'");
+        insertAuthorization("live", "NOW() + INTERVAL '1 day'");
+
+        runTwiceAtOnce(() -> service.cleanup(RETENTION_DAYS));
+
+        assertThat(strings("SELECT id FROM oauth2_authorization")).containsExactly("live");
     }
 
     @Test
@@ -183,6 +215,17 @@ class ConcurrentCleanupTest extends AbstractPostgresIntegrationTest {
         String name = "Cleanup " + UUID.randomUUID();
         return UserTestFixtures.createTestUserWithPreferences(userRepository, userPreferencesRepository,
                 name, UUID.randomUUID() + "@example.com").getId();
+    }
+
+    private void insertAuthorization(String id, String accessTokenExpiresAt) {
+        jdbcClient.sql("INSERT INTO oauth2_authorization (id, registered_client_id, principal_name, authorization_grant_type, "
+                + "access_token_expires_at, created_at) VALUES (:id, 'client-1', 'subject-1', 'authorization_code', "
+                + accessTokenExpiresAt + ", NOW() - INTERVAL '2 days')").param("id", id).update();
+    }
+
+    private void insertCounter(String key, String endsAt) {
+        jdbcClient.sql("INSERT INTO rate_limit_counter (limiter_name, key_hash, attempts, expires_at) "
+                + "VALUES ('test-limit', md5('" + key + "'), 1, " + endsAt + ")").update();
     }
 
     private void markUserDeleted(Long id, String deletedAt) {

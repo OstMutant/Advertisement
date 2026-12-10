@@ -9,6 +9,7 @@ any of them. No business logic lives here — only the shapes other modules agre
 - **`core.*`** — cross-cutting types shared by every module: `ComponentFactory` (top-level) and the
   `OptionalComponentUnavailableException` it throws when an optional component is not installed,
   `RateLimiter` and `RateLimitDefinition` (named limits over a counter),
+  `RateLimitSwitch` (the property that switches the database counters of the limits on),
   `AuthServerSessionKeys` (the session attribute of the sign-in server's own login session),
   `AuthServerClients` (the id of the site's own client of the sign-in server),
   `AuthServerAddresses` (the paths of the sign-in server and of the protected resource),

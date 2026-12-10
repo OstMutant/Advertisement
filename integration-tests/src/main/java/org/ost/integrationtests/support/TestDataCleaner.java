@@ -39,6 +39,7 @@ public final class TestDataCleaner {
                 "provider_profile",
                 "contact_view", "contact_info",
                 "promotion_placement",
+                "rate_limit_counter",
                 "feedback_comment", "feedback_rating",
                 "feedback_aggregate", "feedback", "feedback_content",
                 "oauth2_refresh_token_use", "oauth2_authorization_consent", "oauth2_authorization", "oauth2_registered_client",
