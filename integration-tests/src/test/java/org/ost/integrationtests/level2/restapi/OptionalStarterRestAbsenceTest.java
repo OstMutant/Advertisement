@@ -37,7 +37,7 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
-/** Level 2: every REST operation answers without a server fault when each optional starter is left out, and its own operations answer 503; without the taxon starter a category or city filter answers 503 and an unfiltered list still works. */
+/** Level 2: every REST operation answers without a server fault when each optional starter is left out, and the operations that need it answer 503; without the taxon starter a category or city filter answers 503 and an unfiltered list still works. */
 class OptionalStarterRestAbsenceTest extends AbstractPostgresIntegrationTest {
 
     /** One optional starter: its name (the test's display name), its base package and the operations that must answer 503 when it is the one left out. */
@@ -56,6 +56,7 @@ class OptionalStarterRestAbsenceTest extends AbstractPostgresIntegrationTest {
                 new Starter("provider-profile", "org.ost.provider.", List.of()),
                 new Starter("auth", "org.ost.auth.", List.of("POST /api/api-keys")),
                 new Starter("contact", "org.ost.contact.", List.of()),
+                new Starter("counter", "org.ost.counter.", List.of()),
                 new Starter("feedback", "org.ost.feedback.", List.of(
                         "POST /api/moderation/feedback/{id}/approve", "POST /api/moderation/feedback/{id}/confirm-violation",
                         "POST /api/moderation/replies/{id}/approve", "POST /api/moderation/replies/{id}/confirm-violation")),

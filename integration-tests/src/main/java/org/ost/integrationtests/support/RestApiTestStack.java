@@ -5,6 +5,7 @@ import org.ost.attachment.config.AttachmentAutoConfiguration;
 import org.ost.audit.config.AuditAutoConfiguration;
 import org.ost.auth.config.AuthAutoConfiguration;
 import org.ost.contact.config.ContactAutoConfiguration;
+import org.ost.counter.config.CounterAutoConfiguration;
 import org.ost.feedback.config.FeedbackAutoConfiguration;
 import org.ost.orchestrator.config.OrchestratorAutoConfiguration;
 import org.ost.promotion.config.PromotionAutoConfiguration;
@@ -26,6 +27,7 @@ import org.springframework.context.annotation.Import;
         AdvertisementAutoConfiguration.class,
         ProviderProfileAutoConfiguration.class,
         ContactAutoConfiguration.class,
+        CounterAutoConfiguration.class,
         FeedbackAutoConfiguration.class,
         PromotionAutoConfiguration.class,
         OrchestratorAutoConfiguration.class,

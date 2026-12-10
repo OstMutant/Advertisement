@@ -76,6 +76,9 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
 - `RateLimiterFactory` — hands out the limiters of the application: over the counter of the installed
   `CounterPort`, else over the memory of the instance; the one place `marketplace-app` and
   `marketplace-rest-api` get a limiter from, since they do not see `*.spi`.
+- `config/SharedCounterRequirement` — checks, after every singleton exists, that a `CounterPort` is installed when
+  `marketplace.rate-limit.shared` is `true`, and stops the start-up naming `counter-spring-boot-starter` when it is
+  not; registered by `OrchestratorAutoConfiguration` only with the switch on.
 - `FeedbackAccessService` — wraps `FeedbackPort` + `AuditPort` (the ≤2-port limit): feedback/reply
   CRUD, moderation transitions (flag/approve/confirm-violation/reject, each paired with an audit
   capture), and `findModerationQueue(actingUserId, filter, sort, page, size)` — the merged hidden +
@@ -240,7 +243,7 @@ inventing a second wiring approach for one module).
 
 ## Key constraints
 
-- **`pom.xml` declares all 10 starter `<dependency>` blocks** (all at `runtime` scope, so the
+- **`pom.xml` declares all 11 starter `<dependency>` blocks** (all at `runtime` scope, so the
   compiler never offers a starter class) — this is the one module in the app that
   pulls every starter JAR onto the runtime classpath, since `marketplace-app` does not declare
   them itself (`marketplace-app/pom.xml` depends only on `platform-commons` +

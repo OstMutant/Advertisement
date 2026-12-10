@@ -10,6 +10,7 @@ import org.ost.platform.attachment.spi.AttachmentPort;
 import org.ost.platform.audit.spi.AuditPort;
 import org.ost.platform.contact.spi.ContactPort;
 import org.ost.platform.core.ComponentFactory;
+import org.ost.platform.core.RateLimitSwitch;
 import org.ost.platform.core.config.CleanupProperties;
 import org.ost.platform.counter.spi.CounterPort;
 import org.ost.platform.feedback.spi.FeedbackPort;
@@ -20,6 +21,7 @@ import org.ost.platform.user.spi.UserPort;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
@@ -29,7 +31,7 @@ import org.springframework.scheduling.support.CronTrigger;
 
 import java.util.TimeZone;
 
-/** Registers every orchestrator service by scanning its own package, declares the factory of every port it consumes so it starts when a starter is absent, binds the cleanup and promotion settings and schedules the retention purge of deleted accounts. */
+/** Registers every orchestrator service by scanning its own package, declares the factory of every port it consumes so it starts when a starter is absent, binds the cleanup and promotion settings, schedules the retention purge of deleted accounts and, with the shared counters switched on, checks that a counter module is installed. */
 @Slf4j
 @AutoConfiguration
 @ComponentScan("org.ost.orchestrator")
@@ -47,6 +49,12 @@ public class OrchestratorAutoConfiguration {
                 },
                 new CronTrigger(cleanupProperties.cronExpression(),
                                 TimeZone.getTimeZone(cleanupProperties.timezone())));
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = RateLimitSwitch.SHARED_PROPERTY, havingValue = "true")
+    SharedCounterRequirement sharedCounterRequirement(ComponentFactory<CounterPort> counterPorts) {
+        return new SharedCounterRequirement(counterPorts);
     }
 
     @Bean

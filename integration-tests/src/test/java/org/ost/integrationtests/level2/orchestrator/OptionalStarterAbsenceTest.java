@@ -27,6 +27,7 @@ import org.ost.platform.attachment.spi.AttachmentPort;
 import org.ost.platform.audit.spi.AuditPort;
 import org.ost.platform.contact.spi.ContactPort;
 import org.ost.platform.core.ComponentFactory;
+import org.ost.platform.counter.spi.CounterPort;
 import org.ost.platform.feedback.spi.FeedbackPort;
 import org.ost.platform.promotion.spi.PromotionPlacementPort;
 import org.ost.platform.providerprofile.spi.ProviderProfilePort;
@@ -58,6 +59,9 @@ class OptionalStarterAbsenceTest extends AbstractPostgresIntegrationTest {
         }
     }
 
+    /** The counter module installs its port only when the shared switch is on, so no port is expected of it in the plain cases. */
+    private static final Starter COUNTER = new Starter("counter", "org.ost.counter", List.of(), List.of());
+
     static Stream<Starter> optionalStarters() {
         return Stream.of(
                 new Starter("audit", "org.ost.audit", List.of(AuditPort.class), List.of(c -> c.getBean(AuditQueryService.class).isAvailable())),
@@ -74,6 +78,7 @@ class OptionalStarterAbsenceTest extends AbstractPostgresIntegrationTest {
                 new Starter("feedback", "org.ost.feedback", List.of(FeedbackPort.class),
                         List.of(c -> c.getBean(FeedbackAccessService.class).isAvailable())),
                 new Starter("promotion", "org.ost.promotion", List.of(PromotionPlacementPort.class), List.of()),
+                COUNTER,
                 new Starter("taxon", "org.ost.taxon", List.of(TaxonPort.class),
                         List.of(c -> c.getBean(TaxonCatalogService.class).isAvailable())));
     }
@@ -95,6 +100,22 @@ class OptionalStarterAbsenceTest extends AbstractPostgresIntegrationTest {
             assertThat(starter.ports()).allSatisfy(port -> assertThat(factoryOf(context, port).findIfAvailable()).isEmpty());
             assertThat(starter.availabilityChecks())
                     .allSatisfy(check -> assertThat(check.test(context)).as("the orchestrator service reports available").isFalse());
+        });
+    }
+
+    @Test
+    void sharedSwitchOn_withoutTheCounterModule_refusesToStart() {
+        runner(COUNTER).withPropertyValues("marketplace.rate-limit.shared=true").run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(context).getFailure().hasStackTraceContaining("counter-spring-boot-starter");
+        });
+    }
+
+    @Test
+    void sharedSwitchOn_withTheCounterModule_startsAndTakesThePort() {
+        runner(null).withPropertyValues("marketplace.rate-limit.shared=true").run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(factoryOf(context, CounterPort.class).findIfAvailable()).isPresent();
         });
     }
 
@@ -142,7 +163,7 @@ class OptionalStarterAbsenceTest extends AbstractPostgresIntegrationTest {
     /** The orchestrator and the starters; the REST API and MCP adapters are not part of this check. */
     private static boolean isModuleUnderTest(String autoConfigurationName) {
         return autoConfigurationName.startsWith("org.ost.orchestrator.")
-                || Stream.of("audit", "attachment", "user", "advertisement", "taxon", "provider", "auth", "contact", "feedback", "promotion")
+                || Stream.of("audit", "attachment", "user", "advertisement", "taxon", "provider", "auth", "contact", "counter", "feedback", "promotion")
                         .anyMatch(p -> autoConfigurationName.startsWith("org.ost." + p + "."));
     }
 

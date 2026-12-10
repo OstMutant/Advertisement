@@ -1,16 +1,40 @@
 package org.ost.marketplace.services.auth;
 
 import org.junit.jupiter.api.Test;
+import org.ost.orchestrator.services.RateLimiterFactory;
+import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.core.TooManyAttemptsException;
+import org.ost.platform.counter.CounterDefinition;
+import org.ost.platform.counter.InMemoryCounter;
+import org.ost.platform.counter.spi.CounterPort;
+import org.springframework.beans.factory.support.DefaultListableBeanFactory;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Tests the shared failed-sign-in counter: five failures lock a key, clearing it unlocks it, and the failures of another key do not lock it. */
+/** Tests the shared failed-sign-in counter: five failures lock a key, clearing it unlocks it, the failures of another key do not lock it, and the limit asks the installed port for its own name. */
 class LoginAttemptLimiterTest {
 
     private final LoginAttemptLimiter limiter = new LoginAttemptLimiter(InMemoryRateLimiters.create());
+
+    @Test
+    void limit_asksTheInstalledPortForItsOwnName() {
+        List<CounterDefinition> requested = new ArrayList<>();
+        DefaultListableBeanFactory beans = new DefaultListableBeanFactory();
+        beans.registerSingleton("counterPort", (CounterPort) definition -> {
+            requested.add(definition);
+            return new InMemoryCounter(definition);
+        });
+
+        LoginAttemptLimiter created = new LoginAttemptLimiter(new RateLimiterFactory(new ComponentFactory<>(beans.getBeanProvider(CounterPort.class))));
+        created.checkAllowed(created.key("1.2.3.4", "a@example.com"));
+
+        assertThat(requested).extracting(CounterDefinition::name).containsExactly("login-failures");
+    }
 
     @Test
     void keyJoinsTheRemoteAddressAndTheEmail() {
