@@ -4,6 +4,7 @@ import com.vaadin.flow.component.UI;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import lombok.NonNull;
+import org.ost.marketplace.config.auth.SiteClientRegistrationConfig;
 import org.ost.platform.core.AuthServerParameters;
 
 import java.net.URLEncoder;
@@ -14,10 +15,8 @@ import java.util.Locale;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class SiteSignInUrl {
 
-    private static final String ENTRY = "/oauth2/authorization/site";
-
     public static String of(@NonNull Locale locale, @NonNull String currentPath) {
-        return ENTRY
+        return SiteClientRegistrationConfig.LOGIN_ENTRY
                 + "?" + AuthServerParameters.UI_LOCALES + "=" + URLEncoder.encode(locale.toLanguageTag(), StandardCharsets.UTF_8)
                 + "&continue=" + URLEncoder.encode(currentPath, StandardCharsets.UTF_8);
     }

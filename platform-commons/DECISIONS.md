@@ -250,6 +250,8 @@ listing) that does not exist today.
 ## ADR-001: Package restructure — core / audit / attachment / user / advertisement
 **Status:** Accepted
 
+**Applied:** 1
+
 **Verified:** 2026-12-03
 
 **Context:** The old flat structure mixed audit, attachment, and shared types in `events.*`
@@ -318,6 +320,8 @@ facades and passive marker types — two very different things demanding differe
 
 ## ADR-003: SPI naming convention — Port and Hook suffixes
 **Status:** Accepted
+
+**Applied:** 1
 **Verified:** 2026-12-03
 
 **Context:** The initial 7-suffix convention (`*Extension`, `*Consumer`, `*Provider`, `*Resolver`,
@@ -351,6 +355,8 @@ Current `*Hook` interfaces: `CurrentActorHook`, `AuditDomainHook`, `AuditActivit
 
 ## ADR-004: Shared kernel — contracts and the small utilities several modules share, no Spring beans
 **Status:** Accepted
+
+**Applied:** 1
 **Changed:** 2026-12-10
 
 **Context:** Every module depends on `platform-commons`. If it pulled in Spring Boot or any
@@ -369,7 +375,7 @@ is intentionally framework-free.
 
 ## ADR-006: ComponentFactory<T> — typed wrapper over ObjectProvider<T>
 **Status:** Accepted
-**Applied:** 1
+**Applied:** 2
 **Verified:** 2026-11-11
 
 **Context:** Optional starter dependencies in marketplace-app need typed, ergonomic access
@@ -793,7 +799,7 @@ findings, grouped together since both touch this module's own naming/package rul
 
 **Verified:** 2026-12-03
 
-**Applied:** 1
+**Applied:** 2
 
 **Also affects:** user-spring-boot-starter
 

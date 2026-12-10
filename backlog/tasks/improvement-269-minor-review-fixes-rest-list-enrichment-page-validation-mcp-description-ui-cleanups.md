@@ -3,7 +3,7 @@
 **Type:** improvement
 **Module:** `marketplace-rest-api/src/main/java/org/ost/restapi/api/` (`AdvertisementApiController`, `ProviderProfileApiController`, `UserApiController`, `FeedbackApiController`, `ModerationApiController`), `marketplace-mcp/src/main/java/org/ost/mcp/tools/FeedbackTools.java`, `marketplace-app/src/main/java/org/ost/marketplace/ui/views/main/MainView.java`, `marketplace-app/src/main/java/org/ost/marketplace/ui/views/components/attachment/AttachmentGallery.java`, `marketplace-orchestrator/src/main/java/org/ost/orchestrator/services/UserProfileService.java`, `marketplace-app/src/main/java/org/ost/marketplace/ui/query/sort/CustomSort.java` (open question only)
 **Priority:** medium-high
-**When:** independent, no blockers; the rename of an account in `AccountNameFormModeHandler` (stale name in the session) is not part of this task, it is covered by step 2.2 of [improvement-261](improvement-261-one-sign-in-system-for-the-site-ui-the-rest-api-and-web-chat-assistants.md)
+**When:** independent, no blockers; the rename of an account in `AccountNameFormModeHandler` (stale name in the session) is not part of this task, it is covered by step 2.2 of [improvement-261](../completed/tasks/improvement-261-one-sign-in-system-for-the-site-ui-the-rest-api-and-web-chat-assistants.md)
 
 ## Current state
 
@@ -16,6 +16,9 @@ Found by a codebase review and checked against the code on 2026-11-23. Six items
 5. **A redundant refresh on a snapshot reload.** `AttachmentGallery.loadFromSnapshotId` (`:147-167`) calls `discardTempUploads()` (`:152`), which ends with `refresh()` (`:219`, a database read and a rebuild of the thumbnails), and then clears `currentAttachments` and `thumbnailsRow` itself.
 6. **A second lookup only to throw.** `UserProfileService.save` (`:39-54`): when the actor is not found, `authorizationService.requireCanEditAccount(actingUserId, dto.id())` looks the actor up again (`AuthorizationService.java:90-94`) just to throw `AccessDeniedException`, and the `return;` after it never runs.
 7. **Display and SQL disagree on `promoted` (design question).** `CustomSort.updateSort` appends the toggled property to the end of the order list, so the status bar shows `promoted` after `updatedAt` and `createdAt`; `PromotionCatalogService` (`:47-59`) removes `promoted` from the sort and turns it into pinned groups that `ProviderProfileRepository.buildOrderBy` (`:130-144`) always puts first in `ORDER BY`.
+
+8. **A sign-in from a deep link returns to the main page.** `AdvertisementDeepLinkView` stores the id in the session and forwards to the root, so the sign-in entry gets the root as the return address and the person loses the open advertisement; `/providers/<id>` behaves the same. Needs the browser address as the return path and a Playwright spec.
+9. **The settings are read seven times in one page load.** `loadSettings` is called from five places in `SettingsFormModeHandler` and `SettingsPaginationService`; a per-request memo like the current-user one would read them once.
 
 ## Why change
 
@@ -48,7 +51,7 @@ Tests and runs: `bash scripts/build-and-test.sh --unit --integration --sandbox`;
 
 ## Related
 
-- [improvement-261](improvement-261-one-sign-in-system-for-the-site-ui-the-rest-api-and-web-chat-assistants.md) step 2.2: removes the stale-principal refresh, so a renamed account shows its new name at once; the rename item of the review is covered there and gets a test.
+- [improvement-261](../completed/tasks/improvement-261-one-sign-in-system-for-the-site-ui-the-rest-api-and-web-chat-assistants.md) step 2.2: removes the stale-principal refresh, so a renamed account shows its new name at once; the rename item of the review is covered there and gets a test.
 - ADR-034 and ADR-035 of `marketplace-app`: enrichment is done at service level at read time (this task only skips it for an empty page).
 - `CLAUDE.md`, "Design by contract — no defensive empty checks".
 

@@ -191,8 +191,7 @@ class ProviderProfilePaginationScenarioTest extends AbstractRestApiScenarioTest 
 
     @Test
     void realDataVolume_pagesAndSorts() throws Exception {
-        // One profile per actor (unique actor_id index), so the 12 providers each need their own
-        // owner -- a separate reader actor exercises the real page-size-from-settings resolution.
+        // One profile per actor (unique actor_id index), so each of the 12 providers needs its own owner; a separate reader exercises the page-size-from-settings resolution.
         RegisteredUser reader = registerAdministratorAndIssueApiKey("Reader");
         String settingsBody = """
                 {"adsPageSize":20,"usersPageSize":20,"timelinePageSize":20,"providerProfilesPageSize":5}""";

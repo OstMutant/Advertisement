@@ -3,7 +3,7 @@
 **Type:** improvement
 **Module:** `counter-spring-boot-starter` (made by phase 9 of improvement-261), `platform-commons`, `marketplace-orchestrator`, `marketplace-app`, `audit-spring-boot-starter` (a new audited entity)
 **Priority:** medium
-**When:** blocked on [improvement-261](improvement-261-one-sign-in-system-for-the-site-ui-the-rest-api-and-web-chat-assistants.md) phase 9, which builds the rate limit module and the declaration of each limit that this task reads
+**When:** independent; the rate limit module and the declaration of each limit that this task reads were built by phase 9 of [improvement-261](../completed/tasks/improvement-261-one-sign-in-system-for-the-site-ui-the-rest-api-and-web-chat-assistants.md)
 
 ## Current state
 
@@ -38,7 +38,7 @@ Design:
 
 ## Related
 
-- [improvement-261](improvement-261-one-sign-in-system-for-the-site-ui-the-rest-api-and-web-chat-assistants.md): phase 9, the shared counters and the declarations.
+- [improvement-261](../completed/tasks/improvement-261-one-sign-in-system-for-the-site-ui-the-rest-api-and-web-chat-assistants.md): phase 9, the shared counters and the declarations.
 - [improvement-262](improvement-262-assistant-created-content-is-limited-marked-and-reviewable-spam-and-abuse-protection.md): adds a limit of its own, which this page would list.
 
 ## Operational notes

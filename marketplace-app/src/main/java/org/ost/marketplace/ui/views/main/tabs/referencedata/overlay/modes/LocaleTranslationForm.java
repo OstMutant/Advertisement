@@ -28,8 +28,7 @@ import java.util.Map;
  */
 class LocaleTranslationForm<T extends EditDto> {
 
-    // Nested records are implicitly static, so they cannot reference the enclosing class's own
-    // T -- each declares its own, same pattern as OverlayFormBinder.Parameters<T>.
+    // Nested records are static and cannot use the enclosing T, so each declares its own, as OverlayFormBinder.Parameters<T> does.
     /** One locale's bound widgets and accessors; the form holds two, index 0 for the EN field and index 1 for the UK field. */
     record Field<T>(UiTextField nameField, UiTextArea descriptionField,
             ValueProvider<T, String> getName, Setter<T, String> setName,

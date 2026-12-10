@@ -78,7 +78,7 @@
 
 **Status:** Accepted
 
-**Applied:** 1
+**Applied:** 2
 
 **Also affects:** scripts
 
@@ -112,7 +112,7 @@
 
 **Status:** Accepted
 
-**Applied:** 1
+**Applied:** 2
 
 **Also affects:** advertisement-spring-boot-starter, attachment-spring-boot-starter, audit-spring-boot-starter, contact-spring-boot-starter, marketplace-orchestrator
 
@@ -142,7 +142,7 @@
 
 **Status:** Accepted
 
-**Applied:** 1
+**Applied:** 2
 
 **Also affects:** scripts
 
@@ -178,7 +178,7 @@
 
 **Changed:** 2026-12-10
 
-**Applied:** 1
+**Applied:** 2
 
 **Also affects:** user-spring-boot-starter, feedback-spring-boot-starter, counter-spring-boot-starter
 
@@ -276,7 +276,7 @@ not hypermedia-driven REST.
 
 **Verified:** 2026-12-07
 
-**Applied:** 2
+**Applied:** 3
 
 **Also affects:** marketplace-mcp
 
@@ -345,7 +345,7 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Verified:** 2026-12-09
 
-**Applied:** 2
+**Applied:** 3
 
 **Also affects:** marketplace-rest-api
 
@@ -372,7 +372,7 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Verified:** 2026-12-03
 
-**Applied:** 1
+**Applied:** 2
 
 **Also affects:** marketplace-orchestrator, marketplace-rest-api
 
@@ -412,7 +412,7 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Status:** Accepted
 
-**Applied:** 1
+**Applied:** 2
 
 **Also affects:** auth-spring-boot-starter
 
@@ -440,7 +440,7 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Verified:** 2026-12-09
 
-**Applied:** 4
+**Applied:** 5
 
 **Also affects:** marketplace-rest-api
 
@@ -957,7 +957,7 @@ instead of build-time).
 
 **Verified:** 2026-12-04
 
-**Applied:** 1
+**Applied:** 2
 
 **Also affects:** marketplace-mcp
 
@@ -1284,6 +1284,8 @@ corresponding `*Service` and delegate.
 
 ## ADR-016: Full user decoupling — marketplace no longer imports org.ost.user.* internals
 **Status:** Accepted
+
+**Applied:** 1
 
 **Changed:** 2026-12-03
 
@@ -1627,7 +1629,7 @@ catch-all, as a discipline/process rule rather than a global switch.
 
 **Verified:** 2026-12-10
 
-**Applied:** 1
+**Applied:** 2
 
 **Context:** Rate limiting (`RateLimiter` in `platform-commons`, over an in-memory Caffeine counter or, with the shared switch on, over a counter in the database) guards the sign-in
 password check (`LoginAttemptLimiter` in `org.ost.marketplace.services.auth`) and `UserService.register()` (`org.ost.user.services`).
@@ -3372,6 +3374,8 @@ concrete precedent alongside `AttachmentSnapshotService`.
 
 **Status:** Accepted
 
+**Applied:** 1
+
 **Changed:** 2026-12-03
 
 **Verified:** 2026-12-03
@@ -3448,6 +3452,8 @@ Provider-profile work attaches to its own table/module, never to this one.
 ## ADR-071: `UserDto.locale` removed, `UserProfileUpdate` renamed, `UserPort` split
 
 **Status:** Accepted
+
+**Applied:** 1
 
 **Changed:** 2026-12-03
 

@@ -80,9 +80,7 @@ class AttachmentCleanupServiceTest {
 
         service.cleanup();
 
-        // the DB delete already happened and committed before the S3 loop even started -- a
-        // storage failure afterward cannot un-delete those rows or prevent the call from having
-        // happened
+        // the DB delete is already committed before the S3 loop starts, so a storage failure cannot undo it
         verify(attachmentRepository).deleteByIds(List.of(1L, 2L), 90);
     }
 
