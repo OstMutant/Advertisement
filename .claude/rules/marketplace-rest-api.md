@@ -78,8 +78,8 @@ Java package root: `org.ost.restapi`
   `POST /api/api-keys` only, the one chain with HTTP Basic, and `@Order(2)` for the rest of
   `/api/**`, bearer-only (an API key, or a signed pass when `marketplace.auth.issuer` is set), which also requires authentication for `*/history` and `*/history/*` under
   advertisements, provider-profiles and taxons ahead of their public GET rules, lets `POST …/contact/reveals` through publicly, requires authentication for `GET …/provider-profiles/*/contact/views`, refuses a pass on `/api/api-keys/**` and sends every other write through `DelegatedWriteAuthorizationManager`; both coexist with
-  `marketplace-app`'s own Vaadin security chain via Spring Security's ordered multi-chain matching), `BasicLoginRateLimitFilter` (blocks a client
-  address and email with 429 after 5 failed Basic logins in 15 minutes, on the key-issuance chain),
+  `marketplace-app`'s own Vaadin security chain via Spring Security's ordered multi-chain matching), `BasicLoginRateLimitFilter` (on the key-issuance chain, puts the
+  orchestrator's `LoginAttemptLimiter` in front of Basic and answers 429 over its limit),
   `ApiWriteRateLimitFilter` (on the bearer chain, answers 429 once one account sends more POST/PUT/PATCH/DELETE requests than `ApiWriteLimitProperties` allows, `marketplace.rest-api.write-limit.*`, 60 per minute by default), `TooManyRequestsResponse` (writes the 429 for both filters, since a filter's exceptions never reach `ApiExceptionHandler`),
   `BearerChallengeEntryPoint` (answers an unauthenticated `/api/**` request with 401 and a Bearer
   challenge), `BearerAuthenticationFailureHandler` (503 when the signing keys cannot be fetched), `InsufficientScopeAccessDeniedHandler`

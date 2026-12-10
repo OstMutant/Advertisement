@@ -39,7 +39,6 @@ marketplace:
     refresh-token-ttl: ${AUTH_REFRESH_TOKEN_TTL:30d}
     site-client:
       secret: ${AUTH_SITE_CLIENT_SECRET}
-      redirect-uri: ${marketplace.auth.issuer}/login/oauth2/code/site
 
 # Vaadin framework settings
 vaadin:

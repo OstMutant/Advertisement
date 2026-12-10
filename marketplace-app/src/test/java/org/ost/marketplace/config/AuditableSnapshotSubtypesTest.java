@@ -12,6 +12,7 @@ import org.ost.platform.providerprofile.model.ProviderKind;
 import org.ost.platform.taxon.dto.TaxonSnapshotDto;
 import org.ost.platform.user.dto.SettingsSnapshotDto;
 import org.ost.platform.user.dto.UserSnapshotDto;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -43,6 +44,15 @@ class AuditableSnapshotSubtypesTest {
     @Test
     void settingsSnapshot_roundTripsAsItsOwnType() {
         assertRoundTrip(new SettingsSnapshotDto(10, 20, 30, 40, 50, 60, 20));
+    }
+
+    @Test
+    void settingsSnapshotWithoutLaterSettings_readsTheirDefaults() {
+        ObjectMapper lenient = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build();
+        AuditableSnapshot read = lenient.readValue(
+                "{\"@type\":\"user_settings\",\"adsPageSize\":10,\"usersPageSize\":15,\"schemaVersion\":1}",
+                AuditableSnapshot.class);
+        assertThat(read).isEqualTo(new SettingsSnapshotDto(10, 15, 20, 20, 20, 20, 20));
     }
 
     @Test

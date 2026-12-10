@@ -4,6 +4,7 @@ import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.ost.orchestrator.services.ActorIdentityService;
 import org.ost.orchestrator.services.ApiKeyManagementService;
+import org.ost.orchestrator.services.LoginAttemptLimiter;
 import org.ost.orchestrator.services.RateLimiterFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -33,6 +34,7 @@ public class ApiSecurityConfig {
     private final ApiWriteLimitProperties writeLimitProperties;
     private final RestApiAuthProperties authProperties;
     private final RateLimiterFactory rateLimiters;
+    private final LoginAttemptLimiter loginAttemptLimiter;
 
     @Bean
     @Order(1)
@@ -42,7 +44,7 @@ public class ApiSecurityConfig {
                 .securityMatcher(PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/api-keys"))
                 .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
                 .httpBasic(Customizer.withDefaults())
-                .addFilterBefore(new BasicLoginRateLimitFilter(rateLimiters), BasicAuthenticationFilter.class)
+                .addFilterBefore(new BasicLoginRateLimitFilter(loginAttemptLimiter), BasicAuthenticationFilter.class)
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .formLogin(AbstractHttpConfigurer::disable)

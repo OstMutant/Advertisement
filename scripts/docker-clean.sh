@@ -54,9 +54,9 @@ DEFAULT_ORPHAN_PATTERN='^[0-9a-f]{64}$'
 ORPHAN_PATTERN="${CLEAN_ORPHAN_PATTERN:-$DEFAULT_ORPHAN_PATTERN}"
 
 declare -A SCOPE_VOLUMES=(
-  [caches]="${CLEAN_CACHE_VOLUMES:-maven-cache vaadin-cache dev-shell-m2-cache ci-maven-cache ci-vaadin-cache ci-m2-cache ci-tools-cache marketplace-app-jar ci-marketplace-app-jar}"
+  [caches]="${CLEAN_CACHE_VOLUMES:-maven-cache vaadin-cache dev-shell-m2-cache ci-maven-cache ci-vaadin-cache ci-m2-cache ci-tools-cache marketplace-app-jar ci-marketplace-app-jar ci-api-marketplace-app-jar}"
   [reports]="${CLEAN_REPORT_VOLUMES:-test-reports ci-test-reports}"
-  [data]="${CLEAN_DATA_VOLUMES:-advertisement_postgres_data advertisement_seaweedfs_data app_postgres_data app_seaweedfs_data ci_advertisement_postgres_data ci_advertisement_seaweedfs_data ci_advertisement_minio_data}"
+  [data]="${CLEAN_DATA_VOLUMES:-advertisement_postgres_data advertisement_seaweedfs_data app_postgres_data app_seaweedfs_data ci_advertisement_postgres_data ci_advertisement_seaweedfs_data ci_api_advertisement_postgres_data ci_api_advertisement_seaweedfs_data ci_advertisement_minio_data}"
   [sonar]="${CLEAN_SONAR_VOLUMES:-sonar_sonarqube_data sonar_sonarqube_extensions sonar_sonarqube_logs sonar_sonarqube_temp}"
   [ci-history]="${CLEAN_CI_HISTORY_VOLUMES:-ci-dagu-home}"
 )

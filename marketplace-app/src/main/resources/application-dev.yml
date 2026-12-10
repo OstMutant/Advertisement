@@ -52,7 +52,6 @@ marketplace:
     # The site's own client of the sign-in server; development secret only.
     site-client:
       secret: ${AUTH_SITE_CLIENT_SECRET:dev-site-client-secret}
-      redirect-uri: ${marketplace.auth.issuer}/login/oauth2/code/site
   # Seed scripts and API flows send hundreds of writes a minute with one account.
   rest-api:
     write-limit:

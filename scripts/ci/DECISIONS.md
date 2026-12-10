@@ -675,7 +675,7 @@ build-speed fix along the way
 
 **Status:** Accepted -- the statement that every stage writes into one shared `maven-cache` volume is revised by ADR-015
 
-**Verified:** 2026-11-15
+**Verified:** 2026-12-10
 
 **Context:** Follow-up to ADR-009, same day. Wanted real CI-run data (per-step status/duration)
 and the existing ArchUnit module-coupling export both feeding into
@@ -789,8 +789,7 @@ to what it actually governs (the isolated e2e stack's containers/network/volumes
 `false` → `true`: leaving the stack up after a run (browsable at `localhost:18081`, inspectable via
 `docker logs`/`exec`) is far more useful after a failure than a clean teardown, and the CLI flag
 became the opt-out `--no-keep-e2e-infra`, matching the `--no-docs`/`--no-archunit-metrics` shape.
-Renamed again to `teardown_e2e_after` (default `false`, same real effect, CLI
-`--teardown-e2e-after`) once it became clear `keep_e2e_infra` was easy to conflate with
+Renamed again to `teardown_e2e_after` (default `true`; the CLI flag `--keep-e2e-stack` keeps the stack) once it became clear `keep_e2e_infra` was easy to conflate with
 `reset_e2e_db` below despite governing a different lifecycle moment (end-of-run teardown vs.
 start-of-run reset-before-deploy) — surfaced while investigating a real e2e CI crash (Dagu run
 `ci-20261016T181316Z-91406-1051124828`).

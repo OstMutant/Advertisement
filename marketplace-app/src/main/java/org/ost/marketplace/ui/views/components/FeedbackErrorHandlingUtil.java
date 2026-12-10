@@ -8,6 +8,7 @@ import org.ost.marketplace.ui.views.services.NotificationService;
 import org.ost.platform.core.EditWindowClosedException;
 import org.ost.platform.core.SelfActionNotAllowedException;
 import org.ost.platform.core.StaleWriteException;
+import org.ost.platform.core.TooManyAttemptsException;
 import org.ost.platform.feedback.model.FeedbackHiddenException;
 import org.ost.platform.feedback.model.FeedbackNotFlaggableException;
 
@@ -36,6 +37,9 @@ public final class FeedbackErrorHandlingUtil {
             notificationService.error(FEEDBACK_NOTIFICATION_STALE_WRITE);
         } catch (SelfActionNotAllowedException _) {
             notificationService.error(FEEDBACK_NOTIFICATION_SELF_ACTION_NOT_ALLOWED);
+        } catch (TooManyAttemptsException e) {
+            log.warn("Feedback limit reached: {}", e.getMessage());
+            notificationService.failure(FEEDBACK_NOTIFICATION_SAVE_ERROR, e);
         } catch (Exception e) {
             log.error("Feedback action failed", e);
             notificationService.failure(FEEDBACK_NOTIFICATION_SAVE_ERROR, e);

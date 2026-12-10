@@ -67,6 +67,9 @@ declare -A STEP_LABELS=(
   ["ci.sh:api_flows"]="API collection flows"
   ["ci.sh:sonar"]="Sonar analysis"
   ["ci.sh:archunit_metrics"]="ArchUnit metrics"
+  ["ci.sh:lint"]="ESLint"
+  ["ci.sh:shellcheck"]="ShellCheck"
+  ["ci.sh:manifests"]="Kubernetes manifest check"
   ["ci.sh:pipeline_metrics"]="Pipeline metrics"
   ["ci.sh:docs"]="Docs freshness + architecture-model regen"
   ["ci.sh:ci-run"]="CI run"
@@ -133,6 +136,9 @@ declare -A STEP_DESCRIPTIONS=(
   ["ci.sh:api_flows"]="deploys its own isolated stack and runs the REST and MCP collection flows once per role"
   ["ci.sh:sonar"]="waits for unit and integration, imports their coverage reports, scans and checks the quality gate"
   ["ci.sh:archunit_metrics"]="exports ArchUnit module-coupling metrics"
+  ["ci.sh:lint"]="runs ESLint over the Playwright sources"
+  ["ci.sh:shellcheck"]="runs ShellCheck at error severity over the project's shell scripts"
+  ["ci.sh:manifests"]="renders and validates the Kubernetes manifests without a cluster"
   ["ci.sh:pipeline_metrics"]="aggregates this run's own per-stage metrics"
   ["ci.sh:docs"]="doc-freshness checks plus architecture-model.json/architecture-map.html regen"
   ["ci.sh:ci-run"]="triggers a Dagu DAG run inside ci-runner"
@@ -176,7 +182,7 @@ declare -A SCRIPT_STEP_SEQUENCE=(
   ["deploy-and-run.sh"]="infra build start-container start-application"
   ["reset.sh"]="reset"
   ["build-and-test.sh"]="build-and-test"
-  ["ci.sh"]="build-image start-ci-runner sync-source build unit integration e2e api_flows sonar archunit_metrics pipeline_metrics docs ci-run"
+  ["ci.sh"]="build-image start-ci-runner sync-source build unit integration e2e api_flows sonar archunit_metrics lint shellcheck manifests pipeline_metrics docs ci-run"
   ["run-all-tests.sh"]="run-all-tests"
   ["sonar.sh"]="sonar-analysis"
   ["playwright.sh"]="playwright-run"
@@ -185,14 +191,14 @@ declare -A SCRIPT_STEP_SEQUENCE=(
 
 # Step ids (space-separated, must be a contiguous run within the matching SCRIPT_STEP_SEQUENCE
 # entry) that genuinely execute in parallel with each other, not one after another -- e.g. ci.sh's
-# unit/integration/e2e/api_flows/archunit_metrics Dagu steps all depend only on "build", not on each
+# unit/integration/e2e/api_flows/archunit_metrics/lint/shellcheck/manifests Dagu steps all depend only on "build", not on each
 # other, and sonar waits for unit and integration (scripts/ci/dagu/ci.yaml), so it renders as
 # running while it waits. render_tree() treats the whole group as one unit: every member
 # still incomplete renders "running" simultaneously (not just the first, the way a normal sequence
 # step would) while any member is unfinished; the group as a whole only counts as "done" and
 # advances the sequence once every member has completed.
 declare -A SCRIPT_STEP_PARALLEL_GROUPS=(
-  ["ci.sh"]="unit integration e2e api_flows sonar archunit_metrics"
+  ["ci.sh"]="unit integration e2e api_flows sonar archunit_metrics lint shellcheck manifests"
 )
 
 # Script basename -> profile. Every script already on the shared agentic-output.sh contract maps

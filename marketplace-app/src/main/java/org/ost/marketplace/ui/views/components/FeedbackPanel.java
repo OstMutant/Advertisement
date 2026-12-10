@@ -216,9 +216,9 @@ public class FeedbackPanel extends Div
         entries.forEach(entry -> {
             FeedbackReplyPanel.Parameters replyParameters =
                     new FeedbackReplyPanel.Parameters(entry.id(), ownerUserId, repliesByFeedbackId.get(entry.id()));
-            FeedbackReplyPanel replyPanel = replyPanelsByFeedbackId.computeIfAbsent(entry.id(),
-                    id -> feedbackReplyPanelFactory.build(replyParameters));
-            replyPanel.configure(replyParameters);
+            FeedbackReplyPanel replyPanel = replyPanelsByFeedbackId
+                    .computeIfAbsent(entry.id(), _ -> feedbackReplyPanelFactory.get())
+                    .configure(replyParameters);
             listContainer.add(buildEntryRow(entityRef, entry, authorNamesById));
             listContainer.add(replyPanel);
         });

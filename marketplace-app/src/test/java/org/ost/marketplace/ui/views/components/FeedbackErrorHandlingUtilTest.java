@@ -5,6 +5,7 @@ import org.ost.marketplace.ui.views.services.NotificationService;
 import org.ost.platform.core.EditWindowClosedException;
 import org.ost.platform.core.SelfActionNotAllowedException;
 import org.ost.platform.core.StaleWriteException;
+import org.ost.platform.core.TooManyAttemptsException;
 import org.ost.platform.feedback.model.FeedbackHiddenException;
 import org.ost.platform.feedback.model.FeedbackNotFlaggableException;
 
@@ -90,5 +91,15 @@ class FeedbackErrorHandlingUtilTest {
                 () -> { throw new IllegalStateException("boom"); });
 
         verify(notificationService).failure(eq(FEEDBACK_NOTIFICATION_SAVE_ERROR), any(Exception.class));
+    }
+
+    @Test
+    void tooManyAttempts_isPassedToFailureForItsOwnMessage() {
+        NotificationService notificationService = mock(NotificationService.class);
+
+        FeedbackErrorHandlingUtil.runCatchingFeedbackErrors(notificationService,
+                () -> { throw new TooManyAttemptsException("limit"); });
+
+        verify(notificationService).failure(eq(FEEDBACK_NOTIFICATION_SAVE_ERROR), any(TooManyAttemptsException.class));
     }
 }

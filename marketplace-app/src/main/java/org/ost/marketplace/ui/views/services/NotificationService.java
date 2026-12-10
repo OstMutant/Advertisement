@@ -4,6 +4,7 @@ import org.ost.platform.taxon.model.TaxonNotDeletedException;
 import org.ost.platform.taxon.model.TaxonDeletedException;
 import org.ost.platform.feedback.model.FeedbackNotModeratableException;
 import org.ost.platform.core.StaleWriteException;
+import org.ost.platform.core.TooManyAttemptsException;
 import org.ost.platform.core.LastAdministratorException;
 import org.ost.orchestrator.services.AccessDeniedException;
 import org.ost.marketplace.ui.views.utils.ValidationErrorUtil;
@@ -58,6 +59,7 @@ public class NotificationService {
             case TaxonDeletedException _           -> I18nKey.COMMON_NOTIFICATION_TAXON_DELETED;
             case TaxonNotDeletedException _        -> I18nKey.COMMON_NOTIFICATION_TAXON_NOT_DELETED;
             case FeedbackNotModeratableException _ -> I18nKey.COMMON_NOTIFICATION_NOT_AWAITING_MODERATION;
+            case TooManyAttemptsException _        ->I18nKey.COMMON_NOTIFICATION_TOO_MANY_ATTEMPTS;
             default                                -> fallback;
         });
     }

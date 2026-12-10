@@ -18,6 +18,9 @@ public class AuthServerAddresses {
     /** Endpoint of the sign-in server that publishes its signing keys. */
     public static final String JWKS = "/oauth2/jwks";
 
+    /** Path the sign-in server sends the site back to after a sign-in. */
+    public static final String SITE_LOGIN_CALLBACK = "/login/oauth2/code/site";
+
     /** Path of the MCP resource a pass may be issued for. */
     public static final String MCP_RESOURCE = "/mcp";
 }

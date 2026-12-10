@@ -7,6 +7,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.ost.orchestrator.services.ActorIdentityService;
+import org.ost.orchestrator.services.LoginAttemptLimiter;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -20,6 +21,9 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.web.authentication.WebAuthenticationDetails;
 
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -142,6 +146,24 @@ class SubjectAuthenticationProviderTest {
         }
 
         assertThatThrownBy(() -> provider.authenticate(request(EMAIL))).isInstanceOf(LockedException.class);
+        verify(passwordCheck, times(5)).authenticate(any());
+    }
+
+    @Test
+    void attemptsSentAtOnceReachThePasswordCheckNoMoreThanFiveTimes() throws InterruptedException {
+        when(passwordCheck.authenticate(any())).thenThrow(new BadCredentialsException("bad"));
+        CountDownLatch start = new CountDownLatch(1);
+
+        try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (int i = 0; i < 50; i++) {
+                threads.submit(() -> {
+                    start.await();
+                    return provider.authenticate(request(EMAIL));
+                });
+            }
+            start.countDown();
+        }
+
         verify(passwordCheck, times(5)).authenticate(any());
     }
 

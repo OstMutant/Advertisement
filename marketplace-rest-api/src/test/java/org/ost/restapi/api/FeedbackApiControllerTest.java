@@ -179,6 +179,7 @@ class FeedbackApiControllerTest {
         mockMvc.perform(post("/api/provider-profiles/7/feedback")
                         .contentType(MediaType.APPLICATION_JSON).content(REVIEW_BODY))
                 .andExpect(status().isCreated())
+                .andExpect(header().string("ETag", "\"3\""))
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.rating").value(5))
                 .andExpect(jsonPath("$.text").value("Great"));
@@ -254,6 +255,7 @@ class FeedbackApiControllerTest {
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"rating":4,"text":"Changed"}"""))
                 .andExpect(status().isOk())
+                .andExpect(header().string("ETag", "\"4\""))
                 .andExpect(jsonPath("$.text").value("Changed"))
                 .andExpect(jsonPath("$.version").value(4));
     }
@@ -296,6 +298,7 @@ class FeedbackApiControllerTest {
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"text":"Thanks"}"""))
                 .andExpect(status().isCreated())
+                .andExpect(header().string("ETag", "\"2\""))
                 .andExpect(jsonPath("$.text").value("Thanks"))
                 .andExpect(jsonPath("$.editable").value(true));
     }
@@ -333,7 +336,8 @@ class FeedbackApiControllerTest {
                         .header(HttpHeaders.IF_MATCH, "\"2\"")
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"text":"Edited"}"""))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(header().string("ETag", "\"2\""));
     }
 
     @Test

@@ -76,6 +76,9 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
 - `RateLimiterFactory` — hands out the limiters of the application: over the counter of the installed
   `CounterPort`, else over the memory of the instance; the one place `marketplace-app` and
   `marketplace-rest-api` get a limiter from, since they do not see `*.spi`.
+- `LoginAttemptLimiter` — the one sign-in limit of every entrance that checks a password (the sign-in
+  page and the REST key issuance): per client address and e-mail, counted atomically before the check,
+  cleared by a success.
 - `config/SharedCounterRequirement` — checks, after every singleton exists, that a `CounterPort` is installed when
   `marketplace.rate-limit.shared` is `true`, and stops the start-up naming `counter-spring-boot-starter` when it is
   not; registered by `OrchestratorAutoConfiguration` only with the switch on.

@@ -24,6 +24,7 @@
  *     promoted profiles first with a badge after it, Promoted only, the Promotion sort turned off.
  *   - "administrator edits other users' provider profiles from the catalog": card Edit button,
  *     overlay Edit button, the administrator's own review and its edit (an apostrophe stays an apostrophe and a line break stays a line break when the form is reopened), no reply trigger for a non-owner.
+ *   - "user over the daily review limit submits one more review": the limit message, nothing saved.
  *   - "provider owner writes, edits and deletes the single reply to a review".
  *   - "non-privileged non-owner sees no Edit button": someone else's card and overlay, own card.
  *   - "user opens a provider deep link": overlay, field order, contact reveal, anonymous feedback
@@ -1061,7 +1062,39 @@ test.describe('Provider Profile flow', () => {
     });
   });
 
-  test('provider owner writes, edits and deletes the single reply to a review — the owner sees no add-feedback form on their own profile, a second attempt shows no trigger, the composer is gone once a reply exists, deleting it brings the trigger back', async ({ pageAs, createUser, adminKey, request, unique }) => {
+  test('user over the daily review limit submits one more review — ten reviews saved through the API, the eleventh in the UI shows the limit message and saves nothing', async ({ pageAs, createUser, request }) => {
+    test.setTimeout(120_000);
+    const dailyReviewLimit = 10;
+    const reviewer = await createUser();
+    const reviewerKey = await issueApiKeyViaApi(request, reviewer);
+    const profileIds = [];
+    for (let i = 0; i <= dailyReviewLimit; i++) {
+      const { profileId } = await createOwnerWithProfile(request, createUser, profileBody({ kind: 'MASTER', about: `Review limit master ${i}` }));
+      profileIds.push(profileId);
+    }
+    const oneOverLimit = profileIds.pop();
+    for (const profileId of profileIds) {
+      await postViaApi(request, reviewerKey, `/api/provider-profiles/${profileId}/feedback`, { rating: 5, text: 'Within the daily limit' });
+    }
+
+    const page = await pageAs(reviewer);
+    await page.goto(deepLink(oneOverLimit));
+    const overlay = page.locator('.provider-profile-catalog-overlay');
+    await overlay.waitFor({ timeout: 10000 });
+    const feedbackPanel = feedbackPanelIn(overlay);
+
+    await feedbackPanel.getByRole('button', { name: 'Add feedback' }).click();
+    await feedbackPanel.locator('.star-rating-field [data-rating="4"]').click();
+    await feedbackPanel.getByTestId('feedback-form-field-text').locator('textarea').fill('One review too many');
+    await feedbackPanel.getByRole('button', { name: 'Leave feedback' }).click();
+
+    await expect(page.locator('vaadin-notification-card').filter({ hasText: /you have reached the limit for this action/i }).first()).toBeVisible({ timeout: 5000 });
+    await screenshot(page, 'provider-feedback-daily-limit');
+    const aggregate = await request.get(`/api/provider-profiles/${oneOverLimit}/feedback/aggregate`);
+    expect((await aggregate.json()).reviewCount).toBe(0);
+  });
+
+  test('provider owner writes, edits and deletes the single reply to a review —the owner sees no add-feedback form on their own profile, a second attempt shows no trigger, the composer is gone once a reply exists, deleting it brings the trigger back', async ({ pageAs, createUser, adminKey, request, unique }) => {
     const category = await createCategory(request, adminKey, unique, 'Vehicles');
     const city = await createCity(request, adminKey, unique, 'Lviv');
     const master = await createOwnerWithProfile(request, createUser, profileBody({

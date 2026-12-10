@@ -8,6 +8,7 @@ import org.ost.marketplace.services.i18n.I18nService;
 import org.ost.orchestrator.services.AccessDeniedException;
 import org.ost.platform.core.LastAdministratorException;
 import org.ost.platform.core.StaleWriteException;
+import org.ost.platform.core.TooManyAttemptsException;
 import org.ost.platform.feedback.model.FeedbackNotModeratableException;
 import org.ost.platform.taxon.model.TaxonDeletedException;
 import org.ost.platform.taxon.model.TaxonNotDeletedException;
@@ -32,6 +33,7 @@ class NotificationServiceTest {
                 arguments(new TaxonDeletedException("Taxon 5 is deleted"), I18nKey.COMMON_NOTIFICATION_TAXON_DELETED),
                 arguments(new TaxonNotDeletedException("Taxon 5 is not deleted"), I18nKey.COMMON_NOTIFICATION_TAXON_NOT_DELETED),
                 arguments(new FeedbackNotModeratableException("Comment 5"), I18nKey.COMMON_NOTIFICATION_NOT_AWAITING_MODERATION),
+                arguments(new TooManyAttemptsException("Too many feedback entries"), I18nKey.COMMON_NOTIFICATION_TOO_MANY_ATTEMPTS),
                 arguments(new IllegalStateException("Could not open JDBC Connection"), I18nKey.REFERENCE_DATA_LOAD_ERROR));
     }
 

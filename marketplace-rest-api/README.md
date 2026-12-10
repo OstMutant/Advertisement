@@ -59,8 +59,8 @@ Vaadin's server-push UI. No persistence, no Vaadin dependency, same shape as
 ## Data flow
 
 Every request enters through one of two `ApiSecurityConfig` filter chains. `POST /api/api-keys` has
-its own chain, the only one that accepts HTTP Basic, where `BasicLoginRateLimitFilter` first blocks
-a client address and email after 5 failed logins in 15 minutes. Every other `/api/**` request goes
+its own chain, the only one that accepts HTTP Basic, where `BasicLoginRateLimitFilter` first applies
+the sign-in limit it shares with the sign-in page (`LoginAttemptLimiter`). Every other `/api/**` request goes
 through the second chain: Spring's bearer token filter reads the `Authorization: Bearer` value and
 authenticates it either as an API key (`ApiKeyAuthenticationProvider`) or, when an issuer is
 configured and the value is a signed pass, through the pass decoder and

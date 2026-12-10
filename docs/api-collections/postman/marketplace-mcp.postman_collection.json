@@ -3840,6 +3840,9 @@
                   "const body = pm.response.text(); const rpc = JSON.parse(body.includes(\"data:\") ? body.slice(body.lastIndexOf(\"data:\") + 5) : body);",
                   "pm.test(\"not a tool error\", function () {",
                   "  if (rpc.result.isError) { throw new Error(\"tool error: \" + rpc.result.content[0].text); }",
+                  "});",
+                  "pm.test(\"views come as items\", function () {",
+                  "  if (!Array.isArray(rpc.result.structuredContent.items)) { throw new Error(\"expected structuredContent.items to be an array\"); }",
                   "});"
                 ]
               }

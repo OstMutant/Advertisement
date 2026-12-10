@@ -41,26 +41,151 @@ The compose start works, a clean removes every module's output, sorted lists on 
 9. Settings snapshot: a default of `PageSizeLimits.DEFAULT_PAGE_SIZE` for a missing `taxonPageSize` (no snapshot version system); tests that restore an old snapshot without the field and a new one; the documentation that still names six settings.
 10. Limiter: the atomic step exists and the REST write limit uses it, with a concurrency test (many threads, exactly the maximum pass). What remains is the shape for the daily feedback limits: either keep the pair, or take the step before the save and give the attempt back when the save fails, which needs a counter operation to subtract one; decide with a concurrency test that sends more submissions than the limit at once.
 
+## Plan for items 1, 2, 4-9 (2026-12-10, waiting for approval)
+
+Items 3 and 10 are not part of this pass. Each finding was compared with the code again on 2026-12-10.
+
+**Item 2 — already fixed (2026-12-10):** `scripts/clean.bat` lists all 19 modules of the root `pom.xml`. Nothing to change.
+
+**Item 1 — compose build context.** `scripts/deploy-and-run/docker-compose.app.yml`: `context: ..` to `context: .`. Check: `docker compose ... config` shows the repository root, then `build` of the `app` service succeeds (no project script runs this file, so these two are direct `docker compose` calls).
+
+**Item 7 — CI volumes.** `scripts/docker-clean.sh`, `SCOPE_VOLUMES`: add `ci-api-marketplace-app-jar` to `caches`; add `ci_api_advertisement_postgres_data` and `ci_api_advertisement_seaweedfs_data` to `data`. Check: `--dry-run --all`.
+
+**Item 8 — stale comments.**
+- `SnapshotRestoreService.restoreSettings` Javadoc: "Restores the page-size settings of the user whose settings the snapshot belongs to." (no count).
+- `JdbcAuditingConfig` Javadoc: `@CreatedBy` and `@LastModifiedBy`.
+- `scripts/ci/DECISIONS.md`, addendum of ADR-010: the default of `teardown_e2e_after` is `true` and the CLI flag is `--keep-e2e-stack` (changed on 2026-11-30, the decision itself is ADR-018); stamp `Verified`, no history line; run `.claude/nav/scripts/generate-adr-index.sh`.
+
+**Item 4 — `ETag` for feedback.** `FeedbackApiController`: `createProviderProfileFeedback`, `updateFeedback`, `createFeedbackReply`, `updateFeedbackReply` return `ResponseEntity<...>` built with `ETagUtil.withVersion(...)`; the two creates keep `@ResponseStatus(CREATED)` for OpenAPI and answer `ResponseEntity.status(CREATED)`; each documents the `ETag` header with `@ApiResponse(headers = @Header(...))`. `FeedbackApiControllerTest`: assert the status and `ETag` of all four. The MCP tools pass the header on already (`ToolResults.written`).
+
+**Item 5 — MCP contact views.** `ContactTools.getProviderProfileContactViews`: `ToolResults.list(...)`; the description says the result has `items` (channel, count) and `totalCount`. `ContactToolsTest`: the stub answers `[{"channel":"PHONE","count":3}]`, assert `items` and `totalCount`. `docs/api-collections/postman/marketplace-mcp.postman_collection.json`: the successful call also asserts that `structuredContent.items` is an array.
+
+**Item 6 — daily limit message in the UI** (follows ADR-104: translated text only, the catch logs).
+- `I18nKey.COMMON_NOTIFICATION_TOO_MANY_ATTEMPTS("common.notification.tooManyAttempts")`.
+- `messages_en.properties`: "You have reached the limit for this action. Please try again later." `messages_uk.properties`: "Ви досягли ліміту для цієї дії. Спробуйте пізніше."
+- `NotificationService.failure`: `case TooManyAttemptsException _`.
+- `FeedbackErrorHandlingUtil`: own `catch (TooManyAttemptsException e)` that logs a warning, not an error, and calls `failure(...)`.
+- Tests: a row in `NotificationServiceTest`, a case in `FeedbackErrorHandlingUtilTest`.
+- Playwright (rule "Test Coverage After Bug Fixes"): a new spec that runs last, seeds 11 throwaway users with a provider profile each and one reviewer through the REST API, posts 10 reviews through the API, sends the 11th in the UI and expects the limit message.
+
+**Item 9 — old settings snapshot.** `SettingsSnapshotDto`: compact constructor that turns 0 into `PageSizeLimits.DEFAULT_PAGE_SIZE` for the five settings that have a default in `UserSettingsDto` (timeline, provider profiles, feedback, moderation, taxon), not only `taxonPageSize`; `SCHEMA_VERSION` stays 1 (ADR-024: no migration step). Test in `AuditableSnapshotSubtypesTest`: a JSON without those fields, read with `FAIL_ON_NULL_FOR_PRIMITIVES` disabled as the audit mapper does, gives the defaults.
+
+**Decisions:** no new ADR is needed.
+
+**Execution:** branch `feature/improvement-268-review-fixes` from the current HEAD. Items 1, 4, 5, 6 (without the Playwright spec), 7, 8, 9 are fully specified and go to Haiku agents; the Playwright spec is written in the main thread. Each diff is checked after.
+
+**Verification:** `bash scripts/build-and-test.sh --unit --integration --sandbox`, deploy with a clean database, full Playwright `e2e --full --ux`, then `/code-review`. No commit without a request. The task stays open for items 3 and 10.
+
+**Phase 1 progress (2026-12-10):** items 1, 4-9 done. Item 1 confirmed by an image build through compose.
+
+## Phase 2: findings of a further review (2026-12-10)
+
+Items 11-16 done 2026-12-10. Each finding was compared with the code on 2026-12-10.
+
+**Verification of both phases (2026-12-10):** unit 1407 and integration 1622 passed; Playwright `e2e --full --ux` 79 passed, 6 skipped (spec 11, the flow runner page, needs dev tools, so the changed MCP collection assertion has not run). `/code-review` running.
+
+### Plan of phase 2
+
+**Items 11 and 12 — one limiter, counted before the password is checked.**
+- Move `LoginAttemptLimiter` to `marketplace-orchestrator` (`org.ost.orchestrator.services`), counter name `login-failures`, 5 in 15 minutes. Methods: `key(remoteAddress, email)` (normalised e-mail cut to `SignUpDto.EMAIL_MAX_LENGTH`, as the filter does today), `acquire(key)` (over `RateLimiter.acquire`), `clear(key)`. `checkAllowed` and `recordFailure` go.
+- `SubjectAuthenticationProvider`: `acquire` (a refusal stays `LockedException`), check the password, `clear` on success; the `recordFailure` catch goes.
+- `BasicLoginRateLimitFilter`: takes the shared limiter, its own definition `basic-failures` goes; `acquire` before the chain; `clear` when the status is below 500 and not 401 (the password was accepted). `ApiSecurityConfig` injects `LoginAttemptLimiter`.
+- Tests: move `LoginAttemptLimiterTest`; update `SubjectAuthenticationProviderTest`, `BasicLoginRateLimitFilterTest`, `SharedCountersWiringTest`; a concurrency test (50 threads, exactly 5 reach the password check); Playwright: 5 wrong Basic logins, then the sign-in page refuses the same e-mail.
+- Behaviour accepted with this: a failure that is no wrong password (a 5xx, an unreachable database) stays counted, and more than 5 simultaneous logins of one e-mail from one address are refused even with the right password.
+- Decisions, through `/record-decision`: ADR-026 and ADR-087 of `marketplace-app`, ADR-001 of `counter-spring-boot-starter` (one counter fewer; failed sign-ins use `acquire`). Documents: rules of `marketplace-app`, `marketplace-rest-api`, `marketplace-orchestrator`; READMEs of `marketplace-app`, `marketplace-rest-api`.
+
+**Item 13.** `scripts/activity-monitor/run.sh`: add `ci.sh:lint`, `ci.sh:shellcheck`, `ci.sh:manifests` to `STEP_LABELS` and `STEP_DESCRIPTIONS`, and the three ids to `SCRIPT_STEP_SEQUENCE` and `SCRIPT_STEP_PARALLEL_GROUPS` of `ci.sh`.
+
+**Item 14.** `FeedbackPanel`: `replyPanelsByFeedbackId.computeIfAbsent(entry.id(), _ -> feedbackReplyPanelFactory.get()).configure(replyParameters)`.
+
+**Item 15.** `AuthServerAddresses` (`platform-commons`) gets the constant of the site's callback path. `redirect-uri` becomes optional: unset, it is the trimmed issuer plus that path (`SiteLoginProperties` fills it; `SiteClientRegistrar` computes it from `AuthServerProperties`). The two lines leave `application-dev.yml` and `application-prod.yml`. Test: an issuer with a trailing slash gives one slash.
+
+**Item 16.** `application.yml`: `marketplace.mcp.rest-base-url: http://localhost:${server.port}`; an environment variable still overrides it.
+
+**Execution:** items 13, 14, 16 go to a Haiku agent; 11, 12 and 15 are done in the main thread. Then one verification for both phases: unit and integration tests, image build of item 1, deploy, full Playwright, `/code-review`.
+
+### Findings
+
+11. **Two password budgets instead of one.** `LoginAttemptLimiter` (counter `login-failures`, sign-in page) says in its Javadoc that every entrance that checks a password shares it, and ADR-026 says the same; `BasicLoginRateLimitFilter` (`POST /api/api-keys`) keeps its own counter `basic-failures`, as ADR-087 records. One address and e-mail get 5 failures on each, 10 in 15 minutes. Direction: one limiter that both use (`marketplace-rest-api` cannot see `marketplace-app`, so it belongs in `marketplace-orchestrator`); the ADRs are brought in line through `/record-decision`.
+12. **Parallel failed logins pass the limit.** Both entrances call `checkAllowed`, check the password, then `recordFailure`, so requests sent at once all pass the check. Same shape as item 10; ADR-001 of `counter-spring-boot-starter` records the split but not this effect. Direction: `acquire` before the password check; a success already clears the key, so nothing has to be subtracted. To settle: an answer that is neither a success nor a wrong password would stay counted, against ADR-026. Needs a concurrency test. Do together with item 11.
+13. **The activity monitor does not know three CI stages.** `lint`, `shellcheck` and `manifests` of `scripts/ci/dagu/ci.yaml` are missing from `STEP_LABELS`, `STEP_DESCRIPTIONS`, `SCRIPT_STEP_SEQUENCE` and `SCRIPT_STEP_PARALLEL_GROUPS` of `scripts/activity-monitor/run.sh`.
+14. **A new reply panel is configured twice.** `FeedbackPanel` builds it with `feedbackReplyPanelFactory.build(...)`, which configures it, and calls `configure` again right after.
+15. **A trailing slash in the issuer breaks the redirect address.** `application-dev.yml` and `application-prod.yml` join `${marketplace.auth.issuer}/login/oauth2/code/site`, while `AuthServerProperties` and `SiteLoginProperties` trim the slash, so `AUTH_ISSUER=https://host/` gives `//login/...`.
+16. **The MCP server ignores a changed port.** `McpProperties.restBaseUrl` defaults to `http://localhost:8080`, while `internal-base-url` of the dev profile follows `server.port`.
+
+**Checked and not taken:**
+- Compose context should be `../..`: wrong. With `--project-directory .`, `config` resolves `context: .` to the repository root (item 1).
+- Unkeyed SHA-256 for counter keys: decided and recorded with its consequence in ADR-001 of `counter-spring-boot-starter`.
+- `InMemoryCounter` keeps at most 10 000 keys: the intended bound of the single-instance fallback.
+- The user changelog was edited without a new changeset: the project's practice while no production database exists (ADR-029 of `marketplace-app`).
+- An edited taxon row does not move to its new sort place: the advertisement and user lists update in place the same way.
+- `AuthPagesController.consent` and `LocaleContextHolder`: the page renders in the right language; the problem is hypothetical.
+- `SettingsSnapshotDto` without a new schema version: item 9.
+- `sync_source_into()` hiding a `mkdir` error: the review itself reports it fixed.
+
+## Findings of `/code-review` (2026-12-10)
+
+No blocking regression in the uncommitted changes. 1 and 3 done 2026-12-10: the test for 1 failed before the fix; unit 1408 and integration 1622 passed; Playwright `e2e --full --ux` 79 passed, 6 skipped.
+
+1. **The password limit of `POST /api/api-keys` can be bypassed** (already on `main`): `BasicLoginRateLimitFilter` counts only a header starting with `Basic ` with a space, while Spring's `BasicAuthenticationConverter` accepts any header starting with `Basic`, so `BasicX<base64>` is checked but never counted. Plan: the filter takes the user name from `BasicAuthenticationConverter` instead of parsing the header itself; a test for `BasicX<base64>` and `Basic<TAB><base64>`, written first and seen failing.
+2. **Daily review and reply limits can be exceeded by parallel requests:** item 10, already open.
+3. **More than five simultaneous sign-ins of one key are refused even with the right password:** accepted with the plan of item 12, but ADR-026 does not say it. Plan: add that sentence to ADR-026 (`marketplace-app`).
+
+### Compliance check against the rules and decisions (2026-12-10)
+
+The staged changes have no ticket or ADR numbers in code and no multi-line comments; the Playwright lint has 0 errors; finding 1 is confirmed in `BasicAuthenticationConverter` of spring-security-web 7.1.2 (it trims the header, matches the prefix `Basic` and decodes from index 6).
+
+Added to the plan:
+- Finding 1 also gets a Playwright step (rule "Test Coverage After Bug Fixes"): the existing shared-limit test of spec 02 sends one `BasicX` attempt that must count.
+- The ADR-026 change goes through `/record-decision` with `Changed` and `History`, and renames its title, which still says only failures are counted: "A successful attempt never stays counted against a rate limit".
+- The `Operational notes` of this file are filled with the agent calls, script runs and commands of this work.
+- `/check-architecture-map` before any commit (decisions changed, a class moved).
+
+Found beside the task, not in the plan: `.claude/rules/java-class-patterns.md` says `@CreatedDate`/`@LastModifiedDate` rely on the `AuditorAware` bean; it serves `@CreatedBy`/`@LastModifiedBy`.
+
 ## Related
 
 - [improvement-021](improvement-021-attachment-concurrency-and-batching.md) already tracks the attachment snapshot version race the same reviews named.
 - [improvement-267](../completed/tasks/improvement-267-use-kubernetes-for-the-project.md) keeps the findings about the cluster and its tooling.
 
 ## Operational notes
-- token_cost_review: n/a
+- token_cost_review: 165300
 - token_cost_research: n/a
 - token_cost_verification: n/a
-- review_signal_ratio: n/a
-- context_loading_task_type: n/a
-- context_loading_consulted: n/a
-- context_loading_matched: n/a
-- flows_situation: n/a
-- flows_chosen: n/a
-- flows_matched: n/a
-- haiku_decomposition_used: n/a
-- haiku_decomposition_dispatch_count: n/a
-- haiku_decomposition_rework_needed: n/a
-- adrs_referenced: none
+- review_signal_ratio: 3 / 3
+- context_loading_task_type: Cross-module feature
+- context_loading_consulted: yes
+- context_loading_matched: yes
+- flows_situation: review findings fixed across modules, decisions changed
+- flows_chosen: /record-decision, /code-review, /check-architecture-map
+- flows_matched: yes
+- haiku_decomposition_used: yes
+- haiku_decomposition_dispatch_count: 6
+- haiku_decomposition_rework_needed: 3 / 6
+- adrs_referenced: ADR-026 (marketplace-app), ADR-087 (marketplace-app), ADR-001 (counter-spring-boot-starter), ADR-104 (marketplace-app), ADR-024 (platform-commons)
+
+### Agent calls
+- compose context, docker-clean volumes, stale comments | subagent_type=general-purpose | tokens=111608 | tool_uses=18 | duration_s=176 | mode=background | batch=phase1
+- ETag of feedback writes | subagent_type=general-purpose | tokens=86177 | tool_uses=12 | duration_s=79 | mode=background | batch=phase1
+- MCP contact views shape | subagent_type=general-purpose | tokens=67470 | tool_uses=9 | duration_s=72 | mode=background | batch=phase1
+- daily limit message | subagent_type=general-purpose | tokens=127229 | tool_uses=18 | duration_s=138 | mode=background | batch=phase1
+- settings snapshot defaults | subagent_type=general-purpose | tokens=74892 | tool_uses=7 | duration_s=58 | mode=background | batch=phase1
+- monitor stages, reply panel, MCP address | subagent_type=general-purpose | tokens=97400 | tool_uses=19 | duration_s=89 | mode=background | batch=solo
+- code review | subagent_type=code-review | tokens=165300 | tool_uses=22 | duration_s=203 | mode=background | batch=solo
+
+### Script/command runs
+- build-and-test.sh --unit --integration --sandbox | duration_s=804 | mode=background | result=pass
+- build-and-test.sh --unit --integration --sandbox | duration_s=n/a | mode=background | result=pass
+- build-and-test.sh --unit-test BasicLoginRateLimitFilterTest --no-integration | duration_s=147 | mode=foreground | result=fail
+- build-and-test.sh --unit --integration --sandbox | duration_s=n/a | mode=background | result=pass
+- deploy-and-run.sh --reset-only-db | duration_s=185 | mode=background | result=pass
+- deploy-and-run.sh --reset-only-db | duration_s=153 | mode=foreground | result=pass
+- playwright.sh e2e --full --ux | duration_s=630 | mode=background | result=pass
+- playwright.sh e2e --full --ux | duration_s=648 | mode=background | result=pass
+- playwright.sh --lint | duration_s=12 | mode=foreground | result=pass
+- docker-clean.sh --dry-run --all | duration_s=n/a | mode=foreground | result=pass
 
 ### Commands used
 - /new-task | uses=1 | failed=0 | note=n/a
+- /record-decision | uses=2 | failed=0 | note=n/a
+- /code-review | uses=1 | failed=0 | note=found a bypass of the password limit that was already on main

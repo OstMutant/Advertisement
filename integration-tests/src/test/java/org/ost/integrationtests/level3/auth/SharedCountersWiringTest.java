@@ -25,7 +25,7 @@ class SharedCountersWiringTest extends AbstractAuthorizationServerTest {
         verify(counterPort, atLeastOnce()).counter(requested.capture());
 
         assertThat(requested.getAllValues()).extracting(CounterDefinition::name).containsExactlyInAnyOrder(
-                "api-writes", "basic-failures", "contact-reveals", "registration-failures", "registrations",
+                "api-writes", "login-failures", "contact-reveals", "registration-failures", "registrations",
                 "reviews", "replies", "client-registrations", "url-client-fetches");
     }
 }

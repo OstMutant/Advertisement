@@ -17,6 +17,7 @@ public enum I18nKey {
     COMMON_NOTIFICATION_TAXON_DELETED("common.notification.taxonDeleted"),
     COMMON_NOTIFICATION_LAST_ADMINISTRATOR("common.notification.lastAdministrator"),
     COMMON_NOTIFICATION_STALE_WRITE("common.notification.staleWrite"),
+    COMMON_NOTIFICATION_TOO_MANY_ATTEMPTS("common.notification.tooManyAttempts"),
 
     // === Header ===
     HEADER_SIGNED_IN("header.signedIn"),

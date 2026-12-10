@@ -3,13 +3,13 @@ package org.ost.marketplace.services.auth;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.ost.orchestrator.services.ActorIdentityService;
+import org.ost.orchestrator.services.LoginAttemptLimiter;
 import org.ost.platform.core.TooManyAttemptsException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.authority.FactorGrantedAuthority;
 import org.springframework.security.web.authentication.WebAuthenticationDetails;
 
@@ -31,23 +31,18 @@ public class SubjectAuthenticationProvider implements AuthenticationProvider {
     public Authentication authenticate(@NonNull Authentication authentication) {
         String key = attemptKey(authentication);
         try {
-            limiter.checkAllowed(key);
+            limiter.acquire(key);
         } catch (TooManyAttemptsException e) {
             throw new LockedException(e.getMessage(), e);
         }
-        try {
-            Authentication checked = passwordCheck.authenticate(
-                    new UsernamePasswordAuthenticationToken(authentication.getName(), authentication.getCredentials()));
-            limiter.clear(key);
-            UsernamePasswordAuthenticationToken signedIn = UsernamePasswordAuthenticationToken.authenticated(
-                    identities.subjectFor(issuer, Long.valueOf(checked.getName())), null,
-                    List.of(FactorGrantedAuthority.fromAuthority(FactorGrantedAuthority.PASSWORD_AUTHORITY)));
-            signedIn.setDetails(authentication.getDetails());
-            return signedIn;
-        } catch (AuthenticationException e) {
-            limiter.recordFailure(key);
-            throw e;
-        }
+        Authentication checked = passwordCheck.authenticate(
+                new UsernamePasswordAuthenticationToken(authentication.getName(), authentication.getCredentials()));
+        limiter.clear(key);
+        UsernamePasswordAuthenticationToken signedIn = UsernamePasswordAuthenticationToken.authenticated(
+                identities.subjectFor(issuer, Long.valueOf(checked.getName())), null,
+                List.of(FactorGrantedAuthority.fromAuthority(FactorGrantedAuthority.PASSWORD_AUTHORITY)));
+        signedIn.setDetails(authentication.getDetails());
+        return signedIn;
     }
 
     @Override

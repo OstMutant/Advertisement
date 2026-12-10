@@ -5,6 +5,7 @@ import lombok.experimental.FieldNameConstants;
 import org.ost.platform.audit.api.AuditableSnapshot;
 import org.ost.platform.core.model.ChangeEntry;
 import org.ost.platform.core.model.EntityType;
+import org.ost.platform.user.model.PageSizeLimits;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -33,6 +34,19 @@ public record SettingsSnapshotDto(
     public SettingsSnapshotDto(int adsPageSize, int usersPageSize, int timelinePageSize, int providerProfilesPageSize, int feedbackPageSize, int moderationPageSize,
                                int taxonPageSize) {
         this(adsPageSize, usersPageSize, timelinePageSize, providerProfilesPageSize, feedbackPageSize, moderationPageSize, taxonPageSize, SCHEMA_VERSION);
+    }
+
+    // A snapshot recorded before a setting existed reads it as 0.
+    public SettingsSnapshotDto {
+        timelinePageSize         = orDefault(timelinePageSize);
+        providerProfilesPageSize = orDefault(providerProfilesPageSize);
+        feedbackPageSize         = orDefault(feedbackPageSize);
+        moderationPageSize       = orDefault(moderationPageSize);
+        taxonPageSize            = orDefault(taxonPageSize);
+    }
+
+    private static int orDefault(int pageSize) {
+        return pageSize == 0 ? PageSizeLimits.DEFAULT_PAGE_SIZE : pageSize;
     }
 
     @Override

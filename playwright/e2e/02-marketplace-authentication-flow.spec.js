@@ -1,6 +1,7 @@
 /* ── Header ──────────────────────────────────────────────────────────────────
  * Description: Authentication e2e coverage -- account sign-up through the UI, login and logout,
- *   locale persistence, wrong-password and rate-limit rejections, sign-in through the site header,
+ *   locale persistence, wrong-password and rate-limit rejections (one limit for the sign-in page and the
+ *   API key endpoint), sign-in through the site header,
  *   the sign-in server's OAuth authorization (refused clients, native clients, deleted accounts) and
  *   API key self-service. Tests are independent and each creates the accounts it uses; the
  *   unknown-client test uses none.
@@ -185,6 +186,28 @@ test.describe('Authentication flow', () => {
     await page.waitForURL(url => url.pathname === '/login' && url.search === '?error=too_many', { timeout: 10000 });
     await expect(page.getByRole('alert')).toContainText(TOO_MANY_ATTEMPTS);
     await expect(page.getByRole('button', { name: SETTINGS_BUTTON })).toBeHidden();
+  });
+
+  test('attacker spends the password budget on the API key endpoint — 5 wrong passwords over HTTP Basic (one in a header without the space), 6th answered 429, the sign-in page refuses the same address with the correct password', async ({ page, request, createUser }) => {
+    const user = await createUser();
+    const issueKeyWith = (password, prefix = 'Basic ') => request.post('/api/api-keys', {
+      headers: { Authorization: `${prefix}${Buffer.from(`${user.email}:${password}`).toString('base64')}` },
+      data: { label: 'shared limit' },
+    });
+
+    // the server also reads a header without the space, so that form must count too
+    expect((await issueKeyWith('wrongpassword123', 'BasicX')).status()).toBe(401);
+    for (let attempt = 2; attempt <= 5; attempt++) {
+      expect((await issueKeyWith('wrongpassword123')).status()).toBe(401);
+    }
+    expect((await issueKeyWith(user.password)).status()).toBe(429);
+
+    await page.goto('/');
+    await runFillLoginFormFlow(page, user);
+    await page.getByRole('button', { name: SUBMIT_BUTTON }).click();
+    await page.waitForURL(url => url.pathname === '/login' && url.search === '?error=too_many', { timeout: 10000 });
+    await expect(page.getByRole('alert')).toContainText(TOO_MANY_ATTEMPTS);
+    await screenshot(page, 'login-rate-limit-shared-with-api');
   });
 
   test('user signs in through the header button — entry URL carries language and route, round trip back to the original route, signed-in e-mail in the header, account name in the account overlay', async ({ page, createUser, baseURL }) => {

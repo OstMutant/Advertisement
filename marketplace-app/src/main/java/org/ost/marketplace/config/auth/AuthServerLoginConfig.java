@@ -1,10 +1,10 @@
 package org.ost.marketplace.config.auth;
 
 import lombok.NonNull;
-import org.ost.marketplace.services.auth.LoginAttemptLimiter;
 import org.ost.marketplace.services.auth.SubjectAuthenticationProvider;
 import org.ost.orchestrator.services.ActorIdentityService;
 import org.ost.orchestrator.services.ActorLookupService;
+import org.ost.orchestrator.services.LoginAttemptLimiter;
 import org.ost.marketplace.ui.auth.AuthPageFailureHandler;
 import org.ost.marketplace.ui.auth.AuthPageLocaleResolver;
 import org.ost.marketplace.ui.auth.ConditionalOnSignInPages;

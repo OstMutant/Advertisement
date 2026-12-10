@@ -2,6 +2,7 @@ package org.ost.restapi.api;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.servlet.http.HttpServletRequest;
@@ -97,6 +98,7 @@ public class FeedbackApiController {
 
     @Operation(operationId = "createProviderProfileFeedback", summary = "Review a provider profile",
             description = "One review per user and profile (a second one is 409), at most 10 per day (429). The caller becomes the author.")
+    @ApiResponse(responseCode = "201", headers = @Header(name = "ETag", description = "Version to send back via If-Match on update"))
     @ApiResponse(responseCode = "403", description = "The caller owns the reviewed profile")
     @ApiResponse(responseCode = "404", description = "The provider profile does not exist")
     @ApiResponse(responseCode = "409", description = "The caller has already reviewed this profile")
@@ -104,57 +106,64 @@ public class FeedbackApiController {
     @PostMapping("/provider-profiles/{id}/feedback")
     @ResponseStatus(HttpStatus.CREATED)
     @SecurityRequirement(name = "bearerKey")
-    public FeedbackEntryResponse createProviderProfileFeedback(@AuthenticationPrincipal @NonNull Long actorId,
+    public ResponseEntity<FeedbackEntryResponse> createProviderProfileFeedback(@AuthenticationPrincipal @NonNull Long actorId,
             @PathVariable @NonNull Long id, @RequestBody @Valid FeedbackWriteRequest request) {
         FeedbackDto created = feedbackWriteService.create(actorId, id, request.rating(), request.text());
-        return toEntry(created, actorId, feedbackAccessService.resolveAuthorNames(Set.of(created.authorId())), null);
+        FeedbackEntryResponse body = toEntry(created, actorId, feedbackAccessService.resolveAuthorNames(Set.of(created.authorId())), null);
+        return ETagUtil.withVersion(ResponseEntity.status(HttpStatus.CREATED), body.version()).body(body);
     }
 
     @Operation(operationId = "updateFeedback", summary = "Edit your own review",
             description = "If-Match must carry the version from the review's current state. Only the author may edit, and only within the edit window. A hidden review cannot be edited.")
+    @ApiResponse(responseCode = "200", headers = @Header(name = "ETag", description = "Version to send back via If-Match on update"))
     @ApiResponse(responseCode = "403", description = "The caller is not the author")
     @ApiResponse(responseCode = "409", description = "The review is hidden, or the edit window has closed")
     @ApiResponse(responseCode = "412", description = "The version is stale")
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PutMapping("/feedback/{feedbackId}")
     @SecurityRequirement(name = "bearerKey")
-    public FeedbackEntryResponse updateFeedback(@AuthenticationPrincipal @NonNull Long actorId, @PathVariable @NonNull Long feedbackId,
+    public ResponseEntity<FeedbackEntryResponse> updateFeedback(@AuthenticationPrincipal @NonNull Long actorId, @PathVariable @NonNull Long feedbackId,
             @RequestBody @Valid FeedbackWriteRequest request,
             @Parameter(description = "Version from the review's current state") @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch) {
         FeedbackDto updated = feedbackWriteService.edit(actorId, feedbackId, request.rating(), request.text(), ETagUtil.requireIfMatch(ifMatch));
-        return toEntry(updated, actorId, feedbackAccessService.resolveAuthorNames(Set.of(updated.authorId())),
+        FeedbackEntryResponse body = toEntry(updated, actorId, feedbackAccessService.resolveAuthorNames(Set.of(updated.authorId())),
                 replyFor(updated.id(), actorId, ownerOf(updated.entityId())));
+        return ETagUtil.withVersion(ResponseEntity.ok(), body.version()).body(body);
     }
 
     @Operation(operationId = "createFeedbackReply", summary = "Reply to a review",
             description = "Only the reviewed provider profile's owner may reply, once per review (a second reply is 409), at most 30 per day (429).")
+    @ApiResponse(responseCode = "201", headers = @Header(name = "ETag", description = "Version to send back via If-Match on update"))
     @ApiResponse(responseCode = "403", description = "The caller does not own the reviewed profile")
     @ApiResponse(responseCode = "409", description = "The review already has a reply")
     @ApiResponse(responseCode = "429", description = "Daily reply limit reached")
     @PostMapping("/feedback/{feedbackId}/reply")
     @ResponseStatus(HttpStatus.CREATED)
     @SecurityRequirement(name = "bearerKey")
-    public ReplyResponse createFeedbackReply(@AuthenticationPrincipal @NonNull Long actorId, @PathVariable @NonNull Long feedbackId,
+    public ResponseEntity<ReplyResponse> createFeedbackReply(@AuthenticationPrincipal @NonNull Long actorId, @PathVariable @NonNull Long feedbackId,
             @RequestBody @Valid ReplyWriteRequest request) {
         FeedbackCommentDto saved = feedbackCommentWriteService.saveComment(new FeedbackCommentSaveDto(null, feedbackId, actorId, request.text(), null));
-        return toReply(saved, actorId, actorId);
+        ReplyResponse body = toReply(saved, actorId, actorId);
+        return ETagUtil.withVersion(ResponseEntity.status(HttpStatus.CREATED), body.version()).body(body);
     }
 
     @Operation(operationId = "updateFeedbackReply", summary = "Edit your reply to a review",
             description = "If-Match must carry the reply's current version. Only the reply's author may edit it, within the edit window. A hidden reply cannot be edited.")
+    @ApiResponse(responseCode = "200", headers = @Header(name = "ETag", description = "Version to send back via If-Match on update"))
     @ApiResponse(responseCode = "403", description = "The caller is not the reply's author")
     @ApiResponse(responseCode = "404", description = "The review has no reply")
     @ApiResponse(responseCode = "409", description = "The reply is hidden, or the edit window has closed")
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PutMapping("/feedback/{feedbackId}/reply")
     @SecurityRequirement(name = "bearerKey")
-    public ReplyResponse updateFeedbackReply(@AuthenticationPrincipal @NonNull Long actorId, @PathVariable @NonNull Long feedbackId,
+    public ResponseEntity<ReplyResponse> updateFeedbackReply(@AuthenticationPrincipal @NonNull Long actorId, @PathVariable @NonNull Long feedbackId,
             @RequestBody @Valid ReplyWriteRequest request,
             @Parameter(description = "Version from the reply's current state") @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch) {
         FeedbackCommentDto existing = existingReply(feedbackId);
         FeedbackCommentDto saved = feedbackCommentWriteService.saveComment(
                 new FeedbackCommentSaveDto(existing.id(), feedbackId, actorId, request.text(), ETagUtil.requireIfMatch(ifMatch)));
-        return toReply(saved, actorId, actorId);
+        ReplyResponse body = toReply(saved, actorId, actorId);
+        return ETagUtil.withVersion(ResponseEntity.ok(), body.version()).body(body);
     }
 
     @Operation(operationId = "deleteFeedbackReply", summary = "Delete your reply to a review",

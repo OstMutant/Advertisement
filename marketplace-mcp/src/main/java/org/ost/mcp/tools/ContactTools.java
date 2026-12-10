@@ -73,12 +73,12 @@ public class ContactTools {
     @McpTool(name = "getProviderProfileContactViews",
             description = "Returns how many times each contact channel of one provider profile was revealed this month, "
                     + "with one count per channel that was revealed. Allowed to the profile's owner, "
-                    + "administrators and moderators, and refused with HTTP 403 for other callers. " + ToolDescriptions.OWN_OR_ROLE + "The result is a list with one object per channel revealed this month, each with channel and count.",
+                    + "administrators and moderators, and refused with HTTP 403 for other callers. " + ToolDescriptions.OWN_OR_ROLE + "The result has items, one object per channel revealed this month with channel and count, and totalCount.",
             annotations = @McpTool.McpAnnotations(title = "Get provider profile contact views", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
     public CallToolResult getProviderProfileContactViews(
             @McpToolParam(description = "Provider profile id, as listed by listProviderProfiles") @NonNull Long id) {
-        return ToolResults.object(restApi.get(RestPath.of("/api/provider-profiles/{id}/contact/views", id).build()));
+        return ToolResults.list(restApi.get(RestPath.of("/api/provider-profiles/{id}/contact/views", id).build()));
     }
 
     private static String reveal(String channel) {

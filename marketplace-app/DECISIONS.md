@@ -436,7 +436,7 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Status:** Accepted
 
-**Changed:** 2026-12-03
+**Changed:** 2026-12-10
 
 **Verified:** 2026-12-09
 
@@ -446,15 +446,16 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Context:** The external REST API had one security chain for `/api/**` with HTTP Basic enabled everywhere. Basic authenticates the request with an `AuthenticatedPrincipal`, while every bearer-only controller method takes `@AuthenticationPrincipal Long actorId`, so a Basic request to such an endpoint reached the controller with a null id and ended as a 500 instead of a 401. In the other direction a Bearer request to the key-issuance endpoint left its `AuthenticatedPrincipal` null. Each 401 also carried a Basic challenge, which makes browsers open their login prompt and keep sending the credentials (seen in Swagger UI). No test sent the wrong kind of credential to an endpoint, and guessing passwords at the Basic key-issuance endpoint was not limited, unlike the UI login.
 
-**Decision:** Two chains in `ApiSecurityConfig`. The first, `@Order(1)`, matches only `POST /api/api-keys`, accepts HTTP Basic, and keeps the Basic challenge. The second, `@Order(2)`, matches `/api/**`, has no Basic and reads a bearer value: an API key, or, when `marketplace.auth.issuer` is set, a signed pass. It keeps the public read rules and answers an unauthenticated request with 401 and a Bearer challenge (`realm="api"`, plus `error="invalid_token"` when a bearer header was sent but failed, per RFC 6750). A value that cannot be authenticated is answered 401 on every path, public reads included; signing keys are cached and fetched at a limited rate, so within one window a pass with an unknown key id is answered 401 without a new fetch, and keys that cannot be fetched answer 503; the key address is the optional `marketplace.auth.jwk-set-uri`; a pass writes only with the `marketplace.own` scope (403 `insufficient_scope`) and never manages API keys. A Basic header on those endpoints is ignored, so the request is anonymous and answered 401. In front of Basic on the key-issuance chain, `BasicLoginRateLimitFilter` counts failed logins in the existing `RateLimiter` (`basic-failures`): one counter per client address and normalised email, 5 failures in 15 minutes, a success clears it, and a blocked caller gets 429 with `Retry-After` before the credentials are checked again.
+**Decision:** Two chains in `ApiSecurityConfig`. The first, `@Order(1)`, matches only `POST /api/api-keys`, accepts HTTP Basic, and keeps the Basic challenge. The second, `@Order(2)`, matches `/api/**`, has no Basic and reads a bearer value: an API key, or, when `marketplace.auth.issuer` is set, a signed pass. It keeps the public read rules and answers an unauthenticated request with 401 and a Bearer challenge (`realm="api"`, plus `error="invalid_token"` when a bearer header was sent but failed, per RFC 6750). A value that cannot be authenticated is answered 401 on every path, public reads included; signing keys are cached and fetched at a limited rate, so within one window a pass with an unknown key id is answered 401 without a new fetch, and keys that cannot be fetched answer 503; the key address is the optional `marketplace.auth.jwk-set-uri`; a pass writes only with the `marketplace.own` scope (403 `insufficient_scope`) and never manages API keys. A Basic header on those endpoints is ignored, so the request is anonymous and answered 401. In front of Basic on the key-issuance chain, `BasicLoginRateLimitFilter` applies the sign-in limit of `LoginAttemptLimiter`, the same counter the sign-in page uses (ADR-026): an accepted password clears it, and a blocked caller gets 429 with `Retry-After` before the credentials are checked. A lockout caused at one entrance holds at the other.
 
-**Rejected alternatives:** One chain with Basic kept and a custom entry point: Basic would still authenticate every path, so the principal-type mismatch would remain. A request-rate library (Bucket4j, Resilience4j, Guava): they count requests, not failed logins, and cannot know the outcome before consuming; the existing limiter already is the failure counter. Three counters (address and email, email, address): more moving parts than this size needs; the accepted limits are that a changed address gives a fresh counter and that any lockout can delay a victim's key issuance, never their bearer-key requests. A 401 without any challenge header: HTTP requires a challenge on 401.
+**Rejected alternatives:** One chain with Basic kept and a custom entry point: Basic would still authenticate every path, so the principal-type mismatch would remain. A request-rate library (Bucket4j, Resilience4j, Guava): a new dependency beside the limiter that already counts and clears. Three counters (address and email, email, address): more moving parts than this size needs; the accepted limits are that a changed address gives a fresh counter and that any lockout can delay a victim's key issuance, never their bearer-key requests. A 401 without any challenge header: HTTP requires a challenge on 401.
 
 **Consequences:** Deferred, not decided here: equal response time for an unknown email and a wrong password, an audit log of key issuance and failures, HTTPS on the key endpoint, trusted-proxy configuration for the client address once a reverse proxy exists, progressive lockout, and API-key hygiene (expiry, per-user cap; last use is tracked in `ApiKey.lastUsedAt`).
 
 **History:**
 - 2026-12-03: was a bearer-key filter on the second chain that left a bad key on a public read anonymous; now the bearer filter of Spring with API keys and signed passes; reason: passes beside keys, and a client must learn that its credential expired.
 - 2026-12-03: was a key fetch for every unknown key id at a fixed address; now a cached, rate-limited fetch from a configurable address; reason: anonymous callers could force a fetch per request, and another issuer serves its keys elsewhere.
+- 2026-12-10: was a counter of its own (`basic-failures`); now the sign-in limit shared with the sign-in page; reason: a separate counter doubled the attempts against one password.
 
 ---
 
@@ -1621,18 +1622,18 @@ catch-all, as a discipline/process rule rather than a global switch.
 
 ---
 
-## ADR-026: Rate limiting counts only real failures, never successful attempts
+## ADR-026: A successful attempt never stays counted against a rate limit
 
 **Status:** Accepted
 
-**Changed:** 2026-12-06
+**Changed:** 2026-12-10
 
 **Verified:** 2026-12-10
 
 **Applied:** 2
 
 **Context:** Rate limiting (`RateLimiter` in `platform-commons`, over an in-memory Caffeine counter or, with the shared switch on, over a counter in the database) guards the sign-in
-password check (`LoginAttemptLimiter` in `org.ost.marketplace.services.auth`) and `UserService.register()` (`org.ost.user.services`).
+password check (`LoginAttemptLimiter` in `marketplace-orchestrator`) and `UserService.register()` (`org.ost.user.services`).
 The first version incremented the attempt counter on *every* call
 regardless of outcome. This broke the Playwright e2e suite:
 all signups run from the same client IP (the test-runner container), and the 6th successful
@@ -1640,10 +1641,11 @@ signup within the 15-minute window was rejected as "too many attempts" — the g
 `catch (Exception ex)` in `SignUpDialog` then misreported it as "email already registered",
 masking the real cause.
 
-**Decision:** Both limiters now increment only on an actual failure:
-- the sign-in password check (`SubjectAuthenticationProvider` behind `LoginAttemptLimiter`, shared by every entrance that
-  checks a password) — increments on every authentication failure except a lock already in force, clears the entry on
-  success; a key over the limit is refused before the password is checked.
+**Decision:** A successful attempt never stays counted:
+- the sign-in password check (`LoginAttemptLimiter` in `marketplace-orchestrator`, used by the sign-in page and the REST key
+  issuance) — the attempt is counted in one atomic step before the password is checked and a success clears the count, so
+  attempts sent at once cannot pass the limit; a key over the limit is refused before the check. An attempt that ends in a
+  server error stays counted, and more than five sign-ins of one key arriving at once are refused even with the right password.
 - `UserService.register()` — increments only on `DuplicateKeyException` from `repository.save()`
   (a TOCTOU race past the client-side email-uniqueness check); the client-side binder validator
   already rejects duplicate emails before `register()` is ever called, so this path is rare by
@@ -1664,6 +1666,8 @@ generic exception handler, showing a dedicated "too many attempts, try again lat
 
 **History:**
 - 2026-12-06: was the limiter inside `AuthService.login()`, counting `BadCredentialsException`, with a dialog notification; now `LoginAttemptLimiter` behind `SubjectAuthenticationProvider`, counting every authentication failure except a lock, shown on the sign-in page; reason: the site signs in through the sign-in server's own page and one counter is shared by every entrance that checks a password (stated in `LoginAttemptLimiter`'s own Javadoc).
+- 2026-12-10: was the count taken after a failed check, with the REST Basic login counting apart; now one limit counted before the check and cleared by a success; reason: two counters gave one address twice the attempts, and parallel requests all passed before any failure was counted.
+- 2026-12-10: was titled for counting only real failures and silent about simultaneous sign-ins; now the title states what holds for both limits and the refusal of more than five at once is recorded; reason: the sign-in attempt is counted before its outcome is known.
 
 ---
 

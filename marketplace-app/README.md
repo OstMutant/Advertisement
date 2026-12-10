@@ -20,7 +20,7 @@ one module that pulls in every starter and composes cross-domain use cases.
 |---|---|
 | `config/` | Spring configuration (DB auditing, UI factories) |
 | `services/i18n/` | `I18nKey`, `I18nService`, `LocaleProvider`, `InstantFormatter` |
-| `services/auth/` | `AuthContextService` — current-user access; `AuthService` — logout; `LoginAttemptLimiter`, `SubjectAuthenticationProvider`, `SiteOidcUserService` — the sign-in |
+| `services/auth/` | `AuthContextService` — current-user access; `AuthService` — logout; `SubjectAuthenticationProvider`, `SiteOidcUserService` — the sign-in |
 | `config/auth/` | The sign-in server's login chain (`AuthServerLoginConfig`, with the registration of `InactiveAccountServerSessionFilter`, which forgets the sign-in server's session of an account that is no longer active) and the site as its OIDC client (`SiteClientRegistrationConfig`, `SiteAuthorizationRequestResolver`) |
 | `ui/auth/` | `AuthPagesController` — the Thymeleaf login and consent pages (`templates/auth/`), `AuthPageLocaleResolver`, `AuthPageFailureHandler`, `RefusedSignInViewResolver`, `ConditionalOnSignInPages` |
 | `services/security/` | `AccessEvaluator` only — see "Responsibilities" above for where role/ownership checks actually live |

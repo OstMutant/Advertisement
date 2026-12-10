@@ -303,10 +303,10 @@ Translation keys — single consolidated enum:
   signed-in request always has a current user. It is created in `SecurityConfig`, never a bean. A site session is ended
   only through `AuthService.logout()`, because Vaadin installs its own security context holder strategy after the beans
   are built, so an object that captured the strategy earlier clears the wrong context.
-- Login (the sign-in server's `/login` through `SubjectAuthenticationProvider`, which counts in the shared
-  `LoginAttemptLimiter`) and registration (`UserPort.register()` → `UserService.register()`)
-  are rate-limited (5 failures / 15 min; counted through `RateLimiter`, in memory unless a
-  counter port is installed), counting only real failures — never successes (see `.claude/nav/adr-index.md`).
+- Login (the sign-in server's `/login` through `SubjectAuthenticationProvider`) goes through the orchestrator's
+  `LoginAttemptLimiter`, which every entrance that checks a password uses: the attempt is counted before the
+  password check and a success clears the count. Registration (`UserPort.register()` → `UserService.register()`)
+  counts only real failures. A success never stays counted (see `.claude/nav/adr-index.md`).
 - `application-prod.yml` sets `server.forward-headers-strategy: native`: Tomcat takes the client
   address and the scheme from the `X-Forwarded-*` headers of an internal address only, so rate limits
   see the real client and an HTTPS request gets a `Secure` session cookie. A proxy with a public
@@ -329,7 +329,7 @@ Translation keys — single consolidated enum:
 
 ### Package structure
 - `config/` — app-level Spring configuration (`config/db/`, `config/ui/`, `config/seo/`, `config/health/`, `config/auth/` — the sign-in server's login chain `AuthServerLoginConfig` (with the `localeResolver` bean of its pages, and the registration of `InactiveAccountServerSessionFilter`, which forgets the server's session of an account that is no longer active before the authorization and consent addresses are served), `SiteLoginProperties`, `SiteClientRegistrationConfig` (the site as an OIDC client) and `SiteAuthorizationRequestResolver` (copies `ui_locales` and a validated `continue` into the sign-in request and returns the person to it) — for sub-domains)
-- `services/auth/` — authentication (`AuthService` — logout, `LoginAttemptLimiter` — the shared failed-sign-in counter, `SiteOidcUserService`/`ActorOidcUser` — the site's OIDC principal whose name is the local actor id, `SubjectAuthenticationProvider` — the password check that signs a person in under the stable subject for the sign-in server, `AuthContextService` — current-user context, read by the actor id the authentication names; `CurrentUserMemo` — its per-request memo)
+- `services/auth/` — authentication (`AuthService` — logout, `SiteOidcUserService`/`ActorOidcUser` — the site's OIDC principal whose name is the local actor id, `SubjectAuthenticationProvider` — the password check that signs a person in under the stable subject for the sign-in server, `AuthContextService` — current-user context, read by the actor id the authentication names; `CurrentUserMemo` — its per-request memo)
 - `services/i18n/` — `I18nKey` enum, `I18nService`, `I18nServiceImpl`, `LocaleProvider`, `InstantFormatter`
 - `services/security/` — `AccessEvaluator` (delegates role/ownership checks to `marketplace-orchestrator`'s `AuthorizationService` — see `.claude/rules/marketplace-orchestrator.md`)
 - `spi/` — thin, dedicated forwarders over a UI-shell resource, implementing the `UiLabelHook`/`SessionActorHook` SPIs that `marketplace-orchestrator`'s own `AuditDomainHookImpl`/`CurrentActorHookImpl`/`ActivityEnrichHookImpl` call through — see `.claude/rules/marketplace-orchestrator.md`'s "Forwarder SPI pattern" for the full table. `UiLabelHookImpl` wraps `I18nService` (`translateActorDeletedSuffix`, `labelFor(AdKind)`, `noMediaPlaceholder()` — one interface, since all three wrap the same resource); `SessionActorHookImpl` wraps `AuthContextService`. `CurrentUserMemo` (`services/auth/`) implements `CurrentUserChangeHook`. Three more forwarder SPIs are implemented directly by an existing class in its own natural package instead of a dedicated `spi/` wrapper, since each already owns the wrapped resource: `UiLocaleHookImpl` (`ui/views/services/`) implements `UiLocaleHook` over the UI-scoped `LocaleProvider`; `SettingsPaginationService` (`ui/views/services/pagination/`) implements `SettingsChangeHook`; `AuthContextService` (`services/auth/`) implements `CurrentUserHook` against `SecurityContextHolder`. `AuditActivityEnrichHook`'s implementation, `ActivityEnrichHookImpl`, lives in `marketplace-orchestrator` — see `.claude/rules/marketplace-orchestrator.md`.

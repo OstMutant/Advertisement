@@ -61,6 +61,11 @@ app:
     retention-days: 90
   public-base-url: ${APP_PUBLIC_URL:http://localhost:8080}
 
+# The MCP server calls the REST API of this same application, so it follows the server port.
+marketplace:
+  mcp:
+    rest-base-url: http://localhost:${server.port}
+
 # Logging configuration
 logging:
   level:

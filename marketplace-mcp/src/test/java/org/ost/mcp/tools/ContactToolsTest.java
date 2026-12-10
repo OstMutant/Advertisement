@@ -152,12 +152,14 @@ class ContactToolsTest extends AbstractToolTest {
         server.expect(requestTo("http://api.test/api/provider-profiles/5/contact/views"))
                 .andExpect(method(HttpMethod.GET))
                 .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer abc"))
-                .andRespond(withSuccess("{\"PHONE\":3}", MediaType.APPLICATION_JSON));
+                .andRespond(withSuccess("[{\"channel\":\"PHONE\",\"count\":3}]", MediaType.APPLICATION_JSON));
 
         CallToolResult result = tools.getProviderProfileContactViews(5L);
 
         assertThat(result.isError()).isFalse();
-        assertThat(structured(result)).containsEntry("PHONE", 3);
+        assertThat(structured(result))
+                .containsEntry("items", List.of(Map.of("channel", "PHONE", "count", 3)))
+                .containsEntry("totalCount", 1);
         server.verify();
     }
 

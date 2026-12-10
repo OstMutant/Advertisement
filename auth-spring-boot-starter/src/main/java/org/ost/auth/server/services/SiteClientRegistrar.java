@@ -31,7 +31,7 @@ public class SiteClientRegistrar implements SmartInitializingSingleton {
     @Override
     public void afterSingletonsInstantiated() {
         clients.save(siteClient());
-        log.info("Sign-in server client {} stored with redirect {}", AuthServerClients.SITE_CLIENT_ID, siteClient.redirectUri());
+        log.info("Sign-in server client {} stored with redirect {}", AuthServerClients.SITE_CLIENT_ID, siteClient.redirectUriFor(server.issuer()));
     }
 
     /** The site's client: confidential with a hashed secret, authorization code only, scope openid, no consent and no PKCE. */
@@ -42,7 +42,7 @@ public class SiteClientRegistrar implements SmartInitializingSingleton {
                 .clientSecret(passwordEncoder.encode(siteClient.secret()))
                 .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
                 .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
-                .redirectUri(siteClient.redirectUri())
+                .redirectUri(siteClient.redirectUriFor(server.issuer()))
                 .scope(OidcScopes.OPENID)
                 .clientSettings(ClientSettings.builder().requireAuthorizationConsent(false).requireProofKey(false).build())
                 .tokenSettings(TokenSettings.builder().accessTokenTimeToLive(server.accessTokenTtl()).build())
