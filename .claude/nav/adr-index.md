@@ -58,6 +58,15 @@ yet — not zero.
 | ADR-024 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted (done 2026-06-26) **Verified:** 2026-11-15 |  |  | captureRestore() — dedicated method for restore audit events |
 | ADR-002 (contact-spring-boot-starter) | contact-spring-boot-starter | Accepted **Applied:** 1 |  |  | Only a provider profile owns contact_info; an advertisement shows its owner's contact |
 | ADR-001 (contact-spring-boot-starter) | contact-spring-boot-starter | Accepted **Applied:** 1 **Verified:** 2026-10-27 |  |  | New contact-spring-boot-starter module owns contact_info/contact_view, generic over owning entity |
+| ADR-001 (counter-spring-boot-starter) | counter-spring-boot-starter | Accepted |  | 1 | The limits count in the database when shared counters are switched on, in a module of their own |
+| ADR-001 (counter-spring-boot-starter) | platform-commons | Accepted |  | 1 | The limits count in the database when shared counters are switched on, in a module of their own |
+| ADR-001 (counter-spring-boot-starter) | marketplace-orchestrator | Accepted |  | 1 | The limits count in the database when shared counters are switched on, in a module of their own |
+| ADR-001 (counter-spring-boot-starter) | marketplace-rest-api | Accepted |  | 1 | The limits count in the database when shared counters are switched on, in a module of their own |
+| ADR-001 (counter-spring-boot-starter) | marketplace-app | Accepted |  | 1 | The limits count in the database when shared counters are switched on, in a module of their own |
+| ADR-001 (counter-spring-boot-starter) | user-spring-boot-starter | Accepted |  | 1 | The limits count in the database when shared counters are switched on, in a module of their own |
+| ADR-001 (counter-spring-boot-starter) | feedback-spring-boot-starter | Accepted |  | 1 | The limits count in the database when shared counters are switched on, in a module of their own |
+| ADR-001 (counter-spring-boot-starter) | auth-spring-boot-starter | Accepted |  | 1 | The limits count in the database when shared counters are switched on, in a module of their own |
+| ADR-001 (counter-spring-boot-starter) | scripts | Accepted |  | 1 | The limits count in the database when shared counters are switched on, in a module of their own |
 | ADR-004 (docs/api-collections) | docs/api-collections | Accepted **Changed:** 2026-11-23 **Verified:** 2026-11-02 **Applied:** 3 |  |  | MCP flows are a separate Postman collection run by the shared runner, cover every tool of the server, and log in as the default administrator the application creates at start, and skip the flows that need an administrator when the account is not one |
 | ADR-004 (docs/api-collections) | marketplace-mcp | Accepted **Changed:** 2026-11-23 **Verified:** 2026-11-02 **Applied:** 3 |  |  | MCP flows are a separate Postman collection run by the shared runner, cover every tool of the server, and log in as the default administrator the application creates at start, and skip the flows that need an administrator when the account is not one |
 | ADR-003 (docs/api-collections) | docs/api-collections | Accepted **Applied:** 3 |  |  | The flow runner page is served only behind a property, from the REST module's classpath, and is never switched on by a file a real deployment reuses |
@@ -130,6 +139,7 @@ yet — not zero.
 | ADR-095 (marketplace-app) | marketplace-app | Accepted |  | 1 | An invariant that a statement snapshot cannot protect is guarded by a transaction-scoped advisory lock taken before the statement that reads it |
 | ADR-095 (marketplace-app) | user-spring-boot-starter | Accepted |  | 1 | An invariant that a statement snapshot cannot protect is guarded by a transaction-scoped advisory lock taken before the statement that reads it |
 | ADR-095 (marketplace-app) | feedback-spring-boot-starter | Accepted |  | 1 | An invariant that a statement snapshot cannot protect is guarded by a transaction-scoped advisory lock taken before the statement that reads it |
+| ADR-095 (marketplace-app) | counter-spring-boot-starter | Accepted |  | 1 | An invariant that a statement snapshot cannot protect is guarded by a transaction-scoped advisory lock taken before the statement that reads it |
 | ADR-094 (marketplace-app) | marketplace-app | Accepted |  | 1 | User emails are stored and compared in lower case |
 | ADR-094 (marketplace-app) | user-spring-boot-starter | Accepted |  | 1 | User emails are stored and compared in lower case |
 | ADR-094 (marketplace-app) | marketplace-rest-api | Accepted |  | 1 | User emails are stored and compared in lower case |
@@ -190,7 +200,7 @@ yet — not zero.
 | ADR-024 (marketplace-app) | marketplace-app | Accepted (done 2026-07-04) |  |  | Jsoup-based, defense-in-depth description length validation |
 | ADR-024 (marketplace-app) | advertisement-spring-boot-starter | Accepted (done 2026-07-04) |  |  | Jsoup-based, defense-in-depth description length validation |
 | ADR-025 (marketplace-app) | marketplace-app | Accepted |  | 1 | Deny-by-default at the Spring Security URL layer is incompatible with this app's Vaadin routing model |
-| ADR-026 (marketplace-app) | marketplace-app | Accepted | 2026-12-09 | 1 | Rate limiting counts only real failures, never successful attempts |
+| ADR-026 (marketplace-app) | marketplace-app | Accepted | 2026-12-10 | 1 | Rate limiting counts only real failures, never successful attempts |
 | ADR-027 (marketplace-app) | marketplace-app | Accepted | 2026-11-29 | 1 | forward-headers-strategy so registration rate limiting sees the real client IP |
 | ADR-028 (marketplace-app) | marketplace-app | Accepted |  |  | SettingsPaginationService — per-user ownership on bindings, detach-based cleanup |
 | ADR-029 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | Optimistic locking via a stored version column — no auto-reload on conflict |
@@ -264,7 +274,7 @@ yet — not zero.
 | ADR-001 (platform-commons) | platform-commons | Accepted | 2026-12-03 |  | Package restructure — core / audit / attachment / user / advertisement |
 | ADR-002 (platform-commons) | platform-commons | Accepted |  |  | Package semantics — api vs spi vs dto |
 | ADR-003 (platform-commons) | platform-commons | Accepted **Verified:** 2026-12-03 |  |  | SPI naming convention — Port and Hook suffixes |
-| ADR-004 (platform-commons) | platform-commons | Accepted **Changed:** 2026-11-15 |  |  | Shared kernel — contracts only, no implementations |
+| ADR-004 (platform-commons) | platform-commons | Accepted **Changed:** 2026-12-10 |  |  | Shared kernel — contracts and the small utilities several modules share, no Spring beans |
 | ADR-006 (platform-commons) | platform-commons | Accepted **Applied:** 1 **Verified:** 2026-11-11 |  |  | ComponentFactory<T> — typed wrapper over ObjectProvider<T> |
 | ADR-008 (platform-commons) | platform-commons | Accepted |  | 1 | AuditableSnapshot uses Id.NAME polymorphism; subtypes listed on the interface |
 | ADR-009 (platform-commons) | platform-commons | Superseded (2026-07-03, snapshot-cleanup) |  |  | AuditableSnapshot.isRestorable() default method |
@@ -355,7 +365,6 @@ Generated, never hand-edited: each only links to ADRs already indexed above unde
 
 - `advertisement-spring-boot-starter/DECISIONS.md`
 - `auth-spring-boot-starter/DECISIONS.md`
-- `counter-spring-boot-starter/DECISIONS.md`
 - `feedback-spring-boot-starter/DECISIONS.md`
 - `marketplace-mcp/DECISIONS.md`
 - `marketplace-rest-api/DECISIONS.md`

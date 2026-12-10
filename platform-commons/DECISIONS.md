@@ -349,24 +349,21 @@ Current `*Hook` interfaces: `CurrentActorHook`, `AuditDomainHook`, `AuditActivit
 
 ---
 
-## ADR-004: Shared kernel — contracts only, no implementations
+## ADR-004: Shared kernel — contracts and the small utilities several modules share, no Spring beans
 **Status:** Accepted
-**Changed:** 2026-11-15
+**Changed:** 2026-12-10
 
 **Context:** Every module depends on `platform-commons`. If it pulled in Spring Boot or any
 framework, every module would inherit that transitive dependency — including `query-lib` which
 is intentionally framework-free.
 
-**Decision:** `platform-commons` contains only contracts: DTOs, SPI interfaces, annotations,
-and domain model records. It declares `spring-data-commons` and `spring-boot-autoconfigure`, and some
-types (`ComponentFactory`, `CleanupProperties`, several Ports) import Spring types. No Vaadin, no
-Spring beans, no autoconfiguration.
+**Decision:** `platform-commons` contains the contracts — DTOs, SPI interfaces, annotations and domain model records — and the small utility classes that more than one module uses and that need no Spring bean, such as `RateLimiter` and `InMemoryCounter` (the memory fallback every starter needs to run alone) and `YoutubeUtil`; a class only one module needs lives in that module. It declares `spring-data-commons`, `spring-boot-autoconfigure` and Caffeine (for `InMemoryCounter`), and some types (`ComponentFactory`, `CleanupProperties`, several Ports) import Spring types. No Vaadin, no Spring beans, no autoconfiguration.
 
-**Consequences:** Rejected: placing conditional Spring annotations or beans in this module —
-contracts declare no Spring bean and carry no autoconfiguration.
+**Consequences:** Rejected: placing conditional Spring annotations or beans in this module — the kernel declares no Spring bean and carries no autoconfiguration; an implementation beyond the memory fallback, such as the database counters, lives in its own starter.
 
 **History:**
 - 2026-11-15: was pure Java with no Spring Boot dependency; now declares `spring-data-commons` and `spring-boot-autoconfigure` and some contract types import Spring, still with no Vaadin and no Spring beans
+- 2026-12-10: was contracts only; now the contracts and the small utility classes that more than one module uses and that need no Spring bean (`RateLimiter` and `InMemoryCounter` among them); reason: the memory fallback of the shared counters has to live where every starter can reach it, and the module's rules already allow utilities used by two or more modules.
 
 ---
 

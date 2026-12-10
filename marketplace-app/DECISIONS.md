@@ -176,17 +176,22 @@
 
 **Status:** Accepted
 
+**Changed:** 2026-12-10
+
 **Applied:** 1
 
-**Also affects:** user-spring-boot-starter, feedback-spring-boot-starter
+**Also affects:** user-spring-boot-starter, feedback-spring-boot-starter, counter-spring-boot-starter
 
 **Context:** Under READ COMMITTED a statement reads the data as it was when the statement started, so two overlapping transactions each see the state before the other commits. A check or recount computed from that state, or an `INSERT ... SELECT ... ON CONFLICT` whose snapshot is taken before the conflict wait, is lost or violated when the second transaction commits. Three places met this: two sign-ups on an empty table both became administrators, two writes to one entity's feedback overwrote each other's aggregate, and two administrators could remove each other and leave none.
 
-**Decision:** A rule over data that several transactions can change at once takes `pg_advisory_xact_lock` as its own statement first and reads or recounts in a later statement, so the later statement's snapshot is taken after every earlier holder of the lock has committed. The lock is as narrow as the invariant: one key per owning entity for the feedback aggregate, one key for the set of administrators, one for registrations. A transaction takes one such lock only, so no lock order can cycle. The lock is taken in the repository or service method that owns the rule, never in a caller, and a test proves it by holding one transaction open until the second is seen blocked.
+**Decision:** A rule over data that several transactions can change at once takes `pg_advisory_xact_lock` as its own statement first and reads or recounts in a later statement, so the later statement's snapshot is taken after every earlier holder of the lock has committed. The lock is as narrow as the invariant: one key per owning entity for the feedback aggregate, one key for the set of administrators, one for registrations. A transaction takes one such lock only, so no lock order can cycle. The lock is taken in the repository or service method that owns the rule, never in a caller, and a test proves it by holding one transaction open until the second is seen blocked. A rule that one statement decides atomically, an `INSERT ... ON CONFLICT DO UPDATE ... WHERE` whose condition is read from the row the statement has locked, needs no such lock, since no earlier snapshot can make the condition stale; the counters of the limits are such a rule, and their race test also holds one transaction open until the second is seen blocked.
 
 **Consequences:** The aggregate always equals the stored reviews, the last active administrator cannot be deleted or demoted (`LastAdministratorException`, REST 409), and registrations stay serialized. Writers of the guarded data wait for each other briefly. A new rule of this kind adds its own key and its own race test.
 
 **Rejected alternatives:** `SERIALIZABLE` isolation: every caller needs retries and the failure reaches the user as an error. A row lock on the aggregate row: the row may not exist yet, and the stale snapshot is taken before the row lock is waited on. A trigger or constraint: it cannot express "at least one administrator remains" across rows without the same lock.
+
+**History:**
+- 2026-12-10: was every rule over data that several transactions change at once takes the advisory lock; now a rule that one statement decides atomically (an upsert whose condition is read from the locked row) needs none; reason: a counter call joins the caller's transaction, and the registration, which already holds its lock, may take one such lock only.
 
 ---
 
@@ -336,7 +341,7 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Status:** Accepted
 
-**Changed:** 2026-12-09
+**Changed:** 2026-12-10
 
 **Verified:** 2026-12-09
 
@@ -350,11 +355,12 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Rejected alternatives:** A proxy or Cloudflare rule: no route-level limit on Render, IP-only counting on Free/Pro. Bucket4j: a new dependency and a second mechanism beside `RateLimiter`. Resilience4j: not keyed per caller. A `HandlerInterceptor`: Spring warns against interceptors as a security layer, and multipart is parsed before `preHandle`. A stricter budget for media upload: the real cost is stored bytes, a per-account storage cap fits better. Counting key issuance: an earlier decision deferred a per-user key cap, which fits better than a rate. The draft `RateLimit` headers: still a draft, only `Retry-After` is sent.
 
-**Consequences:** The counter is in memory, so with N instances the real limit is N times the setting; one instance is assumed. The window is fixed from the first request, so a window edge can let through up to about twice the budget; the count and the check are one atomic step, so concurrent requests of one account never pass more than the budget within one window. Unlimited successful registration lets someone get around a per-account limit with many accounts; a registration volume cap, a per-user key cap and a storage cap remain open. A signed-in contact reveal also counts toward the write budget.
+**Consequences:** Without the shared switch the counter is in the memory of the instance, so with N instances the real limit is N times the setting and one instance is assumed; with the switch on, as in the cluster, every instance counts in one table of the database and the limit holds across instances. The window is fixed from the first request, so a window edge can let through up to about twice the budget; the count and the check are one atomic step, so concurrent requests of one account never pass more than the budget within one window. Unlimited successful registration lets someone get around a per-account limit with many accounts; a registration volume cap, a per-user key cap and a storage cap remain open. A signed-in contact reveal also counts toward the write budget.
 
 **History:**
 - 2026-12-03: was after `ApiKeyAuthenticationFilter`, counting by the `Long` id a key resolved to; now after the bearer token filter, counting by the authentication name; reason: signed passes share the chain.
 - 2026-12-09: was a check of the count followed by a separate count, so a burst of concurrent requests could pass the check together and exceed the budget; now one atomic step; reason: the record's own consequences named that burst.
+- 2026-12-10: was the counter in memory, so N instances gave N times the setting and one instance was assumed; now the counter is in memory only without the shared switch and in one table of the database with it; reason: the shared counters of the cluster.
 
 ---
 
@@ -1619,11 +1625,11 @@ catch-all, as a discipline/process rule rather than a global switch.
 
 **Changed:** 2026-12-06
 
-**Verified:** 2026-12-09
+**Verified:** 2026-12-10
 
 **Applied:** 1
 
-**Context:** Rate limiting (`RateLimiter` in `platform-commons`, over an in-memory Caffeine counter) guards the sign-in
+**Context:** Rate limiting (`RateLimiter` in `platform-commons`, over an in-memory Caffeine counter or, with the shared switch on, over a counter in the database) guards the sign-in
 password check (`LoginAttemptLimiter` in `org.ost.marketplace.services.auth`) and `UserService.register()` (`org.ost.user.services`).
 The first version incremented the attempt counter on *every* call
 regardless of outcome. This broke the Playwright e2e suite:

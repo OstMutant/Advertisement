@@ -120,7 +120,7 @@ Project commands and agents, with their arguments and when to use each: `.claude
 
 Significant decisions are recorded in the `<folder>/DECISIONS.md` of the module or tooling folder they concern; `.claude/nav/adr-index.md` is the generated index of every decision (navigation layer: `.claude/nav/README.md`).
 
-Note: `user-spring-boot-starter`, `advertisement-spring-boot-starter`, `provider-profile-spring-boot-starter`, `auth-spring-boot-starter`, `marketplace-rest-api`, `marketplace-mcp`, `feedback-spring-boot-starter`, `promotion-spring-boot-starter` and `counter-spring-boot-starter` have no hand-authored `DECISIONS.md` of their own.
+Note: `user-spring-boot-starter`, `advertisement-spring-boot-starter`, `provider-profile-spring-boot-starter`, `auth-spring-boot-starter`, `marketplace-rest-api`, `marketplace-mcp`, `feedback-spring-boot-starter` and `promotion-spring-boot-starter` have no hand-authored `DECISIONS.md` of their own.
 - Their key decisions are recorded in `marketplace-app/DECISIONS.md` and `platform-commons/DECISIONS.md` instead, except `marketplace-mcp`, whose cross-listed decisions are recorded in `marketplace-app/DECISIONS.md` and `docs/api-collections/DECISIONS.md`.
 - Each of these modules has a generated, pointer-only `DECISIONS.md` (`bash docs/architecture/scripts/generate-architecture-model.sh`) listing whichever ADRs cross-reference it via the home ADR's own `**Also affects:**` tag; never hand-edit these files directly.
 
