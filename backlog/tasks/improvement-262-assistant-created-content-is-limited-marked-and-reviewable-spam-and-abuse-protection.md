@@ -1,53 +1,64 @@
 # improvement-262: Content created by assistants is limited, marked and reviewable (protection against spam and abuse)
 
 **Type:** improvement
-**Module:** `marketplace-rest-api/src/main/java/org/ost/restapi/config/ApiWriteRateLimitFilter.java`, `marketplace-rest-api/src/main/java/org/ost/restapi/config/ApiWriteLimitProperties.java`, `marketplace-mcp`, `advertisement-spring-boot-starter`, `provider-profile-spring-boot-starter`, `html-sanitizer-lib`
+**Module:** `marketplace-orchestrator` (the limits and the source of an entry), `advertisement-spring-boot-starter`, `provider-profile-spring-boot-starter` (a source column each), `platform-commons` (DTOs), `marketplace-rest-api`, `marketplace-app` (the mark for moderators), `marketplace-mcp` (tool descriptions)
 **Priority:** medium-high
-**When:** independent; the sign-in system and the assistant's short-lived pass of [improvement-261](../completed/tasks/improvement-261-one-sign-in-system-for-the-site-ui-the-rest-api-and-web-chat-assistants.md) exist, and measures 1 and 3 below build on them (the pass limits the rights, and the client in the pass tells where an entry came from)
+**When:** independent; the sign-in system and the assistant's pass of [improvement-261](../completed/tasks/improvement-261-one-sign-in-system-for-the-site-ui-the-rest-api-and-web-chat-assistants.md) exist
 
-## Current state (checked on 2026-11-15)
+## Current state (checked on 2026-12-11)
 
-- The REST API limits write requests per account: `ApiWriteRateLimitFilter` answers HTTP 429 once one account has sent `maxRequests` POST, PUT, PATCH or DELETE requests within `window`. Defaults of `ApiWriteLimitProperties` (prefix `marketplace.rest-api.write-limit`): 60 requests per 1 minute. Reads and anonymous requests are not counted. The limit counts requests, not created entries, and it is the same for a person and for an assistant.
-- The MCP module forwards the caller's API key unchanged and shows a 429 as a readable tool error.
-- `AdvertisementService` and `ProviderProfileService` run the description and the "about" text through `HtmlSanitizer.sanitize(...)` with a maximum length before saving (`html-sanitizer-lib`).
-- No field in the advertisement or provider profile records says how an entry was created: a search of `advertisement-spring-boot-starter`, `provider-profile-spring-boot-starter` and `auth-spring-boot-starter` for "assistant", "created via" and "created through" found nothing.
+- One write limit per account covers keys and passes together: 60 `POST`/`PUT`/`PATCH`/`DELETE` a minute (`ApiWriteRateLimitFilter`), so one account can create 3600 advertisements an hour.
+- A pass is limited to the person's own content, holds no administrator or moderator right, deletes no account and manages no API key. It lasts 15 minutes and carries the claim `client_id` (`ResourceAudienceTokenCustomizer`).
+- An API key carries every right of its owner. The MCP module forwards it unchanged, so an assistant connected with a key is not bound by any pass rule.
+- One account has at most one provider profile (unique index on `actor_id`), so mass creation concerns advertisements. Reviews (10 a day) and replies (30 a day) are limited already, counted in the service after the row is written (`FeedbackService`).
+- Clients register themselves; client registration is limited per address, so a limit keyed by `client_id` can be passed by registering a new client.
+- A deleted advertisement is soft-deleted and erased after 90 days (`app.cleanup.retention-days`). The REST API has no operation that restores it; the UI was not checked.
+- No field says how an advertisement or a provider profile was created.
 - The moderation queue covers feedback only; advertisements and profiles appear immediately.
-- Whether Claude, ChatGPT and Gemini always ask the person to confirm a write action: UNVERIFIED (the first research read their documentation; it was not tried with real clients).
-- `/mcp` forwards no client address to REST, so every assistant shares the per-address limits on registration and contact reveal.
-- API keys keep every right of their owner and are not bound by the limits of an assistant's pass (own content only, 15 minutes, no administrator operation, no key management); whether they stay for scripts or are issued through the sign-in server is undecided.
+- The MCP write tools carry the annotations such as `destructiveHint`; whether a chat client then asks the person to confirm is not tested.
 
 ## Why change
 
-- Web-chat assistants will create content for people ([improvement-257](../completed/tasks/improvement-257-mcp-tool-layer-duplicates-the-rest-api-find-the-simplest-way-to-remove-it.md)). Two things can go wrong:
-  - The person says "make 500 advertisements" and the assistant does it.
-  - Text the person pasted into the chat hides an instruction, and the assistant follows it.
-- The current write limit of 60 per minute allows 3600 entries per hour from one account, and nothing shows a moderator that an assistant created an entry.
+- The person says "make 500 advertisements", or text they pasted hides such an instruction, and the assistant does it.
+- The same hidden instruction can make the assistant delete the person's advertisements, and the person cannot get them back through the API.
+- Nothing shows a moderator that an assistant created an entry.
 
 ## Expected benefit
 
-- A person cannot fill the catalogue through an assistant faster than a set number per hour.
-- A moderator sees which entries were created through an assistant.
-- Measured by: the number of entries one assistant pass can create per hour (today 3600 at the default limit), and whether an entry carries its source.
+- One account creates at most the daily number of advertisements with a pass, instead of 3600 an hour.
+- A hidden instruction deletes at most the daily number of advertisements.
+- A moderator sees which entries came through an assistant.
 
-## Approach
+## Proposed design (awaiting the owner's approval)
 
-Carried over from decision 9 of the first research (`backlog/research/mcp-simplify/plan-human.md`), recorded on 2026-11-15 as the working direction. The investigation confirms or corrects each measure.
+| Question | Proposal | Reason |
+|---|---|---|
+| What is counted | Advertisements actually created, and separately advertisements deleted | A refused request costs nothing, as for reviews |
+| Keyed by | The account | A pass lives 15 minutes; a new `client_id` is free to register |
+| Which callers | Passes only. The site UI is not limited; API keys are not covered, they are removed by improvement-271 | No work spent on a credential that is going away |
+| Creation limit | 20 a day (owner decides) | No industry number exists; reviews here are 10 a day |
+| Deletion limit | 10 a day (owner decides) | Bounds the damage until restore exists |
+| Where it lives | `marketplace-orchestrator`, in the advertisement save and delete, in the same transaction, through `RateLimiterFactory` | Shared counters work across instances; the REST filter counts requests, not entries |
+| Configurable | A setting for each, raised in the local stack and in CI for seeding | Same as the existing write limit; improvement-270 lists them |
+| Answer over the limit | HTTP 429 with `Retry-After` | Existing handling; the MCP module already shows it to the agent |
+| The mark | A source column (`SITE`, `API`) set on creation of an advertisement and a profile; the starters receive the value and know nothing about passes | Shows whether an entry came from outside the site |
+| Who sees the mark | Moderators and administrators only | It is a moderation signal |
+| Confirmation in the chat client | Not counted as protection | Tool annotations are hints a client may ignore |
 
-Measures:
+Accepted limits of the design:
+- Until improvement-271 removes API keys, a caller with a key is not counted; its entries are still marked `API`.
+- A fixed window lets up to twice the number through at its edge.
+- Many accounts mean many budgets; the registration limit is the only bound.
+- A bad entry appears before any review and is removed afterwards.
 
-1. The pass reaches only the person's own content: create, change and delete their own profile and advertisements, and read; no administrator or moderator operation even if the person is an administrator. This is decision 6 of the first research, handled in [improvement-261](../completed/tasks/improvement-261-one-sign-in-system-for-the-site-ui-the-rest-api-and-web-chat-assistants.md).
-2. A separate, stricter limit on how many things a pass issued to an assistant may create per hour. Today there is one write limit per account answered with HTTP 429 (see Current state); the number for the assistant limit is not decided, and whether it counts created entries or requests is open.
-3. Every entry created through an assistant carries the mark "created through an assistant", so moderators see the source. This needs a source field in the advertisement and profile records (a Liquibase change in each owning starter) and the client in the pass (UNVERIFIED until the pass of improvement-261 exists).
-4. The chat clients ask the person to confirm write actions by default, according to the Claude, ChatGPT and Gemini documentation (UNVERIFIED that this is always so; not tried with real clients).
-5. The site's HTML check already exists (see Current state).
+Out of scope: restoring a deleted advertisement (a task of its own: the attachments, categories and city must come back with it); a moderation queue for advertisements and profiles; removing API keys (improvement-271).
 
-Not solved by design: a bad entry appears immediately, before any review, and can only be removed afterwards. This is the accepted cost of not adding a moderation queue now.
+## Sources (read on 2026-12-11)
 
-Options to weigh during the investigation (nothing here is decided):
-- Where the stricter limit lives: in `ApiWriteRateLimitFilter` keyed by the client in the pass, or in the MCP module. The MCP module must stay free of project dependencies, so the REST API is the natural place.
-- Whether the mark is shown to moderators only or to everyone.
-
-Out of scope: the sign-in system and the short-lived pass ([improvement-261](../completed/tasks/improvement-261-one-sign-in-system-for-the-site-ui-the-rest-api-and-web-chat-assistants.md)); a moderation queue for advertisements and profiles (not planned).
+- OWASP, Excessive Agency (https://genai.owasp.org/llm2026/llm032026-excessive-agency/): thresholds on tool use, human approval for irreversible actions, authorization in the downstream system, logging.
+- OWASP API6, Unrestricted Access to Sensitive Business Flows (https://api-security.owasp.org/editions/2023/en/0xa6-unrestricted-access-to-sensitive-business-flows): name the flows that hurt when overused, content creation among them, and limit them.
+- GitHub REST rate limits (https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api): a separate limit for content creation (80 a minute, 500 an hour), one budget for app and personal tokens, `Retry-After`.
+- MCP blog, Tool Annotations (https://blog.modelcontextprotocol.io/posts/2026-03-16-tool-annotations/): annotations are hints, not enforcement.
 
 ## Related
 

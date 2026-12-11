@@ -1,6 +1,6 @@
 # improvement-271: The REST API, Swagger UI, the Postman collection and the collection runner page sign in with short-lived passes instead of API keys
 
-**Type:** improvement (decision task, nothing agreed yet)
+**Type:** improvement
 **Module:** `marketplace-rest-api/src/main/java/org/ost/restapi/config/` (`ApiSecurityConfig`, `OpenApiConfig`), `auth-spring-boot-starter`, `docs/api-collections/` (`postman/`, `flow-runner/page/js/runner.js`, `scripts/run-flows.mjs`)
 **Priority:** medium
 **When:** independent; related to [improvement-262](improvement-262-assistant-created-content-is-limited-marked-and-reviewable-spam-and-abuse-protection.md), which notes the same open question about API keys
@@ -26,11 +26,18 @@
 
 ## Approach
 
-Open, to be decided with the owner:
-1. Manual paths first: Swagger declares an OAuth scheme, Postman uses its OAuth 2.0 type, the runner page asks for a browser sign-in once when a run needs a pass. Keys stay for headless runs (`run-flows.mjs`, CI) and administrator requests.
-2. An administrator scope granted only to pre-registered clients (Swagger, Postman, the runner page), never to self-registered ones. It changes the recorded rule that a pass never does administrator operations and goes through `/record-decision`.
-3. A headless way to a pass without a browser (for example an own endpoint taking e-mail and password, non-standard). Open: whether it is wanted at all.
-4. Only after 2 and 3 are settled: remove API keys (REST, the MCP README, the collection, the runner, the tests of `integration-tests`).
+Decided by the owner (2026-12-11): API keys are removed; every caller outside the site UI signs in with a pass. A program without a browser uses the standard OAuth client credentials grant, not an own e-mail and password endpoint.
+
+Order, because tests, CI and scripts depend on keys today:
+1. Client credentials in the sign-in module, with each such client bound to one local account (not enabled today: only the authorization code and refresh token grants are used). To verify first: how the bound account maps through the issuer and subject table.
+2. An administrator scope granted only to pre-registered clients (Swagger, Postman, the runner page, CI), never to self-registered ones.
+3. Move the callers: Swagger UI declares an OAuth scheme, Postman uses its OAuth 2.0 type, the runner page signs in through the browser, `run-flows.mjs`, CI, the tests of `integration-tests`, the Playwright specs that issue keys and the local `.mcp.json` connection use passes.
+4. Remove API keys: the REST operations and their MCP tools, the HTTP Basic chain, the API keys tab of the account overlay, the table (a Liquibase change in the owning starter), the MCP README.
+
+Decision records to change with `/record-decision`, in the commits that make them untrue: the API key authentication decision (it keeps keys for scripting and rejects client credentials), the sign-in decision (it leaves the fate of keys open and refuses administrator operations to every pass), the HTTP Basic decision and the API keys tab decision.
+
+Still open:
+- Whether any pass may delete an account (today none may).
 
 To verify before any work: whether the sign-in module accepts the redirect addresses of Postman and of Swagger.
 
