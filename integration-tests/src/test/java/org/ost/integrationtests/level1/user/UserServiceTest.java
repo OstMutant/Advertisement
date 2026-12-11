@@ -39,7 +39,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -106,13 +105,14 @@ class UserServiceTest {
         return dto;
     }
 
-    // doReturn/doThrow instead of when(...): when(...) would invoke the mock and re-trigger the previously stubbed throw.
+    // doReturn instead of when(...): when(...) would invoke the mock during stubbing.
     private void stubSaveSucceeds() {
+        doReturn(false).when(userRepository).existsByEmail(any());
         doReturn(User.builder().id(1L).build()).when(userRepository).save(any());
     }
 
-    private void stubSaveThrowsDuplicateKey() {
-        doThrow(new DuplicateKeyException("email already exists")).when(userRepository).save(any());
+    private void stubEmailTaken() {
+        doReturn(true).when(userRepository).existsByEmail(any());
     }
 
     @Test
@@ -193,14 +193,14 @@ class UserServiceTest {
     @Test
     void register_failedDuplicate_doesNotUseUpTheHourlyQuota() {
         UserService limited = serviceWithHourlyLimit(1);
-        stubSaveThrowsDuplicateKey();
+        stubEmailTaken();
         assertThatThrownBy(() -> limited.register(signUpDto("taken@example.com"), CLIENT_IP))
                 .isInstanceOf(DuplicateKeyException.class);
         stubSaveSucceeds();
 
         limited.register(signUpDto("fresh@example.com"), CLIENT_IP);
 
-        verify(userRepository, times(2)).save(any());
+        verify(userRepository, times(1)).save(any());
     }
 
     @Test
@@ -249,14 +249,14 @@ class UserServiceTest {
 
     @Test
     void register_duplicateEmail_incrementsAttemptsAndPropagatesException() {
-        stubSaveThrowsDuplicateKey();
+        stubEmailTaken();
         assertThatThrownBy(() -> userService.register(signUpDto("taken@example.com"), CLIENT_IP))
                 .isInstanceOf(DuplicateKeyException.class);
     }
 
     @Test
     void register_thresholdReached_throwsTooManyAttemptsException_beforeAttemptingSave() {
-        stubSaveThrowsDuplicateKey();
+        stubEmailTaken();
 
         for (int i = 0; i < 5; i++) {
             assertThatThrownBy(() -> userService.register(signUpDto("taken@example.com"), CLIENT_IP))
@@ -265,12 +265,12 @@ class UserServiceTest {
 
         assertThatThrownBy(() -> userService.register(signUpDto("taken@example.com"), CLIENT_IP))
                 .isInstanceOf(TooManyAttemptsException.class);
-        verify(userRepository, times(5)).save(any());
+        verify(userRepository, never()).save(any());
     }
 
     @Test
     void register_successAfterDuplicateKeyFailures_doesNotResetAttempts() {
-        stubSaveThrowsDuplicateKey();
+        stubEmailTaken();
         for (int i = 0; i < 3; i++) {
             assertThatThrownBy(() -> userService.register(signUpDto("taken@example.com"), CLIENT_IP))
                     .isInstanceOf(DuplicateKeyException.class);
@@ -280,7 +280,7 @@ class UserServiceTest {
         userService.register(signUpDto("fresh@example.com"), CLIENT_IP);
 
         // A successful registration does not reset the IP's counter, so 2 more failures (total 5) block the next attempt.
-        stubSaveThrowsDuplicateKey();
+        stubEmailTaken();
         for (int i = 0; i < 2; i++) {
             assertThatThrownBy(() -> userService.register(signUpDto("taken@example.com"), CLIENT_IP))
                     .isInstanceOf(DuplicateKeyException.class);
@@ -291,7 +291,7 @@ class UserServiceTest {
 
     @Test
     void register_differentIpsTrackedSeparately() {
-        stubSaveThrowsDuplicateKey();
+        stubEmailTaken();
         String blockedIp = "203.0.113.9";
         for (int i = 0; i < 5; i++) {
             assertThatThrownBy(() -> userService.register(signUpDto("taken@example.com"), blockedIp))

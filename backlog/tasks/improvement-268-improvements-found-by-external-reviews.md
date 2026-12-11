@@ -191,7 +191,24 @@ The existing indexes must stay: they serve the ascending sorts (0.3 ms), which t
 
 ## Item 17: the failed-registration limit can be exceeded by parallel requests (2026-12-10)
 
-Not started, no plan approved. `UserService.register` calls `registerLimiter.checkAllowed` before the registration and `recordFailure` after a duplicate e-mail, outside the lock that guards the hourly limit of successful registrations, so attempts sent at once all pass the check. Same shape as items 10 and 12.
+Done 2026-12-11. `UserService.register` called `registerLimiter.checkAllowed` before the registration and `recordFailure` after a duplicate e-mail, outside the lock that guards the hourly limit of successful registrations, so attempts sent at once all pass the check. Same shape as items 10 and 12.
+
+### Plan of item 17
+
+The whole decision moves under the lock the registration already takes, so check and count are one critical section; no new counter operation.
+- `existsByEmail` as a derived query of `UserCrudRepository`, exposed by `UserRepository` (the repository rule: a trivial find is not hand-written SQL): over every row, soft-deleted ones too, as the unique constraint counts them (`findByEmail` skips them).
+- `UserService.createAccount`, after `lockRegistrations`: check the failure limit, then the hourly limit, then `existsByEmail`; a taken e-mail is counted with `recordFailure` and the method returns without writing, so the transaction commits the count. `register` throws `DuplicateKeyException` after the commit, so the REST answer (409) and the dialog stay as they are. The `try`/`catch` around the transaction goes.
+- The check before the password is hashed stays: it refuses a blocked address cheaply.
+- Tests, written first and seen failing. `SharedRegistrationTest` (database counter): a race test with the overlapping-transactions helper, as ADR-095 asks of a lock-guarded rule: after 4 failures a first failed registration is held open, a second is seen blocked and then refused; the e-mail of a soft-deleted account counts as taken; the test and class texts that say "counted after the rollback" are corrected. `UserServiceTest`: the tests that make `save` throw `DuplicateKeyException` stub `existsByEmail` instead and verify nothing is saved. Playwright, a new test of spec 02: parallel `POST /api/users` with a taken e-mail from an address of its own (`X-Forwarded-For`, trusted from the test runner's internal address), exactly five answered 409, the rest 429.
+- Decisions, through `/record-decision`: ADR-026 of `marketplace-app` (a failed registration is a taken e-mail found under the lock, not an exception of `save`; its note that no end-to-end test exists) and ADR-001 of `counter-spring-boot-starter` (counted inside the registration transaction, no longer after a rollback; both registration limits are guarded by the lock). Rules file of `user-spring-boot-starter`.
+- Execution: a Haiku agent writes the new tests first; the main thread runs them and sees them fail; a Haiku agent applies the code change, the `UserServiceTest` updates, the Playwright test and the rules file. The main thread reviews each diff, writes the decisions through `/record-decision` and runs the verification.
+- Rejected: `acquire` before the registration and clear on success (a successful registration would reset the failures of that address); `acquire` with a new "give one back" operation (a new method of the counter contract for one caller).
+
+### Result of item 17 (2026-12-11)
+
+Implemented as planned: tests (the parallel one answered 10 of 10 as taken before the fix), code, rules file, ADR-026 and ADR-001. Unit 1408 and integration 1629 passed; Playwright `e2e --full --ux` 80 passed, 6 skipped. `/code-review` found no defect in the production code and two in the new browser test.
+
+Both fixed 2026-12-11: the ingress check of spec 09 moved to `e2e/_helpers.js` and the new test of spec 02 skips behind an ingress; its address is drawn from `198.18.0.0/15`. Spec 02 with `--repeat-each 2` passed 37, spec 09 passed 6, the lint has 0 errors. The skip itself was not run against the cluster.
 
 ## Related
 
@@ -199,10 +216,10 @@ Not started, no plan approved. `UserService.register` calls `registerLimiter.che
 - [improvement-267](../completed/tasks/improvement-267-use-kubernetes-for-the-project.md) keeps the findings about the cluster and its tooling.
 
 ## Operational notes
-- token_cost_review: 382470
+- token_cost_review: 546418
 - token_cost_research: n/a
 - token_cost_verification: n/a
-- review_signal_ratio: 7 / 7
+- review_signal_ratio: 10 / 10
 - context_loading_task_type: Cross-module feature
 - context_loading_consulted: yes
 - context_loading_matched: yes
@@ -210,8 +227,8 @@ Not started, no plan approved. `UserService.register` calls `registerLimiter.che
 - flows_chosen: /record-decision, /code-review, /check-architecture-map
 - flows_matched: yes
 - haiku_decomposition_used: yes
-- haiku_decomposition_dispatch_count: 6
-- haiku_decomposition_rework_needed: 3 / 6
+- haiku_decomposition_dispatch_count: 9
+- haiku_decomposition_rework_needed: 5 / 9
 - adrs_referenced: ADR-026 (marketplace-app), ADR-087 (marketplace-app), ADR-001 (counter-spring-boot-starter), ADR-104 (marketplace-app), ADR-024 (platform-commons), ADR-095 (marketplace-app), ADR-003 (query-lib)
 
 ### Agent calls
@@ -223,6 +240,10 @@ Not started, no plan approved. `UserService.register` calls `registerLimiter.che
 - monitor stages, reply panel, MCP address | subagent_type=general-purpose | tokens=97400 | tool_uses=19 | duration_s=89 | mode=background | batch=solo
 - code review | subagent_type=code-review | tokens=165300 | tool_uses=22 | duration_s=203 | mode=background | batch=solo
 - code review of items 3 and 10 | subagent_type=code-review | tokens=217170 | tool_uses=28 | duration_s=5763 | mode=background | batch=solo
+- item 17 tests written first | subagent_type=general-purpose | tokens=72481 | tool_uses=10 | duration_s=1299 | mode=background | batch=solo
+- item 17 code, tests, browser test, rules | subagent_type=general-purpose | tokens=100689 | tool_uses=24 | duration_s=363 | mode=background | batch=solo
+- review fixes of the browser test | subagent_type=general-purpose | tokens=82327 | tool_uses=12 | duration_s=44 | mode=background | batch=solo
+- code review of item 17 | subagent_type=code-review | tokens=163948 | tool_uses=24 | duration_s=289 | mode=background | batch=solo
 
 ### Script/command runs
 - build-and-test.sh --unit --integration --sandbox | duration_s=804 | mode=background | result=pass
@@ -240,8 +261,15 @@ Not started, no plan approved. `UserService.register` calls `registerLimiter.che
 - build-and-test.sh --unit --integration --sandbox | duration_s=n/a | mode=background | result=pass
 - deploy-and-run.sh --reset-only-db | duration_s=n/a | mode=foreground | result=pass
 - playwright.sh e2e --full --ux | duration_s=606 | mode=background | result=pass
+- build-and-test.sh --no-unit --integration-test SharedRegistrationTest --sandbox (twice, before the fix) | duration_s=n/a | mode=foreground | result=fail
+- build-and-test.sh --unit --integration --sandbox | duration_s=n/a | mode=background | result=pass
+- deploy-and-run.sh --reset-only-db | duration_s=186 | mode=background | result=pass
+- playwright.sh e2e --full --ux | duration_s=714 | mode=background | result=pass
+- playwright.sh 02-marketplace-authentication-flow --repeat-each 2 --ux | duration_s=156 | mode=foreground | result=pass
+- playwright.sh 09-rest-api-swagger --ux | duration_s=16 | mode=foreground | result=pass
+- playwright.sh --lint | duration_s=12 | mode=foreground | result=pass
 
 ### Commands used
 - /new-task | uses=1 | failed=0 | note=n/a
-- /record-decision | uses=4 | failed=0 | note=n/a
-- /code-review | uses=2 | failed=0 | note=found a bypass of the password limit that was already on main
+- /record-decision | uses=5 | failed=0 | note=n/a
+- /code-review | uses=3 | failed=0 | note=found a bypass of the password limit that was already on main

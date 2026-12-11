@@ -11,7 +11,7 @@
  * Uses: @playwright/test.
  * Env: None.
  * Input: ./_fixtures (test, expect, createUser, pageAs, unique), ./_helpers (screenshot,
- *   closeNotification, accountOverlay, closeOverlay), ./_flows/auth.flow (runFillLoginFormFlow, runSubmitLoginFlow,
+ *   closeNotification, accountOverlay, closeOverlay, isBehindIngress), ./_flows/auth.flow (runFillLoginFormFlow, runSubmitLoginFlow,
  *   runCancelLogoutFlow, runLogoutFlow), ./_flows/signup.flow (runSignUpFlow),
  *   ./_flows/language-switch.flow (runSwitchToUkrainianFlow, runSwitchToUkrainianLoggedInFlow,
  *   runSwitchToEnglishLoggedInFlow), ./_flows/audit.flow (runVerifySettingsAfterSignupFlow), ./_flows/seed.flow (issueApiKeyViaApi),
@@ -24,7 +24,7 @@
  *   passes, non-zero otherwise.
  * ──────────────────────────────────────────────────────────────────────────── */
 const { test, expect } = require('./_fixtures');
-const { screenshot, closeNotification, accountOverlay, closeOverlay } = require('./_helpers');
+const { screenshot, closeNotification, accountOverlay, closeOverlay, isBehindIngress } = require('./_helpers');
 const { runFillLoginFormFlow, runSubmitLoginFlow, runCancelLogoutFlow, runLogoutFlow } = require('./_flows/auth.flow');
 const { runSignUpFlow } = require('./_flows/signup.flow');
 const { runSwitchToUkrainianFlow, runSwitchToUkrainianLoggedInFlow, runSwitchToEnglishLoggedInFlow } = require('./_flows/language-switch.flow');
@@ -208,6 +208,20 @@ test.describe('Authentication flow', () => {
     await page.waitForURL(url => url.pathname === '/login' && url.search === '?error=too_many', { timeout: 10000 });
     await expect(page.getByRole('alert')).toContainText(TOO_MANY_ATTEMPTS);
     await screenshot(page, 'login-rate-limit-shared-with-api');
+  });
+
+  test('attacker probes a taken e-mail with parallel registrations — 5 answered as already registered, the rest refused with 429', async ({ request, createUser }) => {
+    test.skip(isBehindIngress(await request.get('/')), 'an ingress replaces the forwarded headers of a client');
+    const user = await createUser();
+    // an address of its own, so the failures do not lock out the registrations of other tests
+    const octet = limit => Math.floor(Math.random() * limit);
+    const address = `198.${18 + octet(2)}.${octet(256)}.${1 + octet(254)}`;
+    const answers = await Promise.all(Array.from({ length: 8 }, () => request.post('/api/users', {
+      headers: { 'X-Forwarded-For': address },
+      data: { name: 'Probe', email: user.email, password: 'password123' },
+    })));
+
+    expect(answers.map(answer => answer.status()).sort()).toEqual([409, 409, 409, 409, 409, 429, 429, 429]);
   });
 
   test('user signs in through the header button — entry URL carries language and route, round trip back to the original route, signed-in e-mail in the header, account name in the account overlay', async ({ page, createUser, baseURL }) => {

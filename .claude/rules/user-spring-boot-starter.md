@@ -57,9 +57,14 @@ codebase's actor-reference-column convention, e.g. `advertisement.created_by`), 
 - `UserService.register(dto, clientIp)` takes the caller's IP as a plain `String` (never
   `HttpServletRequest`) to stay transport-agnostic — marketplace-app extracts
   `request.getRemoteAddr()` and passes it down. Rate-limited by two
-  limiters per address (counted through `RateLimiter`, in memory unless a counter port is installed): 5 `DuplicateKeyException` failures / 15 min, and successful registrations
-  capped by `marketplace.registration.max-per-hour` (default 10 / hour; a failed duplicate does not
-  count toward it); the hourly check runs under the lock `UserRepository.lockRegistrations` takes, so check and record are one critical section across every instance (see `.claude/nav/adr-index.md`). `UserAccountPortImpl.register` stays `Propagation.NEVER` and `UserService.register` keeps its own transaction: a transaction around it would roll the counted failure of a duplicate e-mail back with it and lose the count once the counters live in the database; the hourly count stays inside it, with the lock.
+  limiters per address (counted through `RateLimiter`, in memory unless a counter port is installed):
+  5 registrations of a taken e-mail (a soft-deleted account's too) / 15 min, and successful
+  registrations capped by `marketplace.registration.max-per-hour` (default 10 / hour; a taken e-mail
+  does not count toward it). Both are checked and counted under the lock
+  `UserRepository.lockRegistrations` takes, so check and record are one critical section across
+  every instance (see `.claude/nav/adr-index.md`). `UserAccountPortImpl.register` stays
+  `Propagation.NEVER` and `UserService.register` keeps its own transaction: a transaction around it
+  would roll the counted failure of a taken e-mail back with it.
 - `User.version` (`@Version`) is used by `UserRepository.save()` (registration, via
   `UserCrudRepository`). The real profile-edit path (`UserService.save()` →
   `UserRepository.updateProfile()`) goes through a second, narrower entity —

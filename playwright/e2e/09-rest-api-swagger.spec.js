@@ -10,13 +10,13 @@
  *   (`bash playwright/run.sh e2e --ux`).
  * Uses: @playwright/test.
  * Env: None.
- * Input: ./_helpers (test, expect).
+ * Input: ./_helpers (test, expect, isBehindIngress).
  * Outputs: Playwright HTML report entries (one per test). No persistent data is created or
  *   modified in the app.
  * Returns: exit code from the Playwright test runner -- 0 when every test in this file passes,
  *   non-zero otherwise.
  * ──────────────────────────────────────────────────────────────────────────── */
-const { test, expect } = require('./_helpers');
+const { test, expect, isBehindIngress } = require('./_helpers');
 
 test.describe('REST API infrastructure', () => {
 
@@ -26,7 +26,7 @@ test.describe('REST API infrastructure', () => {
       const response = await context.get('/');
       const cookie = response.headersArray()
         .find(header => header.name.toLowerCase() === 'set-cookie' && header.value.startsWith('JSESSIONID='));
-      const behindIngress = response.headersArray().some(header => header.value.startsWith('advertisement-instance='));
+      const behindIngress = isBehindIngress(response);
       await context.dispose();
       return { value: cookie?.value ?? '', behindIngress };
     };

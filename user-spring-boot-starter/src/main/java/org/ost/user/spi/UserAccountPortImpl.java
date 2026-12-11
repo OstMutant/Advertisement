@@ -32,7 +32,7 @@ public class UserAccountPortImpl implements UserAccountPort {
         userService.delete(userId, actingUserId);
     }
 
-    /** Never inside a transaction: the service owns its own, so a failed attempt is counted after its rollback. */
+    /** Never inside a transaction: the service owns its own, so a counted failure is committed before the refusal is thrown. */
     @Override
     @Transactional(propagation = Propagation.NEVER)
     public void register(@NonNull SignUpDto dto, @NonNull String clientIp) {

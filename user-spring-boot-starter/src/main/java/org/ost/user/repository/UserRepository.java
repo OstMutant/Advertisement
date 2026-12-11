@@ -116,7 +116,7 @@ public class UserRepository {
         return jdbcClient.sql(sql).paramSource(params).query(Long.class).single();
     }
 
-    /** Serializes registrations until the transaction ends, so the hourly limit check and its record are one critical section. */
+    /** Serializes registrations until the transaction ends, so the check of each limit and its record are one critical section. */
     public void lockRegistrations() {
         jdbcClient.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(:key)) AS t")
                 .param("key", REGISTRATION_LOCK_KEY)
@@ -148,6 +148,11 @@ public class UserRepository {
         String sql = "SELECT id, name, email, role, password_hash, created_at, updated_at, version FROM user_information u WHERE u.deleted_at IS NULL%s"
                 .formatted(EMAIL_FILTER.build(params, email.value(), " AND "));
         return jdbcClient.sql(sql).paramSource(params).query(ROW_MAPPER).optional();
+    }
+
+    /** Whether any account has the e-mail, a soft-deleted one too, as the unique constraint counts them. */
+    public boolean existsByEmail(@NonNull EmailAddress email) {
+        return crud.existsByEmail(email.value());
     }
 
     public int softDelete(@NonNull Long id, @NonNull Long deletedByUserId) {

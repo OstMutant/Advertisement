@@ -51,6 +51,7 @@ import java.util.stream.Collectors;
 public class UserService {
 
     private static final RateLimitDefinition REGISTRATION_FAILURES = new RateLimitDefinition("registration-failures", 5, Duration.ofMinutes(15));
+    private static final String TOO_MANY_FAILURES = "Too many failed registration attempts, try again later";
 
     private final UserRepository            repository;
     private final UserPreferencesRepository preferencesRepository;
@@ -150,27 +151,31 @@ public class UserService {
         log.info("User purge finished: purged={}", ids.size());
     }
 
-    /** Owns its transaction, so a duplicate e-mail is counted as a failed attempt after the rollback; callers must not wrap it in one. */
+    /** Owns its transaction, so the count of a taken e-mail is committed before the refusal is thrown; callers must not wrap it in one. */
     public void register(@Valid @NonNull SignUpDto dto, @NonNull String clientIp) {
-        registerLimiter.checkAllowed(clientIp, "Too many failed registration attempts, try again later");
+        // Refuses a blocked address before the cost of hashing; the check that counts runs under the lock.
+        registerLimiter.checkAllowed(clientIp, TOO_MANY_FAILURES);
         log.info("User register: email={}", dto.getEmail());
         String passwordHash = passwordEncoder.encode(dto.getPassword());
-        try {
-            transactions.executeWithoutResult(status -> createAccount(dto, passwordHash, clientIp));
-        } catch (DuplicateKeyException ex) {
-            registerLimiter.recordFailure(clientIp);
-            throw ex;
+        boolean created = transactions.execute(status -> createAccount(dto, passwordHash, clientIp));
+        if (!created) {
+            throw new DuplicateKeyException("The e-mail is already registered");
         }
     }
 
-    /** Runs in the registration transaction: the lock, the hourly check, the save and the hourly count are one critical section. */
-    private void createAccount(SignUpDto dto, String passwordHash, String clientIp) {
+    /** Runs in the registration transaction: the lock, both limit checks, the save or the count of a taken e-mail are one critical section. */
+    private boolean createAccount(SignUpDto dto, String passwordHash, String clientIp) {
         repository.lockRegistrations();
+        registerLimiter.checkAllowed(clientIp, TOO_MANY_FAILURES);
         registrationLimiter.checkAllowed(clientIp, "Too many registrations from this address, try again later");
-        String email = new EmailAddress(dto.getEmail()).value();
+        EmailAddress email = new EmailAddress(dto.getEmail());
+        if (repository.existsByEmail(email)) {
+            registerLimiter.recordFailure(clientIp);
+            return false;
+        }
         User newUser = User.builder()
                 .name(dto.getName().trim())
-                .email(email)
+                .email(email.value())
                 .passwordHash(passwordHash)
                 .role(Role.USER)
                 .build();
@@ -182,6 +187,7 @@ public class UserService {
             p.captureCreation(saved.getId(), toSnapshot(saved),                       saved.getId());
             p.captureCreation(saved.getId(), preferencesService.toSettingsSnapshot(defaults), saved.getId());
         });
+        return true;
     }
 
     public Optional<UserDto> findById(@NonNull Long id) {

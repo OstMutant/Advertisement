@@ -11,7 +11,7 @@
  * Input: None.
  * Outputs: exports test, expect, TEST_USERS, YT_URL, stubYoutubeEmbed, waitForOverlayClosed,
  *   closeOverlay, closeNotification, screenshot, writeAvatarPng, assertCardHasText, assertOverlayHasText,
- *   assertComputedColor, assertRightAligned, assertAbsent, assertVerticalOrder. TEST_USERS holds only
+ *   assertComputedColor, assertRightAligned, assertAbsent, assertVerticalOrder, isBehindIngress. TEST_USERS holds only
  *   adminEn -- admin.en@example.com, ADMIN, en, password "password" (ADMIN_EMAIL and ADMIN_PASSWORD
  *   override the e-mail and password) -- the administrator the application creates once on an empty
  *   database, logged in by the setup project; every other account is created by the fixtures in ./_fixtures.
@@ -254,6 +254,11 @@ function accountOverlay(page) {
   return page.locator('.account-overlay');
 }
 
+// The cluster's ingress marks its answers with this cookie and replaces the forwarded headers a client sends.
+function isBehindIngress(response) {
+  return response.headersArray().some(header => header.value.startsWith('advertisement-instance='));
+}
+
 module.exports = {
   test, expect,
   TEST_USERS, YT_URL, stubYoutubeEmbed,
@@ -263,4 +268,5 @@ module.exports = {
   screenshot, writeAvatarPng,
   assertCardHasText, assertOverlayHasText, assertComputedColor, assertRightAligned,
   assertAbsent, assertVerticalOrder,
+  isBehindIngress,
 };

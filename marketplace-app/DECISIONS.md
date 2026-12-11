@@ -1646,10 +1646,11 @@ masking the real cause.
   issuance) — the attempt is counted in one atomic step before the password is checked and a success clears the count, so
   attempts sent at once cannot pass the limit; a key over the limit is refused before the check. An attempt that ends in a
   server error stays counted, and more than five sign-ins of one key arriving at once are refused even with the right password.
-- `UserService.register()` — increments only on `DuplicateKeyException` from `repository.save()`
-  (a TOCTOU race past the client-side email-uniqueness check); the client-side binder validator
-  already rejects duplicate emails before `register()` is ever called, so this path is rare by
-  design. Successful registrations never count toward the limit.
+- `UserService.register()` — counts only a taken e-mail (a soft-deleted account's too). The check of the limit, the lookup of
+  the e-mail and the count run under the registration lock, so attempts sent at once cannot pass the limit. The sign-up dialog
+  rejects the e-mail of an active account before `register()` is called, so from there this path is rare; the e-mail of a
+  soft-deleted account passes the dialog, and the REST registration reaches the path directly. Successful registrations never
+  count toward the limit.
 
 The sign-in page shows a blocked key as its own text (`/login?error=too_many`, message `login.error.too.many.attempts`), and
 `SignUpDialog` catches `TooManyAttemptsException` (`platform-commons`, thrown when the limit is exceeded) separately from the
@@ -1660,14 +1661,14 @@ generic exception handler, showing a dedicated "too many attempts, try again lat
 - e2e coverage: `02-marketplace-authentication-flow.spec.js` — `rateLimitUser exceeds login
   attempts` test signs up a dedicated throwaway user and drives 5 wrong-password attempts + a
   6th blocked attempt, to avoid locking out shared `TEST_USERS` accounts used by later specs.
-- No equivalent e2e test exists for the registration limiter's `DuplicateKeyException` path —
-  it is not reachable through the normal UI flow (client-side check intercepts first) and would
-  require bypassing that check to force a real race.
+- e2e coverage of the registration limit: `02-marketplace-authentication-flow.spec.js` sends parallel REST registrations of a
+  taken e-mail from an address of its own.
 
 **History:**
 - 2026-12-06: was the limiter inside `AuthService.login()`, counting `BadCredentialsException`, with a dialog notification; now `LoginAttemptLimiter` behind `SubjectAuthenticationProvider`, counting every authentication failure except a lock, shown on the sign-in page; reason: the site signs in through the sign-in server's own page and one counter is shared by every entrance that checks a password (stated in `LoginAttemptLimiter`'s own Javadoc).
 - 2026-12-10: was the count taken after a failed check, with the REST Basic login counting apart; now one limit counted before the check and cleared by a success; reason: two counters gave one address twice the attempts, and parallel requests all passed before any failure was counted.
 - 2026-12-10: was titled for counting only real failures and silent about simultaneous sign-ins; now the title states what holds for both limits and the refusal of more than five at once is recorded; reason: the sign-in attempt is counted before its outcome is known.
+- 2026-12-10: was a registration failure counted after `save` threw and its transaction rolled back; now a taken e-mail is found and counted under the registration lock; reason: parallel attempts all passed the check before any failure was recorded.
 
 ---
 
