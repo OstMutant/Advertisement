@@ -23,7 +23,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 
-/** Saves or deletes an advertisement in one transaction: assignments, gallery commit, audit capture and owner-or-privileged authorization. */
+/** Saves or deletes an advertisement in one transaction: assignments, gallery commit, audit capture, owner-or-privileged authorization and the daily limits of a delegated pass. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -40,6 +40,7 @@ public class AdvertisementSaveService {
     private final AuthorizationService                  authorizationService;
     private final ActorLookupService                    actorLookupService;
     private final StorageOrphanWarning                  storageOrphanWarning;
+    private final AssistantWriteLimits                  assistantWriteLimits;
 
     @SuppressWarnings("java:S4276")
     public Long save(@NonNull AdvertisementSaveDto dto, @NonNull Long actorId,
@@ -60,6 +61,10 @@ public class AdvertisementSaveService {
             AdvertisementSnapshotDto before = isNew ? null : buildCurrentSnapshot(existing);
 
             Long id = advertisementPortFactory.get().save(dto);
+            // Before the gallery commit, so a refusal never leaves moved files behind.
+            if (isNew) {
+                assistantWriteLimits.countCreation(actorId);
+            }
 
             Set<Long> catIds = dto.categoryIds() != null ? dto.categoryIds() : Set.of();
             Long cityId = dto.cityTaxonId();
@@ -128,6 +133,7 @@ public class AdvertisementSaveService {
             }
             advertisementPortFactory.get().delete(id, actorId, version);
             if (snapshot != null) {
+                assistantWriteLimits.countDeletion(actorId);
                 auditPortFactory.ifAvailable(p -> p.captureDeletion(id, snapshot, actorId));
             }
         });

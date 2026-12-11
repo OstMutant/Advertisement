@@ -31,11 +31,11 @@ import org.springframework.scheduling.support.CronTrigger;
 
 import java.util.TimeZone;
 
-/** Registers every orchestrator service by scanning its own package, declares the factory of every port it consumes so it starts when a starter is absent, binds the cleanup and promotion settings, schedules the retention purge of deleted accounts and, with the shared counters switched on, checks that a counter module is installed. */
+/** Registers every orchestrator service by scanning its own package, declares the factory of every port it consumes so it starts when a starter is absent, binds the cleanup, promotion and assistant limit settings, schedules the retention purge of deleted accounts and, with the shared counters switched on, checks that a counter module is installed. */
 @Slf4j
 @AutoConfiguration
 @ComponentScan("org.ost.orchestrator")
-@EnableConfigurationProperties({CleanupProperties.class, PromotionTopRatedProperties.class})
+@EnableConfigurationProperties({CleanupProperties.class, PromotionTopRatedProperties.class, AssistantLimitProperties.class})
 @EnableScheduling
 public class OrchestratorAutoConfiguration {
 

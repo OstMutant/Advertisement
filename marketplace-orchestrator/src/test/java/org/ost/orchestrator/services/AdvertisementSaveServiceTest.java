@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
@@ -16,13 +17,16 @@ import org.ost.platform.audit.spi.AuditPort;
 import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.core.model.EntityType;
 import org.ost.platform.core.StaleWriteException;
+import org.ost.platform.core.TooManyAttemptsException;
 import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -48,6 +52,7 @@ class AdvertisementSaveServiceTest {
     @Mock private AuthorizationService authorizationService;
     @Mock private ActorLookupService actorLookupService;
     @Mock private StorageOrphanWarning storageOrphanWarning;
+    @Mock private AssistantWriteLimits assistantWriteLimits;
 
     private AdvertisementSaveService service;
 
@@ -55,7 +60,7 @@ class AdvertisementSaveServiceTest {
     void setUp() {
         service = new AdvertisementSaveService(tx, advertisementPortFactory, auditPortFactory,
                 taxonLookupService, taxonAssignmentWriteService, attachmentSnapshotReaderService, attachmentSoftDeleteService,
-                sitemapService, authorizationService, actorLookupService, storageOrphanWarning);
+                sitemapService, authorizationService, actorLookupService, storageOrphanWarning, assistantWriteLimits);
         lenient().when(tx.execute(this.<Long>callback())).thenAnswer(inv -> {
             TransactionCallback<Long> callback = inv.getArgument(0);
             return callback.doInTransaction(mock(TransactionStatus.class));
@@ -260,6 +265,72 @@ class AdvertisementSaveServiceTest {
         verify(taxonAssignmentWriteService, never()).clear(any(), any());
         verify(attachmentSoftDeleteService, never()).softDeleteAll(any(), any());
         verify(auditPort, never()).captureDeletion(any(), any(), any());
+    }
+
+    @Test
+    void save_newAdvertisement_isCountedAgainstTheDailyLimit() {
+        AdvertisementSaveDto dto = new AdvertisementSaveDto(null, "T", "D", AdKind.OFFER, Set.of(), null, null);
+        when(advertisementPort.save(dto)).thenReturn(1L);
+        when(advertisementPort.findById(1L)).thenReturn(Optional.of(
+                AdvertisementInfoDto.builder().id(1L).title("T").description("D").build()));
+
+        service.save(dto, ACTOR_ID, ref -> null);
+
+        verify(assistantWriteLimits).countCreation(ACTOR_ID);
+    }
+
+    @Test
+    void save_overTheDailyLimit_throwsBeforeTheGalleryIsCommitted() {
+        AdvertisementSaveDto dto = new AdvertisementSaveDto(null, "T", "D", AdKind.OFFER, Set.of(), null, null);
+        when(advertisementPort.save(dto)).thenReturn(1L);
+        doThrow(new TooManyAttemptsException("over", Duration.ofDays(1))).when(assistantWriteLimits).countCreation(ACTOR_ID);
+        AtomicBoolean galleryCommitted = new AtomicBoolean();
+
+        assertThatThrownBy(() -> service.save(dto, ACTOR_ID, ref -> {
+            galleryCommitted.set(true);
+            return null;
+        })).isInstanceOf(TooManyAttemptsException.class);
+
+        assertThat(galleryCommitted).isFalse();
+        verifyNoInteractions(taxonAssignmentWriteService, auditPort);
+    }
+
+    @Test
+    void save_existingAdvertisement_isNotCounted() {
+        Long adId = 42L;
+        AdvertisementSaveDto dto = new AdvertisementSaveDto(adId, "T", "D", AdKind.OFFER, Set.of(), null, 5L);
+        when(advertisementPort.findById(adId)).thenReturn(Optional.of(
+                AdvertisementInfoDto.builder().id(adId).title("T").description("D").build()));
+        when(advertisementPort.save(dto)).thenReturn(adId);
+
+        service.save(dto, ACTOR_ID, ref -> null);
+
+        verifyNoInteractions(assistantWriteLimits);
+    }
+
+    @Test
+    void delete_existingAdvertisement_isCountedOnlyAfterTheDeleteSucceeded() {
+        Long adId = 42L;
+        when(advertisementPort.findById(adId)).thenReturn(Optional.of(
+                AdvertisementInfoDto.builder().id(adId).title("T").description("D").build()));
+
+        service.delete(adId, ACTOR_ID, 1L);
+
+        InOrder order = inOrder(advertisementPort, assistantWriteLimits);
+        order.verify(advertisementPort).delete(adId, ACTOR_ID, 1L);
+        order.verify(assistantWriteLimits).countDeletion(ACTOR_ID);
+    }
+
+    @Test
+    void delete_staleVersion_isNotCounted() {
+        Long adId = 42L;
+        when(advertisementPort.findById(adId)).thenReturn(Optional.of(
+                AdvertisementInfoDto.builder().id(adId).title("T").description("D").build()));
+        doThrow(new StaleWriteException("stale")).when(advertisementPort).delete(adId, ACTOR_ID, 1L);
+
+        assertThatThrownBy(() -> service.delete(adId, ACTOR_ID, 1L)).isInstanceOf(StaleWriteException.class);
+
+        verifyNoInteractions(assistantWriteLimits);
     }
 
     @Test

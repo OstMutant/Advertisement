@@ -2,6 +2,24 @@
 
 ---
 
+## ADR-106: A delegated access pass creates and deletes only a limited number of advertisements per account a day
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Also affects:** marketplace-orchestrator, marketplace-rest-api, marketplace-mcp
+
+**Context:** An assistant acts with the person's pass, and the request limit of 60 writes a minute lets one account create thousands of advertisements an hour. A person may ask for it, or text pasted into the chat may carry a hidden instruction to create or delete in bulk. A deleted advertisement cannot be brought back by its owner.
+
+**Decision:** A delegated pass may create 20 and delete 10 advertisements per account a day (`marketplace.assistant-limits.*`). `AssistantWriteLimits` in `marketplace-orchestrator` counts them through the shared limiter, inside the save and delete transaction: a creation after the row is written and before the gallery commit, a deletion after it succeeded. The budget belongs to the account, so all its passes and clients share it. The site UI is not limited. API keys are not counted, because they are to be removed.
+
+**Consequences:** Without shared counters a save that fails after the count still uses one attempt, and the window edge can let through up to twice the number. Many accounts mean many budgets. Until API keys are gone, a caller with a key is not bound by these limits.
+
+**Rejected alternatives:** Counting requests in the REST write filter (a refused request would cost an attempt, and it cannot tell an advertisement from any other write); a budget per client (a new client registers itself for free); a budget per pass (a pass lives 15 minutes); limiting the MCP module (a pass can call the REST API directly); relying on the chat client to ask for confirmation (tool annotations are hints a client may ignore).
+
+---
+
 ## ADR-105: The sign-in server lives inside the application and issues standard passes, so people, the REST API and assistants share one login and the issuer can be replaced
 
 **Status:** Accepted

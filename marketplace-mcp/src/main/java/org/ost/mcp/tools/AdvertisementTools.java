@@ -81,6 +81,7 @@ public class AdvertisementTools {
     @McpTool(name = "createAdvertisement",
             description = "Creates a marketplace advertisement for the caller. " + ToolDescriptions.SIGNED_IN
                     + "adKind is OFFER, REQUEST or PRODUCT; categoryIds takes category ids and cityTaxonId a city id, both from listTaxons. "
+                    + "A signed-in assistant may create a limited number of advertisements a day; over it the call is refused with HTTP 429. "
                     + "The result has status, item and etag of the new advertisement, the etag being its version for a later update or delete; location is not returned.",
             annotations = @McpTool.McpAnnotations(title = "Create an advertisement", readOnlyHint = false,
                     destructiveHint = false, idempotentHint = false, openWorldHint = false))
@@ -130,6 +131,7 @@ public class AdvertisementTools {
     @McpTool(name = "deleteAdvertisement",
             description = "Deletes one advertisement. Only its author, an administrator or a moderator may call it. " + ToolDescriptions.OWN_OR_ROLE
                     + "etag is the version returned by getAdvertisement, sent as If-Match; a stale etag is refused with HTTP 412. "
+                    + "A signed-in assistant may delete a limited number of advertisements a day; over it the call is refused with HTTP 429. "
                     + "The result has status (204); no etag is returned.",
             annotations = @McpTool.McpAnnotations(title = "Delete an advertisement", readOnlyHint = false,
                     destructiveHint = true, idempotentHint = true, openWorldHint = false))

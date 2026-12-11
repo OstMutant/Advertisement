@@ -29,19 +29,19 @@
 - A hidden instruction deletes at most the daily number of advertisements.
 - A moderator sees which entries came through an assistant.
 
-## Proposed design (awaiting the owner's approval)
+## Design (approved by the owner on 2026-12-11)
 
-| Question | Proposal | Reason |
+| Question | Decision | Reason |
 |---|---|---|
 | What is counted | Advertisements actually created, and separately advertisements deleted | A refused request costs nothing, as for reviews |
 | Keyed by | The account | A pass lives 15 minutes; a new `client_id` is free to register |
 | Which callers | Passes only. The site UI is not limited; API keys are not covered, they are removed by improvement-271 | No work spent on a credential that is going away |
-| Creation limit | 20 a day (owner decides) | No industry number exists; reviews here are 10 a day |
-| Deletion limit | 10 a day (owner decides) | Bounds the damage until restore exists |
+| Creation limit | 20 a day | No industry number exists; reviews here are 10 a day |
+| Deletion limit | 10 a day | Bounds the damage until restore exists |
 | Where it lives | `marketplace-orchestrator`, in the advertisement save and delete, in the same transaction, through `RateLimiterFactory` | Shared counters work across instances; the REST filter counts requests, not entries |
 | Configurable | A setting for each, raised in the local stack and in CI for seeding | Same as the existing write limit; improvement-270 lists them |
 | Answer over the limit | HTTP 429 with `Retry-After` | Existing handling; the MCP module already shows it to the agent |
-| The mark | A source column (`SITE`, `API`) set on creation of an advertisement and a profile; the starters receive the value and know nothing about passes | Shows whether an entry came from outside the site |
+| The mark | A column (`SITE`, `API`, empty for older rows) set on creation of an advertisement and a profile; the starters receive the value and know nothing about passes | Shows whether an entry came from outside the site |
 | Who sees the mark | Moderators and administrators only | It is a moderation signal |
 | Confirmation in the chat client | Not counted as protection | Tool annotations are hints a client may ignore |
 
@@ -51,7 +51,98 @@ Accepted limits of the design:
 - Many accounts mean many budgets; the registration limit is the only bound.
 - A bad entry appears before any review and is removed afterwards.
 
-Out of scope: restoring a deleted advertisement (a task of its own: the attachments, categories and city must come back with it); a moderation queue for advertisements and profiles; removing API keys (improvement-271).
+Out of scope: a moderation queue for advertisements and profiles; removing API keys (improvement-271).
+
+## Phases (checked against the code, rules and decisions on 2026-12-11; phase 1 implemented)
+
+Order: limits (no schema, no UI change), then the mark (schema, one small UI element), then restore (the largest). Each step is approved on its own. A phase is done when `bash scripts/build-and-test.sh --unit --integration --sandbox` and the full Playwright run are green; the next phase starts only then.
+
+### What must not break (checked in every phase)
+
+- The site UI is never limited: both limits act only for a delegated pass.
+- `AdvertisementSaveDto`, `ProviderProfileSaveDto` and `AdvertisementFilterDto` do not change, so the forms, the filters, the snapshot mapper and the public REST list stay as they are. A deleted-state field in the public filter would let anyone request deleted rows.
+- The public advertisements list, its query bar, cards and deep links do not change.
+- No existing REST field changes or disappears.
+- Existing Playwright specs pass unchanged; `05` (advertisements), `07` (delete) and `04` (provider profiles) cover the touched flows.
+
+### Findings that shape the plan
+
+1. `CrudRepository.save` writes every column, so a new source column must be carried over from the existing row on update, in both `buildEntity` methods, or the first edit erases it.
+2. `AdvertisementInfoDto` and `ProviderProfileDto` are returned by public REST operations, so the source must not be a field of them.
+3. The attachment cleanup erases gallery snapshots by their own age (90 days), not by the deletion date. An advertisement deleted today may already have lost the snapshot of its photos.
+4. The history tab is visible to moderators and administrators only.
+5. Deleting an advertisement removes its category and city assignments; only the audit deletion entry keeps them.
+6. A soft-deleted category or city can be assigned again, so restore needs no special case for it.
+7. The gallery commit moves files in storage and is the last step of a save: a limit refusal must come before it.
+8. In-memory counters do not roll back with the transaction; shared counters do.
+
+### Verified in the existing code (second pass, 2026-12-11)
+
+- All writes of a delete run in one transaction of one transaction manager, with no `REQUIRES_NEW`; both `deleted_at` columns are `TIMESTAMP WITH TIME ZONE`.
+- `getLastSnapshot` returns the newest history entry, which after a delete is the deletion entry.
+- The `Advertisement` entity has no `deletedAt` field, so an update never touches the deletion mark.
+- `TooManyAttemptsException` already answers 429 with `Retry-After`.
+- A new dependency of `AdvertisementSaveService` has to be wired into `AdvertisementSaveServiceTest`, `AbstractOrchestratorTransactionTest` and `OptionalStarterAbsenceTest`; their mocked hook answers "not a pass".
+- Tests that create advertisements with a pass: `RestJwtAuthenticationTest`, `WebChatScenarioTest`, `McpLazySignInTest`; to confirm by a run that none passes the daily numbers.
+- The badge of phase 2 goes into `AdvertisementViewOverlayModeHandler`, `ProviderProfileViewModeHandler` and `ProviderProfileCatalogViewModeHandler`.
+
+### Phase 1: daily limits for passes (done 2026-12-11)
+
+| Step | What | Where |
+|---|---|---|
+| 1.1 | Done 2026-12-11. A settings record `marketplace.assistant-limits` (`created-per-day` 20, `deleted-per-day` 10) and a component `AssistantWriteLimits` with two limiters from `RateLimiterFactory`; it counts only when `CredentialScopeHook.isDelegatedPass()` | `marketplace-orchestrator/src/main/java/org/ost/orchestrator/config`, `marketplace-orchestrator/src/main/java/org/ost/orchestrator/services` |
+| 1.2 | Done 2026-12-11. `AdvertisementSaveService.save`: for a new advertisement, count after the row is written and before the gallery commit | `marketplace-orchestrator/src/main/java/org/ost/orchestrator/services/AdvertisementSaveService.java` |
+| 1.3 | Done 2026-12-11. `AdvertisementSaveService.delete`: count after the port delete succeeded, so a stale version costs nothing | same |
+| 1.4 | Done 2026-12-11. The create and delete tool and operation descriptions name the daily limit | `marketplace-mcp`, `marketplace-rest-api` |
+| 1.5 | Done 2026-12-11. Tests | below |
+| 1.6 | Done 2026-12-11. Rules text (the hook now has a second caller), `/record-decision` for the limits | `.claude/rules/marketplace-orchestrator.md`, the hook's Javadoc |
+
+Tests: the 20th creation passes and the 21st gets 429 with `Retry-After`, leaving no row and no stored file; the same for the 10th and 11th deletion; an edit, a stale delete and a rolled back save (shared counters) are not counted; the site UI and an API key are not limited; two clients of one account share the budget, another account has its own; parallel creations never exceed it (shared counters); the MCP tool returns a readable error.
+
+Verification, 2026-12-11: 1421 unit and 1636 integration tests passed; full Playwright run 79 passed, 1 flaky (a provider profile deep link not shown within 10 s, passed on retry), 6 skipped.
+
+### Phase 2: the source mark
+
+| Step | What | Where |
+|---|---|---|
+| 2.1 | Nullable column `created_via` (`SITE`, `API`) with `remarks`; existing rows stay empty, their origin is unknown | one new changelog in each of the two starters |
+| 2.2 | The port `save` takes the source as its own argument; the entity keeps the stored value on update | both ports and services |
+| 2.3 | The hook tells whether the request came through the REST API (a pass or a key); the key provider grants the marker | `CredentialScopeHook`, `marketplace-rest-api/.../config` |
+| 2.4 | A port read of the source by id and an orchestrator method that answers only a moderator or an administrator | ports, orchestrator |
+| 2.5 | A badge "created through the API" in the advertisement and provider profile view overlays, English and Ukrainian | `marketplace-app` |
+| 2.6 | Tests, module rules, architecture map | |
+
+Not added to REST or MCP answers.
+
+Tests: UI creation stores `SITE`, a pass and a key store `API`; an edit by the other way and a snapshot restore keep the value; a moderator sees the badge, the owner, another user and an anonymous visitor do not; no public REST answer contains the field.
+
+### Phase 3: restore a deleted advertisement
+
+Decided by the owner (2026-12-11): a "Restore" button in the history (Timeline) tab, for moderators and administrators only. No new window, no list of deleted rows, no REST or MCP operation. A person whose advertisement was deleted asks a moderator.
+
+The moderator's path, checked against the code:
+
+| Risk | Fact | What the step does |
+|---|---|---|
+| The photos are gone | Photo rows are soft-deleted and kept 90 days from the deletion; the storage sweep keeps files that still have a row | Nothing to protect |
+| Which photos to bring back (finding 3: the gallery snapshot may be erased) | The delete marks the advertisement and its photos with `NOW()` in one transaction, so their `deleted_at` are equal | Restore the photos whose `deleted_at` equals the advertisement's; no snapshot needed, older deletions work too |
+| Categories and city are lost | The assignments are removed; the audit deletion entry keeps their ids; categories and cities are never erased | Assign them from that entry |
+| The text is lost | A soft delete does not touch the row | Nothing to restore |
+| The owner's account was deleted too | Deleting an account deletes its advertisements | Refuse with a message |
+| The button on a row already restored or erased | The Timeline already knows which entities exist | Show it only on a `DELETED` advertisement row whose advertisement does not exist now |
+| Two moderators click at once | | The second gets "already restored" |
+| The audit starter is absent | There is no history tab | Nothing to do |
+| The advertisement starter is absent | The existence check then answers "nothing exists", so every row looks deleted | No button without the starter |
+
+| Step | What | Where |
+|---|---|---|
+| 3.1 | Port and repository: clear the deletion mark of a deleted advertisement and return its `deleted_at` | advertisement starter, `AdvertisementPort` |
+| 3.2 | Port and repository: undelete the photos of an entity deleted at that moment | attachment starter, `AttachmentPort` |
+| 3.3 | `AdvertisementRestoreService`, one transaction: moderator or administrator only, active owner, 3.1, 3.2, categories and city from the deletion entry, audit `RESTORED`, refresh the sitemap | `marketplace-orchestrator` |
+| 3.4 | The button with a confirmation and a result message, English and Ukrainian; the feed refreshes | `AuditTimelineRowRenderer`, `TimelineView` |
+| 3.5 | Tests, module rules, `/record-decision`, `/sync-docs` | |
+
+Tests: restore brings back text, categories, city and exactly the photos present at deletion (a photo removed earlier stays removed), also when the gallery had not changed for more than 90 days; the advertisement is public and in the sitemap; the history shows `RESTORED`. A regular user and a pass of a moderator are refused; a deleted owner, a second restore and an unknown id are refused without a change; a failure rolls everything back. Playwright: a moderator deletes, restores from the history and sees the photos; the button disappears; other history rows are unchanged.
 
 ## Sources (read on 2026-12-11)
 
@@ -81,4 +172,4 @@ Out of scope: restoring a deleted advertisement (a task of its own: the attachme
 - haiku_decomposition_used: n/a
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
-- adrs_referenced: none
+- adrs_referenced: ADR-106 (marketplace-app)

@@ -41,6 +41,14 @@ Still open:
 
 To verify before any work: whether the sign-in module accepts the redirect addresses of Postman and of Swagger.
 
+## Market (searched on 2026-12-11, mostly secondary sources)
+
+- Removing keys is a known practice, not a universal one: Zendesk switches its API tokens off on 2027-04-30, Airtable did so in February 2024, Google Cloud advises short-lived credentials; OpenAI still uses API keys. [Zendesk](https://support.zendesk.com/hc/en-us/articles/10851263566234), [Airtable](https://community.airtable.com/announcements-6/new-api-capabilities-now-in-ga-and-upcoming-api-keys-deprecation-period-1465), [Google Cloud](https://docs.cloud.google.com/docs/authentication/api-keys-best-practices), [OpenAI](https://developers.openai.com/api/docs/guides/api-keys)
+- Long-lived tokens are being tightened: GitHub requires expiring user tokens for new apps from 2027-01-05, Atlassian revokes personal tokens unused for 90 days from 2027-03-01, npm caps write tokens at 90 days. [GitHub](https://vinish.dev/github-apps-oauth-apps-require-expiring-user-tokens), [Atlassian](https://developer.atlassian.com/cloud/admin/changelog/), [npm](https://nhimg.org/npm-token-changes-and-trusted-publishing-guide)
+- Remote MCP servers (7973 measured, May 2026): 30% OAuth, 29% static keys, 41% no authentication; other samples show far more keys. [study](https://arxiv.org/html/2605.22333), [HostedMCP](https://hostedmcp.org/learn/state-of-mcp-november-2026)
+- 28.65 million new secrets reached public GitHub in 2025, 34% more than in 2024. [GitGuardian](https://blog.gitguardian.com/the-state-of-secrets-sprawl-2026/)
+- For a program without a browser, client credentials is the usual choice; the device grant needs a person to approve. The client secret is itself long-lived: the gain is short-lived passes, limited rights and one set of rules. [ZITADEL](https://help.zitadel.com/securing-cli-and-ci/cd-flows-with-zitadel), [MCP extension](https://modelcontextprotocol.io/extensions/auth/oauth-client-credentials)
+
 ## Related
 
 - [improvement-261](../completed/tasks/improvement-261-one-sign-in-system-for-the-site-ui-the-rest-api-and-web-chat-assistants.md), the sign-in module; [improvement-262](improvement-262-assistant-created-content-is-limited-marked-and-reviewable-spam-and-abuse-protection.md)

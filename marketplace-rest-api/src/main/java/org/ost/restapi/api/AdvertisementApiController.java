@@ -80,7 +80,7 @@ public class AdvertisementApiController {
     private final SnapshotRestoreService snapshotRestoreService;
     private final MergePatchSupport mergePatchSupport;
 
-    @Operation(operationId = "createAdvertisement", summary = "Create an advertisement", description = "categoryIds come from GET /api/taxons?type=CATEGORY, cityTaxonId from GET /api/taxons?type=CITY.")
+    @Operation(operationId = "createAdvertisement", summary = "Create an advertisement", description = "categoryIds come from GET /api/taxons?type=CATEGORY, cityTaxonId from GET /api/taxons?type=CITY. A delegated access pass may create a limited number of advertisements per account a day.")
     @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(examples = @ExampleObject(value = """
             {
               "title": "Plumbing services",
@@ -89,7 +89,7 @@ public class AdvertisementApiController {
               "categoryIds": [1],
               "cityTaxonId": 5
             }""")))
-    @ApiResponse(responseCode = "429", description = "Write limit reached")
+    @ApiResponse(responseCode = "429", description = "Write limit or daily limit of the pass reached")
     @PostMapping
     @SecurityRequirement(name = "bearerKey")
     public ResponseEntity<AdvertisementInfoDto> create(@AuthenticationPrincipal Long actorId, @RequestBody @Valid AdvertisementWriteRequest request,
@@ -198,8 +198,8 @@ public class AdvertisementApiController {
         return ETagUtil.withVersion(ResponseEntity.ok(), restored.getVersion()).body(restored);
     }
 
-    @Operation(operationId = "deleteAdvertisement", summary = "Delete an advertisement", description = "If-Match must carry the version from the last GET response's ETag; " + WRITE_PERMISSION)
-    @ApiResponse(responseCode = "429", description = "Write limit reached")
+    @Operation(operationId = "deleteAdvertisement", summary = "Delete an advertisement", description = "If-Match must carry the version from the last GET response's ETag; " + WRITE_PERMISSION + " A delegated access pass may delete a limited number of advertisements per account a day.")
+    @ApiResponse(responseCode = "429", description = "Write limit or daily limit of the pass reached")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @SecurityRequirement(name = "bearerKey")
