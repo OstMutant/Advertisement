@@ -7,6 +7,7 @@ import org.ost.platform.advertisement.dto.AdvertisementFilterDto;
 import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
 import org.ost.platform.advertisement.model.AdKind;
 import org.ost.platform.core.StaleWriteException;
+import org.ost.platform.core.model.CreationChannel;
 import org.ost.platform.core.model.SqlColumn;
 import org.ost.platform.core.model.SqlPredicate;
 import org.ost.query.filter.SqlBoundFilter;
@@ -159,6 +160,21 @@ public class AdvertisementRepository {
         MapSqlParameterSource params = new MapSqlParameterSource("ids", userIds.toArray(new Long[0]));
         jdbcClient.sql("UPDATE advertisement SET updated_by = NULL WHERE updated_by = ANY(:ids)").paramSource(params).update();
         jdbcClient.sql("UPDATE advertisement SET deleted_by = NULL WHERE deleted_by = ANY(:ids)").paramSource(params).update();
+    }
+
+    public void updateCreationChannel(@NonNull Long id, @NonNull CreationChannel channel) {
+        jdbcClient.sql("UPDATE advertisement SET created_via = :channel WHERE id = :id")
+                .paramSource(new MapSqlParameterSource()
+                        .addValue("id", id)
+                        .addValue("channel", channel.name()))
+                .update();
+    }
+
+    public Optional<CreationChannel> findCreationChannel(@NonNull Long id) {
+        return jdbcClient.sql("SELECT created_via FROM advertisement WHERE id = :id AND deleted_at IS NULL")
+                .paramSource(new MapSqlParameterSource("id", id))
+                .query(String.class).optional()
+                .map(CreationChannel::valueOf);
     }
 
 }

@@ -41,6 +41,7 @@ public class AdvertisementSaveService {
     private final ActorLookupService                    actorLookupService;
     private final StorageOrphanWarning                  storageOrphanWarning;
     private final AssistantWriteLimits                  assistantWriteLimits;
+    private final CreationChannelService                creationChannelService;
 
     @SuppressWarnings("java:S4276")
     public Long save(@NonNull AdvertisementSaveDto dto, @NonNull Long actorId,
@@ -64,13 +65,14 @@ public class AdvertisementSaveService {
             // Before the gallery commit, so a refusal never leaves moved files behind.
             if (isNew) {
                 assistantWriteLimits.countCreation(actorId);
+                creationChannelService.recordAdvertisement(id);
             }
 
             Set<Long> catIds = dto.categoryIds() != null ? dto.categoryIds() : Set.of();
             Long cityId = dto.cityTaxonId();
             taxonAssignmentWriteService.replace(EntityType.ADVERTISEMENT, id, catIds, cityId);
 
-            // Last mutation before commit -- shrinks the window for a post-move rollback to orphan S3 files.
+            // Commits the gallery after the other advertisement writes, to shrink the window in which a rollback orphans moved files.
             EntityRef entityRef = new EntityRef(EntityType.ADVERTISEMENT, id);
             Long gallerySnapshotId = commitGallery.apply(entityRef);
             Long attachmentSnapshotId = resolveAttachmentSnapshotId(gallerySnapshotId, before);

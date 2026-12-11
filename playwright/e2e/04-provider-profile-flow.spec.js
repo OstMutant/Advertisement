@@ -14,7 +14,8 @@
  *     edit, outer breadcrumb, advertisement create contact preview, advertisement contact reveal,
  *     then the same contacts as the owner (view and edit), another user (catalog) and an
  *     administrator (Users grid, view and edit), each in its own session.
- *   - "moderator views a user's account": read-only Name, Settings and Provider Profile tabs; no API keys tab.
+ *   - "moderator views a user's account": read-only Name, Settings and Provider Profile tabs; no API keys tab;
+ *     the creation badge of the API-created profile on the Provider Profile tab.
  *   - "administrator creates and edits a user's SUPPORT provider profile via the Users grid, then
  *     that user edits it": SUPPORT stays visible but disabled for the non-privileged owner, who can still save a change.
  *   - "anonymous visitor browses the public Providers catalog": four own profiles (SHOP, SUPPORT,
@@ -28,14 +29,14 @@
  *   - "provider owner writes, edits and deletes the single reply to a review".
  *   - "non-privileged non-owner sees no Edit button": someone else's card and overlay, own card.
  *   - "user opens a provider deep link": overlay, field order, contact reveal, anonymous feedback
- *     panel, share button, sitemap.xml, crawler meta tags, card click and browser Back.
+ *     panel, share button, sitemap.xml, crawler meta tags, card click and browser Back; a deleted category stays listed struck through.
  *   - "user deletes their own provider profile from the public catalog": confirm dialog, only the own
  *     card removed from the scoped catalog, empty AccountOverlay state, its flagged review and reply
  *     removed from the moderation queue with it.
  *   - "moderator reports and moderates a review and a reply": report popup, merged queue, profile
- *     link, approve restores both, a link to a deleted profile.
+ *     link, approve restores both, a link to a deleted profile; the catalog overlay shows the creation badge.
  *   - "moderator works a 7-item moderation queue": filters, pagination, confirm violation and the
- *     status filter.
+ *     status filter; the feedback pager counts hidden entries.
  * Usage: run via the Playwright test runner -- `bash playwright/run.sh 04-provider-profile-
  *   flow --ux` (runs alone or with any other spec), or as part of the full e2e suite
  *   (`bash playwright/run.sh e2e --ux`).
@@ -43,7 +44,7 @@
  * Env: None.
  * Input: ./_fixtures (test, expect, pageAs, adminAccount, moderatorAccount, adminKey, createUser,
  *   unique), ./_helpers (screenshot, closeNotification, closeOverlay, assertAbsent,
- *   assertVerticalOrder, waitForOverlayClosed, assertRightAligned), ./_flows/audit.flow,
+ *   assertVerticalOrder, waitForOverlayClosed, assertRightAligned, accountOverlay), ./_flows/audit.flow,
  *   ./_flows/entity-activity.flow, ./_flows/user-management.flow, ./_flows/delete.flow,
  *   ./_flows/advertisement.flow, ./_flows/advertisement-filter.flow, ./_flows/filter.flow,
  *   ./_flows/settings.flow, ./_flows/category.flow, ./_flows/seed.flow.
@@ -573,7 +574,7 @@ test.describe('Provider Profile flow', () => {
     });
   });
 
-  test('moderator views a user\'s account — read-only on Name, Settings and Provider Profile tabs, both saved categories visible, no Edit/Create/Save button anywhere, no API keys tab on another user\'s account', async ({ pageAs, moderatorAccount, createUser, adminKey, request, unique }) => {
+  test('moderator views a user\'s account — read-only on Name, Settings and Provider Profile tabs, both saved categories visible, no Edit/Create/Save button anywhere, no API keys tab on another user\'s account, creation badge on the API-created profile', async ({ pageAs, moderatorAccount, createUser, adminKey, request, unique }) => {
     const electronics = await createCategory(request, adminKey, unique, 'Electronics');
     const vehicles = await createCategory(request, adminKey, unique, 'Vehicles');
     const city = await createCity(request, adminKey, unique, 'Lviv');
@@ -606,6 +607,10 @@ test.describe('Provider Profile flow', () => {
     await expect(moderatorChips).toHaveCount(2, { timeout: 5000 });
     await expect(moderatorChips).toContainText([electronics.name, vehicles.name]);
     await expect(accountOverlay(page).getByRole('button', { name: 'Edit' })).toHaveCount(0, { timeout: 5000 });
+    await test.step('creation badge visible to the moderator on the Provider Profile tab', async () => {
+      await expect(accountOverlay(page).getByText('Created through the API')).toBeVisible({ timeout: 5000 });
+      await screenshot(page, 'provider-profile-moderator-creation-badge');
+    });
     await screenshot(page, 'provider-profile-moderator-providerprofile-readonly');
 
     await closeUserOverlay(page);
@@ -1361,7 +1366,7 @@ test.describe('Provider Profile flow', () => {
     });
   });
 
-  test('moderator reports and moderates a review and a reply on a provider\'s profile — report-with-reason popup, merged moderation queue lists both with a working profile link, approve restores both, a link to a deleted profile shows a message and keeps the tab', async ({ pageAs, moderatorAccount, createUser, adminKey, request, unique }) => {
+  test('moderator reports and moderates a review and a reply on a provider\'s profile — report-with-reason popup, merged moderation queue lists both with a working profile link, approve restores both, a link to a deleted profile shows a message and keeps the tab, catalog overlay shows the creation badge', async ({ pageAs, moderatorAccount, createUser, adminKey, request, unique }) => {
     test.setTimeout(180_000);
     const category = await createCategory(request, adminKey, unique, 'Vehicles');
     const city = await createCity(request, adminKey, unique, 'Kyiv');
@@ -1377,6 +1382,9 @@ test.describe('Provider Profile flow', () => {
     await page.goto(deepLink(master.profileId));
     const overlay = page.locator('.provider-profile-catalog-overlay');
     await overlay.waitFor({ timeout: 10000 });
+    await test.step('catalog overlay shows the creation badge to the moderator', async () => {
+      await expect(overlay.getByText('Created through the API')).toBeVisible({ timeout: 5000 });
+    });
     const feedbackPanel = feedbackPanelIn(overlay);
     const replyPanel = feedbackPanel.locator('.feedback-reply-panel').first();
 

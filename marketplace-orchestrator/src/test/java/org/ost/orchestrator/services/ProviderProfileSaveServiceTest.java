@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
-/** Unit tests for {@link ProviderProfileSaveService}, covering transaction composition and concurrency. */
+/** Unit tests for {@link ProviderProfileSaveService} save and delete: audit capture, creation channel, contact upsert, SUPPORT privilege, authorization, stale writes. */
 @ExtendWith(MockitoExtension.class)
 class ProviderProfileSaveServiceTest {
 
@@ -49,13 +49,15 @@ class ProviderProfileSaveServiceTest {
     @Mock private SitemapService sitemapService;
     @Mock private AuthorizationService authorizationService;
     @Mock private PromotionRefreshService promotionRefreshService;
+    @Mock private CreationChannelService creationChannelService;
 
     private ProviderProfileSaveService service;
 
     @BeforeEach
     void setUp() {
         service = new ProviderProfileSaveService(tx, providerProfilePortFactory, auditPortFactory,
-                taxonAssignmentWriteService, contactAccessService, feedbackAccessService, displayEnrichmentService, currentLocaleService, sitemapService, authorizationService, promotionRefreshService);
+                taxonAssignmentWriteService, contactAccessService, feedbackAccessService, displayEnrichmentService, currentLocaleService, sitemapService, authorizationService, promotionRefreshService,
+                creationChannelService);
         lenient().when(tx.execute(this.<Long>callback())).thenAnswer(inv -> {
             TransactionCallback<Long> callback = inv.getArgument(0);
             return callback.doInTransaction(mock(TransactionStatus.class));
@@ -105,6 +107,33 @@ class ProviderProfileSaveServiceTest {
         assertThat(after.about()).isEqualTo("About");
         assertThat(after.categoryIds()).containsExactly(1L, 2L);
         verify(taxonAssignmentWriteService).replace(EntityType.PROVIDER_PROFILE, 100L, Set.of(1L, 2L), 5L);
+    }
+
+    @Test
+    void save_newProfile_recordsItsCreationChannel() {
+        ProviderProfileSaveDto dto = new ProviderProfileSaveDto(null, ProviderKind.MASTER, "About", Set.of(), null, null, null, null, null);
+        when(providerProfilePort.save(dto, ACTOR_ID, ACTOR_ID, false)).thenReturn(100L);
+        when(providerProfilePort.findById(100L)).thenReturn(Optional.of(
+                ProviderProfileDto.builder().id(100L).kind(ProviderKind.MASTER).about("About").build()));
+        stubAvailable(auditPortFactory, auditPort);
+
+        service.save(dto, ACTOR_ID, ACTOR_ID);
+
+        verify(creationChannelService).recordProviderProfile(100L);
+    }
+
+    @Test
+    void save_existingProfile_neverRecordsCreationChannel() {
+        Long profileId = 42L;
+        ProviderProfileSaveDto dto = new ProviderProfileSaveDto(profileId, ProviderKind.SHOP, "New about", Set.of(), null, null, null, null, 1L);
+        ProviderProfileDto before = ProviderProfileDto.builder().id(profileId).kind(ProviderKind.MASTER).about("Old about").build();
+        when(providerProfilePort.findById(profileId)).thenReturn(Optional.of(before), Optional.of(before));
+        when(providerProfilePort.save(dto, ACTOR_ID, ACTOR_ID, false)).thenReturn(profileId);
+        stubAvailable(auditPortFactory, auditPort);
+
+        service.save(dto, ACTOR_ID, ACTOR_ID);
+
+        verifyNoInteractions(creationChannelService);
     }
 
     @Test

@@ -36,6 +36,7 @@ public class ProviderProfileSaveService {
     private final SitemapService                           sitemapService;
     private final AuthorizationService                     authorizationService;
     private final PromotionRefreshService                  promotionRefreshService;
+    private final CreationChannelService                   creationChannelService;
 
     public Long save(@NonNull ProviderProfileSaveDto dto, @NonNull Long targetUserId, @NonNull Long actorId) {
         Long savedId = tx.execute(status -> {
@@ -45,6 +46,9 @@ public class ProviderProfileSaveService {
             authorizationService.requireCanEditAccount(actorId, isNew ? targetUserId : existing.getActorId());
 
             Long id = saveThroughPort(dto, targetUserId, actorId);
+            if (isNew) {
+                creationChannelService.recordProviderProfile(id);
+            }
 
             Set<Long> catIds = dto.categoryIds() != null ? dto.categoryIds() : Set.of();
             taxonAssignmentWriteService.replace(EntityType.PROVIDER_PROFILE, id, catIds, dto.cityTaxonId());

@@ -47,6 +47,7 @@ the module's only business-logic class.
   together in the `WHERE` clause and build the `ORDER BY`/pagination clauses via `query-lib`'s
   `SqlFilterBuilder`/`OrderByBuilder`, listing the scope's pinned groups before the caller's own
   order, or after it when the scope says so.
+- **Creation channel:** `ProviderProfilePort.recordCreationChannel`/`findCreationChannel` → `ProviderProfileService` → `ProviderProfileRepository`, which writes or reads the `created_via` column directly, outside the entity, so an ordinary save never changes it.
 - **Delete:** `delete(id, version)` → `ProviderProfileRepository.delete` runs a real
   `DELETE ... WHERE id = :id AND version = :version`, throwing `StaleWriteException`
   on a stale version — no soft-delete columns, no restore path.

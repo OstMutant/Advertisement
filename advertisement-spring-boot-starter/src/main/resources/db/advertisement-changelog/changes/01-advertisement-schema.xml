@@ -31,6 +31,7 @@
             <column name="updated_at" type="TIMESTAMP WITH TIME ZONE" remarks="Last modification time"/>
             <column name="deleted_at" type="TIMESTAMP WITH TIME ZONE" remarks="Soft-delete timestamp (NULL = active)"/>
             <column name="deleted_by" type="BIGINT" remarks="Who soft-deleted. References user_information(id), no FK"/>
+            <column name="created_via" type="VARCHAR(10)" remarks="SITE / API (CreationChannel): how the advertisement was created, API meaning a delegated pass or an API key; shown only to moderators and administrators; empty when unknown"/>
             <column name="version" type="BIGINT" defaultValueNumeric="0" remarks="Optimistic-lock counter (@Version, checked natively via CrudRepository.save())">
                 <constraints nullable="false"/>
             </column>

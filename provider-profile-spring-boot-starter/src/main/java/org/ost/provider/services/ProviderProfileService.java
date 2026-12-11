@@ -5,6 +5,7 @@ import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.ost.platform.core.ComponentFactory;
+import org.ost.platform.core.model.CreationChannel;
 import org.ost.platform.core.model.EntityType;
 import org.ost.platform.core.model.SqlColumn;
 import org.ost.platform.core.model.SqlPredicate;
@@ -101,6 +102,15 @@ public class ProviderProfileService {
     /** Builds, without running it, the restriction that locks the profile row FOR SHARE until the caller's transaction ends. */
     public SqlPredicate existsPredicate(@NonNull SqlColumn profileId) {
         return repository.existsPredicate(profileId);
+    }
+
+    @Transactional
+    public void recordCreationChannel(@NonNull Long id, @NonNull CreationChannel channel) {
+        repository.updateCreationChannel(id, channel);
+    }
+
+    public Optional<CreationChannel> findCreationChannel(@NonNull Long id) {
+        return repository.findCreationChannel(id);
     }
 
     @Transactional

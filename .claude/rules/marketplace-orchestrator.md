@@ -40,6 +40,7 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
 - `AssistantWriteLimits` — the daily limits on advertisements a delegated pass creates and deletes, per account
   (`AssistantLimitProperties`); `AdvertisementSaveService` counts a creation before the gallery commit, so a refusal leaves
   no moved files, and a deletion only after it succeeded. Any other caller is never counted.
+- `CreationChannelService` — records at creation whether an advertisement or provider profile came through the REST API or the site, and answers that only to an administrator or a moderator; the two save services call it for a new entry only.
 - `AdvertisementAuditEnrichService` — resolves raw category/city taxon ids and `AdKind` into
   display labels for audit timeline/activity diffs, and merges in attachment-domain media
   changes. The 2 i18n-touching lookups (locale, `AdKind` label) go through the
@@ -227,7 +228,7 @@ starter-optionality boundary. Seven so far:
 | `SettingsChangeHook` | `UserSettingsChangedHookImpl` | `SettingsPaginationService` | live `PaginationBar` push (100% Vaadin, nothing to split out) |
 | `CurrentUserHook` | `CurrentUserService` | `AuthContextService` | `SecurityContextHolder` (the actor id, then `UserDto` + saved locale read by it) |
 | `CurrentUserChangeHook` | `UserProfileService`, `UserDeleteService` | `CurrentUserMemo` | the per-request memo of the current user |
-| `CredentialScopeHook` | `AuthorizationService`, `AssistantWriteLimits` | `DelegatedPassCredentialScope` (`marketplace-rest-api`, which grants the marker authority) | `SecurityContextHolder` (is this a delegated pass) |
+| `CredentialScopeHook` | `AuthorizationService`, `AssistantWriteLimits`, `CreationChannelService` | `DelegatedPassCredentialScope` (`marketplace-rest-api`, which grants the marker authorities) | `SecurityContextHolder` (answers whether the request is a delegated pass or came through the REST API) |
 
 None of these seven live in `platform-commons`: all are called only by this module's own Hook
 implementations or services, never a starter, and this module is a mandatory, never-optional

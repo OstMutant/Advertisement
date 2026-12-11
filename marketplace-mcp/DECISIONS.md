@@ -7,6 +7,7 @@ home file instead, then regenerate via `bash docs/architecture/scripts/generate-
 
 - [ADR-004 (docs/api-collections)](../docs/api-collections/DECISIONS.md) — MCP flows are a separate Postman collection run by the shared runner, cover every tool of the server, and log in as the default administrator the application creates at start, and skip the flows that need an administrator when the account is not one
 - [ADR-003 (docs/api-collections)](../docs/api-collections/DECISIONS.md) — The flow runner page is served only behind a property, from the REST module's classpath, and is never switched on by a file a real deployment reuses
+- [ADR-106 (marketplace-app)](../marketplace-app/DECISIONS.md) — A delegated access pass creates and deletes only a limited number of advertisements per account a day
 - [ADR-105 (marketplace-app)](../marketplace-app/DECISIONS.md) — The sign-in server lives inside the application and issues standard passes, so people, the REST API and assistants share one login and the issuer can be replaced
 - [ADR-102 (marketplace-app)](../marketplace-app/DECISIONS.md) — In a cluster the MCP server runs without sessions
 - [ADR-093 (marketplace-app)](../marketplace-app/DECISIONS.md) — External REST API carries no hypermedia — no per-resource links, no action list; agents learn the caller from `getMe` and the operations from the MCP tool list

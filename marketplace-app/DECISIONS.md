@@ -2,6 +2,24 @@
 
 ---
 
+## ADR-107: How an entry was created is stored beside the entity and shown only to moderators and administrators
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Also affects:** marketplace-orchestrator, marketplace-rest-api, advertisement-spring-boot-starter, provider-profile-spring-boot-starter, platform-commons
+
+**Context:** Assistants and scripts create advertisements and provider profiles through the REST API, and a moderator could not tell such an entry from one made by a person on the site. The read objects of both are returned by public REST operations.
+
+**Decision:** The tables `advertisement` and `provider_profile` carry a nullable column `created_via` (`SITE` or `API`, `API` meaning a delegated pass or an API key; empty when unknown). It is written once, by `CreationChannelService`, in the transaction that creates the entry. It is not a property of the entity, so an ordinary save cannot change or erase it, and not a field of any read object, so no public answer carries it. The same service answers it only to a moderator or an administrator, which excludes every pass; the site shows it as a badge on the view screens.
+
+**Consequences:** Entries made before the column have no value and no badge. The value is not in REST or MCP answers; adding it there needs a response of its own for privileged callers. When API keys are removed, `API` means a delegated pass only.
+
+**Rejected alternatives:** A field of the read object (public REST would return it to everyone); an entity property passed through the save (every save signature and request object would change, and an update that forgot to carry it would erase it); deriving it from the audit trail (the trail does not record the credential and is erased after the retention period).
+
+---
+
 ## ADR-106: A delegated access pass creates and deletes only a limited number of advertisements per account a day
 
 **Status:** Accepted

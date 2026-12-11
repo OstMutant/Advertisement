@@ -7,7 +7,7 @@
 
 ## Current state
 
-Ten rate limits. Six values are constants in code (sign-in failures 5 in 15 min; Basic failures 5 in 15 min; failed registrations 5 in 15 min; reviews 10 a day; replies 30 a day; contact reveals 30 in 15 min), four are settings (registrations 10 an hour; API writes 60 a minute; client registrations 20 an hour; URL-client requests 60 a minute). The local stack and the cluster raise two of them by environment variables for the tests.
+Twelve rate limits. Six values are constants in code (sign-in failures 5 in 15 min; Basic failures 5 in 15 min; failed registrations 5 in 15 min; reviews 10 a day; replies 30 a day; contact reveals 30 in 15 min), six are settings (registrations 10 an hour; API writes 60 a minute; client registrations 20 an hour; URL-client requests 60 a minute; and the daily limits of a delegated pass, advertisements created 20 a day and deleted 10 a day per account, `marketplace.assistant-limits.*`). The local stack and the cluster raise two of them by environment variables for the tests.
 
 ## Why change
 

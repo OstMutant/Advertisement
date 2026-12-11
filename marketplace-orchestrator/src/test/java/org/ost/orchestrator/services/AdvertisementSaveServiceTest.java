@@ -33,7 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
-/** {@link AdvertisementSaveService#save} picks captureCreation or captureUpdate and keeps the previous media-snapshot reference when the gallery was not touched. */
+/** Unit tests for {@link AdvertisementSaveService} save and delete: audit capture, creation channel, daily limits, authorization, stale writes, gallery snapshot reference. */
 @ExtendWith(MockitoExtension.class)
 class AdvertisementSaveServiceTest {
 
@@ -53,6 +53,7 @@ class AdvertisementSaveServiceTest {
     @Mock private ActorLookupService actorLookupService;
     @Mock private StorageOrphanWarning storageOrphanWarning;
     @Mock private AssistantWriteLimits assistantWriteLimits;
+    @Mock private CreationChannelService creationChannelService;
 
     private AdvertisementSaveService service;
 
@@ -60,7 +61,8 @@ class AdvertisementSaveServiceTest {
     void setUp() {
         service = new AdvertisementSaveService(tx, advertisementPortFactory, auditPortFactory,
                 taxonLookupService, taxonAssignmentWriteService, attachmentSnapshotReaderService, attachmentSoftDeleteService,
-                sitemapService, authorizationService, actorLookupService, storageOrphanWarning, assistantWriteLimits);
+                sitemapService, authorizationService, actorLookupService, storageOrphanWarning, assistantWriteLimits,
+                creationChannelService);
         lenient().when(tx.execute(this.<Long>callback())).thenAnswer(inv -> {
             TransactionCallback<Long> callback = inv.getArgument(0);
             return callback.doInTransaction(mock(TransactionStatus.class));
@@ -105,6 +107,33 @@ class AdvertisementSaveServiceTest {
         AdvertisementSnapshotDto after = (AdvertisementSnapshotDto) afterCaptor.getValue();
         assertThat(after.title()).isEqualTo("Title");
         assertThat(after.categoryIds()).containsExactly(1L, 2L);
+    }
+
+    @Test
+    void save_newAdvertisement_recordsItsCreationChannel() {
+        AdvertisementSaveDto dto = new AdvertisementSaveDto(null, "Title", "Desc", AdKind.OFFER, Set.of(), null, null);
+        when(advertisementPort.save(dto)).thenReturn(100L);
+        when(advertisementPort.findById(100L)).thenReturn(Optional.of(
+                AdvertisementInfoDto.builder().id(100L).title("Title").description("Desc").build()));
+        stubAvailable(auditPortFactory, auditPort);
+
+        service.save(dto, ACTOR_ID, ref -> null);
+
+        verify(creationChannelService).recordAdvertisement(100L);
+    }
+
+    @Test
+    void save_existingAdvertisement_neverRecordsCreationChannel() {
+        Long adId = 42L;
+        AdvertisementSaveDto dto = new AdvertisementSaveDto(adId, "New Title", "New Desc", AdKind.OFFER, Set.of(), null, null);
+        AdvertisementInfoDto info = AdvertisementInfoDto.builder().id(adId).title("Old").description("Old").build();
+        when(advertisementPort.findById(adId)).thenReturn(Optional.of(info));
+        when(advertisementPort.save(dto)).thenReturn(adId);
+        stubAvailable(auditPortFactory, auditPort);
+
+        service.save(dto, ACTOR_ID, ref -> null);
+
+        verifyNoInteractions(creationChannelService);
     }
 
     @Test

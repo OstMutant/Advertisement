@@ -32,7 +32,7 @@ Order, because tests, CI and scripts depend on keys today:
 1. Client credentials in the sign-in module, with each such client bound to one local account (not enabled today: only the authorization code and refresh token grants are used). To verify first: how the bound account maps through the issuer and subject table.
 2. An administrator scope granted only to pre-registered clients (Swagger, Postman, the runner page, CI), never to self-registered ones.
 3. Move the callers: Swagger UI declares an OAuth scheme, Postman uses its OAuth 2.0 type, the runner page signs in through the browser, `run-flows.mjs`, CI, the tests of `integration-tests`, the Playwright specs that issue keys and the local `.mcp.json` connection use passes.
-4. Remove API keys: the REST operations and their MCP tools, the HTTP Basic chain, the API keys tab of the account overlay, the table (a Liquibase change in the owning starter), the MCP README.
+4. Remove API keys: the REST operations and their MCP tools, the HTTP Basic chain, the API keys tab of the account overlay, the table (a Liquibase change in the owning starter), the MCP README, the `API_KEY` authority of the key requests (`CredentialScopeHook.isApiRequest` then equals `isDelegatedPass`, so one of the two goes).
 
 Decision records to change with `/record-decision`, in the commits that make them untrue: the API key authentication decision (it keeps keys for scripting and rejects client credentials), the sign-in decision (it leaves the fate of keys open and refuses administrator operations to every pass), the HTTP Basic decision and the API keys tab decision.
 

@@ -17,6 +17,7 @@ import org.ost.marketplace.ui.views.components.audit.EntityActivityOverlay;
 import org.ost.marketplace.ui.views.services.NotificationService;
 import org.ost.orchestrator.services.AuditQueryService;
 import org.ost.orchestrator.services.ContactAccessService;
+import org.ost.orchestrator.services.CreationChannelService;
 import org.ost.orchestrator.services.ProviderProfileReadService;
 import org.ost.orchestrator.services.ProviderProfileSaveService;
 import org.ost.orchestrator.services.TaxonLookupService;
@@ -58,6 +59,7 @@ class ProviderProfileViewModeHandlerTest {
     @Mock private AuditQueryService auditQueryService;
     @Mock private EntityActivityOverlay entityActivityOverlay;
     @Mock private TaxonLookupService taxonLookupService;
+    @Mock private CreationChannelService creationChannelService;
     @Mock private LocaleProvider localeProvider;
     @Mock(answer = Answers.RETURNS_SMART_NULLS) private I18nService i18n;
 
@@ -66,7 +68,8 @@ class ProviderProfileViewModeHandlerTest {
     @BeforeEach
     void setUp() {
         handler = new ProviderProfileViewModeHandler(saveService, readService, access, notificationService, metaPanelFactory,
-                contactService, auditQueryService, entityActivityOverlay, taxonLookupService, localeProvider, i18n);
+                contactService, auditQueryService, entityActivityOverlay, taxonLookupService, creationChannelService,
+                localeProvider, i18n);
         lenient().when(localeProvider.getCurrentLocale()).thenReturn(Locale.ENGLISH);
         lenient().when(metaPanelFactory.build(any())).thenReturn(new EntityMetaPanel(i18n));
     }

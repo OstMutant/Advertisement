@@ -4,6 +4,7 @@ import lombok.NonNull;
 import org.ost.platform.advertisement.dto.AdvertisementFilterDto;
 import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
 import org.ost.platform.advertisement.dto.AdvertisementSaveDto;
+import org.ost.platform.core.model.CreationChannel;
 import org.springframework.data.domain.Sort;
 
 import java.util.List;
@@ -38,4 +39,10 @@ public interface AdvertisementPort {
 
     /** Nulls {@code updated_by}/{@code deleted_by} on every advertisement referencing any of {@code userIds}. */
     void clearActorReferences(@NonNull Set<Long> userIds);
+
+    /** Stores how the entry was created. */
+    void recordCreationChannel(@NonNull Long id, @NonNull CreationChannel channel);
+
+    /** How the entry was created; empty when unknown or when there is no such entry. */
+    Optional<CreationChannel> findCreationChannel(@NonNull Long id);
 }

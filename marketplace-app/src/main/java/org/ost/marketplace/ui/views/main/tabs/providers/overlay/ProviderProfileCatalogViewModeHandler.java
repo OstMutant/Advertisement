@@ -22,11 +22,14 @@ import org.ost.marketplace.ui.views.main.tabs.providers.ProviderProfileDeleteUti
 import org.ost.marketplace.ui.views.rules.I18nParams;
 import org.ost.marketplace.ui.views.services.AppLinkService;
 import org.ost.marketplace.ui.views.services.NotificationService;
+import org.ost.marketplace.ui.views.utils.CreationChannelBadgeUtil;
 import org.ost.marketplace.ui.views.utils.HtmlExcerptUtil;
 import org.ost.marketplace.ui.views.utils.ShareUtil;
 import org.ost.marketplace.ui.views.utils.TaxonChipRowUtil;
+import org.ost.orchestrator.services.CreationChannelService;
 import org.ost.orchestrator.services.ProviderProfileSaveService;
 import org.ost.orchestrator.services.TaxonLookupService;
+import org.ost.platform.core.model.CreationChannel;
 import org.ost.platform.core.model.EntityRef;
 import org.ost.platform.core.model.EntityType;
 import org.ost.platform.providerprofile.dto.ProviderProfileDto;
@@ -59,6 +62,7 @@ public class ProviderProfileCatalogViewModeHandler extends AbstractViewOverlayMo
     private final I18nService                i18nService;
     private final ProviderProfileSaveService providerProfileSaveService;
     private final TaxonLookupService         taxonLookupService;
+    private final CreationChannelService     creationChannelService;
     private final LocaleProvider             localeProvider;
     private final AppLinkService             appLinkService;
     private final NotificationService        notificationService;
@@ -98,6 +102,11 @@ public class ProviderProfileCatalogViewModeHandler extends AbstractViewOverlayMo
         TaxonChipRowUtil.buildChipRow(textCard, taxons, TaxonType.CITY, "provider-profile-city-chips",
                 "provider-profile-city-chip", getValue(PROVIDER_PROFILE_OVERLAY_FIELD_CITY));
         textCard.add(kindBadge);
+        if (access.isPrivileged()) {
+            creationChannelService.findForProviderProfile(access.getCurrentUserId(), profile.getId())
+                    .filter(CreationChannel.API::equals)
+                    .ifPresent(_ -> textCard.add(CreationChannelBadgeUtil.build(getValue(ENTRY_CREATED_VIA_API))));
+        }
 
         ContactRevealPanel contactPanel = contactRevealPanelFactory.build(ContactRevealPanel.Parameters.builder()
                 .entityRef(new EntityRef(EntityType.PROVIDER_PROFILE, profile.getId()))

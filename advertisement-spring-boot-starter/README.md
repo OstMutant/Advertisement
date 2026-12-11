@@ -46,6 +46,7 @@ module's only business-logic class.
   → `AdvertisementRepository.softDelete` issues a version-checked `UPDATE` setting `deleted_at`/
   `deleted_by`, throwing `StaleWriteException` when no not-yet-deleted row matches both id and
   version.
+- **Creation channel:** `AdvertisementPort.recordCreationChannel`/`findCreationChannel` → `AdvertisementService` → `AdvertisementRepository`, which writes or reads the `created_via` column directly, outside the entity, so an ordinary save never changes it.
 - **Scheduled cleanup:** `AdvertisementAutoConfiguration`'s `SchedulingConfigurer` fires a
   `CronTrigger` (from `CleanupProperties`) that calls `AdvertisementService.cleanup(retentionDays)`
   → `AdvertisementRepository.deleteOlderThan` hard-deletes soft-deleted rows past the retention

@@ -7,6 +7,7 @@ import org.ost.platform.advertisement.dto.AdvertisementFilterDto;
 import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
 import org.ost.platform.advertisement.dto.AdvertisementSaveDto;
 import org.ost.platform.advertisement.spi.AdvertisementPort;
+import org.ost.platform.core.model.CreationChannel;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -69,5 +70,16 @@ public class AdvertisementPortImpl implements AdvertisementPort {
     @Transactional
     public void clearActorReferences(@NonNull Set<Long> userIds) {
         service.clearActorReferences(userIds);
+    }
+
+    @Override
+    @Transactional
+    public void recordCreationChannel(@NonNull Long id, @NonNull CreationChannel channel) {
+        service.recordCreationChannel(id, channel);
+    }
+
+    @Override
+    public Optional<CreationChannel> findCreationChannel(@NonNull Long id) {
+        return service.findCreationChannel(id);
     }
 }

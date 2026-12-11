@@ -16,7 +16,7 @@ any of them. No business logic lives here — only the shapes other modules agre
   `AuthServerScopes` (the scopes the sign-in server grants that other modules decide by),
   `AuthServerSwitch` (the property that switches the sign-in server on),
   `AuthServerParameters` (request parameter names the server and the site agree on),
-  `core.model` (`ActionType`, `ChangeEntry`, `EntityRef`, `EntityType`, `SqlColumn`, `SqlPredicate`,
+  `core.model` (`ActionType`, `ChangeEntry`, `CreationChannel`, `EntityRef`, `EntityType`, `SqlColumn`, `SqlPredicate`,
   `SupportedLocales`), `core.config`
   (`CleanupProperties`), `core.spi` (`CurrentActorHook`), `core.validation` (`ValidRange`).
 - **`counter.*`** — `Counter` and `CounterDefinition` (a named counter with a window), `InMemoryCounter` (the fallback that counts in the memory of the instance), `counter.spi` (`CounterPort`).

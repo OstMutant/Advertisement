@@ -98,6 +98,9 @@ public enum I18nKey {
     ENTITY_META_CREATED("entity.meta.created"),
     ENTITY_META_UPDATED("entity.meta.updated"),
 
+    // === Entry creation channel (moderator and administrator badge) ===
+    ENTRY_CREATED_VIA_API("entry.createdVia.api"),
+
     // === Provider Profile Overlay (AccountOverlay tab) ===
     PROVIDER_PROFILE_OVERLAY_VALIDATION_KIND_REQUIRED("providerProfile.overlay.validation.kind.required"),
     PROVIDER_PROFILE_OVERLAY_VALIDATION_ABOUT_LENGTH("providerProfile.overlay.validation.about.length"),

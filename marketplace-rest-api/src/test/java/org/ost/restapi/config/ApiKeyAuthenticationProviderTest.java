@@ -6,7 +6,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.ost.orchestrator.services.ApiKeyManagementService;
+import org.ost.orchestrator.spi.CredentialScopeHook;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 import org.springframework.security.oauth2.server.resource.authentication.BearerTokenAuthenticationToken;
 
@@ -24,7 +26,7 @@ class ApiKeyAuthenticationProviderTest {
     @InjectMocks private ApiKeyAuthenticationProvider provider;
 
     @Test
-    void knownKey_authenticatesTheActorWithoutAuthorities() {
+    void knownKey_authenticatesTheActorWithTheApiKeyAuthority() {
         when(apiKeyManagementService.resolveActorId("raw-key")).thenReturn(Optional.of(42L));
 
         Authentication result = provider.authenticate(new BearerTokenAuthenticationToken("raw-key"));
@@ -32,7 +34,9 @@ class ApiKeyAuthenticationProviderTest {
         assertThat(result.isAuthenticated()).isTrue();
         assertThat(result.getPrincipal()).isEqualTo(42L);
         assertThat(result.getName()).isEqualTo("42");
-        assertThat(result.getAuthorities()).isEmpty();
+        assertThat(result.getAuthorities())
+                .extracting(GrantedAuthority::getAuthority)
+                .containsExactly(CredentialScopeHook.API_KEY_AUTHORITY);
     }
 
     @Test

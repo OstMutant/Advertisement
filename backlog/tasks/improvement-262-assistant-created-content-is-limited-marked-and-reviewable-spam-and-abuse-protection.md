@@ -53,7 +53,7 @@ Accepted limits of the design:
 
 Out of scope: a moderation queue for advertisements and profiles; removing API keys (improvement-271).
 
-## Phases (checked against the code, rules and decisions on 2026-12-11; phase 1 implemented)
+## Phases (checked against the code, rules and decisions on 2026-12-11; phases 1 and 2 implemented)
 
 Order: limits (no schema, no UI change), then the mark (schema, one small UI element), then restore (the largest). Each step is approved on its own. A phase is done when `bash scripts/build-and-test.sh --unit --integration --sandbox` and the full Playwright run are green; the next phase starts only then.
 
@@ -101,20 +101,25 @@ Tests: the 20th creation passes and the 21st gets 429 with `Retry-After`, leavin
 
 Verification, 2026-12-11: 1421 unit and 1636 integration tests passed; full Playwright run 79 passed, 1 flaky (a provider profile deep link not shown within 10 s, passed on retry), 6 skipped.
 
-### Phase 2: the source mark
+### Phase 2: the source mark (done 2026-12-11)
 
-| Step | What | Where |
-|---|---|---|
-| 2.1 | Nullable column `created_via` (`SITE`, `API`) with `remarks`; existing rows stay empty, their origin is unknown | one new changelog in each of the two starters |
-| 2.2 | The port `save` takes the source as its own argument; the entity keeps the stored value on update | both ports and services |
-| 2.3 | The hook tells whether the request came through the REST API (a pass or a key); the key provider grants the marker | `CredentialScopeHook`, `marketplace-rest-api/.../config` |
-| 2.4 | A port read of the source by id and an orchestrator method that answers only a moderator or an administrator | ports, orchestrator |
-| 2.5 | A badge "created through the API" in the advertisement and provider profile view overlays, English and Ukrainian | `marketplace-app` |
-| 2.6 | Tests, module rules, architecture map | |
+The column is not a property of the entities and no save signature or DTO changes: an update through `CrudRepository.save` writes only mapped properties, so it cannot erase the mark (this replaces finding 1), and `ProviderProfilePort.save` already has four parameters. The owner decided to add the column to the existing `01` change file of each starter, as the project is not in production: an existing database fails the checksum and is recreated (`--reset-only-db`).
 
-Not added to REST or MCP answers.
+| Step | What | Where | Who |
+|---|---|---|---|
+| 2.1 | Done 2026-12-11. Nullable column `created_via VARCHAR(10)` with `remarks` on `advertisement` and `provider_profile`; older rows stay empty | `01-advertisement-schema.xml`, `01-provider-profile-schema.xml` | Haiku |
+| 2.2 | Done 2026-12-11. Enum `CreationChannel { SITE, API }`; both ports get `recordCreationChannel(id, channel)` and `Optional<CreationChannel> findCreationChannel(id)`; repository statements | `platform-commons`, both starters | Haiku |
+| 2.3 | Done 2026-12-11. `CredentialScopeHook.isApiRequest()`: true for a pass or an API key; the key provider grants a marker authority `API_KEY` | `CredentialScopeHook`, `DelegatedPassCredentialScope`, `ApiKeyAuthenticationProvider` | main thread |
+| 2.4 | Done 2026-12-11. Both save services record the channel on a create, in the same transaction; new `CreationChannelService` answers only a moderator or an administrator, one method per domain | `marketplace-orchestrator` | main thread |
+| 2.5 | Done 2026-12-11. A badge "Created through the API" for moderators and administrators, English and Ukrainian | `AdvertisementViewOverlayModeHandler`, `ProviderProfileViewModeHandler`, `ProviderProfileCatalogViewModeHandler` | Haiku |
+| 2.6 | Done 2026-12-11. Tests (below) | | Haiku from this list |
+| 2.7 | Done 2026-12-11. Module rules, `/sync-docs`, full test run and Playwright | | main thread |
 
-Tests: UI creation stores `SITE`, a pass and a key store `API`; an edit by the other way and a snapshot restore keep the value; a moderator sees the badge, the owner, another user and an anonymous visitor do not; no public REST answer contains the field.
+Not added to REST or MCP answers; `/record-decision` is not needed unless the design changes.
+
+Tests: a create in the UI records `SITE`, with a pass and with a key `API`; an edit through the other way and a snapshot restore keep the value; an older row has none; `CreationChannelService` answers a moderator and an administrator and nobody else, a moderator's pass included; no public REST answer contains the field; Playwright, as steps of existing scenarios: spec 05 (a moderator sees the badge on an advertisement created with a key, its owner and an anonymous visitor do not, an advertisement created in the UI has none) and spec 04 (the badge on both provider profile screens, the account view and the catalog overlay).
+
+Verification, 2026-12-11: 1440 unit and 1645 integration tests passed; full Playwright run 80 passed, 6 skipped.
 
 ### Phase 3: restore a deleted advertisement
 
@@ -172,4 +177,4 @@ Tests: restore brings back text, categories, city and exactly the photos present
 - haiku_decomposition_used: n/a
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
-- adrs_referenced: ADR-106 (marketplace-app)
+- adrs_referenced: ADR-106 (marketplace-app), ADR-107 (marketplace-app)

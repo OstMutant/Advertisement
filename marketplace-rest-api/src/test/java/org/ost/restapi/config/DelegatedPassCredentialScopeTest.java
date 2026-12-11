@@ -37,6 +37,39 @@ class DelegatedPassCredentialScopeTest {
         assertThat(scope.isDelegatedPass()).isTrue();
     }
 
+    @Test
+    void authenticationWithTheApiKeyAuthority_isNoDelegatedPass() {
+        authenticateWith(CredentialScopeHook.API_KEY_AUTHORITY);
+
+        assertThat(scope.isDelegatedPass()).isFalse();
+    }
+
+    @Test
+    void noAuthentication_isNoApiRequest() {
+        assertThat(scope.isApiRequest()).isFalse();
+    }
+
+    @Test
+    void authenticationWithOtherAuthorities_isNoApiRequest() {
+        authenticateWith("ROLE_USER", "SCOPE_marketplace.own");
+
+        assertThat(scope.isApiRequest()).isFalse();
+    }
+
+    @Test
+    void delegatedPass_isAnApiRequest() {
+        authenticateWith("SCOPE_marketplace.own", CredentialScopeHook.DELEGATED_PASS_AUTHORITY);
+
+        assertThat(scope.isApiRequest()).isTrue();
+    }
+
+    @Test
+    void apiKeyAuthority_isAnApiRequest() {
+        authenticateWith(CredentialScopeHook.API_KEY_AUTHORITY);
+
+        assertThat(scope.isApiRequest()).isTrue();
+    }
+
     private static void authenticateWith(String... authorities) {
         SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("42", "credentials", authorities));
     }

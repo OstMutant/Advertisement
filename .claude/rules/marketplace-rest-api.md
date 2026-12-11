@@ -84,10 +84,10 @@ Java package root: `org.ost.restapi`
   `BearerChallengeEntryPoint` (answers an unauthenticated `/api/**` request with 401 and a Bearer
   challenge), `BearerAuthenticationFailureHandler` (503 when the signing keys cannot be fetched), `InsufficientScopeAccessDeniedHandler`
   (403 `insufficient_scope`), `ApiKeyAuthenticationProvider` (resolves a bearer API key into
-  a `PreAuthenticatedAuthenticationToken` carrying a plain `Long` user id — the standard Spring
+  a `PreAuthenticatedAuthenticationToken` carrying a plain `Long` user id and the API key authority — the standard Spring
   Security type for an identity already verified by an external mechanism), `PassDecoderFactory` and
   `JwtActorAuthenticationConverter` (validate a signed pass and turn it into the same token for the local account its issuer and subject name, with its scopes and the delegated-pass authority),
-  `DelegatedPassCredentialScope` (implements the orchestrator's `CredentialScopeHook` from the marker authority), `RestApiAuthProperties` (`marketplace.auth.*`, the optional `jwk-set-uri` included), `FilterErrorResponse` (the JSON error body of every refusal decided in the filters), `OpenApiConfig`
+  `DelegatedPassCredentialScope` (implements the orchestrator's `CredentialScopeHook` from the marker authorities, answering both "is a delegated pass" and "is an API request"), `RestApiAuthProperties` (`marketplace.auth.*`, the optional `jwk-set-uri` included), `FilterErrorResponse` (the JSON error body of every refusal decided in the filters), `OpenApiConfig`
   (declares the `bearerKey`/`basicAuth` `@SecurityScheme`s springdoc renders in Swagger UI, matching
   the two chains' real authentication)
 

@@ -24,12 +24,15 @@ import org.ost.marketplace.ui.views.components.ContactRevealPanel;
 import org.ost.marketplace.ui.views.components.EntityMetaPanel;
 import org.ost.marketplace.ui.views.services.AppLinkService;
 import org.ost.marketplace.ui.views.services.NotificationService;
+import org.ost.marketplace.ui.views.utils.CreationChannelBadgeUtil;
 import org.ost.marketplace.ui.views.utils.ShareUtil;
 import org.ost.marketplace.ui.views.utils.TaxonChipRowUtil;
 import org.ost.platform.core.ComponentFactory;
 import org.ost.marketplace.ui.core.Configurable;
 import org.ost.orchestrator.services.AttachmentMediaService;
+import org.ost.orchestrator.services.CreationChannelService;
 import org.ost.orchestrator.services.TaxonLookupService;
+import org.ost.platform.core.model.CreationChannel;
 import org.ost.platform.taxon.model.TaxonType;
 import org.ost.marketplace.ui.views.rules.I18nParams;
 import org.springframework.context.annotation.Scope;
@@ -62,6 +65,7 @@ public class AdvertisementViewOverlayModeHandler extends AbstractViewOverlayMode
     private final AttachmentMediaService                            attachmentMediaService;
     private final ComponentFactory<AttachmentGalleryService>      galleryServiceFactory;
     private final TaxonLookupService                                taxonLookupService;
+    private final CreationChannelService                            creationChannelService;
     private final LocaleProvider                                    localeProvider;
     private final AppLinkService                                    appLinkService;
     private final NotificationService                               notificationService;
@@ -99,6 +103,11 @@ public class AdvertisementViewOverlayModeHandler extends AbstractViewOverlayMode
                 "advertisement-city-chip", getValue(ADVERTISEMENT_OVERLAY_FIELD_CITY));
 
         textCard.add(buildAdKindBadge(params.getAd()));
+        if (access.isPrivileged()) {
+            creationChannelService.findForAdvertisement(access.getCurrentUserId(), params.getAd().getId())
+                    .filter(CreationChannel.API::equals)
+                    .ifPresent(_ -> textCard.add(CreationChannelBadgeUtil.build(getValue(ENTRY_CREATED_VIA_API))));
+        }
 
         Div viewBody = new Div(textCard);
         if (attachmentMediaService.isAvailable()) {

@@ -24,15 +24,18 @@ import org.ost.marketplace.ui.views.components.overlay.BreadcrumbStep;
 import org.ost.marketplace.ui.views.components.dialogs.ConfirmActionDialog;
 import org.ost.marketplace.ui.views.rules.I18nParams;
 import org.ost.marketplace.ui.views.services.NotificationService;
+import org.ost.marketplace.ui.views.utils.CreationChannelBadgeUtil;
 import org.ost.marketplace.ui.views.utils.TaxonChipRowUtil;
 import org.ost.orchestrator.services.AuditQueryService;
 import org.ost.orchestrator.services.ContactAccessService;
+import org.ost.orchestrator.services.CreationChannelService;
 import org.ost.orchestrator.services.ProviderProfileReadService;
 import org.ost.orchestrator.services.ProviderProfileSaveService;
 import org.ost.orchestrator.services.TaxonLookupService;
 import org.ost.platform.contact.dto.ContactInfoDto;
 import org.ost.platform.contact.dto.ContactViewCountDto;
 import org.ost.platform.contact.model.ContactChannel;
+import org.ost.platform.core.model.CreationChannel;
 import org.ost.platform.core.model.EntityRef;
 import org.ost.platform.core.model.EntityType;
 import org.ost.platform.providerprofile.dto.ProviderProfileDto;
@@ -74,6 +77,7 @@ public class ProviderProfileViewModeHandler extends AbstractViewOverlayModeHandl
     private final AuditQueryService          auditQueryService;
     private final EntityActivityOverlay      entityActivityOverlay;
     private final TaxonLookupService         taxonLookupService;
+    private final CreationChannelService     creationChannelService;
     private final LocaleProvider             localeProvider;
     @Getter
     private final I18nService                i18nService;
@@ -129,6 +133,11 @@ public class ProviderProfileViewModeHandler extends AbstractViewOverlayModeHandl
         TaxonChipRowUtil.buildChipRow(card, taxons, TaxonType.CITY, "provider-profile-city-chips",
                 "provider-profile-city-chip", getValue(PROVIDER_PROFILE_OVERLAY_FIELD_CITY));
         card.add(kindBadge);
+        if (access.isPrivileged()) {
+            creationChannelService.findForProviderProfile(access.getCurrentUserId(), profile.getId())
+                    .filter(CreationChannel.API::equals)
+                    .ifPresent(_ -> card.add(CreationChannelBadgeUtil.build(getValue(ENTRY_CREATED_VIA_API))));
+        }
         card.add(metaPanelFactory.build(EntityMetaPanel.Parameters.overlay(profile.getCreatedAt(), profile.getUpdatedAt())));
         return card;
     }

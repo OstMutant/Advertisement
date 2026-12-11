@@ -20,16 +20,18 @@
  *     administrator timeline of the owner -> restore v1 (diff, view, card).
  *   - "userUk creates, edits and restores advertisement -- ...": same story in Ukrainian without the
  *     rich-text and breadcrumb extras.
- *   - "moderatorEn edits EN advertisement -- ...": owner creates -> moderator edits (discard, saves,
- *     badge) -> media add and replace -> moderator timeline check.
+ *   - "moderatorEn edits EN advertisement -- ...": owner creates -> moderator views (no creation
+ *     badge on a UI-created advertisement) -> moderator edits (discard, saves, badge) -> media add and
+ *     replace -> moderator timeline check.
  *   - "userEn and moderatorEn edit the same advertisement in two sessions -- ...": stale save shows
- *     the conflict notification, the first save wins.
+ *     the conflict notification, the first save wins; in view mode the moderator sees the creation
+ *     badge of the API-created advertisement, the owner and an anonymous visitor do not.
  *   - "adminEn edits UK advertisement -- ...": category added and removed, city, listing type, media
  *     replace, timeline check with the category name resolved.
  *   - "userEn verifies lightbox -- ...": YouTube to image blanks the iframe, WebM to image stops video.
  *   - "adminEn verifies long description -- ...": activity diff collapsible value, truncated card.
  *   - "userEn opens a deep link -- ...": /ads/:id overlay, share button, upload after the direct visit, own URL in sitemap.xml,
- *     crawler meta tags, history Back, Ukrainian category chip for a Ukrainian user.
+ *     crawler meta tags and JSON-LD, card click and browser Back, Ukrainian category chip for a Ukrainian user.
  *   - boundary (PW_FULL): "maxEn/maxUk creates and edits max-content advertisement -- ...".
  * Usage: run via the Playwright test runner -- `bash playwright/run.sh 05-marketplace-
  *   advertisement-flow --ux` (runs alone or with any other spec), or as part of the full e2e suite
@@ -335,7 +337,7 @@ test.describe('Advertisement flow', () => {
     });
   });
 
-  test('moderatorEn edits EN advertisement — discard, two saves with activity diff, add and replace media, timeline check', async ({ createUser, pageAs, unique }) => {
+  test('moderatorEn edits EN advertisement — view mode has no creation badge on a UI-created advertisement, discard, two saves with activity diff, add and replace media, timeline check', async ({ createUser, pageAs, unique }) => {
     test.setTimeout(LONG_TEST_TIMEOUT);
     const owner = await createUser();
     const moderator = await createUser({ role: 'MODERATOR' });
@@ -350,6 +352,11 @@ test.describe('Advertisement flow', () => {
     const page = await pageAs(moderator);
     await stubYoutubeEmbed(page);
     await filterAdsByTag(page, tag);
+    await test.step('moderator view mode — no creation badge on an advertisement created in the UI', async () => {
+      const viewOverlay = await openCardOverlay(page, cardByTitle(page, original.title), 'adv-moderatoren-view');
+      await expect(viewOverlay.getByText('Created through the API')).toHaveCount(0);
+      await closeOverlay(page);
+    });
     await runEditAdvertisementFlow(page, expect, {
       originalTitle:       original.title,
       originalDescription: original.description,
@@ -369,7 +376,7 @@ test.describe('Advertisement flow', () => {
     await assertTimelineHasRows(page, expect, { action: 'updated', entityType: 'advertisement', minCount: 4, allFieldsText: [updated.title], actorText: moderator.name, screenshotName: 'timeline-moderatoren-edit-ad' });
   });
 
-  test('userEn and moderatorEn edit the same advertisement in two sessions — stale save shows conflict, first save wins', async ({ request, createUser, moderatorAccount, pageAs, unique }) => {
+  test('userEn and moderatorEn edit the same advertisement in two sessions — stale save shows conflict, first save wins, creation badge in view mode only for the moderator, anonymous visitor sees none', async ({ request, createUser, moderatorAccount, pageAs, page: anonymousPage, unique }) => {
     const owner = await createUser();
     const title = unique('Concurrent Edit Conflict Ad');
     await createAdViaApi(request, owner, { title, description: 'Ad for optimistic locking conflict test.' });
@@ -381,10 +388,25 @@ test.describe('Advertisement flow', () => {
 
     // Both sessions open the same ad for edit before either one saves — both load the same version.
     const overlay1 = await openCardOverlay(page, cardByTitle(page, title), 'adv-conflict-session1');
+    await test.step('owner view mode — no creation badge', async () => {
+      await expect(overlay1.getByText('Created through the API')).toHaveCount(0);
+    });
     await switchToEditMode(page, overlay1, 'adv-conflict-session1');
 
     const overlay2 = await openCardOverlay(page2, cardByTitle(page2, title), 'adv-conflict-session2');
+    await test.step('moderator view mode — creation badge shown for the API-created advertisement', async () => {
+      await expect(overlay2.getByText('Created through the API')).toBeVisible({ timeout: 5000 });
+      await screenshot(page2, 'adv-conflict-session2-moderator-view-badge');
+    });
     await switchToEditMode(page2, overlay2, 'adv-conflict-session2');
+
+    await test.step('anonymous visitor view mode — no creation badge', async () => {
+      await anonymousPage.goto('/');
+      await filterAdsByTag(anonymousPage, title);
+      const anonymousOverlay = await openCardOverlay(anonymousPage, cardByTitle(anonymousPage, title), 'adv-conflict-anonymous');
+      await expect(anonymousOverlay.getByText('Created through the API')).toHaveCount(0);
+      await closeOverlay(anonymousPage);
+    });
 
     // Session 1 saves first — succeeds, bumps the version.
     await overlay1.getByTestId('advertisement-overlay-field-title').locator('input').fill(`${title} - saved first`);
