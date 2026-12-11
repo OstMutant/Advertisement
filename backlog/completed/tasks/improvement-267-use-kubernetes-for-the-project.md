@@ -596,7 +596,7 @@ Step 6.4, done 2026-12-02 (committed; the browser suite passed with 71 passed an
 ### Phase 7: Fixes from external code reviews (2026-11-30; points 3-10 done)
 
 Each point checked in the code. Points 1 (compose build context) and 2 (`clean.bat`) moved to
-[improvement-268](../../tasks/improvement-268-improvements-found-by-external-reviews.md).
+[improvement-268](improvement-268-improvements-found-by-external-reviews.md).
 
 3. `scripts/k8s.sh` under the activity monitor: no profile, and one result block only at the end. Fix: a success block after each step in `scripts/k8s/run.sh`; profile, labels, descriptions and step order in `scripts/activity-monitor/run.sh`; its README and the script rules.
 4. `scripts/ci/dagu/ci.yaml`: the `e2e` teardown leaves the volume `ci-marketplace-app-jar`. Fix: remove it there, as `api_flows` does.

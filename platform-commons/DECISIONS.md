@@ -695,6 +695,8 @@ is in hand). `DefaultAuditPort.getSnapshotContent()` forwards `targetClass` stra
 
 ## ADR-024: Snapshot schema versioning — a real `schemaVersion` field everywhere, no reflection
 **Status:** Accepted
+
+**Applied:** 1
 **Verified:** 2026-11-15
 
 **Context:** Field renames or type changes in `AuditableSnapshot` implementations (and in the

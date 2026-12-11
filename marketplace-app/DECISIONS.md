@@ -32,7 +32,7 @@
 
 **Status:** Accepted
 
-**Applied:** 1
+**Applied:** 2
 
 **Context:** failure notifications showed exception messages, so an outage put database and storage addresses and library texts on screen, and some failures were reported as a wrong password or a taken e-mail.
 
@@ -178,7 +178,7 @@
 
 **Changed:** 2026-12-10
 
-**Applied:** 2
+**Applied:** 3
 
 **Also affects:** user-spring-boot-starter, feedback-spring-boot-starter, counter-spring-boot-starter
 
@@ -440,7 +440,7 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Verified:** 2026-12-09
 
-**Applied:** 5
+**Applied:** 6
 
 **Also affects:** marketplace-rest-api
 
@@ -1630,7 +1630,7 @@ catch-all, as a discipline/process rule rather than a global switch.
 
 **Verified:** 2026-12-10
 
-**Applied:** 2
+**Applied:** 3
 
 **Context:** Rate limiting (`RateLimiter` in `platform-commons`, over an in-memory Caffeine counter or, with the shared switch on, over a counter in the database) guards the sign-in
 password check (`LoginAttemptLimiter` in `marketplace-orchestrator`) and `UserService.register()` (`org.ost.user.services`).

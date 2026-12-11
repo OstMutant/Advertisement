@@ -6,7 +6,7 @@
 
 **Changed:** 2026-12-10
 
-**Applied:** 1
+**Applied:** 2
 
 **Also affects:** platform-commons, marketplace-orchestrator, marketplace-rest-api, marketplace-app, user-spring-boot-starter, feedback-spring-boot-starter, auth-spring-boot-starter, scripts
 

@@ -98,7 +98,6 @@ ADR-007. Unblocks `improvement-073`'s external API scope. See `completed/BACKLOG
 
 | Priority | Tier | Tasks (in execution order) | One pass = |
 |---|---|---|---|
-| Top | 🟡 | 268 | improvement-268 — improvements found by external reviews: the compose start that cannot build, modules a clean misses, descending sorts against their indexes, the missing ETag of feedback |
 | Top | 🟡 | 269 | improvement-269 — six small review fixes (no enrichment for an empty REST page, `@Min(0)` on `page` everywhere, the MCP reply-deletion description, a tab not switched for a deleted profile, no redundant gallery refresh, no second lookup in `UserProfileService.save`) and one open design question about the `promoted` sort display |
 | Top | 🟡 | 262 | improvement-262 — assistant-created content is limited, marked and reviewable: a stricter creation limit per assistant pass, a mark "created through an assistant", the chat client's confirmation of writes |
 | Top | 🔵 | 270 | improvement-270 — an administrator sees and changes the rate limits on a page: defaults stay in code and settings, a table holds only the changes |
@@ -117,11 +116,10 @@ ADR-007. Unblocks `improvement-073`'s external API scope. See `completed/BACKLOG
 
 Details, links, and per-batch rationale below.
 
-### Top priority — improvement-268, improvement-269, improvement-262, improvement-270, improvement-271, improvement-259, improvement-260, improvement-248
+### Top priority — improvement-269, improvement-262, improvement-270, improvement-271, improvement-259, improvement-260, improvement-248
 
 | Task | Origin | What |
 |---|---|---|
-| [improvement-268](tasks/improvement-268-improvements-found-by-external-reviews.md) | New (external reviews, 2026-11-30; user-requested top of the backlog) | Improvements found by external reviews: the compose start that cannot build, modules a clean misses, descending sorts against their indexes, the missing ETag of feedback |
 | [improvement-269](tasks/improvement-269-minor-review-fixes-rest-list-enrichment-page-validation-mcp-description-ui-cleanups.md) | New (codebase review, checked against the code 2026-11-23; the user asked for the top of the backlog) | Six small fixes: no enrichment for an empty page in two REST lists, `@Min(0)` on `page` in five controllers, the edit window in the MCP `deleteFeedbackReply` description, `MainView` switches the tab only when the profile opens, `AttachmentGallery.loadFromSnapshotId` without a redundant refresh, no second lookup in `UserProfileService.save`; plus one open question about the `promoted` sort display |
 | [improvement-262](tasks/improvement-262-assistant-created-content-is-limited-marked-and-reviewable-spam-and-abuse-protection.md) | New (split from improvement-257, former decision 9 of its first research) | Assistant-created content is limited, marked and reviewable: a stricter creation limit per assistant pass, a mark "created through an assistant", the chat client's confirmation of writes |
 | [improvement-270](tasks/improvement-270-an-administrator-configures-the-rate-limits-on-a-page.md) | New (split from phase 9 grooming of improvement-261, 2026-12-08) | An administrator sees and changes the rate limits on a page of their own |

@@ -212,8 +212,8 @@ Both fixed 2026-12-11: the ingress check of spec 09 moved to `e2e/_helpers.js` a
 
 ## Related
 
-- [improvement-021](improvement-021-attachment-concurrency-and-batching.md) already tracks the attachment snapshot version race the same reviews named.
-- [improvement-267](../completed/tasks/improvement-267-use-kubernetes-for-the-project.md) keeps the findings about the cluster and its tooling.
+- [improvement-021](../../tasks/improvement-021-attachment-concurrency-and-batching.md) already tracks the attachment snapshot version race the same reviews named.
+- [improvement-267](improvement-267-use-kubernetes-for-the-project.md) keeps the findings about the cluster and its tooling.
 
 ## Operational notes
 - token_cost_review: 546418
@@ -272,4 +272,5 @@ Both fixed 2026-12-11: the ingress check of spec 09 moved to `e2e/_helpers.js` a
 ### Commands used
 - /new-task | uses=1 | failed=0 | note=n/a
 - /record-decision | uses=5 | failed=0 | note=n/a
+- /check-architecture-map | uses=4 | failed=0 | note=n/a
 - /code-review | uses=3 | failed=0 | note=found a bypass of the password limit that was already on main
