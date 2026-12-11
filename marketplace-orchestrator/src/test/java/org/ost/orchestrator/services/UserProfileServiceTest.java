@@ -150,17 +150,17 @@ class UserProfileServiceTest {
         verify(userPort, never()).findById(TARGET_ID);
     }
 
-    // --- actor row itself unresolvable -- fails closed via the id-based fallback ---
+    // --- actor row itself unresolvable -- fails closed before any authorization check ---
 
     @Test
     void save_actorNotFound_failsClosedAndNeverSaves() {
         UserProfileDto dto = new UserProfileDto(TARGET_ID, "New Name", Role.USER, 1L);
         when(userPort.findActiveById(ACTOR_ID)).thenReturn(Optional.empty());
-        doThrow(new AccessDeniedException("denied")).when(authorizationService).requireCanEditAccount(ACTOR_ID, TARGET_ID);
 
         assertThatThrownBy(() -> service.save(dto, ACTOR_ID))
                 .isInstanceOf(AccessDeniedException.class);
         verify(accountPort, never()).save(any(), any());
+        verifyNoInteractions(authorizationService);
     }
 
     // --- a write of the name, role or language is reported ---

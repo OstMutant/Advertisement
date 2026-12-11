@@ -149,7 +149,7 @@ public class AttachmentGallery extends Div {
         Optional<String[]> maybeUrls = attachmentMediaService.getUrlsBySnapshotId(entityType, entityId, attachmentSnapshotId);
         if (maybeUrls.isEmpty()) return;
         String[] urls = maybeUrls.get();
-        discardTempUploads();
+        resetPendingChanges();
         pendingSnapshotRestore = true;
         currentAttachments.clear();
         if (urls.length > 0) {
@@ -208,6 +208,11 @@ public class AttachmentGallery extends Div {
     }
 
     public void discardTempUploads() {
+        resetPendingChanges();
+        refresh();
+    }
+
+    private void resetPendingChanges() {
         pendingSnapshotRestore = false;
         changedInPlace = false;
         if (!tempUploads.isEmpty()) {
@@ -216,7 +221,6 @@ public class AttachmentGallery extends Div {
             tempFileSet.clear();
         }
         pendingDeletions.clear();
-        refresh();
     }
 
     private void refresh() {

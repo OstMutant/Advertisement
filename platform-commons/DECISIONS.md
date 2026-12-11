@@ -24,7 +24,7 @@
 
 **Verified:** 2026-11-15
 
-**Applied:** 2
+**Applied:** 3
 
 **Also affects:** marketplace-orchestrator, marketplace-app, marketplace-rest-api, marketplace-mcp, feedback-spring-boot-starter, provider-profile-spring-boot-starter, promotion-spring-boot-starter
 

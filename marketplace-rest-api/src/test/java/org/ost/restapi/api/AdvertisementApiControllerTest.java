@@ -41,6 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.ost.restapi.api.support.RestApiMockMvcTestSupport.authenticateAs;
 import static org.ost.restapi.api.support.RestApiMockMvcTestSupport.clearAuthentication;
@@ -210,6 +211,19 @@ class AdvertisementApiControllerTest {
         mockMvc.perform(get("/api/advertisements"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Link", org.hamcrest.Matchers.containsString("/api/advertisements?page=1&size=20>; rel=\"next\"")));
+    }
+
+    @Test
+    void list_emptyPage_answersEmptyArrayWithoutEnrichment() throws Exception {
+        AdvertisementFilterDto filter = AdvertisementFilterDto.empty();
+        when(readService.getFiltered(eq(filter), eq(0), eq(20), any())).thenReturn(List.of());
+        when(readService.count(eq(filter))).thenReturn(0);
+
+        mockMvc.perform(get("/api/advertisements"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
+
+        verifyNoInteractions(enrichmentService);
     }
 
     // ── list — negative ──────────────────────────────────────────────────

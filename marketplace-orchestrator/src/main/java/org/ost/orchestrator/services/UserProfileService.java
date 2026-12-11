@@ -39,18 +39,15 @@ public class UserProfileService {
     }
 
     public void save(@NonNull UserProfileDto dto, @NonNull Long actingUserId) {
-        Optional<UserDto> actor = userPort.findActiveById(actingUserId);
-        if (actor.isEmpty()) {
-            authorizationService.requireCanEditAccount(actingUserId, dto.id());
-            return;
-        }
-        authorizationService.requireCanEditAccount(actor.get(), dto.id());
+        UserDto actor = userPort.findActiveById(actingUserId)
+                .orElseThrow(() -> new AccessDeniedException("User " + actingUserId + " is not an active account"));
+        authorizationService.requireCanEditAccount(actor, dto.id());
 
         // Self-edit reuses the actor row already fetched above instead of fetching it again.
-        Optional<UserDto> target = actingUserId.equals(dto.id()) ? actor : userPort.findById(dto.id());
+        Optional<UserDto> target = actingUserId.equals(dto.id()) ? Optional.of(actor) : userPort.findById(dto.id());
         boolean roleChanged = target.map(existing -> existing.role() != dto.role()).orElse(false);
         if (roleChanged) {
-            authorizationService.requireCanEditRole(actor.get(), dto.id());
+            authorizationService.requireCanEditRole(actor, dto.id());
         }
         accountPort.save(dto, actingUserId);
         currentUserChangeHook.onUserChanged(dto.id());

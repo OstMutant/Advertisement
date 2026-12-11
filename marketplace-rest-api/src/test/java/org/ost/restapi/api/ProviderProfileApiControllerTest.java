@@ -45,6 +45,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.ost.restapi.api.support.RestApiMockMvcTestSupport.authenticateAs;
 import static org.ost.restapi.api.support.RestApiMockMvcTestSupport.clearAuthentication;
@@ -192,6 +193,19 @@ class ProviderProfileApiControllerTest {
         mockMvc.perform(get("/api/provider-profiles")).andExpect(status().isOk());
 
         verify(readService).getFiltered(eq(filter), eq(0), eq(20), any());
+    }
+
+    @Test
+    void list_emptyPage_answersEmptyArrayWithoutEnrichment() throws Exception {
+        ProviderProfileFilterDto filter = ProviderProfileFilterDto.empty();
+        when(readService.getFiltered(eq(filter), eq(0), eq(20), any())).thenReturn(List.of());
+        when(readService.count(eq(filter))).thenReturn(0);
+
+        mockMvc.perform(get("/api/provider-profiles"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
+
+        verifyNoInteractions(enrichmentService);
     }
 
     // ── getById ──────────────────────────────────────────────────────────

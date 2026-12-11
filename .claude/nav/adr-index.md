@@ -221,7 +221,7 @@ yet — not zero.
 | ADR-052 (marketplace-app) | marketplace-app | Accepted |  |  | Leaf UI components converted from `@SpringComponent` prototype beans to plain classes |
 | ADR-057 (marketplace-app) | marketplace-app | Accepted |  |  | `AbstractViewOverlayModeHandler`'s secondary/tertiary-tab machinery removed — dead since the Timeline-tab extraction |
 | ADR-058 (marketplace-app) | marketplace-app | Superseded by ADR-082 (item 1's "cast unavoidable" claim only; items 2-3 — ten-consumer migration, OverlayFormBinder four-beans split — remain current) | 2026-11-15 |  | `UiComponentFactory<T>` bounded to `T extends Configurable<T, ?>`; non-`Configurable` consumers migrated to plain `ComponentFactory<T>` |
-| ADR-059 (marketplace-app) | marketplace-app | Accepted | 2026-11-16 | 1 | F-01 deep links + Open Graph meta tags, Share button, sitemap.xml, and browser History sync |
+| ADR-059 (marketplace-app) | marketplace-app | Accepted | 2026-11-16 | 2 | F-01 deep links + Open Graph meta tags, Share button, sitemap.xml, and browser History sync |
 | ADR-063 (marketplace-app) | marketplace-app | Accepted | 2026-12-01 | 1 | List stability after edit — splice-in-place instead of full refresh (Advertisement, User, Taxon) |
 | ADR-064 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | `advertisement` → `user_information` hard FK coupling removed — last one between starters |
 | ADR-064 (marketplace-app) | advertisement-spring-boot-starter | Accepted | 2026-11-15 |  | `advertisement` → `user_information` hard FK coupling removed — last one between starters |
@@ -254,14 +254,14 @@ yet — not zero.
 | ADR-036 (platform-commons) | taxon-spring-boot-starter | Accepted |  | 1 | `TaxonPort` exposes a typed SQL predicate; the default-method allowance stays for calls to the interface's own methods |
 | ADR-036 (platform-commons) | advertisement-spring-boot-starter | Accepted |  | 1 | `TaxonPort` exposes a typed SQL predicate; the default-method allowance stays for calls to the interface's own methods |
 | ADR-036 (platform-commons) | provider-profile-spring-boot-starter | Accepted |  | 1 | `TaxonPort` exposes a typed SQL predicate; the default-method allowance stays for calls to the interface's own methods |
-| ADR-035 (platform-commons) | platform-commons | Accepted | 2026-11-15 | 2 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
-| ADR-035 (platform-commons) | marketplace-orchestrator | Accepted | 2026-11-15 | 2 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
-| ADR-035 (platform-commons) | marketplace-app | Accepted | 2026-11-15 | 2 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
-| ADR-035 (platform-commons) | marketplace-rest-api | Accepted | 2026-11-15 | 2 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
-| ADR-035 (platform-commons) | marketplace-mcp | Accepted | 2026-11-15 | 2 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
-| ADR-035 (platform-commons) | feedback-spring-boot-starter | Accepted | 2026-11-15 | 2 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
-| ADR-035 (platform-commons) | provider-profile-spring-boot-starter | Accepted | 2026-11-15 | 2 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
-| ADR-035 (platform-commons) | promotion-spring-boot-starter | Accepted | 2026-11-15 | 2 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
+| ADR-035 (platform-commons) | platform-commons | Accepted | 2026-11-15 | 3 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
+| ADR-035 (platform-commons) | marketplace-orchestrator | Accepted | 2026-11-15 | 3 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
+| ADR-035 (platform-commons) | marketplace-app | Accepted | 2026-11-15 | 3 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
+| ADR-035 (platform-commons) | marketplace-rest-api | Accepted | 2026-11-15 | 3 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
+| ADR-035 (platform-commons) | marketplace-mcp | Accepted | 2026-11-15 | 3 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
+| ADR-035 (platform-commons) | feedback-spring-boot-starter | Accepted | 2026-11-15 | 3 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
+| ADR-035 (platform-commons) | provider-profile-spring-boot-starter | Accepted | 2026-11-15 | 3 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
+| ADR-035 (platform-commons) | promotion-spring-boot-starter | Accepted | 2026-11-15 | 3 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
 | ADR-034 (platform-commons) | platform-commons | Accepted | 2026-11-15 | 1 | `feedback-spring-boot-starter` reuses `EntityRef` and stays self-contained — no Hook, no columns on `provider_profile`/`advertisement` |
 | ADR-033 (platform-commons) | platform-commons | Accepted |  |  | `AttachmentAllowedContentTypes` — single shared whitelist for attachment content types |
 | ADR-032 (platform-commons) | platform-commons | Superseded by ADR-036 | 2026-11-15 | 2 | `TaxonPort.resolveCategoryAndCityFilter` as a default method — a narrow, bounded exception to "no business logic in platform-commons" |

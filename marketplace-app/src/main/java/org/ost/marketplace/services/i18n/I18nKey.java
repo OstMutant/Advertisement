@@ -612,6 +612,7 @@ public enum I18nKey {
     MODERATION_NOTIFICATION_CONFIRMED("moderation.notification.confirmed"),
     MODERATION_NOTIFICATION_ERROR("moderation.notification.error"),
     MODERATION_NOTIFICATION_LOAD_ERROR("moderation.notification.loadError"),
+    MODERATION_NOTIFICATION_PROFILE_NOT_FOUND("moderation.notification.profileNotFound"),
 
     // === Moderation Filter ===
     MODERATION_FILTER_TYPE("moderation.filter.type"),

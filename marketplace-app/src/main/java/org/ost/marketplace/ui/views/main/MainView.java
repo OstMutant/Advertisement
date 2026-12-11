@@ -26,6 +26,7 @@ import org.ost.marketplace.ui.views.main.tabs.providers.ProvidersView;
 import org.ost.marketplace.ui.views.main.tabs.referencedata.ReferenceDataView;
 import org.ost.marketplace.ui.views.main.tabs.timeline.TimelineView;
 import org.ost.marketplace.ui.views.main.tabs.users.UserView;
+import org.ost.marketplace.ui.views.services.NotificationService;
 import org.ost.marketplace.ui.query.utils.TimeZoneUtil;
 import org.ost.orchestrator.services.FeedbackAccessService;
 import org.ost.orchestrator.services.ProviderProfileReadService;
@@ -41,6 +42,7 @@ import static org.ost.marketplace.services.i18n.I18nKey.MAIN_TAB_PROVIDERS;
 import static org.ost.marketplace.services.i18n.I18nKey.MAIN_TAB_REFERENCE_DATA;
 import static org.ost.marketplace.services.i18n.I18nKey.MAIN_TAB_TIMELINE;
 import static org.ost.marketplace.services.i18n.I18nKey.MAIN_TAB_USERS;
+import static org.ost.marketplace.services.i18n.I18nKey.MODERATION_NOTIFICATION_PROFILE_NOT_FOUND;
 
 /** The app's single root route ({@code @Route("")}), assembling the top-level tab layout. */
 @Route("")
@@ -67,6 +69,7 @@ public class MainView extends VerticalLayout {
     private final transient FeedbackAccessService feedbackAccessService;
     private final transient TaxonCatalogService taxonCatalogService;
     private final transient ProviderProfileReadService providerProfileReadService;
+    private final transient NotificationService notificationService;
 
     @PostConstruct
     public void init() {
@@ -120,8 +123,11 @@ public class MainView extends VerticalLayout {
                     Tab finalProvidersTab = providersTabForModeration;
                     moderationView.setOnOpenProviderProfile(providerId -> {
                         Tab previousTab = tabs.getSelectedTab();
-                        tabs.setSelectedTab(finalProvidersTab);
-                        providersView.openProfileOverlay(providerId, () -> tabs.setSelectedTab(previousTab));
+                        if (providersView.openProfileOverlay(providerId, () -> tabs.setSelectedTab(previousTab))) {
+                            tabs.setSelectedTab(finalProvidersTab);
+                        } else {
+                            notificationService.error(MODERATION_NOTIFICATION_PROFILE_NOT_FOUND);
+                        }
                     });
                 }
             }

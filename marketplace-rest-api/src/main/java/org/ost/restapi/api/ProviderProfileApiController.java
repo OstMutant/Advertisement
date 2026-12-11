@@ -112,8 +112,10 @@ public class ProviderProfileApiController {
         int size = userProfileService.resolveProviderProfilesPageSize(actorId);
         Sort sortObj = SortQueryParser.parse(sort, SORTABLE_FIELDS, DEFAULT_SORT);
         List<ProviderProfileDto> items = readService.getFiltered(filter, page, size, sortObj);
-        items = enrichmentService.enrichWithCategoriesAndCity(items, Locale.forLanguageTag(locale));
-        items = enrichmentService.enrichWithActorInfo(items);
+        if (!items.isEmpty()) {
+            items = enrichmentService.enrichWithCategoriesAndCity(items, Locale.forLanguageTag(locale));
+            items = enrichmentService.enrichWithActorInfo(items);
+        }
         int total = readService.count(filter);
         return PagedResponseBuilder.build(httpRequest, page, size, total, items);
     }

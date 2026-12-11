@@ -21,7 +21,7 @@
  *     MASTER, SHOP), own-category scope, kind/category/city filters, Updated/Created sort cycles,
  *     date-range filters.
  *   - "anonymous visitor sees promoted profiles inside the Providers list": no badge before the fifth review,
- *     promoted profiles first with a badge after it, Promoted only, the Promotion sort turned off.
+ *     promoted profiles first with a badge after it, Promoted only, the Promotion sort turned off and on again.
  *   - "administrator edits other users' provider profiles from the catalog": card Edit button,
  *     overlay Edit button, the administrator's own review and its edit (an apostrophe stays an apostrophe and a line break stays a line break when the form is reopened), no reply trigger for a non-owner.
  *   - "user over the daily review limit submits one more review": the limit message, nothing saved.
@@ -33,7 +33,7 @@
  *     card removed from the scoped catalog, empty AccountOverlay state, its flagged review and reply
  *     removed from the moderation queue with it.
  *   - "moderator reports and moderates a review and a reply": report popup, merged queue, profile
- *     link, approve restores both.
+ *     link, approve restores both, a link to a deleted profile.
  *   - "moderator works a 7-item moderation queue": filters, pagination, confirm violation and the
  *     status filter.
  * Usage: run via the Playwright test runner -- `bash playwright/run.sh 04-provider-profile-
@@ -866,7 +866,7 @@ test.describe('Provider Profile flow', () => {
     });
   });
 
-  test('anonymous visitor sees promoted profiles inside the Providers list — no badge and the plain order before the fifth review, after it the top-rated profiles lead with a badge in the promoted colours, Promoted only keeps just them, turning the Promotion sort off merges them back', async ({ page, request, createUser, adminKey, unique }) => {
+  test('anonymous visitor sees promoted profiles inside the Providers list — no badge and the plain order before the fifth review, after it the top-rated profiles lead with a badge in the promoted colours, Promoted only keeps just them, turning the Promotion sort off merges them back, turning it on again lists it first in the sort status line', async ({ page, request, createUser, adminKey, unique }) => {
     test.setTimeout(240_000);
     const category = await createCategory(request, adminKey, unique, 'Promo');
     const rated = await createOwnerWithProfile(request, createUser, profileBody({
@@ -935,6 +935,15 @@ test.describe('Provider Profile flow', () => {
       await applyFilter(page, CATALOG_BLOCK);
       await expect(titles).toHaveText([named(alsoRated.owner.name), named(few.owner.name), named(rated.owner.name)], { timeout: 10000 });
       await expect(badges).toHaveCount(2);
+    });
+
+    await test.step('turning the Promotion sort on again lists it first in the status line, as the list is ordered', async () => {
+      await promotionIcon.click();
+      await promotionIcon.click();
+      await expect(promotionIcon).toHaveAttribute('aria-label', 'Descending');
+      await applyFilter(page, CATALOG_BLOCK);
+      await expect(titles).toHaveText([named(alsoRated.owner.name), named(rated.owner.name), named(few.owner.name)], { timeout: 10000 });
+      await assertSortStatusLine(page, '↕️ Sort: Promotion (Descending), Updated (Descending), Created (Descending)');
     });
   });
 
@@ -1352,7 +1361,7 @@ test.describe('Provider Profile flow', () => {
     });
   });
 
-  test('moderator reports and moderates a review and a reply on a provider\'s profile — report-with-reason popup, merged moderation queue lists both with a working profile link, approve restores both', async ({ pageAs, moderatorAccount, createUser, adminKey, request, unique }) => {
+  test('moderator reports and moderates a review and a reply on a provider\'s profile — report-with-reason popup, merged moderation queue lists both with a working profile link, approve restores both, a link to a deleted profile shows a message and keeps the tab', async ({ pageAs, moderatorAccount, createUser, adminKey, request, unique }) => {
     test.setTimeout(180_000);
     const category = await createCategory(request, adminKey, unique, 'Vehicles');
     const city = await createCity(request, adminKey, unique, 'Kyiv');
@@ -1428,6 +1437,26 @@ test.describe('Provider Profile flow', () => {
     await overlay.waitFor({ timeout: 10000 });
     await expect(feedbackPanel.locator('.feedback-entry').filter({ hasText: 'Reportable feedback text.' })).toBeVisible({ timeout: 5000 });
     await expect(replyPanel.locator('.feedback-reply-text')).toContainText('Reportable reply text.', { timeout: 5000 });
+
+    await test.step('a profile deleted while its card is on screen — the link shows a message and stays on the Moderation tab', async () => {
+      const reporterKey = await issueApiKeyViaApi(request, await createUser());
+      await flagViaApi(request, reporterKey, `/api/feedback/${feedbackId}/flags`, `${tag}: flagged again`);
+      await page.goto('/');
+      await page.getByRole('tab', { name: /moderation/i }).click();
+      await scopeModerationQueue(page, `${tag}:`);
+      await expect(feedbackCard).toBeVisible({ timeout: 5000 });
+
+      const profilePath = `/api/provider-profiles/${master.profileId}`;
+      const current = await request.get(profilePath);
+      const deleted = await request.delete(profilePath, { headers: { ...bearer(master.key), 'If-Match': current.headers()['etag'] } });
+      expect(deleted.status()).toBe(204);
+
+      await feedbackCard.locator('.moderation-profile-link').first().click();
+      await expect(page.locator('vaadin-notification-card').first()).toContainText('This provider profile no longer exists.', { timeout: 5000 });
+      await expect(page.locator('.moderation-view-layout')).toBeVisible();
+      await expect(overlay).toBeHidden();
+      await screenshot(page, 'moderation-link-to-deleted-profile');
+    });
   });
 
   test('moderator works a 7-item moderation queue on a provider\'s profile — 4 reviewers\' feedback plus the owner\'s 4 replies, one reporter flags 7 of the 8 items, scrollable card list renders consistently, pagination count reflects the real total, type/author/reason/status filters, real pagination, confirming a violation hides its own action button and the status filter surfaces it again', async ({ pageAs, createUser, adminKey, request, unique }) => {

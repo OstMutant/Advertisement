@@ -2757,7 +2757,7 @@ types implement `Configurable`, contradicting the `UiComponentFactory` vs `Compo
 **Changed:** 2026-11-20
 
 **Verified:** 2026-11-16
-**Applied:** 1
+**Applied:** 2
 
 **Context:** The app was a pure single-route Vaadin SPA (`MainView` at `@Route("")`); opening an
 advertisement was entirely session-state-driven

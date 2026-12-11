@@ -3,7 +3,7 @@
 **Type:** improvement
 **Module:** `marketplace-rest-api/src/main/java/org/ost/restapi/api/` (`AdvertisementApiController`, `ProviderProfileApiController`, `UserApiController`, `FeedbackApiController`, `ModerationApiController`), `marketplace-mcp/src/main/java/org/ost/mcp/tools/FeedbackTools.java`, `marketplace-app/src/main/java/org/ost/marketplace/ui/views/main/MainView.java`, `marketplace-app/src/main/java/org/ost/marketplace/ui/views/components/attachment/AttachmentGallery.java`, `marketplace-orchestrator/src/main/java/org/ost/orchestrator/services/UserProfileService.java`, `marketplace-app/src/main/java/org/ost/marketplace/ui/query/sort/CustomSort.java` (open question only)
 **Priority:** medium-high
-**When:** independent, no blockers; the rename of an account in `AccountNameFormModeHandler` (stale name in the session) is not part of this task, it is covered by step 2.2 of [improvement-261](../completed/tasks/improvement-261-one-sign-in-system-for-the-site-ui-the-rest-api-and-web-chat-assistants.md)
+**When:** independent, no blockers; the rename of an account in `AccountNameFormModeHandler` (stale name in the session) is not part of this task, it is covered by step 2.2 of [improvement-261](improvement-261-one-sign-in-system-for-the-site-ui-the-rest-api-and-web-chat-assistants.md)
 
 ## Current state
 
@@ -49,9 +49,28 @@ Found by a codebase review and checked against the code on 2026-11-23. Six items
 
 Tests and runs: `bash scripts/build-and-test.sh --unit --integration --sandbox`; the full Playwright run when the tab or the gallery behaviour changes.
 
+## Plan (approved and implemented 2026-12-11)
+
+This section replaces the Approach above where they differ.
+
+Not done:
+- Item 2, `@Min(0)` on `page` (dropped by the owner): in the five controllers the value reaches `PageRequest.of`, which rejects a negative page, and the answer is already 400 with a message. `AuditApiController` needs its annotation because `AuditLogRepository` computes the offset as `page * size` itself. All six cases have a `*MatrixScenarioTest`. By Spring's method validation behaviour (not verified by a run), adding the annotation would change the error body of an invalid list filter from `fieldErrors` to `message`.
+- Item 3: already fixed (commit `c5e82cbf`).
+- Item 8, return after sign-in (dropped by the owner): the entity overlay is `position: fixed; inset: 0; z-index: 100` and covers the header, which holds the only sign-in and sign-up entries. Closing the overlay sets the address to the list, so the described sign-in from an open entity cannot be started. Read from CSS and code, not verified in a browser.
+- Item 9, settings memo (dropped by the owner): a page load makes seven single-row settings reads, one per paginated view. A cache with its own invalidation costs more than it saves.
+
+Steps:
+1. Done 2026-12-11. Empty page (item 1): `marketplace-rest-api/src/main/java/org/ost/restapi/api/AdvertisementApiController.java` and `marketplace-rest-api/src/main/java/org/ost/restapi/api/ProviderProfileApiController.java`, `list`: run the enrichment calls only when `!items.isEmpty()` (call-site guard, `CLAUDE.md` design by contract). One test each in the two controller tests: the enrichment service is not called.
+2. Done 2026-12-11. Unknown actor (item 6): `marketplace-orchestrator/src/main/java/org/ost/orchestrator/services/UserProfileService.java`, `save`: `userPort.findActiveById(actingUserId).orElseThrow(() -> new AccessDeniedException("User " + actingUserId + " is not an active account"))`; no id-based second lookup. Update `UserProfileServiceTest.save_actorNotFound_failsClosedAndNeverSaves`.
+3. Done 2026-12-11. Gallery (item 5): `marketplace-app/src/main/java/org/ost/marketplace/ui/views/components/attachment/AttachmentGallery.java`: private `resetPendingChanges()` holds everything in `discardTempUploads` except `refresh()`; `discardTempUploads` calls it, then `refresh()`; `loadFromSnapshotId` calls only the reset. `AttachmentGalleryTest`: a snapshot load never calls `getByEntityId`.
+4. Done 2026-12-11. Deleted profile (item 4): `marketplace-app/src/main/java/org/ost/marketplace/ui/views/main/MainView.java`: switch the tab only when `openProfileOverlay` returns `true`, otherwise `NotificationService.error` with a new `I18nKey` (`messages_en.properties`, `messages_uk.properties`). Playwright case in `playwright/e2e/04-provider-profile-flow.spec.js`: the profile is deleted while the moderation queue is open.
+5. Done 2026-12-11. `promoted` in the status bar (item 7): decided by ADR-035 (platform-commons): promoted entries come first, then the caller's own order. The SQL follows it, the status bar does not. `marketplace-app/src/main/java/org/ost/marketplace/ui/query/sort/SortFieldMeta.java` gets a pinned-first flag, set in `ProviderProfileSortMeta.PROMOTED`; `SortProcessor.loopSortDescriptions` lists pinned entries first. Unit test of the order; Playwright assertion after toggling the sort off and on.
+
+Verification, 2026-12-11: 1412 unit and 1629 integration tests passed; full Playwright run 80 passed, 6 skipped, 0 failed.
+
 ## Related
 
-- [improvement-261](../completed/tasks/improvement-261-one-sign-in-system-for-the-site-ui-the-rest-api-and-web-chat-assistants.md) step 2.2: removes the stale-principal refresh, so a renamed account shows its new name at once; the rename item of the review is covered there and gets a test.
+- [improvement-261](improvement-261-one-sign-in-system-for-the-site-ui-the-rest-api-and-web-chat-assistants.md) step 2.2: removes the stale-principal refresh, so a renamed account shows its new name at once; the rename item of the review is covered there and gets a test.
 - ADR-034 and ADR-035 of `marketplace-app`: enrichment is done at service level at read time (this task only skips it for an empty page).
 - `CLAUDE.md`, "Design by contract — no defensive empty checks".
 
@@ -60,13 +79,21 @@ Tests and runs: `bash scripts/build-and-test.sh --unit --integration --sandbox`;
 - token_cost_research: n/a
 - token_cost_verification: n/a
 - review_signal_ratio: n/a
-- context_loading_task_type: n/a
-- context_loading_consulted: n/a
-- context_loading_matched: n/a
-- flows_situation: n/a
-- flows_chosen: n/a
-- flows_matched: n/a
-- haiku_decomposition_used: n/a
-- haiku_decomposition_dispatch_count: n/a
-- haiku_decomposition_rework_needed: n/a
-- adrs_referenced: none
+- context_loading_task_type: Bug fix, single module
+- context_loading_consulted: yes
+- context_loading_matched: no
+- flows_situation: a scoped, already-agreed multi-step task
+- flows_chosen: direct execution with one Haiku agent
+- flows_matched: no
+- haiku_decomposition_used: yes
+- haiku_decomposition_dispatch_count: 1
+- haiku_decomposition_rework_needed: 0 / 1
+- adrs_referenced: ADR-035 (platform-commons), ADR-059 (marketplace-app)
+
+### Agent calls
+- implement five fixes with unit tests | subagent_type=general-purpose | tokens=163231 | tool_uses=38 | duration_s=138 | mode=background | batch=solo
+
+### Script/command runs
+- scripts/build-and-test.sh --unit --integration --sandbox | duration_s=645 | mode=background | result=pass
+- scripts/deploy-and-run.sh | duration_s=n/a | mode=background | result=pass
+- scripts/playwright.sh e2e --full --ux | duration_s=607 | mode=background | result=pass
