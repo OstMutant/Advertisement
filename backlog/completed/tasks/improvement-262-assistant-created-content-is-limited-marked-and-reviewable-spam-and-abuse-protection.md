@@ -307,7 +307,7 @@ Rejected after verification and left as they are: S1, S4, S6 (the duplicated RES
 - [improvement-261](improvement-261-one-sign-in-system-for-the-site-ui-the-rest-api-and-web-chat-assistants.md): introduces the assistant's short-lived pass and its limited rights (decision 6).
 - [improvement-257](improvement-257-mcp-tool-layer-duplicates-the-rest-api-find-the-simplest-way-to-remove-it.md): the web-chat scenario; the umbrella task.
 - Decision record "The MCP server is a separate module with no project dependencies that wraps the REST API over HTTP" in [`marketplace-app/DECISIONS.md`](../../../marketplace-app/DECISIONS.md).
-- [`backlog/research/mcp-simplify/plan-human.md`](../../research/mcp-simplify/plan-human.md): the first research plan.
+- [improvement-257](improvement-257-mcp-tool-layer-duplicates-the-rest-api-find-the-simplest-way-to-remove-it.md): holds the findings of the first research.
 
 ## Operational notes
 - token_cost_review: 913674

@@ -577,7 +577,7 @@ transactions: see risk 2 and D1. 5 earlier decisions: none conflict; the new rec
   unchanged (apart from the stub switch in step 3). No Playwright run, per decision 5, unless the
   user asks for one after step 4.
 - Then, only after the user asks for the commit: move the task file to `backlog/completed/tasks/`,
-  remove its `BACKLOG.md` rows (the priority table line and the "Still open" row), add the
+  remove its row from the `BACKLOG.md` priority table, add the
   `✅ Done` line to `backlog/completed/BACKLOG-ARCHIVE.md`, add 1 to `**Applied:**` of every ADR in
   `adrs_referenced` that the task did not create, and regenerate the ADR index.
 

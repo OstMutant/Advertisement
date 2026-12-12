@@ -18,7 +18,7 @@ Checked against the code on 2026-11-09 and again on 2026-11-13:
 - `platform-commons`'s decision about `TaxonPort.resolveCategoryAndCityFilter` allows one default method on a Port as a named exception to its governance rule; the rule lists "business logic of any kind" and "feature-specific models or persistence logic" as NOT ALLOWED.
 - No Taxon hierarchy (parent/child) exists in the Taxon code, so a filter value is a flat set of taxon ids.
 - `taxon-spring-boot-starter` has `<scope>runtime</scope>` in `marketplace-app`'s pom. The list query blocks (`AdvertisementQueryBlock`, `ProviderProfileQueryBlock`) build the category and city filter rows unconditionally from `taxonCatalogService.getAllByType(...)`, which returns an empty list without Taxon, so without Taxon two empty dropdowns are shown that do nothing. `MainView` already hides the reference-data tab with `taxonCatalogService.isAvailable()`.
-- Two research passes are done (folders `backlog/research/pluggable-modules-opaque-refs/` and `backlog/research/pluggable-modules-query-fragment-port/`, measurements and SQL scripts inside, `measurements/01-schema-data.sql` to `09-plans-final.sql`, `06-median.py`); the first pass is closed by this task's research, see [improvement-249](improvement-249-pluggable-modules-opaque-cross-module-references-research.md).
+- Two research passes are done (their folders are removed; the measurement scripts are in the appendix at the end of this file); the first pass is closed by this task's research, see [improvement-249](improvement-249-pluggable-modules-opaque-cross-module-references-research.md).
 
 ## Why change
 
@@ -208,7 +208,7 @@ Rules of this plan: an agent prompt is self-contained (a fresh agent has no conv
 
 - **Executor:** opus. **Depends on:** nothing. **Gates:** the predicate text of F2 and the decision on F8.
 - **Goal:** decide the exact text Taxon builds, by measurement: (a) `EXISTS` against a `JOIN` with `DISTINCT` (the JOIN may let the planner start from the small `taxon_assignment` side for a selective filter); (b) a database function against the inline `EXISTS` (only to confirm the verdict above); (c) the rare-category page with parallel workers disabled for the statement; (d) the shape chosen by the size of the taxon (`ANY(ARRAY(subquery))` for a selective taxon).
-- **Input:** the data and SQL scripts in `backlog/research/pluggable-modules-query-fragment-port/measurements/` (`01-schema-data.sql` the data, `03-run.sql` and `06-median.py` the five-round median, `09-plans-final.sql` and `R10-plans-final.txt` the last plans). The two research folders stay in `backlog/research/` as history and are never removed without the user's explicit approval.
+- **Input:** the scripts in the appendix "Appendix: measurement scripts" (`01-schema-data.sql` the data, `03-run.sql` and `06-median.py` the five-round median, `09-plans-final.sql` the last plans).
 - **Where and on what:** the first pass ran on PostgreSQL 15 in a database created in the dev container; the project is on 18 now (the dev container is 18.6), so the numbers are measured again, not carried over. A throw-away database in the running dev Postgres container (`docker exec ... psql`, the same practice as the first pass; no other database of that server is touched), dropped at the end. Shapes: the id set of today (A), the `EXISTS` predicate (F), the `JOIN ... DISTINCT` form, and F with the covering index created inside the throw-away database (the gate of F5). (b) is dropped (confirmatory only) and (d) belongs to F8.
 - **Result:** a measured table on `created_at` in insertion order, five rounds, page and count, 3k / 6.3k / 31k / 66k / 241k matching, set beside the PostgreSQL 15 numbers; the chosen predicate text for F2; the yes or no for F5 by the 20% rule of the defaults.
 - **Done 2026-11-13 on PostgreSQL 18.6** (1,000,000 advertisements, 2,581,390 assignments, five rounds, medians of planning plus execution in ms per list page = page + count; `created_at` in insertion order, as real data; A = today's flow with its two lookups per page, F = the `EXISTS` predicate, J = the `JOIN` of the distinct ids; "cover" = the covering index in place of `idx_taxon_assignment_taxon_id`):
@@ -357,9 +357,355 @@ What the numbers also say: the covering index lowers the page of a selective fil
 
 Estimate without F-M and F8: about 1.5 days, 330-520k tokens (F0 30-50k, F1 30-50k, F2 80-120k, F3 and F4 50-80k each, F5 10-20k, F6 30-50k, F7 50-70k; the level 3 additions about 20-30k more); F-M 0.5 day, 100-150k tokens (opus); F8 0.5-1 day, 150-250k (opus).
 
+## Appendix: measurement scripts
+
+The scripts of the measurement of step F-M, kept from the research folder that was removed; run in this order against a scratch database, the five-round median with `06-median.py`. The raw outputs are not kept, their numbers are in the table of step F-M.
+
+### `01-schema-data.sql`
+
+```sql
+-- Schema copied from the project's changelogs (advertisement, taxon), plus variant B's local table.
+CREATE TABLE advertisement (
+  id BIGSERIAL PRIMARY KEY, title VARCHAR(255) NOT NULL, description VARCHAR(20000),
+  ad_kind VARCHAR(20) NOT NULL DEFAULT 'OFFER', created_by BIGINT NOT NULL, updated_by BIGINT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ, deleted_at TIMESTAMPTZ,
+  deleted_by BIGINT, version BIGINT NOT NULL DEFAULT 0);
+CREATE INDEX idx_advertisement_created_at ON advertisement(created_at);
+CREATE INDEX idx_advertisement_created_by ON advertisement(created_by);
+CREATE INDEX idx_advertisement_deleted_at ON advertisement(deleted_at);
+CREATE TABLE taxon (id BIGSERIAL PRIMARY KEY, type VARCHAR(64) NOT NULL, code VARCHAR(64),
+  deleted_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  version BIGINT NOT NULL DEFAULT 0);
+CREATE TABLE taxon_assignment (entity_type VARCHAR(64) NOT NULL, entity_id BIGINT NOT NULL,
+  taxon_id BIGINT NOT NULL REFERENCES taxon(id), assigned_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT pk_taxon_assignment PRIMARY KEY (entity_type, entity_id, taxon_id));
+CREATE INDEX idx_taxon_assignment_taxon_id ON taxon_assignment(taxon_id);
+
+-- 200 categories (ids 1..200), 100 cities (ids 201..300)
+INSERT INTO taxon(type) SELECT 'CATEGORY' FROM generate_series(1,200);
+INSERT INTO taxon(type) SELECT 'CITY' FROM generate_series(1,100);
+
+-- 1,000,000 advertisements over two years, 5% soft-deleted
+INSERT INTO advertisement(title, description, ad_kind, created_by, created_at, updated_at, deleted_at)
+SELECT 'Ad ' || g, repeat('x', 200), (ARRAY['OFFER','REQUEST','PRODUCT'])[1 + g % 3], 1 + (g % 20000),
+       ts, ts, CASE WHEN random() < 0.05 THEN ts + interval '1 day' END
+FROM (SELECT g, NOW() - (random() * interval '730 days') AS ts FROM generate_series(1,1000000) g) s;
+
+-- skewed categories: 1..2 per ad (category 1 is the most popular); one city per ad, skewed
+INSERT INTO taxon_assignment(entity_type, entity_id, taxon_id)
+SELECT DISTINCT 'ADVERTISEMENT', a.id, 1 + floor(200 * power(random(), 3))::int
+FROM advertisement a, generate_series(1, 1 + (a.id % 2)) k
+ON CONFLICT DO NOTHING;
+INSERT INTO taxon_assignment(entity_type, entity_id, taxon_id)
+SELECT 'ADVERTISEMENT', a.id, 201 + floor(100 * power(random(), 2))::int FROM advertisement a;
+-- 50,000 provider profiles share the table, as in the real schema
+INSERT INTO taxon_assignment(entity_type, entity_id, taxon_id)
+SELECT 'PROVIDER_PROFILE', g, 1 + floor(200 * power(random(), 3))::int FROM generate_series(1,50000) g;
+INSERT INTO taxon_assignment(entity_type, entity_id, taxon_id)
+SELECT 'PROVIDER_PROFILE', g, 201 + floor(100 * power(random(), 2))::int FROM generate_series(1,50000) g;
+
+-- Variant B: the owning module's local association table (FK only to its own table)
+CREATE TABLE advertisement_taxon (
+  advertisement_id BIGINT NOT NULL REFERENCES advertisement(id) ON DELETE CASCADE,
+  taxon_id BIGINT NOT NULL,
+  PRIMARY KEY (advertisement_id, taxon_id));
+INSERT INTO advertisement_taxon SELECT entity_id, taxon_id FROM taxon_assignment WHERE entity_type = 'ADVERTISEMENT';
+CREATE INDEX idx_advertisement_taxon_taxon ON advertisement_taxon(taxon_id, advertisement_id);
+VACUUM ANALYZE;
+SELECT taxon_id, count(*) FROM taxon_assignment WHERE entity_type='ADVERTISEMENT' AND taxon_id IN (1,2,5,50,150,201,250) GROUP BY 1 ORDER BY 1;
+SELECT count(*) AS assignments FROM taxon_assignment;
+```
+
+### `02-functions.sql`
+
+```sql
+-- Variant G (fragment, array shape): a.id = ANY(ARRAY(subquery)) -- the id set is built once inside PostgreSQL (InitPlan), never in Java.
+-- Variant F (fragment): the consumer's page and count with the Taxon-built EXISTS on taxon_assignment.
+-- Variants A (ids first, bound as one bigint[]) and B (local advertisement_taxon) re-run in the same database,
+-- same session, so every number in the report comes from one server state. Values are bound with USING
+-- (typed parameters, as JDBC binds them), never inlined into the SQL text.
+CREATE OR REPLACE FUNCTION run_variants(label text, cat bigint[], city bigint, off int) RETURNS SETOF text LANGUAGE plpgsql AS $$
+DECLARE
+  sel text := 'SELECT a.id, a.title, a.description, a.ad_kind, a.created_at, a.updated_at, a.created_by, a.version FROM advertisement a ';
+  page text := ' ORDER BY a.created_at DESC, a.id DESC LIMIT 20 OFFSET $2';
+  frag text := ' AND EXISTS (SELECT 1 FROM taxon_assignment ta WHERE ta.entity_type = ''ADVERTISEMENT'' AND ta.entity_id = a.id AND ta.taxon_id = ANY($1))'
+       || CASE WHEN city IS NOT NULL THEN ' AND EXISTS (SELECT 1 FROM taxon_assignment tc WHERE tc.entity_type = ''ADVERTISEMENT'' AND tc.entity_id = a.id AND tc.taxon_id = $3)' ELSE '' END;
+  arr  text := ' AND a.id = ANY (ARRAY(SELECT ta.entity_id FROM taxon_assignment ta WHERE ta.entity_type = ''ADVERTISEMENT'' AND ta.taxon_id = ANY($1)))'
+       || CASE WHEN city IS NOT NULL THEN ' AND a.id = ANY (ARRAY(SELECT tc.entity_id FROM taxon_assignment tc WHERE tc.entity_type = ''ADVERTISEMENT'' AND tc.taxon_id = $3))' ELSE '' END;
+  loc  text := ' AND EXISTS (SELECT 1 FROM advertisement_taxon t WHERE t.advertisement_id = a.id AND t.taxon_id = ANY($1))'
+       || CASE WHEN city IS NOT NULL THEN ' AND EXISTS (SELECT 1 FROM advertisement_taxon c WHERE c.advertisement_id = a.id AND c.taxon_id = $3)' ELSE '' END;
+  ids bigint[]; city_ids bigint[]; t0 timestamptz; l text;
+BEGIN
+  RETURN NEXT '##### ' || label;
+  t0 := clock_timestamp();
+  SELECT coalesce(array_agg(DISTINCT entity_id), '{}') INTO ids FROM taxon_assignment WHERE entity_type = 'ADVERTISEMENT' AND taxon_id = ANY(cat);
+  IF city IS NOT NULL THEN
+    SELECT coalesce(array_agg(DISTINCT entity_id), '{}') INTO city_ids FROM taxon_assignment WHERE entity_type = 'ADVERTISEMENT' AND taxon_id = city;
+    SELECT coalesce(array_agg(x), '{}') INTO ids FROM (SELECT unnest(ids) INTERSECT SELECT unnest(city_ids)) s(x);
+  END IF;
+  RETURN NEXT format('A.lookup: %s ids, %s ms', cardinality(ids), round(extract(epoch FROM clock_timestamp() - t0) * 1000, 1));
+  RETURN NEXT '--- A.page';
+  FOR l IN EXECUTE 'EXPLAIN (ANALYZE, BUFFERS) ' || sel || 'WHERE a.deleted_at IS NULL AND a.id = ANY($1)' || page USING ids, off, city LOOP RETURN NEXT l; END LOOP;
+  RETURN NEXT '--- A.count';
+  FOR l IN EXECUTE 'EXPLAIN (ANALYZE, BUFFERS) SELECT COUNT(*) FROM advertisement a WHERE a.deleted_at IS NULL AND a.id = ANY($1)' USING ids, off, city LOOP RETURN NEXT l; END LOOP;
+  RETURN NEXT '--- F.page';
+  FOR l IN EXECUTE 'EXPLAIN (ANALYZE, BUFFERS) ' || sel || 'WHERE a.deleted_at IS NULL' || frag || page USING cat, off, city LOOP RETURN NEXT l; END LOOP;
+  RETURN NEXT '--- F.count';
+  FOR l IN EXECUTE 'EXPLAIN (ANALYZE, BUFFERS) SELECT COUNT(*) FROM advertisement a WHERE a.deleted_at IS NULL' || frag USING cat, off, city LOOP RETURN NEXT l; END LOOP;
+  -- G with a city filter builds a second, large array (city 201: ~99k ids) searched linearly per row; it ran for minutes, so it is skipped here and measured once with a timeout in 08-g-city.sql.
+  IF city IS NULL THEN
+  RETURN NEXT '--- G.page';
+  FOR l IN EXECUTE 'EXPLAIN (ANALYZE, BUFFERS) ' || sel || 'WHERE a.deleted_at IS NULL' || arr || page USING cat, off, city LOOP RETURN NEXT l; END LOOP;
+  RETURN NEXT '--- G.count';
+  FOR l IN EXECUTE 'EXPLAIN (ANALYZE, BUFFERS) SELECT COUNT(*) FROM advertisement a WHERE a.deleted_at IS NULL' || arr USING cat, off, city LOOP RETURN NEXT l; END LOOP;
+  END IF;
+  RETURN NEXT '--- B.page';
+  FOR l IN EXECUTE 'EXPLAIN (ANALYZE, BUFFERS) ' || sel || 'WHERE a.deleted_at IS NULL' || loc || page USING cat, off, city LOOP RETURN NEXT l; END LOOP;
+  RETURN NEXT '--- B.count';
+  FOR l IN EXECUTE 'EXPLAIN (ANALYZE, BUFFERS) SELECT COUNT(*) FROM advertisement a WHERE a.deleted_at IS NULL' || loc USING cat, off, city LOOP RETURN NEXT l; END LOOP;
+END $$;
+
+-- One line per measured statement: label, planning ms, execution ms (parsed from the plan text).
+CREATE OR REPLACE FUNCTION summary(label text, cat bigint[], city bigint, off int) RETURNS TABLE(step text, info text) LANGUAGE plpgsql AS $$
+DECLARE l text; cur text := '';
+BEGIN
+  FOR l IN SELECT * FROM run_variants(label, cat, city, off) LOOP
+    IF l LIKE 'A.lookup%' OR l LIKE '#####%' THEN step := l; info := ''; RETURN NEXT;
+    ELSIF l LIKE '--- %' THEN cur := substr(l, 5);
+    ELSIF l LIKE 'Planning Time%' THEN step := cur; info := l;
+    ELSIF l LIKE 'Execution Time%' THEN info := info || '  ' || l; RETURN NEXT;
+    END IF;
+  END LOOP;
+END $$;
+```
+
+### `03-run.sql`
+
+```sql
+-- Runs every scenario three times (warm cache); the third run is the one kept in the result files.
+-- Usage: psql -v phase=<label> -f 03-run.sql ; the phase label names the index state.
+\pset pager off
+\pset tuples_only on
+SELECT taxon_id, count(*) FROM taxon_assignment WHERE entity_type = 'ADVERTISEMENT' AND taxon_id IN (1,2,5,50,150,201,250) GROUP BY 1 ORDER BY 1;
+\o /dev/null
+SELECT * FROM run_variants('warm', '{5}', NULL, 0);
+SELECT * FROM run_variants('warm', '{1}', NULL, 0);
+SELECT * FROM run_variants('warm', '{150}', NULL, 0);
+SELECT * FROM run_variants('warm', '{5}', NULL, 0);
+SELECT * FROM run_variants('warm', '{150}', NULL, 0);
+\o
+\echo ===== SUMMARY :phase
+SELECT * FROM summary('S1 cat5 (31k)', '{5}', NULL, 0);
+SELECT * FROM summary('S1a cat50 (6.3k)', '{50}', NULL, 0);
+SELECT * FROM summary('S1b cat2 (66k)', '{2}', NULL, 0);
+SELECT * FROM summary('S2 rare cat150 (2.9k)', '{150}', NULL, 0);
+SELECT * FROM summary('S3 cat1 (242k)', '{1}', NULL, 0);
+SELECT * FROM summary('S4 cat5 AND city201', '{5}', 201, 0);
+SELECT * FROM summary('S5 cat5 OFFSET 1000', '{5}', NULL, 1000);
+SELECT * FROM summary('S6 rare cat150 AND city250', '{150}', 250, 0);
+SELECT * FROM summary('S7 three cats 5,50,150', '{5,50,150}', NULL, 0);
+\echo ===== FULL PLANS :phase
+SELECT * FROM run_variants('S1 cat5 (31k)', '{5}', NULL, 0);
+SELECT * FROM run_variants('S2 rare cat150 (2.9k)', '{150}', NULL, 0);
+SELECT * FROM run_variants('S3 cat1 (242k)', '{1}', NULL, 0);
+SELECT * FROM run_variants('S4 cat5 AND city201', '{5}', 201, 0);
+SELECT * FROM run_variants('S6 rare cat150 AND city250', '{150}', 250, 0);
+```
+
+### `04-failure-modes.sql`
+
+```sql
+-- Failure modes of a fragment spliced into another module's statement, on tiny temp tables.
+-- Each block prints what PostgreSQL does; the expected outcome is in the \echo line above it.
+\pset pager off
+CREATE TEMP TABLE adv (id bigint PRIMARY KEY, created_at timestamptz DEFAULT now());
+INSERT INTO adv(id) SELECT g FROM generate_series(1, 10) g;
+CREATE TEMP TABLE tax_as (entity_type text, entity_id bigint, taxon_id bigint, PRIMARY KEY (entity_type, entity_id, taxon_id));
+INSERT INTO tax_as SELECT 'ADVERTISEMENT', g, 5 FROM generate_series(1, 3) g;
+
+\echo '--- 1a. fragment with an UNQUALIFIED consumer column "id": resolves outward to adv.id while tax_as has no id column (3 rows)'
+SELECT count(*) FROM adv a WHERE EXISTS (SELECT 1 FROM tax_as x WHERE x.entity_type = 'ADVERTISEMENT' AND x.entity_id = id AND x.taxon_id = 5);
+ALTER TABLE tax_as ADD COLUMN id bigserial;
+\echo '--- 1b. same statement after the provider adds its own id column: "id" is now captured by the inner table, result changes silently'
+SELECT count(*) FROM adv a WHERE EXISTS (SELECT 1 FROM tax_as x WHERE x.entity_type = 'ADVERTISEMENT' AND x.entity_id = id AND x.taxon_id = 5);
+
+\echo '--- 2. consumer alias equals the provider internal alias: ta.id now means tax_as.id (inner scope wins), silently wrong'
+SELECT count(*) FROM adv ta WHERE EXISTS (SELECT 1 FROM tax_as ta WHERE ta.entity_type = 'ADVERTISEMENT' AND ta.entity_id = ta.id AND ta.taxon_id = 5);
+\echo '--- 2b. provider aliases start with an underscore, consumer aliases must start with a letter: no capture possible (3 rows)'
+SELECT count(*) FROM adv ta WHERE EXISTS (SELECT 1 FROM tax_as _ta WHERE _ta.entity_type = 'ADVERTISEMENT' AND _ta.entity_id = ta.id AND _ta.taxon_id = 5);
+
+\echo '--- 3. fragment placed outside the scope of its alias (count wrapper): loud error, not a wrong answer'
+SELECT count(*) FROM (SELECT a.id FROM adv a) sub WHERE EXISTS (SELECT 1 FROM tax_as _ta WHERE _ta.entity_id = a.id);
+\echo '--- 3b. same wrapper with the column reference rebuilt for the wrapper alias: works (3 rows)'
+SELECT count(*) FROM (SELECT a.id FROM adv a) sub WHERE EXISTS (SELECT 1 FROM tax_as _ta WHERE _ta.entity_type = 'ADVERTISEMENT' AND _ta.entity_id = sub.id AND _ta.taxon_id = 5);
+
+\echo '--- 4. a fragment containing OR appended without parentheses changes precedence: consumer filter id > 8 is lost (expect 0, gets 3)'
+SELECT count(*) FROM adv a WHERE a.id > 8 AND EXISTS (SELECT 1 FROM tax_as _ta WHERE _ta.entity_id = a.id AND _ta.taxon_id = 5) OR a.id < 0
+  OR EXISTS (SELECT 1 FROM tax_as _tb WHERE _tb.entity_id = a.id AND _tb.taxon_id = 5);
+\echo '--- 4b. same fragment wrapped in parentheses by the consumer (expect 0)'
+SELECT count(*) FROM adv a WHERE a.id > 8 AND (EXISTS (SELECT 1 FROM tax_as _ta WHERE _ta.entity_id = a.id AND _ta.taxon_id = 5) OR a.id < 0
+  OR EXISTS (SELECT 1 FROM tax_as _tb WHERE _tb.entity_id = a.id AND _tb.taxon_id = 5));
+
+\echo '--- 5. same fragment in both branches of a UNION, one alias per branch (expect 3)'
+SELECT count(*) FROM (
+  SELECT a.id FROM adv a WHERE a.id <= 5 AND EXISTS (SELECT 1 FROM tax_as _ta WHERE _ta.entity_id = a.id AND _ta.taxon_id = 5)
+  UNION
+  SELECT b.id FROM adv b WHERE b.id > 5 OR EXISTS (SELECT 1 FROM tax_as _ta WHERE _ta.entity_id = b.id AND _ta.taxon_id = 5 AND false)) u
+  WHERE u.id <= 3;
+
+\echo '--- 6. composite key: the consumer row is itself an EntityRef (entity_type column + entity_id column), as in audit_log or attachment'
+CREATE TEMP TABLE ev (entity_type text, entity_id bigint);
+INSERT INTO ev VALUES ('ADVERTISEMENT', 1), ('ADVERTISEMENT', 9), ('PROVIDER_PROFILE', 1);
+SELECT e.entity_type, e.entity_id FROM ev e WHERE EXISTS (SELECT 1 FROM tax_as _ta WHERE _ta.entity_type = e.entity_type AND _ta.entity_id = e.entity_id AND _ta.taxon_id = 5);
+
+\echo '--- 7. fragment in ORDER BY (the shape a promotion pin would need): valid SQL, rows with the taxon first'
+SELECT a.id FROM adv a ORDER BY CASE WHEN EXISTS (SELECT 1 FROM tax_as _ta WHERE _ta.entity_id = a.id AND _ta.taxon_id = 5) THEN 0 ELSE 1 END, a.id DESC LIMIT 5;
+
+\echo '--- 8. provider table missing (module removed but a stale fragment still sent): statement fails loudly'
+DROP TABLE tax_as;
+SELECT count(*) FROM adv a WHERE EXISTS (SELECT 1 FROM tax_as _ta WHERE _ta.entity_id = a.id);
+```
+
+### `05-repeat.sql`
+
+```sql
+-- Five rounds of every scenario (summary lines only); medians are computed by 06-median.py.
+-- Usage: psql -v phase=<label> -f 05-repeat.sql
+\pset pager off
+\pset tuples_only on
+\pset format unaligned
+\o /dev/null
+SELECT * FROM run_variants('warm', '{5}', NULL, 0);
+SELECT * FROM run_variants('warm', '{150}', NULL, 0);
+\o
+SELECT :'phase', g, s.* FROM generate_series(1, 5) g, LATERAL (
+  SELECT * FROM summary('S1 cat5 (31k)', '{5}', NULL, 0 * g)
+  UNION ALL SELECT * FROM summary('S1a cat50 (6.3k)', '{50}', NULL, 0 * g)
+  UNION ALL SELECT * FROM summary('S1b cat2 (66k)', '{2}', NULL, 0 * g)
+  UNION ALL SELECT * FROM summary('S2 rare cat150 (3k)', '{150}', NULL, 0 * g)
+  UNION ALL SELECT * FROM summary('S3 cat1 (241k)', '{1}', NULL, 0 * g)
+  UNION ALL SELECT * FROM summary('S4 cat5 AND city201', '{5}', 201, 0 * g)
+  UNION ALL SELECT * FROM summary('S5 cat5 OFFSET 1000', '{5}', NULL, 1000 + 0 * g)
+  UNION ALL SELECT * FROM summary('S6 rare cat150 AND city250', '{150}', 250, 0 * g)
+  UNION ALL SELECT * FROM summary('S7 three cats 5,50,150', '{5,50,150}', NULL, 0 * g)) s;
+```
+
+### `06-median.py`
+
+```python
+# Reads the unaligned output of 05-repeat.sql (phase|round|step|info) and prints, per scenario, the median
+# planning+execution ms of each statement and the per-list-page sums: A = 2 lookups + page + count
+# (today's code resolves the taxon filter in getFiltered and again in count), A1 = 1 lookup + page + count,
+# F/G/B = page + count. Usage: python3 -I 06-median.py <result file>
+import re, sys, statistics
+from collections import defaultdict
+
+rows = defaultdict(list)
+scenario = None
+for line in open(sys.argv[1]):
+    parts = line.rstrip('\n').split('|')
+    if len(parts) < 4:
+        continue
+    phase, rnd, step, info = parts[0], parts[1], parts[2], parts[3]
+    if step.startswith('##### '):
+        scenario = step[6:]
+        continue
+    m = re.match(r'A\.lookup: (\d+) ids, ([\d.]+) ms', step)
+    if m:
+        rows[(phase, scenario, 'ids')].append(int(m.group(1)))
+        rows[(phase, scenario, 'A.lookup')].append(float(m.group(2)))
+        continue
+    t = re.findall(r'([\d.]+) ms', info)
+    if len(t) == 2:
+        rows[(phase, scenario, step + '.plan')].append(float(t[0]))
+        rows[(phase, scenario, step)].append(float(t[0]) + float(t[1]))
+
+med = {k: statistics.median(v) for k, v in rows.items()}
+spread = {k: (min(v), max(v)) for k, v in rows.items()}
+keys = sorted({(p, s) for p, s, _ in rows}, key=lambda k: (k[0], k[1]))
+print('phase | scenario | ids | A (2 lookups) | A1 (1 lookup) | F exists | G array | B local | F page | F count | A page | A count | A plan page')
+for p, s in keys:
+    g = lambda step: med.get((p, s, step), float('nan'))
+    a_sum = 2 * g('A.lookup') + g('A.page') + g('A.count')
+    a1_sum = g('A.lookup') + g('A.page') + g('A.count')
+    print(f"{p} | {s} | {int(g('ids'))} | {a_sum:.0f} | {a1_sum:.0f} | {g('F.page') + g('F.count'):.0f} | "
+          f"{g('G.page') + g('G.count'):.0f} | {g('B.page') + g('B.count'):.0f} | {g('F.page'):.1f} | {g('F.count'):.1f} | "
+          f"{g('A.page'):.1f} | {g('A.count'):.1f} | {g('A.page.plan'):.1f}")
+print()
+print('min..max of F.page and F.count over the rounds')
+for p, s in keys:
+    print(p, '|', s, '| F.page', spread.get((p, s, 'F.page')), '| F.count', spread.get((p, s, 'F.count')))
+```
+
+### `07-generic-plan.sql`
+
+```sql
+-- What a JDBC server-side prepared statement can end up with after five executions: one generic plan
+-- for every parameter value. Forced here so the worst case is visible; covering index state as left by 05.
+\pset pager off
+PREPARE f_page(bigint[]) AS SELECT a.id, a.title, a.description, a.ad_kind, a.created_at, a.updated_at, a.created_by, a.version
+  FROM advertisement a WHERE a.deleted_at IS NULL
+  AND EXISTS (SELECT 1 FROM taxon_assignment _ta WHERE _ta.entity_type = 'ADVERTISEMENT' AND _ta.entity_id = a.id AND _ta.taxon_id = ANY($1))
+  ORDER BY a.created_at DESC, a.id DESC LIMIT 20 OFFSET 0;
+PREPARE f_count(bigint[]) AS SELECT COUNT(*) FROM advertisement a WHERE a.deleted_at IS NULL
+  AND EXISTS (SELECT 1 FROM taxon_assignment _ta WHERE _ta.entity_type = 'ADVERTISEMENT' AND _ta.entity_id = a.id AND _ta.taxon_id = ANY($1));
+PREPARE a_page(bigint[]) AS SELECT a.id, a.title, a.description, a.ad_kind, a.created_at, a.updated_at, a.created_by, a.version
+  FROM advertisement a WHERE a.deleted_at IS NULL AND a.id = ANY($1) ORDER BY a.created_at DESC, a.id DESC LIMIT 20 OFFSET 0;
+PREPARE a_count(bigint[]) AS SELECT COUNT(*) FROM advertisement a WHERE a.deleted_at IS NULL AND a.id = ANY($1);
+CREATE TEMP TABLE ids AS SELECT taxon_id, array_agg(DISTINCT entity_id) AS ids FROM taxon_assignment
+  WHERE entity_type = 'ADVERTISEMENT' AND taxon_id IN (1, 5, 150) GROUP BY taxon_id;
+
+SET plan_cache_mode = force_generic_plan;
+\echo '===== GENERIC plans'
+\echo '--- F.page rare 150'
+EXPLAIN (ANALYZE) EXECUTE f_page('{150}');
+\echo '--- F.page big 1'
+EXPLAIN (ANALYZE) EXECUTE f_page('{1}');
+\echo '--- F.count rare 150'
+EXPLAIN (ANALYZE) EXECUTE f_count('{150}');
+\echo '--- F.count mid 5'
+EXPLAIN (ANALYZE) EXECUTE f_count('{5}');
+\echo '--- F.count big 1'
+EXPLAIN (ANALYZE) EXECUTE f_count('{1}');
+SELECT ids AS i150 FROM ids WHERE taxon_id = 150 \gset
+SELECT ids AS i5 FROM ids WHERE taxon_id = 5 \gset
+SELECT ids AS i1 FROM ids WHERE taxon_id = 1 \gset
+\echo '--- A.page rare 150 (ids bound)'
+EXPLAIN (ANALYZE) EXECUTE a_page(:'i150');
+\echo '--- A.page big 1 (ids bound)'
+EXPLAIN (ANALYZE) EXECUTE a_page(:'i1');
+\echo '--- A.count mid 5 (ids bound)'
+EXPLAIN (ANALYZE) EXECUTE a_count(:'i5');
+\echo '--- A.count big 1 (ids bound)'
+EXPLAIN (ANALYZE) EXECUTE a_count(:'i1');
+```
+
+### `08-g-city.sql`
+
+```sql
+-- G (array shape) with category 5 AND city 201, once, with a 60 s timeout.
+\pset pager off
+\timing on
+SET statement_timeout = '60s';
+SELECT COUNT(*) FROM advertisement a WHERE a.deleted_at IS NULL
+  AND a.id = ANY (ARRAY(SELECT ta.entity_id FROM taxon_assignment ta WHERE ta.entity_type = 'ADVERTISEMENT' AND ta.taxon_id = ANY('{5}')))
+  AND a.id = ANY (ARRAY(SELECT tc.entity_id FROM taxon_assignment tc WHERE tc.entity_type = 'ADVERTISEMENT' AND tc.taxon_id = 201));
+```
+
+### `09-plans-final.sql`
+
+```sql
+-- Full plans in the final state (covering index, created_at in insertion order) for the key scenarios.
+\pset pager off
+\pset tuples_only on
+SELECT * FROM run_variants('S2 rare cat150 (3k)', '{150}', NULL, 0);
+SELECT * FROM run_variants('S3 cat1 (241k)', '{1}', NULL, 0);
+SELECT * FROM run_variants('S4 cat5 AND city201', '{5}', 201, 0);
+```
+
 ## Related
 
-- [improvement-249](improvement-249-pluggable-modules-opaque-cross-module-references-research.md): the research this task comes from; its two research folders (`backlog/research/pluggable-modules-opaque-refs/`, `backlog/research/pluggable-modules-query-fragment-port/`) hold the measurements, the SQL scripts and the sources; they stay as history and step F-M reads them from there.
+- [improvement-249](improvement-249-pluggable-modules-opaque-cross-module-references-research.md): the research this task comes from; its measurement scripts are in the appendix of this file.
 - Done elsewhere: the test that starts the Spring context with each optional starter absent and the declaration of every `ComponentFactory` a module holds ([improvement-252](improvement-252-application-starts-without-each-optional-starter.md)); the Taxon case of its REST variant is the pluggability proof of this task.
 - Still open and independent: the orphan-assignment cleanup is improvement-133 item 25; the double lookup per page and the exact count are improvement-003 item K (the double lookup disappears with this task); the duplicated empty-set guard is improvement-133 item 23 (this task removes it as a side effect). The filter rows shown without Taxon (decision 10) are not tracked anywhere: item 11 of improvement-133 is the "Add" button of the reference-data views, a different case.
 - The decisions of `taxon-spring-boot-starter`, `marketplace-app` and `platform-commons` named above (find them through `.claude/nav/adr-index.md`); this task changes the first and the last in step F0 and leaves the middle one as it is.

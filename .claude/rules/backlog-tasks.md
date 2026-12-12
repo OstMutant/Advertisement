@@ -10,9 +10,9 @@ best-effort. See `.claude/nav/README.md` for what the file is and how it stays c
 
 When filing a **new** task in `backlog/tasks/`:
 - Always assign a `**Priority:**` line in the task file itself — never leave it blank/TBD.
-- Always add it to `backlog/BACKLOG.md`'s Priority order table at a ranked position (not just the
-  "Still open" listing table) in the same operation — a new task is never left unranked pending
-  future triage. See `backlog/BACKLOG.md`'s "Maintenance rules".
+- Always add it to `backlog/BACKLOG.md`'s Priority order table at a ranked position in the same
+  operation — a new task is never left unranked pending future triage. See `backlog/BACKLOG.md`'s
+  "Maintenance rules".
 
 When a task in `backlog/tasks/` is resolved (fix is implemented and committed):
 - Move the file to `backlog/completed/tasks/` — **immediately, in the same operation as the fix**

@@ -61,7 +61,7 @@ Every phase and every option is judged by whether it brings this scenario closer
 
 ## Findings of the first research
 
-Research topic `mcp-simplify`, done 2026-11-15; plan files in `backlog/research/mcp-simplify/`. Line counts after a change are estimates from reading the code, not measured.
+Research topic `mcp-simplify`, done 2026-11-15; its folder is removed and its findings are kept here. Line counts after a change are estimates from reading the code, not measured.
 
 **Why the duplication hurts.** Every one of the 71 REST operations is written twice: once as a controller method, once as a hand-written MCP tool (12 classes, 1515 lines in the tools package, 1810 in the module; about 2900 more lines of per-tool tests). A new REST operation touches 5 places by hand: the controller, a tool method, its tool test, the name list in `ToolNamesTest`, and an MCP Postman flow. Web chat assistants cannot use the site for writing at all: they do not send a pasted API key and expect a standard sign-in (OAuth).
 
@@ -135,7 +135,7 @@ Walk through the target scenario with at least one real web chat client: connect
 
 ## Status of the first research
 
-Done. The plan's decisions 1 to 3 are answered, decisions 5 to 7 are agreed with the user (tracked in improvement-261), and decisions 4 and 8 are working directions; decision 9 is its own task. Left to do: an entry in `backlog/research/tools/observations.md` (23 minutes, 19 steps, 27 sources, no warnings, about 285 thousand agent tokens), and removing the folder `backlog/research/mcp-simplify/` only with the user's explicit approval after the investigation of improvement-259 stops referring to it.
+Done. The plan's decisions 1 to 3 are answered, decisions 5 to 7 are agreed with the user (tracked in improvement-261), and decisions 4 and 8 are working directions; decision 9 is its own task. The run is recorded in `backlog/research/tools/observations.md` and the folder `backlog/research/mcp-simplify/` is removed with the user's approval (2026-12-12), after improvement-259 stopped referring to it.
 
 ## Related
 

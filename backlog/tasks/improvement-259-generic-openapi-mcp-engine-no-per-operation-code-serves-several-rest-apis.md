@@ -3,7 +3,7 @@
 **Type:** improvement (investigation done, plan ready; implementation waits for the user's decisions)
 **Module:** `marketplace-mcp/src/main/java/org/ost/mcp/`, `marketplace-rest-api/src/main/java/org/ost/restapi/` (the OpenAPI declaration in `config/`, the paging headers in `api/paging/`), `marketplace-rest-api/pom.xml`, `marketplace-mcp/pom.xml`, `marketplace-app/pom.xml`
 **Priority:** medium-high
-**When:** the investigation is done and the plan is ready; implementation waits for the decisions below. The REST part (improvement-260, steps 1-6 of the execution plan) comes first, then the MCP part (steps 7-16). The sign-in task (improvement-261) is independent. It refines line A of [improvement-257](../completed/tasks/improvement-257-mcp-tool-layer-duplicates-the-rest-api-find-the-simplest-way-to-remove-it.md) (the web-chat sign-in and the model measurement stay in improvement-257) and builds on the earlier research plan in [`backlog/research/mcp-simplify/plan-human.md`](../research/mcp-simplify/plan-human.md).
+**When:** the investigation is done and the plan is ready; implementation waits for the decisions below. The REST part (improvement-260, steps 1-6 of the execution plan) comes first, then the MCP part (steps 7-16). The sign-in task (improvement-261) is independent. It refines line A of [improvement-257](../completed/tasks/improvement-257-mcp-tool-layer-duplicates-the-rest-api-find-the-simplest-way-to-remove-it.md) (the web-chat sign-in and the model measurement stay in improvement-257) and builds on the findings of the first research, kept in [improvement-257](../completed/tasks/improvement-257-mcp-tool-layer-duplicates-the-rest-api-find-the-simplest-way-to-remove-it.md).
 
 ## Current state
 
@@ -13,7 +13,7 @@
 - The REST API already declares paging by standard means. `PagedResponseBuilder` (in `marketplace-rest-api`) sends `X-Total-Count` and, when applicable, a `Link` header (RFC 8288) built from the request URI. Items are protected by `ETag` and `If-Match`.
 - The MCP tool turns those headers into `{items, totalCount, page, returned, hasMore, nextPage}`.
 - The REST API publishes its OpenAPI document at `/v3/api-docs` through springdoc. No build step produces that document today: checked on 2026-11-15, no test and no plugin writes it.
-- The first research (`backlog/research/mcp-simplify/`) compared options. It found that springdoc's MCP module and Infobip's `openapi-mcp` drop the paging and ETag headers. It recommended building the tool list from the OpenAPI document with generic code.
+- The first research (topic `mcp-simplify`, folder removed) compared options. It found that springdoc's MCP module and Infobip's `openapi-mcp` drop the paging and ETag headers. It recommended building the tool list from the OpenAPI document with generic code.
 
 ## Why change
 
@@ -553,7 +553,6 @@ print(f"operations: {operations}, inputs: {inputs}, inputs with a description: {
 
 - [improvement-257](../completed/tasks/improvement-257-mcp-tool-layer-duplicates-the-rest-api-find-the-simplest-way-to-remove-it.md): line A of that task is the parent question; the web-chat sign-in and the model measurement stay there.
 - [improvement-260](improvement-260-rest-api-describes-itself-completely-and-writes-its-catalog-file-at-build.md): the REST-side changes are filed as improvement-260.
-- [`backlog/research/mcp-simplify/plan-human.md`](../research/mcp-simplify/plan-human.md): the earlier research plan.
 - Decision record "The MCP server is a separate module with no project dependencies that wraps the REST API over HTTP" in [`marketplace-app/DECISIONS.md`](../../marketplace-app/DECISIONS.md).
 - [`.claude/rules/marketplace-mcp.md`](../../.claude/rules/marketplace-mcp.md) and [`.claude/rules/marketplace-rest-api.md`](../../.claude/rules/marketplace-rest-api.md).
 

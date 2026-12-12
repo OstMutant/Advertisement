@@ -29,6 +29,7 @@ A change can start only after the user has been shown the plan in the required t
 ## Related
 
 - `.claude/rules.md` — Approval Rule and its hook-level mechanic
+- [improvement-273](improvement-273-ai-workflow-ideas-acceptance-by-plan-criteria-measurement-json-handoff-progress-check.md) — idea: approval bound to a hash of the plan; check whether a file write through `Bash` bypasses the approval hook
 - [improvement-213](../completed/tasks/improvement-213-rest-api-revision-parity-with-ui.md) — phase 2 was started on a plain "yes" without the template
 
 ## Operational notes
