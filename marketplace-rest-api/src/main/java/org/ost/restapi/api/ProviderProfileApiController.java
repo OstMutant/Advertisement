@@ -91,7 +91,7 @@ public class ProviderProfileApiController {
               "telegram": "plumber_master",
               "viber": "+380501234567"
             }""")))
-    @ApiResponse(responseCode = "429", description = "Write limit reached")
+    @ApiResponse(responseCode = "429", description = "Write limit or daily limit of the pass reached")
     @PostMapping
     @SecurityRequirement(name = "bearerKey")
     public ResponseEntity<ProviderProfileDto> create(@AuthenticationPrincipal Long actorId, @RequestBody @Valid ProviderProfileWriteRequest request,
@@ -220,7 +220,7 @@ public class ProviderProfileApiController {
     }
 
     @Operation(operationId = "deleteProviderProfile", summary = "Delete a provider profile", description = "If-Match must carry the version from the last GET response's ETag; the owner of the profile or an administrator may call it.")
-    @ApiResponse(responseCode = "429", description = "Write limit reached")
+    @ApiResponse(responseCode = "429", description = "Write limit or daily limit of the pass reached")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @SecurityRequirement(name = "bearerKey")

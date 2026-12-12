@@ -15,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -32,7 +33,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @SpringBootTest(classes = {
         CounterAutoConfiguration.class,
         RepositoryTestSupport.class
-}, properties = "marketplace.rate-limit.shared=true")
+})
 class DatabaseCounterTest extends AbstractPostgresIntegrationTest {
 
     private static final CounterDefinition LIMIT = new CounterDefinition("test-limit", Duration.ofMinutes(15));
@@ -55,6 +56,18 @@ class DatabaseCounterTest extends AbstractPostgresIntegrationTest {
 
         assertThat(second.tryIncrement("k", 1)).isFalse();
         assertThat(second.count("k")).isEqualTo(1);
+    }
+
+    @Test
+    void tryIncrement_insideATransactionThatRollsBack_leavesTheCountUnchanged() {
+        Counter counter = new CounterService(repository).counter(LIMIT);
+
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            assertThat(counter.tryIncrement("k", 5)).isTrue();
+            status.setRollbackOnly();
+        });
+
+        assertThat(counter.count("k")).isZero();
     }
 
     @Test

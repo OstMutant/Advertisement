@@ -192,11 +192,14 @@ public class ProviderProfileRepository {
     }
 
     public void updateCreationChannel(@NonNull Long id, @NonNull CreationChannel channel) {
-        jdbcClient.sql("UPDATE provider_profile SET created_via = :channel WHERE id = :id")
+        int updated = jdbcClient.sql("UPDATE provider_profile SET created_via = :channel WHERE id = :id")
                 .paramSource(new MapSqlParameterSource()
                         .addValue("id", id)
                         .addValue("channel", channel.name()))
                 .update();
+        if (updated == 0) {
+            throw new IllegalStateException("No provider_profile row for id=" + id);
+        }
     }
 
     public Optional<CreationChannel> findCreationChannel(@NonNull Long id) {

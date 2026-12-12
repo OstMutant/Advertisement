@@ -45,7 +45,7 @@
  *   closeOverlay, closeNotification, YT_URL, stubYoutubeEmbed, writeAvatarPng, assertAbsent,
  *   assertVerticalOrder), ./_flows/advertisement.flow, ./_flows/advertisement-filter.flow,
  *   ./_flows/delete.flow, ./_flows/entity-activity.flow, ./_flows/timeline.flow,
- *   ./_flows/filter.flow, ./_flows/attachment.flow, ./_flows/seed.flow, ./_flows/category.flow.
+ *   ./_flows/attachment.flow, ./_flows/seed.flow, ./_flows/category.flow.
  * Outputs: Playwright HTML report entries (one per test/test.step), PNG screenshots attached to
  *   the report when PW_SCREENSHOTS is set. Creates only its own uniquely named accounts,
  *   categories, cities, advertisements and activity/timeline entries.
@@ -59,8 +59,7 @@ const { setUploadFiles, MINIMAL_WEBM, assertRichTextShownAsPlainText, runCreateA
 const { runOpenFilterPanelFlow, runFillTitleFilterFlow, runApplyFilterFlow } = require('./_flows/advertisement-filter.flow');
 const { confirmDeleteDialog } = require('./_flows/delete.flow');
 const { closeEntityActivity } = require('./_flows/entity-activity.flow');
-const { openTimelineTab, openTimelineFilter, closeTimelineFilter, fillEntityType, fillActorPicker, assertTimelineHasRows, TIMELINE_BLOCK } = require('./_flows/timeline.flow');
-const { applyFilter } = require('./_flows/filter.flow');
+const { openTimelineOfActor, assertTimelineHasRows } = require('./_flows/timeline.flow');
 const { waitForLightboxOpen, waitForLightboxClosed, getIframeSrc, clickLightboxThumb, getVideoSrc, isVideoWrapperVisible, waitForVideoWrapperVisible, waitForMainImageVisible } = require('./_flows/attachment.flow');
 const { issueApiKeyViaApi, postViaApi, seedTaxonsViaApi } = require('./_flows/seed.flow');
 const { assertViewOverlayHasCategories } = require('./_flows/category.flow');
@@ -95,17 +94,6 @@ async function filterAdsByTag(page, tag) {
   await runOpenFilterPanelFlow(page, expect);
   await runFillTitleFilterFlow(page, tag);
   await runApplyFilterFlow(page, expect);
-}
-
-/** Opens the Timeline tab narrowed to advertisement entries of one actor and waits for that actor's rows to render. */
-async function openTimelineOfActor(page, actorName, title) {
-  await openTimelineTab(page);
-  await openTimelineFilter(page);
-  await fillActorPicker(page, actorName, { useSearch: true });
-  await fillEntityType(page, 'ADVERTISEMENT');
-  await applyFilter(page, TIMELINE_BLOCK);
-  await closeTimelineFilter(page);
-  await expect(page.locator('.activity-feed .activity-feed-row').filter({ hasText: title }).first()).toBeVisible({ timeout: 8000 });
 }
 
 /** Concatenates the innerHTML of every change item of every timeline row whose change text contains the given text. */
@@ -283,7 +271,7 @@ test.describe('Advertisement flow', () => {
 
     await test.step('administrator verifies timeline shows the owner\'s advertisement updates with rich text formatting and tooltips', async () => {
       const adminPage = await pageAs(adminAccount);
-      await openTimelineOfActor(adminPage, owner.name, updated.title);
+      await openTimelineOfActor(adminPage, expect, owner.name, updated.title);
       await assertTimelineHasRows(adminPage, expect, { action: 'updated', entityType: 'advertisement', minCount: 2, allFieldsText: [updated.title], screenshotName: 'adv-useren-edit-timeline-admin' });
       assertRichTextShownAsPlainText(expect, await collectTimelineHtml(adminPage, updated.title), 'timeline');
       await screenshot(adminPage, 'adv-useren-edit-timeline-rich-html');
@@ -324,7 +312,7 @@ test.describe('Advertisement flow', () => {
 
     await test.step('administrator verifies timeline shows the owner\'s advertisement updates', async () => {
       const adminPage = await pageAs(adminAccount);
-      await openTimelineOfActor(adminPage, owner.name, updated.title);
+      await openTimelineOfActor(adminPage, expect, owner.name, updated.title);
       await assertTimelineHasRows(adminPage, expect, { action: 'updated', entityType: 'advertisement', minCount: 2, allFieldsText: [updated.title, updated.description], screenshotName: 'adv-useruk-edit-timeline-admin' });
     });
 
@@ -372,7 +360,7 @@ test.describe('Advertisement flow', () => {
       startingVersion:  4,
       screenshotPrefix: 'adv-moderatoren-media',
     });
-    await openTimelineOfActor(page, moderator.name, updated.title);
+    await openTimelineOfActor(page, expect, moderator.name, updated.title);
     await assertTimelineHasRows(page, expect, { action: 'updated', entityType: 'advertisement', minCount: 4, allFieldsText: [updated.title], actorText: moderator.name, screenshotName: 'timeline-moderatoren-edit-ad' });
   });
 
@@ -460,7 +448,7 @@ test.describe('Advertisement flow', () => {
       startingVersion:  8,
       screenshotPrefix: 'adv-adminen-media-uk',
     });
-    await openTimelineOfActor(page, admin.name, updated.title);
+    await openTimelineOfActor(page, expect, admin.name, updated.title);
     // changesText confirms the Timeline tab resolves the category id to its name, not the raw taxon id.
     await assertTimelineHasRows(page, expect, { action: 'updated', entityType: 'advertisement', minCount: 4, allFieldsText: [updated.title], actorText: admin.name, changesText: vehicles.nameEn, screenshotName: 'timeline-adminen-edit-ad' });
   });

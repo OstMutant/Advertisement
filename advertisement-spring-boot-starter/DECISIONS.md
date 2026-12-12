@@ -5,6 +5,7 @@ other modules' files and cross-listed here via their own `**Also affects:**` tag
 Do not hand-edit this file — add `**Also affects:** advertisement-spring-boot-starter` to the real ADR in its
 home file instead, then regenerate via `bash docs/architecture/scripts/generate-architecture-model.sh`.
 
+- [ADR-108 (marketplace-app)](../marketplace-app/DECISIONS.md) — A deleted advertisement is restored by a moderator from the history, with its photos found by the moment of deletion
 - [ADR-107 (marketplace-app)](../marketplace-app/DECISIONS.md) — How an entry was created is stored beside the entity and shown only to moderators and administrators
 - [ADR-099 (marketplace-app)](../marketplace-app/DECISIONS.md) — Scheduled cleanups run in every instance, without a lock
 - [ADR-024 (marketplace-app)](../marketplace-app/DECISIONS.md) — Jsoup-based, defense-in-depth description length validation

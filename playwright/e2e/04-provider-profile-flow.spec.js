@@ -44,7 +44,7 @@
  * Env: None.
  * Input: ./_fixtures (test, expect, pageAs, adminAccount, moderatorAccount, adminKey, createUser,
  *   unique), ./_helpers (screenshot, closeNotification, closeOverlay, assertAbsent,
- *   assertVerticalOrder, waitForOverlayClosed, assertRightAligned, accountOverlay), ./_flows/audit.flow,
+ *   assertVerticalOrder, waitForOverlayClosed, assertRightAligned, accountOverlay, clickDialogButton), ./_flows/audit.flow,
  *   ./_flows/entity-activity.flow, ./_flows/user-management.flow, ./_flows/delete.flow,
  *   ./_flows/advertisement.flow, ./_flows/advertisement-filter.flow, ./_flows/filter.flow,
  *   ./_flows/settings.flow, ./_flows/category.flow, ./_flows/seed.flow.
@@ -54,7 +54,7 @@
  *   non-zero otherwise.
  * ──────────────────────────────────────────────────────────────────────────── */
 const { test, expect } = require('./_fixtures');
-const { screenshot, closeNotification, closeOverlay, assertAbsent, assertVerticalOrder, waitForOverlayClosed, assertRightAligned, accountOverlay } = require('./_helpers');
+const { screenshot, closeNotification, closeOverlay, assertAbsent, assertVerticalOrder, waitForOverlayClosed, assertRightAligned, accountOverlay, clickDialogButton } = require('./_helpers');
 const { runOpenSettingsFlow, runCloseSettingsFlow } = require('./_flows/audit.flow');
 const { openEntityActivity, closeEntityActivity } = require('./_flows/entity-activity.flow');
 const { runNavigateToUsersTabFlow, runOpenUserEditViaListFlow, runOpenUserViewDialogFlow, closeUserOverlay } = require('./_flows/user-management.flow');
@@ -213,10 +213,7 @@ async function reportDialogSubmit(page, reasonText) {
   await reasonTextarea.fill(reasonText);
   // A native JS click does not blur the textarea, so blur it first to sync the typed value to the server.
   await reasonTextarea.press('Tab');
-  await page.evaluate(() => {
-    const dialog = document.querySelector('vaadin-dialog[opened]');
-    [...dialog.querySelectorAll('vaadin-button')].find(b => /^Report$|^Поскаржитися$/u.test(b.textContent?.trim()))?.click();
-  });
+  await clickDialogButton(page, /^Report$|^Поскаржитися$/u);
   await page.locator('vaadin-dialog-overlay').waitFor({ state: 'hidden', timeout: 5000 });
 }
 

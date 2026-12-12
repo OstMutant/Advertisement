@@ -2,15 +2,15 @@
  * Description: Shared Playwright test library -- test-user fixtures, media constants, overlay/
  *   notification wait helpers, a screenshot helper gated on PW_SCREENSHOTS, single-value field
  *   assertions for cards/overlays, field presence/absence/vertical-order assertions,
- *   computed-style/geometry assertions, and a writer of small seeded PNG files. Required by every spec file
- *   and every _flows/*.flow.js file in this suite.
+ *   computed-style/geometry assertions, and a writer of small seeded PNG files. Required by most spec files
+ *   and flow files of this suite.
  * Usage: None -- a library only, never run directly.
  * Uses: @playwright/test (test, expect), Node's fs and zlib modules.
  * Env: PW_SCREENSHOTS -- when unset/falsy, screenshot() is a no-op; when set, it attaches a
  *   full-page-false PNG screenshot to the current test's report.
  * Input: None.
- * Outputs: exports test, expect, TEST_USERS, YT_URL, stubYoutubeEmbed, waitForOverlayClosed,
- *   closeOverlay, closeNotification, screenshot, writeAvatarPng, assertCardHasText, assertOverlayHasText,
+ * Outputs: exports test, expect, TEST_USERS, YT_URL, stubYoutubeEmbed, accountOverlay, waitForOverlayClosed,
+ *   closeOverlay, closeNotification, clickDialogButton, screenshot, writeAvatarPng, assertCardHasText, assertOverlayHasText,
  *   assertComputedColor, assertRightAligned, assertAbsent, assertVerticalOrder, isBehindIngress. TEST_USERS holds only
  *   adminEn -- admin.en@example.com, ADMIN, en, password "password" (ADMIN_EMAIL and ADMIN_PASSWORD
  *   override the e-mail and password) -- the administrator the application creates once on an empty
@@ -89,6 +89,17 @@ async function closeNotification(page) {
     ).then(() => true).catch(() => false);
     if (cleared) return;
   }
+}
+
+// Clicks the button of the open dialog whose label matches the pattern.
+async function clickDialogButton(page, labelPattern) {
+  await page.evaluate(({ source, flags }) => {
+    const pattern = new RegExp(source, flags);
+    const dialog = document.querySelector('vaadin-dialog[opened]');
+    [...dialog.querySelectorAll('vaadin-button')]
+      .find(b => pattern.test(b.textContent?.trim()))
+      ?.click();
+  }, { source: labelPattern.source, flags: labelPattern.flags });
 }
 
 // ── Screenshot helper ─────────────────────────────────────────────────────────
@@ -264,7 +275,7 @@ module.exports = {
   TEST_USERS, YT_URL, stubYoutubeEmbed,
   accountOverlay,
   waitForOverlayClosed, closeOverlay,
-  closeNotification,
+  closeNotification, clickDialogButton,
   screenshot, writeAvatarPng,
   assertCardHasText, assertOverlayHasText, assertComputedColor, assertRightAligned,
   assertAbsent, assertVerticalOrder,

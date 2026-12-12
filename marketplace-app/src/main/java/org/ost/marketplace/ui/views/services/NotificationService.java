@@ -7,6 +7,7 @@ import org.ost.platform.core.StaleWriteException;
 import org.ost.platform.core.TooManyAttemptsException;
 import org.ost.platform.core.LastAdministratorException;
 import org.ost.orchestrator.services.AccessDeniedException;
+import org.ost.orchestrator.services.AdvertisementOwnerDeletedException;
 import org.ost.marketplace.ui.views.utils.ValidationErrorUtil;
 import jakarta.validation.ConstraintViolationException;
 import com.vaadin.flow.component.Text;
@@ -28,7 +29,7 @@ import org.springframework.stereotype.Service;
 
 import static org.ost.marketplace.services.i18n.I18nKey.NOTIFICATION_CLOSE_TOOLTIP;
 
-/** Shows bottom-end toasts; calls from outside the UI thread are marshalled onto it via ui.access(). */
+/** Shows bottom-end toasts; with a current UI the toast is built through ui.access(), otherwise directly. */
 @Service
 @RequiredArgsConstructor
 public class NotificationService {
@@ -60,6 +61,7 @@ public class NotificationService {
             case TaxonNotDeletedException _        -> I18nKey.COMMON_NOTIFICATION_TAXON_NOT_DELETED;
             case FeedbackNotModeratableException _ -> I18nKey.COMMON_NOTIFICATION_NOT_AWAITING_MODERATION;
             case TooManyAttemptsException _        ->I18nKey.COMMON_NOTIFICATION_TOO_MANY_ATTEMPTS;
+            case AdvertisementOwnerDeletedException _ -> I18nKey.COMMON_NOTIFICATION_ADVERTISEMENT_OWNER_DELETED;
             default                                -> fallback;
         });
     }

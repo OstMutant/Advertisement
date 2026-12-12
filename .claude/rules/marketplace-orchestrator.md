@@ -31,16 +31,17 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
   and `ProviderProfileDisplayEnrichmentService`'s own `applyCategoryAndCityData`, since both domains
   fold the exact same `TaxonType.CATEGORY`/`TaxonType.CITY` split into their own DTO's builder.
 - `AttachmentSnapshotReaderService` / `AttachmentSoftDeleteService` — shared read-only snapshot
-  lookup and soft-delete-cascade write against `AttachmentPort`.
+  lookup, soft-delete-cascade write and its undo by deletion moment against `AttachmentPort`.
 - `AdvertisementDisplayEnrichmentService` — assembles `AdvertisementInfoDto`'s display-only fields
   (category/city names, author name/email, media summary) from Taxon/User/Attachment.
 - `AdvertisementSaveService` — the atomic save/delete transaction for an advertisement: write +
   category/city assignment + attachment gallery commit + audit capture, all in one
   `TransactionTemplate`-bounded unit.
-- `AssistantWriteLimits` — the daily limits on advertisements a delegated pass creates and deletes, per account
-  (`AssistantLimitProperties`); `AdvertisementSaveService` counts a creation before the gallery commit, so a refusal leaves
-  no moved files, and a deletion only after it succeeded. Any other caller is never counted.
+- `AssistantWriteLimits` — the daily limits on advertisements and on provider profiles that a delegated pass creates and
+  deletes, per account (`AssistantLimitProperties`); `AdvertisementSaveService` counts a creation before the gallery
+  commit, so a refusal leaves no moved files, and a deletion only after it succeeded. Any other caller is never counted.
 - `CreationChannelService` — records at creation whether an advertisement or provider profile came through the REST API or the site, and answers that only to an administrator or a moderator; the two save services call it for a new entry only.
+- `AdvertisementRestoreService` — brings a deleted advertisement back in one transaction, for a moderator or an administrator only: the row, the photos deleted with it, and the categories and city of the clicked deletion entry; refused when the history has a newer entry or the owner's account is deleted.
 - `AdvertisementAuditEnrichService` — resolves raw category/city taxon ids and `AdKind` into
   display labels for audit timeline/activity diffs, and merges in attachment-domain media
   changes. The 2 i18n-touching lookups (locale, `AdKind` label) go through the
@@ -83,9 +84,6 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
 - `LoginAttemptLimiter` — the one sign-in limit of every entrance that checks a password (the sign-in
   page and the REST key issuance): per client address and e-mail, counted atomically before the check,
   cleared by a success.
-- `config/SharedCounterRequirement` — checks, after every singleton exists, that a `CounterPort` is installed when
-  `marketplace.rate-limit.shared` is `true`, and stops the start-up naming `counter-spring-boot-starter` when it is
-  not; registered by `OrchestratorAutoConfiguration` only with the switch on.
 - `FeedbackAccessService` — wraps `FeedbackPort` + `AuditPort` (the ≤2-port limit): feedback/reply
   CRUD, moderation transitions (flag/approve/confirm-violation/reject, each paired with an audit
   capture), and `findModerationQueue(actingUserId, filter, sort, page, size)` — the merged hidden +

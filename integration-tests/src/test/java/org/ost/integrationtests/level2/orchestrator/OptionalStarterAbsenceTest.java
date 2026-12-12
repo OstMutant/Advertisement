@@ -12,6 +12,7 @@ import org.ost.orchestrator.services.AuditQueryService;
 import org.ost.orchestrator.services.ContactAccessService;
 import org.ost.orchestrator.services.FeedbackAccessService;
 import org.ost.orchestrator.services.ProviderProfileReadService;
+import org.ost.orchestrator.services.RateLimiterFactory;
 import org.ost.orchestrator.services.TaxonCatalogService;
 import org.ost.orchestrator.spi.CredentialScopeHook;
 import org.ost.orchestrator.spi.CurrentUserChangeHook;
@@ -27,6 +28,9 @@ import org.ost.platform.attachment.spi.AttachmentPort;
 import org.ost.platform.audit.spi.AuditPort;
 import org.ost.platform.contact.spi.ContactPort;
 import org.ost.platform.core.ComponentFactory;
+import org.ost.platform.core.RateLimitDefinition;
+import org.ost.platform.core.RateLimiter;
+import org.ost.platform.core.TooManyAttemptsException;
 import org.ost.platform.counter.spi.CounterPort;
 import org.ost.platform.feedback.spi.FeedbackPort;
 import org.ost.platform.promotion.spi.PromotionPlacementPort;
@@ -40,12 +44,14 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.ResolvableType;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
 /** Verifies the orchestrator and domain starters start against real Postgres with each optional starter left out. */
@@ -59,8 +65,7 @@ class OptionalStarterAbsenceTest extends AbstractPostgresIntegrationTest {
         }
     }
 
-    /** The counter module installs its port only when the shared switch is on, so no port is expected of it in the plain cases. */
-    private static final Starter COUNTER = new Starter("counter", "org.ost.counter", List.of(), List.of());
+    private static final Starter COUNTER = new Starter("counter", "org.ost.counter", List.of(CounterPort.class), List.of());
 
     static Stream<Starter> optionalStarters() {
         return Stream.of(
@@ -104,18 +109,14 @@ class OptionalStarterAbsenceTest extends AbstractPostgresIntegrationTest {
     }
 
     @Test
-    void sharedSwitchOn_withoutTheCounterModule_refusesToStart() {
-        runner(COUNTER).withPropertyValues("marketplace.rate-limit.shared=true").run(context -> {
-            assertThat(context).hasFailed();
-            assertThat(context).getFailure().hasStackTraceContaining("counter-spring-boot-starter");
-        });
-    }
-
-    @Test
-    void sharedSwitchOn_withTheCounterModule_startsAndTakesThePort() {
-        runner(null).withPropertyValues("marketplace.rate-limit.shared=true").run(context -> {
+    void withoutTheCounterModule_limitsCountInTheMemoryOfTheInstance() {
+        runner(COUNTER).run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(factoryOf(context, CounterPort.class).findIfAvailable()).isPresent();
+            RateLimiter limiter = context.getBean(RateLimiterFactory.class).create(new RateLimitDefinition("memory-fallback", 1, Duration.ofMinutes(1)));
+
+            limiter.acquire("k", "refused");
+
+            assertThatThrownBy(() -> limiter.acquire("k", "refused")).isInstanceOf(TooManyAttemptsException.class);
         });
     }
 

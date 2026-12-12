@@ -16,7 +16,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 @SpringBootTest(classes = {
         CounterAutoConfiguration.class,
         RepositoryTestSupport.class
-}, properties = "marketplace.rate-limit.shared=true")
+})
 class DatabaseCounterContractTest extends AbstractPostgresIntegrationTest implements CounterContract {
 
     @Autowired private CounterPort counterPort;

@@ -1,13 +1,12 @@
 # counter-spring-boot-starter
 
-The database store of the counters behind the limits of the application: with the shared switch on, every instance of the application counts in one table, so a limit equals its setting however many instances run.
+The database store of the counters behind the limits of the application: every instance of the application counts in one table, so a limit equals its setting however many instances run.
 
 ## What it provides
 
 - One table, `rate_limit_counter`, holding the count of one limit for one key within its window; its columns are explained in the `remarks` of [`01-counter-schema.xml`](src/main/resources/db/counter-changelog/changes/01-counter-schema.xml).
 - **SPI implementation:** `CounterPort` (`platform-commons`), which hands out one counter per limit name and refuses a second one of the same name; the counter adds one in a single statement while the count is below the maximum.
 - A cleanup of the expired rows on the shared `app.cleanup` schedule, run by every instance without a lock.
-- Everything above except the table exists only when `marketplace.rate-limit.shared` is `true`; without it the limits count in the memory of each instance and the table stays empty.
 
 ## Data flow
 
@@ -19,6 +18,6 @@ A limiter built through `RateLimiter.of` asks `CounterPort.counter` for the coun
 
 ## Dependencies
 
-- `platform-commons` — the counter contract (`counter.*`), `CounterPort` and the switch (`core.RateLimitSwitch`); the module's only project dependency.
+- `platform-commons` — the counter contract (`counter.*`) and `CounterPort`; the module's only project dependency.
 - Spring Boot JDBC and Liquibase starters, and PostgreSQL at runtime — the table, its one change file and the statements.
 - No Maven dependency on any sibling starter, enforced by this module's own `maven-enforcer-plugin` rule.

@@ -98,7 +98,7 @@ ADR-007. Unblocks `improvement-073`'s external API scope. See `completed/BACKLOG
 
 | Priority | Tier | Tasks (in execution order) | One pass = |
 |---|---|---|---|
-| Top | 🟡 | 262 | improvement-262 — assistant-created content is limited, marked and reviewable: a stricter creation limit per assistant pass, a mark "created through an assistant", the chat client's confirmation of writes |
+| Top | 🟢 | 272 | improvement-272 — the media matrix scenario test covers the owner role and the gallery list for every role: one test class in integration-tests, no production change |
 | Top | 🔵 | 270 | improvement-270 — an administrator sees and changes the rate limits on a page: defaults stay in code and settings, a table holds only the changes |
 | Top | 🔵 | 271 | improvement-271 — API keys are removed: programs sign in with OAuth client credentials, Swagger UI, Postman and the runner page with a browser sign-in |
 | Top | 🟡 | 259 | improvement-259 — generic OpenAPI-driven MCP engine with no per-operation code that can serve several REST APIs; plan ready, waiting for decisions |
@@ -115,11 +115,11 @@ ADR-007. Unblocks `improvement-073`'s external API scope. See `completed/BACKLOG
 
 Details, links, and per-batch rationale below.
 
-### Top priority — improvement-262, improvement-270, improvement-271, improvement-259, improvement-260, improvement-248
+### Top priority — improvement-272, improvement-270, improvement-271, improvement-259, improvement-260, improvement-248
 
 | Task | Origin | What |
 |---|---|---|
-| [improvement-262](tasks/improvement-262-assistant-created-content-is-limited-marked-and-reviewable-spam-and-abuse-protection.md) | New (split from improvement-257, former decision 9 of its first research) | Assistant-created content is limited, marked and reviewable: a stricter creation limit per assistant pass, a mark "created through an assistant", the chat client's confirmation of writes |
+| [improvement-272](tasks/improvement-272-the-media-matrix-scenario-test-covers-the-owner-role-and-the-gallery-list-for-every-role.md) | New (found while syncing the documents of improvement-262, 2026-12-12) | The media matrix scenario test covers the owner role and the gallery list for every role |
 | [improvement-270](tasks/improvement-270-an-administrator-configures-the-rate-limits-on-a-page.md) | New (split from phase 9 grooming of improvement-261, 2026-12-08) | An administrator sees and changes the rate limits on a page of their own |
 | [improvement-271](tasks/improvement-271-rest-swagger-postman-and-the-runner-page-sign-in-with-passes-instead-of-api-keys.md) | New (split from the sign-in discussion of improvement-261, 2026-12-10) | The REST API, Swagger UI, the Postman collection and the runner page sign in with short-lived passes instead of API keys; decided: the keys are removed |
 | [improvement-259](tasks/improvement-259-generic-openapi-mcp-engine-no-per-operation-code-serves-several-rest-apis.md) | New (refines line A of improvement-257) | Generic OpenAPI-driven MCP engine with no per-operation code that can serve several REST APIs; investigation first, then a plan |

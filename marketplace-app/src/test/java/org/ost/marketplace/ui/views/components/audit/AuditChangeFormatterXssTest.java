@@ -31,6 +31,7 @@ import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.withSettings;
+import static org.ost.marketplace.ui.support.ElementTree.descendants;
 
 /** A history value reaches the page as text, never as markup, on every rendering path. */
 class AuditChangeFormatterXssTest {
@@ -122,9 +123,5 @@ class AuditChangeFormatterXssTest {
 
     private static List<Element> allElements(Div container) {
         return descendants(container.getElement()).toList();
-    }
-
-    private static Stream<Element> descendants(Element element) {
-        return Stream.concat(Stream.of(element), element.getChildren().flatMap(AuditChangeFormatterXssTest::descendants));
     }
 }

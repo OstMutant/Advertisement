@@ -18,6 +18,7 @@ public enum I18nKey {
     COMMON_NOTIFICATION_LAST_ADMINISTRATOR("common.notification.lastAdministrator"),
     COMMON_NOTIFICATION_STALE_WRITE("common.notification.staleWrite"),
     COMMON_NOTIFICATION_TOO_MANY_ATTEMPTS("common.notification.tooManyAttempts"),
+    COMMON_NOTIFICATION_ADVERTISEMENT_OWNER_DELETED("common.notification.advertisementOwnerDeleted"),
 
     // === Header ===
     HEADER_SIGNED_IN("header.signedIn"),
@@ -367,6 +368,12 @@ public enum I18nKey {
     TIMELINE_FILTER_TIME_END("timeline.filter.time.end"),
     TIMELINE_SORT_CREATED_AT("timeline.sort.createdAt"),
     TIMELINE_SORT_ACTOR("timeline.sort.actor"),
+
+    // === Timeline Restore ===
+    TIMELINE_RESTORE_CONFIRM_TITLE("timeline.restore.confirm.title"),
+    TIMELINE_RESTORE_CONFIRM_TEXT("timeline.restore.confirm.text"),
+    TIMELINE_RESTORE_SUCCESS("timeline.restore.success"),
+    TIMELINE_RESTORE_ERROR("timeline.restore.error"),
 
     // === User Picker Field ===
     USER_PICKER_CLEAR_TOOLTIP("user.picker.clear.tooltip"),

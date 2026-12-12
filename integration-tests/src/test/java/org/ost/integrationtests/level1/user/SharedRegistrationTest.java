@@ -39,7 +39,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
         CounterAutoConfiguration.class,
         RepositoryTestSupport.class
 }, properties = {
-        "marketplace.rate-limit.shared=true",
         "marketplace.registration.max-per-hour=100000",
         "spring.datasource.hikari.maximum-pool-size=2"
 })

@@ -58,15 +58,14 @@ yet — not zero.
 | ADR-024 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted (done 2026-06-26) **Verified:** 2026-11-15 |  |  | captureRestore() — dedicated method for restore audit events |
 | ADR-002 (contact-spring-boot-starter) | contact-spring-boot-starter | Accepted **Applied:** 1 |  |  | Only a provider profile owns contact_info; an advertisement shows its owner's contact |
 | ADR-001 (contact-spring-boot-starter) | contact-spring-boot-starter | Accepted **Applied:** 1 **Verified:** 2026-10-27 |  |  | New contact-spring-boot-starter module owns contact_info/contact_view, generic over owning entity |
-| ADR-001 (counter-spring-boot-starter) | counter-spring-boot-starter | Accepted |  | 2 | The limits count in the database when shared counters are switched on, in a module of their own |
-| ADR-001 (counter-spring-boot-starter) | platform-commons | Accepted |  | 2 | The limits count in the database when shared counters are switched on, in a module of their own |
-| ADR-001 (counter-spring-boot-starter) | marketplace-orchestrator | Accepted |  | 2 | The limits count in the database when shared counters are switched on, in a module of their own |
-| ADR-001 (counter-spring-boot-starter) | marketplace-rest-api | Accepted |  | 2 | The limits count in the database when shared counters are switched on, in a module of their own |
-| ADR-001 (counter-spring-boot-starter) | marketplace-app | Accepted |  | 2 | The limits count in the database when shared counters are switched on, in a module of their own |
-| ADR-001 (counter-spring-boot-starter) | user-spring-boot-starter | Accepted |  | 2 | The limits count in the database when shared counters are switched on, in a module of their own |
-| ADR-001 (counter-spring-boot-starter) | feedback-spring-boot-starter | Accepted |  | 2 | The limits count in the database when shared counters are switched on, in a module of their own |
-| ADR-001 (counter-spring-boot-starter) | auth-spring-boot-starter | Accepted |  | 2 | The limits count in the database when shared counters are switched on, in a module of their own |
-| ADR-001 (counter-spring-boot-starter) | scripts | Accepted |  | 2 | The limits count in the database when shared counters are switched on, in a module of their own |
+| ADR-001 (counter-spring-boot-starter) | counter-spring-boot-starter | Accepted |  | 3 | The limits count in the database, in a module of their own |
+| ADR-001 (counter-spring-boot-starter) | platform-commons | Accepted |  | 3 | The limits count in the database, in a module of their own |
+| ADR-001 (counter-spring-boot-starter) | marketplace-orchestrator | Accepted |  | 3 | The limits count in the database, in a module of their own |
+| ADR-001 (counter-spring-boot-starter) | marketplace-rest-api | Accepted |  | 3 | The limits count in the database, in a module of their own |
+| ADR-001 (counter-spring-boot-starter) | marketplace-app | Accepted |  | 3 | The limits count in the database, in a module of their own |
+| ADR-001 (counter-spring-boot-starter) | user-spring-boot-starter | Accepted |  | 3 | The limits count in the database, in a module of their own |
+| ADR-001 (counter-spring-boot-starter) | feedback-spring-boot-starter | Accepted |  | 3 | The limits count in the database, in a module of their own |
+| ADR-001 (counter-spring-boot-starter) | auth-spring-boot-starter | Accepted |  | 3 | The limits count in the database, in a module of their own |
 | ADR-004 (docs/api-collections) | docs/api-collections | Accepted **Changed:** 2026-11-23 **Verified:** 2026-11-02 **Applied:** 3 |  |  | MCP flows are a separate Postman collection run by the shared runner, cover every tool of the server, and log in as the default administrator the application creates at start, and skip the flows that need an administrator when the account is not one |
 | ADR-004 (docs/api-collections) | marketplace-mcp | Accepted **Changed:** 2026-11-23 **Verified:** 2026-11-02 **Applied:** 3 |  |  | MCP flows are a separate Postman collection run by the shared runner, cover every tool of the server, and log in as the default administrator the application creates at start, and skip the flows that need an administrator when the account is not one |
 | ADR-003 (docs/api-collections) | docs/api-collections | Accepted **Applied:** 3 |  |  | The flow runner page is served only behind a property, from the REST module's classpath, and is never switched on by a file a real deployment reuses |
@@ -111,16 +110,21 @@ yet — not zero.
 | ADR-007 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | `run.sh` auto-detects starter staleness instead of a manual skip-`-am` flag |
 | ADR-008 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | Test package-private/private internal logic through its public entry point, never through a same-package trick or a widened production visibility |
 | ADR-010 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | `@Tag("testcontainers")` on the shared base class + Surefire `excludedGroups`; `SharedEnvConfig` gains a testable overload |
+| ADR-108 (marketplace-app) | marketplace-app | Accepted |  | 1 | A deleted advertisement is restored by a moderator from the history, with its photos found by the moment of deletion |
+| ADR-108 (marketplace-app) | marketplace-orchestrator | Accepted |  | 1 | A deleted advertisement is restored by a moderator from the history, with its photos found by the moment of deletion |
+| ADR-108 (marketplace-app) | advertisement-spring-boot-starter | Accepted |  | 1 | A deleted advertisement is restored by a moderator from the history, with its photos found by the moment of deletion |
+| ADR-108 (marketplace-app) | attachment-spring-boot-starter | Accepted |  | 1 | A deleted advertisement is restored by a moderator from the history, with its photos found by the moment of deletion |
+| ADR-108 (marketplace-app) | platform-commons | Accepted |  | 1 | A deleted advertisement is restored by a moderator from the history, with its photos found by the moment of deletion |
 | ADR-107 (marketplace-app) | marketplace-app | Accepted |  | 1 | How an entry was created is stored beside the entity and shown only to moderators and administrators |
 | ADR-107 (marketplace-app) | marketplace-orchestrator | Accepted |  | 1 | How an entry was created is stored beside the entity and shown only to moderators and administrators |
 | ADR-107 (marketplace-app) | marketplace-rest-api | Accepted |  | 1 | How an entry was created is stored beside the entity and shown only to moderators and administrators |
 | ADR-107 (marketplace-app) | advertisement-spring-boot-starter | Accepted |  | 1 | How an entry was created is stored beside the entity and shown only to moderators and administrators |
 | ADR-107 (marketplace-app) | provider-profile-spring-boot-starter | Accepted |  | 1 | How an entry was created is stored beside the entity and shown only to moderators and administrators |
 | ADR-107 (marketplace-app) | platform-commons | Accepted |  | 1 | How an entry was created is stored beside the entity and shown only to moderators and administrators |
-| ADR-106 (marketplace-app) | marketplace-app | Accepted |  | 1 | A delegated access pass creates and deletes only a limited number of advertisements per account a day |
-| ADR-106 (marketplace-app) | marketplace-orchestrator | Accepted |  | 1 | A delegated access pass creates and deletes only a limited number of advertisements per account a day |
-| ADR-106 (marketplace-app) | marketplace-rest-api | Accepted |  | 1 | A delegated access pass creates and deletes only a limited number of advertisements per account a day |
-| ADR-106 (marketplace-app) | marketplace-mcp | Accepted |  | 1 | A delegated access pass creates and deletes only a limited number of advertisements per account a day |
+| ADR-106 (marketplace-app) | marketplace-app | Accepted |  | 1 | A delegated access pass creates and deletes only a limited number of advertisements and provider profiles per account a day |
+| ADR-106 (marketplace-app) | marketplace-orchestrator | Accepted |  | 1 | A delegated access pass creates and deletes only a limited number of advertisements and provider profiles per account a day |
+| ADR-106 (marketplace-app) | marketplace-rest-api | Accepted |  | 1 | A delegated access pass creates and deletes only a limited number of advertisements and provider profiles per account a day |
+| ADR-106 (marketplace-app) | marketplace-mcp | Accepted |  | 1 | A delegated access pass creates and deletes only a limited number of advertisements and provider profiles per account a day |
 | ADR-105 (marketplace-app) | marketplace-app | Accepted | 2026-12-03 | 1 | The sign-in server lives inside the application and issues standard passes, so people, the REST API and assistants share one login and the issuer can be replaced |
 | ADR-105 (marketplace-app) | user-spring-boot-starter | Accepted | 2026-12-03 | 1 | The sign-in server lives inside the application and issues standard passes, so people, the REST API and assistants share one login and the issuer can be replaced |
 | ADR-105 (marketplace-app) | auth-spring-boot-starter | Accepted | 2026-12-03 | 1 | The sign-in server lives inside the application and issues standard passes, so people, the REST API and assistants share one login and the issuer can be replaced |
@@ -142,8 +146,8 @@ yet — not zero.
 | ADR-099 (marketplace-app) | contact-spring-boot-starter | Accepted |  | 2 | Scheduled cleanups run in every instance, without a lock |
 | ADR-099 (marketplace-app) | marketplace-orchestrator | Accepted |  | 2 | Scheduled cleanups run in every instance, without a lock |
 | ADR-098 (marketplace-app) | marketplace-app | Accepted |  | 1 | Actuator serves health and metrics; only health is public, and a cluster moves it to its own port |
-| ADR-097 (marketplace-app) | marketplace-app | Accepted |  | 2 | The application stays deployment-neutral: it runs with and without Kubernetes |
-| ADR-097 (marketplace-app) | scripts | Accepted |  | 2 | The application stays deployment-neutral: it runs with and without Kubernetes |
+| ADR-097 (marketplace-app) | marketplace-app | Accepted |  | 3 | The application stays deployment-neutral: it runs with and without Kubernetes |
+| ADR-097 (marketplace-app) | scripts | Accepted |  | 3 | The application stays deployment-neutral: it runs with and without Kubernetes |
 | ADR-096 (marketplace-app) | marketplace-app | Accepted |  | 1 | The administrator is created once by the user changelog from a configured address and password hash, and registration always creates a plain user |
 | ADR-096 (marketplace-app) | user-spring-boot-starter | Accepted |  | 1 | The administrator is created once by the user changelog from a configured address and password hash, and registration always creates a plain user |
 | ADR-095 (marketplace-app) | marketplace-app | Accepted |  | 3 | An invariant that a statement snapshot cannot protect is guarded by a transaction-scoped advisory lock taken before the statement that reads it |
@@ -158,8 +162,8 @@ yet — not zero.
 | ADR-093 (marketplace-app) | marketplace-mcp | Accepted |  | 1 | External REST API carries no hypermedia — no per-resource links, no action list; agents learn the caller from `getMe` and the operations from the MCP tool list |
 | ADR-092 (marketplace-app) | marketplace-app | Accepted | 2026-12-07 | 3 | The MCP server is a separate module with no project dependencies that wraps the REST API over HTTP |
 | ADR-092 (marketplace-app) | marketplace-mcp | Accepted | 2026-12-07 | 3 | The MCP server is a separate module with no project dependencies that wraps the REST API over HTTP |
-| ADR-091 (marketplace-app) | marketplace-app | Accepted | 2026-12-09 | 3 | External REST API limits write requests per account in a bearer-chain filter |
-| ADR-091 (marketplace-app) | marketplace-rest-api | Accepted | 2026-12-09 | 3 | External REST API limits write requests per account in a bearer-chain filter |
+| ADR-091 (marketplace-app) | marketplace-app | Accepted | 2026-12-09 | 4 | External REST API limits write requests per account in a bearer-chain filter |
+| ADR-091 (marketplace-app) | marketplace-rest-api | Accepted | 2026-12-09 | 4 | External REST API limits write requests per account in a bearer-chain filter |
 | ADR-090 (marketplace-app) | marketplace-app | Accepted | 2026-12-03 | 2 | An administrator cannot delete their own account; a delegated pass deletes none |
 | ADR-090 (marketplace-app) | marketplace-orchestrator | Accepted | 2026-12-03 | 2 | An administrator cannot delete their own account; a delegated pass deletes none |
 | ADR-090 (marketplace-app) | marketplace-rest-api | Accepted | 2026-12-03 | 2 | An administrator cannot delete their own account; a delegated pass deletes none |
@@ -210,7 +214,7 @@ yet — not zero.
 | ADR-024 (marketplace-app) | marketplace-app | Accepted (done 2026-07-04) |  |  | Jsoup-based, defense-in-depth description length validation |
 | ADR-024 (marketplace-app) | advertisement-spring-boot-starter | Accepted (done 2026-07-04) |  |  | Jsoup-based, defense-in-depth description length validation |
 | ADR-025 (marketplace-app) | marketplace-app | Accepted |  | 1 | Deny-by-default at the Spring Security URL layer is incompatible with this app's Vaadin routing model |
-| ADR-026 (marketplace-app) | marketplace-app | Accepted | 2026-12-10 | 3 | A successful attempt never stays counted against a rate limit |
+| ADR-026 (marketplace-app) | marketplace-app | Accepted | 2026-12-12 | 4 | A successful attempt never stays counted against a rate limit |
 | ADR-027 (marketplace-app) | marketplace-app | Accepted | 2026-11-29 | 1 | forward-headers-strategy so registration rate limiting sees the real client IP |
 | ADR-028 (marketplace-app) | marketplace-app | Accepted |  |  | SettingsPaginationService — per-user ownership on bindings, detach-based cleanup |
 | ADR-029 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | Optimistic locking via a stored version column — no auto-reload on conflict |

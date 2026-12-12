@@ -6,6 +6,7 @@ import org.ost.integrationtests.AbstractPostgresIntegrationTest;
 import org.ost.integrationtests.UserTestFixtures;
 import org.ost.integrationtests.support.RepositoryTestSupport;
 import org.ost.integrationtests.support.TestDataCleaner;
+import org.ost.platform.core.model.CreationChannel;
 import org.ost.platform.providerprofile.dto.ProviderProfileDto;
 import org.ost.platform.providerprofile.dto.ProviderProfileFilterDto;
 import org.ost.platform.providerprofile.dto.ProviderProfileScope;
@@ -503,5 +504,20 @@ class ProviderProfileRepositoryTest extends AbstractPostgresIntegrationTest {
 
         assertThat(found).containsOnlyKeys(actorId);
         assertThat(found.get(actorId).getId()).isEqualTo(first.getId());
+    }
+
+    @Test
+    void updateCreationChannel_existingRow_storesTheChannel() {
+        ProviderProfile saved = save(actorId, ProviderKind.MASTER);
+
+        providerProfileRepository.updateCreationChannel(saved.getId(), CreationChannel.API);
+
+        assertThat(providerProfileRepository.findCreationChannel(saved.getId())).contains(CreationChannel.API);
+    }
+
+    @Test
+    void updateCreationChannel_unknownId_throws() {
+        assertThatThrownBy(() -> providerProfileRepository.updateCreationChannel(999_999_999L, CreationChannel.API))
+                .isInstanceOf(IllegalStateException.class);
     }
 }

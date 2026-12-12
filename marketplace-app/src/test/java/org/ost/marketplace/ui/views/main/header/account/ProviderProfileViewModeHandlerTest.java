@@ -1,7 +1,6 @@
 package org.ost.marketplace.ui.views.main.header.account;
 
 import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.dom.Element;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,7 +16,7 @@ import org.ost.marketplace.ui.views.components.audit.EntityActivityOverlay;
 import org.ost.marketplace.ui.views.services.NotificationService;
 import org.ost.orchestrator.services.AuditQueryService;
 import org.ost.orchestrator.services.ContactAccessService;
-import org.ost.orchestrator.services.CreationChannelService;
+import org.ost.marketplace.ui.views.services.CreationChannelBadgeService;
 import org.ost.orchestrator.services.ProviderProfileReadService;
 import org.ost.orchestrator.services.ProviderProfileSaveService;
 import org.ost.orchestrator.services.TaxonLookupService;
@@ -31,9 +30,9 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.ost.marketplace.ui.support.ElementTree.withClass;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.times;
@@ -59,7 +58,7 @@ class ProviderProfileViewModeHandlerTest {
     @Mock private AuditQueryService auditQueryService;
     @Mock private EntityActivityOverlay entityActivityOverlay;
     @Mock private TaxonLookupService taxonLookupService;
-    @Mock private CreationChannelService creationChannelService;
+    @Mock private CreationChannelBadgeService creationChannelBadgeService;
     @Mock private LocaleProvider localeProvider;
     @Mock(answer = Answers.RETURNS_SMART_NULLS) private I18nService i18n;
 
@@ -68,7 +67,7 @@ class ProviderProfileViewModeHandlerTest {
     @BeforeEach
     void setUp() {
         handler = new ProviderProfileViewModeHandler(saveService, readService, access, notificationService, metaPanelFactory,
-                contactService, auditQueryService, entityActivityOverlay, taxonLookupService, creationChannelService,
+                contactService, auditQueryService, entityActivityOverlay, taxonLookupService, creationChannelBadgeService,
                 localeProvider, i18n);
         lenient().when(localeProvider.getCurrentLocale()).thenReturn(Locale.ENGLISH);
         lenient().when(metaPanelFactory.build(any())).thenReturn(new EntityMetaPanel(i18n));
@@ -88,14 +87,6 @@ class ProviderProfileViewModeHandlerTest {
                 .onClose(() -> { }).tabBar(new Div()).breadcrumbSteps(List.of()).build();
     }
 
-    private static Stream<Element> descendants(Element element) {
-        return Stream.concat(Stream.of(element), element.getChildren().flatMap(ProviderProfileViewModeHandlerTest::descendants));
-    }
-
-    private static List<Element> withClass(Div body, String cssClass) {
-        return descendants(body.getElement()).filter(e -> e.getClassList().contains(cssClass)).toList();
-    }
-
     @Test
     void buildPrimaryContent_readsThePlainProfileAndLoadsTheAssignmentsOnce() {
         when(readService.findByActorId(USER_ID)).thenReturn(Optional.of(profile()));
@@ -106,9 +97,9 @@ class ProviderProfileViewModeHandlerTest {
 
         verify(taxonLookupService, times(1)).getForEntity(any(), any(), any());
         verifyNoInteractions(saveService);
-        assertThat(withClass(body, CATEGORY_CHIP)).singleElement()
+        assertThat(withClass(body.getElement(), CATEGORY_CHIP)).singleElement()
                 .satisfies(chip -> assertThat(chip.getClassList()).contains(CATEGORY_CHIP + "--deleted"));
-        assertThat(withClass(body, CITY_CHIP)).singleElement()
+        assertThat(withClass(body.getElement(), CITY_CHIP)).singleElement()
                 .satisfies(chip -> assertThat(chip.getClassList()).doesNotContain(CITY_CHIP + "--deleted"));
     }
 
@@ -119,8 +110,8 @@ class ProviderProfileViewModeHandlerTest {
 
         Div body = handler.configure(params()).buildPrimaryContent();
 
-        assertThat(withClass(body, "provider-profile-categories-chips")).isEmpty();
-        assertThat(withClass(body, "provider-profile-city-chips")).isEmpty();
+        assertThat(withClass(body.getElement(), "provider-profile-categories-chips")).isEmpty();
+        assertThat(withClass(body.getElement(), "provider-profile-city-chips")).isEmpty();
     }
 
     @Test
@@ -129,7 +120,7 @@ class ProviderProfileViewModeHandlerTest {
 
         Div body = handler.configure(params()).buildPrimaryContent();
 
-        assertThat(withClass(body, "provider-profile-view-empty-text")).hasSize(1);
+        assertThat(withClass(body.getElement(), "provider-profile-view-empty-text")).hasSize(1);
         verifyNoInteractions(taxonLookupService, saveService);
     }
 }

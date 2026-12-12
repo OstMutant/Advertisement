@@ -10,6 +10,11 @@ import org.ost.integrationtests.support.PassIssuerStub;
 import org.ost.integrationtests.support.RestApiTestAutoConfig;
 import org.ost.integrationtests.support.RestApiTestStack;
 import org.ost.orchestrator.services.ActorIdentityService;
+import org.ost.orchestrator.services.AdvertisementRestoreService;
+import org.ost.orchestrator.services.AuditQueryService;
+import org.ost.platform.core.model.ActionType;
+import org.ost.platform.core.model.EntityType;
+import org.ost.platform.user.model.Role;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
@@ -37,13 +42,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** The daily limits of a delegated pass over the real REST chain and the counters in the database: three advertisements created and two deleted per account. */
+/** The daily limits of a delegated pass over the real REST chain and the counters in the database: three advertisements created and two deleted per account, two provider profiles created and five deleted. */
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @SpringBootTest(classes = RestApiTestStack.class, properties = {
         "marketplace.registration.max-per-hour=100000",
-        "marketplace.rate-limit.shared=true",
         "marketplace.assistant-limits.created-per-day=3",
         "marketplace.assistant-limits.deleted-per-day=2",
+        "marketplace.assistant-limits.profiles-created-per-day=2",
+        "marketplace.assistant-limits.profiles-deleted-per-day=5",
         "spring.datasource.hikari.maximum-pool-size=10"
 })
 @RestApiTestAutoConfig
@@ -51,6 +57,8 @@ class RestAssistantLimitTest extends AbstractRestApiScenarioTest {
 
     private static final String ADVERTISEMENT = """
             {"title":"Plumbing","description":"Fast","adKind":"OFFER"}""";
+    private static final String PROFILE = """
+            {"kind":"MASTER","about":"Plumber"}""";
     private static final String UNKNOWN_CATEGORY = """
             {"title":"Plumbing","description":"Fast","adKind":"OFFER","categoryIds":[999999]}""";
 
@@ -58,6 +66,8 @@ class RestAssistantLimitTest extends AbstractRestApiScenarioTest {
 
     @Autowired private ActorIdentityService actorIdentityService;
     @Autowired private JdbcClient database;
+    @Autowired private AdvertisementRestoreService restoreService;
+    @Autowired private AuditQueryService auditQueryService;
 
     @DynamicPropertySource
     static void passSettings(DynamicPropertyRegistry registry) {
@@ -147,6 +157,31 @@ class RestAssistantLimitTest extends AbstractRestApiScenarioTest {
     }
 
     @Test
+    void restoreByAModerator_doesNotGiveTheDeletionBack_andKeepsTheCreationMark() throws Exception {
+        RegisteredUser user = registerUserAndIssueApiKey("Restored");
+        RegisteredUser moderator = registerAndIssueApiKey("Moderator", Role.MODERATOR);
+        String pass = pass(user, "assistant-one");
+        String first = create(pass);
+        String second = create(pass);
+        long firstId = Long.parseLong(first.substring(first.lastIndexOf('/') + 1));
+        String createdVia = createdVia(firstId);
+        assertThat(createdVia).isEqualTo("API");
+        remove(first, pass).andExpect(status().isNoContent());
+        long snapshotId = auditQueryService.getEntityActivity(moderator.id(), EntityType.ADVERTISEMENT, firstId).stream()
+                .filter(item -> item.actionType() == ActionType.DELETED)
+                .findFirst().orElseThrow().snapshotId();
+
+        runAs(moderator.id(), List.of(), () -> restoreService.restore(firstId, snapshotId, moderator.id()));
+
+        perform(get(first), pass).andExpect(status().isOk());
+        assertThat(createdVia(firstId)).isEqualTo(createdVia);
+        remove(first, pass).andExpect(status().isNoContent());
+        remove(second, pass)
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists(HttpHeaders.RETRY_AFTER));
+    }
+
+    @Test
     void parallelCreations_neverPassTheLimit() throws Exception {
         RegisteredUser user = registerUserAndIssueApiKey("Parallel");
         String pass = pass(user, "assistant-one");
@@ -161,6 +196,33 @@ class RestAssistantLimitTest extends AbstractRestApiScenarioTest {
 
         assertThat(statuses).containsExactlyInAnyOrder(201, 201, 201, 429, 429, 429);
         assertThat(advertisementsOf(user)).isEqualTo(3);
+    }
+
+    @Test
+    void profileCreationOverTheLimit_isRefusedWithRetryAfter_andNoProfileIsCreated() throws Exception {
+        RegisteredUser user = registerUserAndIssueApiKey("Profiler");
+        String pass = pass(user, "assistant-one");
+        String first = createProfile(pass);
+        remove(first, pass).andExpect(status().isNoContent());
+        String second = createProfile(pass);
+        remove(second, pass).andExpect(status().isNoContent());
+
+        perform(post("/api/provider-profiles").contentType(MediaType.APPLICATION_JSON).content(PROFILE), pass)
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists(HttpHeaders.RETRY_AFTER));
+
+        assertThat(profilesOf(user)).isZero();
+    }
+
+    private String createProfile(String bearerValue) throws Exception {
+        String created = perform(post("/api/provider-profiles").contentType(MediaType.APPLICATION_JSON).content(PROFILE), bearerValue)
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return "/api/provider-profiles/" + JsonScenarioUtils.extractId(created);
+    }
+
+    private long profilesOf(RegisteredUser user) {
+        return database.sql("SELECT COUNT(*) FROM provider_profile WHERE actor_id = :id")
+                .param("id", user.id()).query(Long.class).single();
     }
 
     private void createThree(String bearerValue) throws Exception {
@@ -194,6 +256,10 @@ class RestAssistantLimitTest extends AbstractRestApiScenarioTest {
     private long advertisementsOf(RegisteredUser user) {
         return database.sql("SELECT COUNT(*) FROM advertisement WHERE created_by = :id")
                 .param("id", user.id()).query(Long.class).single();
+    }
+
+    private String createdVia(long adId) {
+        return database.sql("SELECT created_via FROM advertisement WHERE id = :id").param("id", adId).query(String.class).single();
     }
 
     private String pass(RegisteredUser user, String clientId) throws JOSEException {

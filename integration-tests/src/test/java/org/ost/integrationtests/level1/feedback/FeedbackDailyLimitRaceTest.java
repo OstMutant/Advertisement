@@ -34,7 +34,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
         FeedbackAutoConfiguration.class,
         RepositoryTestSupport.class,
         ValidationAutoConfiguration.class
-}, properties = "marketplace.rate-limit.shared=true")
+})
 class FeedbackDailyLimitRaceTest extends AbstractPostgresIntegrationTest {
 
     private static final int DAILY_REVIEWS = 10;

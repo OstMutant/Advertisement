@@ -8,12 +8,18 @@
  * Usage: None -- a library only, required by spec files (see Input).
  * Uses: @playwright/test (expect), ../_helpers (screenshot).
  * Env: None.
- * Input: required directly by 06-seed-filter-sort-pagination.spec.js, indirectly by
- *   01-marketplace-empty-flow.spec.js, and by every spec that goes through ./timeline.flow.
+ * Input: required by 01-marketplace-empty-flow.spec.js (setDateRange),
+ *   03-marketplace-promotion-flow.spec.js (applyFilter, clickSort, goToNextPage, setDateRange),
+ *   04-provider-profile-flow.spec.js (verifyDateRangeFilters, openQueryPanel, applyFilter, clearFilter,
+ *   fillText, fillRole, goToNextPage, goToPrevPage, goToFirstPage, goToLastPage, assertSortStatusLine),
+ *   06-seed-filter-sort-pagination.spec.js (the query-panel, filter-field, sort and pagination helpers), category.flow.js
+ *   (applyFilter, clearFilter, waitForVaadin) and timeline.flow.js (openQueryPanel, applyFilter,
+ *   clearFilter, waitForVaadin).
  * Outputs: exports openQueryPanel, applyFilter, clearFilter, waitForVaadin,
  *   clickSort, resetDefaultSorts, fillText, fillNumber, fillRole, fillCategory, fillCity,
  *   fillAdKind, setDateRange, getRow, getTotalCount, goToNextPage, goToPrevPage, goToFirstPage,
- *   goToLastPage, verifyPagination, verifyDateRangeFilters, verifySortColumn, assertSortStatusLine.
+ *   goToLastPage, verifyPagination, verifyDateRangeFilters, verifySortColumn, verifySortColumnChanges,
+ *   assertSortStatusLine.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
 const { expect } = require('@playwright/test');

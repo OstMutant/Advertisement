@@ -3,7 +3,7 @@
 **Type:** improvement
 **Module:** `marketplace-rest-api/src/main/java/org/ost/restapi/config/` (`ApiSecurityConfig`, `OpenApiConfig`), `auth-spring-boot-starter`, `docs/api-collections/` (`postman/`, `flow-runner/page/js/runner.js`, `scripts/run-flows.mjs`)
 **Priority:** medium
-**When:** independent; related to [improvement-262](improvement-262-assistant-created-content-is-limited-marked-and-reviewable-spam-and-abuse-protection.md), which notes the same open question about API keys
+**When:** independent; related to [improvement-262](../completed/tasks/improvement-262-assistant-created-content-is-limited-marked-and-reviewable-spam-and-abuse-protection.md), which notes the same open question about API keys
 
 ## Current state
 
@@ -51,7 +51,7 @@ To verify before any work: whether the sign-in module accepts the redirect addre
 
 ## Related
 
-- [improvement-261](../completed/tasks/improvement-261-one-sign-in-system-for-the-site-ui-the-rest-api-and-web-chat-assistants.md), the sign-in module; [improvement-262](improvement-262-assistant-created-content-is-limited-marked-and-reviewable-spam-and-abuse-protection.md)
+- [improvement-261](../completed/tasks/improvement-261-one-sign-in-system-for-the-site-ui-the-rest-api-and-web-chat-assistants.md), the sign-in module; [improvement-262](../completed/tasks/improvement-262-assistant-created-content-is-limited-marked-and-reviewable-spam-and-abuse-protection.md)
 - Decisions: the sign-in decision and the account-deletion decision of `marketplace-app`, the decisions of `docs/api-collections` (see `.claude/nav/adr-index.md`).
 
 ## Operational notes

@@ -4,15 +4,13 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.ost.platform.counter.CounterDefinition;
 import org.ost.platform.counter.spi.CounterPort;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
 
-/** With the shared switch on, every limit of the REST stack and the sign-in server asks the installed counter port for its counter, each under its own name. */
-@TestPropertySource(properties = "marketplace.rate-limit.shared=true")
+/** Every limit of the REST stack and the sign-in server asks the installed counter port for its counter, each under its own name. */
 class SharedCountersWiringTest extends AbstractAuthorizationServerTest {
 
     @MockitoSpyBean
@@ -27,6 +25,7 @@ class SharedCountersWiringTest extends AbstractAuthorizationServerTest {
         assertThat(requested.getAllValues()).extracting(CounterDefinition::name).containsExactlyInAnyOrder(
                 "api-writes", "login-failures", "contact-reveals", "registration-failures", "registrations",
                 "reviews", "replies", "client-registrations", "url-client-fetches",
-                "assistant-ad-creations", "assistant-ad-deletions");
+                "assistant-ad-creations", "assistant-ad-deletions",
+                "assistant-profile-creations", "assistant-profile-deletions");
     }
 }

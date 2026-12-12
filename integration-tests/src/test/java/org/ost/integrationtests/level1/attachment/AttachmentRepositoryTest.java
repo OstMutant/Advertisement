@@ -303,4 +303,32 @@ class AttachmentRepositoryTest extends AbstractPostgresIntegrationTest {
         assertThat(attachmentRepository.getActiveUrls(EntityType.ADVERTISEMENT, 21L))
                 .containsExactly("older.jpg", "tied-first.jpg", "tied-second.jpg");
     }
+
+    @Test
+    void restoreDeletedAt_restoresOnlyTheAttachmentsDeletedAtThatMoment() {
+        Instant moment = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        Attachment first = save(1L, "first.jpg");
+        Attachment second = save(1L, "second.jpg");
+        Attachment later = save(1L, "later.jpg");
+        Attachment otherEntity = save(2L, "other.jpg");
+        setDeletedAt(first.getId(), moment);
+        setDeletedAt(second.getId(), moment);
+        setDeletedAt(later.getId(), moment.plusSeconds(60));
+        setDeletedAt(otherEntity.getId(), moment);
+
+        attachmentRepository.restoreDeletedAt(EntityType.ADVERTISEMENT, 1L, moment);
+
+        assertThat(attachmentRepository.getByEntityId(EntityType.ADVERTISEMENT, 1L))
+                .extracting(Attachment::getId)
+                .containsExactlyInAnyOrder(first.getId(), second.getId());
+        assertThat(attachmentRepository.getByEntityId(EntityType.ADVERTISEMENT, 2L)).isEmpty();
+    }
+
+    private void setDeletedAt(Long attachmentId, Instant deletedAt) {
+        jdbcClient.sql("UPDATE attachment SET deleted_at = :deletedAt WHERE id = :id")
+                .paramSource(new MapSqlParameterSource()
+                        .addValue("deletedAt", OffsetDateTime.ofInstant(deletedAt, ZoneOffset.UTC))
+                        .addValue("id", attachmentId))
+                .update();
+    }
 }

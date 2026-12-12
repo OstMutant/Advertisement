@@ -20,8 +20,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.authentication.preauth.PreAuthenticatedAuthenticationToken;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -186,12 +184,7 @@ class RestCreationChannelTest extends AbstractRestApiScenarioTest {
     /** Saves an advertisement through the orchestrator service with the owner signed in as on the site. */
     private long saveFromSite(RegisteredUser owner, String title) {
         AdvertisementSaveDto dto = new AdvertisementSaveDto(null, title, "Desc", AdKind.OFFER, Set.of(), null, null);
-        SecurityContextHolder.getContext().setAuthentication(new PreAuthenticatedAuthenticationToken(owner.id(), null, List.of()));
-        try {
-            return advertisementSaveService.save(dto, owner.id(), (EntityRef ref) -> null);
-        } finally {
-            SecurityContextHolder.clearContext();
-        }
+        return callAs(owner.id(), List.of(), () -> advertisementSaveService.save(dto, owner.id(), (EntityRef ref) -> null));
     }
 
     private long createThrough(String url, String body, String bearerValue) throws Exception {

@@ -34,7 +34,6 @@ allowed to perform directly against multiple domain `*Port`s.
 | `ApiKeyManagementService` | Wraps `ComponentFactory<ApiKeyPort>` so neither `marketplace-rest-api` nor `marketplace-app` holds a `*Port` directly; `isAvailable()` lets the UI hide its API keys tab when the starter is absent — same shape as every other `*ReadService`/`*CatalogService` here. |
 | `RateLimiterFactory` | Hands out the limiters of the application over the counter of the installed `CounterPort`, else over the memory of the instance, so `marketplace-app` and `marketplace-rest-api` get a limiter without seeing a `*.spi`. |
 | `LoginAttemptLimiter` | The one sign-in limit shared by the sign-in page and the REST key issuance, per client address and e-mail. |
-| `SharedCounterRequirement` | With `marketplace.rate-limit.shared` on, stops the start-up when no `CounterPort` is installed, so a limit is never believed to be shared while it counts in the memory of each instance. |
 
 ## Dependencies
 

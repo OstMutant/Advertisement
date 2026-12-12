@@ -222,7 +222,6 @@ Key variables used by the application.
 | `AUTH_ACCESS_TOKEN_TTL` | Optional; lifetime of an access token | `15m` (default) |
 | `AUTH_REFRESH_TOKEN_TTL` | Optional; lifetime of a refresh token | `30d` (default) |
 | `MARKETPLACE_REGISTRATION_MAXPERHOUR` | Optional. Successful registrations allowed per client address per hour (`marketplace.registration.max-per-hour`); `run.sh` sets it to 100000 on the container it starts | `10` |
-| `MARKETPLACE_RATELIMIT_SHARED` | Optional. `true` keeps the counters of the limits in the database, so a limit holds for every instance of the application; the application refuses to start when it is `true` and `counter-spring-boot-starter` is not installed; the cluster manifests set it | `false` |
 
 ---
 

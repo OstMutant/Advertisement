@@ -10,7 +10,9 @@ import org.ost.platform.core.model.EntityType;
 import org.springframework.data.domain.Sort;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Write side: captures entity creation, update, deletion, and restore as immutable audit entries.
@@ -36,6 +38,9 @@ public interface AuditPort {
             @NonNull Long userId, boolean showAll);
 
     Optional<AuditableSnapshot> getLastSnapshot(@NonNull EntityType entityType, @NonNull Long entityId);
+
+    /** The id of the newest history entry of each listed entity that has one; an entity with none is absent from the map. */
+    Map<Long, Long> getLastSnapshotIds(@NonNull EntityType entityType, @NonNull Set<Long> entityIds);
 
     List<AuditTimelineItemDto<AuditableSnapshot>> getTimelinePage(@NonNull AuditTimelineFilterDto filter, @NonNull Sort sort, int page, int size);
 

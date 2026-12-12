@@ -11,12 +11,15 @@
  *   ./attachment.flow, ./category.flow, ./city.flow, ./entity-activity.flow.
  * Env: None.
  * Input: required by 03-marketplace-promotion-flow.spec.js (cardByTitle, openCardOverlay,
- *   switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList) and
- *   05-marketplace-advertisement-flow.spec.js (all remaining exports); selectAdKind is also
- *   required internally by seed.flow.js.
- * Outputs: exports setUploadFiles, MINIMAL_WEBM, RICH_TAGS, assertAllRichTags, assertRichTextShownAsPlainText, runCreateAdvertisementFlow,
- *   runEditAdvertisementFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow,
- *   cardByTitle, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle,
+ *   switchToEditMode, openActivityTab, closeOverlayToList), 04-provider-profile-flow.spec.js
+ *   (openCardOverlay), 05-marketplace-advertisement-flow.spec.js (setUploadFiles, MINIMAL_WEBM,
+ *   assertRichTextShownAsPlainText, runCreateAdvertisementFlow, runEditAdvertisementFlow,
+ *   runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow, cardByTitle, openCardOverlay,
+ *   switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList, deleteAllGalleryItems)
+ *   and 07-marketplace-delete-flow.spec.js (runCreateAdvertisementFlow, cardByTitle, verifyCardInList).
+ * Outputs: exports setUploadFiles, MINIMAL_WEBM, RICH_TAGS, assertAllRichTags, assertRichTextShownAsPlainText,
+ *   runCreateAdvertisementFlow, runEditAdvertisementFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow,
+ *   cardByTitle, verifyCardInList, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle,
  *   closeOverlayToList, deleteAllGalleryItems, selectAdKind.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
@@ -865,4 +868,4 @@ async function runCrossUserMediaReplaceFlow(page, expect, { adTitle, startingVer
   [img1, img2].forEach(p => { try { fs.unlinkSync(p); } catch (_) {} });
 }
 
-module.exports = { setUploadFiles, MINIMAL_WEBM, RICH_TAGS, assertAllRichTags, assertRichTextShownAsPlainText, runCreateAdvertisementFlow, runEditAdvertisementFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow, cardByTitle, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList, deleteAllGalleryItems, selectAdKind };
+module.exports = { setUploadFiles, MINIMAL_WEBM, RICH_TAGS, assertAllRichTags, assertRichTextShownAsPlainText, runCreateAdvertisementFlow, runEditAdvertisementFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow, cardByTitle, verifyCardInList, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList, deleteAllGalleryItems, selectAdKind };

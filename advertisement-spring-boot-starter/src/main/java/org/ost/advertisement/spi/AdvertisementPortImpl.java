@@ -6,6 +6,7 @@ import org.ost.advertisement.services.AdvertisementService;
 import org.ost.platform.advertisement.dto.AdvertisementFilterDto;
 import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
 import org.ost.platform.advertisement.dto.AdvertisementSaveDto;
+import org.ost.platform.advertisement.dto.DeletedAdvertisementDto;
 import org.ost.platform.advertisement.spi.AdvertisementPort;
 import org.ost.platform.core.model.CreationChannel;
 import org.springframework.data.domain.Sort;
@@ -49,6 +50,12 @@ public class AdvertisementPortImpl implements AdvertisementPort {
     @Transactional
     public void delete(@NonNull Long id, @NonNull Long actingUserId, Long version) {
         service.delete(id, actingUserId, version);
+    }
+
+    @Override
+    @Transactional
+    public Optional<DeletedAdvertisementDto> restore(@NonNull Long id) {
+        return service.restore(id);
     }
 
     @Override

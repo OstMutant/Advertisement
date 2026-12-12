@@ -11,6 +11,9 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.authentication.preauth.PreAuthenticatedAuthenticationToken;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -19,6 +22,8 @@ import org.springframework.web.servlet.HandlerMapping;
 import software.amazon.awssdk.services.s3.S3Client;
 
 import java.util.Base64;
+import java.util.Collection;
+import java.util.function.Supplier;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -108,5 +113,23 @@ public abstract class AbstractRestApiScenarioTest extends AbstractPostgresIntegr
 
     protected static String bearer(RegisteredUser user) {
         return "Bearer " + user.rawApiKey();
+    }
+
+    /** Runs the action with the user signed in as on the site, then clears the security context. */
+    protected <T> T callAs(long userId, Collection<? extends GrantedAuthority> authorities, Supplier<T> action) {
+        SecurityContextHolder.getContext().setAuthentication(new PreAuthenticatedAuthenticationToken(userId, null, authorities));
+        try {
+            return action.get();
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    /** Runs the action with the user signed in as on the site, then clears the security context. */
+    protected void runAs(long userId, Collection<? extends GrantedAuthority> authorities, Runnable action) {
+        callAs(userId, authorities, () -> {
+            action.run();
+            return null;
+        });
     }
 }

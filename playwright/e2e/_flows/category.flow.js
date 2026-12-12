@@ -12,8 +12,8 @@
  *   clearTaxonFilter, assertViewOverlayHasDeletedCategory, assertActivityDiffHasStruckThroughCategory),
  *   04-provider-profile-flow.spec.js (selectInMultiSelectComboBox),
  *   05-marketplace-advertisement-flow.spec.js (assertViewOverlayHasCategories),
- *   08-accessibility.spec.js (findTaxons); also required internally by advertisement.flow.js,
- *   city.flow.js and delete.flow.js.
+ *   07-marketplace-delete-flow.spec.js (assertCardHasCategories),
+ *   08-accessibility.spec.js (findTaxons); also required internally by advertisement.flow.js and city.flow.js.
  * Outputs: exports openReferenceDataTab, findTaxons, clearTaxonFilter, runCreateCategoryFlow, selectInMultiSelectComboBox,
  *   selectCategoryInAdForm, assertCardHasCategories, assertViewOverlayHasCategories,
  *   assertViewOverlayHasDeletedCategory, assertActivityDiffHasStruckThroughCategory.

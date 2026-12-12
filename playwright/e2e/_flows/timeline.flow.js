@@ -3,16 +3,17 @@
  *   asserting activity-feed rows (single-row presence, multi-row counts with title/actor/changes
  *   text checks, uniform entity-type/action across all visible rows), the actor-picker visibility
  *   toggle, and filling the entity-type/action-type/actor-picker filter controls (including chip
- *   removal and chip-count reads), and the length limit of the actor picker's search field.
+ *   removal and chip-count reads), and the length limit of the actor picker's search field;
+ *   openTimelineOfActor opens the Timeline narrowed to one actor (and optionally one entity type) and waits for a matching row.
  * Usage: None -- a library only, required by spec files (see Input).
- * Uses: ./_helpers (screenshot, assertRightAligned), ./filter.flow (openQueryPanel, waitForVaadin).
+ * Uses: ./_helpers (screenshot, assertRightAligned), ./filter.flow (openQueryPanel, applyFilter, clearFilter, waitForVaadin).
  * Env: None.
- * Input: required by 02-marketplace-authentication-flow.spec.js, 03-marketplace-promotion-flow.spec.js,
- *   05-marketplace-advertisement-flow.spec.js, 06-seed-filter-sort-pagination.spec.js.
+ * Input: required by 03-marketplace-promotion-flow.spec.js, 05-marketplace-advertisement-flow.spec.js,
+ *   06-seed-filter-sort-pagination.spec.js, 07-marketplace-delete-flow.spec.js.
  * Outputs: exports openTimelineTab, openTimelineFilter, closeTimelineFilter, assertFeedHasRow,
  *   assertTimelineHasRows, assertAllRowsHaveType, assertAllRowsHaveAction, assertActorPickerVisible,
  *   fillEntityType, fillActionType, fillActorPicker, runVerifyActorSearchLengthLimitFlow, removeActorChip,
- *   actorChipCount, TIMELINE_BLOCK.
+ *   actorChipCount, openTimelineOfActor, TIMELINE_BLOCK.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
 const { screenshot, assertRightAligned } = require('../_helpers');
@@ -318,6 +319,22 @@ function actorChipCount(page) {
   return page.locator('.user-picker-chip').count();
 }
 
+/**
+ * Opens the Timeline tab narrowed to one actor and to one entity type (default 'ADVERTISEMENT'; null skips it), then waits for a row with the given title.
+ * Arguments: page, expect, actorName, title, { entityType }.
+ * Outputs: none.
+ * Returns: Promise<void>.
+ */
+async function openTimelineOfActor(page, expect, actorName, title, { entityType = 'ADVERTISEMENT' } = {}) {
+  await openTimelineTab(page);
+  await openTimelineFilter(page);
+  await fillActorPicker(page, actorName, { useSearch: true });
+  if (entityType) await fillEntityType(page, entityType);
+  await applyFilter(page, TIMELINE_BLOCK);
+  await closeTimelineFilter(page);
+  await expect(page.locator('.activity-feed .activity-feed-row').filter({ hasText: title }).first()).toBeVisible({ timeout: 8000 });
+}
+
 module.exports = {
   openTimelineTab,
   openTimelineFilter,
@@ -333,5 +350,6 @@ module.exports = {
   runVerifyActorSearchLengthLimitFlow,
   removeActorChip,
   actorChipCount,
+  openTimelineOfActor,
   TIMELINE_BLOCK,
 };

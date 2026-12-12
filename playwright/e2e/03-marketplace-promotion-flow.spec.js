@@ -44,7 +44,7 @@
  *   ./_flows/user-management.flow, ./_flows/timeline.flow, ./_flows/filter.flow,
  *   ./_flows/signup.flow, ./_flows/seed.flow, ./_flows/advertisement.flow,
  *   ./_flows/advertisement-filter.flow, ./_flows/category.flow, ./_flows/city.flow,
- *   ./_flows/entity-activity.flow, ./_flows/settings.flow.
+ *   ./_flows/entity-activity.flow, ./_flows/settings.flow, ./_flows/delete.flow.
  * Outputs: Playwright HTML report entries (one per test/test.step), PNG screenshots attached to
  *   the report when PW_SCREENSHOTS is set. Creates only its own uniquely named users, categories,
  *   cities and advertisements.
@@ -66,6 +66,7 @@ const { runOpenFilterPanelFlow, runFillTitleFilterFlow, runApplyFilterFlow } = r
 const { openReferenceDataTab, findTaxons, clearTaxonFilter, assertViewOverlayHasDeletedCategory, assertActivityDiffHasStruckThroughCategory } = require('./_flows/category.flow');
 const { openCitiesSubTab } = require('./_flows/city.flow');
 const { openEntityActivity, closeEntityActivity } = require('./_flows/entity-activity.flow');
+const { confirmDeleteDialog } = require('./_flows/delete.flow');
 
 const LONG_TEST_TIMEOUT = 2 * 60 * 1000;
 
@@ -574,14 +575,7 @@ test.describe('Promotion flow', () => {
     await test.step('delete the category — gone from the active list, shown with the deleted badge under the Deleted state', async () => {
       const activeRow = taxonRow(page, cat.nameEn).filter({ hasNot: page.locator('.taxon-deleted-badge:visible') });
       await activeRow.getByRole('button', { name: /^(delete|видалити)$/i }).click();
-      await page.locator('vaadin-dialog-overlay').waitFor({ timeout: 5000 });
-      await page.evaluate(() => {
-        const dialog = document.querySelector('vaadin-dialog[opened]');
-        [...dialog.querySelectorAll('vaadin-button')]
-          .find(b => /^delete$|^видалити$/i.test(b.textContent?.trim()))
-          ?.click();
-      });
-      await page.locator('vaadin-dialog-overlay').waitFor({ state: 'hidden', timeout: 5000 });
+      await confirmDeleteDialog(page);
       await expect(page.locator('vaadin-notification-card')).toBeVisible({ timeout: 5000 });
       await closeNotification(page);
       await expect(page.getByText('Nothing found', { exact: true })).toBeVisible({ timeout: 5000 });

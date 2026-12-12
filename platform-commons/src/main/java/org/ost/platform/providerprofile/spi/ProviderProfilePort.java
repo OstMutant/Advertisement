@@ -59,7 +59,7 @@ public interface ProviderProfilePort {
     /** A predicate over the caller's own profile-id column: true when that profile exists, locking its row until the caller's transaction ends. */
     SqlPredicate existsPredicate(@NonNull SqlColumn profileId);
 
-    /** Stores how the entry was created. */
+    /** Stores how the entry was created; {@link IllegalStateException} when no entry has this id. */
     void recordCreationChannel(@NonNull Long id, @NonNull CreationChannel channel);
 
     /** How the entry was created; empty when unknown or when there is no such entry. */

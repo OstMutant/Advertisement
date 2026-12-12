@@ -65,7 +65,7 @@ import static org.mockito.Mockito.verify;
         OrchestratorAutoConfiguration.class,
         ConcurrentCleanupTest.TestConfig.class
 })
-@TestPropertySource(properties = {"app.public-base-url=http://localhost:8080", "marketplace.rate-limit.shared=true"})
+@TestPropertySource(properties = {"app.public-base-url=http://localhost:8080"})
 class ConcurrentCleanupTest extends AbstractPostgresIntegrationTest {
 
     private static final int RETENTION_DAYS = 90;

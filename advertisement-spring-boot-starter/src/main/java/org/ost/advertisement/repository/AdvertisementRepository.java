@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.ost.advertisement.entity.Advertisement;
 import org.ost.platform.advertisement.dto.AdvertisementFilterDto;
 import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
+import org.ost.platform.advertisement.dto.DeletedAdvertisementDto;
 import org.ost.platform.advertisement.model.AdKind;
 import org.ost.platform.core.StaleWriteException;
 import org.ost.platform.core.model.CreationChannel;
@@ -23,6 +24,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import java.sql.Timestamp;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -137,6 +139,21 @@ public class AdvertisementRepository {
         }
     }
 
+    public Optional<DeletedAdvertisementDto> restore(@NonNull Long id) {
+        return jdbcClient.sql("""
+                        WITH old AS (SELECT id, created_by, deleted_at FROM advertisement
+                                     WHERE id = :id AND deleted_at IS NOT NULL FOR UPDATE)
+                        UPDATE advertisement a SET deleted_at = NULL, deleted_by = NULL, version = a.version + 1
+                        FROM old WHERE a.id = old.id
+                        RETURNING old.created_by, old.deleted_at
+                        """)
+                .paramSource(new MapSqlParameterSource("id", id))
+                .query((rs, _) -> new DeletedAdvertisementDto(
+                        rs.getObject("created_by", Long.class),
+                        rs.getObject("deleted_at", OffsetDateTime.class).toInstant()))
+                .optional();
+    }
+
     public int deleteOlderThan(int days) {
         return jdbcClient.sql("DELETE FROM advertisement WHERE deleted_at < NOW() - MAKE_INTERVAL(days => :days)")
                   .paramSource(new MapSqlParameterSource("days", days)).update();
@@ -163,11 +180,14 @@ public class AdvertisementRepository {
     }
 
     public void updateCreationChannel(@NonNull Long id, @NonNull CreationChannel channel) {
-        jdbcClient.sql("UPDATE advertisement SET created_via = :channel WHERE id = :id")
+        int updated = jdbcClient.sql("UPDATE advertisement SET created_via = :channel WHERE id = :id")
                 .paramSource(new MapSqlParameterSource()
                         .addValue("id", id)
                         .addValue("channel", channel.name()))
                 .update();
+        if (updated == 0) {
+            throw new IllegalStateException("No advertisement row for id=" + id);
+        }
     }
 
     public Optional<CreationChannel> findCreationChannel(@NonNull Long id) {

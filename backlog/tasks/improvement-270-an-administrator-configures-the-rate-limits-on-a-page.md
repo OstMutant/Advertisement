@@ -39,7 +39,7 @@ Design:
 ## Related
 
 - [improvement-261](../completed/tasks/improvement-261-one-sign-in-system-for-the-site-ui-the-rest-api-and-web-chat-assistants.md): phase 9, the shared counters and the declarations.
-- [improvement-262](improvement-262-assistant-created-content-is-limited-marked-and-reviewable-spam-and-abuse-protection.md): adds a limit of its own, which this page would list.
+- [improvement-262](../completed/tasks/improvement-262-assistant-created-content-is-limited-marked-and-reviewable-spam-and-abuse-protection.md): adds a limit of its own, which this page would list.
 
 ## Operational notes
 - token_cost_review: n/a

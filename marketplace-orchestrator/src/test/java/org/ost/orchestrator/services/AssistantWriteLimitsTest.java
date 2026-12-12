@@ -32,7 +32,7 @@ class AssistantWriteLimitsTest {
     @BeforeEach
     void setUp() {
         when(counterPorts.findIfAvailable()).thenReturn(Optional.empty());
-        limits = new AssistantWriteLimits(credentialScopeHook, new RateLimiterFactory(counterPorts), new AssistantLimitProperties(2, 1));
+        limits = new AssistantWriteLimits(credentialScopeHook, new RateLimiterFactory(counterPorts), new AssistantLimitProperties(2, 1, 2, 1));
     }
 
     @Test
@@ -63,6 +63,24 @@ class AssistantWriteLimitsTest {
     }
 
     @Test
+    void profileCreations_overTheDailyNumber_areRefused() {
+        when(credentialScopeHook.isDelegatedPass()).thenReturn(true);
+        limits.countProfileCreation(ACCOUNT);
+        limits.countProfileCreation(ACCOUNT);
+
+        assertThatThrownBy(() -> limits.countProfileCreation(ACCOUNT)).isInstanceOf(TooManyAttemptsException.class);
+    }
+
+    @Test
+    void profileDeletions_haveABudgetOfTheirOwn() {
+        when(credentialScopeHook.isDelegatedPass()).thenReturn(true);
+        limits.countProfileDeletion(ACCOUNT);
+
+        assertThatThrownBy(() -> limits.countProfileDeletion(ACCOUNT)).isInstanceOf(TooManyAttemptsException.class);
+        assertThatCode(() -> limits.countDeletion(ACCOUNT)).doesNotThrowAnyException();
+    }
+
+    @Test
     void aCallerWithoutAPass_isNeverCounted() {
         when(credentialScopeHook.isDelegatedPass()).thenReturn(false);
 
@@ -70,6 +88,8 @@ class AssistantWriteLimitsTest {
             for (int i = 0; i < 5; i++) {
                 limits.countCreation(ACCOUNT);
                 limits.countDeletion(ACCOUNT);
+                limits.countProfileCreation(ACCOUNT);
+                limits.countProfileDeletion(ACCOUNT);
             }
         }).doesNotThrowAnyException();
     }

@@ -2,6 +2,31 @@
 
 ---
 
+## ADR-108: A deleted advertisement is restored by a moderator from the history, with its photos found by the moment of deletion
+
+**Status:** Accepted
+
+**Changed:** 2026-12-12
+
+**Applied:** 1
+
+**Also affects:** marketplace-orchestrator, advertisement-spring-boot-starter, attachment-spring-boot-starter, platform-commons
+
+**Context:** A deleted advertisement stays in the table for the retention period, but nobody could bring it back; an assistant acting for a person can delete advertisements, within a daily limit. Deleting also removes the category and city assignments and soft-deletes the photos, and the gallery snapshots are erased by their own age, so a restore cannot rely on them.
+
+**Decision:** A moderator or an administrator restores it with a button on a deleted advertisement's `Deleted` row of the history tab, offered only on the `Deleted` row that is the newest history entry of the advertisement, the check the server makes by the id of the entry; a pass never can. `AdvertisementRestoreService` does it in one transaction: it clears the deletion mark, returning the owner and the exact deletion moment; it undeletes the photos that were deleted at that same moment, which the delete writes in one transaction with the advertisement; it assigns the categories and city of the clicked deletion entry, refusing an entry that is not the newest one; it captures a new gallery snapshot and records a restore entry. It is refused when the owner's account is deleted or the advertisement is not deleted. This is a server action, like the restore of a deleted category, and not the loading of an older version into a form.
+
+**Consequences:** Photos removed before the deletion stay removed. A person whose advertisement was deleted asks a moderator; there is no restore in the REST API or in the person's own screens. A restore only works while the row and its history entry exist, the retention period. An owner deleted at the same moment is not guarded. A restore does not give the assistant's daily deletion count back. The restored advertisement keeps its old update date and its last updater, so it does not move up in a list sorted by the date. The row forgets who deleted it; that stays in its `Deleted` history entry, and who restored it is kept only in its `Restored` entry, so a restore needs the audit starter and is never offered without it. Without the audit starter `updated_by` and `deleted_by` of the row are the only trace of who changed or deleted it. The owner sees only the history entries they authored, so the entry of the restore is visible to moderators and administrators only.
+
+**Rejected alternatives:** A list of the person's deleted advertisements (the main screens would change and the deleted rows would need their own access rule); restoring photos from the gallery snapshot (erased by age); a restore operation in the REST API for assistants (a pass could undo a moderator's removal).
+
+**History:**
+- 2026-12-11: was a button on every deleted row and no word on the count, the update date and who sees the restore entry; now the button only where the server would accept the restore, and those three consequences stated; reason: the server refuses a row whose content differs from the newest entry.
+- 2026-12-12: was no word on the last updater, on who deleted and who restored, and on a restore without the audit starter; now stated; reason: the restore reads its snapshot from the audit starter and clears the deletion mark of the row.
+- 2026-12-12: was a restore accepted from any `Deleted` row whose content equals the newest history entry; now only from the newest history entry, compared by id; reason: after a delete, a restore and a second delete with no edit two `Deleted` rows hold equal content, and a restore from the older one wrote a second restore entry on it.
+
+---
+
 ## ADR-107: How an entry was created is stored beside the entity and shown only to moderators and administrators
 
 **Status:** Accepted
@@ -20,21 +45,27 @@
 
 ---
 
-## ADR-106: A delegated access pass creates and deletes only a limited number of advertisements per account a day
+## ADR-106: A delegated access pass creates and deletes only a limited number of advertisements and provider profiles per account a day
 
 **Status:** Accepted
+
+**Changed:** 2026-12-12
 
 **Applied:** 1
 
 **Also affects:** marketplace-orchestrator, marketplace-rest-api, marketplace-mcp
 
-**Context:** An assistant acts with the person's pass, and the request limit of 60 writes a minute lets one account create thousands of advertisements an hour. A person may ask for it, or text pasted into the chat may carry a hidden instruction to create or delete in bulk. A deleted advertisement cannot be brought back by its owner.
+**Context:** An assistant acts with the person's pass, and the request limit of 60 writes a minute lets one account create thousands of advertisements an hour. A person may ask for it, or text pasted into the chat may carry a hidden instruction to create or delete in bulk. A deleted advertisement cannot be brought back by its owner. A provider profile is one per account, yet an assistant could create and delete it in a loop without bound.
 
-**Decision:** A delegated pass may create 20 and delete 10 advertisements per account a day (`marketplace.assistant-limits.*`). `AssistantWriteLimits` in `marketplace-orchestrator` counts them through the shared limiter, inside the save and delete transaction: a creation after the row is written and before the gallery commit, a deletion after it succeeded. The budget belongs to the account, so all its passes and clients share it. The site UI is not limited. API keys are not counted, because they are to be removed.
+**Decision:** A delegated pass may create 20 and delete 10 advertisements and create 5 and delete 5 provider profiles per account a day (`marketplace.assistant-limits.*`). `AssistantWriteLimits` in `marketplace-orchestrator` counts them through the shared limiter, inside the save and delete transaction: a creation after the row is written and before the gallery commit, a deletion after it succeeded; a profile is counted the same way, in its save and delete transaction. The budget belongs to the account, so all its passes and clients share it. The site UI is not limited. API keys are not counted, because they are to be removed.
 
-**Consequences:** Without shared counters a save that fails after the count still uses one attempt, and the window edge can let through up to twice the number. Many accounts mean many budgets. Until API keys are gone, a caller with a key is not bound by these limits.
+**Consequences:** A save that fails after the count gives it back, because the counter joins the save transaction; the window edge can let through up to twice the number. A profile is one per account, so its budget bounds only the create-and-delete loop, not the number of profiles at one time. Many accounts mean many budgets. Until API keys are gone, a caller with a key is not bound by these limits.
 
 **Rejected alternatives:** Counting requests in the REST write filter (a refused request would cost an attempt, and it cannot tell an advertisement from any other write); a budget per client (a new client registers itself for free); a budget per pass (a pass lives 15 minutes); limiting the MCP module (a pass can call the REST API directly); relying on the chat client to ask for confirmation (tool annotations are hints a client may ignore).
+
+**History:**
+- 2026-12-12: was a failed save after the count using one attempt without shared counters; now the count is given back; reason: the counter joins the save transaction.
+- 2026-12-12: was the limit on advertisements only; now also on creating and deleting a provider profile; reason: one profile per account does not bound a loop of creating and deleting it.
 
 ---
 
@@ -178,15 +209,20 @@
 
 **Status:** Accepted
 
-**Applied:** 2
+**Changed:** 2026-12-12
+
+**Applied:** 3
 
 **Also affects:** scripts
 
-**Context:** The application runs with Docker Compose and as a plain jar; no hosting provider is the target. Kubernetes is added for load measurement, CPU spread and readiness for a possible cluster. Behaviour that only a cluster needs (a shared session store, shared failure counters, scheduler locks, readiness checks) would tie the application to a cluster if it were always on.
+**Context:** The application runs with Docker Compose and as a plain jar; no hosting provider is the target. Kubernetes is added for load measurement, CPU spread and readiness for a possible cluster. Behaviour that only a cluster needs (a shared session store, scheduler locks, readiness checks) would tie the application to a cluster if it were always on.
 
 **Decision:** Kubernetes is an optional layer. The application runs unchanged without it and with it. Every cluster-oriented behaviour is switched on by configuration and the default is today's single-instance behaviour. Manifests are added next to the existing setup and replace nothing. The three existing test levels run without a cluster.
 
 **Rejected alternatives:** Making the application cluster-only; keeping it single-instance only.
+
+**History:**
+- 2026-12-12: was shared failure counters listed among the cluster-only behaviours; now they are not; reason: the counters count in the database in every deployment.
 
 ---
 
@@ -377,11 +413,11 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Status:** Accepted
 
-**Changed:** 2026-12-10
+**Changed:** 2026-12-12
 
 **Verified:** 2026-12-09
 
-**Applied:** 3
+**Applied:** 4
 
 **Also affects:** marketplace-rest-api
 
@@ -391,12 +427,13 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Rejected alternatives:** A proxy or Cloudflare rule: no route-level limit on Render, IP-only counting on Free/Pro. Bucket4j: a new dependency and a second mechanism beside `RateLimiter`. Resilience4j: not keyed per caller. A `HandlerInterceptor`: Spring warns against interceptors as a security layer, and multipart is parsed before `preHandle`. A stricter budget for media upload: the real cost is stored bytes, a per-account storage cap fits better. Counting key issuance: an earlier decision deferred a per-user key cap, which fits better than a rate. The draft `RateLimit` headers: still a draft, only `Retry-After` is sent.
 
-**Consequences:** Without the shared switch the counter is in the memory of the instance, so with N instances the real limit is N times the setting and one instance is assumed; with the switch on, as in the cluster, every instance counts in one table of the database and the limit holds across instances. The window is fixed from the first request, so a window edge can let through up to about twice the budget; the count and the check are one atomic step, so concurrent requests of one account never pass more than the budget within one window. Unlimited successful registration lets someone get around a per-account limit with many accounts; a registration volume cap, a per-user key cap and a storage cap remain open. A signed-in contact reveal also counts toward the write budget.
+**Consequences:** Every instance counts in one table of the database, so the limit holds across instances. The window is fixed from the first request, so a window edge can let through up to about twice the budget; the count and the check are one atomic step, so concurrent requests of one account never pass more than the budget within one window. Unlimited successful registration lets someone get around a per-account limit with many accounts; a registration volume cap, a per-user key cap and a storage cap remain open. A signed-in contact reveal also counts toward the write budget.
 
 **History:**
 - 2026-12-03: was after `ApiKeyAuthenticationFilter`, counting by the `Long` id a key resolved to; now after the bearer token filter, counting by the authentication name; reason: signed passes share the chain.
 - 2026-12-09: was a check of the count followed by a separate count, so a burst of concurrent requests could pass the check together and exceed the budget; now one atomic step; reason: the record's own consequences named that burst.
 - 2026-12-10: was the counter in memory, so N instances gave N times the setting and one instance was assumed; now the counter is in memory only without the shared switch and in one table of the database with it; reason: the shared counters of the cluster.
+- 2026-12-12: was the counter in memory without the shared switch and in the database with it; now always in the database while the counter module is present; reason: the decision of the counter module puts every limit there.
 
 ---
 
@@ -1664,11 +1701,11 @@ catch-all, as a discipline/process rule rather than a global switch.
 
 **Changed:** 2026-12-10
 
-**Verified:** 2026-12-10
+**Verified:** 2026-12-12
 
-**Applied:** 3
+**Applied:** 4
 
-**Context:** Rate limiting (`RateLimiter` in `platform-commons`, over an in-memory Caffeine counter or, with the shared switch on, over a counter in the database) guards the sign-in
+**Context:** Rate limiting (`RateLimiter` in `platform-commons`, over a counter in the database, or over an in-memory counter only when the counter module is absent) guards the sign-in
 password check (`LoginAttemptLimiter` in `marketplace-orchestrator`) and `UserService.register()` (`org.ost.user.services`).
 The first version incremented the attempt counter on *every* call
 regardless of outcome. This broke the Playwright e2e suite:

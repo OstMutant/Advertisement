@@ -5,7 +5,11 @@
  * Usage: None -- a library only, required by spec files (see Input).
  * Uses: ../_helpers (screenshot).
  * Env: None.
- * Input: required by 01-marketplace-empty-flow.spec.js.
+ * Input: required by 01-marketplace-empty-flow.spec.js (runOpenFilterPanelFlow, runFillTitleFilterFlow,
+ *   runApplyFilterFlow, runVerifyFilterStatusFlow, runClearFilterFlow, runCloseFilterPanelFlow),
+ *   03-marketplace-promotion-flow.spec.js, 04-provider-profile-flow.spec.js,
+ *   05-marketplace-advertisement-flow.spec.js and 07-marketplace-delete-flow.spec.js (runOpenFilterPanelFlow,
+ *   runFillTitleFilterFlow, runApplyFilterFlow).
  * Outputs: exports runOpenFilterPanelFlow, runFillTitleFilterFlow, runApplyFilterFlow,
  *   runVerifyFilterStatusFlow, runClearFilterFlow, runCloseFilterPanelFlow.
  * Returns: N/A

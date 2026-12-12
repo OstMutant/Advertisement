@@ -6,8 +6,9 @@
  * Uses: ../_helpers (screenshot, assertOverlayHasText), ./category.flow
  *   (openReferenceDataTab and findTaxons, shared with the Categories sub-tab since both live under Reference Data).
  * Env: None.
- * Input: required by 03-marketplace-promotion-flow.spec.js (openCitiesSubTab) and
- *   advertisement.flow.js (selectCityInAdForm, assertCardHasCity, assertViewOverlayHasCity).
+ * Input: required by 03-marketplace-promotion-flow.spec.js (openCitiesSubTab),
+ *   07-marketplace-delete-flow.spec.js (assertCardHasCity) and advertisement.flow.js
+ *   (selectCityInAdForm, assertCardHasCity, assertViewOverlayHasCity).
  * Outputs: exports openCitiesSubTab, runCreateCityFlow, selectCityInAdForm, assertCardHasCity,
  *   assertViewOverlayHasCity.
  * Returns: N/A

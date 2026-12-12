@@ -32,7 +32,6 @@ with its own database and storage. Addresses: [`INFRASTRUCTURE.md`](../../INFRAS
 | Requests reach the application | directly | through the ingress controller |
 | Application instances | one | two, three under load |
 | Database migrations | run by the application at start | run by a Job before the application |
-| Limits | counted in the memory of each instance | counted in one table of the database, so one limit for every instance |
 | MCP server | keeps sessions | keeps no sessions |
 
 ## Browser tests against the cluster

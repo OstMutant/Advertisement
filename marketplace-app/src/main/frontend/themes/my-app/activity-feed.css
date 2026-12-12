@@ -20,9 +20,14 @@
     border:        1px solid var(--app-surface-muted);
 }
 
-.activity-feed-row--deleted {
+.activity-feed-row--deleted:not(.activity-feed-row--restorable),
+.activity-feed-row--restorable > :not(.activity-feed-restore-btn) {
     opacity: 0.55;
     text-decoration: line-through;
+}
+
+.activity-feed-restore-btn {
+    flex-shrink: 0;
 }
 
 .activity-feed-action {

@@ -20,6 +20,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -222,6 +223,12 @@ public class AttachmentService {
     public void softDeleteAll(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull Long actorId) {
         log.info("Attachment delete all: entityType={}, entityId={}", entityType, entityId);
         attachmentRepository.softDeleteAll(entityType, entityId, actorId);
+    }
+
+    @Transactional
+    public void restoreDeletedAt(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull Instant deletedAt) {
+        log.info("Attachment restore deleted at: entityType={}, entityId={}, deletedAt={}", entityType, entityId, deletedAt);
+        attachmentRepository.restoreDeletedAt(entityType, entityId, deletedAt);
     }
 
     // ── internals ────────────────────────────────────────────────────────────
