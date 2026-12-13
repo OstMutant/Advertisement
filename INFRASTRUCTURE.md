@@ -198,7 +198,7 @@ Key variables used by the application.
 
 | Variable | Description | Example |
 |---|---|---|
-| `DB_HOST` | PostgreSQL host | `db` / a managed Postgres hostname |
+| `DB_HOST` | PostgreSQL host; the database must provide the ICU collations listed under the dependencies of the [taxon starter](taxon-spring-boot-starter/README.md#dependencies) | `db` / a managed Postgres hostname |
 | `DB_PORT` | PostgreSQL port | `5432` |
 | `DB_NAME` | Database name | `experiments` |
 | `DB_USER` | Database user | `experiments_user` |

@@ -19,7 +19,9 @@ Priority: **Top** is taken next, **Before public launch** before any public traf
 
 | Priority | Tier | Task |
 |---|---|---|
+| Top | 🔵 | [improvement-277](tasks/improvement-277-e2e-test-ids-and-test-code-refactoring.md) — E2E tests: test ids for elements without a role (`getByTestId` instead of raw CSS) and a refactoring of the test code |
 | Top | 🟡 | [improvement-274](tasks/improvement-274-minor-review-fixes-mcp-challenge-taxon-locale-catalog-promotion-lint-count.md) — Minor review fixes: the MCP sign-in challenge, the taxon locale, the catalog promotion status, the Playwright lint count (the CI is red) |
+| Top | 🟡 | [improvement-278](tasks/improvement-278-no-restore-button-on-a-deleted-advertisement-whose-owner-is-deleted.md) — No restore button on a deleted advertisement whose owner is deleted (the server always refuses it) |
 | Idea | — | [improvement-273](tasks/improvement-273-ai-workflow-ideas-acceptance-by-plan-criteria-measurement-json-handoff-progress-check.md) — AI workflow ideas: acceptance by plan criteria, measurement, JSON handoff, `progress.md` check |
 | Top | 🟢 | [improvement-272](tasks/improvement-272-the-media-matrix-scenario-test-covers-the-owner-role-and-the-gallery-list-for-every-role.md) — Media matrix test: the owner role and the gallery list for every role |
 | Top | 🔵 | [improvement-270](tasks/improvement-270-an-administrator-configures-the-rate-limits-on-a-page.md) — An administrator sees and changes the rate limits on a page |
@@ -28,6 +30,7 @@ Priority: **Top** is taken next, **Before public launch** before any public traf
 | Top | 🟡 | [improvement-260](tasks/improvement-260-rest-api-describes-itself-completely-and-writes-its-catalog-file-at-build.md) — The REST API describes itself completely and writes its catalog file at build |
 | Top | 🟡 | [improvement-248](tasks/improvement-248-ai-instructions-tighten-and-doc-sync-remaining.md) — Rest of the AI-instruction refactor: tighten, comments, documentation sync, `/tighten-ai` |
 | Top | 🔵 | [improvement-275](tasks/improvement-275-one-way-to-write-dates-annotations-and-one-clock.md) — One way to write dates: auditing annotations driven by one `Clock`, no `DEFAULT NOW()` and no `NOW()` in SQL (the counters stay on the database clock) |
+| Later | 🔵 | [improvement-276](tasks/improvement-276-stale-lists-after-changes-by-other-users.md) — Stale lists after changes by other users: "already deleted" and "already restored" messages, pagination under concurrent changes, refresh on tab show (design first) |
 | Nice to have | — | [improvement-133](tasks/improvement-133-deferred-oversized-review-findings.md) — Collection of valid but oversized review findings |
 | Idea | — | [improvement-223](tasks/improvement-223-improvement-ideas-collection.md) — Collection of improvement ideas, an entry is taken only by the owner |
 | Later | 🔵 | [improvement-237](tasks/improvement-237-purchase-reason-and-payment-module.md) — A purchase as a reason for promoting, and the payment module |

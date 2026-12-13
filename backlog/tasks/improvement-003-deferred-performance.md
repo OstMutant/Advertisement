@@ -58,3 +58,7 @@ pattern, fine at current volume; at scale it doubles list-query cost.
 Fix options: `COUNT(*) OVER()` window in the page query (one pass, but forces full filtered
 scan), short-TTL count cache (Caffeine) per filter hash, or estimated counts for deep lists.
 **Trigger:** list endpoints show measurable latency, or filtered sets exceed ~100k rows.
+
+## Related
+
+- [improvement-276](improvement-276-stale-lists-after-changes-by-other-users.md) — stale lists after changes by other users; item E (keyset pagination) is the proper cure it keeps deferred.

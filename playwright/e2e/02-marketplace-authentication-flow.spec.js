@@ -484,6 +484,7 @@ test.describe('Authentication flow', () => {
       code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
       code_challenge_method: 'S256',
     });
+
     await test.step('after the password, the consent page keeps the language the request asked for', async () => {
       await page.goto(`${authorize}&ui_locales=uk`);
       await runFillLoginFormFlow(page, user);

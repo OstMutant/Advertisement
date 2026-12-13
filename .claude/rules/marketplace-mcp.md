@@ -52,6 +52,7 @@ Java package root: `org.ost.mcp`
 - Forwards the caller's `Authorization` header to the REST API unchanged (an API key or a valid pass); it holds no credential
   of its own and never authenticates on the caller's behalf. A request with an API key stays allowed by this chain; with an issuer set, a request
   without credentials stays allowed except a call of a tool that is not a public operation, which is asked to sign in.
+- `McpPassDecoderFactory` stays equal in its pass rules to the REST adapter's `PassDecoderFactory`, the audiences apart; `PassParityTest` of `integration-tests` sends the same passes to `/api` and `/mcp` and fails when they decide differently.
 - The public operations have one source, `@PublicOperation` on the tool method: a REST operation that needs no authentication, whatever its HTTP
   method, gets the annotation on its tool, and no other tool does; guarded by the end-to-end test that compares the set with the operations
   without a security requirement in the live OpenAPI.

@@ -34,19 +34,20 @@
  * Env: PW_FULL -- when unset/falsy, this entire spec file's describe block is skipped. PW_SCREENSHOTS
  *   -- read directly by this file's own screenshotThenClose helper to gate optional screenshots.
  * Input: ./_fixtures (test, expect, unique, adminKey, createUser, userAccount, adminAccount, pageAs),
- *   ./_helpers (screenshot, closeOverlay, closeNotification), ./_flows/seed.flow,
- *   ./_flows/filter.flow, ./_flows/settings.flow, ./_flows/timeline.flow.
+ *   ./_helpers (screenshot, closeOverlay, closeNotification, notification, paginationCountVisible, visibleOverlay), ./_flows/seed.flow,
+ *   ./_flows/filter.flow, ./_flows/settings.flow, ./_flows/timeline.flow,
+ *   ./_flows/entity-activity.flow (activityChangesItem, activityOverlay).
  * Outputs: Playwright HTML report entries (one per test), PNG screenshots attached to the report
  *   when PW_SCREENSHOTS is set. Creates only its own uniquely named data.
  * Returns: exit code from the Playwright test runner -- 0 when every test in this file passes,
  *   non-zero otherwise.
  * ──────────────────────────────────────────────────────────────────────────── */
 const { test, expect } = require('./_fixtures');
-const { screenshot, closeOverlay, closeNotification } = require('./_helpers');
+const { screenshot, closeOverlay, closeNotification, notification, paginationCountVisible, visibleOverlay } = require('./_helpers');
 
 async function openSettings(page) {
   await page.getByRole('button', { name: /^(settings|налаштування)$/i }).click();
-  await page.locator('.base-overlay.overlay--visible').waitFor({ timeout: 10000 });
+  await visibleOverlay(page).waitFor({ timeout: 10000 });
 }
 
 async function switchToTab(page, tabName, itemSelector) {
@@ -73,6 +74,7 @@ const {
 const { changePageSizes, saveAdsPageSizeAgain, openHistory, closeHistory, restoreLatestFromActivity, getPageSizes, pageSizeField } = require('./_flows/settings.flow');
 const { openTimelineTab, openTimelineFilter, assertActorPickerVisible, assertAllRowsHaveType, assertAllRowsHaveAction, fillEntityType, fillActionType, fillActorPicker, removeActorChip, actorChipCount, TIMELINE_BLOCK } = require('./_flows/timeline.flow');
 const { goToNextPage } = require('./_flows/filter.flow');
+const { activityChangesItem, activityOverlay } = require('./_flows/entity-activity.flow');
 
 const ADV_BLOCK  = '.advertisement-query-block';
 const USER_BLOCK = '.user-query-block';
@@ -113,7 +115,7 @@ function seedLabel(unique) {
 }
 
 async function expectTotal(page, total) {
-  await expect(page.locator('.pagination-count:visible')).toHaveText(new RegExp(`of ${total}\\b`), { timeout: 8000 });
+  await expect(paginationCountVisible(page)).toHaveText(new RegExp(`of ${total}\\b`), { timeout: 8000 });
 }
 
 async function registerUsers(request, users) {
@@ -255,7 +257,7 @@ test.describe('Seed data and query validation', () => {
     // ── email exact match ─────────────────────────────────────────────────────
     await fillText(page, USER_BLOCK, 'Email', `${emailPrefix}01@example.com`);
     await applyFilter(page, USER_BLOCK);
-    await expect(page.locator('.pagination-count:visible')).toContainText('1–1 of 1', { timeout: 8000 });
+    await expect(paginationCountVisible(page)).toContainText('1–1 of 1', { timeout: 8000 });
     await screenshot(page, 'user-filter-email-exact');
     await clearFilter(page, USER_BLOCK);
 
@@ -390,7 +392,7 @@ test.describe('Seed data and query validation', () => {
     const userPage = await pageAs(userAccount);
     await userPage.getByRole('tab', { name: /Advertisements|Оголошення/i }).click();
     await userPage.locator(ADV_ITEM).first().waitFor({ timeout: 8000 });
-    await expect(userPage.locator('.pagination-count:visible'))
+    await expect(paginationCountVisible(userPage))
       .toContainText('1–20 of', { timeout: 5000 });
     await screenshot(userPage, 'settings-bleed-check-user-unaffected');
 
@@ -405,9 +407,9 @@ test.describe('Seed data and query validation', () => {
     await expect(page.locator('.entity-activity-overlay .entity-activity-list .entity-activity-row').first())
       .toBeVisible({ timeout: 5000 });
     const firstActivityRow = page.locator('.entity-activity-overlay .entity-activity-list .entity-activity-row').first();
-    await expect(firstActivityRow.locator('.entity-activity-changes-item').filter({ hasText: /Ads per page|Оголошень/i }).first()).toBeVisible();
-    await expect(firstActivityRow.locator('.entity-activity-changes-item').filter({ hasText: /Users per page|Користувач/i }).first()).toBeVisible();
-    await expect(firstActivityRow.locator('.entity-activity-changes-item').filter({ hasText: /Provider profiles per page|Постачальників/i }).first()).toBeVisible();
+    await expect(activityChangesItem(firstActivityRow).filter({ hasText: /Ads per page|Оголошень/i }).first()).toBeVisible();
+    await expect(activityChangesItem(firstActivityRow).filter({ hasText: /Users per page|Користувач/i }).first()).toBeVisible();
+    await expect(activityChangesItem(firstActivityRow).filter({ hasText: /Provider profiles per page|Постачальників/i }).first()).toBeVisible();
     await screenshot(page, 'settings-activity-after-change');
     // X goes back to Settings (the screen history was opened from), same as the "Settings" link
     await closeHistory(page, 'x');
@@ -415,16 +417,16 @@ test.describe('Seed data and query validation', () => {
     // the breadcrumb's "Home" link is the one path that exits all the way out
     await openHistory(page);
     await closeHistory(page, 'home');
-    await expect(page.locator('.base-overlay.overlay--visible')).toBeHidden();
+    await expect(visibleOverlay(page)).toBeHidden();
 
     // ── verify new page sizes are applied in both views ───────────────────────
     await switchToTab(page, 'Advertisements', ADV_ITEM);
-    await expect(page.locator('.pagination-count:visible'))
+    await expect(paginationCountVisible(page))
       .toContainText('1–5 of', { timeout: 5000 });
     await screenshot(page, 'settings-ads-page-size-5');
 
     await switchToTab(page, 'Users', USER_ITEM);
-    await expect(page.locator('.pagination-count:visible'))
+    await expect(paginationCountVisible(page))
       .toContainText('1–7 of', { timeout: 5000 });
     await screenshot(page, 'settings-users-page-size-7');
 
@@ -442,7 +444,7 @@ test.describe('Seed data and query validation', () => {
     await expect(page.locator('.account-overlay .overlay__breadcrumb')).not.toContainText('››');
     await openHistory(page);
     await restoreLatestFromActivity(page);
-    await expect(page.locator('.entity-activity-overlay.overlay--visible')).toBeHidden();
+    await expect(activityOverlay(page)).toBeHidden();
     await expect(page.locator('.settings-overlay-content')).toBeVisible();
     await screenshotThenClose(page, 'settings-restored');
 
@@ -456,12 +458,12 @@ test.describe('Seed data and query validation', () => {
 
     // ── verify default page sizes (20) are restored in both views ─────────────
     await switchToTab(page, 'Advertisements', ADV_ITEM);
-    await expect(page.locator('.pagination-count:visible'))
+    await expect(paginationCountVisible(page))
       .toContainText('1–20 of', { timeout: 5000 });
     await screenshot(page, 'settings-ads-restored-20');
 
     await switchToTab(page, 'Users', USER_ITEM);
-    await expect(page.locator('.pagination-count:visible'))
+    await expect(paginationCountVisible(page))
       .toContainText('1–20 of', { timeout: 5000 });
     await screenshot(page, 'settings-users-restored-20');
 
@@ -480,8 +482,8 @@ test.describe('Seed data and query validation', () => {
     await closeHistory(page);
     await expect(page.locator('.overlay__form-fields-card').first()).toBeVisible({ timeout: 5000 });
     await expect(tabSizeInput).toHaveValue('15');
-    await page.locator('.base-overlay.overlay--visible').getByRole('button', { name: /зберегти|save/i }).click();
-    await page.locator('vaadin-notification-card').first().waitFor({ timeout: 8000 });
+    await visibleOverlay(page).getByRole('button', { name: /зберегти|save/i }).click();
+    await notification(page).first().waitFor({ timeout: 8000 });
     await closeNotification(page);
     // A second save without closing the overlay must not hit a stale version.
     await saveAdsPageSizeAgain(page, 16);
@@ -571,9 +573,9 @@ test.describe('Seed data and query validation', () => {
     await screenshot(page, 'timeline-filter-actor-chip-removed');
 
     // Pagination within the single actor's own entries
-    await expect(page.locator('.pagination-count:visible')).toContainText(`1–20 of ${ACTOR_ROWS}`, { timeout: 8000 });
+    await expect(paginationCountVisible(page)).toContainText(`1–20 of ${ACTOR_ROWS}`, { timeout: 8000 });
     await goToNextPage(page);
-    await expect(page.locator('.pagination-count:visible')).toContainText(`21–${ACTOR_ROWS} of ${ACTOR_ROWS}`, { timeout: 8000 });
+    await expect(paginationCountVisible(page)).toContainText(`21–${ACTOR_ROWS} of ${ACTOR_ROWS}`, { timeout: 8000 });
     await screenshot(page, 'timeline-pagination-page2');
   });
 });

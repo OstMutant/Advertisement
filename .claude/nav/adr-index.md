@@ -239,7 +239,7 @@ yet — not zero.
 | ADR-063 (marketplace-app) | marketplace-app | Accepted | 2026-12-01 | 1 | List stability after edit — splice-in-place instead of full refresh (Advertisement, User, Taxon) |
 | ADR-064 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | `advertisement` → `user_information` hard FK coupling removed — last one between starters |
 | ADR-064 (marketplace-app) | advertisement-spring-boot-starter | Accepted | 2026-11-15 |  | `advertisement` → `user_information` hard FK coupling removed — last one between starters |
-| ADR-065 (marketplace-app) | marketplace-app | Accepted — item 5's "no parameterized `Taxon*`" rejection still holds; see ADR-085 for a later, narrower change (shared base class behind two still-separate bean classes) that does not reopen it. | 2026-11-15 |  | F-02 city dictionary + geo filter — `TaxonType.CITY` reusing the existing taxon assignment mechanism, no schema change |
+| ADR-065 (marketplace-app) | marketplace-app | Accepted — item 5's "no parameterized `Taxon*`" rejection still holds; see ADR-085 for a later, narrower change (shared base class behind two still-separate bean classes) that does not reopen it. | 2026-12-13 |  | F-02 city dictionary + geo filter — `TaxonType.CITY` reusing the existing taxon assignment mechanism, no schema change |
 | ADR-066 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | F-03 listing types (Offer/Request/Product) — new `ad_kind` column, `RadioButtonGroup` (first use in this codebase), multi-select filter |
 | ADR-067 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | Activity/restore moved from an "Activity" tab to a stacked nested overlay |
 | ADR-068 (marketplace-app) | marketplace-app | Accepted — two later changes moved past what's described below: `AdvertisementPort .findById()`'s `Locale` parameter was subsequently removed again (category/city enrichment moved to read-time display composition in `marketplace-orchestrator`, which resolves locale itself); and `AdvertisementEnrichmentService` was renamed/relocated to `marketplace-orchestrator`'s `AdvertisementDisplayEnrichmentService` (see ADR-073). This entry's own reasoning for extracting enrichment out of `AdvertisementService` still holds — only the exact signature/location changed. |  |  | `findById()` locale fix + `AdvertisementEnrichmentService` extraction |
@@ -313,7 +313,7 @@ yet — not zero.
 | ADR-030 (platform-commons) | provider-profile-spring-boot-starter | Accepted | 2026-11-16 |  | `ProviderProfilePort.save()` gains `targetUserId`; category-assignment write and audit capture move to `marketplace-orchestrator` |
 | ADR-030 (platform-commons) | marketplace-orchestrator | Accepted | 2026-11-16 |  | `ProviderProfilePort.save()` gains `targetUserId`; category-assignment write and audit capture move to `marketplace-orchestrator` |
 | ADR-030 (platform-commons) | marketplace-app | Accepted | 2026-11-16 |  | `ProviderProfilePort.save()` gains `targetUserId`; category-assignment write and audit capture move to `marketplace-orchestrator` |
-| ADR-005 (playwright) | playwright | Accepted **Changed:** 2026-11-23 |  | 2 | Isolated parallel e2e suite — setup project, own data per test, per-worker accounts with saved sessions |
+| ADR-005 (playwright) | playwright | Accepted **Changed:** 2026-12-13 |  | 2 | Isolated parallel e2e suite — setup project, own data per test, per-worker accounts with saved sessions |
 | ADR-004 (playwright) | playwright | Accepted |  | 1 | ESLint via eslint-plugin-playwright, delegated to pw-runner not ci-runner |
 | ADR-001 (playwright) | playwright | Accepted | 2026-11-15 | 1 | data-testid convention for form field selectors |
 | ADR-002 (playwright) | playwright | Accepted | 2026-10-25 | 1 | No waitForTimeout — wait on Vaadin state attributes |
@@ -363,6 +363,7 @@ yet — not zero.
 | ADR-006 (scripts/sonar) | scripts/sonar | Accepted |  | 1 | SonarQube server and scanner containers get a pull-then-up freshness check, not just an API health check |
 | ADR-008 (scripts/sonar) | scripts/sonar | Accepted | 2026-12-05 |  | `sonar.sources`/`sonar.java.binaries` module list auto-validated against `pom.xml` before every run, not hand-maintained |
 | ADR-009 (scripts/sonar) | scripts/sonar | Accepted | 2026-11-15 |  | dashboard browsable anonymously — `sonar.forceAuthentication` set to `false` every run, not once by hand |
+| ADR-007 (taxon-spring-boot-starter) | taxon-spring-boot-starter | Accepted |  | 1 | Taxon names are ordered by ICU collations chosen from a fixed list, along the same fallback chain as the shown name |
 | ADR-006 (taxon-spring-boot-starter) | taxon-spring-boot-starter | Accepted |  | 1 | Category and city filter is a Taxon-built SQL predicate the owner splices into its own statement |
 | ADR-006 (taxon-spring-boot-starter) | advertisement-spring-boot-starter | Accepted |  | 1 | Category and city filter is a Taxon-built SQL predicate the owner splices into its own statement |
 | ADR-006 (taxon-spring-boot-starter) | provider-profile-spring-boot-starter | Accepted |  | 1 | Category and city filter is a Taxon-built SQL predicate the owner splices into its own statement |

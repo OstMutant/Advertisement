@@ -3110,7 +3110,7 @@ job in a different starter with no cross-starter ordering guarantee.
 later, narrower change (shared base class behind two still-separate bean classes) that does not
 reopen it.
 
-**Verified:** 2026-11-15
+**Verified:** 2026-12-13
 
 **Context:** Local service listings are geo-first ("плиточник у Луцьку" is a real query shape); without a city
 facet the catalog is unfilterable past one city. The issue's own research (see its `## Suggested
@@ -3169,10 +3169,11 @@ either, only ever created through the running admin UI).
 **Consequences:**
 - Zero schema changes anywhere in this feature — verified no new Liquibase changeset was needed in
   any of the three starters it touches.
-- A **real, unrelated bug was found and fixed as a side effect**: `AbstractTaxonManagementView`/
-  `AbstractTaxonOverlay`'s `getPageByType()`/`findById()` calls hardcode `Locale.ENGLISH` rather than the
-  current UI locale — pre-existing, not introduced by this change, left as-is (out of scope; not
-  yet filed as a separate issue at the time of this ADR).
+- A **real, unrelated bug was found as a side effect**: the management screens read taxons through
+  `getPageByType()` and `findById()` with a hardcoded `Locale.ENGLISH` instead of the current UI locale;
+  it was not introduced by this change and is fixed since: `AbstractTaxonManagementView` and
+  `AbstractTaxonFormOverlayModeHandler` pass `LocaleProvider.getCurrentLocale()`, and the name sort follows
+  the shown name (ADR-007 of `taxon-spring-boot-starter`).
 - Playwright: extended existing tests rather than adding new spec files, per explicit instruction —
   city admin creation/edit folded into spec 03's existing category-admin tests (`city.flow.js` new
   shared flow file, mirroring `category.flow.js`'s shape only where the UI shape actually matches

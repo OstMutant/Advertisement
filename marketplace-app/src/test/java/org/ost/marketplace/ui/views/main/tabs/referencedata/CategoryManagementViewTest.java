@@ -11,6 +11,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.ost.marketplace.services.i18n.I18nKey;
 import org.ost.marketplace.services.i18n.I18nService;
+import org.ost.marketplace.services.i18n.LocaleProvider;
 import org.ost.marketplace.services.security.AccessEvaluator;
 import org.ost.marketplace.ui.query.QueryBlock;
 import org.ost.marketplace.ui.query.QueryStatusBar;
@@ -27,8 +28,11 @@ import org.ost.platform.taxon.model.TaxonType;
 import org.springframework.data.domain.Sort;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.util.Locale;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -48,6 +52,7 @@ class CategoryManagementViewTest {
     @Mock private PaginationBar paginationBar;
     @Mock private SettingsPaginationBinding settingsPaginationBinding;
     @Mock private I18nService i18n;
+    @Mock private LocaleProvider localeProvider;
 
     @Mock private UiIconButton refreshButton;
 
@@ -55,7 +60,7 @@ class CategoryManagementViewTest {
 
     private CategoryManagementView view() {
         CategoryManagementView view = new CategoryManagementView(taxonCatalogService, support, access, overlay,
-                queryStatusBar, paginationBar, settingsPaginationBinding);
+                queryStatusBar, paginationBar, settingsPaginationBinding, localeProvider);
         ReflectionTestUtils.setField(view, "listContainer", listContainer);
         ReflectionTestUtils.setField(view, "refreshButton", refreshButton);
         return view;
@@ -121,6 +126,21 @@ class CategoryManagementViewTest {
         order.verify(paginationBar).getCurrentPage();
         order.verify(taxonCatalogService).getPageByType(any(), any(), any(), any());
         verify(taxonCatalogService, never()).getUsageCounts(any());
+    }
+
+    @Test
+    void refresh_asksForThePageInTheLocaleOfTheUser() {
+        Locale ukrainian = Locale.forLanguageTag("uk");
+        TaxonFilterDto filter = TaxonFilterDto.empty();
+        when(localeProvider.getCurrentLocale()).thenReturn(ukrainian);
+        when(taxonCatalogService.countByType(TaxonType.CATEGORY, filter)).thenReturn(1L);
+        when(paginationBar.getPageSize()).thenReturn(20);
+        when(paginationBar.getCurrentPage()).thenReturn(0);
+        when(queryBlock.getSortProcessor().getOriginalSort()).thenReturn(new CustomSort(Sort.by("name")));
+
+        refreshWith(filter);
+
+        verify(taxonCatalogService).getPageByType(eq(TaxonType.CATEGORY), eq(ukrainian), eq(filter), any());
     }
 
     private void closeFormWithTotal(long total) {

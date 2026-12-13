@@ -3,6 +3,7 @@ package org.ost.taxon.repository;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.ost.platform.core.StaleWriteException;
+import org.ost.platform.core.model.SupportedLocales;
 import org.ost.platform.taxon.dto.TaxonDto;
 import org.ost.platform.taxon.dto.TaxonFilterDto;
 import org.ost.platform.taxon.model.TaxonType;
@@ -22,6 +23,7 @@ import org.springframework.stereotype.Repository;
 import java.sql.Timestamp;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -66,15 +68,8 @@ public class TaxonRepository {
             SqlBoundFilter.of(updatedAtStart, "t.updated_at", (m, v) -> after(m, v.getUpdatedAtStart())),
             SqlBoundFilter.of(updatedAtEnd,   "t.updated_at", (m, v) -> before(m, v.getUpdatedAtEnd()))));
 
-    private static final String SORT_NAME = """
-            LOWER((SELECT tn.name FROM taxon_translation tn WHERE tn.taxon_id = t.id
-                   ORDER BY (tn.locale = 'en') DESC, tn.locale LIMIT 1))""";
-
-    private static final List<SortField> SORT_FIELDS = List.of(
-            SortField.of(Taxon.Fields.id,        "t.id"),
-            SortField.of(TaxonDto.Fields.name,   SORT_NAME,      SortField.of(Taxon.Fields.id, "t.id")),
-            SortField.of(Taxon.Fields.createdAt, "t.created_at", SortField.of(Taxon.Fields.id, "t.id")),
-            SortField.of(Taxon.Fields.updatedAt, "t.updated_at", SortField.of(Taxon.Fields.id, "t.id")));
+    private static final String ROOT_COLLATION = "und-x-icu";
+    private static final Map<String, String> NAME_COLLATIONS = Map.of(SupportedLocales.UKRAINIAN_TAG, "uk-x-icu");
 
     private final TaxonCrudRepository crud;
     private final JdbcClient          jdbcClient;
@@ -91,10 +86,14 @@ public class TaxonRepository {
         return crud.findById(id);
     }
 
-    public List<Taxon> findAllByType(@NonNull TaxonType type, @NonNull TaxonFilterDto filter, @NonNull Pageable pageable) {
-        var    params  = new MapSqlParameterSource();
+    /** One page of the entries of a type; a sort by name orders the names as {@code locale} shows them, falling back to {@code fallbackLocale} and then to any name. */
+    public List<Taxon> findAllByType(@NonNull TaxonType type, @NonNull TaxonFilterDto filter, @NonNull Pageable pageable,
+                                     @NonNull Locale locale, @NonNull Locale fallbackLocale) {
+        var    params  = new MapSqlParameterSource()
+                .addValue("nameLanguage", locale.getLanguage())
+                .addValue("fallbackLanguage", fallbackLocale.getLanguage());
         String where   = where(params, type, filter);
-        String orderBy = OrderByBuilder.build(pageable.getSort(), SORT_FIELDS);
+        String orderBy = OrderByBuilder.build(pageable.getSort(), sortFields(locale));
         return jdbcClient.sql("""
                         SELECT t.id, t.type, t.code, t.deleted_at, t.deleted_by, t.created_at, t.updated_at,
                                t.created_by, t.updated_by, t.version
@@ -126,6 +125,21 @@ public class TaxonRepository {
         String period = PERIOD_FILTER.build(params, filter);
         String byPeriod = period.isBlank() ? "" : " AND " + period;
         return "WHERE t.type = :type" + state + byName + byPeriod;
+    }
+
+    /** The sort fields of a page; the name is ordered as the given locale reads it, by the ICU collation of its language and the root one for a language without its own. */
+    private static List<SortField> sortFields(Locale locale) {
+        SortField byId = SortField.of(Taxon.Fields.id, "t.id");
+        String nameOrder = """
+                LOWER((SELECT tn.name FROM taxon_translation tn WHERE tn.taxon_id = t.id
+                       ORDER BY (tn.locale = :nameLanguage) DESC, (tn.locale = :fallbackLanguage) DESC, tn.locale LIMIT 1))
+                       COLLATE "%s"
+                """.formatted(NAME_COLLATIONS.getOrDefault(locale.getLanguage(), ROOT_COLLATION));
+        return List.of(
+                byId,
+                SortField.of(TaxonDto.Fields.name,   nameOrder,      byId),
+                SortField.of(Taxon.Fields.createdAt, "t.created_at", byId),
+                SortField.of(Taxon.Fields.updatedAt, "t.updated_at", byId));
     }
 
     public List<Taxon> findByIds(@NonNull Set<Long> ids) {

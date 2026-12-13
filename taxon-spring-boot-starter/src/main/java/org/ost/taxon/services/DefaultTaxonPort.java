@@ -105,7 +105,7 @@ public class DefaultTaxonPort implements TaxonPort {
     @Override
     public List<TaxonDto> getPageByType(@NonNull TaxonType type, @NonNull Locale locale, @NonNull TaxonFilterDto filter,
                                         @NonNull Pageable pageable) {
-        List<Taxon> taxa = taxonService.listByType(type, filter, pageable);
+        List<Taxon> taxa = taxonService.listByType(type, filter, pageable, locale, properties.defaultLocale());
         if (taxa.isEmpty()) {
             return List.of();
         }

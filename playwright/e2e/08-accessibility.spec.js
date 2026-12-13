@@ -47,7 +47,7 @@ test.describe('Accessibility — icon-only controls have accessible names', () =
     await page.getByRole('tab', { name: /Timeline|Таймлайн/i }).click();
     await assertNoUnlabeledIconButtons(page, 'a11y-timeline-tab');
 
-    await page.getByRole('tab', { name: /Reference Data|Довідникові дані/i }).click();
+    await page.getByRole('tab', { name: /Reference Data|Довідник/i }).click();
     await assertNoUnlabeledIconButtons(page, 'a11y-reference-data-tab');
 
     await findTaxons(page, 'category', 'a');

@@ -18,6 +18,7 @@ import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.ost.marketplace.services.i18n.I18nKey;
+import org.ost.marketplace.services.i18n.LocaleProvider;
 import org.ost.marketplace.services.security.AccessEvaluator;
 import org.ost.marketplace.ui.views.components.buttons.UiIconButton;
 import org.ost.marketplace.ui.views.components.buttons.UiPrimaryButton;
@@ -30,7 +31,6 @@ import org.ost.platform.taxon.dto.TaxonDto;
 import org.ost.platform.taxon.model.TaxonType;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 import static org.ost.marketplace.services.i18n.I18nKey.REFERENCE_DATA_LOAD_ERROR;
@@ -61,6 +61,7 @@ public abstract class AbstractTaxonManagementView extends Div {
     protected abstract QueryStatusBar<TaxonFilterDto> getQueryStatusBar();
     protected abstract PaginationBar                  getPaginationBar();
     protected abstract SettingsPaginationBinding      getSettingsPaginationBinding();
+    protected abstract LocaleProvider                 getLocaleProvider();
 
     private Div          listContainer;
     private UiIconButton refreshButton;
@@ -146,7 +147,7 @@ public abstract class AbstractTaxonManagementView extends Div {
             }
             PageRequest page = PageRequest.of(getPaginationBar().getCurrentPage(), getPaginationBar().getPageSize(),
                     queryBlock.getSortProcessor().getOriginalSort().getSort());
-            List<TaxonDto> items = getTaxonCatalogService().getPageByType(getTaxonType(), Locale.ENGLISH, filter, page);
+            List<TaxonDto> items = getTaxonCatalogService().getPageByType(getTaxonType(), getLocaleProvider().getCurrentLocale(), filter, page);
             Map<Long, Long> counts = items.isEmpty() ? Map.of() : getTaxonCatalogService()
                     .getUsageCounts(items.stream().map(TaxonDto::getId).collect(Collectors.toSet()));
             items.forEach(t -> listContainer.add(buildRow(t, counts.getOrDefault(t.getId(), 0L), t.isDeleted())));

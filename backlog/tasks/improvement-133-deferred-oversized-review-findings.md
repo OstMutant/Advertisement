@@ -522,6 +522,8 @@ with no message. Seen in the code, not reproduced.
 Why deferred: it belongs to the history restore, which the change that surfaced it does not touch; the fix
 needs a decision (keep a snapshot while a history entry refers to it, or tell the user). Priority: low. Size: medium.
 
+Related: [improvement-276](improvement-276-stale-lists-after-changes-by-other-users.md) (restore of deleted entries, "already restored" messages).
+
 ## Operational notes
 - token_cost_review: n/a
 - token_cost_research: n/a

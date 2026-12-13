@@ -57,7 +57,7 @@ public interface TaxonPort {
 
     // ── Management operations ───────────────────────────────────────────────
 
-    /** One page of the entries of a type matching the filter, localised and sorted as the page asks. */
+    /** One page of the entries of a type matching the filter, localised in {@code locale} and sorted as the page asks; a sort by name orders the names as {@code locale} shows them. */
     List<TaxonDto> getPageByType(@NonNull TaxonType type, @NonNull Locale locale, @NonNull TaxonFilterDto filter,
                                  @NonNull Pageable pageable);
 

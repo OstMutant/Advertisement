@@ -7,7 +7,7 @@
  *   formatting), restore from a past version, and a cross-user media replace scenario.
  * Usage: None -- a library only, required by spec files (see Input).
  * Uses: Node's fs module; ../_helpers (test, screenshot, writeAvatarPng, closeNotification,
- *   assertCardHasText, assertOverlayHasText, assertComputedColor, assertRightAligned, YT_URL);
+ *   assertCardHasText, assertOverlayHasText, assertComputedColor, assertRightAligned, YT_URL, visibleOverlay);
  *   ./attachment.flow, ./category.flow, ./city.flow, ./entity-activity.flow.
  * Env: None.
  * Input: required by 03-marketplace-promotion-flow.spec.js (cardByTitle, openCardOverlay,
@@ -20,15 +20,16 @@
  * Outputs: exports setUploadFiles, MINIMAL_WEBM, RICH_TAGS, assertAllRichTags, assertRichTextShownAsPlainText,
  *   runCreateAdvertisementFlow, runEditAdvertisementFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow,
  *   cardByTitle, verifyCardInList, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle,
- *   closeOverlayToList, deleteAllGalleryItems, selectAdKind.
+ *   closeOverlayToList, deleteAllGalleryItems, selectAdKind, and the locators galleryItem, galleryVideoInput,
+ *   advertisementOverlay, quillEditor, contactPhoneButton.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
 const fs = require('fs');
-const { test, screenshot, writeAvatarPng, closeNotification, assertCardHasText, assertOverlayHasText, assertComputedColor, assertRightAligned, YT_URL } = require('../_helpers');
+const { test, screenshot, writeAvatarPng, closeNotification, assertCardHasText, assertOverlayHasText, assertComputedColor, assertRightAligned, YT_URL, visibleOverlay } = require('../_helpers');
 const { clickLightboxThumb, getVideoSrc, waitForVideoWrapperVisible } = require('./attachment.flow');
 const { selectCategoryInAdForm, assertCardHasCategories, assertViewOverlayHasCategories } = require('./category.flow');
 const { selectCityInAdForm, assertCardHasCity, assertViewOverlayHasCity } = require('./city.flow');
-const { closeEntityActivity } = require('./entity-activity.flow');
+const { closeEntityActivity, activityRow, activityVersion, activityChanges, activityAction, activityChangesItem, activityOverlay, activityRestoreButton } = require('./entity-activity.flow');
 
 /**
  * Selects an ad-kind radio button in the advertisement form by its label text.
@@ -114,7 +115,7 @@ function cardByTitle(page, title) {
 async function openCardOverlay(page, card, screenshotPrefix) {
   await card.first().waitFor({ timeout: 5000 });
   await card.first().click();
-  const overlay = page.locator('.advertisement-overlay');
+  const overlay = advertisementOverlay(page);
   await overlay.waitFor({ timeout: 5000 });
   await screenshot(page, `${screenshotPrefix}-view-opened`);
   return overlay;
@@ -197,7 +198,7 @@ async function closeEditAndVerifyView(page, expect, overlay, expectedTitle, expe
 async function closeOverlayToList(page, overlay) {
   await closeEntityActivity(page);
   await overlay.locator('.overlay__breadcrumb-back').first().click();
-  await page.locator('.base-overlay.overlay--visible').waitFor({ state: 'hidden', timeout: 5000 });
+  await visibleOverlay(page).waitFor({ state: 'hidden', timeout: 5000 });
 }
 
 async function verifyCardInList(page, expect, card, description, mediaCount, screenshotName) {
@@ -221,10 +222,10 @@ async function verifyCardInList(page, expect, card, description, mediaCount, scr
  * @returns {Promise<void>}
  */
 async function deleteAllGalleryItems(expect, overlay) {
-  const count = await overlay.locator('.attachment-gallery__item').count();
+  const count = await galleryItem(overlay).count();
   for (let i = 0; i < count; i++) {
-    await overlay.locator('.attachment-gallery__item').getByRole('button', { name: /^(remove|видалити)$/i }).first().click();
-    await expect(overlay.locator('.attachment-gallery__item')).toHaveCount(count - i - 1, { timeout: 5000 });
+    await galleryItem(overlay).getByRole('button', { name: /^(remove|видалити)$/i }).first().click();
+    await expect(galleryItem(overlay)).toHaveCount(count - i - 1, { timeout: 5000 });
   }
 }
 
@@ -237,8 +238,8 @@ async function assertSingleCurrentBadge(page, expect, overlay) {
 
 async function assertLatestActivityVersion(page, overlay, expect, version, screenshotName) {
   const activityList = await openActivityTab(overlay);
-  const row0 = activityList.locator('.entity-activity-row').nth(0);
-  await expect(row0.locator('.entity-activity-version')).toContainText(`v${version}`);
+  const row0 = activityRow(activityList).nth(0);
+  await expect(activityVersion(row0)).toContainText(`v${version}`);
   // Actor name and timestamp must both sit flush against the row's right edge, adjacent to each other.
   const meta0 = row0.locator('.entity-activity-meta');
   await assertRightAligned(expect, meta0.locator('.entity-activity-time'), meta0);
@@ -304,7 +305,7 @@ function assertRichTextShownAsPlainText(expect, html, context) {
 }
 
 async function typeAllFormats(page, overlay) {
-  const editor = overlay.getByTestId('advertisement-overlay-field-description').locator('.ql-editor');
+  const editor = quillEditor(overlay.getByTestId('advertisement-overlay-field-description'));
   await editor.click();
   // Use setContents with explicit Delta — block-level toolbar pickers lose focus in Playwright
   // headless, and dangerouslyPasteHTML has a Quill v2 bug converting <ul> → <ol>.
@@ -368,34 +369,34 @@ async function runCreateAdvertisementFlow(page, expect, { title, description, sc
   writeAvatarPng(screenshotPrefix, imagePath);
 
   await page.getByRole('button', { name: /add advertisement|додати оголошення/i }).click();
-  const overlay = page.locator('.advertisement-overlay');
+  const overlay = advertisementOverlay(page);
   await overlay.waitFor({ timeout: 5000 });
 
   await test.step('create discard clears form', async () => {
     await overlay.getByTestId('advertisement-overlay-field-title').getByRole('textbox').fill(title);
-    await overlay.getByTestId('advertisement-overlay-field-description').locator('.ql-editor').fill(description);
+    await quillEditor(overlay.getByTestId('advertisement-overlay-field-description')).fill(description);
     await screenshot(page, `${screenshotPrefix}-discard-before`);
 
     await overlay.getByRole('button', { name: /скинути зміни|discard changes/i }).first().click();
     await expect(overlay.getByTestId('advertisement-overlay-field-title').getByRole('textbox')).toHaveValue('', { timeout: 5000 });
-    await expect(overlay.getByTestId('advertisement-overlay-field-description').locator('.ql-editor')).toHaveText(/^\s*$/, { timeout: 5000 });
+    await expect(quillEditor(overlay.getByTestId('advertisement-overlay-field-description'))).toHaveText(/^\s*$/, { timeout: 5000 });
     await screenshot(page, `${screenshotPrefix}-discarded`);
   });
 
   await overlay.getByTestId('advertisement-overlay-field-title').getByRole('textbox').fill(title);
-  await overlay.getByTestId('advertisement-overlay-field-description').locator('.ql-editor').fill(description);
+  await quillEditor(overlay.getByTestId('advertisement-overlay-field-description')).fill(description);
   for (const cat of categories) await selectCategoryInAdForm(page, overlay, cat);
   if (city) await selectCityInAdForm(page, overlay, city);
   if (adKind) await selectAdKind(page, overlay, adKind);
   await screenshot(page, `${screenshotPrefix}-form-filled`);
 
-  await overlay.locator('.attachment-gallery__video-input').getByPlaceholder(/video url|відео посилання/i).locator('input').fill(YT_URL);
-  await overlay.locator('.attachment-gallery__video-input').getByRole('button', { name: /add video|додати відео/i }).click();
-  await overlay.locator('.attachment-gallery__item').first().waitFor({ timeout: 10000 });
+  await galleryVideoInput(overlay).getByPlaceholder(/video url|відео посилання/i).locator('input').fill(YT_URL);
+  await galleryVideoInput(overlay).getByRole('button', { name: /add video|додати відео/i }).click();
+  await galleryItem(overlay).first().waitFor({ timeout: 10000 });
   await screenshot(page, `${screenshotPrefix}-youtube-added`);
 
   await setUploadFiles(overlay, imagePath);
-  await overlay.locator('.attachment-gallery__item').nth(1).waitFor({ timeout: 10000 });
+  await galleryItem(overlay).nth(1).waitFor({ timeout: 10000 });
   await screenshot(page, `${screenshotPrefix}-image-added`);
 
   await setUploadFiles(overlay, {
@@ -403,11 +404,11 @@ async function runCreateAdvertisementFlow(page, expect, { title, description, sc
     mimeType: 'video/webm',
     buffer: MINIMAL_WEBM,
   });
-  await overlay.locator('.attachment-gallery__item').nth(2).waitFor({ timeout: 15000 });
+  await galleryItem(overlay).nth(2).waitFor({ timeout: 15000 });
   await screenshot(page, `${screenshotPrefix}-video-added`);
 
   await overlay.getByRole('button', { name: /зберегти|save/i }).click();
-  await page.locator('.base-overlay.overlay--visible').waitFor({ state: 'hidden', timeout: 10000 });
+  await visibleOverlay(page).waitFor({ state: 'hidden', timeout: 10000 });
   await screenshot(page, `${screenshotPrefix}-saved`);
 
   const card = cardByTitle(page, title);
@@ -437,8 +438,8 @@ async function runCreateAdvertisementFlow(page, expect, { title, description, sc
     await assertViewOverlayHasAdKind(page, expect, overlay, adKind || defaultAdKindLabel, `${screenshotPrefix}-view-ad-kind`);
     await switchToEditMode(page, overlay, null);
     const activityList = await openActivityTab(overlay);
-    await expect(activityList.locator('.entity-activity-row')).toHaveCount(1, { timeout: 5000 });
-    await expect(activityList.locator('.entity-activity-restore-btn')).toHaveCount(0);
+    await expect(activityRow(activityList)).toHaveCount(1, { timeout: 5000 });
+    await expect(activityRestoreButton(activityList)).toHaveCount(0);
     await closeOverlayToList(page, overlay);
   });
 }
@@ -484,28 +485,28 @@ async function runEditAdvertisementFlow(page, expect, { originalTitle, originalD
   await switchToEditMode(page, overlay, screenshotPrefix);
 
   await test.step('discard restores state', async () => {
-    const count = await overlay.locator('.attachment-gallery__item').count();
+    const count = await galleryItem(overlay).count();
     await deleteAllGalleryItems(expect, overlay);
     await screenshot(page, `${screenshotPrefix}-media-deleted`);
 
     await overlay.getByRole('button', { name: /скинути зміни|discard changes/i }).first().click();
     await closeNotification(page);
     await expect(overlay.getByTestId('advertisement-overlay-field-title').getByRole('textbox')).toHaveValue(originalTitle, { timeout: 5000 });
-    await expect(overlay.getByTestId('advertisement-overlay-field-description').locator('.ql-editor')).toContainText(originalDescription, { timeout: 5000 });
-    await expect(overlay.locator('.attachment-gallery__item')).toHaveCount(count, { timeout: 8000 });
+    await expect(quillEditor(overlay.getByTestId('advertisement-overlay-field-description'))).toContainText(originalDescription, { timeout: 5000 });
+    await expect(galleryItem(overlay)).toHaveCount(count, { timeout: 8000 });
     await screenshot(page, `${screenshotPrefix}-discarded`);
 
     // Adding media to existing gallery then discarding must also restore original count
-    await overlay.locator('.attachment-gallery__video-input').getByPlaceholder(/video url|відео посилання/i).locator('input').fill(YT_URL);
-    await overlay.locator('.attachment-gallery__video-input').getByRole('button', { name: /add video|додати відео/i }).click();
-    await expect(overlay.locator('.attachment-gallery__item')).toHaveCount(count + 1, { timeout: 10000 });
+    await galleryVideoInput(overlay).getByPlaceholder(/video url|відео посилання/i).locator('input').fill(YT_URL);
+    await galleryVideoInput(overlay).getByRole('button', { name: /add video|додати відео/i }).click();
+    await expect(galleryItem(overlay)).toHaveCount(count + 1, { timeout: 10000 });
     await screenshot(page, `${screenshotPrefix}-media-added-to-existing`);
 
     const discardBtn = overlay.getByRole('button', { name: /скинути зміни|discard changes/i }).first();
     await expect(discardBtn).toBeEnabled({ timeout: 5000 });
     await discardBtn.click();
     await closeNotification(page);
-    await expect(overlay.locator('.attachment-gallery__item')).toHaveCount(count, { timeout: 8000 });
+    await expect(galleryItem(overlay)).toHaveCount(count, { timeout: 8000 });
     await screenshot(page, `${screenshotPrefix}-discarded-add`);
   });
 
@@ -516,20 +517,20 @@ async function runEditAdvertisementFlow(page, expect, { originalTitle, originalD
     await titleInput.clear();
     await titleInput.fill(newTitle);
 
-    const descInput = overlay.getByTestId('advertisement-overlay-field-description').locator('.ql-editor');
+    const descInput = quillEditor(overlay.getByTestId('advertisement-overlay-field-description'));
     await descInput.fill(newDescription);
     await screenshot(page, `${screenshotPrefix}-form-updated`);
 
     await saveAndWaitForIdle(page, expect, overlay, screenshotPrefix);
 
     const activityList = await openActivityTab(overlay);
-    await expect(activityList.locator('.entity-activity-row')).toHaveCount(rowsAfterEdit, { timeout: 5000 });
-    await expect(activityList.locator('.entity-activity-restore-btn')).toHaveCount(rowsAfterEdit - 1, { timeout: 5000 });
+    await expect(activityRow(activityList)).toHaveCount(rowsAfterEdit, { timeout: 5000 });
+    await expect(activityRestoreButton(activityList)).toHaveCount(rowsAfterEdit - 1, { timeout: 5000 });
 
-    const row0 = activityList.locator('.entity-activity-row').nth(0);
-    await expect(row0.locator('.entity-activity-action')).toContainText(/updated|оновлено/i);
-    await expect(row0.locator('.entity-activity-version')).toContainText(`v${editVersion}`);
-    const changes0 = row0.locator('.entity-activity-changes');
+    const row0 = activityRow(activityList).nth(0);
+    await expect(activityAction(row0)).toContainText(/updated|оновлено/i);
+    await expect(activityVersion(row0)).toContainText(`v${editVersion}`);
+    const changes0 = activityChanges(row0);
     await expect(changes0).toContainText(originalTitle);
     await expect(changes0).toContainText(newTitle);
     await expect(changes0).toContainText(originalDescription.substring(0, 20));
@@ -537,11 +538,11 @@ async function runEditAdvertisementFlow(page, expect, { originalTitle, originalD
     await expect(changes0).toContainText('YouTube-dQw4w9WgXcQ');
     await expect(changes0).toContainText('→');
 
-    const lastRow = activityList.locator('.entity-activity-row').nth(rowsAfterEdit - 1);
-    await expect(lastRow.locator('.entity-activity-action')).toContainText(/created|створено/i);
-    await expect(lastRow.locator('.entity-activity-version')).toContainText('v1');
-    await expect(lastRow.locator('.entity-activity-changes')).toContainText(originalTitle);
-    await expect(lastRow.locator('.entity-activity-changes')).toContainText(originalDescription.substring(0, 20));
+    const lastRow = activityRow(activityList).nth(rowsAfterEdit - 1);
+    await expect(activityAction(lastRow)).toContainText(/created|створено/i);
+    await expect(activityVersion(lastRow)).toContainText('v1');
+    await expect(activityChanges(lastRow)).toContainText(originalTitle);
+    await expect(activityChanges(lastRow)).toContainText(originalDescription.substring(0, 20));
     await screenshot(page, `${screenshotPrefix}-activity`);
   });
 
@@ -549,30 +550,30 @@ async function runEditAdvertisementFlow(page, expect, { originalTitle, originalD
 
   await test.step(`text-only edit v${textEditVersion} — media field shows — after deletion${richText ? ', all Quill formats' : ''}`, async () => {
     await closeEntityActivity(overlay.page());
-    await overlay.getByTestId('advertisement-overlay-field-description').locator('.ql-editor').waitFor({ timeout: 3000 });
+    await quillEditor(overlay.getByTestId('advertisement-overlay-field-description')).waitFor({ timeout: 3000 });
 
     if (richText) {
       await typeAllFormats(page, overlay);
     } else {
-      const descInput = overlay.getByTestId('advertisement-overlay-field-description').locator('.ql-editor');
+      const descInput = quillEditor(overlay.getByTestId('advertisement-overlay-field-description'));
       await descInput.fill(textOnlyDescription);
     }
     await saveAndWaitForIdle(page, expect, overlay, `${screenshotPrefix}-v3`);
 
     const activityList = await openActivityTab(overlay);
-    await expect(activityList.locator('.entity-activity-row')).toHaveCount(rowsAfterTextEdit, { timeout: 5000 });
-    await expect(activityList.locator('.entity-activity-restore-btn')).toHaveCount(rowsAfterTextEdit - 1, { timeout: 5000 });
+    await expect(activityRow(activityList)).toHaveCount(rowsAfterTextEdit, { timeout: 5000 });
+    await expect(activityRestoreButton(activityList)).toHaveCount(rowsAfterTextEdit - 1, { timeout: 5000 });
 
-    const textEditRow = activityList.locator('.entity-activity-row').nth(0);
-    await expect(textEditRow.locator('.entity-activity-version')).toContainText(`v${textEditVersion}`);
-    const rowTexts = await textEditRow.locator('.entity-activity-changes-item').allTextContents();
+    const textEditRow = activityRow(activityList).nth(0);
+    await expect(activityVersion(textEditRow)).toContainText(`v${textEditVersion}`);
+    const rowTexts = await activityChangesItem(textEditRow).allTextContents();
     const mediaLine = rowTexts.find(t => /медіа|media/i.test(t));
     expect(mediaLine).toBeTruthy();
     expect(mediaLine).toContain('—');
     await screenshot(page, `${screenshotPrefix}-v3-activity`);
 
     if (richText) {
-      const items = textEditRow.locator('.entity-activity-changes-item');
+      const items = activityChangesItem(textEditRow);
       const n = await items.count();
       let allHtml = '';
       for (let i = 0; i < n; i++) allHtml += await items.nth(i).innerHTML();
@@ -584,7 +585,7 @@ async function runEditAdvertisementFlow(page, expect, { originalTitle, originalD
   if (richText) {
     await test.step(`format-only edit v${textEditVersion + 1} — apply italic to first line, text unchanged`, async () => {
       await closeEntityActivity(overlay.page());
-      const editor = overlay.getByTestId('advertisement-overlay-field-description').locator('.ql-editor');
+      const editor = quillEditor(overlay.getByTestId('advertisement-overlay-field-description'));
       await editor.click();
       await page.keyboard.press('Control+Home');
       await page.keyboard.press('Shift+End');
@@ -592,10 +593,10 @@ async function runEditAdvertisementFlow(page, expect, { originalTitle, originalD
       await saveAndWaitForIdle(page, expect, overlay, `${screenshotPrefix}-format-only`);
 
       const fmtList = await openActivityTab(overlay);
-      await expect(fmtList.locator('.entity-activity-row')).toHaveCount(rowsAfterTextEdit + 1, { timeout: 5000 });
-      await expect(fmtList.locator('.entity-activity-row').nth(0).locator('.entity-activity-version'))
+      await expect(activityRow(fmtList)).toHaveCount(rowsAfterTextEdit + 1, { timeout: 5000 });
+      await expect(activityVersion(activityRow(fmtList).nth(0)))
         .toContainText(`v${textEditVersion + 1}`);
-      const fmtItems = fmtList.locator('.entity-activity-row').nth(0).locator('.entity-activity-changes-item');
+      const fmtItems = activityChangesItem(activityRow(fmtList).nth(0));
       const fmtItemCount = await fmtItems.count();
       let fmtHtml = '';
       for (let i = 0; i < fmtItemCount; i++) fmtHtml += await fmtItems.nth(i).innerHTML();
@@ -624,9 +625,9 @@ async function runEditAdvertisementFlow(page, expect, { originalTitle, originalD
       await selectCategoryInAdForm(page, overlay, categoryToAdd);
       await saveAndWaitForIdle(page, expect, overlay, `${screenshotPrefix}-cat-add`);
       const catActivityList = await openActivityTab(overlay);
-      const catRow = catActivityList.locator('.entity-activity-row')
+      const catRow = activityRow(catActivityList)
         .filter({ has: page.locator('.entity-activity-version', { hasText: new RegExp(`^v${catAddVersion}$`) }) });
-      const catChanges = catRow.locator('.entity-activity-changes');
+      const catChanges = activityChanges(catRow);
       await expect(catChanges).toContainText(newTitle, { timeout: 5000 });
       // No arrow expected -- the field was unset before this edit (AuditChangeFormatter renders a
       // bare "field: value" with no "→" when the previous value was blank).
@@ -648,9 +649,9 @@ async function runEditAdvertisementFlow(page, expect, { originalTitle, originalD
       await selectCategoryInAdForm(page, overlay, categoryToRemove);
       await saveAndWaitForIdle(page, expect, overlay, `${screenshotPrefix}-cat-remove`);
       const catActivityList = await openActivityTab(overlay);
-      const catRow = catActivityList.locator('.entity-activity-row')
+      const catRow = activityRow(catActivityList)
         .filter({ has: page.locator('.entity-activity-version', { hasText: new RegExp(`^v${catRemoveVersion}$`) }) });
-      const catChanges = catRow.locator('.entity-activity-changes');
+      const catChanges = activityChanges(catRow);
       await expect(catChanges).toContainText(newTitle, { timeout: 5000 });
       // Arrow expected -- the field had a value before this edit (from non-blank), removed here.
       await expect(catChanges).toContainText(`${categoryToRemove} →`);
@@ -670,9 +671,9 @@ async function runEditAdvertisementFlow(page, expect, { originalTitle, originalD
       await selectCityInAdForm(page, overlay, cityToSet);
       await saveAndWaitForIdle(page, expect, overlay, `${screenshotPrefix}-city-set`);
       const cityActivityList = await openActivityTab(overlay);
-      const cityRow = cityActivityList.locator('.entity-activity-row')
+      const cityRow = activityRow(cityActivityList)
         .filter({ has: page.locator('.entity-activity-version', { hasText: new RegExp(`^v${citySetVersion}$`) }) });
-      const cityChanges = cityRow.locator('.entity-activity-changes');
+      const cityChanges = activityChanges(cityRow);
       await expect(cityChanges).toContainText(newTitle, { timeout: 5000 });
       await expect(cityChanges).toContainText(cityToSet);
       await expect(cityChanges).toContainText('City');
@@ -690,9 +691,9 @@ async function runEditAdvertisementFlow(page, expect, { originalTitle, originalD
       await selectAdKind(page, overlay, adKindToSet);
       await saveAndWaitForIdle(page, expect, overlay, `${screenshotPrefix}-ad-kind-set`);
       const typeActivityList = await openActivityTab(overlay);
-      const typeRow = typeActivityList.locator('.entity-activity-row')
+      const typeRow = activityRow(typeActivityList)
         .filter({ has: page.locator('.entity-activity-version', { hasText: new RegExp(`^v${adKindSetVersion}$`) }) });
-      const typeChanges = typeRow.locator('.entity-activity-changes');
+      const typeChanges = activityChanges(typeRow);
       await expect(typeChanges).toContainText(newTitle, { timeout: 5000 });
       await expect(typeChanges).toContainText(adKindToSet);
       await expect(typeChanges).toContainText('Advertisement kind');
@@ -717,7 +718,7 @@ async function runEditAdvertisementFlow(page, expect, { originalTitle, originalD
       await expect(overlay.locator('.overlay__breadcrumb-back')).toHaveCount(2, { timeout: 3000 });
       await openActivityTab(overlay);
       await closeEntityActivity(overlay.page(), 'outer');
-      await expect(page.locator('.base-overlay.overlay--visible')).toHaveCount(0, { timeout: 5000 });
+      await expect(visibleOverlay(page)).toHaveCount(0, { timeout: 5000 });
       await expect(cardByTitle(page, newTitle).first()).toBeVisible({ timeout: 5000 });
       await screenshot(page, `${screenshotPrefix}-outer-link-to-list`);
     });
@@ -767,22 +768,22 @@ async function runRestoreAdvertisementFlow(page, expect, { currentTitle, restore
   await switchToEditMode(page, overlay, null);
 
   const activityList = await openActivityTab(overlay);
-  await expect(activityList.locator('.entity-activity-row')).toHaveCount(rowsBeforeRestore, { timeout: 5000 });
-  await expect(activityList.locator('.entity-activity-restore-btn')).toHaveCount(rowsBeforeRestore - 1, { timeout: 5000 });
+  await expect(activityRow(activityList)).toHaveCount(rowsBeforeRestore, { timeout: 5000 });
+  await expect(activityRestoreButton(activityList)).toHaveCount(rowsBeforeRestore - 1, { timeout: 5000 });
 
-  const v1Row = activityList.locator('.entity-activity-row').nth(rowsBeforeRestore - 1);
-  await expect(v1Row.locator('.entity-activity-version')).toContainText('v1');
+  const v1Row = activityRow(activityList).nth(rowsBeforeRestore - 1);
+  await expect(activityVersion(v1Row)).toContainText('v1');
   await screenshot(page, `${screenshotPrefix}-before-restore`);
-  await v1Row.locator('.entity-activity-restore-btn').click();
-  await page.locator('.entity-activity-overlay.overlay--visible').waitFor({ state: 'hidden', timeout: 8000 });
+  await activityRestoreButton(v1Row).click();
+  await activityOverlay(page).waitFor({ state: 'hidden', timeout: 8000 });
   await closeNotification(page);
 
   // After restore: history overlay closes itself, revealing the still-open edit form populated with v1 values + 3 media items
   const titleInput = overlay.getByTestId('advertisement-overlay-field-title').getByRole('textbox');
   await expect(titleInput).toHaveValue(restoredTitle, { timeout: 8000 });
-  const descInput = overlay.getByTestId('advertisement-overlay-field-description').locator('.ql-editor');
+  const descInput = quillEditor(overlay.getByTestId('advertisement-overlay-field-description'));
   await expect(descInput).toContainText(restoredDescription, { timeout: 5000 });
-  await expect(overlay.locator('.attachment-gallery__item')).toHaveCount(3, { timeout: 10000 });
+  await expect(galleryItem(overlay)).toHaveCount(3, { timeout: 10000 });
   await screenshot(page, `${screenshotPrefix}-restored-in-form`);
 
   await saveAndWaitForIdle(page, expect, overlay, screenshotPrefix);
@@ -790,13 +791,13 @@ async function runRestoreAdvertisementFlow(page, expect, { currentTitle, restore
   const restoredRowCount    = rowsBeforeRestore + 1;
   const restoredVersionNum  = targetRestoredVersion ?? restoredRowCount;
   const activityListAfter = await openActivityTab(overlay);
-  await expect(activityListAfter.locator('.entity-activity-row')).toHaveCount(restoredRowCount, { timeout: 5000 });
-  await expect(activityListAfter.locator('.entity-activity-restore-btn')).toHaveCount(restoredRowCount - 1, { timeout: 5000 });
+  await expect(activityRow(activityListAfter)).toHaveCount(restoredRowCount, { timeout: 5000 });
+  await expect(activityRestoreButton(activityListAfter)).toHaveCount(restoredRowCount - 1, { timeout: 5000 });
 
-  const row0 = activityListAfter.locator('.entity-activity-row').nth(0);
-  await expect(row0.locator('.entity-activity-action')).toContainText(/updated|оновлено/i);
-  await expect(row0.locator('.entity-activity-version')).toContainText(`v${restoredVersionNum}`);
-  const changes0 = row0.locator('.entity-activity-changes');
+  const row0 = activityRow(activityListAfter).nth(0);
+  await expect(activityAction(row0)).toContainText(/updated|оновлено/i);
+  await expect(activityVersion(row0)).toContainText(`v${restoredVersionNum}`);
+  const changes0 = activityChanges(row0);
   await expect(changes0).toContainText(currentTitle);
   await expect(changes0).toContainText(restoredTitle);
   await expect(changes0).toContainText(restoredDescription.substring(0, 20));
@@ -840,7 +841,7 @@ async function runCrossUserMediaReplaceFlow(page, expect, { adTitle, startingVer
 
   await test.step(`cross-user adds image — v${addVersion}`, async () => {
     await setUploadFiles(overlay, img1);
-    await overlay.locator('.attachment-gallery__item').first().waitFor({ timeout: 10000 });
+    await galleryItem(overlay).first().waitFor({ timeout: 10000 });
     await screenshot(page, `${screenshotPrefix}-image-added`);
     await saveAndWaitForIdle(page, expect, overlay, `${screenshotPrefix}-add`);
     await assertLatestActivityVersion(page, overlay, expect, addVersion, `${screenshotPrefix}-add-activity`);
@@ -851,10 +852,10 @@ async function runCrossUserMediaReplaceFlow(page, expect, { adTitle, startingVer
     await closeEntityActivity(overlay.page());
     await overlay.getByTestId('advertisement-overlay-field-title').getByRole('textbox').waitFor({ timeout: 3000 });
 
-    await overlay.locator('.attachment-gallery__item').getByRole('button', { name: /^(remove|видалити)$/i }).first().click();
-    await expect(overlay.locator('.attachment-gallery__item')).toHaveCount(0, { timeout: 5000 });
+    await galleryItem(overlay).getByRole('button', { name: /^(remove|видалити)$/i }).first().click();
+    await expect(galleryItem(overlay)).toHaveCount(0, { timeout: 5000 });
     await setUploadFiles(overlay, img2);
-    await overlay.locator('.attachment-gallery__item').first().waitFor({ timeout: 10000 });
+    await galleryItem(overlay).first().waitFor({ timeout: 10000 });
     await screenshot(page, `${screenshotPrefix}-image-replaced`);
     await saveAndWaitForIdle(page, expect, overlay, `${screenshotPrefix}-replace`);
     await assertLatestActivityVersion(page, overlay, expect, replaceVersion, `${screenshotPrefix}-replace-activity`);
@@ -868,4 +869,69 @@ async function runCrossUserMediaReplaceFlow(page, expect, { adTitle, startingVer
   [img1, img2].forEach(p => { try { fs.unlinkSync(p); } catch (_) {} });
 }
 
-module.exports = { setUploadFiles, MINIMAL_WEBM, RICH_TAGS, assertAllRichTags, assertRichTextShownAsPlainText, runCreateAdvertisementFlow, runEditAdvertisementFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow, cardByTitle, verifyCardInList, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList, deleteAllGalleryItems, selectAdKind };
+/**
+ * The thumbnails of the attachment gallery of an advertisement form, inside the given scope.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the '.attachment-gallery__item' elements inside the scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function galleryItem(scope) {
+  return scope.locator('.attachment-gallery__item');
+}
+
+/**
+ * The video link input of the attachment gallery, inside the given scope.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the '.attachment-gallery__video-input' elements inside the scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function galleryVideoInput(scope) {
+  return scope.locator('.attachment-gallery__video-input');
+}
+
+/**
+ * The advertisement overlay, inside the given scope.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the '.advertisement-overlay' elements inside the scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function advertisementOverlay(scope) {
+  return scope.locator('.advertisement-overlay');
+}
+
+/**
+ * The editable area of a rich text field, inside the given scope.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the '.ql-editor' elements inside the scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function quillEditor(scope) {
+  return scope.locator('.ql-editor');
+}
+
+/**
+ * The button that reveals the phone number of a contact panel, inside the given scope.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the show-phone button inside the scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function contactPhoneButton(scope) {
+  return scope.getByRole('button', { name: /show phone|показати телефон/i });
+}
+
+module.exports = { setUploadFiles, MINIMAL_WEBM, RICH_TAGS, assertAllRichTags, assertRichTextShownAsPlainText, runCreateAdvertisementFlow, runEditAdvertisementFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow, cardByTitle, verifyCardInList, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList, deleteAllGalleryItems, selectAdKind, galleryItem, galleryVideoInput, advertisementOverlay, quillEditor, contactPhoneButton };

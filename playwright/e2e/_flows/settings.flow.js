@@ -3,7 +3,7 @@
  *   (one saved and the overlay closed, or several with an optional moderation size), a thin Settings-specific wrapper around
  *   the shared entity-activity history overlay helpers, and a by-label locator for each page size field.
  * Usage: None -- a library only, required by spec files (see Input).
- * Uses: @playwright/test (expect), ../_helpers (closeNotification), ./entity-activity.flow (openEntityActivity, closeEntityActivity,
+ * Uses: @playwright/test (expect), ../_helpers (closeNotification, visibleOverlay), ./entity-activity.flow (openEntityActivity, closeEntityActivity,
  *   restoreFromEntityActivity).
  * Env: None.
  * Input: required directly by 03-marketplace-promotion-flow.spec.js, 04-provider-profile-flow.spec.js
@@ -13,7 +13,7 @@
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
 const { expect } = require('@playwright/test');
-const { closeNotification } = require('../_helpers');
+const { closeNotification, visibleOverlay } = require('../_helpers');
 const { openEntityActivity, closeEntityActivity, restoreFromEntityActivity } = require('./entity-activity.flow');
 
 const PAGE_SIZE_LABELS = {
@@ -25,15 +25,6 @@ const PAGE_SIZE_LABELS = {
   moderation:       /moderation queue items per page|елементів черги модерації на сторінці/i,
   taxon:            /categories and cities per page|категорій і міст на сторінці/i,
 };
-
-/**
- * The currently visible overlay of the page.
- * @param {import('@playwright/test').Page} page
- * @returns {import('@playwright/test').Locator}
- */
-function visibleOverlay(page) {
-  return page.locator('.base-overlay.overlay--visible');
-}
 
 /**
  * Locates one page size field of the open Settings overlay by its label. The users, timeline, moderation and

@@ -27,7 +27,7 @@
 #   STALL_THRESHOLD_SECONDS (default 120 -- silence past this marks a running step as stalled).
 # Input: the wrapped command's own stdout+stderr.
 # Outputs: $WORK_DIR/raw.log (full captured output), $WORK_DIR/tree.txt (latest rendered
-#   checklist, redrawable by --watch/--render), $WORK_DIR/exit_code.
+#   checklist, redrawable by --watch/--render; removed when a new run starts), $WORK_DIR/exit_code.
 # Returns: the wrapped command's own real exit code, unconditionally -- never a narration-derived
 #   status.
 # ────────────────────────────────────────────────────────────────────────────
@@ -779,7 +779,7 @@ main() {
 
   WORK_DIR="/tmp/activity-monitor/$run_name"
   mkdir -p "$WORK_DIR"
-  rm -f "$WORK_DIR/exit_code"
+  rm -f "$WORK_DIR/exit_code" "$WORK_DIR/tree.txt"
   RAW_LOG="$WORK_DIR/raw.log"
   : > "$RAW_LOG"
 

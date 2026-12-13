@@ -61,6 +61,7 @@ keyed by `EntityType` + entity id rather than a domain-specific FK). A partial u
   `TaxonTranslationDto`/`TaxonType` (own SPI contract), plus `AuditPort`/`ComponentFactory`/
   `EntityType` (the shared audit/assignment contracts every domain starter uses).
 - `query-lib` — the dynamic filter, sort and pagination clauses of `TaxonRepository`'s catalog queries.
+- PostgreSQL ICU collations `uk-x-icu` and `und-x-icu` — the name sort of the page query needs them; the `postgres` image of the repo-root `.env` has them, a managed database has to be checked for them.
 - No dependency on any sibling starter — the generic `EntityType`-keyed assignment table is what
   lets `provider-profile-spring-boot-starter` reuse this starter's assignment mechanism without a
   direct starter-to-starter dependency (enforced by the shared `enforce-no-starter-to-starter-deps`

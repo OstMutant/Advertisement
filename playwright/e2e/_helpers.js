@@ -10,7 +10,7 @@
  *   full-page-false PNG screenshot to the current test's report.
  * Input: None.
  * Outputs: exports test, expect, TEST_USERS, YT_URL, stubYoutubeEmbed, accountOverlay, waitForOverlayClosed,
- *   closeOverlay, closeNotification, clickDialogButton, screenshot, writeAvatarPng, assertCardHasText, assertOverlayHasText,
+ *   closeOverlay, visibleOverlay, notification, notificationContainer, paginationCount, paginationCountVisible, closeNotification, clickDialogButton, screenshot, writeAvatarPng, assertCardHasText, assertOverlayHasText,
  *   assertComputedColor, assertRightAligned, assertAbsent, assertVerticalOrder, isBehindIngress. TEST_USERS holds only
  *   adminEn -- admin.en@example.com, ADMIN, en, password "password" (ADMIN_EMAIL and ADMIN_PASSWORD
  *   override the e-mail and password) -- the administrator the application creates once on an empty
@@ -52,7 +52,7 @@ async function stubYoutubeEmbed(page) {
  * @returns {Promise<void>}
  */
 async function waitForOverlayClosed(page, timeout = 10000) {
-  await page.locator('.base-overlay.overlay--visible').waitFor({ state: 'hidden', timeout });
+  await visibleOverlay(page).waitFor({ state: 'hidden', timeout });
 }
 
 /**
@@ -71,6 +71,44 @@ async function closeOverlay(page) {
 // ── Notification helpers ──────────────────────────────────────────────────────
 
 /**
+ * The Vaadin notification cards inside the scope; not getByRole('alert'), which also matches field error messages.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function notification(scope) {
+  return scope.locator('vaadin-notification-card');
+}
+
+/**
+ * The Vaadin notification container inside the scope; its text is the text of every stacked card.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function notificationContainer(scope) {
+  return scope.locator('vaadin-notification-container');
+}
+
+// ── Pagination helpers ────────────────────────────────────────────────────────
+
+/**
+ * The pagination count text ("1–5 of 7") inside the scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function paginationCount(scope) {
+  return scope.locator('.pagination-count');
+}
+
+/**
+ * The pagination count text inside the scope, only the visible one when several views are stacked.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function paginationCountVisible(scope) {
+  return scope.locator('.pagination-count:visible');
+}
+
+/**
  * Dismisses every currently-stacked Vaadin notification card, one at a time.
  * @param {import('@playwright/test').Page} page
  * @returns {Promise<void>}
@@ -78,7 +116,7 @@ async function closeOverlay(page) {
 async function closeNotification(page) {
   // Loop to handle multiple stacked notifications (e.g. restore + auto-save triggers 2 cards).
   for (let attempt = 0; attempt < 5; attempt++) {
-    const card = page.locator('vaadin-notification-card').first();
+    const card = notification(page).first();
     if (!await card.isVisible().catch(() => false)) return;
     await card.getByRole('button').click().catch(() => {});
     // Wait until no notification cards remain in DOM (covers the case where a new card
@@ -270,14 +308,25 @@ function isBehindIngress(response) {
   return response.headersArray().some(header => header.value.startsWith('advertisement-instance='));
 }
 
+/**
+ * The base overlay that is currently visible, inside the given scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function visibleOverlay(scope) {
+  return scope.locator('.base-overlay.overlay--visible');
+}
+
 module.exports = {
   test, expect,
   TEST_USERS, YT_URL, stubYoutubeEmbed,
   accountOverlay,
   waitForOverlayClosed, closeOverlay,
+  notification, notificationContainer, paginationCount, paginationCountVisible,
   closeNotification, clickDialogButton,
   screenshot, writeAvatarPng,
   assertCardHasText, assertOverlayHasText, assertComputedColor, assertRightAligned,
   assertAbsent, assertVerticalOrder,
   isBehindIngress,
+  visibleOverlay,
 };

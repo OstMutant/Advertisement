@@ -29,7 +29,8 @@
 #   only), playwright/shot.js (inside pw-runner, --shot only), scripts/deploy-and-run/reset.sh (DB reset, only when the DB actually has data),
 #   scripts/utils/agentic-output.sh (emit_agentic_success_block/emit_agentic_error_block), scripts/utils/project-label.sh,
 #   scripts/utils/env-file.sh (read_env_value),
-#   scripts/utils/session-id.sh (write_session_info), scripts/utils/docker-pull-retry.sh (docker_pull_missing_retry).
+#   scripts/utils/session-id.sh (write_session_info), scripts/utils/docker-pull-retry.sh (docker_pull_missing_retry),
+#   scripts/utils/clock-jump.sh (clock_tick_start/clock_tick_check).
 # Env: APP_URL (default http://localhost:8081), APP_CONTAINER (marketplace-app), PW_CONTAINER
 #   (pw-runner), DB_PORT (5432), DB_USER (experiments_user), DB_NAME (experiments) -- all
 #   overridable, used by scripts/ci/dagu/ci.yaml's e2e step for its isolated e2e stack.
@@ -78,6 +79,7 @@ source "$ROOT/scripts/utils/project-label.sh"
 source "$ROOT/scripts/utils/env-file.sh"
 source "$ROOT/scripts/utils/session-id.sh"
 source "$ROOT/scripts/utils/docker-pull-retry.sh"
+source "$ROOT/scripts/utils/clock-jump.sh"
 
 # ── Parse args ───────────────────────────────────────────────────────────────
 UX=""
@@ -115,7 +117,7 @@ DB_USER="${DB_USER:-experiments_user}"
 DB_NAME="${DB_NAME:-experiments}"
 
 # One pinned version drives both the npm packages and the image tag, which must match (see .claude/rules/playwright.md).
-PLAYWRIGHT_VERSION="1.65.0"
+PLAYWRIGHT_VERSION="1.66.0"
 PLAYWRIGHT_IMAGE="mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-jammy"
 
 # ── Reuse pw-runner if running, else start it, before the app/DB checks so log_orchestrator can write from the first message ──
@@ -241,14 +243,15 @@ if [ "$STATUS" != "running" ]; then
   log_orchestrator "Starting $APP_CONTAINER..."
   docker start "$APP_CONTAINER"
   echo "Waiting for startup (tailing logs)..."
-  end=$((SECONDS + 120))
+  ticks=0
+  clock_tick_start
   while true; do
     if docker logs "$APP_CONTAINER" 2>&1 | grep -q "Started Application"; then
       echo "App ready."
       log_orchestrator "App ready."
       break
     fi
-    if [ $SECONDS -ge $end ]; then
+    if [ "$ticks" -ge 60 ]; then
       echo "ERROR: startup timed out"
       log_orchestrator "ERROR: startup timed out"
       docker logs --tail=40 "$APP_CONTAINER"
@@ -256,6 +259,8 @@ if [ "$STATUS" != "running" ]; then
       exit 1
     fi
     sleep 2
+    ticks=$((ticks + 1))
+    clock_tick_check 2
   done
 else
   curl -s --max-time 5 "$APP_URL" >/dev/null 2>&1 \
@@ -282,14 +287,15 @@ if [ -n "$DB_CONTAINER" ]; then
     RESTART_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
     docker start "$APP_CONTAINER" >/dev/null
     echo "Waiting for application to restart..."
-    end=$((SECONDS + 120))
+    ticks=0
+    clock_tick_start
     while true; do
       if docker logs "$APP_CONTAINER" --since "$RESTART_AT" 2>&1 | grep -q "Started Application"; then
         echo "App ready."
         log_orchestrator "App ready."
         break
       fi
-      if [ $SECONDS -ge $end ]; then
+      if [ "$ticks" -ge 60 ]; then
         echo "ERROR: restart timed out"
         log_orchestrator "ERROR: restart timed out"
         docker logs --tail=40 "$APP_CONTAINER"
@@ -297,6 +303,8 @@ if [ -n "$DB_CONTAINER" ]; then
         exit 1
       fi
       sleep 2
+      ticks=$((ticks + 1))
+      clock_tick_check 2
     done
   fi
 else

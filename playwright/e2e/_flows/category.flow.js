@@ -6,7 +6,7 @@
  *   asserting category names/chips (including deleted/struck-through state) appear on a card,
  *   view overlay, or activity diff.
  * Usage: None -- a library only, required by spec files (see Input).
- * Uses: ../_helpers (screenshot), ./filter.flow (applyFilter, clearFilter, waitForVaadin).
+ * Uses: ../_helpers (screenshot, notification), ./filter.flow (applyFilter, clearFilter, waitForVaadin).
  * Env: None.
  * Input: required by 03-marketplace-promotion-flow.spec.js (openReferenceDataTab, findTaxons,
  *   clearTaxonFilter, assertViewOverlayHasDeletedCategory, assertActivityDiffHasStruckThroughCategory),
@@ -16,10 +16,11 @@
  *   08-accessibility.spec.js (findTaxons); also required internally by advertisement.flow.js and city.flow.js.
  * Outputs: exports openReferenceDataTab, findTaxons, clearTaxonFilter, runCreateCategoryFlow, selectInMultiSelectComboBox,
  *   selectCategoryInAdForm, assertCardHasCategories, assertViewOverlayHasCategories,
- *   assertViewOverlayHasDeletedCategory, assertActivityDiffHasStruckThroughCategory.
+ *   assertViewOverlayHasDeletedCategory, assertActivityDiffHasStruckThroughCategory, and the locators
+ *   taxonLocaleContent, taxonRowName, categoryOverlay, categoryManagementView.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
-const { screenshot } = require('../_helpers');
+const { screenshot, notification } = require('../_helpers');
 const { applyFilter, clearFilter, waitForVaadin } = require('./filter.flow');
 
 const TAXON_NAME_PLACEHOLDER = /name\.\.\.|назва\.\.\./i;
@@ -30,10 +31,10 @@ const TAXON_NAME_PLACEHOLDER = /name\.\.\.|назва\.\.\./i;
  * @returns {Promise<void>}
  */
 async function openReferenceDataTab(page) {
-  await page.locator('.main-tabs').getByRole('tab', { name: /Reference Data|Довідникові дані/i }).click();
+  await page.locator('.main-tabs').getByRole('tab', { name: /Reference Data|Довідник/i }).click();
   // Sub-tabs retain their last selection across visibility toggles — reselect Categories explicitly.
   await page.locator('.reference-data-sub-tabs').getByRole('tab', { name: /Categories|Категорії/i }).click();
-  await page.locator('.category-management-view').waitFor({ timeout: 5000 });
+  await categoryManagementView(page).waitFor({ timeout: 5000 });
 }
 
 /** Opens the category or city list's query panel when it is closed and returns the list's view. */
@@ -93,11 +94,11 @@ async function clearTaxonFilter(page, domain) {
  */
 async function runCreateCategoryFlow(page, expect, { nameEn, descriptionEn, nameUk, descriptionUk, screenshotPrefix }) {
   await openReferenceDataTab(page);
-  await page.locator('.category-management-view').getByRole('button', { name: /add new|додати/i }).click();
-  const overlay = page.locator('.category-overlay');
+  await categoryManagementView(page).getByRole('button', { name: /add new|додати/i }).click();
+  const overlay = categoryOverlay(page);
   await overlay.waitFor({ timeout: 5000 });
 
-  const localeContents = overlay.locator('.taxon-locale-content');
+  const localeContents = taxonLocaleContent(overlay);
   await localeContents.nth(0).getByRole('textbox', { name: /name|назва/i }).fill(nameEn);
   await localeContents.nth(0).getByRole('textbox', { name: /description|опис/i }).fill(descriptionEn);
   await localeContents.nth(1).getByRole('textbox', { name: /name|назва/i }).fill(nameUk);
@@ -106,8 +107,8 @@ async function runCreateCategoryFlow(page, expect, { nameEn, descriptionEn, name
   if (screenshotPrefix) await screenshot(page, `${screenshotPrefix}-form`);
 
   await overlay.getByRole('button', { name: /зберегти|save/i }).click();
-  await expect(page.locator('vaadin-notification-card')).toBeVisible({ timeout: 5000 });
-  await page.locator('vaadin-notification-card').getByRole('button').click();
+  await expect(notification(page)).toBeVisible({ timeout: 5000 });
+  await notification(page).getByRole('button').click();
   await overlay.getByRole('button', { name: /cancel|скасувати/i }).click();
   await overlay.waitFor({ state: 'hidden', timeout: 8000 });
   const view = await findTaxons(page, 'category', nameEn);
@@ -225,6 +226,59 @@ async function assertActivityDiffHasStruckThroughCategory(page, expect, changes,
   if (screenshotName) await screenshot(page, screenshotName);
 }
 
+/**
+ * The name and description fields of one language tab of a category or city form, inside the given scope.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the '.taxon-locale-content' elements inside the scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function taxonLocaleContent(scope) {
+  return scope.locator('.taxon-locale-content');
+}
+
+/**
+ * The name of the rows of a category or city list, inside the given scope; the options of locator (for example hasText) narrow it.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the '.taxon-row-name' elements inside the scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @param {object} [options] the options of `locator`, for example `{ hasText }`.
+ * @returns {import('@playwright/test').Locator}
+ */
+function taxonRowName(scope, options) {
+  return scope.locator('.taxon-row-name', options);
+}
+
+/**
+ * The category form overlay, inside the given scope.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the '.category-overlay' elements inside the scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function categoryOverlay(scope) {
+  return scope.locator('.category-overlay');
+}
+
+/**
+ * The category management page of the Reference Data tab, inside the given scope.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the '.category-management-view' elements inside the scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function categoryManagementView(scope) {
+  return scope.locator('.category-management-view');
+}
+
 module.exports = {
   openReferenceDataTab,
   findTaxons,
@@ -236,4 +290,5 @@ module.exports = {
   assertViewOverlayHasCategories,
   assertViewOverlayHasDeletedCategory,
   assertActivityDiffHasStruckThroughCategory,
+  taxonLocaleContent, taxonRowName, categoryOverlay, categoryManagementView,
 };

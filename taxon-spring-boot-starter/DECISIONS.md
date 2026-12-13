@@ -2,6 +2,22 @@
 
 ---
 
+## ADR-007: Taxon names are ordered by ICU collations chosen from a fixed list, along the same fallback chain as the shown name
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Context:** A page of taxons sorted by name showed names in the locale of the user while the order came from the English name alone. The database default collation does not fix it: the `postgres:18-alpine` image (musl) orders Cyrillic by code point, so `Є`, `І`, `Ї` come before `А` and `Ґ` after `Я` (checked on the image of `.env`). The shown name already falls back from the requested language to the default language and then to any translation.
+
+**Decision:** `TaxonRepository` orders a sort by name in SQL along the same fallback chain, lower-cased, with the ICU collation of the requested language: `uk-x-icu` for Ukrainian and the root collation `und-x-icu` for any other language. The collation name comes from a fixed map in the code, never from the locale text, which is only a bound parameter. The database must provide the collations: the image of `.env` does, a managed database has to be checked. The chain exists twice, in Java for the shown name and in SQL for the order, and an integration test keeps them equal.
+
+**Consequences:** A new supported language with its own alphabet needs one entry in the map; a database without the collations fails the name sort; the choice of the production database has this prerequisite.
+
+**Rejected alternatives:** the database default collation (misorders `Є І Ї Ґ`); sorting in Java after loading the rows (breaks paging); keeping the order by the English name (the order does not match the shown names).
+
+---
+
 ## ADR-006: Category and city filter is a Taxon-built SQL predicate the owner splices into its own statement
 
 **Status:** Accepted

@@ -79,6 +79,19 @@ class TaxonPortManagementPageTest extends AbstractPostgresIntegrationTest {
     }
 
     @Test
+    void getPageByType_sortedByName_showsAndOrdersTheNamesOfTheRequestedLocale() {
+        city("Apple", "Яблуко");
+        city("Zebra", "Авто");
+        PageRequest byName = PageRequest.of(0, 10, Sort.by(TaxonDto.Fields.name));
+
+        List<TaxonDto> english = taxonPort.getPageByType(TaxonType.CITY, Locale.ENGLISH, TaxonFilterDto.empty(), byName);
+        List<TaxonDto> ukrainian = taxonPort.getPageByType(TaxonType.CITY, Locale.forLanguageTag("uk"), TaxonFilterDto.empty(), byName);
+
+        assertThat(english).extracting(TaxonDto::getName).containsExactly("Apple", "Zebra");
+        assertThat(ukrainian).extracting(TaxonDto::getName).containsExactly("Авто", "Яблуко");
+    }
+
+    @Test
     void getUsageCounts_countsOnlyTheGivenIds() {
         Long used = city("Used", "Використане");
         Long other = city("Other", "Інше");

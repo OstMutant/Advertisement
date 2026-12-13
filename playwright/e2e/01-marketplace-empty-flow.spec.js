@@ -15,7 +15,7 @@
  *   bash playwright/run.sh e2e --ux.
  * Uses: @playwright/test (test, expect) via ./_fixtures.
  * Env: None.
- * Input: ./_fixtures (test, expect, unique), ./_flows/language-switch.flow (runOpenDefaultLocaleFlow,
+ * Input: ./_fixtures (test, expect, unique), ./_helpers (paginationCount), ./_flows/language-switch.flow (runOpenDefaultLocaleFlow,
  *   runSwitchToUkrainianFlow, runSwitchToEnglishFlow), ./_flows/advertisement-filter.flow
  *   (runOpenFilterPanelFlow, runFillTitleFilterFlow, runApplyFilterFlow, runVerifyFilterStatusFlow,
  *   runClearFilterFlow, runCloseFilterPanelFlow). Holds on any database for an anonymous visitor.
@@ -25,6 +25,7 @@
  *   passes, non-zero otherwise.
  * ──────────────────────────────────────────────────────────────────────────── */
 const { test, expect } = require('./_fixtures');
+const { paginationCount } = require('./_helpers');
 const { runOpenDefaultLocaleFlow, runSwitchToUkrainianFlow, runSwitchToEnglishFlow } = require('./_flows/language-switch.flow');
 const { runOpenFilterPanelFlow, runFillTitleFilterFlow, runApplyFilterFlow, runVerifyFilterStatusFlow, runClearFilterFlow, runCloseFilterPanelFlow } = require('./_flows/advertisement-filter.flow');
 const { setDateRange } = require('./_flows/filter.flow');
@@ -37,7 +38,7 @@ test.describe('Language switch (no auth)', () => {
     await expect(page.getByRole('button', { name: /add advertisement|додати оголошення/i })).toBeHidden();
     await expect(page.getByRole('button', { name: /^(Edit|Редагувати)$/ }).first()).toBeHidden();
     await expect(page.getByRole('button', { name: /^(Delete|Видалити)$/ }).first()).toBeHidden();
-    await expect(page.locator('.pagination-count')).toBeVisible();
+    await expect(paginationCount(page)).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Users' }).first()).toBeHidden();
     await expect(page.getByRole('tab', { name: 'Reference Data' }).first()).toBeHidden();
   });
@@ -50,7 +51,7 @@ test.describe('Language switch (no auth)', () => {
       await expect(page.getByRole('button', { name: /add advertisement|додати оголошення/i })).toBeHidden();
       await expect(page.getByRole('button', { name: /^(Edit|Редагувати)$/ }).first()).toBeHidden();
       await expect(page.getByRole('button', { name: /^(Delete|Видалити)$/ }).first()).toBeHidden();
-      await expect(page.locator('.pagination-count')).toBeVisible();
+      await expect(paginationCount(page)).toBeVisible();
       await expect(page.getByRole('tab', { name: 'Користувачі' }).first()).toBeHidden();
       await expect(page.getByRole('tab', { name: 'Довідники' }).first()).toBeHidden();
     });

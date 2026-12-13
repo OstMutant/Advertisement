@@ -116,8 +116,9 @@ public class TaxonService {
 
     // ── Query ────────────────────────────────────────────────────────────────
 
-    public List<Taxon> listByType(@NonNull TaxonType type, @NonNull TaxonFilterDto filter, @NonNull Pageable pageable) {
-        return taxonRepository.findAllByType(type, filter, pageable);
+    public List<Taxon> listByType(@NonNull TaxonType type, @NonNull TaxonFilterDto filter, @NonNull Pageable pageable,
+                                  @NonNull Locale locale, @NonNull Locale fallbackLocale) {
+        return taxonRepository.findAllByType(type, filter, pageable, locale, fallbackLocale);
     }
 
     public long countByType(@NonNull TaxonType type, @NonNull TaxonFilterDto filter) {

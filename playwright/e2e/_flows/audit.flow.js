@@ -16,7 +16,7 @@
 const { screenshot, accountOverlay } = require('../_helpers');
 const { runOpenUserEditViaListFlow, runOpenUserViewDialogFlow, closeUserOverlay, clearUserFilter } = require('./user-management.flow');
 const { openHistory, closeHistory, pageSizeField } = require('./settings.flow');
-const { openEntityActivity } = require('./entity-activity.flow');
+const { openEntityActivity, activityRow, activityVersion, activityChanges, activityAction, activityChangesItem } = require('./entity-activity.flow');
 
 /**
  * Opens the Settings overlay and waits until it is shown.
@@ -54,22 +54,22 @@ async function runCloseSettingsFlow(page) {
 async function runVerifyEntityActivityFlow(page, expect, scope, { screenshotName, rows }) {
   const list = scope.locator('.entity-activity-list');
   await list.waitFor({ timeout: 5000 });
-  await expect(list.locator('.entity-activity-row')).toHaveCount(rows.length, { timeout: 5000 });
+  await expect(activityRow(list)).toHaveCount(rows.length, { timeout: 5000 });
   for (const [i, row] of rows.entries()) {
-    const r = list.locator('.entity-activity-row').nth(i);
-    if (row.action != null)  await expect(r.locator('.entity-activity-action')).toContainText(row.action);
-    if (row.version != null) await expect(r.locator('.entity-activity-version')).toContainText(row.version);
+    const r = activityRow(list).nth(i);
+    if (row.action != null)  await expect(activityAction(r)).toContainText(row.action);
+    if (row.version != null) await expect(activityVersion(r)).toContainText(row.version);
     if (row.actor != null)   await expect(r.locator('.entity-activity-user')).toContainText(row.actor);
     if (row.changesIncludes != null) {
       for (const text of row.changesIncludes) {
-        await expect(r.locator('.entity-activity-changes-item').filter({ hasText: text }).first()).toBeVisible();
+        await expect(activityChangesItem(r).filter({ hasText: text }).first()).toBeVisible();
       }
     }
     if (row.hasUnchangedItem) {
       await expect(r.locator('.entity-activity-changes-item--unchanged').first()).toBeVisible();
     }
     if (row.hasDiff) {
-      await expect(r.locator('.entity-activity-changes')).toContainText('→');
+      await expect(activityChanges(r)).toContainText('→');
     }
   }
   await screenshot(page, screenshotName);
@@ -107,10 +107,10 @@ async function runVerifySettingsAfterSignupFlow(page, expect, { screenshotName, 
 
   // history is a nested overlay stacked over Settings now, not a tab inside it
   const activityList = await openHistory(page);
-  await expect(activityList.locator('.entity-activity-row')).toHaveCount(1, { timeout: 5000 });
-  const row = activityList.locator('.entity-activity-row').nth(0);
-  await expect(row.locator('.entity-activity-action')).toContainText(/created|створено/i);
-  await expect(row.locator('.entity-activity-version')).toContainText('v1');
+  await expect(activityRow(activityList)).toHaveCount(1, { timeout: 5000 });
+  const row = activityRow(activityList).nth(0);
+  await expect(activityAction(row)).toContainText(/created|створено/i);
+  await expect(activityVersion(row)).toContainText('v1');
   await expect(row).toContainText(adsValue);
   await expect(row).toContainText(providersValue);
   await expect(row).toContainText(feedbackValue);

@@ -609,3 +609,4 @@ covered by the service-layer unit tests established in improvement-048's pattern
   blank-list trigger in the first place. Coordinate so they don't fight over the catch block.
 - `marketplace-app/DECISIONS.md` ADR-035 — read-time media enrichment is the design that makes
   this failure path reachable on every list render.
+- [improvement-276](improvement-276-stale-lists-after-changes-by-other-users.md) — stale lists after changes by other users; the same list refresh and the same blank-list surface of a failing read.

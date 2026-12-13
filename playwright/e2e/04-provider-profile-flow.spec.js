@@ -44,7 +44,8 @@
  * Env: None.
  * Input: ./_fixtures (test, expect, pageAs, adminAccount, moderatorAccount, adminKey, createUser,
  *   unique), ./_helpers (screenshot, closeNotification, closeOverlay, assertAbsent,
- *   assertVerticalOrder, waitForOverlayClosed, assertRightAligned, accountOverlay, clickDialogButton), ./_flows/audit.flow,
+ *   assertVerticalOrder, waitForOverlayClosed, assertRightAligned, accountOverlay, clickDialogButton, notification,
+ *   notificationContainer, paginationCount, visibleOverlay), ./_flows/audit.flow,
  *   ./_flows/entity-activity.flow, ./_flows/user-management.flow, ./_flows/delete.flow,
  *   ./_flows/advertisement.flow, ./_flows/advertisement-filter.flow, ./_flows/filter.flow,
  *   ./_flows/settings.flow, ./_flows/category.flow, ./_flows/seed.flow.
@@ -54,17 +55,36 @@
  *   non-zero otherwise.
  * ──────────────────────────────────────────────────────────────────────────── */
 const { test, expect } = require('./_fixtures');
-const { screenshot, closeNotification, closeOverlay, assertAbsent, assertVerticalOrder, waitForOverlayClosed, assertRightAligned, accountOverlay, clickDialogButton } = require('./_helpers');
+const { screenshot, closeNotification, closeOverlay, assertAbsent, assertVerticalOrder, waitForOverlayClosed, assertRightAligned, accountOverlay, clickDialogButton, notification, notificationContainer, paginationCount, visibleOverlay } = require('./_helpers');
 const { runOpenSettingsFlow, runCloseSettingsFlow } = require('./_flows/audit.flow');
-const { openEntityActivity, closeEntityActivity } = require('./_flows/entity-activity.flow');
+const { openEntityActivity, closeEntityActivity, activityRow, activityChanges } = require('./_flows/entity-activity.flow');
 const { runNavigateToUsersTabFlow, runOpenUserEditViaListFlow, runOpenUserViewDialogFlow, closeUserOverlay } = require('./_flows/user-management.flow');
 const { confirmDeleteDialog } = require('./_flows/delete.flow');
-const { openCardOverlay } = require('./_flows/advertisement.flow');
+const { openCardOverlay, advertisementOverlay, contactPhoneButton } = require('./_flows/advertisement.flow');
 const { runOpenFilterPanelFlow, runFillTitleFilterFlow, runApplyFilterFlow } = require('./_flows/advertisement-filter.flow');
 const { verifyDateRangeFilters, openQueryPanel, applyFilter, clearFilter, fillText, fillRole, goToNextPage, goToPrevPage, goToFirstPage, goToLastPage, assertSortStatusLine } = require('./_flows/filter.flow');
 const { setPageSize, changePageSizes, getPageSizes } = require('./_flows/settings.flow');
 const { selectInMultiSelectComboBox } = require('./_flows/category.flow');
 const { issueApiKeyViaApi, postViaApi, createProviderProfileViaApi, seedTaxonsViaApi } = require('./_flows/seed.flow');
+
+/**
+ * The provider profile catalog overlay, inside the given scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function catalogOverlay(scope) {
+  return scope.locator('.provider-profile-catalog-overlay');
+}
+
+/**
+ * The radio button of one provider profile kind in the account overlay.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} kind the visible label, for example 'MASTER'
+ * @returns {import('@playwright/test').Locator}
+ */
+function providerKindRadio(page, kind) {
+  return page.locator('.account-overlay').getByRole('radio', { name: kind });
+}
 
 const CATALOG_BLOCK = '.provider-profile-query-block';
 const MOD_BLOCK = '.moderation-query-block';
@@ -267,7 +287,7 @@ test.describe('Provider Profile flow', () => {
       await telegramField.fill('a');
       await viberField.fill('123');
       await accountOverlay(page).getByRole('button', { name: 'Save', exact: true }).click();
-      await expect(page.locator('vaadin-notification-container')).toContainText('Validation failed', { timeout: 5000 });
+      await expect(notificationContainer(page)).toContainText('Validation failed', { timeout: 5000 });
       await closeNotification(page);
       await screenshot(page, 'provider-profile-contact-validation-error');
 
@@ -279,7 +299,7 @@ test.describe('Provider Profile flow', () => {
     await screenshot(page, 'provider-profile-create-filled');
 
     await accountOverlay(page).getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.locator('vaadin-notification-container')).toContainText('Provider profile saved', { timeout: 5000 });
+    await expect(notificationContainer(page)).toContainText('Provider profile saved', { timeout: 5000 });
     await closeNotification(page);
 
     // Save now switches straight to View -- no Cancel click needed (Tabs never re-fires a click on an already-selected tab).
@@ -333,7 +353,7 @@ test.describe('Provider Profile flow', () => {
     await accountOverlay(page).getByRole('radio', { name: 'MASTER' }).first().click();
     await fillAbout(page, 'Minimal profile: kind and about only, no category, no city.');
     await accountOverlay(page).getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.locator('vaadin-notification-container')).toContainText('Provider profile saved', { timeout: 5000 });
+    await expect(notificationContainer(page)).toContainText('Provider profile saved', { timeout: 5000 });
     await closeNotification(page);
 
     await test.step('Providers tab (already selected, never switched to) refreshes on Settings close', async () => {
@@ -410,7 +430,7 @@ test.describe('Provider Profile flow', () => {
     await selectCategory(page, vehicles.name);
 
     await accountOverlay(page).getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.locator('vaadin-notification-container')).toContainText('Provider profile saved', { timeout: 5000 });
+    await expect(notificationContainer(page)).toContainText('Provider profile saved', { timeout: 5000 });
     await closeNotification(page);
 
     // Save now switches straight to View -- assert the rendered chips/badge instead of raw form fields.
@@ -419,7 +439,7 @@ test.describe('Provider Profile flow', () => {
     await screenshot(page, 'provider-profile-edit-after-save');
 
     const activityList = await openEntityActivity(page, '.provider-profile-history-button');
-    await expect(activityList.locator('.entity-activity-row')).toHaveCount(2, { timeout: 5000 });
+    await expect(activityRow(activityList)).toHaveCount(2, { timeout: 5000 });
     await screenshot(page, 'provider-profile-activity-diff');
 
     await test.step('phone-only edit — records its own activity entry showing just the Phone field changed', async () => {
@@ -429,26 +449,26 @@ test.describe('Provider Profile flow', () => {
       await phoneField.fill('+380507654321');
       await phoneField.blur(); // TextField syncs on blur, not per keystroke -- no other field to blur into here
       await accountOverlay(page).getByRole('button', { name: 'Save', exact: true }).click();
-      await expect(page.locator('vaadin-notification-container')).toContainText('Provider profile saved', { timeout: 5000 });
+      await expect(notificationContainer(page)).toContainText('Provider profile saved', { timeout: 5000 });
       await closeNotification(page);
 
       const phoneActivityList = await openEntityActivity(page, '.provider-profile-history-button');
-      await expect(phoneActivityList.locator('.entity-activity-row')).toHaveCount(3, { timeout: 5000 });
+      await expect(activityRow(phoneActivityList)).toHaveCount(3, { timeout: 5000 });
       // The row shows every field's current value; only actually-changed fields get the "old → new" arrow.
-      const latestChanges = phoneActivityList.locator('.entity-activity-row').nth(0).locator('.entity-activity-changes');
+      const latestChanges = activityChanges(activityRow(phoneActivityList).nth(0));
       await expect(latestChanges).toContainText('Phone: +380501234567 → +380507654321');
       await expect(latestChanges).not.toContainText(/Category:[^•]*→/);
       await screenshot(page, 'provider-profile-activity-diff-phone-only');
     });
 
     await closeEntityActivity(page, 'outer');
-    await expect(page.locator('.base-overlay.overlay--visible')).toHaveCount(0, { timeout: 5000 });
+    await expect(visibleOverlay(page)).toHaveCount(0, { timeout: 5000 });
     await screenshot(page, 'provider-profile-outer-breadcrumb-closed');
 
     await test.step('advertisement create form — read-only contact preview pulled from own provider profile', async () => {
       await page.getByRole('tab', { name: 'Advertisements' }).first().click();
       await page.getByRole('button', { name: /add advertisement|додати оголошення/i }).click();
-      const overlay = page.locator('.advertisement-overlay');
+      const overlay = advertisementOverlay(page);
       await overlay.waitFor({ timeout: 5000 });
 
       const preview = overlay.locator('.advertisement-contact-preview');
@@ -480,7 +500,7 @@ test.describe('Provider Profile flow', () => {
       await expect(panel.locator('.contact-reveal-viber')).toBeVisible();
       await screenshot(page, 'advertisement-contact-reveal-panel');
 
-      await panel.locator('.contact-reveal-phone vaadin-button').click();
+      await contactPhoneButton(panel).click();
       await expect(panel.locator('.contact-reveal-phone-value')).toHaveText('+380507654321', { timeout: 5000 });
       await screenshot(page, 'advertisement-contact-reveal-phone-revealed');
 
@@ -528,18 +548,18 @@ test.describe('Provider Profile flow', () => {
       await applyCatalogFilter(visitorPage, { categories: [electronics] });
 
       await catalogCard(visitorPage, owner).click();
-      const overlay = visitorPage.locator('.provider-profile-catalog-overlay');
+      const overlay = catalogOverlay(visitorPage);
       await overlay.waitFor({ timeout: 5000 });
       const panel = overlay.locator('.contact-reveal-panel');
       await expect(panel.locator('.overlay__view-card-header')).toHaveText(contactsHeader, { timeout: 5000 });
-      await expect(panel.locator('.contact-reveal-phone vaadin-button')).toBeVisible();
+      await expect(contactPhoneButton(panel)).toBeVisible();
       await expect(panel.locator('.contact-reveal-telegram')).toBeVisible();
       await expect(panel.locator('.contact-reveal-viber')).toBeVisible();
       await expect(overlay).not.toContainText('+380507654321');
       await assertAbsent(expect, overlay.locator('.overlay__view-edit'));
       await screenshot(visitorPage, 'provider-profile-contacts-visitor-view');
 
-      await panel.locator('.contact-reveal-phone vaadin-button').click();
+      await contactPhoneButton(panel).click();
       await expect(panel.locator('.contact-reveal-phone-value')).toHaveText('+380507654321', { timeout: 5000 });
       await screenshot(visitorPage, 'provider-profile-contacts-visitor-phone-revealed');
       await closeOverlay(visitorPage);
@@ -604,10 +624,12 @@ test.describe('Provider Profile flow', () => {
     await expect(moderatorChips).toHaveCount(2, { timeout: 5000 });
     await expect(moderatorChips).toContainText([electronics.name, vehicles.name]);
     await expect(accountOverlay(page).getByRole('button', { name: 'Edit' })).toHaveCount(0, { timeout: 5000 });
+
     await test.step('creation badge visible to the moderator on the Provider Profile tab', async () => {
       await expect(accountOverlay(page).getByText('Created through the API')).toBeVisible({ timeout: 5000 });
       await screenshot(page, 'provider-profile-moderator-creation-badge');
     });
+
     await screenshot(page, 'provider-profile-moderator-providerprofile-readonly');
 
     await closeUserOverlay(page);
@@ -634,7 +656,7 @@ test.describe('Provider Profile flow', () => {
     await selectCity(adminPage, city.name);
 
     await accountOverlay(adminPage).getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(adminPage.locator('vaadin-notification-container')).toContainText('Provider profile saved', { timeout: 5000 });
+    await expect(notificationContainer(adminPage)).toContainText('Provider profile saved', { timeout: 5000 });
     await closeNotification(adminPage);
 
     // Save now switches straight to View -- no Cancel click needed.
@@ -662,11 +684,11 @@ test.describe('Provider Profile flow', () => {
       // SUPPORT stays selectable but disabled, so the Binder can still represent the actor's current value.
       await accountOverlay(page).getByRole('button', { name: 'Edit', exact: true }).click();
 
-      await expect(page.locator('.account-overlay vaadin-radio-button').filter({ hasText: 'MASTER' })).toHaveCount(1, { timeout: 5000 });
-      await expect(page.locator('.account-overlay vaadin-radio-button').filter({ hasText: 'SHOP' })).toHaveCount(1, { timeout: 5000 });
-      await expect(page.locator('.account-overlay vaadin-radio-button').filter({ hasText: 'MASTER' })).not.toHaveJSProperty('disabled', true);
-      await expect(page.locator('.account-overlay vaadin-radio-button').filter({ hasText: 'SHOP' })).not.toHaveJSProperty('disabled', true);
-      const supportRadio = page.locator('.account-overlay vaadin-radio-button').filter({ hasText: 'SUPPORT' });
+      await expect(providerKindRadio(page, 'MASTER')).toHaveCount(1, { timeout: 5000 });
+      await expect(providerKindRadio(page, 'SHOP')).toHaveCount(1, { timeout: 5000 });
+      await expect(providerKindRadio(page, 'MASTER')).not.toHaveJSProperty('disabled', true);
+      await expect(providerKindRadio(page, 'SHOP')).not.toHaveJSProperty('disabled', true);
+      const supportRadio = providerKindRadio(page, 'SUPPORT');
       await expect(supportRadio).toHaveCount(1, { timeout: 5000 });
       await expect(supportRadio).toHaveJSProperty('disabled', true);
       await screenshot(page, 'provider-catalog-support-disabled-not-offered');
@@ -674,7 +696,7 @@ test.describe('Provider Profile flow', () => {
       // the owner can still save a change: the kind sent back is SUPPORT, which is allowed for a profile that already is one
       await fillAbout(page, 'Support profile text changed by its owner.');
       await accountOverlay(page).getByRole('button', { name: 'Save', exact: true }).click();
-      await expect(page.locator('vaadin-notification-container')).toContainText('Provider profile saved', { timeout: 5000 });
+      await expect(notificationContainer(page)).toContainText('Provider profile saved', { timeout: 5000 });
       await closeNotification(page);
       await expect(page.locator('.account-overlay .provider-profile-kind-badge')).toContainText('Support', { timeout: 5000 });
 
@@ -968,13 +990,13 @@ test.describe('Provider Profile flow', () => {
       await card.waitFor({ timeout: 5000 });
       await card.getByRole('button', { name: 'Edit', exact: true }).click();
 
-      const overlay = page.locator('.provider-profile-catalog-overlay');
+      const overlay = catalogOverlay(page);
       await overlay.waitFor({ timeout: 5000 });
       // Single-purpose overlay -- no Name/Settings tabs, unlike the old AccountOverlay-based flow.
       await assertAbsent(expect, overlay.locator('.account-overlay-tabs'));
       await fillAbout(page, 'Edited by adminEn from the public catalog card.', '.provider-profile-catalog-overlay');
       await overlay.getByRole('button', { name: 'Save', exact: true }).click();
-      await expect(page.locator('vaadin-notification-container')).toContainText('Provider profile saved', { timeout: 5000 });
+      await expect(notificationContainer(page)).toContainText('Provider profile saved', { timeout: 5000 });
       await closeNotification(page);
 
       // Save switches this same overlay straight back to View, same as AdvertisementOverlay.
@@ -989,7 +1011,7 @@ test.describe('Provider Profile flow', () => {
       const card = page.locator('.provider-profile-card--master').filter({ has: page.locator('.provider-profile-card-title', { hasText: named(master.owner.name) }) });
       await card.waitFor({ timeout: 5000 });
       await card.click();
-      const overlay = page.locator('.provider-profile-catalog-overlay');
+      const overlay = catalogOverlay(page);
       await overlay.waitFor({ timeout: 5000 });
 
       // feedback panel — logged-in administrator leaves a review on the profile then edits it in place, list entry and header aggregate update immediately
@@ -1001,7 +1023,7 @@ test.describe('Provider Profile flow', () => {
       await feedbackPanel.getByTestId('feedback-form-field-text').locator('textarea').fill('Great master, highly recommend!');
       await expect(feedbackPanel.getByTestId('feedback-form-field-text').locator('textarea')).toHaveAttribute('maxlength', '2000');
       await feedbackPanel.getByRole('button', { name: 'Leave feedback' }).click();
-      await page.locator('vaadin-notification-card').filter({ hasText: /thanks for your feedback/i }).first().waitFor({ timeout: 5000 });
+      await notification(page).filter({ hasText: /thanks for your feedback/i }).first().waitFor({ timeout: 5000 });
       await closeNotification(page);
 
       const entry = feedbackPanel.locator('.feedback-entry').first();
@@ -1022,7 +1044,7 @@ test.describe('Provider Profile flow', () => {
       await entry.locator('.feedback-entry-edit-rating [data-rating="5"]').click();
       await inlineTextArea.fill("Updated: it's even better than I thought!");
       await entry.locator('.feedback-entry-save-icon').click();
-      await page.locator('vaadin-notification-card').filter({ hasText: /thanks for your feedback/i }).first().waitFor({ timeout: 5000 });
+      await notification(page).filter({ hasText: /thanks for your feedback/i }).first().waitFor({ timeout: 5000 });
       await closeNotification(page);
 
       await expect(entry.locator('.feedback-entry-rating')).toHaveText('★★★★★', { timeout: 5000 });
@@ -1042,7 +1064,7 @@ test.describe('Provider Profile flow', () => {
       await entry.getByRole('button', { name: 'Edit' }).click();
       await inlineTextArea.fill('First line\nSecond line');
       await entry.getByRole('button', { name: 'Leave feedback' }).click();
-      await page.locator('vaadin-notification-card').filter({ hasText: /thanks for your feedback/i }).first().waitFor({ timeout: 5000 });
+      await notification(page).filter({ hasText: /thanks for your feedback/i }).first().waitFor({ timeout: 5000 });
       await closeNotification(page);
       await expect(entryText).toHaveCSS('white-space', 'pre-line', { timeout: 5000 });
       await entry.getByRole('button', { name: 'Edit' }).click();
@@ -1062,7 +1084,7 @@ test.describe('Provider Profile flow', () => {
       await assertAbsent(expect, overlay.locator('.account-overlay-tabs'));
       await fillAbout(page, 'Edited by adminEn from the catalog overlay.', '.provider-profile-catalog-overlay');
       await overlay.getByRole('button', { name: 'Save', exact: true }).click();
-      await expect(page.locator('vaadin-notification-container')).toContainText('Provider profile saved', { timeout: 5000 });
+      await expect(notificationContainer(page)).toContainText('Provider profile saved', { timeout: 5000 });
       await closeNotification(page);
 
       await expect(overlay.locator('.overlay__view-description')).toContainText('Edited by adminEn from the catalog overlay.', { timeout: 5000 });
@@ -1094,7 +1116,7 @@ test.describe('Provider Profile flow', () => {
 
     const page = await pageAs(reviewer);
     await page.goto(deepLink(oneOverLimit));
-    const overlay = page.locator('.provider-profile-catalog-overlay');
+    const overlay = catalogOverlay(page);
     await overlay.waitFor({ timeout: 10000 });
     const feedbackPanel = feedbackPanelIn(overlay);
 
@@ -1103,7 +1125,7 @@ test.describe('Provider Profile flow', () => {
     await feedbackPanel.getByTestId('feedback-form-field-text').locator('textarea').fill('One review too many');
     await feedbackPanel.getByRole('button', { name: 'Leave feedback' }).click();
 
-    await expect(page.locator('vaadin-notification-card').filter({ hasText: /you have reached the limit for this action/i }).first()).toBeVisible({ timeout: 5000 });
+    await expect(notification(page).filter({ hasText: /you have reached the limit for this action/i }).first()).toBeVisible({ timeout: 5000 });
     await screenshot(page, 'provider-feedback-daily-limit');
     const aggregate = await request.get(`/api/provider-profiles/${oneOverLimit}/feedback/aggregate`);
     expect((await aggregate.json()).reviewCount).toBe(0);
@@ -1120,7 +1142,7 @@ test.describe('Provider Profile flow', () => {
     const page = await pageAs(master.owner);
 
     await page.goto(deepLink(master.profileId));
-    const ownOverlay = page.locator('.provider-profile-catalog-overlay');
+    const ownOverlay = catalogOverlay(page);
     await ownOverlay.waitFor({ timeout: 10000 });
 
     const feedbackPanel = feedbackPanelIn(ownOverlay);
@@ -1177,9 +1199,9 @@ test.describe('Provider Profile flow', () => {
     await assertAbsent(expect, othersCard.getByRole('button', { name: 'Edit', exact: true }));
 
     await othersCard.click();
-    const catalogOverlay = page.locator('.provider-profile-catalog-overlay');
-    await catalogOverlay.waitFor({ timeout: 5000 });
-    await assertAbsent(expect, catalogOverlay.locator('.overlay__view-edit'));
+    const overlay = catalogOverlay(page);
+    await overlay.waitFor({ timeout: 5000 });
+    await assertAbsent(expect, overlay.locator('.overlay__view-edit'));
     await closeOverlay(page);
 
     const ownCard = page.locator('.provider-profile-card--shop').filter({ has: page.locator('.provider-profile-card-title', { hasText: named(viewer.owner.name) }) });
@@ -1206,7 +1228,7 @@ test.describe('Provider Profile flow', () => {
     const page = await pageAs(viewer);
 
     await page.goto(deepLink(providerId));
-    const overlay = page.locator('.provider-profile-catalog-overlay');
+    const overlay = catalogOverlay(page);
     await overlay.waitFor({ timeout: 10000 });
     await expect(overlay.locator('.provider-profile-kind-badge')).toContainText('Shop');
     await expect(page).toHaveURL(new RegExp(`/providers/${providerId}(-profile)?$`));
@@ -1233,7 +1255,7 @@ test.describe('Provider Profile flow', () => {
       await expect(panel.locator('.contact-reveal-viber')).toBeVisible();
       await screenshot(page, 'provider-catalog-contact-reveal-panel');
 
-      await panel.locator('.contact-reveal-phone vaadin-button').click();
+      await contactPhoneButton(panel).click();
       await expect(panel.locator('.contact-reveal-phone-value')).toHaveText('+380507654321', { timeout: 5000 });
       await screenshot(page, 'provider-catalog-contact-reveal-phone-revealed');
 
@@ -1249,7 +1271,7 @@ test.describe('Provider Profile flow', () => {
 
     await test.step('feedback panel — anonymous visitor sees the empty list but no leave-a-review form', async () => {
       await anonymousPage.goto(deepLink(providerId));
-      const anonymousOverlay = anonymousPage.locator('.provider-profile-catalog-overlay');
+      const anonymousOverlay = catalogOverlay(anonymousPage);
       await anonymousOverlay.waitFor({ timeout: 10000 });
       const feedbackPanel = feedbackPanelIn(anonymousOverlay);
       await expect(feedbackPanel.locator('.feedback-empty')).toBeVisible({ timeout: 5000 });
@@ -1263,7 +1285,7 @@ test.describe('Provider Profile flow', () => {
         navigator.clipboard.writeText = () => Promise.resolve();
       });
       await overlay.getByRole('button', { name: 'Share', exact: true }).click();
-      await page.locator('vaadin-notification-card').filter({ hasText: /link copied/i }).first().waitFor({ timeout: 5000 });
+      await notification(page).filter({ hasText: /link copied/i }).first().waitFor({ timeout: 5000 });
       await closeNotification(page);
     });
 
@@ -1342,7 +1364,7 @@ test.describe('Provider Profile flow', () => {
     await card.getByRole('button', { name: 'Delete', exact: true }).click();
     await confirmDeleteDialog(page);
 
-    await expect(page.locator('vaadin-notification-container')).toContainText('deleted', { timeout: 5000 });
+    await expect(notificationContainer(page)).toContainText('deleted', { timeout: 5000 });
     await closeNotification(page);
     await expect(card).toHaveCount(0, { timeout: 5000 });
     // Only the own card is gone: the scoped catalog drops from 2 to 1 and one SHOP card survives.
@@ -1377,11 +1399,13 @@ test.describe('Provider Profile flow', () => {
     const page = await pageAs(moderatorAccount);
 
     await page.goto(deepLink(master.profileId));
-    const overlay = page.locator('.provider-profile-catalog-overlay');
+    const overlay = catalogOverlay(page);
     await overlay.waitFor({ timeout: 10000 });
+
     await test.step('catalog overlay shows the creation badge to the moderator', async () => {
       await expect(overlay.getByText('Created through the API')).toBeVisible({ timeout: 5000 });
     });
+
     const feedbackPanel = feedbackPanelIn(overlay);
     const replyPanel = feedbackPanel.locator('.feedback-reply-panel').first();
 
@@ -1394,7 +1418,7 @@ test.describe('Provider Profile flow', () => {
     const reportableEntry = feedbackPanel.locator('.feedback-entry').filter({ hasText: 'Reportable feedback text.' });
     await reportableEntry.locator('.feedback-report-icon').click();
     await reportDialogSubmit(page, `${tag}: fake review`);
-    await page.locator('vaadin-notification-card').first().waitFor({ timeout: 5000 });
+    await notification(page).first().waitFor({ timeout: 5000 });
     await closeNotification(page);
     await expect(feedbackPanel.locator('.feedback-entry-censored-text')).toHaveText('[censored]', { timeout: 5000 });
     await expect(feedbackPanel.locator('.feedback-report-icon')).toBeDisabled({ timeout: 5000 });
@@ -1424,11 +1448,11 @@ test.describe('Provider Profile flow', () => {
     await scopeModerationQueue(page, `${tag}:`);
 
     await feedbackCard.getByRole('button', { name: 'Approve', exact: true }).click();
-    await page.locator('vaadin-notification-card').first().waitFor({ timeout: 5000 });
+    await notification(page).first().waitFor({ timeout: 5000 });
     await closeNotification(page);
 
     await replyCard.getByRole('button', { name: 'Approve', exact: true }).click();
-    await page.locator('vaadin-notification-card').first().waitFor({ timeout: 5000 });
+    await notification(page).first().waitFor({ timeout: 5000 });
     await closeNotification(page);
 
     await page.reload();
@@ -1457,7 +1481,7 @@ test.describe('Provider Profile flow', () => {
       expect(deleted.status()).toBe(204);
 
       await feedbackCard.locator('.moderation-profile-link').first().click();
-      await expect(page.locator('vaadin-notification-card').first()).toContainText('This provider profile no longer exists.', { timeout: 5000 });
+      await expect(notification(page).first()).toContainText('This provider profile no longer exists.', { timeout: 5000 });
       await expect(page.locator('.moderation-view-layout')).toBeVisible();
       await expect(overlay).toBeHidden();
       await screenshot(page, 'moderation-link-to-deleted-profile');
@@ -1499,7 +1523,7 @@ test.describe('Provider Profile flow', () => {
     const page = await pageAs(moderator);
 
     await page.goto(deepLink(master.profileId));
-    const ownerOverlay = page.locator('.provider-profile-catalog-overlay');
+    const ownerOverlay = catalogOverlay(page);
     await ownerOverlay.waitFor({ timeout: 10000 });
     await expect(ownerOverlay.locator('.feedback-panel .feedback-entry')).toHaveCount(4, { timeout: 5000 });
     await ownerOverlay.locator('.overlay__content').evaluate(el => el.scrollTo(0, el.scrollHeight));
@@ -1514,34 +1538,37 @@ test.describe('Provider Profile flow', () => {
       const feedbackDefault = await setPageSize(page, 'feedback', 5);
 
       await page.goto(deepLink(master.profileId));
-      const pagerOverlay = page.locator('.provider-profile-catalog-overlay');
+      const pagerOverlay = catalogOverlay(page);
       await pagerOverlay.waitFor({ timeout: 10000 });
       const panel = pagerOverlay.locator('.feedback-panel');
       const entries = panel.locator('.feedback-entry');
-      const count = panel.locator('.pagination-count');
-      const pagerButton = name => panel.getByRole('button', { name });
+      const count = paginationCount(panel);
+      const nextButton = panel.getByRole('button', { name: /next|наступна/i });
+      const previousButton = panel.getByRole('button', { name: /prev|попередня/i });
+      const firstButton = panel.getByRole('button', { name: /first|перша/i });
+      const lastButton = panel.getByRole('button', { name: /last|остання/i });
       await expect(entries).toHaveCount(5, { timeout: 8000 });
       await expect(count).toContainText('1–5 of 6', { timeout: 5000 });
       await count.scrollIntoViewIfNeeded();
       await screenshot(page, 'provider-feedback-pager-page1');
 
-      await pagerButton(/next|наступна/i).click();
+      await nextButton.click();
       await expect(entries).toHaveCount(1, { timeout: 8000 });
       await expect(count).toContainText('6–6 of 6', { timeout: 5000 });
       await screenshot(page, 'provider-feedback-pager-page2');
 
-      await pagerButton(/prev|попередня/i).click();
+      await previousButton.click();
       await expect(entries).toHaveCount(5, { timeout: 8000 });
       await expect(count).toContainText('1–5 of 6', { timeout: 5000 });
 
       // "First"/"Last" are only enabled from a non-boundary page -- go forward once more before testing First.
-      await pagerButton(/next|наступна/i).click();
+      await nextButton.click();
       await expect(entries).toHaveCount(1, { timeout: 8000 });
-      await pagerButton(/first|перша/i).click();
+      await firstButton.click();
       await expect(entries).toHaveCount(5, { timeout: 8000 });
       await expect(count).toContainText('1–5 of 6', { timeout: 5000 });
 
-      await pagerButton(/last|остання/i).click();
+      await lastButton.click();
       await expect(entries).toHaveCount(1, { timeout: 8000 });
       await expect(count).toContainText('6–6 of 6', { timeout: 5000 });
       await screenshot(page, 'provider-feedback-pager-last-page');
@@ -1586,7 +1613,7 @@ test.describe('Provider Profile flow', () => {
     await changePageSizes(page, adsPageSize, providerProfilesPageSize, usersPageSize, 5);
     // changePageSizes only clicks Save -- it deliberately doesn't close Settings, so close it explicitly here.
     await page.locator('.base-overlay.overlay--visible .overlay__breadcrumb-back').click();
-    await page.locator('.base-overlay.overlay--visible').waitFor({ state: 'hidden', timeout: 5000 });
+    await visibleOverlay(page).waitFor({ state: 'hidden', timeout: 5000 });
     await scopeModerationQueue(page, `${tag}:`);
 
     await expect(moderationCard(list)).toHaveCount(5, { timeout: 8000 });
@@ -1617,7 +1644,7 @@ test.describe('Provider Profile flow', () => {
 
     await changePageSizes(page, adsPageSize, providerProfilesPageSize, usersPageSize, moderationDefault);
     await page.locator('.base-overlay.overlay--visible .overlay__breadcrumb-back').click();
-    await page.locator('.base-overlay.overlay--visible').waitFor({ state: 'hidden', timeout: 5000 });
+    await visibleOverlay(page).waitFor({ state: 'hidden', timeout: 5000 });
     await scopeModerationQueue(page, `${tag}:`);
     // Restoring the default page size means all 7 items fit on a single page again.
     await expect(moderationCard(list)).toHaveCount(7, { timeout: 8000 });
@@ -1630,7 +1657,7 @@ test.describe('Provider Profile flow', () => {
     const statusTarget = moderationCard(list).filter({ hasText: 'Scroll test feedback 1.' });
     await expect(statusTarget.getByRole('button', { name: 'Confirm violation', exact: true })).toBeVisible({ timeout: 5000 });
     await statusTarget.getByRole('button', { name: 'Confirm violation', exact: true }).click();
-    await page.locator('vaadin-notification-card').first().waitFor({ timeout: 5000 });
+    await notification(page).first().waitFor({ timeout: 5000 });
     await closeNotification(page);
 
     await expect(moderationCard(list)).toHaveCount(6, { timeout: 8000 });
@@ -1645,7 +1672,7 @@ test.describe('Provider Profile flow', () => {
     await screenshot(page, 'moderation-confirmed-item-status-filter');
 
     await confirmedCard.getByRole('button', { name: 'Approve', exact: true }).click();
-    await page.locator('vaadin-notification-card').first().waitFor({ timeout: 5000 });
+    await notification(page).first().waitFor({ timeout: 5000 });
     await closeNotification(page);
     await scopeModerationQueue(page, `${tag}:`);
     await expect(moderationCard(list)).toHaveCount(6, { timeout: 8000 });
@@ -1654,7 +1681,7 @@ test.describe('Provider Profile flow', () => {
     let remaining = await list.getByRole('button', { name: 'Approve', exact: true }).count();
     while (remaining > 0) {
       await list.getByRole('button', { name: 'Approve', exact: true }).first().click();
-      await page.locator('vaadin-notification-card').first().waitFor({ timeout: 5000 });
+      await notification(page).first().waitFor({ timeout: 5000 });
       await closeNotification(page);
       remaining = await list.getByRole('button', { name: 'Approve', exact: true }).count();
     }

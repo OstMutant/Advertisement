@@ -199,6 +199,22 @@ assert "exit_code file matches the real exit code" \
 rm -f "$FAKE_SCRIPT" "$FAKE_SCRIPT_FAIL"
 rm -rf "/tmp/activity-monitor/$(basename "$FAKE_SCRIPT")" "/tmp/activity-monitor/$(basename "$FAKE_SCRIPT_FAIL")"
 
+# 10b. a checklist left by an earlier run is gone before the wrapped command starts -------------
+FAKE_SCRIPT_STALE="$(mktemp)"
+STALE_DIR="/tmp/activity-monitor/$(basename "$FAKE_SCRIPT_STALE")"
+STALE_SEEN="$(mktemp)"
+cat > "$FAKE_SCRIPT_STALE" <<STALE_EOF
+#!/bin/bash
+[[ -e "$STALE_DIR/tree.txt" ]] && echo present > "$STALE_SEEN"
+exit 0
+STALE_EOF
+chmod +x "$FAKE_SCRIPT_STALE"
+mkdir -p "$STALE_DIR"
+echo "left over from an earlier run" > "$STALE_DIR/tree.txt"
+BATCH_SECONDS=1 bash "$SELF_DIR_TEST/run.sh" --profile generic -- "$FAKE_SCRIPT_STALE" > /dev/null 2>&1
+assert "a tree.txt from an earlier run is removed before the wrapped command starts" '[[ ! -s "$STALE_SEEN" ]]'
+rm -rf "$FAKE_SCRIPT_STALE" "$STALE_SEEN" "$STALE_DIR"
+
 # 11. interpreter-prefixed command (`bash <script>`) resolves the script name from the real
 # script, not from "bash" -- this project's own scripts are invoked this way everywhere (e.g.
 # `bash scripts/deploy-and-run.sh`), including cases where the target file has no +x bit set.

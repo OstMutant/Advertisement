@@ -39,7 +39,8 @@
 #   --from-scratch), scripts/deploy-and-run/reset.sh (with --reset-only-db),
 #   scripts/utils/agentic-output.sh (emit_agentic_success_block/emit_agentic_error_block),
 #   scripts/utils/session-id.sh, scripts/utils/project-label.sh, scripts/utils/docker-pull-retry.sh
-#   (docker_pull_retry, docker_pull_missing_bases), scripts/utils/wait-for-db.sh (wait_for_db_ready),
+#   (docker_pull_retry, docker_pull_missing_bases), scripts/utils/wait-for-db.sh (wait_for_db_ready), scripts/utils/clock-jump.sh
+#   (clock_tick_start/clock_tick_check),
 #   scripts/utils/seaweedfs-s3-config.sh and scripts/utils/seaweedfs-bucket.sh (their text runs inside
 #   a SeaweedFS container), scripts/utils/env-file.sh (load_env_defaults).
 # Env: NETWORK (default advertisement), DB_CONTAINER (advertisement-db), SEAWEEDFS_CONTAINER
@@ -88,6 +89,7 @@ source "$ROOT/scripts/utils/agentic-output.sh"
 source "$ROOT/scripts/utils/project-label.sh"
 source "$ROOT/scripts/utils/docker-pull-retry.sh"
 source "$ROOT/scripts/utils/wait-for-db.sh"
+source "$ROOT/scripts/utils/clock-jump.sh"
 
 # The repo-root .env defaults as ENV_<key>, so an already-exported override is never replaced.
 source "$ROOT/scripts/utils/env-file.sh"
@@ -399,7 +401,8 @@ start_app_container() {
 # ── Helper: wait for the app to start; returns 0 = started, 1 = Liquibase checksum mismatch, 2 = other failure ──
 wait_for_app() {
   echo "Waiting for application to start..."
-  local end=$((SECONDS + 180))
+  local ticks=0
+  clock_tick_start
   while true; do
     local logs
     logs=$(docker logs "$APP_CONTAINER" 2>&1)
@@ -412,10 +415,12 @@ wait_for_app() {
     if [ "$(docker container inspect -f '{{.State.Running}}' "$APP_CONTAINER" 2>/dev/null)" != "true" ]; then
       return 2
     fi
-    if [ $SECONDS -ge $end ]; then
+    if [ "$ticks" -ge 90 ]; then
       return 2
     fi
     sleep 2
+    ticks=$((ticks + 1))
+    clock_tick_check 2
   done
 }
 

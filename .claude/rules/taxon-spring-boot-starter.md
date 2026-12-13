@@ -62,3 +62,4 @@ Partial unique index: `uidx_taxon_type_code ON taxon (type, code) WHERE code IS 
 - The text `TaxonAssignmentRepository.categoryAndCityPredicate` builds runs inside other modules'
   statements: its aliases (`_tac`, `_tay`) and parameters (`_taxon*`) follow the `SqlPredicate` naming
   rule, and a change to `taxon_assignment` must keep it valid (pinned by `TaxonCategoryAndCityPredicateTest`).
+- A name sort in `TaxonRepository` takes its ICU collation from a fixed map in the code, keyed by the language of the requested locale; the locale text is only ever a bound parameter, never part of the SQL, and a database without the collations fails that sort (the requirement itself is listed in the module README).
