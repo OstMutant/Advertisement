@@ -2,7 +2,7 @@
 
 **Type:** improvement — ideas only, working process; nothing is designed or approved yet.
 **Module:** `.claude/commands/` (`autopilot.md`, `deep-review.md`, `sync-docs.md`), `.claude/agents/`, `backlog/research/<topic>/progress.md`, `.claude/rules/backlog-tasks.md` (Operational notes); a script for the measurement.
-**Priority:** medium — placed at the top of the open list by the owner.
+**Priority:** idea — not designed or approved; kept near the top of the list by the owner.
 **When:** independent; the approval-gate idea of [improvement-215](improvement-215-approval-gate-requires-template.md) is related but stays its own task.
 
 ## Current state

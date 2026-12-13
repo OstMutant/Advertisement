@@ -13,7 +13,7 @@
             <column name="limiter_name" type="VARCHAR(100)" remarks="The name of the limit (RateLimitDefinition.name), unique per limit, so two limits never share a count">
                 <constraints nullable="false"/>
             </column>
-            <column name="key_hash" type="VARCHAR(64)" remarks="SHA-256 in hex of the key the limit counts (a client address, an e-mail or an account); the key itself is never stored because it can hold personal data">
+            <column name="key_hash" type="VARCHAR(64)" remarks="SHA-256 in hex of the key the limit counts (a client address, an e-mail or an account); the key itself is never stored because it can hold personal data. When the key is an account it is the hash of user_information(id): References user_information(id), no FK">
                 <constraints nullable="false"/>
             </column>
             <column name="attempts" type="INTEGER" remarks="How many times the key was counted within the current window">

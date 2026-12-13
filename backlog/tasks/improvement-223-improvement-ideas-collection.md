@@ -2,7 +2,7 @@
 
 **Type:** improvement — meta/process issue, ongoing collection bucket, not a single fix.
 **Module:** cross-cutting — whichever module each entry below actually touches.
-**Priority:** ⚪ lowest — ideas only, no committed work, nothing is blocked on them.
+**Priority:** idea — a collection of ideas, no committed work, nothing is blocked on them.
 **When:** ongoing; an entry is picked up only when the user explicitly takes it, never on a schedule.
 
 ## Current state

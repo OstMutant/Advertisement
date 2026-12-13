@@ -13,21 +13,23 @@ Finished work is in [BACKLOG-ARCHIVE.md](completed/BACKLOG-ARCHIVE.md).
 | ⚪ | Lowest: preventive, no observed impact, or blocked on other parked work |
 | — | Not rated |
 
-Priority: **Top** is taken next, **Before public launch** before any public traffic, **Later** and **Nice to have** when the owner takes them.
+Priority: **Top** is taken next, **Before public launch** before any public traffic, **Later** and **Nice to have** when the owner takes them, **Idea** an idea or a collection of ideas that is not designed or approved.
 
 ## Priority order
 
 | Priority | Tier | Task |
 |---|---|---|
-| Top | 🔵 | [improvement-273](tasks/improvement-273-ai-workflow-ideas-acceptance-by-plan-criteria-measurement-json-handoff-progress-check.md) — AI workflow ideas: acceptance by plan criteria, measurement, JSON handoff, `progress.md` check |
+| Top | 🟡 | [improvement-274](tasks/improvement-274-minor-review-fixes-mcp-challenge-taxon-locale-catalog-promotion-lint-count.md) — Minor review fixes: the MCP sign-in challenge, the taxon locale, the catalog promotion status, the Playwright lint count (the CI is red) |
+| Idea | — | [improvement-273](tasks/improvement-273-ai-workflow-ideas-acceptance-by-plan-criteria-measurement-json-handoff-progress-check.md) — AI workflow ideas: acceptance by plan criteria, measurement, JSON handoff, `progress.md` check |
 | Top | 🟢 | [improvement-272](tasks/improvement-272-the-media-matrix-scenario-test-covers-the-owner-role-and-the-gallery-list-for-every-role.md) — Media matrix test: the owner role and the gallery list for every role |
 | Top | 🔵 | [improvement-270](tasks/improvement-270-an-administrator-configures-the-rate-limits-on-a-page.md) — An administrator sees and changes the rate limits on a page |
 | Top | 🔵 | [improvement-271](tasks/improvement-271-rest-swagger-postman-and-the-runner-page-sign-in-with-passes-instead-of-api-keys.md) — Passes instead of API keys in REST, Swagger UI, Postman and the runner page |
 | Top | 🟡 | [improvement-259](tasks/improvement-259-generic-openapi-mcp-engine-no-per-operation-code-serves-several-rest-apis.md) — Generic OpenAPI-driven MCP engine, no per-operation code (plan ready, decisions wait) |
 | Top | 🟡 | [improvement-260](tasks/improvement-260-rest-api-describes-itself-completely-and-writes-its-catalog-file-at-build.md) — The REST API describes itself completely and writes its catalog file at build |
 | Top | 🟡 | [improvement-248](tasks/improvement-248-ai-instructions-tighten-and-doc-sync-remaining.md) — Rest of the AI-instruction refactor: tighten, comments, documentation sync, `/tighten-ai` |
+| Top | 🔵 | [improvement-275](tasks/improvement-275-one-way-to-write-dates-annotations-and-one-clock.md) — One way to write dates: auditing annotations driven by one `Clock`, no `DEFAULT NOW()` and no `NOW()` in SQL (the counters stay on the database clock) |
 | Nice to have | — | [improvement-133](tasks/improvement-133-deferred-oversized-review-findings.md) — Collection of valid but oversized review findings |
-| Nice to have | — | [improvement-223](tasks/improvement-223-improvement-ideas-collection.md) — Collection of improvement ideas, an entry is taken only by the owner |
+| Idea | — | [improvement-223](tasks/improvement-223-improvement-ideas-collection.md) — Collection of improvement ideas, an entry is taken only by the owner |
 | Later | 🔵 | [improvement-237](tasks/improvement-237-purchase-reason-and-payment-module.md) — A purchase as a reason for promoting, and the payment module |
 | Nice to have | — | [improvement-028](tasks/improvement-028-minimal-ci-pipeline.md) — GitHub Actions CI pipeline (needs the `gh` CLI and push authorization) |
 | Before public launch | 🟡 | [improvement-096](tasks/improvement-096-responsive-mobile-adaptation-pass.md) — Mobile adaptation of the UI (four phases, mobile viewport first) |
@@ -62,7 +64,7 @@ The Testcontainers test layer is a hard gate before any payment code.
 | [goal-001](tasks/goal-001-activity-field-visibility-by-role.md) | user feedback |
 | [improvement-100](tasks/improvement-100-forgot-password-flow-missing.md) | the project nearing a public launch; needs an e-mail infrastructure decision first |
 | [improvement-112](tasks/improvement-112-enrichment-failure-blanks-entire-list.md) | any advertisement-service resilience touch |
-| [improvement-223](tasks/improvement-223-improvement-ideas-collection.md) | ongoing; an entry is picked up only when the user takes it |
+| Idea | — |
 
 ---
 
