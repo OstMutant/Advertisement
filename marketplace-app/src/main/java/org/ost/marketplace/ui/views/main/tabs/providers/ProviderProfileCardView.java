@@ -41,7 +41,6 @@ public class ProviderProfileCardView extends HorizontalLayout
         implements Configurable<ProviderProfileCardView, ProviderProfileCardView.Parameters>, I18nParams, Initialization<ProviderProfileCardView> {
 
     private static final String CLICK_EVENT = "click";
-    private static final String DATA_TESTID = "data-testid";
 
     /** All three fields are @NonNull, so the card is never built without its profile or its list-change and close callbacks. */
     @Value @lombok.Builder
@@ -115,7 +114,7 @@ public class ProviderProfileCardView extends HorizontalLayout
     private H3 createTitle(ProviderProfileDto profile) {
         H3 title = new H3(profile.getActorName() != null ? profile.getActorName() : getValue(forProviderKind(profile.getKind())));
         title.addClassName("provider-profile-card-title");
-        title.getElement().setAttribute(DATA_TESTID, "provider-profile-card-title");
+        title.setTestId("provider-profile-card-title");
         return title;
     }
 
@@ -143,7 +142,7 @@ public class ProviderProfileCardView extends HorizontalLayout
     private Span createPromotionBadge(ProviderProfileDto profile) {
         Span badge = new Span(getValue(forPromotionReason(profile.getPromotionReason())));
         badge.addClassName("provider-profile-promotion-badge");
-        badge.getElement().setAttribute(DATA_TESTID, "provider-profile-promotion-badge");
+        badge.setTestId("provider-profile-promotion-badge");
         return badge;
     }
 

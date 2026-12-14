@@ -82,7 +82,7 @@ public class AdvertisementQueryBlock extends QueryBlock<AdvertisementFilterDto> 
             MultiSelectComboBox<TaxonDto> categoriesField = new MultiSelectComboBox<>();
             categoriesField.setPlaceholder(i18nService.get(ADVERTISEMENT_FILTER_CATEGORIES));
             categoriesField.setItemLabelGenerator(TaxonDto::getName);
-            categoriesField.getElement().setAttribute("data-testid", "advertisement-filter-categories");
+            categoriesField.setTestId("advertisement-filter-categories");
             categoriesField.setItems(taxonCatalogService.getAllByType(TaxonType.CATEGORY, localeProvider.getCurrentLocale()));
             filterRow(i18nService.get(ADVERTISEMENT_FILTER_CATEGORIES), categoriesField, AdvertisementFilterMeta.CATEGORY_IDS);
 
@@ -100,7 +100,7 @@ public class AdvertisementQueryBlock extends QueryBlock<AdvertisementFilterDto> 
         adKindField.setPlaceholder(i18nService.get(ADVERTISEMENT_FILTER_AD_KIND));
         adKindField.setItems(AdKind.values());
         adKindField.setItemLabelGenerator(t -> i18nService.get(forAdKind(t)));
-        adKindField.getElement().setAttribute("data-testid", "advertisement-filter-ad-kind");
+        adKindField.setTestId("advertisement-filter-ad-kind");
         filterRow(i18nService.get(ADVERTISEMENT_FILTER_AD_KIND), adKindField, AdvertisementFilterMeta.AD_KINDS);
 
         add(queryActionBlock);

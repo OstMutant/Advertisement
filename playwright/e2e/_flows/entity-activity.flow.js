@@ -8,8 +8,9 @@
  *   04-provider-profile-flow.spec.js, and 05-marketplace-advertisement-flow.spec.js, and
  *   indirectly by every other spec that goes through ./audit.flow, ./advertisement.flow,
  *   ./settings.flow, or ./user-management.flow, which each require this file internally.
- * Outputs: exports openEntityActivity, closeEntityActivity, restoreFromEntityActivity, and the locators activityRow,
- *   activityVersion, activityChanges, activityAction, activityChangesItem, activityOverlay, activityRestoreButton.
+ * Outputs: exports openEntityActivity, closeEntityActivity, restoreFromEntityActivity, and the locators activityListIn,
+ *   activityRow, activityMeta, activityVersion, activityUser, activityTime, activityCurrentBadge, activityChanges, activityAction,
+ *   activityChangesItem, activityChangesItemUnchanged, activityValueToggle, activityOverlay, activityRestoreButton.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
 const { expect } = require('@playwright/test');
@@ -17,7 +18,7 @@ const { visibleOverlay } = require('../_helpers');
 
 /**
  * Opens the shared nested history overlay (EntityActivityOverlay) via a domain-specific icon
- * button selector (e.g. '.advertisement-history-button'). Returns the .entity-activity-list
+ * button selector (e.g. '.advertisement-history-button'). Returns the history list
  * locator scoped inside the nested overlay -- always the same DOM location regardless of domain,
  * since the overlay is a single global singleton, not nested inside the domain's own overlay.
  * Globals: none.
@@ -26,12 +27,12 @@ const { visibleOverlay } = require('../_helpers');
  * Returns: the Locator of the entity-activity list inside the overlay.
  * @param {import('@playwright/test').Page} page
  * @param {string} openButtonSelector CSS selector for the domain-specific history icon button.
- * @returns {Promise<import('@playwright/test').Locator>} the entity-activity-list locator.
+ * @returns {Promise<import('@playwright/test').Locator>} the history list locator.
  */
 async function openEntityActivity(page, openButtonSelector) {
   await page.locator(openButtonSelector).click();
   await activityOverlay(page).waitFor({ timeout: 8000 });
-  return page.locator('.entity-activity-overlay .entity-activity-list');
+  return activityListIn(page);
 }
 
 /**
@@ -77,7 +78,7 @@ async function closeEntityActivity(page, via = 'parent') {
  * @returns {Promise<void>}
  */
 async function restoreFromEntityActivity(page, index = 0) {
-  await activityRestoreButton(page.locator('.entity-activity-overlay .entity-activity-list')).nth(index).click();
+  await activityRestoreButton(activityListIn(page)).nth(index).click();
   await activityOverlay(page).waitFor({ state: 'hidden', timeout: 8000 });
 }
 
@@ -86,12 +87,12 @@ async function restoreFromEntityActivity(page, index = 0) {
  * Globals: none.
  * Arguments: see the @param lines below.
  * Outputs: none; builds a locator without querying the page.
- * Returns: the Locator of the '.entity-activity-row' elements inside the scope.
+ * Returns: the Locator of the history rows (list items) inside the scope.
  * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
  * @returns {import('@playwright/test').Locator}
  */
 function activityRow(scope) {
-  return scope.locator('.entity-activity-row');
+  return scope.getByRole('listitem');
 }
 
 /**
@@ -99,12 +100,12 @@ function activityRow(scope) {
  * Globals: none.
  * Arguments: see the @param lines below.
  * Outputs: none; builds a locator without querying the page.
- * Returns: the Locator of the '.entity-activity-version' elements inside the scope.
+ * Returns: the Locator of the version labels ("v3") inside the scope.
  * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
  * @returns {import('@playwright/test').Locator}
  */
 function activityVersion(scope) {
-  return scope.locator('.entity-activity-version');
+  return scope.getByTestId('entity-activity-version');
 }
 
 /**
@@ -112,12 +113,12 @@ function activityVersion(scope) {
  * Globals: none.
  * Arguments: see the @param lines below.
  * Outputs: none; builds a locator without querying the page.
- * Returns: the Locator of the '.entity-activity-changes' elements inside the scope.
+ * Returns: the Locator of the change blocks inside the scope.
  * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
  * @returns {import('@playwright/test').Locator}
  */
 function activityChanges(scope) {
-  return scope.locator('.entity-activity-changes');
+  return scope.getByTestId('entity-activity-changes');
 }
 
 /**
@@ -125,12 +126,13 @@ function activityChanges(scope) {
  * Globals: none.
  * Arguments: see the @param lines below.
  * Outputs: none; builds a locator without querying the page.
- * Returns: the Locator of the '.entity-activity-action' elements inside the scope.
+ * Returns: the Locator of the action labels inside the scope, only those of the given type when one is passed.
  * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @param {'created'|'updated'|'restored'|'deleted'} [type] the action type; every type when omitted.
  * @returns {import('@playwright/test').Locator}
  */
-function activityAction(scope) {
-  return scope.locator('.entity-activity-action');
+function activityAction(scope, type) {
+  return scope.getByTestId(type ? `entity-activity-action-${type}` : /^entity-activity-action-/);
 }
 
 /**
@@ -138,12 +140,38 @@ function activityAction(scope) {
  * Globals: none.
  * Arguments: see the @param lines below.
  * Outputs: none; builds a locator without querying the page.
- * Returns: the Locator of the '.entity-activity-changes-item' elements inside the scope.
+ * Returns: the Locator of the changed fields, unchanged ones included, inside the scope.
  * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
  * @returns {import('@playwright/test').Locator}
  */
 function activityChangesItem(scope) {
-  return scope.locator('.entity-activity-changes-item');
+  return scope.getByTestId(/^entity-activity-changes-item/);
+}
+
+/**
+ * The unchanged fields shown for context inside the change block of a row, inside the given scope.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the unchanged fields inside the scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function activityChangesItemUnchanged(scope) {
+  return scope.getByTestId('entity-activity-changes-item-unchanged');
+}
+
+/**
+ * The expand toggles of the long values of a change block, inside the given scope; the state is its aria-expanded.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the toggles inside the scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function activityValueToggle(scope) {
+  return scope.getByRole('button', { name: /^(Full value|Повне значення)$/ });
 }
 
 /**
@@ -160,6 +188,71 @@ function activityOverlay(scope) {
 }
 
 /**
+ * The history list of the open nested history overlay, found from a scope that contains the overlay.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the history list.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function activityListIn(scope) {
+  return activityOverlay(scope).getByRole('list');
+}
+
+/**
+ * The meta line (version, action, author, time) of a history row, inside the given scope.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the meta line.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function activityMeta(scope) {
+  return scope.getByTestId('entity-activity-meta');
+}
+
+/**
+ * The author labels of the history rows, inside the given scope.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the author labels.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function activityUser(scope) {
+  return scope.getByTestId('entity-activity-user');
+}
+
+/**
+ * The time labels of the history rows, inside the given scope.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the time labels.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function activityTime(scope) {
+  return scope.getByTestId('entity-activity-time');
+}
+
+/**
+ * The "current state" badge of the history row that matches the live entity, inside the given scope.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the badge.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function activityCurrentBadge(scope) {
+  return scope.getByText(/^(Current state|Поточний стан)$/);
+}
+
+/**
  * The restore buttons of the version rows of an entity-activity list, inside the given scope.
  * Globals: none.
  * Arguments: see the @param lines below.
@@ -172,4 +265,4 @@ function activityRestoreButton(scope) {
   return scope.getByRole('button', { name: /restore this version|відновити цю версію/i });
 }
 
-module.exports = { openEntityActivity, closeEntityActivity, restoreFromEntityActivity, activityRow, activityVersion, activityChanges, activityAction, activityChangesItem, activityOverlay, activityRestoreButton };
+module.exports = { openEntityActivity, closeEntityActivity, restoreFromEntityActivity, activityListIn, activityRow, activityMeta, activityVersion, activityUser, activityTime, activityCurrentBadge, activityChanges, activityAction, activityChangesItem, activityChangesItemUnchanged, activityValueToggle, activityOverlay, activityRestoreButton };

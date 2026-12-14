@@ -13,7 +13,8 @@
  * Outputs: exports timelineRows, openTimelineTab, openTimelineFilter, closeTimelineFilter, assertFeedHasRow,
  *   assertTimelineHasRows, assertAllRowsHaveType, assertAllRowsHaveAction, assertActorPickerVisible,
  *   fillEntityType, fillActionType, fillActorPicker, runVerifyActorSearchLengthLimitFlow, removeActorChip,
- *   actorChipCount, openTimelineOfActor, TIMELINE_BLOCK.
+ *   actorChipCount, openTimelineOfActor, TIMELINE_BLOCK, feedList, feedChanges, feedChangesItem, feedEditor,
+ *   feedTime, feedRightGroup, feedAction, feedType.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
 const { screenshot, assertRightAligned } = require('../_helpers');
@@ -29,7 +30,7 @@ const TIMELINE_BLOCK = '.timeline-query-block';
  */
 async function openTimelineTab(page) {
   await page.getByRole('tab', { name: /timeline|таймлайн/i }).click();
-  await page.locator('.activity-feed').waitFor({ timeout: 8000 });
+  await feedList(page).waitFor({ timeout: 8000 });
   await timelineRows(page).first().waitFor({ timeout: 8000 });
 }
 
@@ -61,8 +62,7 @@ async function closeTimelineFilter(page) {
  * Returns: Promise<void>.
  */
 async function assertFeedHasRow(page, expect, { action, entityType, editor, screenshotName } = {}) {
-  const feed = page.locator('.activity-feed');
-  await feed.waitFor({ timeout: 8000 });
+  await feedList(page).waitFor({ timeout: 8000 });
   const row = timelineRows(page, { action, entityType, text: editor });
   await expect(row.first()).toBeVisible({ timeout: 8000 });
   if (screenshotName) await screenshot(page, screenshotName);
@@ -77,46 +77,45 @@ async function assertFeedHasRow(page, expect, { action, entityType, editor, scre
  * Returns: Promise<void>.
  */
 async function assertTimelineHasRows(page, expect, { action, entityType, minCount = 1, titleText, allFieldsText, actorText, changesText, screenshotName } = {}) {
-  const feed = page.locator('.activity-feed');
-  await feed.waitFor({ timeout: 8000 });
+  await feedList(page).waitFor({ timeout: 8000 });
   const rows = timelineRows(page, { action, entityType });
   await expect(rows.first()).toBeVisible({ timeout: 8000 });
   const count = await rows.count();
   expect(count).toBeGreaterThanOrEqual(minCount);
   if (titleText) {
     await expect(
-      rows.filter({ has: page.locator('.activity-feed-changes', { hasText: titleText }) }).first()
+      rows.filter({ has: feedChanges(page).filter({ hasText: titleText }) }).first()
     ).toBeVisible({ timeout: 5000 });
   }
   if (allFieldsText) {
-    const row = rows.filter({ has: page.locator('.activity-feed-changes', { hasText: allFieldsText[0] }) }).first();
+    const row = rows.filter({ has: feedChanges(page).filter({ hasText: allFieldsText[0] }) }).first();
     await expect(row).toBeVisible({ timeout: 5000 });
-    const changes = row.locator('.activity-feed-changes');
+    const changes = feedChanges(row);
     for (const text of allFieldsText) {
       await expect(changes, `expected the full field dump to contain "${text}"`).toContainText(text);
     }
   }
   if (actorText) {
-    const row = rows.filter({ has: page.locator('.activity-feed-editor', { hasText: actorText }) }).first();
+    const row = rows.filter({ has: feedEditor(page).filter({ hasText: actorText }) }).first();
     await expect(row).toBeVisible({ timeout: 5000 });
     // Editor badge + timestamp are wrapped together and pushed flush right as one group.
     // 12px tolerance covers .activity-feed-row's own 10px right padding.
-    await assertRightAligned(expect, row.locator('.activity-feed-right-group'), row, 12);
-    const editorBox = await row.locator('.activity-feed-editor').boundingBox();
-    const timeBox = await row.locator('.activity-feed-time').boundingBox();
+    await assertRightAligned(expect, feedRightGroup(row), row, 12);
+    const editorBox = await feedEditor(row).boundingBox();
+    const timeBox = await feedTime(row).boundingBox();
     expect(editorBox.x, 'editor badge must sit to the left of the timestamp').toBeLessThan(timeBox.x);
     expect(timeBox.x - (editorBox.x + editorBox.width), 'editor and timestamp must be adjacent, not far apart').toBeLessThan(20);
   }
   if (changesText) {
     await expect(
-      rows.filter({ has: page.locator('.activity-feed-changes', { hasText: changesText }) }).first()
+      rows.filter({ has: feedChanges(page).filter({ hasText: changesText }) }).first()
     ).toBeVisible({ timeout: 5000 });
   }
   if (screenshotName) await screenshot(page, screenshotName);
 }
 
 /**
- * Asserts all visible feed rows have the given entity-type CSS class.
+ * Asserts all visible feed rows have the given entity type.
  * Arguments: page, expect, entityType, screenshotName.
  * Outputs: optional screenshot if screenshotName is given.
  * Returns: Promise<void>.
@@ -124,17 +123,17 @@ async function assertTimelineHasRows(page, expect, { action, entityType, minCoun
 async function assertAllRowsHaveType(page, expect, entityType, screenshotName) {
   const rows = timelineRows(page);
   // Wait for the feed to show the filtered results — first row must already have the correct type
-  await expect(rows.first().locator(`.activity-feed-type--${entityType}`)).toBeVisible({ timeout: 8000 });
+  await expect(feedType(rows.first(), entityType)).toBeVisible({ timeout: 8000 });
   const count = await rows.count();
   expect(count).toBeGreaterThan(0);
   for (let i = 0; i < count; i++) {
-    await expect(rows.nth(i).locator(`.activity-feed-type--${entityType}`)).toBeVisible({ timeout: 3000 });
+    await expect(feedType(rows.nth(i), entityType)).toBeVisible({ timeout: 3000 });
   }
   if (screenshotName) await screenshot(page, screenshotName);
 }
 
 /**
- * Asserts all visible feed rows have the given action CSS class.
+ * Asserts all visible feed rows have the given action.
  * Arguments: page, expect, action, screenshotName.
  * Outputs: optional screenshot if screenshotName is given.
  * Returns: Promise<void>.
@@ -142,11 +141,11 @@ async function assertAllRowsHaveType(page, expect, entityType, screenshotName) {
 async function assertAllRowsHaveAction(page, expect, action, screenshotName) {
   const rows = timelineRows(page);
   // Wait for filter to take effect — first row must have the correct action class
-  await expect(rows.first().locator(`.activity-feed-action--${action}`)).toBeVisible({ timeout: 8000 });
+  await expect(feedAction(rows.first(), action)).toBeVisible({ timeout: 8000 });
   const count = await rows.count();
   expect(count).toBeGreaterThan(0);
   for (let i = 0; i < count; i++) {
-    await expect(rows.nth(i).locator(`.activity-feed-action--${action}`)).toBeVisible({ timeout: 3000 });
+    await expect(feedAction(rows.nth(i), action)).toBeVisible({ timeout: 3000 });
   }
   if (screenshotName) await screenshot(page, screenshotName);
 }
@@ -331,25 +330,139 @@ async function openTimelineOfActor(page, expect, actorName, title, { entityType 
 }
 
 /**
+ * The list of the Timeline tab, found by its accessible name.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the feed list.
+ * @param {import('@playwright/test').Page} page
+ * @returns {import('@playwright/test').Locator}
+ */
+function feedList(page) {
+  return page.getByRole('list', { name: /^(Timeline|Таймлайн)$/ });
+}
+
+/**
+ * The changed-fields block of the feed rows, inside the given scope.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the change blocks inside the scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function feedChanges(scope) {
+  return scope.getByTestId('activity-feed-changes');
+}
+
+/**
+ * The changed fields of the feed rows, unchanged ones included, inside the given scope.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the changed fields inside the scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function feedChangesItem(scope) {
+  return scope.getByTestId(/^activity-feed-changes-item/);
+}
+
+/**
+ * The editor badges of the feed rows, inside the given scope.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the editor badges inside the scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function feedEditor(scope) {
+  return scope.getByTestId('activity-feed-editor');
+}
+
+/**
+ * The time labels of the feed rows, inside the given scope.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the time labels inside the scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function feedTime(scope) {
+  return scope.getByTestId('activity-feed-time');
+}
+
+/**
+ * The group that holds the editor badge and the time of a feed row, inside the given scope.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the right groups inside the scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function feedRightGroup(scope) {
+  return scope.getByTestId('activity-feed-right-group');
+}
+
+/**
+ * The action labels of the given type (created, updated, restored or deleted), inside the given scope.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the action labels of that type inside the scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @param {'created'|'updated'|'restored'|'deleted'} type
+ * @returns {import('@playwright/test').Locator}
+ */
+function feedAction(scope, type) {
+  return scope.getByTestId(`activity-feed-action-${type}`);
+}
+
+/**
+ * The entity-type labels of the given type (lower case, underscores as hyphens), inside the given scope.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the entity-type labels of that type inside the scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @param {string} entityType e.g. 'advertisement', 'taxon', 'user'.
+ * @returns {import('@playwright/test').Locator}
+ */
+function feedType(scope, entityType) {
+  return scope.getByTestId(`activity-feed-type-${entityType.replace(/_/g, '-')}`);
+}
+
+/**
  * The rows of the Timeline feed, narrowed by action, entity type and text when they are given.
  * Globals: none.
  * Arguments: see the @param lines below.
  * Outputs: none; builds a locator without querying the page.
- * Returns: the Locator of the '.activity-feed-row' elements that match.
+ * Returns: the Locator of the feed rows that match.
  * @param {import('@playwright/test').Page} page
  * @param {{action?: string, entityType?: string, text?: string|RegExp}} [filters]
  * @returns {import('@playwright/test').Locator}
  */
 function timelineRows(page, { action, entityType, text } = {}) {
-  let rows = page.locator('.activity-feed .activity-feed-row');
-  if (action)     rows = rows.filter({ has: page.locator(`.activity-feed-action--${action}`) });
-  if (entityType) rows = rows.filter({ has: page.locator(`.activity-feed-type--${entityType}`) });
+  let rows = feedList(page).getByRole('listitem');
+  if (action)     rows = rows.filter({ has: feedAction(page, action) });
+  if (entityType) rows = rows.filter({ has: feedType(page, entityType) });
   if (text)       rows = rows.filter({ hasText: text });
   return rows;
 }
 
 module.exports = {
   timelineRows,
+  feedList,
+  feedChanges,
+  feedChangesItem,
+  feedEditor,
+  feedTime,
+  feedRightGroup,
+  feedAction,
+  feedType,
   openTimelineTab,
   openTimelineFilter,
   closeTimelineFilter,

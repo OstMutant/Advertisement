@@ -63,7 +63,7 @@ const { screenshot, closeNotification, notification, visibleOverlay } = require(
 const { runFillLoginFormFlow, runSubmitLoginFlow, runLogoutFlow } = require('./_flows/auth.flow');
 const { runSwitchToUkrainianLoggedInFlow } = require('./_flows/language-switch.flow');
 const { runNavigateToUsersTabFlow, runPromoteUserFlow, runOpenUserEditViaListFlow, runOpenUserEditViaViewFlow, runFillUserRoleFlow, runSaveUserEditFlow, clearUserFilter, closeUserOverlay, closeUserOverlayFromEdit, runVerifyOuterLinkClosesToListFlow, userGridName } = require('./_flows/user-management.flow');
-const { openTimelineTab, openTimelineFilter, closeTimelineFilter, fillEntityType, fillActorPicker, runVerifyActorSearchLengthLimitFlow, assertTimelineHasRows, timelineRows, TIMELINE_BLOCK } = require('./_flows/timeline.flow');
+const { openTimelineTab, openTimelineFilter, closeTimelineFilter, fillEntityType, fillActorPicker, runVerifyActorSearchLengthLimitFlow, assertTimelineHasRows, timelineRows, feedChanges, TIMELINE_BLOCK } = require('./_flows/timeline.flow');
 const { applyFilter, clickSort, goToNextPage, setDateRange } = require('./_flows/filter.flow');
 const { setPageSize } = require('./_flows/settings.flow');
 const { runSignUpFlow } = require('./_flows/signup.flow');
@@ -72,7 +72,7 @@ const { cardByTitle, openCardOverlay, switchToEditMode, openActivityTab, closeOv
 const { runOpenFilterPanelFlow, runFillTitleFilterFlow, runApplyFilterFlow } = require('./_flows/advertisement-filter.flow');
 const { openReferenceDataTab, findTaxons, clearTaxonFilter, assertViewOverlayHasDeletedCategory, assertActivityDiffHasStruckThroughCategory, taxonLocaleContent, taxonRowName, categoryOverlay, categoryManagementView } = require('./_flows/category.flow');
 const { openCitiesSubTab, cityOverlay, cityManagementView } = require('./_flows/city.flow');
-const { openEntityActivity, closeEntityActivity, activityRow, activityVersion, activityChanges, activityAction, activityOverlay, activityRestoreButton } = require('./_flows/entity-activity.flow');
+const { openEntityActivity, closeEntityActivity, activityListIn, activityRow, activityVersion, activityChanges, activityAction, activityOverlay, activityRestoreButton } = require('./_flows/entity-activity.flow');
 const { confirmDeleteDialog } = require('./_flows/delete.flow');
 
 const LONG_TEST_TIMEOUT = 2 * 60 * 1000;
@@ -294,7 +294,7 @@ test.describe('Promotion flow', () => {
     });
 
     await test.step('restore reverts name — activity records restore entry', async () => {
-      await activityRestoreButton(page.locator('.entity-activity-overlay .entity-activity-list')).first().click();
+      await activityRestoreButton(activityListIn(page)).first().click();
       await activityOverlay(page).waitFor({ state: 'hidden', timeout: 8000 });
       await runSaveUserEditFlow(page, expect, 'cross-actor-restore');
       const activityList = await openEntityActivity(page, '.user-history-button');
@@ -462,7 +462,7 @@ test.describe('Promotion flow', () => {
 
     await test.step('restore from activity v1 — form reverts to original name, save applies restore', async () => {
       const overlay      = categoryOverlay(page);
-      const activityList = page.locator('.entity-activity-overlay .entity-activity-list');
+      const activityList = activityListIn(page);
       const v1Row        = activityRow(activityList).nth(1);
       await activityRestoreButton(v1Row).click();
       await activityOverlay(page).waitFor({ state: 'hidden', timeout: 8000 });
@@ -501,9 +501,9 @@ test.describe('Promotion flow', () => {
 
       // all 4 fields are expanded in the diff even when only one changed
       const taxonUpdateRow = timelineRows(page, { action: 'updated', entityType: 'taxon' })
-        .filter({ has: page.locator('.activity-feed-changes', { hasText: `${cat.nameEn} v2` }) })
+        .filter({ has: feedChanges(page).filter({ hasText: `${cat.nameEn} v2` }) })
         .first();
-      const changesDiv = taxonUpdateRow.locator('.activity-feed-changes');
+      const changesDiv = feedChanges(taxonUpdateRow);
       await expect(changesDiv).toContainText('Name (EN)', { timeout: 5000 });
       await expect(changesDiv).toContainText('Description (EN)');
       await expect(changesDiv).toContainText('Name (UK)');
@@ -647,12 +647,12 @@ test.describe('Promotion flow', () => {
       const activityList = await openEntityActivity(page, '.category-history-button');
       await expect(
         activityRow(activityList)
-          .filter({ has: page.locator('.entity-activity-action--deleted') })
+          .filter({ has: activityAction(page, 'deleted') })
           .first()
       ).toBeVisible({ timeout: 5000 });
       await expect(
         activityRow(activityList)
-          .filter({ has: page.locator('.entity-activity-action--restored') })
+          .filter({ has: activityAction(page, 'restored') })
           .first()
       ).toBeVisible({ timeout: 5000 });
       await screenshot(page, 'taxon-07-activity-shows-deleted-and-restored');
@@ -890,7 +890,7 @@ test.describe('Max-boundary users', () => {
       await expect(nameInput).toHaveValue(user.name, { timeout: 5000 });
       await screenshot(adminPage, `${prefix}-${kind}-user-name-100`);
       const activityList = await openEntityActivity(adminPage, '.user-history-button');
-      await expect(activityList.locator('.entity-activity-action--created').first()).toBeVisible({ timeout: 5000 });
+      await expect(activityAction(activityList, 'created').first()).toBeVisible({ timeout: 5000 });
       await screenshot(adminPage, `${prefix}-${kind}-user-activity-created`);
       await closeUserOverlay(adminPage);
       await clearUserFilter(adminPage);

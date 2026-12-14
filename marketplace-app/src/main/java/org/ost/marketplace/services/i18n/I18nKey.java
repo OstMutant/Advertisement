@@ -332,8 +332,7 @@ public enum I18nKey {
     AUDIT_CHANGES_FIELD_CHANGED("audit.changes.field.changed"),
     AUDIT_CHANGES_MEDIA_CHANGED("audit.changes.media.changed"),
     AUDIT_VALUE_TRUNCATED("audit.value.truncated"),
-    AUDIT_CHANGES_SHOW_MORE("audit.changes.show.more"),
-    AUDIT_CHANGES_SHOW_LESS("audit.changes.show.less"),
+    AUDIT_CHANGES_VALUE_TOGGLE("audit.changes.value.toggle"),
     AUDIT_CHANGES_NO_MEDIA("audit.changes.no.media"),
 
     // Unified Actions
@@ -388,6 +387,7 @@ public enum I18nKey {
     PAGINATION_LAST("pagination.last"),
     PAGINATION_INDICATOR("pagination.indicator"),
     PAGINATION_COUNT("pagination.count"),
+    PAGINATION_COUNT_LABEL("pagination.count.label"),
 
     QUERY_STATUS_FILTERS_PREFIX("query.status.filters.prefix"),
     QUERY_STATUS_FILTERS_NONE("query.status.filters.none"),

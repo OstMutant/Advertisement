@@ -74,6 +74,8 @@ public class PaginationBar extends HorizontalLayout implements I18nParams {
         });
 
         resultCount.addClassName("pagination-count");
+        resultCount.getElement().setAttribute("role", "status");
+        resultCount.getElement().setAttribute("aria-label", i18nService.get(PAGINATION_COUNT_LABEL));
         add(firstButton, prevButton, pageIndicator, nextButton, lastButton, resultCount);
         updateUI();
     }

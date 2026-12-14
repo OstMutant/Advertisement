@@ -13,6 +13,6 @@ public class UiTextField extends TextField {
         setPlaceholder(placeholder);
         if (maxLength > 0) setMaxLength(maxLength);
         setRequired(required);
-        getElement().setAttribute("data-testid", testId);
+        setTestId(testId);
     }
 }

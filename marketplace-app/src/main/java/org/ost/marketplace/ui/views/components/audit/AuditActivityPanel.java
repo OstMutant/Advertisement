@@ -1,8 +1,8 @@
 package org.ost.marketplace.ui.views.components.audit;
 import org.ost.marketplace.services.i18n.I18nKey;
 
-import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.html.ListItem;
+import com.vaadin.flow.component.html.UnorderedList;
 import com.vaadin.flow.spring.annotation.SpringComponent;
 import jakarta.annotation.PostConstruct;
 import lombok.NonNull;
@@ -25,7 +25,7 @@ import java.util.function.LongConsumer;
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
-public class AuditActivityPanel extends Div
+public class AuditActivityPanel extends UnorderedList
         implements Configurable<AuditActivityPanel, AuditActivityPanel.Parameters>,
                    Initialization<AuditActivityPanel> {
 
@@ -47,6 +47,8 @@ public class AuditActivityPanel extends Div
     @PostConstruct
     public AuditActivityPanel init() {
         addClassName("entity-activity-list");
+        // list-style: none drops the list role in Safari/VoiceOver, so the role is stated explicitly
+        getElement().setAttribute("role", "list");
         return this;
     }
 
@@ -70,9 +72,9 @@ public class AuditActivityPanel extends Div
         return this;
     }
 
-    private Span emptyState() {
-        Span span = new Span(i18n.get(I18nKey.AUDIT_HISTORY_EMPTY));
-        span.addClassName("entity-activity-empty");
-        return span;
+    private ListItem emptyState() {
+        ListItem item = new ListItem(i18n.get(I18nKey.AUDIT_HISTORY_EMPTY));
+        item.addClassName("entity-activity-empty");
+        return item;
     }
 }

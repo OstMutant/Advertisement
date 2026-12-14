@@ -7,7 +7,8 @@
  * Usage: None -- a library only, required by spec files (see Input).
  * Uses: @playwright/test (expect), ../_helpers (screenshot, assertComputedColor, assertRightAligned,
  *   closeNotification, accountOverlay, notificationContainer, visibleOverlay), ./entity-activity.flow (openEntityActivity,
- *   closeEntityActivity, activityRow, activityVersion, activityChanges, activityAction).
+ *   closeEntityActivity, activityRow, activityMeta, activityVersion, activityUser, activityTime, activityChanges,
+ *   activityChangesItemUnchanged, activityAction).
  * Env: None.
  * Input: required by 02-marketplace-authentication-flow.spec.js, 03-marketplace-promotion-flow.spec.js,
  *   04-provider-profile-flow.spec.js, 07-marketplace-delete-flow.spec.js, and by
@@ -22,7 +23,7 @@
 const { expect } = require('@playwright/test');
 const { screenshot, assertComputedColor, assertRightAligned, accountOverlay, notificationContainer } = require('../_helpers');
 const { closeNotification, visibleOverlay } = require('../_helpers');
-const { openEntityActivity, closeEntityActivity, activityRow, activityVersion, activityChanges, activityAction } = require('./entity-activity.flow');
+const { openEntityActivity, closeEntityActivity, activityRow, activityMeta, activityVersion, activityUser, activityTime, activityChanges, activityChangesItemUnchanged, activityAction } = require('./entity-activity.flow');
 
 // Expected computed colors per role -- must match user-grid.css's role badge colors exactly.
 const ROLE_COLOR = {
@@ -226,10 +227,10 @@ async function runPromoteUserFlow(page, expect, user, { role = null, name = null
   await expect(activityAction(row0)).toContainText(/updated/i);
   await expect(activityVersion(row0)).toContainText('v2');
   // The actor name and the timestamp must both sit flush against the row's right edge.
-  const meta0 = row0.locator('.entity-activity-meta');
-  await assertRightAligned(expect, meta0.locator('.entity-activity-time'), meta0);
-  const userBox = await meta0.locator('.entity-activity-user').boundingBox();
-  const timeBox = await meta0.locator('.entity-activity-time').boundingBox();
+  const meta0 = activityMeta(row0);
+  await assertRightAligned(expect, activityTime(meta0), meta0);
+  const userBox = await activityUser(meta0).boundingBox();
+  const timeBox = await activityTime(meta0).boundingBox();
   expect(userBox.x, 'actor name must sit to the left of the timestamp, both on the right side of the row').toBeLessThan(timeBox.x);
   expect(timeBox.x - (userBox.x + userBox.width), 'actor name and timestamp must be adjacent, not far apart').toBeLessThan(20);
   const changes0 = activityChanges(row0);
@@ -238,7 +239,7 @@ async function runPromoteUserFlow(page, expect, user, { role = null, name = null
   await expect(changes0).toContainText(role);
   await expect(changes0).toContainText(user.name);
   await expect(changes0).toContainText(user.email);
-  await expect(row0.locator('.entity-activity-changes-item--unchanged').first()).toBeVisible();
+  await expect(activityChangesItemUnchanged(row0).first()).toBeVisible();
 
   const row1 = activityRow(activityList).nth(1);
   await expect(activityAction(row1)).toContainText(/created/i);

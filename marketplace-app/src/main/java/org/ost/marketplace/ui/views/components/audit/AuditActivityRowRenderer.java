@@ -3,6 +3,7 @@ import org.ost.marketplace.services.i18n.I18nKey;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.ListItem;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
@@ -48,8 +49,8 @@ public class AuditActivityRowRenderer implements Initialization<AuditActivityRow
     @Override
     public AuditActivityRowRenderer init() { return this; }
 
-    Div buildRow(@NonNull AuditActivityItemDto<? extends AuditableSnapshot> h, @NonNull RowContext ctx, @NonNull RenderConfig cfg) {
-        Div row = new Div();
+    ListItem buildRow(@NonNull AuditActivityItemDto<? extends AuditableSnapshot> h, @NonNull RowContext ctx, @NonNull RenderConfig cfg) {
+        ListItem row = new ListItem();
         row.addClassName("entity-activity-row");
 
         row.add(metaRow(h, ctx));
@@ -70,6 +71,7 @@ public class AuditActivityRowRenderer implements Initialization<AuditActivityRow
         Div meta = new Div(versionSpan(h.version()), actionSpan(h.actionType()),
                 changedBySpan(ctx.actorNames().getOrDefault(h.actorId(), "")), timeSpan(h.createdAt()));
         meta.addClassName("entity-activity-meta");
+        meta.setTestId("entity-activity-meta");
         return meta;
     }
 
@@ -95,6 +97,7 @@ public class AuditActivityRowRenderer implements Initialization<AuditActivityRow
     private static Span versionSpan(int version) {
         Span span = new Span("v" + version);
         span.addClassName("entity-activity-version");
+        span.setTestId("entity-activity-version");
         return span;
     }
 
@@ -102,18 +105,21 @@ public class AuditActivityRowRenderer implements Initialization<AuditActivityRow
         Span span = new Span(i18n.get(I18nKey.forAction(actionType)));
         span.addClassName("entity-activity-action");
         span.addClassName("entity-activity-action--" + actionType.name().toLowerCase());
+        span.setTestId("entity-activity-action-" + actionType.name().toLowerCase());
         return span;
     }
 
     private static Span changedBySpan(String userName) {
         Span span = new Span(userName);
         span.addClassName("entity-activity-user");
+        span.setTestId("entity-activity-user");
         return span;
     }
 
     private Span timeSpan(Instant createdAt) {
         Span span = new Span(formatter.formatInstantHuman(createdAt));
         span.addClassName("entity-activity-time");
+        span.setTestId("entity-activity-time");
         return span;
     }
 

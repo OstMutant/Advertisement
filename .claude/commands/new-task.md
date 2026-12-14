@@ -45,6 +45,10 @@ Steps:
    <concrete way(s) to get there — more than one option with trade-offs where a real choice
      exists, not just a single unexamined path>
 
+   ## Structure and status
+
+   <the task's tree per `.claude/rules/backlog-tasks.md` "Task structure tree"; every node `⬜` at creation>
+
    ## Related
 
    <cross-references to related tasks/ADRs/CLAUDE.md sections already surfaced in conversation>

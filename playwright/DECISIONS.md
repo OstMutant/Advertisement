@@ -77,25 +77,62 @@ already uses.
 
 ---
 
-## ADR-001: data-testid convention for form field selectors
+## ADR-001: data-testid convention for elements the tests find without a role
 **Status:** Accepted
+
+**Changed:** 2026-12-14
 
 **Verified:** 2026-11-15
 
 **Applied:** 1
 
 **Context:** Vaadin's Shadow DOM makes CSS-class selectors fragile and theme-dependent.
-Stable, intent-expressing selectors are needed that survive theming changes.
+A CSS class is styling, not a contract: renaming one breaks tests that never cared about
+styling. Playwright's own locator order is role and accessible name, then label or visible
+text, then a test id, with CSS and XPath last.
 
-**Decision:** All `Ui*` field components (`UiTextField`, `UiPasswordField`, `UiEmailField`,
-`UiTextArea`, `UiComboBox`) set `data-testid` on their root element in their constructor.
-The value is the `I18nKey` name converted to kebab-case
-(e.g. `SIGNUP_EMAIL_LABEL` → `"signup-email-label"`).
+**Decision:** Elements are found in this order: role and accessible name; label or visible
+text; a test id; a raw selector only where none of these fits.
+- Accessibility first: before a test id is added, the element is checked for a role it
+  should have. A missing or misleading role or accessible name is fixed in the application
+  (a close button named after its overlay, a `role="alert"` shared by a notification and a
+  field error), never hidden behind a test id.
+- A test id is allowed on two kinds of element: a structural, non-interactive element with
+  no role or name (container, feed row, gallery item, pagination count), and a form field
+  whose inner control sits behind a Shadow DOM (every `Ui*` field and the combo boxes and
+  selects built beside them). Any other interactive element is found by role and name.
+  Narrowing a locator by chaining or `filter` is tried before a new id.
+- Naming: the `Ui*` field components keep the `I18nKey` name converted to kebab-case
+  (`SIGNUP_EMAIL_LABEL` becomes `"signup-email-label"`); every other element, fields
+  included, uses `<area>-<element>` in kebab case, never an `I18nKey` and never derived
+  from user data.
+- Setting: only through `Component.setTestId`, at the moment the component is created; a
+  `Ui*` field sets it in its constructor, never in `init()`. A hand-written
+  `setAttribute("data-testid", …)` or a local constant for the attribute name is not used.
+- A raw selector that stays is only one where an id adds nothing; it stays counted by the
+  lint ratchet and is never hidden from it.
 
 **Consequences:**
-- Playwright selects via `page.getByTestId('signup-email-label').locator('input')` —
-  note the inner `input` selector due to Shadow DOM.
-- `data-testid` must be set in the constructor, never in `init()`.
+- Playwright selects via `page.getByTestId('signup-email-label').locator('input')` for a
+  `Ui*` field — note the inner `input` selector due to Shadow DOM — and via
+  `page.getByTestId('<area>-<element>')` for a structural element.
+- The existing hand-set ids move to `setTestId`; the Java tests that read the
+  `data-testid` attribute keep working because the attribute is the same.
+- The raw-selector count of the lint falls with each migrated family and its limit is only
+  lowered, never raised.
+
+**Rejected alternatives:**
+- Wrapping raw selectors in functions only: the count falls, the CSS class stays the
+  contract.
+- A test id on every element, no raw selector left: ids added for their own sake, and a
+  test id can hide an element with a missing role.
+- `setId` (an `#id` selector): an id must be unique on the page, rows and cards repeat.
+
+**History:**
+- 2026-12-14: was a convention for the `Ui*` form fields only, set by hand on their root
+  element; now covers every element found without a role, with the order of preference,
+  the naming scheme and `Component.setTestId`; reason: a CSS class is styling, not a
+  contract.
 
 ---
 
