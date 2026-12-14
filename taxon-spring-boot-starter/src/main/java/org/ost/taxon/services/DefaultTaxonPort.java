@@ -80,7 +80,7 @@ public class DefaultTaxonPort implements TaxonPort {
 
     @Override
     public List<TaxonDto> getAllByType(@NonNull TaxonType type, @NonNull Locale locale) {
-        return getPageByType(type, locale, TaxonFilterDto.empty(), Pageable.unpaged(Sort.by("id")));
+        return getPageByType(type, locale, TaxonFilterDto.empty(), Pageable.unpaged(Sort.by(TaxonDto.Fields.name)));
     }
 
     @Override

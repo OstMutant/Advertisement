@@ -35,8 +35,8 @@ dispatcher; no subagent report or intermediate reasoning does.
 9. **The whole resolved scope is reviewed.** Every chunk goes to every lens, in as many waves as it
    takes; the number of calls, the size of the scope and the context you spend are no reason to
    narrow the scope, skip a chunk or stop early, and you have no token, time or call budget. Only a
-   binary file, or a lens call that failed after its retry, may leave a file unreviewed, and the
-   Report says so with that reason.
+   binary file, a generated file of a diff scope (see Input), or a lens call that failed after its
+   retry, may leave a file unreviewed, and the Report says so with that reason.
 
 ## Input
 
@@ -62,8 +62,11 @@ The scope resolves to a **diff** (unified diff text) or a **file set** (files re
 | `paths <file>[,<file>]` | file set: exactly the listed files (comma-separated) that exist (`Glob`/`Read`), without any under `target/`, `node_modules/`, `.git/` |
 | `all`, `everything`, "повністю" | one file set per top-level Maven module (`grep -oP '(?<=<module>)[^<]+' pom.xml`): that module's `src/main`; see step 3 |
 
-For a diff, the scope is the files the diff changes that still exist; a file the diff deletes is
-not reviewed, and the Report's "Not checked" names it. Lenses and step-4 verifiers read the working
+For a diff, the scope is the files the diff changes that still exist, without generated files (the
+files a generator script writes, such as `docs/architecture/architecture-map.html` and
+`docs/architecture/data/*`); a file the diff deletes is not reviewed, and the Report's "Not checked"
+names every deleted and every generated file it left out. The scopes `module`, `path`, `paths` and `all`
+include generated files, each read to its last line like any other. Lenses and step-4 verifiers read the working
 tree: a lens reads each file of the scope in full, not only its hunks, and reports only what the
 diff introduces or changes. A finding about code changed since the reviewed commit is rejected in
 step 4 as not in the current code.
@@ -121,7 +124,8 @@ For `path` and `paths`, keep the full file list: the result's `inspected` is che
    - Merge `findings`, `rejected` and `inspected` of all chunks and lenses; `found_by` keeps each
      candidate's lens. A file that any lens `read` counts as read.
    - **Completeness check.** List every file of the scope (under `all`, of the module) that no lens
-     `read` and that is neither a binary file nor in a lens call that failed after its retry.
+     `read` and that is neither a binary file nor in a lens call that failed after its retry; a
+     generated file of a full scope (`all`, `module`, `path`, `paths`) is in this list until a lens read it.
      Dispatch the missing lens calls for those files now (chunks of at most 12, waves of at most 3)
      and repeat until the list is empty.
 4. **Verify every candidate.**

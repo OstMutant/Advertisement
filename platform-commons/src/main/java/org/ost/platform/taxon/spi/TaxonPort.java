@@ -22,7 +22,7 @@ import java.util.Set;
  */
 public interface TaxonPort {
 
-    /** Replaces an entity's taxon assignments in one transaction; an unknown id or one listed under another type (a soft-deleted id counts) throws {@code IllegalArgumentException} and changes nothing, and a type absent from the map means none. */
+    /** Replaces an entity's taxon assignments in one transaction; an unknown id or one listed under another type throws {@code IllegalArgumentException} and changes nothing, a soft-deleted id is accepted, and a type absent from the map means none. */
     void replaceAssignments(@NonNull EntityType entityType, @NonNull Long entityId,
                             @NonNull Map<TaxonType, Set<Long>> idsByType);
 
@@ -35,7 +35,7 @@ public interface TaxonPort {
                                              @NonNull Set<Long> entityIds,
                                              @NonNull Locale locale);
 
-    /** All active entries of a given taxon type, localised. */
+    /** All active entries of a given taxon type, localised and ordered by name as the locale reads it (the ICU collation of Ukrainian, the root ICU collation of any other language, the entry id breaking ties). */
     List<TaxonDto> getAllByType(@NonNull TaxonType type, @NonNull Locale locale);
 
     /** Resolves a specific entry by id, soft-deleted entries included. */

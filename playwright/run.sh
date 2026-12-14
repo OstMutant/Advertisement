@@ -5,7 +5,7 @@
 #   actually has data (stops the app around the reset, restarts it after), syncs spec/flow/helper
 #   files and playwright.config.js into the container via `docker cp` (volume mounts don't work when
 #   the caller is itself a container), runs the tests, then copies the HTML report back out.
-#   Reuses `pw-runner` across calls -- the `playwright`/`@playwright/test` npm packages are only
+#   Reuses `pw-runner` across calls (recreated from the pinned image when it is not running) -- the `playwright`/`@playwright/test` npm packages are only
 #   installed once (skipped on later runs if already present), and the pinned npm package version
 #   must match the container's own pre-baked Playwright browser version (both hardcoded here as
 #   PLAYWRIGHT_VERSION -- bump both together, never independently).
@@ -30,10 +30,10 @@
 #   scripts/utils/agentic-output.sh (emit_agentic_success_block/emit_agentic_error_block), scripts/utils/project-label.sh,
 #   scripts/utils/env-file.sh (read_env_value),
 #   scripts/utils/session-id.sh (write_session_info), scripts/utils/docker-pull-retry.sh (docker_pull_missing_retry),
-#   scripts/utils/clock-jump.sh (clock_tick_start/clock_tick_check).
+#   scripts/utils/wait-for-app.sh (wait_for_app_ready).
 # Env: APP_URL (default http://localhost:8081), APP_CONTAINER (marketplace-app), PW_CONTAINER
 #   (pw-runner), DB_PORT (5432), DB_USER (experiments_user), DB_NAME (experiments) -- all
-#   overridable, used by scripts/ci/dagu/ci.yaml's e2e step for its isolated e2e stack.
+#   overridable, used by the CI runner's e2e step for its isolated e2e stack.
 #   TEST_REPORTS_VOLUME (default test-reports) -- the Docker volume mounted at /reports of pw-runner.
 #   ADMIN_EMAIL, ADMIN_PASSWORD (default: the repo-root .env values) -- forwarded into the
 #   pw-runner container for the adminEn test user.
@@ -62,6 +62,9 @@
 #   ESLint output goes straight to stdout; it installs the package.json devDependencies and leaves
 #   the scratch directories /lint (e2e lint) and /lint-page (page lint, the joined page script) in pw-runner. --shot produces no HTML report/run.log either -- only
 #   scripts/logs/playwright/shots/<name>.png, a look-at-a-page image, not a test result.
+#   Every test run first kills stale Playwright processes inside pw-runner and deletes /tmp/e2e,
+#   /tmp/playwright.config.js, /tmp/test-results, /tmp/*.spec.js and /reports/playwright there, so the
+#   previous HTML report is gone before the new one is written.
 # Returns: 0 if the Playwright run passes; non-zero if the app container isn't found/doesn't start,
 #   the DB reset fails, or any test fails. Also prints a single-line AGENTIC_SUCCESS_BLOCK JSON
 #   marker on a clean finish, or an AGENTIC_ERROR_BLOCK JSON marker
@@ -79,7 +82,7 @@ source "$ROOT/scripts/utils/project-label.sh"
 source "$ROOT/scripts/utils/env-file.sh"
 source "$ROOT/scripts/utils/session-id.sh"
 source "$ROOT/scripts/utils/docker-pull-retry.sh"
-source "$ROOT/scripts/utils/clock-jump.sh"
+source "$ROOT/scripts/utils/wait-for-app.sh"
 
 # ── Parse args ───────────────────────────────────────────────────────────────
 UX=""
@@ -242,26 +245,17 @@ if [ "$STATUS" != "running" ]; then
   echo "Starting $APP_CONTAINER..."
   log_orchestrator "Starting $APP_CONTAINER..."
   docker start "$APP_CONTAINER"
-  echo "Waiting for startup (tailing logs)..."
-  ticks=0
-  clock_tick_start
-  while true; do
-    if docker logs "$APP_CONTAINER" 2>&1 | grep -q "Started Application"; then
-      echo "App ready."
-      log_orchestrator "App ready."
-      break
-    fi
-    if [ "$ticks" -ge 60 ]; then
-      echo "ERROR: startup timed out"
-      log_orchestrator "ERROR: startup timed out"
-      docker logs --tail=40 "$APP_CONTAINER"
-      emit_agentic_error_block "transient" "true" "start-app" "$APP_CONTAINER did not report 'Started Application' within the startup timeout."
-      exit 1
-    fi
-    sleep 2
-    ticks=$((ticks + 1))
-    clock_tick_check 2
-  done
+  echo "Waiting for startup (readiness probe)..."
+  if wait_for_app_ready "$APP_URL"; then
+    echo "App ready."
+    log_orchestrator "App ready."
+  else
+    echo "ERROR: startup timed out"
+    log_orchestrator "ERROR: startup timed out"
+    docker logs --tail=40 "$APP_CONTAINER"
+    emit_agentic_error_block "transient" "true" "start-app" "$APP_CONTAINER did not report readiness UP within the startup timeout."
+    exit 1
+  fi
 else
   curl -s --max-time 5 "$APP_URL" >/dev/null 2>&1 \
     || { echo "ERROR: $APP_CONTAINER running but not responding"; log_orchestrator "ERROR: $APP_CONTAINER running but not responding"; docker logs --tail=30 "$APP_CONTAINER"; emit_agentic_error_block "transient" "true" "check-app-container" "$APP_CONTAINER is running but not responding on $APP_URL."; exit 1; }
@@ -283,29 +277,25 @@ if [ -n "$DB_CONTAINER" ]; then
     echo "Database has data — stopping app, resetting, restarting..."
     log_orchestrator "Database has data — stopping app, resetting, restarting..."
     docker stop "$APP_CONTAINER" >/dev/null
-    DB_NAME="$DB_NAME" DB_USER="$DB_USER" bash "$ROOT/scripts/deploy-and-run/reset.sh" --container "$DB_CONTAINER"
-    RESTART_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    if ! DB_NAME="$DB_NAME" DB_USER="$DB_USER" bash "$ROOT/scripts/deploy-and-run/reset.sh" --container "$DB_CONTAINER"; then
+      echo "ERROR: database reset failed"
+      log_orchestrator "ERROR: database reset failed"
+      docker start "$APP_CONTAINER" >/dev/null
+      emit_agentic_error_block "transient" "true" "reset-db" "The database reset failed; $APP_CONTAINER was started again without waiting, the database may be partly reset."
+      exit 1
+    fi
     docker start "$APP_CONTAINER" >/dev/null
     echo "Waiting for application to restart..."
-    ticks=0
-    clock_tick_start
-    while true; do
-      if docker logs "$APP_CONTAINER" --since "$RESTART_AT" 2>&1 | grep -q "Started Application"; then
-        echo "App ready."
-        log_orchestrator "App ready."
-        break
-      fi
-      if [ "$ticks" -ge 60 ]; then
-        echo "ERROR: restart timed out"
-        log_orchestrator "ERROR: restart timed out"
-        docker logs --tail=40 "$APP_CONTAINER"
-        emit_agentic_error_block "transient" "true" "restart-app" "$APP_CONTAINER did not report 'Started Application' within the restart timeout after the DB reset."
-        exit 1
-      fi
-      sleep 2
-      ticks=$((ticks + 1))
-      clock_tick_check 2
-    done
+    if wait_for_app_ready "$APP_URL"; then
+      echo "App ready."
+      log_orchestrator "App ready."
+    else
+      echo "ERROR: restart timed out"
+      log_orchestrator "ERROR: restart timed out"
+      docker logs --tail=40 "$APP_CONTAINER"
+      emit_agentic_error_block "transient" "true" "restart-app" "$APP_CONTAINER did not report readiness UP within the restart timeout after the DB reset."
+      exit 1
+    fi
   fi
 else
   echo "WARNING: No postgres container found on port $DB_PORT — test accounts may not exist."

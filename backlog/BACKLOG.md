@@ -20,7 +20,6 @@ Priority: **Top** is taken next, **Before public launch** before any public traf
 | Priority | Tier | Task |
 |---|---|---|
 | Top | 🔵 | [improvement-277](tasks/improvement-277-e2e-test-ids-and-test-code-refactoring.md) — E2E tests: test ids for elements without a role (`getByTestId` instead of raw CSS) and a refactoring of the test code |
-| Top | 🟡 | [improvement-274](tasks/improvement-274-minor-review-fixes-mcp-challenge-taxon-locale-catalog-promotion-lint-count.md) — Minor review fixes: the MCP sign-in challenge, the taxon locale, the catalog promotion status, the Playwright lint count (the CI is red) |
 | Top | 🟡 | [improvement-278](tasks/improvement-278-no-restore-button-on-a-deleted-advertisement-whose-owner-is-deleted.md) — No restore button on a deleted advertisement whose owner is deleted (the server always refuses it) |
 | Idea | — | [improvement-273](tasks/improvement-273-ai-workflow-ideas-acceptance-by-plan-criteria-measurement-json-handoff-progress-check.md) — AI workflow ideas: acceptance by plan criteria, measurement, JSON handoff, `progress.md` check |
 | Top | 🟢 | [improvement-272](tasks/improvement-272-the-media-matrix-scenario-test-covers-the-owner-role-and-the-gallery-list-for-every-role.md) — Media matrix test: the owner role and the gallery list for every role |

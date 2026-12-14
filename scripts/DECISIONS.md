@@ -388,6 +388,8 @@ because navigation convenience outweighs one home for every script in this narro
 ## ADR-003: deploy-and-run.sh startup detection
 **Status:** Accepted
 
+**Applied:** 1
+
 **Verified:** 2026-11-15
 
 **Context:** Polling `docker logs` repeatedly wastes cycles and adds arbitrary sleep delays if

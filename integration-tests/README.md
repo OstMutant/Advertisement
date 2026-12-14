@@ -134,7 +134,7 @@ Paths are relative to that package; the `levelN/` prefix is the test level. Clas
 | `level1/taxon/TaxonAssignmentRepositoryTest` | Testcontainers + Spring | `TaxonAssignmentRepository` on real PostgreSQL: idempotent `assign`, `unassign`, the entity lookups and `countByTaxonIds` |
 | `level1/taxon/TaxonAssignmentServiceTest` | Plain JUnit + Mockito | `TaxonAssignmentService.replaceAssignments` refuses an unknown taxon id and an id of another type than listed and assigns nothing, assigns each new id when all are as listed, and clears the type absent from the map |
 | `level1/taxon/TaxonCategoryAndCityPredicateTest` | Testcontainers + Spring | The predicate `Taxon` builds for a consumer's statement, run against a table the test owns, the way a consumer appends it |
-| `level1/taxon/TaxonPortManagementPageTest` | Testcontainers + Spring | `TaxonPort.getPageByType` and `countByType` agree on a filter and return localised entries with their times; `getUsageCounts` counts only the given ids |
+| `level1/taxon/TaxonPortManagementPageTest` | Testcontainers + Spring | `TaxonPort.getPageByType` and `countByType` agree on a filter and return localised entries with their times, the name sort and the name filter work in either language, `getAllByType` follows the alphabet of the requested locale; `getUsageCounts` counts only the given ids |
 | `level1/taxon/TaxonPortTranslationFallbackTest` | Testcontainers + Spring | The translation fallback of `TaxonPort.findById` (requested locale, default locale, first available, blank), tested through the public port |
 | `level1/taxon/TaxonRepositoryTest` | Testcontainers + Spring | `TaxonRepository`: the bulk lookups include soft-deleted rows, the stale-version save, soft delete and restore, and the page and count of `findAllByType` with its sort and its name, state and period filters |
 | `level1/taxon/TaxonRestoreConcurrencyTest` | Testcontainers + Spring | Two sessions restoring the same deleted taxon at once: the one that waits for the row changes nothing and the version grows once |
@@ -277,6 +277,14 @@ comparison building `ChangeEntry.FieldChange` records.
 | `findAllByType_nameFilter_matchesAPartOfTheNameInAnyLanguage_ignoringCase` | The name filter matches a part of a name in any language, ignoring case |
 | `findAllByType_nameFilter_treatsLikeCharactersAsText` | `%` and `_` in the name filter are matched as text |
 | `findAllByType_sortByName_ordersByTheEnglishName_ignoringCase` | The name sort orders by the English name, ignoring case |
+| `findAllByType_sortByName_followsTheAlphabetOfTheRequestedLocale` | Seven entries created out of order come back in the Ukrainian alphabet for `uk` and in the English one for `en` |
+| `findAllByType_sortByName_descending_reversesTheOrder` | A descending name sort reverses the Ukrainian order |
+| `findAllByType_sortByName_regionLocale_isTheSameAsItsLanguage` | `uk-UA` sorts as `uk` |
+| `findAllByType_sortByName_languageWithoutOwnCollation_usesTheFallbackNamesInTheRootOrder` | A language without its own collation (German, the root locale) sorts the fallback names in the root order |
+| `findAllByType_sortByName_withoutTheRequestedTranslation_usesTheFallbackNameThenAnyName` | An entry without the requested translation sorts by the fallback name, then by any name |
+| `findAllByType_sortByName_withoutAnyTranslation_isLastInBothDirections` | An entry with no translation at all comes last in both directions |
+| `findAllByType_sortByName_inUkrainian_ignoresCase` | The Ukrainian sort ignores case |
+| `findAllByType_sortByName_equalNames_areOrderedByIdNewestFirst` | Equal names are ordered by id, newest first |
 | `findAllByType_andCount_filterByCreatedAndUpdatedPeriods_boundsIncluded` | The created and updated period filters include their bounds and narrow the page and the count alike |
 
 ### `level1/taxon/TaxonPortManagementPageTest`
@@ -284,6 +292,9 @@ comparison building `ChangeEntry.FieldChange` records.
 | Test | Verifies |
 |---|---|
 | `getPageByType_andCountByType_agreeOnTheFilter_andReturnLocalisedEntriesWithTimes` | The page and the count apply the same filter, and an entry carries its name in the requested locale and its creation and update times |
+| `getPageByType_sortedByName_showsAndOrdersTheNamesOfTheRequestedLocale` | A page sorted by name shows the names of the requested locale and orders them by it |
+| `getAllByType_ordersTheNamesOfTheRequestedLocaleAsItsAlphabetReadsThem` | `getAllByType` returns seven entries created out of order in the Ukrainian alphabet for `uk` and in the English one for `en` |
+| `getPageByType_nameFilterInEitherLanguage_showsTheNamesAndOrderOfTheRequestedLocale` | A name filter written in either language finds the entry, which is shown with the name and in the order of the requested locale, and the count agrees |
 | `getUsageCounts_countsOnlyTheGivenIds` | Usage counts cover only the ids asked for |
 
 ### `level1/taxon/TaxonPortTranslationFallbackTest`

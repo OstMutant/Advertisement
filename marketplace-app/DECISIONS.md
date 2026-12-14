@@ -513,7 +513,7 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Verified:** 2026-12-09
 
-**Applied:** 6
+**Applied:** 7
 
 **Also affects:** marketplace-rest-api
 
@@ -847,7 +847,7 @@ cast; verified it was real and genuinely not already closed by ADR-058, which on
 
 **Status:** Accepted
 
-**Applied:** 1
+**Applied:** 2
 
 **Changed:** 2026-12-01
 
@@ -3110,6 +3110,8 @@ job in a different starter with no cross-starter ordering guarantee.
 later, narrower change (shared base class behind two still-separate bean classes) that does not
 reopen it.
 
+**Applied:** 1
+
 **Verified:** 2026-12-13
 
 **Context:** Local service listings are geo-first ("плиточник у Луцьку" is a real query shape); without a city
@@ -3401,6 +3403,8 @@ to read-time display composition in `marketplace-orchestrator`, which resolves l
 `AdvertisementEnrichmentService` was renamed/relocated to `marketplace-orchestrator`'s
 `AdvertisementDisplayEnrichmentService` (see ADR-073). This entry's own reasoning for extracting
 enrichment out of `AdvertisementService` still holds — only the exact signature/location changed.
+
+**Applied:** 1
 
 **Context:** `/deep-review full` (2026-07-29) found
 `AdvertisementService.findById()` hardcoded `Locale.ENGLISH` for category/city enrichment, while

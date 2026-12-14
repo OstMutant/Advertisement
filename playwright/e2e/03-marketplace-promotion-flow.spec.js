@@ -28,16 +28,17 @@
  *     outer breadcrumb, timeline created/updated entries with all 4 fields in the diff.
  *   - "adminEn edits a city -- ...": save with activity v2, restore from v1, outer breadcrumb.
  *   - "adminEn deletes and restores a category -- ...": delete, struck-through chip in an
- *     advertisement's view and activity diff, restore, deleted and restored events in activity.
+ *     advertisement's view and activity diff, restore, deleted and restored events in activity, a title
+ *     with markup shown as text in the activity diff.
  *   - "adminEn browses cities -- ...": 21 cities in two pages sorted by name, delete the only entry of page
  *     two, state filter, a Ukrainian name, created period, name sort reversed, a refresh offer after another
  *     entry was added, and the own page size of 5.
  *   - "Ukrainian administrator browses categories -- ...": names in Ukrainian in the order of the Ukrainian
- *     alphabet, the reverse order, the name filter by an English part of a name.
+ *     alphabet, the reverse order, the name filter by an English part of a name, the API list in the same order.
  *   - "Ukrainian administrator creates and edits a city -- ...": create, then two saves in one edit form, each
  *     showing the Ukrainian name.
  *   - "administrator switches to Ukrainian on the Reference Data tab -- ...": the same categories in the English
- *     order, then in the Ukrainian order after the switch.
+ *     order, then in the Ukrainian order after the switch, and the filter by an English part still finding them.
  *   - boundary (PW_FULL): "maxEn/maxUk signs up -- 100-char name accepted, ...".
  * Usage: run via the Playwright test runner -- `bash playwright/run.sh 03-marketplace-
  *   promotion-flow --ux` (runs alone or with any other spec), or as part of the full e2e suite
@@ -755,7 +756,7 @@ test.describe('Promotion flow', () => {
     });
   });
 
-  test('Ukrainian administrator browses categories — names in Ukrainian in the order of the Ukrainian alphabet, the reverse order, name filter by an English part', async ({ pageAs, createUser, request, unique }) => {
+  test('Ukrainian administrator browses categories — names in Ukrainian in the order of the Ukrainian alphabet, the reverse order, name filter by an English part, the API list in the same order', async ({ pageAs, createUser, request, unique }) => {
     const admin = await createUser({ role: 'ADMIN', locale: 'uk' });
     const ukToken = unique('Алфавіт');
     const enToken = unique('Alphabet');
@@ -788,6 +789,13 @@ test.describe('Promotion flow', () => {
       await findTaxons(page, 'category', `${enToken} Auto`);
       await expect(names).toHaveText([`${ukToken} Авто`], { timeout: 8000 });
     });
+
+    await test.step('the API list of categories shows the same order', async () => {
+      const response = await request.get('/api/taxons?type=CATEGORY&locale=uk');
+      expect(response.status()).toBe(200);
+      const own = (await response.json()).map(taxon => taxon.name).filter(name => name.startsWith(ukToken));
+      expect(own).toEqual(ukrainianOrder);
+    });
   });
 
   test('Ukrainian administrator creates and edits a city — create, then two saves in one edit form, each showing the Ukrainian name', async ({ pageAs, createUser, unique }) => {
@@ -819,7 +827,7 @@ test.describe('Promotion flow', () => {
     });
   });
 
-  test('administrator switches to Ukrainian on the Reference Data tab — the same categories in the English order, then in the Ukrainian order', async ({ pageAs, createUser, request, unique }) => {
+  test('administrator switches to Ukrainian on the Reference Data tab — the same categories in the English order, then in the Ukrainian order, the filter by an English part finds the entries shown in Ukrainian', async ({ pageAs, createUser, request, unique }) => {
     const admin = await createUser({ role: 'ADMIN' });
     const ukToken = unique('Порядок');
     const enToken = unique('Order');
@@ -843,6 +851,13 @@ test.describe('Promotion flow', () => {
       const view = await findTaxons(page, 'category', ukToken);
       await expect(taxonRowName(view)).toHaveText([`${ukToken} Авто`, `${ukToken} Гараж`, `${ukToken} Яблуко`], { timeout: 8000 });
       await screenshot(page, 'taxon-uk-02-after-switch');
+    });
+
+    await test.step('after the switch the filter by an English part finds the same entries, shown in Ukrainian', async () => {
+      const all = await findTaxons(page, 'category', enToken);
+      await expect(taxonRowName(all)).toHaveText([`${ukToken} Авто`, `${ukToken} Гараж`, `${ukToken} Яблуко`], { timeout: 8000 });
+      const one = await findTaxons(page, 'category', `${enToken} Zebra`);
+      await expect(taxonRowName(one)).toHaveText([`${ukToken} Авто`], { timeout: 8000 });
     });
   });
 });

@@ -48,6 +48,12 @@ A green lint step, an MCP answer a client can act on, one locale rule for the ta
      - Not role candidates, checked: `vaadin-dialog-overlay` (the role locator broke two tests), the close icon (the button name is the label of its overlay: Cancel, Users, Home; forms also hold a real Cancel button), `.overlay__breadcrumb-back` (tests count breadcrumb segments, and a role locator matches every button), `input`/`textarea` (the inner field of a Vaadin component, the documented way to fill it). The names "Home" and "Users" on the close buttons are an accessibility defect of the application, to be decided by the owner.
    - **Phase 6 (done 2026-12-13).** `PLAYWRIGHT_VERSION` in `playwright/run.sh` is 1.66.0; the running `pw-runner` container is removed so that `run.sh` recreates it from the 1.66.0 image (a running container is reused and keeps the old image and npm packages, so the variable alone does nothing). `locateOnlyVisible` not applied. Results: lint 555 warnings, 0 errors; full `e2e --full --ux` 89 passed, 1 flaky (the native-client sign-in test of spec 02 timed out once on the redirect to `/oauth2/consent`, passed on retry; not shown to depend on the version, one run only), 0 failed. Before it, on 1.65.0 with phase 5: one full run failed once in spec 07 (`verifyCardInList`, the new card not visible in 5 s), did not repeat alone or in the next full run (90 passed); recorded as a single unexplained failure.
    - **Phase 7 (done 2026-12-13).** `PW_LINT_MAX_WARNINGS` 870 → 555 in `.env`; checked both ways (passes at 555, fails at 554). The Playwright decision record on the isolated suite is changed in place (`Changed`, `History`): the lint limit now counts the raw locators left after repeated selectors were moved into one named function. Lint over the phases: 893 → 862 → 801 → 714 → 584 → 573 → 555.
+   - **Phase 8: the readiness wait of `playwright/run.sh` (done 2026-12-13).** Cause found: `docker logs --since <time>` returns lines up to about ten minutes older than the time (the earliest line returned for `--since 18:51:47Z` was from 18:41:47), and a container that was started before keeps every old `Started Application` line, so the wait printed `App ready.` at once whenever the previous start was less than about ten minutes earlier, and always on the path that starts a stopped application (7 matches at second 0 right after `docker start`, readiness answered 22 s later). Fix: `scripts/utils/wait-for-app.sh` (`wait_for_app_ready`, a counted loop on `/actuator/health/readiness` with status UP; the cause is stated in its header) used at both places of `run.sh`; `scripts/utils/wait-for-app.test.sh` has 5 checks and all 5 fail on a library that returns success at once. Verified on the running application: start from a stopped container (4 tests passed), the reset-and-restart two minutes after the previous start, the case that failed twice (4 tests passed, 47 s), and a full `e2e --full --ux` (90 passed, 10.7 min). `deploy-and-run.sh` keeps its own wait on a fresh container, as its decision record says.
+   - **Phase 9: two failures that did not repeat (deferred by the owner 2026-12-13: investigated when a failure repeats, not before).** Spec 07, `verifyCardInList` after creating an advertisement: the new card was not visible in 5 s, once, on Playwright 1.65.0, not on a rerun of the spec alone or of the full suite. Spec 02, the native-client sign-in test: `waitForURL('/oauth2/consent')` timed out after 15 s once on 1.66.0 and passed on its retry. Steps: `--repeat-each 10` of each test alone and in the full suite, on 1.66.0 and, for spec 02, on 1.65.0 to tell the upgrade from the test; read the trace of each failed attempt; either fix the wait on its real cause or record that it did not repeat in N runs. Not to be hidden by raising a timeout.
+   - **Phase 10: verification gaps (a done 2026-12-13, b and c not taken by the owner).** (a) Mutation check of `PassParityTest`, each mutation made in the source, run with `build-and-test.sh --no-unit --integration --integration-test PassParityTest`, and reverted with `git checkout`: the audience check of `McpPassDecoderFactory` changed to accept any audience is caught (1 of 22 fails: `/mcp answer for: audience of the API`, expected 401); the same change in the audience check of the REST `PassDecoderFactory` is **not caught** (22 of 22 pass), because the table has no row with an audience that neither endpoint accepts. Fixed: the row `audience of another service` (an audience that neither endpoint accepts, both false) is in the table, 23 checks pass on the real source, and the second mutation now fails it (1 of 23, `REST answer for: audience of another service`, expected 401). (b) The wait loops outside the scripts already changed that still read the wall clock (`scripts/ci/run.sh` extended wait, `scripts/deploy-and-run/run.sh`, the SeaweedFS and database waits) are left as they are; (c) the cause of the host sleep that froze a run for 39 minutes stays unknown.
+   - **Phase 11: findings decided by the owner (done 2026-12-13).** (a) The sorting of the category and city selectors by id is done in this task, phase 12 below. (b) The readiness defect of the runner was fixed in phase 8, no task needed. (c) The names of the close buttons: noted in step 3 of the test ids and test code task, the owner decides there. (d) Generated files (the architecture map and its model data) are left out of a diff review and included in a full review (`all`, `module`, `path`, `paths`), in the definition of the review agent.
+   - **Phase 12: sort the category and city selectors by name (done 2026-12-14).** `DefaultTaxonPort.getAllByType` now sorts by `TaxonDto.Fields.name` (the ICU collation of the requested language of the taxon starter, no new SQL) and its Javadoc in `TaxonPort` says so; the order of `GET /api/taxons` and of the MCP tool changes with it, from the order of creation to the order by name of the requested locale. Tests: `TaxonPortManagementPageTest` has the order test (Ukrainian and English alphabets, seven entries created out of order) and a test of the name filter in either language with the names and order of the requested locale (5 tests pass; with the old sort by id the order test fails, the others pass); the Ukrainian categories test of spec 03 has a step on the API list order and the language switch test a step on the filter by an English part after the switch, both with their names updated. Unit tests all pass, lint 555, full `e2e --full --ux` 90 passed (10.8 min).
+   - **Phase 13: close the task (open, last).** Operational notes completed from the real calls of the session (every Haiku call of phases 1, A, B, D and 2, the review agent change and its two reviews with their tokens, every script run after phase 1, `### Coverage` of the two reviews, `### Commands used`); `Applied` plus 1 for the records listed in `adrs_referenced` except the one this task created; the counts in `.claude/commands/README.md`; the file moved to `backlog/completed/tasks/`, its row removed from `BACKLOG.md`, a `✅ Done` entry in `BACKLOG-ARCHIVE.md`; the ADR index and the architecture map regenerated; one `/sync-docs`. Only after phases 8 to 12 are done or the owner moves them out.
 2. **MCP challenge.** Checked 2026-12-13 against the code and the tests: not a defect, no code change.
    - A request with any `Authorization` header is deliberately not read by `McpLazySignInFilter`; the REST API decides. `McpLazySignInChainTest` pins this with `writeWithBasicCredentials_isNotChallenged` and `writeWithApiKey_isNotChallenged`.
    - HTTP Basic must pass because the `issueApiKey` tool authenticates with Basic (the REST API accepts Basic only on key issuance).
@@ -206,7 +212,7 @@ Phases A, B, the existing-test edits of C and the documentation of D are fully s
 - [improvement-271](improvement-271-rest-swagger-postman-and-the-runner-page-sign-in-with-passes-instead-of-api-keys.md) — sign-in with passes instead of API keys, touches the same MCP and REST authentication.
 
 ## Operational notes
-- token_cost_review: n/a
+- token_cost_review: 166569
 - token_cost_research: n/a
 - token_cost_verification: n/a
 - review_signal_ratio: n/a
@@ -217,15 +223,23 @@ Phases A, B, the existing-test edits of C and the documentation of D are fully s
 - flows_chosen: playwright/run.sh --lint
 - flows_matched: no
 - haiku_decomposition_used: yes
-- haiku_decomposition_dispatch_count: 3
-- haiku_decomposition_rework_needed: 0 / 3
-- adrs_referenced: ADR-005 (playwright), ADR-004 (playwright), ADR-087 (marketplace-app), ADR-068 (marketplace-app), ADR-065 (marketplace-app), ADR-002 (taxon-spring-boot-starter), ADR-007 (taxon-spring-boot-starter)
+- haiku_decomposition_dispatch_count: 9
+- haiku_decomposition_rework_needed: 0 / 9
+- adrs_referenced: ADR-005 (playwright), ADR-004 (playwright), ADR-087 (marketplace-app), ADR-068 (marketplace-app), ADR-065 (marketplace-app), ADR-002 (taxon-spring-boot-starter), ADR-007 (taxon-spring-boot-starter), ADR-081 (marketplace-app), ADR-003 (scripts)
 
 ### Agent calls
 - phase 1 call-site replacement in 11 files | subagent_type=general-purpose (model haiku) | tokens=76140 | tool_uses=2 | duration_s=61 | mode=background | batch=solo
 
 - phase A taxon starter edits | subagent_type=general-purpose (model haiku) | tokens=108851 | tool_uses=23 | duration_s=75 | mode=background | batch=solo
 - phase B UI locale edits (first run refused without the user's approval, resumed after it was relayed) | subagent_type=general-purpose (model haiku) | tokens=177584 | tool_uses=35 | duration_s=287 | mode=background | batch=solo
+- phase D documentation edits | subagent_type=general-purpose (model haiku) | tokens=72907 | tool_uses=7 | duration_s=29 | mode=background | batch=solo
+- setVisible override of AdvertisementsView (denied before the plan was approved, code unchanged) | subagent_type=general-purpose (model haiku) | tokens=71604 | tool_uses=4 | duration_s=116 | mode=background | batch=solo
+- phase 2 entity-activity selector functions | subagent_type=general-purpose (model haiku) | tokens=87486 | tool_uses=21 | duration_s=110 | mode=background | batch=solo
+- code review of all uncommitted changes, 59 files; reviewed 10 files only (the agent stopped after one chunk) | subagent_type=deep-review-orchestrator | tokens=68260 | tool_uses=13 | duration_s=190 | mode=background | batch=solo
+- fix of the scope rules of the review agent | subagent_type=general-purpose (model haiku) | tokens=75078 | tool_uses=8 | duration_s=n/a | mode=background | batch=solo
+- code review of all uncommitted changes, 60 files in 6 chunks | subagent_type=deep-review-orchestrator | tokens=98309 | tool_uses=28 | duration_s=587 | mode=background | batch=solo
+- generated files left out of a diff review | subagent_type=general-purpose (model haiku) | tokens=70860 | tool_uses=5 | duration_s=48 | mode=background | batch=solo
+- getAllByType sorted by name | subagent_type=general-purpose (model haiku) | tokens=72923 | tool_uses=6 | duration_s=35 | mode=background | batch=solo
 
 ### Script/command runs
 - playwright/run.sh --lint (5b648632, 893 warnings) | duration_s=16 | mode=background | result=fail
@@ -250,3 +264,29 @@ Phases A, B, the existing-test edits of C and the documentation of D are fully s
 - playwright.sh 03-marketplace-promotion-flow (4 runs; the first hit a host freeze, two failed on test helpers, the last passed) | duration_s=155 | mode=background | result=pass
 - build-and-test.sh --unit --integration --sandbox (full set) | duration_s=700 | mode=background | result=pass
 - playwright.sh e2e --full --ux (full set, final) | duration_s=728 | mode=background | result=pass
+- playwright/run.sh --lint (phases 2 to 7: 714, 584, 573, 555 warnings; limit lowered to 555 and checked at 555 and 554) | duration_s=n/a | mode=foreground | result=pass
+- playwright.sh e2e --full --ux (phase 2, 90 passed) | duration_s=715 | mode=background | result=pass
+- playwright.sh e2e --full --ux (phase 3: 89 passed, 1 failed on a local variable named like its function, fixed; spec 04 then 16 passed) | duration_s=690 | mode=background | result=fail
+- playwright.sh e2e --full --ux (phase 4, 90 passed) | duration_s=678 | mode=background | result=pass
+- playwright.sh e2e --full --ux (phase 5: 89 passed, 1 failed once in spec 07, not repeated; spec 07 alone 4 passed) | duration_s=714 | mode=background | result=fail
+- playwright.sh e2e --full --ux (two runs failed at once because the readiness wait returned before the application was up; the third, 90 passed) | duration_s=12 | mode=background | result=fail
+- playwright.sh e2e --full --ux (Playwright 1.66.0: 89 passed, 1 flaky in spec 02) | duration_s=666 | mode=background | result=pass
+- scripts/utils/wait-for-app.test.sh (5 checks; 0 of 5 pass on a library that returns at once) | duration_s=1 | mode=foreground | result=pass
+- playwright/run.sh readiness scenarios: stopped application (spec 01), reset and restart two minutes after a start (spec 01) | duration_s=47 | mode=foreground | result=pass
+- playwright.sh e2e --full --ux (readiness wait, 90 passed) | duration_s=642 | mode=background | result=pass
+- build-and-test.sh --no-unit --integration --integration-test PassParityTest (two mutations, then the new row: 22 tests, 1 failed; 22 passed; 23, 1 failed; 23 passed) | duration_s=n/a | mode=background | result=pass
+- build-and-test.sh --no-unit --integration --integration-test TaxonPortManagementPageTest (order test; with the old sort the order test fails; 5 tests pass) | duration_s=n/a | mode=background | result=pass
+- build-and-test.sh --unit --integration --integration-test TaxonPortManagementPageTest (all unit tests, 5 port tests) | duration_s=344 | mode=background | result=pass
+- deploy-and-run.sh --dev-tools (three times) | duration_s=n/a | mode=background | result=pass
+- playwright.sh e2e --full --ux (getAllByType order, language switch, 90 passed) | duration_s=648 | mode=background | result=pass
+- docs/architecture/scripts/generate-architecture-model.sh and check-architecture-model-freshness.sh | duration_s=n/a | mode=background | result=pass
+
+### Coverage
+- review | scope=all uncommitted changes (git diff HEAD) | in_scope=59 | covered=10 | not_covered=49 | not_covered_list=the 4 test files, the playwright files, the scripts, docs/rules/DECISIONS/README/INFRASTRUCTURE, generated architecture and adr-index files, .env and the backlog files (the agent limited the review itself; the agent definition was changed afterwards) | confirmed=0 | rejected=0 | corrected=0 | level=default
+- review | scope=all uncommitted changes (git diff HEAD) | in_scope=60 | covered=58 | not_covered=2 | not_covered_list=docs/architecture/architecture-map.html (generated, lenses could not read it in full), docs/architecture/data/architecture-model.json (generated, lenses could not read it in full) | confirmed=0 | rejected=0 | corrected=0 | level=default
+
+### Commands used
+- /record-decision | uses=2 | failed=0 | note=a new record for the taxon name collation and an in-place change of the Playwright lint record
+- /check-architecture-map | uses=1 | failed=0 | note=reported the map stale after the record and backlog changes, regenerated
+- /new-task | uses=2 | failed=0 | note=the tasks for the stale lists and for the test ids and test code
+- /deep-review | uses=1 | failed=1 | note=the first review stopped after one chunk of 10 of 59 files; the agent definition was fixed and the second review was dispatched to the agent directly and covered 58 of 60

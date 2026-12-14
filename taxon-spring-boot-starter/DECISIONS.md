@@ -66,6 +66,8 @@ already firing).
 ## ADR-002: DefaultTaxonPort is a coordination layer, not pure delegation
 **Status:** Accepted (done 2026-06-26)
 
+**Applied:** 1
+
 **Verified:** 2026-11-15
 
 **Context:** `TaxonPort` methods return `TaxonDto` with translated names. The translation resolution

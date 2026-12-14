@@ -28,7 +28,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Verifies the management reads of {@code TaxonPort}: a filtered page with its translations and times, the matching count, and usage counts of the given ids only. */
+/** Verifies the reads of {@code TaxonPort} behind the management and selector screens: a filtered page with its translations and times, the matching count, the name sort and the name filter in either language, the order of {@code getAllByType} by the alphabet of the requested locale, and usage counts of the given ids only. */
 @SpringBootTest(classes = {
         TaxonAutoConfiguration.class,
         RepositoryTestSupport.class
@@ -89,6 +89,45 @@ class TaxonPortManagementPageTest extends AbstractPostgresIntegrationTest {
 
         assertThat(english).extracting(TaxonDto::getName).containsExactly("Apple", "Zebra");
         assertThat(ukrainian).extracting(TaxonDto::getName).containsExactly("Авто", "Яблуко");
+    }
+
+    @Test
+    void getAllByType_ordersTheNamesOfTheRequestedLocaleAsItsAlphabetReadsThem() {
+        city("Apple", "Яблуко");
+        city("Food", "Їжа");
+        city("Garden", "Ґанок");
+        city("Auto", "Авто");
+        city("Tools", "Інструменти");
+        city("Unicorn", "Єдиноріг");
+        city("Garage", "Гараж");
+
+        List<TaxonDto> english = taxonPort.getAllByType(TaxonType.CITY, Locale.ENGLISH);
+        List<TaxonDto> ukrainian = taxonPort.getAllByType(TaxonType.CITY, Locale.forLanguageTag("uk"));
+
+        assertThat(english).extracting(TaxonDto::getName)
+                .containsExactly("Apple", "Auto", "Food", "Garage", "Garden", "Tools", "Unicorn");
+        assertThat(ukrainian).extracting(TaxonDto::getName)
+                .containsExactly("Авто", "Гараж", "Ґанок", "Єдиноріг", "Інструменти", "Їжа", "Яблуко");
+    }
+
+    @Test
+    void getPageByType_nameFilterInEitherLanguage_showsTheNamesAndOrderOfTheRequestedLocale() {
+        city("Apple", "Яблуко");
+        city("Food", "Їжа");
+        city("Garden", "Ґанок");
+        city("Auto", "Авто");
+        city("Garage", "Гараж");
+        PageRequest byName = PageRequest.of(0, 10, Sort.by(TaxonDto.Fields.name));
+        TaxonFilterDto englishPart = TaxonFilterDto.builder().name("Gar").build();
+        TaxonFilterDto ukrainianPart = TaxonFilterDto.builder().name("Га").build();
+
+        List<TaxonDto> ukrainianShown = taxonPort.getPageByType(TaxonType.CITY, Locale.forLanguageTag("uk"), englishPart, byName);
+        List<TaxonDto> englishShown = taxonPort.getPageByType(TaxonType.CITY, Locale.ENGLISH, ukrainianPart, byName);
+
+        assertThat(ukrainianShown).extracting(TaxonDto::getName).containsExactly("Гараж", "Ґанок");
+        assertThat(englishShown).extracting(TaxonDto::getName).containsExactly("Garage");
+        assertThat(taxonPort.countByType(TaxonType.CITY, englishPart)).isEqualTo(ukrainianShown.size());
+        assertThat(taxonPort.countByType(TaxonType.CITY, ukrainianPart)).isEqualTo(englishShown.size());
     }
 
     @Test

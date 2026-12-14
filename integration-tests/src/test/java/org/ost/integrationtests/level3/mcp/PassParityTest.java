@@ -47,6 +47,7 @@ class PassParityTest extends AbstractMcpEndToEndTest {
 
     private static final PassIssuerStub PASSES = new PassIssuerStub();
     private static final String OTHER_ISSUER = "https://other.example.test";
+    private static final String OTHER_AUDIENCE = "https://other.example.test/api";
 
     /** How a pass is signed; each variant knows how, so no consumer branches on it. */
     private enum Signing {
@@ -89,6 +90,7 @@ class PassParityTest extends AbstractMcpEndToEndTest {
                 row("audience of /mcp", Signing.OWN_KEY, claims(c -> c.audience(PassIssuerStub.MCP_AUDIENCE)), true, true),
                 row("both audiences", Signing.OWN_KEY, claims(c -> c.audience(List.of(PassIssuerStub.API_AUDIENCE, PassIssuerStub.MCP_AUDIENCE))), true, true),
                 row("audience missing", Signing.OWN_KEY, claims(c -> c.audience((List<String>) null)), false, false),
+                row("audience of another service", Signing.OWN_KEY, claims(c -> c.audience(OTHER_AUDIENCE)), false, false),
                 row("expired", Signing.OWN_KEY, claims(c -> c.expirationTime(Date.from(Instant.now().minus(1, ChronoUnit.HOURS)))), false, false),
                 row("expiry missing", Signing.OWN_KEY, claims(c -> c.expirationTime(null)), false, false),
                 row("subject empty", Signing.OWN_KEY, claims(c -> c.subject("")), false, false),

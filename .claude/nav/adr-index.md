@@ -172,17 +172,17 @@ yet — not zero.
 | ADR-089 (marketplace-app) | marketplace-orchestrator | Accepted |  | 1 | External REST API partial updates use JSON Merge Patch applied over the PUT write record |
 | ADR-088 (marketplace-app) | marketplace-app | Accepted |  | 2 | API keys tab in the account overlay — own keys only, revoked keys behind a toggle, revoke behind a confirmation, no audit entry |
 | ADR-088 (marketplace-app) | auth-spring-boot-starter | Accepted |  | 2 | API keys tab in the account overlay — own keys only, revoked keys behind a toggle, revoke behind a confirmation, no audit entry |
-| ADR-087 (marketplace-app) | marketplace-app | Accepted | 2026-12-09 | 6 | External REST API accepts HTTP Basic only on API-key issuance, in its own security chain, with a failed-login limit |
-| ADR-087 (marketplace-app) | marketplace-rest-api | Accepted | 2026-12-09 | 6 | External REST API accepts HTTP Basic only on API-key issuance, in its own security chain, with a failed-login limit |
+| ADR-087 (marketplace-app) | marketplace-app | Accepted | 2026-12-09 | 7 | External REST API accepts HTTP Basic only on API-key issuance, in its own security chain, with a failed-login limit |
+| ADR-087 (marketplace-app) | marketplace-rest-api | Accepted | 2026-12-09 | 7 | External REST API accepts HTTP Basic only on API-key issuance, in its own security chain, with a failed-login limit |
 | ADR-086 (marketplace-app) | marketplace-app | Accepted |  |  | `AbstractEntityOverlay.onPostSaveRefetchMissing` — defined fallback for a post-save refetch that races a concurrent delete; skip the refetch where a caller doesn't need fresh data |
 | ADR-085 (marketplace-app) | marketplace-app | Accepted | 2026-11-18 |  | `AbstractTaxonManagementView`/`AbstractTaxonOverlay`/`AbstractTaxonViewOverlayModeHandler`/`AbstractTaxonFormOverlayModeHandler` — shared City/Category admin-screen logic behind still-separate bean classes; `TaxonOverlay`/`TaxonManagementView`/`TaxonViewOverlayModeHandler`/`TaxonFormOverlayModeHandler`/`TaxonEditDto` renamed to `Category*` |
 | ADR-084 (marketplace-app) | marketplace-app | Accepted |  |  | Verifying CSS on Vaadin Shadow DOM components — `getComputedStyle` is unreliable for paint properties, real diagnostic color swaps are required |
 | ADR-083 (marketplace-app) | marketplace-app | Accepted |  |  | Accent-color derivation via CSS Relative Color Syntax (`oklch(from ...)`/`rgb(from ...)`), not `color-mix()` |
 | ADR-082 (marketplace-app) | marketplace-app | Accepted |  |  | `UiComponentFactory<T>` gains a second type parameter `P`, closing the last unchecked cast ADR-058 left open |
-| ADR-081 (marketplace-app) | marketplace-app | Accepted | 2026-12-01 | 1 | `GET /api/taxons` returns the complete list; filter, sort and pages exist only for the management screen |
-| ADR-081 (marketplace-app) | marketplace-rest-api | Accepted | 2026-12-01 | 1 | `GET /api/taxons` returns the complete list; filter, sort and pages exist only for the management screen |
-| ADR-081 (marketplace-app) | taxon-spring-boot-starter | Accepted | 2026-12-01 | 1 | `GET /api/taxons` returns the complete list; filter, sort and pages exist only for the management screen |
-| ADR-081 (marketplace-app) | platform-commons | Accepted | 2026-12-01 | 1 | `GET /api/taxons` returns the complete list; filter, sort and pages exist only for the management screen |
+| ADR-081 (marketplace-app) | marketplace-app | Accepted | 2026-12-01 | 2 | `GET /api/taxons` returns the complete list; filter, sort and pages exist only for the management screen |
+| ADR-081 (marketplace-app) | marketplace-rest-api | Accepted | 2026-12-01 | 2 | `GET /api/taxons` returns the complete list; filter, sort and pages exist only for the management screen |
+| ADR-081 (marketplace-app) | taxon-spring-boot-starter | Accepted | 2026-12-01 | 2 | `GET /api/taxons` returns the complete list; filter, sort and pages exist only for the management screen |
+| ADR-081 (marketplace-app) | platform-commons | Accepted | 2026-12-01 | 2 | `GET /api/taxons` returns the complete list; filter, sort and pages exist only for the management screen |
 | ADR-080 (marketplace-app) | marketplace-app | Accepted (Taxon-specific portion reversed by ADR-081; Advertisement/ProviderProfile portions remain Accepted) | 2026-11-15 | 2 | External REST API list endpoints — filter/sort bind onto the existing domain DTOs, pagination uses RFC 8288 `Link` + `X-Total-Count` headers, never an envelope or Spring HATEOAS |
 | ADR-080 (marketplace-app) | marketplace-rest-api | Accepted (Taxon-specific portion reversed by ADR-081; Advertisement/ProviderProfile portions remain Accepted) | 2026-11-15 | 2 | External REST API list endpoints — filter/sort bind onto the existing domain DTOs, pagination uses RFC 8288 `Link` + `X-Total-Count` headers, never an envelope or Spring HATEOAS |
 | ADR-080 (marketplace-app) | taxon-spring-boot-starter | Accepted (Taxon-specific portion reversed by ADR-081; Advertisement/ProviderProfile portions remain Accepted) | 2026-11-15 | 2 | External REST API list endpoints — filter/sort bind onto the existing domain DTOs, pagination uses RFC 8288 `Link` + `X-Total-Count` headers, never an envelope or Spring HATEOAS |
@@ -239,10 +239,10 @@ yet — not zero.
 | ADR-063 (marketplace-app) | marketplace-app | Accepted | 2026-12-01 | 1 | List stability after edit — splice-in-place instead of full refresh (Advertisement, User, Taxon) |
 | ADR-064 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | `advertisement` → `user_information` hard FK coupling removed — last one between starters |
 | ADR-064 (marketplace-app) | advertisement-spring-boot-starter | Accepted | 2026-11-15 |  | `advertisement` → `user_information` hard FK coupling removed — last one between starters |
-| ADR-065 (marketplace-app) | marketplace-app | Accepted — item 5's "no parameterized `Taxon*`" rejection still holds; see ADR-085 for a later, narrower change (shared base class behind two still-separate bean classes) that does not reopen it. | 2026-12-13 |  | F-02 city dictionary + geo filter — `TaxonType.CITY` reusing the existing taxon assignment mechanism, no schema change |
+| ADR-065 (marketplace-app) | marketplace-app | Accepted — item 5's "no parameterized `Taxon*`" rejection still holds; see ADR-085 for a later, narrower change (shared base class behind two still-separate bean classes) that does not reopen it. | 2026-12-13 | 1 | F-02 city dictionary + geo filter — `TaxonType.CITY` reusing the existing taxon assignment mechanism, no schema change |
 | ADR-066 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | F-03 listing types (Offer/Request/Product) — new `ad_kind` column, `RadioButtonGroup` (first use in this codebase), multi-select filter |
 | ADR-067 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | Activity/restore moved from an "Activity" tab to a stacked nested overlay |
-| ADR-068 (marketplace-app) | marketplace-app | Accepted — two later changes moved past what's described below: `AdvertisementPort .findById()`'s `Locale` parameter was subsequently removed again (category/city enrichment moved to read-time display composition in `marketplace-orchestrator`, which resolves locale itself); and `AdvertisementEnrichmentService` was renamed/relocated to `marketplace-orchestrator`'s `AdvertisementDisplayEnrichmentService` (see ADR-073). This entry's own reasoning for extracting enrichment out of `AdvertisementService` still holds — only the exact signature/location changed. |  |  | `findById()` locale fix + `AdvertisementEnrichmentService` extraction |
+| ADR-068 (marketplace-app) | marketplace-app | Accepted — two later changes moved past what's described below: `AdvertisementPort .findById()`'s `Locale` parameter was subsequently removed again (category/city enrichment moved to read-time display composition in `marketplace-orchestrator`, which resolves locale itself); and `AdvertisementEnrichmentService` was renamed/relocated to `marketplace-orchestrator`'s `AdvertisementDisplayEnrichmentService` (see ADR-073). This entry's own reasoning for extracting enrichment out of `AdvertisementService` still holds — only the exact signature/location changed. |  | 1 | `findById()` locale fix + `AdvertisementEnrichmentService` extraction |
 | ADR-070 (marketplace-app) | marketplace-app | Accepted | 2026-12-03 | 1 | F-04 — `locale`/`settings` split out of `user_information` into `user_preferences` |
 | ADR-071 (marketplace-app) | marketplace-app | Accepted | 2026-12-03 | 1 | `UserDto.locale` removed, `UserProfileUpdate` renamed, `UserPort` split |
 | ADR-071 (marketplace-app) | user-spring-boot-starter | Accepted | 2026-12-03 | 1 | `UserDto.locale` removed, `UserProfileUpdate` renamed, `UserPort` split |
@@ -313,8 +313,8 @@ yet — not zero.
 | ADR-030 (platform-commons) | provider-profile-spring-boot-starter | Accepted | 2026-11-16 |  | `ProviderProfilePort.save()` gains `targetUserId`; category-assignment write and audit capture move to `marketplace-orchestrator` |
 | ADR-030 (platform-commons) | marketplace-orchestrator | Accepted | 2026-11-16 |  | `ProviderProfilePort.save()` gains `targetUserId`; category-assignment write and audit capture move to `marketplace-orchestrator` |
 | ADR-030 (platform-commons) | marketplace-app | Accepted | 2026-11-16 |  | `ProviderProfilePort.save()` gains `targetUserId`; category-assignment write and audit capture move to `marketplace-orchestrator` |
-| ADR-005 (playwright) | playwright | Accepted **Changed:** 2026-12-13 |  | 2 | Isolated parallel e2e suite — setup project, own data per test, per-worker accounts with saved sessions |
-| ADR-004 (playwright) | playwright | Accepted |  | 1 | ESLint via eslint-plugin-playwright, delegated to pw-runner not ci-runner |
+| ADR-005 (playwright) | playwright | Accepted **Changed:** 2026-12-13 |  | 3 | Isolated parallel e2e suite — setup project, own data per test, per-worker accounts with saved sessions |
+| ADR-004 (playwright) | playwright | Accepted |  | 2 | ESLint via eslint-plugin-playwright, delegated to pw-runner not ci-runner |
 | ADR-001 (playwright) | playwright | Accepted | 2026-11-15 | 1 | data-testid convention for form field selectors |
 | ADR-002 (playwright) | playwright | Accepted | 2026-10-25 | 1 | No waitForTimeout — wait on Vaadin state attributes |
 | ADR-003 (playwright) | playwright | Accepted |  | 1 | --ux flag controls screenshots |
@@ -335,7 +335,7 @@ yet — not zero.
 | ADR-013 (scripts) | scripts | Accepted |  |  | Agentic JSON output envelope (AGENTIC_SUCCESS_BLOCK/AGENTIC_ERROR_BLOCK) for script results |
 | ADR-001 (scripts) | scripts | Accepted |  |  | All operations via project scripts — no raw commands |
 | ADR-002 (scripts) | scripts | Accepted |  |  | scripts/ folder for all developer scripts |
-| ADR-003 (scripts) | scripts | Accepted | 2026-11-15 |  | deploy-and-run.sh startup detection |
+| ADR-003 (scripts) | scripts | Accepted | 2026-11-15 | 1 | deploy-and-run.sh startup detection |
 | ADR-004 (scripts) | scripts | Accepted | 2026-11-15 |  | run-all-tests.sh — real 3-way parallelism (unit, integration, Playwright) |
 | ADR-009 (scripts) | scripts | Accepted | 2026-11-15 |  | DB/S3 credentials consolidated into the repo-root `.env`, loaded as fallback defaults (not unconditional overrides) so CI's per-run port overrides survive |
 | ADR-012 (scripts) | scripts | Accepted |  |  | `deploy-dev.sh` eliminated |
@@ -369,7 +369,7 @@ yet — not zero.
 | ADR-006 (taxon-spring-boot-starter) | provider-profile-spring-boot-starter | Accepted |  | 1 | Category and city filter is a Taxon-built SQL predicate the owner splices into its own statement |
 | ADR-006 (taxon-spring-boot-starter) | platform-commons | Accepted |  | 1 | Category and city filter is a Taxon-built SQL predicate the owner splices into its own statement |
 | ADR-001 (taxon-spring-boot-starter) | taxon-spring-boot-starter | Superseded by ADR-006 |  | 2 | Filter resolves through `Set<Long>`, not SQL JOIN |
-| ADR-002 (taxon-spring-boot-starter) | taxon-spring-boot-starter | Accepted (done 2026-06-26) | 2026-11-15 |  | DefaultTaxonPort is a coordination layer, not pure delegation |
+| ADR-002 (taxon-spring-boot-starter) | taxon-spring-boot-starter | Accepted (done 2026-06-26) | 2026-11-15 | 1 | DefaultTaxonPort is a coordination layer, not pure delegation |
 | ADR-003 (taxon-spring-boot-starter) | taxon-spring-boot-starter | Accepted |  |  | TaxonType enum is a closed set in platform-commons |
 | ADR-004 (taxon-spring-boot-starter) | taxon-spring-boot-starter | Superseded 2026-07-17 — `TaxonAuditHook` removed entirely |  |  | TaxonAuditHook fires per assignment change, not per batch |
 | ADR-005 (taxon-spring-boot-starter) | taxon-spring-boot-starter | Accepted (done 2026-07-21) |  |  | `TaxonRepository.findByIds()` now returns soft-deleted rows too |
