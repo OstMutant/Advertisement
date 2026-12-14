@@ -1,14 +1,17 @@
 package org.ost.marketplace.ui.views.components.audit;
 import org.ost.marketplace.services.i18n.I18nKey;
 
+import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.dom.Element;
 import com.vaadin.flow.spring.annotation.SpringComponent;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.ost.platform.core.model.ChangeEntry;
 import org.ost.marketplace.services.i18n.I18nService;
+import org.ost.marketplace.ui.views.components.buttons.UiTertiaryButton;
 
 import java.util.List;
 
@@ -33,12 +36,12 @@ public class AuditChangeFormatter {
         }
         Span badge = new Span(i18n.get(I18nKey.AUDIT_CHANGES_EDITOR, changedByName));
         badge.addClassName("activity-feed-editor");
+        badge.setTestId("activity-feed-editor");
         return badge;
     }
 
     public Div buildChangesList(@NonNull List<ChangeEntry> changes, @NonNull String cssClass) {
-        Div container = new Div();
-        container.addClassName(cssClass);
+        Div container = newContainer(cssClass);
         if (changes.isEmpty()) return container;
         for (ChangeEntry entry : changes) {
             buildEntryInto(container, entry, cssClass, false);
@@ -76,10 +79,18 @@ public class AuditChangeFormatter {
         }
     }
 
-    private static Div newItem(String cssClass, boolean unchanged) {
+    static Div newContainer(String cssClass) {
+        Div container = new Div();
+        container.addClassName(cssClass);
+        container.setTestId(cssClass);
+        return container;
+    }
+
+    static Div newItem(String cssClass, boolean unchanged) {
         Div item = new Div();
         item.addClassName(cssClass + "-item");
         if (unchanged) item.addClassName(cssClass + "-item--unchanged");
+        item.setTestId(cssClass + (unchanged ? "-item-unchanged" : "-item"));
         return item;
     }
 
@@ -98,12 +109,12 @@ public class AuditChangeFormatter {
             Div valueDiv = new Div();
             valueDiv.addClassName(cssClass + CSS_SUFFIX_COLLAPSIBLE);
             valueDiv.setText(rendered);
-            Span toggle = buildValueToggle(valueDiv, cssClass);
+            UiTertiaryButton toggle = buildValueToggle(valueDiv, cssClass);
             parent.add(valueDiv);
             parent.add(toggle);
             valueDiv.addAttachListener(_ ->
                 valueDiv.getElement().executeJs(
-                    "requestAnimationFrame(() => { if (this.scrollHeight > this.clientHeight) $0.style.display = 'block'; })",
+                    "requestAnimationFrame(() => { if (this.scrollHeight > this.clientHeight) $0.style.display = 'inline-flex'; })",
                     toggle.getElement()
                 )
             );
@@ -129,19 +140,24 @@ public class AuditChangeFormatter {
         parent.add(valueSpan);
     }
 
-    private Span buildValueToggle(@NonNull Div valueDiv, @NonNull String cssClass) {
-        Span toggle = new Span(i18n.get(I18nKey.AUDIT_CHANGES_SHOW_MORE));
+    private UiTertiaryButton buildValueToggle(@NonNull Div valueDiv, @NonNull String cssClass) {
+        UiTertiaryButton toggle = new UiTertiaryButton(i18n.get(I18nKey.AUDIT_CHANGES_VALUE_TOGGLE));
+        toggle.addThemeVariants(ButtonVariant.LUMO_SMALL);
+        toggle.setIcon(VaadinIcon.ANGLE_DOWN.create());
+        toggle.setIconAfterText(true);
         toggle.addClassName(cssClass + "-value-toggle");
+        toggle.getElement().setAttribute("aria-expanded", "false");
         boolean[] collapsed = {true};
-        toggle.addClickListener(e -> {
+        toggle.addClickListener(_ -> {
             if (collapsed[0]) {
                 valueDiv.removeClassName(cssClass + CSS_SUFFIX_COLLAPSIBLE);
-                toggle.setText(i18n.get(I18nKey.AUDIT_CHANGES_SHOW_LESS));
+                toggle.setIcon(VaadinIcon.ANGLE_UP.create());
             } else {
                 valueDiv.addClassName(cssClass + CSS_SUFFIX_COLLAPSIBLE);
-                toggle.setText(i18n.get(I18nKey.AUDIT_CHANGES_SHOW_MORE));
+                toggle.setIcon(VaadinIcon.ANGLE_DOWN.create());
             }
             collapsed[0] = !collapsed[0];
+            toggle.getElement().setAttribute("aria-expanded", String.valueOf(!collapsed[0]));
         });
         return toggle;
     }

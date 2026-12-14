@@ -58,8 +58,8 @@ const { screenshot, waitForOverlayClosed, closeOverlay, closeNotification, YT_UR
 const { setUploadFiles, MINIMAL_WEBM, assertRichTextShownAsPlainText, runCreateAdvertisementFlow, runEditAdvertisementFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow, cardByTitle, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList, deleteAllGalleryItems, galleryItem, galleryVideoInput, advertisementOverlay, quillEditor } = require('./_flows/advertisement.flow');
 const { runOpenFilterPanelFlow, runFillTitleFilterFlow, runApplyFilterFlow } = require('./_flows/advertisement-filter.flow');
 const { confirmDeleteDialog } = require('./_flows/delete.flow');
-const { closeEntityActivity, activityRow, activityVersion, activityChanges, activityRestoreButton } = require('./_flows/entity-activity.flow');
-const { openTimelineOfActor, assertTimelineHasRows, timelineRows } = require('./_flows/timeline.flow');
+const { closeEntityActivity, activityRow, activityVersion, activityChanges, activityValueToggle, activityRestoreButton } = require('./_flows/entity-activity.flow');
+const { openTimelineOfActor, assertTimelineHasRows, timelineRows, feedChanges, feedChangesItem } = require('./_flows/timeline.flow');
 const { waitForLightboxOpen, waitForLightboxClosed, getIframeSrc, clickLightboxThumb, getVideoSrc, isVideoWrapperVisible, waitForVideoWrapperVisible, waitForMainImageVisible } = require('./_flows/attachment.flow');
 const { issueApiKeyViaApi, postViaApi, seedTaxonsViaApi } = require('./_flows/seed.flow');
 const { assertViewOverlayHasCategories } = require('./_flows/category.flow');
@@ -102,9 +102,9 @@ async function collectTimelineHtml(page, text) {
   const rowCount = await rows.count();
   let html = '';
   for (let i = 0; i < rowCount; i++) {
-    const changesText = await rows.nth(i).locator('.activity-feed-changes').textContent().catch(() => '');
+    const changesText = await feedChanges(rows.nth(i)).textContent().catch(() => '');
     if (!changesText.includes(text)) continue;
-    const items = rows.nth(i).locator('.activity-feed-changes-item');
+    const items = feedChangesItem(rows.nth(i));
     const n = await items.count();
     for (let j = 0; j < n; j++) html += await items.nth(j).innerHTML();
   }
@@ -555,18 +555,18 @@ test.describe('Advertisement flow', () => {
       await expect(changes).toContainText(SHORT_DESC.substring(0, 20));
       await screenshot(page, 'trunc-activity-all-fields');
 
-      const collapsibleValues = changes.locator('.entity-activity-changes-value--collapsible');
-      await expect(collapsibleValues).toHaveCount(1, { timeout: 5000 });
-      const valueToggle = changes.locator('.entity-activity-changes-value-toggle').first();
-      await expect(valueToggle).toBeVisible();
+      const valueToggle = activityValueToggle(changes);
+      await expect(valueToggle).toBeVisible({ timeout: 5000 });
+      await expect(valueToggle).toHaveCount(1);
+      await expect(valueToggle).toHaveAttribute('aria-expanded', 'false');
       await screenshot(page, 'trunc-activity-diff-collapsed');
 
       await valueToggle.click();
-      await expect(collapsibleValues).toHaveCount(0);
+      await expect(valueToggle).toHaveAttribute('aria-expanded', 'true');
       await screenshot(page, 'trunc-activity-diff-expanded');
 
       await valueToggle.click();
-      await expect(collapsibleValues).toHaveCount(1);
+      await expect(valueToggle).toHaveAttribute('aria-expanded', 'false');
       await screenshot(page, 'trunc-activity-diff-recollapsed');
     });
 

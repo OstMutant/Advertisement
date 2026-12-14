@@ -12,6 +12,6 @@ public class UiEmailField extends EmailField {
         setLabel(label);
         setPlaceholder(placeholder);
         setRequired(required);
-        getElement().setAttribute("data-testid", testId);
+        setTestId(testId);
     }
 }

@@ -1,6 +1,6 @@
 package org.ost.marketplace.ui.views.components.audit;
 
-import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.ListItem;
 import com.vaadin.flow.spring.annotation.SpringComponent;
 import lombok.RequiredArgsConstructor;
 import org.ost.orchestrator.services.UserActorNameService;
@@ -24,7 +24,7 @@ public class AuditActivityListRenderer {
     private final UserActorNameService                        userActorNameService;
     private final ComponentFactory<AuditActivityRowRenderer>  rowRendererFactory;
 
-    List<Div> buildRows(List<AuditActivityItemDto<? extends AuditableSnapshot>> items, AuditActivityRowRenderer.RenderConfig cfg) {
+    List<ListItem> buildRows(List<AuditActivityItemDto<? extends AuditableSnapshot>> items, AuditActivityRowRenderer.RenderConfig cfg) {
         AuditActivityRowRenderer.RowContext ctx = new AuditActivityRowRenderer.RowContext(resolveActorNames(items));
         AuditActivityRowRenderer renderer = rowRendererFactory.get();
         return items.stream()

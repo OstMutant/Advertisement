@@ -10,7 +10,7 @@
  *   full-page-false PNG screenshot to the current test's report.
  * Input: None.
  * Outputs: exports test, expect, TEST_USERS, YT_URL, stubYoutubeEmbed, accountOverlay, waitForOverlayClosed,
- *   closeOverlay, visibleOverlay, notification, notificationContainer, paginationCount, paginationCountVisible, closeNotification, clickDialogButton, screenshot, writeAvatarPng, assertCardHasText, assertOverlayHasText,
+ *   closeOverlay, visibleOverlay, notification, notificationContainer, paginationCount, closeNotification, clickDialogButton, screenshot, writeAvatarPng, assertCardHasText, assertOverlayHasText,
  *   assertComputedColor, assertRightAligned, assertAbsent, assertVerticalOrder, isBehindIngress. TEST_USERS holds only
  *   adminEn -- admin.en@example.com, ADMIN, en, password "password" (ADMIN_EMAIL and ADMIN_PASSWORD
  *   override the e-mail and password) -- the administrator the application creates once on an empty
@@ -91,21 +91,12 @@ function notificationContainer(scope) {
 // ── Pagination helpers ────────────────────────────────────────────────────────
 
 /**
- * The pagination count text ("1–5 of 7") inside the scope.
+ * The pagination count text ("1–5 of 7") inside the scope, found by its "Record count" name; hidden copies of stacked views are not matched.
  * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
  * @returns {import('@playwright/test').Locator}
  */
 function paginationCount(scope) {
-  return scope.locator('.pagination-count');
-}
-
-/**
- * The pagination count text inside the scope, only the visible one when several views are stacked.
- * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
- * @returns {import('@playwright/test').Locator}
- */
-function paginationCountVisible(scope) {
-  return scope.locator('.pagination-count:visible');
+  return scope.getByRole('status', { name: /^(Record count|Кількість записів)$/ });
 }
 
 /**
@@ -322,7 +313,7 @@ module.exports = {
   TEST_USERS, YT_URL, stubYoutubeEmbed,
   accountOverlay,
   waitForOverlayClosed, closeOverlay,
-  notification, notificationContainer, paginationCount, paginationCountVisible,
+  notification, notificationContainer, paginationCount,
   closeNotification, clickDialogButton,
   screenshot, writeAvatarPng,
   assertCardHasText, assertOverlayHasText, assertComputedColor, assertRightAligned,

@@ -24,6 +24,23 @@ When a task in `backlog/tasks/` is resolved (fix is implemented and committed):
   `backlog/completed/BACKLOG-ARCHIVE.md` under the relevant wave — same operation, see
   `backlog/BACKLOG.md`'s "Maintenance rules"
 
+## Task structure tree
+
+Every task file carries a `## Structure and status` section right after `## Approach`: the task
+as a tree, from the whole to the specific, one node per line, numbered `1`, `2.1`, `2.3.2`. It is
+the single source of the task's structure and status, so `## Approach` carries the design (how,
+why, options) and no status or log of done work. The numbers are the tree's own; plan items
+elsewhere in the file are cited as "Approach item N".
+
+A status mark ends each node: `✅` done with its date and a one-line result, `◐` partly done with
+the count (`4 of 9`), `⬜` not started. Every unit of work belongs to a node: work that fits none
+gets a new node first, in the right place; a name invented during a working session never replaces
+a node. A node is marked in place in the same operation as the work it records.
+
+When the user asks where a task stands (what is done, what is left, what comes next), answer with
+this tree: the whole tree or the branch the question concerns, each node with its number and
+status mark. Add side findings or open decisions only when they block the next node.
+
 ## Task file operational notes
 
 Every task file carries an `## Operational notes` block from the moment it is created (`/new-task`

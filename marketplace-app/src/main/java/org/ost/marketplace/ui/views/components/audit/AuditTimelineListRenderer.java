@@ -1,6 +1,6 @@
 package org.ost.marketplace.ui.views.components.audit;
 
-import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.ListItem;
 import com.vaadin.flow.spring.annotation.SpringComponent;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
@@ -34,12 +34,12 @@ public class AuditTimelineListRenderer {
     private final AdvertisementRestoreService                 advertisementRestoreService;
     private final ComponentFactory<AuditTimelineRowRenderer>  rowRendererFactory;
 
-    public List<Div> buildRows(List<AuditTimelineItemDto<AuditableSnapshot>> items,
+    public List<ListItem> buildRows(List<AuditTimelineItemDto<AuditableSnapshot>> items,
                                @NonNull Consumer<AuditTimelineItemDto<AuditableSnapshot>> onRestore) {
         AuditTimelineRowRenderer.RowContext ctx = buildRowContext(items, onRestore);
         AuditTimelineRowRenderer renderer = rowRendererFactory.get();
 
-        List<Div> rows = new ArrayList<>(items.size());
+        List<ListItem> rows = new ArrayList<>(items.size());
         for (AuditTimelineItemDto<AuditableSnapshot> item : items) {
             rows.add(renderer.buildRow(item, ctx));
         }

@@ -216,7 +216,7 @@ async function assertViewOverlayHasDeletedCategory(page, expect, overlay, catego
  * (`<s>`) element.
  * @param {import('@playwright/test').Page} page
  * @param {import('@playwright/test').Expect} expect
- * @param {import('@playwright/test').Locator} changes the `.entity-activity-changes` locator.
+ * @param {import('@playwright/test').Locator} changes the change-block locator of a history row.
  * @param {string} categoryName
  * @param {string} [screenshotName] when set, takes a screenshot after the assertion passes.
  * @returns {Promise<void>}

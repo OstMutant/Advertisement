@@ -16,7 +16,7 @@
 const { screenshot, accountOverlay } = require('../_helpers');
 const { runOpenUserEditViaListFlow, runOpenUserViewDialogFlow, closeUserOverlay, clearUserFilter } = require('./user-management.flow');
 const { openHistory, closeHistory, pageSizeField } = require('./settings.flow');
-const { openEntityActivity, activityRow, activityVersion, activityChanges, activityAction, activityChangesItem } = require('./entity-activity.flow');
+const { openEntityActivity, activityListIn, activityRow, activityVersion, activityUser, activityChanges, activityAction, activityChangesItem, activityChangesItemUnchanged } = require('./entity-activity.flow');
 
 /**
  * Opens the Settings overlay and waits until it is shown.
@@ -45,28 +45,27 @@ async function runCloseSettingsFlow(page) {
  * Asserts the rows of an entity-activity list within a scope.
  * @param {import('@playwright/test').Page} page
  * @param {import('@playwright/test').Expect} expect
- * @param {import('@playwright/test').Locator} scope the locator that holds the activity list.
  * @param {object} params
  * @param {string} [params.screenshotName]
  * @param {Array<{action?: string, version?: string, actor?: string, changesIncludes?: string[], hasUnchangedItem?: boolean, hasDiff?: boolean}>} params.rows the expected rows, newest first; every field is optional.
  * @returns {Promise<void>}
  */
-async function runVerifyEntityActivityFlow(page, expect, scope, { screenshotName, rows }) {
-  const list = scope.locator('.entity-activity-list');
+async function runVerifyEntityActivityFlow(page, expect, { screenshotName, rows }) {
+  const list = activityListIn(page);
   await list.waitFor({ timeout: 5000 });
   await expect(activityRow(list)).toHaveCount(rows.length, { timeout: 5000 });
   for (const [i, row] of rows.entries()) {
     const r = activityRow(list).nth(i);
     if (row.action != null)  await expect(activityAction(r)).toContainText(row.action);
     if (row.version != null) await expect(activityVersion(r)).toContainText(row.version);
-    if (row.actor != null)   await expect(r.locator('.entity-activity-user')).toContainText(row.actor);
+    if (row.actor != null)   await expect(activityUser(r)).toContainText(row.actor);
     if (row.changesIncludes != null) {
       for (const text of row.changesIncludes) {
         await expect(activityChangesItem(r).filter({ hasText: text }).first()).toBeVisible();
       }
     }
     if (row.hasUnchangedItem) {
-      await expect(r.locator('.entity-activity-changes-item--unchanged').first()).toBeVisible();
+      await expect(activityChangesItemUnchanged(r).first()).toBeVisible();
     }
     if (row.hasDiff) {
       await expect(activityChanges(r)).toContainText('→');
@@ -140,7 +139,7 @@ async function runVerifySettingsAfterSignupFlow(page, expect, { screenshotName, 
 async function runVerifyUserAuditActivityFlow(page, expect, email, { screenshotName, rows }) {
   await runOpenUserEditViaListFlow(page, email);
   await openEntityActivity(page, '.user-history-button');
-  await runVerifyEntityActivityFlow(page, expect, page.locator('.entity-activity-overlay'), { screenshotName, rows });
+  await runVerifyEntityActivityFlow(page, expect, { screenshotName, rows });
 
   await closeUserOverlay(page);
   await clearUserFilter(page);

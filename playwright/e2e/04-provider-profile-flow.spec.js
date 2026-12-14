@@ -1589,7 +1589,7 @@ test.describe('Provider Profile flow', () => {
     for (let i = 1; i <= feedbackTexts.length; i++) {
       await expect(moderationCard(list).filter({ hasText: `Scroll test reply ${i}.` })).toBeVisible({ timeout: 5000 });
     }
-    await expect(page.locator('.moderation-view-layout .pagination-count')).toContainText('7', { timeout: 5000 });
+    await expect(paginationCount(page.locator('.moderation-view-layout'))).toContainText('7', { timeout: 5000 });
 
     // ── filter controls: type, author, reason text -- each combined with the own-items reason scope ──
     await scopeModerationQueue(page, `${tag}:`, () => fillRole(page, MOD_BLOCK, 'COMMENT', 'moderation-filter-type'));
@@ -1617,12 +1617,12 @@ test.describe('Provider Profile flow', () => {
     await scopeModerationQueue(page, `${tag}:`);
 
     await expect(moderationCard(list)).toHaveCount(5, { timeout: 8000 });
-    await expect(page.locator('.moderation-view-layout .pagination-count')).toContainText('1–5 of 7', { timeout: 5000 });
+    await expect(paginationCount(page.locator('.moderation-view-layout'))).toContainText('1–5 of 7', { timeout: 5000 });
     await screenshot(page, 'moderation-pagination-page1');
 
     await goToNextPage(page);
     await expect(moderationCard(list)).toHaveCount(2, { timeout: 8000 });
-    await expect(page.locator('.moderation-view-layout .pagination-count')).toContainText('6–7 of 7', { timeout: 5000 });
+    await expect(paginationCount(page.locator('.moderation-view-layout'))).toContainText('6–7 of 7', { timeout: 5000 });
     await screenshot(page, 'moderation-pagination-page2');
 
     await goToPrevPage(page);

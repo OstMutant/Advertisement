@@ -73,8 +73,6 @@ import static org.ost.marketplace.services.i18n.I18nKey.*;
 public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayModeHandler<AdvertisementEditDto>
         implements Configurable<AdvertisementFormOverlayModeHandler, AdvertisementFormOverlayModeHandler.Parameters>, I18nParams {
 
-    private static final String DATA_TESTID = "data-testid";
-
     /** ad is nullable because a create form has no saved advertisement yet; the callbacks are all required. */
     @Value
     @lombok.Builder
@@ -134,7 +132,7 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
         descriptionField.setLabel(getValue(ADVERTISEMENT_OVERLAY_FIELD_DESCRIPTION));
         descriptionField.setMaxLength(AdvertisementSaveDto.DESCRIPTION_MAX_LENGTH);
         descriptionField.addClassName("overlay__description-rich-editor");
-        descriptionField.getElement().setAttribute(DATA_TESTID, "advertisement-overlay-field-description");
+        descriptionField.setTestId("advertisement-overlay-field-description");
 
         boolean taxonAvailable = taxonCatalogService.isAvailable();
         List<TaxonDto> availableCategories = taxonCatalogService.getAllByType(TaxonType.CATEGORY, localeProvider.getCurrentLocale());
@@ -146,7 +144,7 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
         adKindField.setLabel(getValue(ADVERTISEMENT_OVERLAY_FIELD_AD_KIND));
         adKindField.setItems(AdKind.values());
         adKindField.setItemLabelGenerator(t -> getValue(forAdKind(t)));
-        adKindField.getElement().setAttribute(DATA_TESTID, "advertisement-overlay-field-ad-kind");
+        adKindField.setTestId("advertisement-overlay-field-ad-kind");
 
         AdvertisementEditDto dto = isCreate
                 ? AdvertisementEditDto.builder().adKind(AdKind.OFFER).build()
@@ -169,7 +167,7 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
         box.setItemLabelGenerator(TaxonDto::getName);
         box.setItems(availableCategories);
         box.getElement().setProperty("maxSelectedItemsCount", 10);
-        box.getElement().setAttribute(DATA_TESTID, "advertisement-overlay-field-categories");
+        box.setTestId("advertisement-overlay-field-categories");
         return box;
     }
 
@@ -180,7 +178,7 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
         box.setItemLabelGenerator(TaxonDto::getName);
         box.setItems(availableCities);
         box.setClearButtonVisible(true);
-        box.getElement().setAttribute(DATA_TESTID, "advertisement-overlay-field-city");
+        box.setTestId("advertisement-overlay-field-city");
         return box;
     }
 

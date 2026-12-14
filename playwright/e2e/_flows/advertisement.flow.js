@@ -29,7 +29,7 @@ const { test, screenshot, writeAvatarPng, closeNotification, assertCardHasText, 
 const { clickLightboxThumb, getVideoSrc, waitForVideoWrapperVisible } = require('./attachment.flow');
 const { selectCategoryInAdForm, assertCardHasCategories, assertViewOverlayHasCategories } = require('./category.flow');
 const { selectCityInAdForm, assertCardHasCity, assertViewOverlayHasCity } = require('./city.flow');
-const { closeEntityActivity, activityRow, activityVersion, activityChanges, activityAction, activityChangesItem, activityOverlay, activityRestoreButton } = require('./entity-activity.flow');
+const { closeEntityActivity, activityListIn, activityRow, activityMeta, activityVersion, activityUser, activityTime, activityCurrentBadge, activityChanges, activityAction, activityChangesItem, activityOverlay, activityRestoreButton } = require('./entity-activity.flow');
 
 /**
  * Selects an ad-kind radio button in the advertisement form by its label text.
@@ -172,7 +172,7 @@ async function openActivityTab(overlay) {
   const page = overlay.page();
   await closeEntityActivity(page);
   await overlay.getByRole('button', { name: /^(activity|активність)$/i }).click();
-  const activityList = page.locator('.entity-activity-overlay .entity-activity-list');
+  const activityList = activityListIn(page);
   await activityList.waitFor({ timeout: 8000 });
   return activityList;
 }
@@ -231,7 +231,7 @@ async function deleteAllGalleryItems(expect, overlay) {
 
 async function assertSingleCurrentBadge(page, expect, overlay) {
   const activityList = await openActivityTab(overlay);
-  const badgeCount = activityList.locator('.entity-activity-current-badge');
+  const badgeCount = activityCurrentBadge(activityList);
   await expect(badgeCount).toHaveCount(1);
   await closeEntityActivity(overlay.page());
 }
@@ -241,10 +241,10 @@ async function assertLatestActivityVersion(page, overlay, expect, version, scree
   const row0 = activityRow(activityList).nth(0);
   await expect(activityVersion(row0)).toContainText(`v${version}`);
   // Actor name and timestamp must both sit flush against the row's right edge, adjacent to each other.
-  const meta0 = row0.locator('.entity-activity-meta');
-  await assertRightAligned(expect, meta0.locator('.entity-activity-time'), meta0);
-  const userBox0 = await meta0.locator('.entity-activity-user').boundingBox();
-  const timeBox0 = await meta0.locator('.entity-activity-time').boundingBox();
+  const meta0 = activityMeta(row0);
+  await assertRightAligned(expect, activityTime(meta0), meta0);
+  const userBox0 = await activityUser(meta0).boundingBox();
+  const timeBox0 = await activityTime(meta0).boundingBox();
   expect(userBox0.x, 'actor name must sit to the left of the timestamp').toBeLessThan(timeBox0.x);
   expect(timeBox0.x - (userBox0.x + userBox0.width), 'actor name and timestamp must be adjacent, not far apart').toBeLessThan(20);
   await screenshot(page, screenshotName);
@@ -626,7 +626,7 @@ async function runEditAdvertisementFlow(page, expect, { originalTitle, originalD
       await saveAndWaitForIdle(page, expect, overlay, `${screenshotPrefix}-cat-add`);
       const catActivityList = await openActivityTab(overlay);
       const catRow = activityRow(catActivityList)
-        .filter({ has: page.locator('.entity-activity-version', { hasText: new RegExp(`^v${catAddVersion}$`) }) });
+        .filter({ has: activityVersion(page).filter({ hasText: new RegExp(`^v${catAddVersion}$`) }) });
       const catChanges = activityChanges(catRow);
       await expect(catChanges).toContainText(newTitle, { timeout: 5000 });
       // No arrow expected -- the field was unset before this edit (AuditChangeFormatter renders a
@@ -650,7 +650,7 @@ async function runEditAdvertisementFlow(page, expect, { originalTitle, originalD
       await saveAndWaitForIdle(page, expect, overlay, `${screenshotPrefix}-cat-remove`);
       const catActivityList = await openActivityTab(overlay);
       const catRow = activityRow(catActivityList)
-        .filter({ has: page.locator('.entity-activity-version', { hasText: new RegExp(`^v${catRemoveVersion}$`) }) });
+        .filter({ has: activityVersion(page).filter({ hasText: new RegExp(`^v${catRemoveVersion}$`) }) });
       const catChanges = activityChanges(catRow);
       await expect(catChanges).toContainText(newTitle, { timeout: 5000 });
       // Arrow expected -- the field had a value before this edit (from non-blank), removed here.
@@ -672,7 +672,7 @@ async function runEditAdvertisementFlow(page, expect, { originalTitle, originalD
       await saveAndWaitForIdle(page, expect, overlay, `${screenshotPrefix}-city-set`);
       const cityActivityList = await openActivityTab(overlay);
       const cityRow = activityRow(cityActivityList)
-        .filter({ has: page.locator('.entity-activity-version', { hasText: new RegExp(`^v${citySetVersion}$`) }) });
+        .filter({ has: activityVersion(page).filter({ hasText: new RegExp(`^v${citySetVersion}$`) }) });
       const cityChanges = activityChanges(cityRow);
       await expect(cityChanges).toContainText(newTitle, { timeout: 5000 });
       await expect(cityChanges).toContainText(cityToSet);
@@ -692,7 +692,7 @@ async function runEditAdvertisementFlow(page, expect, { originalTitle, originalD
       await saveAndWaitForIdle(page, expect, overlay, `${screenshotPrefix}-ad-kind-set`);
       const typeActivityList = await openActivityTab(overlay);
       const typeRow = activityRow(typeActivityList)
-        .filter({ has: page.locator('.entity-activity-version', { hasText: new RegExp(`^v${adKindSetVersion}$`) }) });
+        .filter({ has: activityVersion(page).filter({ hasText: new RegExp(`^v${adKindSetVersion}$`) }) });
       const typeChanges = activityChanges(typeRow);
       await expect(typeChanges).toContainText(newTitle, { timeout: 5000 });
       await expect(typeChanges).toContainText(adKindToSet);

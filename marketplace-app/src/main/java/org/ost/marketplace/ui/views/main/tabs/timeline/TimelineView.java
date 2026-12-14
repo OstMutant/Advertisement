@@ -1,6 +1,6 @@
 package org.ost.marketplace.ui.views.main.tabs.timeline;
 
-import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.UnorderedList;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.spring.annotation.SpringComponent;
 import com.vaadin.flow.spring.annotation.UIScope;
@@ -48,7 +48,7 @@ public class TimelineView extends VerticalLayout {
     private final transient NotificationService                            notificationService;
     private final transient I18nService                                    i18n;
 
-    private final Div feed = new Div();
+    private final UnorderedList feed = new UnorderedList();
 
     @PostConstruct
     protected void init() {
@@ -56,6 +56,9 @@ public class TimelineView extends VerticalLayout {
         setWidthFull();
 
         feed.addClassName("activity-feed");
+        // list-style: none drops the list role in Safari/VoiceOver, so the role is stated explicitly
+        feed.getElement().setAttribute("role", "list");
+        feed.getElement().setAttribute("aria-label", i18n.get(I18nKey.MAIN_TAB_TIMELINE));
         feed.setWidthFull();
 
         paginationBar.addClassName("timeline-pagination");
