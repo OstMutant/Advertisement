@@ -3,14 +3,18 @@
  *   query block, filling the title filter, applying/clearing filters, and asserting the
  *   query-status-bar text reflects the active filter.
  * Usage: None -- a library only, required by spec files (see Input).
- * Uses: ../_helpers (screenshot).
+ * Uses: ../_helpers (screenshot, paginationCount).
  * Env: None.
- * Input: required by 01-marketplace-empty-flow.spec.js.
+ * Input: required by 01-marketplace-empty-flow.spec.js (runOpenFilterPanelFlow, runFillTitleFilterFlow,
+ *   runApplyFilterFlow, runVerifyFilterStatusFlow, runClearFilterFlow, runCloseFilterPanelFlow),
+ *   03-marketplace-promotion-flow.spec.js, 04-provider-profile-flow.spec.js,
+ *   05-marketplace-advertisement-flow.spec.js and 07-marketplace-delete-flow.spec.js (runOpenFilterPanelFlow,
+ *   runFillTitleFilterFlow, runApplyFilterFlow).
  * Outputs: exports runOpenFilterPanelFlow, runFillTitleFilterFlow, runApplyFilterFlow,
  *   runVerifyFilterStatusFlow, runClearFilterFlow, runCloseFilterPanelFlow.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
-const { screenshot } = require('../_helpers');
+const { screenshot, paginationCount } = require('../_helpers');
 
 /**
  * Opens the advertisement query/filter panel by clicking the query status bar.
@@ -49,7 +53,7 @@ async function runApplyFilterFlow(page, expect, expectResults = true) {
   if (expectResults) {
     await expect(page.locator('.advertisement-card').first()).toBeVisible({ timeout: 8000 });
   } else {
-    await expect(page.locator('.pagination-count')).toContainText('0–0', { timeout: 8000 });
+    await expect(paginationCount(page)).toContainText('0–0', { timeout: 8000 });
   }
   await screenshot(page, 'filter-applied');
 }
@@ -62,7 +66,7 @@ async function runApplyFilterFlow(page, expect, expectResults = true) {
  */
 async function runClearFilterFlow(page, expect) {
   await page.locator('.advertisement-query-block').getByRole('button', { name: /clear changes|очистити зміни/i }).first().click();
-  await expect(page.locator('.pagination-count')).toBeVisible({ timeout: 8000 });
+  await expect(paginationCount(page)).toBeVisible({ timeout: 8000 });
   await screenshot(page, 'filter-cleared');
 }
 

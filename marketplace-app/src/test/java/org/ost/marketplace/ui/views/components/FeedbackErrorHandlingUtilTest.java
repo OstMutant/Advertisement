@@ -5,9 +5,12 @@ import org.ost.marketplace.ui.views.services.NotificationService;
 import org.ost.platform.core.EditWindowClosedException;
 import org.ost.platform.core.SelfActionNotAllowedException;
 import org.ost.platform.core.StaleWriteException;
+import org.ost.platform.core.TooManyAttemptsException;
 import org.ost.platform.feedback.model.FeedbackHiddenException;
 import org.ost.platform.feedback.model.FeedbackNotFlaggableException;
 
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.any;
 import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_NOTIFICATION_EDIT_WINDOW_CLOSED;
 import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_NOTIFICATION_HIDDEN;
 import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_NOTIFICATION_NOT_FLAGGABLE;
@@ -87,6 +90,16 @@ class FeedbackErrorHandlingUtilTest {
         FeedbackErrorHandlingUtil.runCatchingFeedbackErrors(notificationService,
                 () -> { throw new IllegalStateException("boom"); });
 
-        verify(notificationService).error(FEEDBACK_NOTIFICATION_SAVE_ERROR);
+        verify(notificationService).failure(eq(FEEDBACK_NOTIFICATION_SAVE_ERROR), any(Exception.class));
+    }
+
+    @Test
+    void tooManyAttempts_isPassedToFailureForItsOwnMessage() {
+        NotificationService notificationService = mock(NotificationService.class);
+
+        FeedbackErrorHandlingUtil.runCatchingFeedbackErrors(notificationService,
+                () -> { throw new TooManyAttemptsException("limit"); });
+
+        verify(notificationService).failure(eq(FEEDBACK_NOTIFICATION_SAVE_ERROR), any(TooManyAttemptsException.class));
     }
 }

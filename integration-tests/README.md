@@ -82,14 +82,20 @@ Paths are relative to that package; the `levelN/` prefix is the test level. Clas
 | `PostgresContainerSmokeTest` | Testcontainers, no Spring context | The shared Postgres container starts and a Liquibase changelog applies to it |
 | `SharedEnvConfigTest` | Plain JUnit | `SharedEnvConfig` walks up from a start directory to find the repo-root `.env`, using isolated temp directories |
 | `level1/advertisement/AdvertisementRepositoryTest` | Testcontainers + Spring | `AdvertisementRepository`'s dynamic SQL (filter, sort, pagination, optimistic locking) against real production SQL |
+| `level1/advertisement/AdvertisementRestoreRaceTest` | Testcontainers + Spring | Two restores of one deleted advertisement that overlap in time: exactly one brings it back and the version rises once |
 | `level1/advertisement/AdvertisementServiceCategoryFilterTest` | Plain JUnit + Mockito | `AdvertisementService`'s query and count pass the taxon predicate from `TaxonPort` to the repository, including the no-restriction cases |
 | `level1/advertisement/AdvertisementServiceHtmlSanitizationTest` | Plain JUnit + Mockito | The HTML sanitization policy and both description length limits of `AdvertisementService.save`, with a mocked repository |
 | `level1/advertisement/AdvertisementSnapshotDtoTest` | Plain JUnit | `AdvertisementSnapshotDto.diff`, with no Spring context and no database |
 | `level1/advertisement/AdvertisementStarterIndependenceTest` | Testcontainers + Spring | The advertisement starter starts and creates its own schema without the user starter on the classpath |
 | `level1/advertisement/AdvertisementTitleSearchIndexTest` | Testcontainers + Spring | The trigram index serves the advertisement title `ILIKE` search at 5000 rows |
-| `level1/apikey/ApiKeyHasherTest` | Plain JUnit | `ApiKeyHasher`, pure unit logic |
-| `level1/apikey/ApiKeyRepositoryTest` | Testcontainers + Spring | `ApiKeyRepository` lookups, per-owner scoping, revocation and bulk deletion against real Postgres |
-| `level1/apikey/ApiKeyServiceTest` | Testcontainers + Spring | `ApiKeyService` create, resolve, list, revoke (including the not-found and already-revoked cases) and delete-for-actor against real Postgres |
+| `level1/auth/ApiKeyHasherTest` | Plain JUnit | `ApiKeyHasher`, pure unit logic |
+| `level1/auth/ApiKeyRepositoryTest` | Testcontainers + Spring | `ApiKeyRepository` lookups, per-owner scoping, revocation, the once-a-minute `last_used_at` touch and bulk deletion against real Postgres |
+| `level1/auth/ApiKeyServiceTest` | Testcontainers + Spring | `ApiKeyService` create, resolve, list, revoke (including the not-found, already-revoked and concurrent-revoke cases) and delete-for-actor against real Postgres |
+| `level1/auth/AuthServerPropertiesTest` | Plain JUnit | `AuthServerProperties` defaults the token lifetimes and audiences from the issuer, refuses audiences without the `/mcp` address and blank required values, and reads the signing key only as a Base64 PKCS#8 RSA key matching its public key |
+| `level1/auth/CimdClientResolverTest` | Plain JUnit | `CimdClientResolver` reads a URL client's metadata document from a loopback stub: a valid document becomes a public PKCE client, and a document with a foreign scope, a confidential method, an unsafe or fragmented redirect address, a client id other than its own address, or a body that is not JSON is refused |
+| `level1/auth/CimdDocumentFetcherTest` | Plain JUnit | `CimdDocumentFetcher` against a loopback stub: a 200 body is returned whole up to the size limit and one byte more fails, redirects are not followed, a 404 or 410 is reported as gone, another non-200 status fails, a slow server fails within the deadline, a blocked address is refused, and the fetches beyond the permits are reported as busy |
+| `level1/auth/CimdRegisteredClientRepositoryTest` | Testcontainers + Spring | `CimdRegisteredClientRepository` against real Postgres and a loopback document server: a fresh read is stored and cached, the stored copy stands in while a document is unreachable, a refused or unreachable document is not fetched again within its window, the per-address fetch limit refuses further fetches, and a client whose document was gone or invalid stays refused |
+| `level1/auth/SignInClientPortImplTest` | Testcontainers + Spring | `SignInClientPortImpl` against real Postgres: a pending authorization names the host of its redirect address (the scheme alone for an app address), the host of a URL client id and the requested languages, and describes nothing for an unknown state or a state of another client or person |
 | `level1/attachment/AttachmentCleanupServiceTest` | Plain JUnit + Mockito | `AttachmentCleanupService.cleanup` deletes DB rows before storage objects and commits them independently of storage deletes |
 | `level1/attachment/AttachmentRepositoryTest` | Testcontainers + Spring | `AttachmentRepository` dynamic SQL: soft-delete visibility, restore flow, retention cleanup selection and the `loadMediaStats` window query |
 | `level1/attachment/AttachmentServiceTest` | Plain JUnit + Mockito | `commitTempUploadsQuiet` cleans up already-moved files when a mid-batch storage move fails |
@@ -101,8 +107,14 @@ Paths are relative to that package; the `levelN/` prefix is the test level. Clas
 | `level1/contact/ContactRepositoryTest` | Testcontainers + Spring | `ContactRepository` against real Postgres; entity ids are synthetic longs because the contact tables carry no FK |
 | `level1/contact/ContactServiceTest` | Testcontainers + Spring | The `ContactService.save` upsert, which looks up an existing row by `(entityType, entityId)` itself |
 | `level1/core/ChangeEntryTest` | Plain JUnit | `ChangeEntry`'s field-name query, renaming, replacing and plain-text flattening for each variant, with no Spring context and no database |
-| `level1/core/FailureRateLimiterCheckTest` | Plain JUnit | `FailureRateLimiter.checkAllowed` only reads a key's counter, creating no entry, and refuses a key that reached its limit through attempts |
+| `level1/core/InMemoryCounterTest` | Plain JUnit | A count reads a key without creating an entry, an increment is per key, an increment below a maximum adds one only while the count is under it (and exactly the maximum succeed when many threads try at once), and clear forgets only that key |
+| `level1/core/RateLimitDefinitionTest` | Plain JUnit | A limit hands its name and window to the counter that holds its counts and refuses a maximum or a window that is not positive |
+| `level1/core/RateLimiterTest` | Plain JUnit | The threshold, per-key isolation, the retry-after window, `acquire` (counts and refuses at the maximum, adds nothing when refused, fails when the counter fails), clear and `recordAttempt`; a limiter uses the counter of the installed port, else counts in memory |
 | `level1/core/SqlColumnTest` | Plain JUnit | `SqlColumn` writes `alias.column` and refuses any alias or column that is not a lower-case identifier |
+| `level1/counter/CounterContract` | Test helper (not a test) | The promises every counter keeps, run by the in-memory and the database counter |
+| `level1/counter/DatabaseCounterContractTest` | Testcontainers + Spring | The counter of the installed `CounterPort`, kept in Postgres, keeps the promises of `CounterContract`: an unknown key counts zero, an increment counts, `tryIncrement` adds up to the maximum and then refuses without adding, keys are independent, clear forgets one key |
+| `level1/counter/DatabaseCounterTest` | Testcontainers + Spring | Two services on one database share a limit, many threads give exactly the maximum, a transaction that holds the last attempt blocks the second until it commits and the second is refused, no key is stored in clear, an expired window starts again, a limit name issued twice is refused |
+| `level1/counter/InMemoryCounterContractTest` | Plain JUnit | The in-memory counter keeps the same promises of `CounterContract` |
 | `level1/feedback/FeedbackCommentSnapshotDtoTest` | Plain JUnit | `FeedbackCommentSnapshotDto.diff`, pure field comparison |
 | `level1/feedback/FeedbackEditableTest` | Plain JUnit | An entry is editable only while it is inside the edit window and not hidden by moderation, with no Spring context and no database |
 | `level1/feedback/FeedbackModerationStatusTest` | Plain JUnit | `FeedbackModerationStatus.isHidden`, a pure predicate over the enum constants |
@@ -117,39 +129,65 @@ Paths are relative to that package; the `levelN/` prefix is the test level. Clas
 | `level1/providerprofile/ProviderProfileServiceTest` | Plain JUnit + Mockito | SUPPORT-privilege authorization, HTML sanitization and `TaxonPort` filter resolution in `ProviderProfileService` |
 | `level1/providerprofile/ProviderProfileSnapshotDtoTest` | Plain JUnit | `ProviderProfileSnapshotDto.diff`, plus a Jackson polymorphic (de)serialization round-trip |
 | `level1/providerprofile/ProviderProfileStarterIndependenceTest` | Testcontainers + Spring | The provider profile starter starts and creates its own schema without the user starter on the classpath |
+| `level1/query/EndOfDayBindTest` | Testcontainers, no Spring context | How Postgres binds the last instant of a day: nanoseconds round up to the next midnight, microseconds stay in the day |
+| `level1/taxon/SqlPredicateTest` | Plain JUnit | `SqlPredicate` refuses text and parameter names that could carry a value or a second statement, and wraps itself as an AND clause |
 | `level1/taxon/TaxonAssignmentRepositoryTest` | Testcontainers + Spring | `TaxonAssignmentRepository` on real PostgreSQL: idempotent `assign`, `unassign`, the entity lookups and `countByTaxonIds` |
 | `level1/taxon/TaxonAssignmentServiceTest` | Plain JUnit + Mockito | `TaxonAssignmentService.replaceAssignments` refuses an unknown taxon id and an id of another type than listed and assigns nothing, assigns each new id when all are as listed, and clears the type absent from the map |
 | `level1/taxon/TaxonCategoryAndCityPredicateTest` | Testcontainers + Spring | The predicate `Taxon` builds for a consumer's statement, run against a table the test owns, the way a consumer appends it |
+| `level1/taxon/TaxonPortManagementPageTest` | Testcontainers + Spring | `TaxonPort.getPageByType` and `countByType` agree on a filter and return localised entries with their times, the name sort and the name filter work in either language, `getAllByType` follows the alphabet of the requested locale; `getUsageCounts` counts only the given ids |
 | `level1/taxon/TaxonPortTranslationFallbackTest` | Testcontainers + Spring | The translation fallback of `TaxonPort.findById` (requested locale, default locale, first available, blank), tested through the public port |
-| `level1/taxon/TaxonRepositoryTest` | Testcontainers + Spring | `TaxonRepository`: `findByIds` returns soft-deleted rows, the stale-version save, the conditional restore and the paging and sort of `findAllByType` |
+| `level1/taxon/TaxonRepositoryTest` | Testcontainers + Spring | `TaxonRepository`: the bulk lookups include soft-deleted rows, the stale-version save, soft delete and restore, and the page and count of `findAllByType` with its sort and its name, state and period filters |
 | `level1/taxon/TaxonRestoreConcurrencyTest` | Testcontainers + Spring | Two sessions restoring the same deleted taxon at once: the one that waits for the row changes nothing and the version grows once |
 | `level1/taxon/TaxonServiceRestoreRaceTest` | Plain JUnit + Mockito | A restore that loses the race fails and records no audit entry |
 | `level1/taxon/TaxonServiceTest` | Testcontainers + Spring | `TaxonService.update` keeps `deleted_by` on an already soft-deleted taxon |
 | `level1/taxon/TaxonSnapshotDtoTest` | Plain JUnit | `TaxonSnapshotDto.diff`, with no Spring context and no database |
+| `level1/user/EmailAddressTest` | Plain JUnit | `EmailAddress` is held trimmed and lower-cased, so every spelling of one address is equal, and a null value is refused |
 | `level1/user/SettingsSnapshotDtoTest` | Plain JUnit | `SettingsSnapshotDto.diff`, pure field comparison |
+| `level1/user/PasswordSignInTest` | Testcontainers + Spring | A password sign-in over `UserAutoConfiguration` returns the decimal user id as the principal name |
+| `level1/user/UserExternalIdentityRepositoryTest` | Testcontainers + Spring | External identities: lookup, one subject per account and issuer under concurrency, duplicate links refused, a deleted account resolving to nobody, rows removed on soft delete and purge |
 | `level1/user/UserPreferencesRepositoryTest` | Testcontainers + Spring | `UserPreferencesRepository`: optimistic locking embedded in the `settings` JSONB `version` field, and locale persistence |
 | `level1/user/AdministratorSetRaceTest` | Testcontainers + Spring | The last active administrator cannot be deleted or demoted, also when two administrators delete or demote each other at the same time (exactly one succeeds); a non-administrator can always be deleted and a role change that keeps an administrator is allowed |
 | `level1/user/UserRegistrationRaceTest` | Testcontainers + Spring | Sign-ups are serialized: a registration waits while another one holds the registration lock, and concurrent sign-ups from one address never exceed the hourly cap |
 | `level1/user/BootstrapAdministratorChangelogTest` | Testcontainers | The one-time administrator changeset of the user changelog, on a database of its own: it creates the account once with its preferences row and a password that authenticates, creates nothing when no administrator is configured, and a second run with another address changes nothing |
 | `level1/user/RegistrationPropertiesTest` | Plain JUnit | The bootstrap administrator settings: address and bcrypt hash set together or not at all, a non-bcrypt hash is invalid, the changelog parameters carry the normalized address |
 | `level1/user/UserRepositoryTest` | Testcontainers + Spring | `UserRepository.updateProfile` applies optimistic locking and cannot change `email` or `passwordHash`; the lookup of ids by name keeps soft-deleted accounts |
-| `level1/user/UserServiceTest` | Plain JUnit + Mockito | The registration rate-limit counter in `UserService.register`: keyed on the client IP, counts only `DuplicateKeyException` failures, throws `TooManyAttemptsException` at the threshold |
-| `level1/user/UserSettingsDtoTest` | Plain JUnit | Builder-based deserialization applies the `@Builder.Default` page sizes when a JSON payload omits the key |
+| `level1/user/UserServiceTest` | Plain JUnit + Mockito | The registration rate-limit counter in `UserService.register`: keyed on the client IP, counts only `DuplicateKeyException` failures, throws `TooManyAttemptsException` at the threshold; the hourly cap of successful registrations per address; `delete` and `save` refuse a soft-deleted user; `delete` soft-deletes with a pre-delete snapshot; `purge` removes each id's preferences and row |
+| `level1/user/UserSettingsDtoTest` | Plain JUnit | Builder-based deserialization applies the `@Builder.Default` page sizes when a JSON payload omits the key, and keeps the values it carries |
+| `level2/orchestrator/AbstractOrchestratorTransactionTest` | Testcontainers + Spring (abstract base) | The shared context of the all-or-nothing delete tests: the orchestrator over the user, taxon, provider profile, contact, feedback and promotion starters, the shell's hooks mocked, and an empty database before every test |
+| `level2/orchestrator/ConcurrentCleanupTest` | Testcontainers + Spring | Every scheduled cleanup run twice with overlapping transactions: neither run fails, expired rows are gone, recent ones stay |
 | `level2/orchestrator/FeedbackAccessServiceTest` | Testcontainers + Spring | `FeedbackAccessService`'s merged moderation queue (filter, sort, status transitions) across real starters |
 | `level2/orchestrator/FeedbackCommentWriteServiceTest` | Testcontainers + Spring | The owner check of `FeedbackCommentWriteService`, composed through real domain starters |
-| `level2/orchestrator/OptionalStarterAbsenceTest` | Testcontainers + Spring | The orchestrator and domain starters start against real Postgres with each optional starter's configuration left out |
+| `level2/orchestrator/OptionalStarterAbsenceTest` | Testcontainers + Spring | The orchestrator and domain starters start against real Postgres with each optional starter's configuration left out; with the shared counters switched on, leaving the counter module out stops the start-up and having it provides the port |
 | `level2/orchestrator/ProviderProfileDeleteTransactionTest` | Testcontainers + Spring | Deleting a provider profile is all-or-nothing: a rejected or failing delete leaves the profile, its contact, reviews, replies and rating summary in place |
+| `level2/orchestrator/ProviderProfileFeedbackCreateVsDeleteTest` | Testcontainers + Spring | A review written while its provider profile is being deleted is either refused or removed with the profile, never left behind |
+| `level2/orchestrator/ProviderProfileReplyVsDeleteTest` | Testcontainers + Spring | A reply written while its provider profile is being deleted is either refused or removed with the profile, never left behind |
 | `level2/orchestrator/UserDeleteTransactionTest` | Testcontainers + Spring | Deleting a user is all-or-nothing: a failing account delete leaves the provider profile in place, and a deleted administrator holds no rights (shares its context with the profile delete test through `AbstractOrchestratorTransactionTest`) |
 | `level2/restapi/DevToolsConfigTest` | Spring MockMvc (full stack) | The REST and MCP flow runner pages and their Postman collections are served only when `marketplace.dev-tools.enabled` is true |
+| `level2/restapi/DelegatedPassRightsTest` | Spring MockMvc (full stack) | Every role decision refuses a pass of an administrator or moderator while their API key keeps its rights; with a pass the own content is allowed and no account can be deleted |
+| `level2/restapi/RestAdvertisementRestoreTest` | Spring MockMvc (full stack) | Restoring a deleted advertisement through the real REST stack: what comes back, and what a refused restore leaves untouched |
+| `level2/restapi/RestAssistantLimitTest` | Spring MockMvc (full stack) | The daily limits of a delegated pass over the real REST chain and the counters in the database: three advertisements created and two deleted per account, two provider profiles created and five deleted |
+| `level2/restapi/RestCreationChannelTest` | Spring MockMvc (full stack) | The creation channel of advertisements and provider profiles: API for a pass or key request, SITE for a direct save, kept by edits and restores and never exposed by the REST API |
+| `level2/restapi/RestJwtAuthenticationTest` | Spring MockMvc (full stack) | Signed passes against a stub key address: accepted ones read and write own content; every wrong claim or signature and a deleted account are refused; an unreachable key address answers 503 while API keys still work; a pass for the MCP audience is accepted, and start-up does not call the key address; scope, credential management and the write limit |
+| `support/PassIssuerStub` | Test helper (not a test) | Signs passes with its own RSA key and publishes that key at a loopback stub address for the signed-pass tests |
+| `support/CounterPorts` | Test helper (not a test) | A counter port factory with no port installed, so the limiters count in memory |
+| `support/TestImages` | Test helper (not a test) | A minimal valid PNG for tests that upload a photo |
 | `level2/restapi/OptionalStarterRestAbsenceTest` | Spring MockMvc (full stack) | Every REST operation answers without a server fault with each optional starter left out, and the operations that need it answer 503 |
-| `level3/mcp/McpEndToEndTest` | Testcontainers + Spring | The MCP endpoint over real HTTP with JSON-RPC: `tools/list` matches the live OpenAPI operation ids, and a subset of tools is invoked through the loopback REST call |
+| `level3/auth/AuthorizationServerLimitsTest` | Testcontainers + Spring | The sign-in server's per-address limits over real HTTP: registrations over the limit get 429, fetches of URL client documents over the limit get 429, a fetch caused by a Basic header or by any client endpoint counts against the same limit, and requests that cause no fetch count nothing |
+| `level3/auth/SharedCountersWiringTest` | Testcontainers + Spring | The limits of the REST stack and the sign-in server take their counters from the installed port, each under its own name |
+| `level3/auth/WebChatScenarioTest` | Testcontainers + Spring | An assistant's whole path with the real sign-in server, `/mcp` and REST in one context: it reads anonymously, finds the sign-in server from the refusal of its first write, signs in, writes, recovers from a validation error and keeps writing after a restart; an assistant that names no scope is granted the own-content scope, and a pass without that scope reads but cannot write |
+| `level3/mcp/AbstractMcpEndToEndTest` | Testcontainers + Spring | The MCP endpoint over real HTTP with JSON-RPC: `tools/list` matches the live OpenAPI operation ids, and a subset of tools is invoked through the loopback REST call |
+| `level3/mcp/McpEndToEndTest` | Testcontainers + Spring | Those checks in the default server mode, with a session |
+| `level3/mcp/McpStatelessEndToEndTest` | Testcontainers + Spring | Those checks in the stateless server mode the cluster uses |
+| `level3/mcp/McpPassAuthenticationTest` | Testcontainers + Spring | The MCP end-to-end checks with an issuer set: the protected-resource metadata, 401 with `resource_metadata` for a bad, expired or foreign-audience pass, a valid pass reaching a tool through REST, the API key path unchanged and an anonymous call of a tool that is not a public operation asked to sign in |
+| `level3/mcp/McpLazySignInTest` | Testcontainers + Spring | The MCP end-to-end checks with an issuer set plus the lazy sign-in: the public tools equal the operations without a security requirement in the live OpenAPI, an anonymous read, registration and contact reveal reach REST, an anonymous secured write or oversized body gets 401 with `resource_metadata` and `scope`, and a write with an API key or a valid pass reaches REST |
+| `level3/mcp/McpToolRightsTest` | Testcontainers + Spring | The MCP tool descriptions against REST: tools described as role-only or key-only refuse an administrator's sign-in pass and do not refuse that administrator's API key, and a refused review of one's own provider profile carries the server's reason |
 | `level3/restapi/OperationCoverageTest` | Plain JUnit | Fails the build when an HTTP-mapped REST operation is neither reached by a scenario nor listed, with a reason, in the allow-list |
 | `level3/restapi/AdvertisementAuthorizationScenarioTest` | Spring MockMvc (full stack) | Cross-user ownership checks and an optimistic-locking conflict, against persisted rows |
 | `level3/restapi/AdvertisementMatrixScenarioTest` | Spring MockMvc (full stack) | Every advertisement operation across the anonymous, owner, stranger, moderator and administrator roles, with validation and precondition edges |
 | `level3/restapi/AdvertisementMediaMatrixScenarioTest` | Spring MockMvc (full stack) | Every advertisement media operation (gallery list, upload, video link, item delete) across four roles, with validation edges |
 | `level3/restapi/AdvertisementMediaScenarioTest` | Spring MockMvc (full stack) | An advertisement's photo and video gallery through its media endpoints, with the gallery's history and restore |
 | `level3/restapi/AdvertisementPaginationScenarioTest` | Spring MockMvc (full stack) | The filter, sort and pagination requests of `GET /api/advertisements` against real data, for every field the UI query bar exposes |
-| `level3/restapi/ApiAuthenticationChainScenarioTest` | Spring MockMvc (full stack) | Which credential each endpoint accepts on the real security chains, the failed-login limit on API-key issuance, that a password with edge spaces is kept as typed, and that the API key filter is no servlet filter bean outside those chains |
+| `level3/restapi/ApiAuthenticationChainScenarioTest` | Spring MockMvc (full stack) | Which credential each endpoint accepts on the real security chains, the failed-login limit on API-key issuance, that a password with edge spaces is kept as typed, and that the bearer token filter and the write limit filter are no servlet filter beans outside those chains |
 | `level3/restapi/ApiKeyMatrixScenarioTest` | Spring MockMvc (full stack) | API-key issuance, listing and revocation across the anonymous, bearer and basic credential shapes |
 | `level3/restapi/ApiWriteRateLimitScenarioTest` | Spring MockMvc (full stack) | The per-account write limit on the bearer chain: 429 on the 61st write in a minute, while reads and other accounts pass |
 | `level3/restapi/AuditHistoryScenarioTest` | Spring MockMvc (full stack) | Who may read per-entity history, the global timeline and a snapshot, and restoring a snapshot through a normal update |
@@ -228,6 +266,36 @@ comparison building `ChangeEntry.FieldChange` records.
 | `findByIds_returnsActiveRows` | Non-deleted rows come back correctly alongside the deleted ones |
 | `restore_deletedTaxon_changesOneRowAndAnImmediateSecondRestoreChangesNone` | `restore` is a conditional update: it changes one row and raises the version once, and an immediate second restore changes none |
 | `restore_activeTaxon_changesNoRow` | `restore` of a taxon that is not deleted changes no row |
+| `softDelete_alreadyDeletedTaxon_withItsCurrentVersion_isRefusedAndKeepsTheFirstDeleter` | A repeated delete of a deleted taxon is refused even with its current version and keeps the first deleter |
+| `findTypesByIds_returnsEachTypeIncludingSoftDeletedAndLeavesOutUnknownIds` | The type lookup lists each known id, soft-deleted ones included, and leaves unknown ids out |
+| `findExistingIds_includesSoftDeletedTaxaAndLeavesOutUnknownIds` | The existence check counts soft-deleted taxa and leaves unknown ids out |
+| `findAllByType_appliesPageSizeAndSort` | A page of `findAllByType` has the requested size and offset in the requested sort |
+| `findAllByType_unpaged_returnsEveryRow` | An unpaged call returns every row of the type |
+| `findAllByType_sortByCreatedAt_tiedRows_usesIdAsStableTiebreaker` | Rows with the same creation time keep a stable order by id |
+| `findAllByType_sortByUpdatedAt_tiedRows_usesIdAsStableTiebreaker` | Rows with the same update time keep a stable order by id |
+| `findAllByType_andCount_filterBySoftDeleteState` | The state filter (active, deleted, all) narrows the page and the count alike |
+| `findAllByType_nameFilter_matchesAPartOfTheNameInAnyLanguage_ignoringCase` | The name filter matches a part of a name in any language, ignoring case |
+| `findAllByType_nameFilter_treatsLikeCharactersAsText` | `%` and `_` in the name filter are matched as text |
+| `findAllByType_sortByName_ordersByTheEnglishName_ignoringCase` | The name sort orders by the English name, ignoring case |
+| `findAllByType_sortByName_followsTheAlphabetOfTheRequestedLocale` | Seven entries created out of order come back in the Ukrainian alphabet for `uk` and in the English one for `en` |
+| `findAllByType_sortByName_descending_reversesTheOrder` | A descending name sort reverses the Ukrainian order |
+| `findAllByType_sortByName_regionLocale_isTheSameAsItsLanguage` | `uk-UA` sorts as `uk` |
+| `findAllByType_sortByName_languageWithoutOwnCollation_usesTheFallbackNamesInTheRootOrder` | A language without its own collation (German, the root locale) sorts the fallback names in the root order |
+| `findAllByType_sortByName_withoutTheRequestedTranslation_usesTheFallbackNameThenAnyName` | An entry without the requested translation sorts by the fallback name, then by any name |
+| `findAllByType_sortByName_withoutAnyTranslation_isLastInBothDirections` | An entry with no translation at all comes last in both directions |
+| `findAllByType_sortByName_inUkrainian_ignoresCase` | The Ukrainian sort ignores case |
+| `findAllByType_sortByName_equalNames_areOrderedByIdNewestFirst` | Equal names are ordered by id, newest first |
+| `findAllByType_andCount_filterByCreatedAndUpdatedPeriods_boundsIncluded` | The created and updated period filters include their bounds and narrow the page and the count alike |
+
+### `level1/taxon/TaxonPortManagementPageTest`
+
+| Test | Verifies |
+|---|---|
+| `getPageByType_andCountByType_agreeOnTheFilter_andReturnLocalisedEntriesWithTimes` | The page and the count apply the same filter, and an entry carries its name in the requested locale and its creation and update times |
+| `getPageByType_sortedByName_showsAndOrdersTheNamesOfTheRequestedLocale` | A page sorted by name shows the names of the requested locale and orders them by it |
+| `getAllByType_ordersTheNamesOfTheRequestedLocaleAsItsAlphabetReadsThem` | `getAllByType` returns seven entries created out of order in the Ukrainian alphabet for `uk` and in the English one for `en` |
+| `getPageByType_nameFilterInEitherLanguage_showsTheNamesAndOrderOfTheRequestedLocale` | A name filter written in either language finds the entry, which is shown with the name and in the order of the requested locale, and the count agrees |
+| `getUsageCounts_countsOnlyTheGivenIds` | Usage counts cover only the ids asked for |
 
 ### `level1/taxon/TaxonPortTranslationFallbackTest`
 
@@ -261,6 +329,12 @@ can't produce.
 | `register_successAfterDuplicateKeyFailures_doesNotResetAttempts` | The register/login rate-limit asymmetry: unlike login, a successful registration does **not** reset the IP's attempt counter |
 | `register_differentIpsTrackedSeparately` | Two different IPs never share a rate-limit bucket |
 | `register_passwordWithEdgeSpaces_isHashedAsTyped` | The password reaches the encoder exactly as typed, edge spaces included |
+| `register_hourlyLimitReached_refusesAndSavesNothingMore` | Once the hourly cap of successful registrations is reached, a further sign-up from that address is refused and nothing more is saved |
+| `register_hourlyLimitReached_otherAddressIsNotRefused` | The hourly cap is per address: another address still registers |
+| `delete_userAlreadySoftDeleted_throwsNotFoundAndWritesNothing` | Deleting an already soft-deleted user is refused without a soft delete or an audit entry |
+| `save_softDeletedUser_throwsNotFoundAndUpdatesNothing` | Saving a soft-deleted user is refused and updates nothing |
+| `delete_softDeletesAndCapturesDeletionWithPreDeleteSnapshot` | Delete is a soft delete, and the audit entry captures the snapshot taken before it |
+| `purge_deletesEachIdsPreferencesAndRow` | Purge removes each given id's preferences and then its row |
 
 ### `level1/user/SettingsSnapshotDtoTest`
 
@@ -268,14 +342,27 @@ No Spring context, no DB — direct analogy with `AdvertisementSnapshotDtoTest`.
 
 | Test | Verifies |
 |---|---|
-| `diff_noPrevious_returnsChangesForAllFields` | `diff(null)` reports all 4 page-size fields as changed |
+| `diff_noPrevious_returnsChangesForAllFields` | `diff(null)` reports all 7 page-size fields as changed |
 | `diff_identicalSnapshots_returnsNoChanges` | No spurious changes when nothing actually changed |
 | `diff_adsPageSizeChanged_returnsSingleFieldChange` | Only `adsPageSize` changing produces exactly one `FieldChange` |
 | `diff_usersPageSizeChanged_returnsSingleFieldChange` | Only `usersPageSize` changing produces exactly one `FieldChange` |
 | `diff_timelinePageSizeChanged_returnsSingleFieldChange` | Only `timelinePageSize` changing produces exactly one `FieldChange` |
 | `diff_providerProfilesPageSizeChanged_returnsSingleFieldChange` | Only `providerProfilesPageSize` changing produces exactly one `FieldChange` |
-| `diff_allFieldsChanged_returnsAllChangedFields` | All 4 fields changing surface in one `diff()` call |
+| `diff_feedbackPageSizeChanged_returnsSingleFieldChange` | Only `feedbackPageSize` changing produces exactly one `FieldChange` |
+| `diff_moderationPageSizeChanged_returnsSingleFieldChange` | Only `moderationPageSize` changing produces exactly one `FieldChange` |
+| `diff_allFieldsChanged_returnsAllChangedFields` | Six fields changing (all but `taxonPageSize`) surface in one `diff()` call |
 | `allFields_returnsEveryFieldWithNullOldValue` | `allFields()` lists every field with a `null` old value |
+
+### `level1/user/UserSettingsDtoTest`
+
+No Spring context, no DB.
+
+| Test | Verifies |
+|---|---|
+| `deserialize_missingTimelinePageSizeKey_fallsBackToBuilderDefault` | A payload without `timelinePageSize` gets the builder default |
+| `deserialize_missingProviderProfilesPageSizeKey_fallsBackToBuilderDefault` | A payload without `providerProfilesPageSize` gets the builder default |
+| `deserialize_missingTaxonPageSizeKey_fallsBackToBuilderDefault` | A payload without `taxonPageSize` gets the builder default |
+| `deserialize_allKeysPresent_usesProvidedValues` | Values the payload carries are kept |
 
 ### `level1/advertisement/AdvertisementServiceCategoryFilterTest`
 

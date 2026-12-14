@@ -1,0 +1,20 @@
+# Version control and IDE files
+.git
+.idea
+
+# Build output
+target/
+*/target/
+node_modules/
+marketplace-app/src/main/frontend/generated/
+
+# Not part of the application image: a change in any of these would rebuild the whole Maven layer
+backlog/
+.claude/
+scripts/
+playwright/
+docs/architecture/
+private/
+integration-tests/reports/
+*.bat
+docker-compose*.yml

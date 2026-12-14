@@ -1,7 +1,7 @@
 /* ── Header ──────────────────────────────────────────────────────────────────
  * Description: Flow helper for the full sign-up scenario -- fills and submits the sign-up
- *   dialog, verifies the success notification and signed-out header state, then logs the new
- *   user in (verifying their registered role) and logs back out.
+ *   dialog, verifies the redirect to the sign-in server's /login page,
+ *   then signs the new user in there (verifying their registered role) and logs back out.
  * Usage: None -- a library only, required by spec files (see Input).
  * Uses: ../_helpers (screenshot, closeNotification), ./auth.flow (runFillLoginFormFlow,
  *   runSubmitLoginFlow, runLogoutFlow).
@@ -16,8 +16,13 @@ const { runFillLoginFormFlow, runSubmitLoginFlow, runLogoutFlow } = require('./a
 
 /**
  * Runs the full sign-up scenario: fills and submits the sign-up dialog, verifies the success
- * notification and signed-out header state, logs the new user in (verifying registeredRole and
+ * redirect to /login, signs the new user in there (verifying registeredRole and
  * sessionLocale), optionally runs afterLoginHook while still logged in, then logs out.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: screenshots named signup-dialog-open, signup-form-filled and signup-success, plus the
+ *   screenshots of the auth.flow helpers it calls.
+ * Returns: resolves after the logout is asserted; throws on a failed assertion or timeout.
  * @param {import('@playwright/test').Page} page
  * @param {import('@playwright/test').Expect} expect
  * @param {{name: string, email: string, password: string}} user
@@ -37,14 +42,8 @@ async function runSignUpFlow(page, expect, user, registeredRole = 'USER', afterL
   await screenshot(page, 'signup-form-filled');
 
   await page.getByRole('button', { name: /sign up|зареєструватися/i }).last().click();
-  await expect(page.locator('vaadin-notification-container')).toContainText(
-    /User registered successfully|Користувача успішно зареєстровано/i,
-    { timeout: 8000 }
-  );
-  await page.locator('vaadin-dialog-overlay[theme~="signup-dialog"]').waitFor({ state: 'hidden', timeout: 5000 });
-  await expect(page.getByText(/Not signed in|Не увійшли/i).first()).toBeVisible();
+  await page.waitForURL(url => url.pathname === '/login', { timeout: 15000 });
   await screenshot(page, 'signup-success');
-  await closeNotification(page);
 
   await runFillLoginFormFlow(page, user);
   await runSubmitLoginFlow(page, expect, { ...user, role: registeredRole }, sessionLocale);

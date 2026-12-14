@@ -63,6 +63,8 @@ whether Sonar ever runs.
 (`jacoco-maven-plugin` added to root `pom.xml`); every other decision in this entry (Docker-based
 scanner, no Sonar-specific plugin/properties in `pom.xml`) still holds.
 
+**Changed:** 2026-12-05
+
 **Context:** Decided 2026-05-15. Needed a way to run SonarQube analysis against the project without
 adding dev-only infrastructure (plugins, properties) to the shared `pom.xml`.
 
@@ -84,8 +86,11 @@ bash scripts/sonar.sh   # Linux / WSL
 scripts\sonar.bat       # Windows
 ```
 
-**Token:** stored in `scripts/sonar/sonar-project.properties` (local dev instance, admin:admin, not
-sensitive).
+**Token:** kept in the git-ignored `scripts/sonar/.sonar-token`, created by `ensure_sonar_token` when the file is missing or
+its token no longer authenticates (local dev instance, admin:admin); `sonar-project.properties` carries no token.
+
+**History:**
+- 2026-12-05: was the token stored in the tracked `scripts/sonar/sonar-project.properties`; now the git-ignored `scripts/sonar/.sonar-token`; reason: every regeneration changed a tracked file and was committed.
 
 ---
 
@@ -106,6 +111,8 @@ code quality checks.
 ## ADR-004: Quality gate blocking by default, opt-out via `--no-gate`
 
 **Status:** Accepted
+
+**Verified:** 2026-12-05
 
 **Context:** Decided 2026-07-16. The scanner invocation was piped through `tee "$LOG"` for live +
 saved output, and the script's own `EXIT_CODE=$?` was reading `tee`'s exit status (always 0), never
@@ -128,7 +135,7 @@ own one-command pipeline).
 
 **Not done:** turning on `pipefail` globally for the whole script. Several other pipes in this file
 extract values via `grep | cut` from files/API responses that are expected to always match under
-normal operation (e.g. reading the stored `sonar.token=` line) — global `pipefail` would make a
+normal operation (e.g. reading the stored token) — global `pipefail` would make a
 missing match instantly fatal via `set -e` at points earlier in the script that currently have
 their own, more specific error handling further down (e.g. the empty-token check after generating
 a new one). Scoping `set +e`/`set -e` to just the one pipe that actually needs its real exit code
@@ -195,6 +202,8 @@ current images).
 
 **Status:** Accepted
 
+**Verified:** 2026-12-05
+
 **Context:** `sonar-project.properties`'s `sonar.sources`/`sonar.java.binaries` lists every module's
 `src/main/java`/`target/classes` path by hand, one line per module. A module added to (or removed
 from) `pom.xml`'s `<modules>` has no mechanism forcing a matching edit here — the list can silently
@@ -213,8 +222,8 @@ rewriting a multi-line backslash-continued block is not realistically expressibl
 one-liner without real risk of corrupting the file.
 
 **CRLF bug found and fixed while verifying.** This repo's working tree is CRLF (`core.autocrlf`) —
-the same root cause `run.sh` already strips from the stored token before Basic Auth (`tr -d '\r'`
-on every read of `sonar.token`). Python's default text-mode `open()`
+the same root cause `read_sonar_token` already strips from the stored token before Basic Auth (`tr -d '\r'`
+on every read). Python's default text-mode `open()`
 does universal-newline translation on read but writes plain `\n` on write unless told otherwise —
 an initial version of this script silently rewrote the *entire* file from CRLF to LF on its very
 first run, which would have produced a spurious full-file diff (every line touched) on the next

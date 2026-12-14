@@ -2,21 +2,22 @@
 # ── Header ──────────────────────────────────────────────────────────────────
 # Description: Quality and run metrics: SonarQube measures (with an optional rescan), ArchUnit metrics, CI pipeline step metrics, JaCoCo/Surefire test reports and script run logs.
 # Usage: sourced at top level by generate-architecture-model.sh in the order that script names, never run on its own.
-# Uses: bash, curl, grep, find, python3, scripts/sonar.sh (only to start and scan SonarQube when it is not reachable).
+# Uses: bash, curl, grep, find, python3, scripts/sonar.sh (only to start and scan SonarQube when it is not reachable), scripts/utils/ensure-sonar-token.sh's read_sonar_token.
 # Env: None (reads REPO_ROOT and the variables set by the fragments sourced before it).
-# Input: SonarQube at SONAR_URL (only with --with-sonar) and its token from scripts/sonar/sonar-project.properties, the ArchUnit and CI metrics files, build-and-test reports, scripts/logs.
-# Outputs: defines ensure_sonar_fresh, sonar_metrics_json, archunit_metrics_json, ci_pipeline_metrics_json, test_reports_json, run_logs_json.
+# Input: SonarQube at SONAR_URL (only with --with-sonar) and its token from the git-ignored scripts/sonar/.sonar-token, the ArchUnit and CI metrics files, build-and-test reports, scripts/logs.
+# Outputs: sources scripts/utils/ensure-sonar-token.sh (ensure_sonar_token, read_sonar_token) and defines ensure_sonar_fresh, sonar_metrics_json, archunit_metrics_json, ci_pipeline_metrics_json, test_reports_json, run_logs_json.
 # Returns: 0 on source; each function returns the status of its last command.
 # ────────────────────────────────────────────────────────────────────────────
 
-# SonarQube per-module rollup of ncloc, complexity and smells; null when the server is unreachable.
 SONAR_URL="http://localhost:9099"
-SONAR_PROPS="$REPO_ROOT/scripts/sonar/sonar-project.properties"
+SONAR_TOKEN_FILE="$REPO_ROOT/scripts/sonar/.sonar-token"
+source "$REPO_ROOT/scripts/utils/ensure-sonar-token.sh"
 
+# Runs scripts/sonar.sh --no-gate when a token file exists and the server is unreachable, has no analysis or is older than a changed .java file.
 ensure_sonar_fresh() {
-  [ -f "$SONAR_PROPS" ] || return 0
+  [ -f "$SONAR_TOKEN_FILE" ] || return 0
   local token
-  token="$(grep '^sonar.token=' "$SONAR_PROPS" 2>/dev/null | cut -d= -f2 | tr -d '\r')"
+  token="$(read_sonar_token "$SONAR_TOKEN_FILE")"
   [ -z "$token" ] && return 0
   if ! curl -s --max-time 3 -o /dev/null "$SONAR_URL/api/system/status"; then
     echo "SonarQube not reachable -- running bash scripts/sonar.sh --no-gate to start/scan it..." >&2
@@ -40,9 +41,10 @@ ensure_sonar_fresh() {
   fi
 }
 
+# SonarQube per-module rollup of ncloc, complexity and smells; null when the token is missing or the server is unreachable.
 sonar_metrics_json() {
   local token
-  [ -f "$SONAR_PROPS" ] && token="$(grep '^sonar.token=' "$SONAR_PROPS" 2>/dev/null | cut -d= -f2 | tr -d '\r')"
+  token="$(read_sonar_token "$SONAR_TOKEN_FILE")"
   if [ -z "${token:-}" ] || ! curl -s --max-time 3 -o /dev/null "$SONAR_URL/api/system/status"; then
     echo "null"
     return 0

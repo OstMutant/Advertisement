@@ -27,7 +27,6 @@ import org.ost.marketplace.ui.views.main.header.account.AccountOverlay;
 import org.ost.marketplace.ui.views.services.NotificationService;
 import org.ost.marketplace.ui.views.services.pagination.SettingsPaginationBinding;
 import org.ost.marketplace.ui.core.UiComponentFactory;
-import org.ost.marketplace.ui.views.utils.ValidationErrorUtil;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -129,13 +128,13 @@ public class UserView extends VerticalLayout {
             grid.setItems(currentItems);
         } catch (ConstraintViolationException ex) {
             log.warn("Validation error while fetching users: {}", ex.getMessage(), ex);
-            showValidationErrors(ex);
+            notificationService.validationFailed(USER_VIEW_NOTIFICATION_VALIDATION_FAILED, ex);
             refreshButton.setVisible(false);
             grid.setItems(List.of());
             paginationBar.setTotalCount(0);
         } catch (Exception ex) {
             log.error("Unexpected error while refreshing user grid", ex);
-            notificationService.error(USER_VIEW_NOTIFICATION_DELETE_ERROR, ex.getMessage());
+            notificationService.failure(USER_VIEW_NOTIFICATION_REFRESH_ERROR, ex);
             grid.setItems(List.of());
             paginationBar.setTotalCount(0);
         } finally {
@@ -192,13 +191,9 @@ public class UserView extends VerticalLayout {
                         notificationService.accessDenied();
                     } catch (Exception e) {
                         log.error("Error deleting user id={}", user.id(), e);
-                        notificationService.error(USER_VIEW_NOTIFICATION_DELETE_ERROR, e.getMessage());
+                        notificationService.failure(USER_VIEW_NOTIFICATION_DELETE_ERROR, e);
                     }
                 }
         ).open();
-    }
-
-    private void showValidationErrors(ConstraintViolationException ex) {
-        notificationService.error(i18n.get(USER_VIEW_NOTIFICATION_VALIDATION_FAILED) + "\n" + ValidationErrorUtil.buildMessage(ex));
     }
 }

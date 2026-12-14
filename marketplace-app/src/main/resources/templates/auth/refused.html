@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="#{auth.refused.title}">Sign-in refused</title>
+  <link rel="stylesheet" th:href="@{/auth-assets/auth.css}">
+</head>
+<body>
+<main class="card">
+  <h1 th:text="#{auth.refused.title}">Sign-in refused</h1>
+  <p class="error" role="alert" th:text="#{auth.refused.text}">The application sent a sign-in request that cannot be accepted.</p>
+</main>
+</body>
+</html>

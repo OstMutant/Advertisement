@@ -4,10 +4,6 @@ target/
 */target/
 node_modules/
 marketplace-app/src/main/frontend/generated/
-*.md
-!README.md
-!INFRASTRUCTURE.md
-!CLAUDE.md
 *.bat
 docker-compose*.yml
 playwright/pw-report/

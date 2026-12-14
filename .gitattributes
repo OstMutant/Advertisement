@@ -1,3 +1,8 @@
+# Git normalises text files to LF in the repository; each checkout uses the platform default.
 * text=auto
+# The Maven wrapper script keeps LF line endings on every checkout.
 mvnw text eol=lf
+# Shell scripts keep LF line endings on every checkout.
 *.sh text eol=lf
+# Batch files keep CRLF line endings on every checkout.
+*.bat text eol=crlf

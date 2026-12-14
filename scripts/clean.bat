@@ -14,17 +14,18 @@ REM                   scripts\ci\reports
 REM   --unit         scripts\build-and-test\reports (whole) + scripts\logs\build-and-test (contents)
 REM                   + scripts\logs\run-all-tests (whole)
 REM   --integration  scripts\build-and-test\reports (whole) + integration-tests\reports +
-REM                   scripts\logs\build-and-test (contents) + scripts\logs\run-all-tests (whole)
+REM                   scripts\logs\build-and-test (contents) + scripts\logs\integration-tests (contents)
+REM                   + scripts\logs\run-all-tests (whole)
 REM   --playwright   playwright\pw-report, playwright\screenshots,
 REM                   scripts\logs\playwright (contents) + scripts\logs\run-all-tests (whole)
-REM   --sonar        scripts\sonar\report
+REM   --sonar        scripts\sonar\report + scripts\logs\sonar (contents)
 REM   Flags combine -- e.g. `--unit --integration` cleans only those two.
 REM Uses: cmd.exe (rmdir/del only, no external tools).
 REM Env: None.
 REM Input: repo source -- a fixed list of module target/ dirs, frontend-generated paths, and
 REM   report directories.
 REM Outputs: deletes each listed path if present, printing "Removed <path>" for each one actually
-REM   removed.
+REM   removed. Also creates scripts\logs if missing.
 REM Returns: 0 always.
 REM ---------------------------------------------------------------------------
 setlocal enabledelayedexpansion
@@ -32,12 +33,7 @@ cd /d "%~dp0.."
 
 set ROOT=%CD%\
 
-REM scripts\logs\ is the shared parent every *.sh script's own docker cp destination lives under
-REM (scripts\logs\build-and-test\, \playwright\, \sonar\, ...). Created here, once, natively, so it
-REM always exists before any of those scripts run -- a docker cp destination missing two directory
-REM levels at once (this parent + its own subfolder) has been confirmed to fail docker cp's own
-REM auto-create, unlike a single missing level. clean.bat runs before every .bat entry point
-REM delegates to WSL, so this one line covers all of them without repeating it per file.
+REM scripts\logs\ is the parent of every docker cp destination of the shell scripts; it is created here natively, because docker cp cannot create two missing directory levels at once.
 if not exist "%ROOT%scripts\logs" mkdir "%ROOT%scripts\logs"
 
 set DO_BUILD=
@@ -78,7 +74,12 @@ if defined DO_BUILD (
         advertisement-spring-boot-starter\target
         taxon-spring-boot-starter\target
         provider-profile-spring-boot-starter\target
-        apikey-spring-boot-starter\target
+        auth-spring-boot-starter\target
+        contact-spring-boot-starter\target
+        feedback-spring-boot-starter\target
+        promotion-spring-boot-starter\target
+        counter-spring-boot-starter\target
+        html-sanitizer-lib\target
         marketplace-orchestrator\target
         marketplace-rest-api\target
         marketplace-mcp\target
@@ -119,12 +120,7 @@ if defined DO_BUILD (
     )
 )
 
-REM scripts\logs\build-and-test and scripts\logs\playwright are populated by build-and-test/run.sh
-REM and playwright/run.sh's own WSL-side `docker cp` (not a native .bat step like
-REM scripts\logs\run-all-tests gets -- see .claude/nav/adr-index.md on why that copy is only
-REM intermittently reliable, not deterministically broken). Contents wiped (del, not rmdir) rather
-REM than recreating the directory via native mkdir -- consistent with the same caution
-REM scripts\logs\run-all-tests used before it moved to a native .bat step.
+REM scripts\logs\build-and-test and scripts\logs\playwright are filled by a WSL-side docker cp: their contents are deleted, never the folder (see .claude/nav/adr-index.md).
 if defined DO_UNIT (
     echo Cleaning build-and-test reports...
     if exist "%ROOT%scripts\build-and-test\reports" (
@@ -153,9 +149,7 @@ if defined DO_INTEGRATION (
         rmdir /s /q "%ROOT%integration-tests\reports"
         echo   Removed integration-tests\reports
     )
-    REM scripts\logs\integration-tests populated by integration-tests/run.sh's own raw bash
-    REM `mkdir -p` (no docker cp fallback here at all, unlike the other scripts' logs -- this one
-    REM runs mvn directly on the host, no container involved), so contents-only wipe, never rmdir.
+    REM scripts\logs\integration-tests is created by integration-tests/run.sh with a plain mkdir, since it runs mvn on the host: its contents are deleted, never the folder.
     if exist "%ROOT%scripts\logs\integration-tests" (
         del /q "%ROOT%scripts\logs\integration-tests\*.*" >nul 2>&1
         echo   Removed scripts\logs\integration-tests contents
@@ -176,14 +170,7 @@ if defined DO_PLAYWRIGHT (
     )
 )
 
-REM scripts\logs\run-all-tests holds orchestrator.log/build-and-test.log/playwright.log --
-REM run-all-tests.bat's own native copy step (docker cp, after run-all-tests/run.sh returns)
-REM populates this, not run-all-tests/run.sh itself (see that file's own header for why). Wiped
-REM wholesale, same as every other report folder above -- this one is safe to rmdir (not just
-REM del) because run-all-tests.bat's own native `mkdir` recreates it, and native cmd.exe mkdir on
-REM this path is not subject to the WSL bind-mounts issue the rest of this comment block exists
-REM to work around. Fires on any of the three flags that feed it (--unit/--integration/
-REM --playwright), guarded so it only actually runs once even when several are passed together.
+REM scripts\logs\run-all-tests is filled by run-all-tests.bat's native copy step and removed whole, once, for any of --unit, --integration and --playwright; its native mkdir recreates it.
 if defined DO_UNIT (set CLEAN_RAT=1)
 if defined DO_INTEGRATION (set CLEAN_RAT=1)
 if defined DO_PLAYWRIGHT (set CLEAN_RAT=1)
@@ -200,9 +187,7 @@ if defined DO_SONAR (
         rmdir /s /q "%ROOT%scripts\sonar\report"
         echo   Removed scripts\sonar\report
     )
-    REM scripts\logs\sonar populated by sonar/run.sh's own WSL-side docker cp (same
-    REM intermittent-reliability status as scripts\logs\build-and-test/playwright) -- contents
-    REM wiped, not the directory itself.
+    REM scripts\logs\sonar is filled by a WSL-side docker cp: its contents are deleted, never the folder.
     if exist "%ROOT%scripts\logs\sonar" (
         del /q "%ROOT%scripts\logs\sonar\*.*" >nul 2>&1
         echo   Removed scripts\logs\sonar contents

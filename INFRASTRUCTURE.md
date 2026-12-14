@@ -104,9 +104,25 @@ flag and the raw
 [`docker-compose.app.yml`](scripts/deploy-and-run/docker-compose.app.yml) alternative (port 8080,
 no caching/pruning support).
 
+**Local Kubernetes cluster (optional, for verification only):** `bash scripts/k8s.sh` creates or
+starts a [`kind`](https://kind.sigs.k8s.io/) cluster, one Docker container, and deploys the
+application with its own database and storage into it, beside the Docker Compose setup. It needs
+`kubectl` and `kind`, which the Claude Code container image installs. The application runs without
+it.
+
+| | |
+|---|---|
+| Container | `advertisement-control-plane` |
+| App URL | [http://localhost:8091](http://localhost:8091), and [https://localhost:8443](https://localhost:8443) with a self-signed certificate |
+| Sign-in | works through the HTTP address only, which is the issuer of the cluster's sign-in server |
+
+See [`scripts/k8s/README.md`](scripts/k8s/README.md) for what runs where and in which order.
+
 ---
 
 ## Local Services
+
+### Docker
 
 | Service | Container | Local link | Solves |
 |---|---|---|---|
@@ -120,6 +136,18 @@ no caching/pruning support).
 | PostgreSQL | `advertisement-db` | `localhost:5432` | application database |
 | SeaweedFS (S3-compatible storage) | `advertisement-seaweedfs` | API: `localhost:9000` | photo/attachment storage, emulates Supabase Storage |
 
+### Kubernetes cluster
+
+| Service | Container | Local link | Solves |
+|---|---|---|---|
+| Application | `advertisement-control-plane` | [localhost:8091](http://localhost:8091) | the app as deployed by `bash scripts/k8s.sh`; also `https://localhost:8443` with a self-signed certificate |
+| Swagger UI | `advertisement-control-plane` | [localhost:8091/swagger-ui/index.html](http://localhost:8091/swagger-ui/index.html) | interactive REST API docs of the app in the cluster |
+| API flow runner page | `advertisement-control-plane` | [localhost:8091/dev-tools/api-flows/](http://localhost:8091/dev-tools/api-flows/) | developer-only page that runs API flows against the cluster |
+| MCP flow runner page | `advertisement-control-plane` | [localhost:8091/dev-tools/api-flows/mcp.html](http://localhost:8091/dev-tools/api-flows/mcp.html) | developer-only page that lists the MCP tools and runs MCP flows against the cluster |
+| Headlamp | `advertisement-control-plane` | [localhost:8466](http://localhost:8466) | web interface to the local cluster, without a login: whoever opens it controls that cluster |
+| SeaweedFS master UI | `advertisement-control-plane` | [s3-admin.localhost:8091](http://s3-admin.localhost:8091) | status and volumes of the cluster's storage, without a login |
+| SeaweedFS (S3-compatible storage) | `advertisement-control-plane` | API: `localhost:9091` | the cluster's photo/attachment storage |
+
 ```mermaid
 flowchart LR
   Claude["claude-dev (Claude Code CLI)"]
@@ -128,6 +156,7 @@ flowchart LR
   App --> SeaweedFS[("advertisement-seaweedfs S3 gateway")]
   Claude -->|scripts/sonar.sh| Sonar["sonarqube :9099"]
   Claude -->|scripts/ci.sh| Dagu["ci-runner via proxy :8082"]
+  Claude -->|scripts/k8s.sh| Cluster["advertisement-control-plane: app :8091 and :8443, Headlamp :8466"]
 ```
 
 ## Quickstart — start everything
@@ -139,6 +168,7 @@ flowchart LR
 | 3. SonarQube analysis + dashboard | `bash scripts/sonar.sh` | `scripts\sonar.bat` |
 | 4. Isolated CI pipeline + Dagu UI | `bash scripts/ci.sh` | `scripts\ci.bat` |
 | 5. End-to-end tests against the running app | `bash scripts/playwright.sh` | `scripts\playwright.bat` |
+| 6. Local Kubernetes cluster (optional) | `bash scripts/k8s.sh` | — |
 
 Every `.bat` entry point delegates to the same `.sh` script via WSL — same flags, same behavior.
 
@@ -162,10 +192,13 @@ working session's own container is never touched.
 Key variables used by the application.
 * For **local Docker testing**, configure them in `scripts/deploy-and-run/docker-compose.app.yml`.
 * For **production**, set them directly in the hosting provider's dashboard/secrets manager.
+* Behind a reverse proxy, the `prod` profile takes the client address and the scheme from its
+  `X-Forwarded-*` headers only when the proxy has an internal address; a proxy with a public one must
+  be added through `SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES`, and the `Forwarded` header is not read.
 
 | Variable | Description | Example |
 |---|---|---|
-| `DB_HOST` | PostgreSQL host | `db` / a managed Postgres hostname |
+| `DB_HOST` | PostgreSQL host; the database must provide the ICU collations listed under the dependencies of the [taxon starter](taxon-spring-boot-starter/README.md#dependencies) | `db` / a managed Postgres hostname |
 | `DB_PORT` | PostgreSQL port | `5432` |
 | `DB_NAME` | Database name | `experiments` |
 | `DB_USER` | Database user | `experiments_user` |
@@ -180,6 +213,14 @@ Key variables used by the application.
 | `APP_PUBLIC_URL` | Public base URL of the app itself — used to build absolute deep-link/OG/sitemap URLs; required in the `prod` profile (the app does not start without it) | `http://localhost:8080` |
 | `ADMIN_EMAIL` | The address of the administrator the application creates once, on a database with no accounts, together with `ADMIN_PASSWORD_HASH`; required in the `prod` profile (the app does not start without it). Registration never creates an administrator, a further one is made by an administrator | `admin.en@example.com` |
 | `ADMIN_PASSWORD_HASH` | The bcrypt hash of that administrator's password, never the password itself; required in the `prod` profile. Make it with `htpasswd -bnBC 10 "" '<password>' \| tr -d ':\n'`; in the repo-root `.env` put the hash in single quotes, in a Compose file write each `$` as `$$` | the bcrypt hash of the `.env` development password |
+| `AUTH_ISSUER` | The public address of the application as seen by browsers and clients; it is the issuer of every sign-in pass, so it must not change once passes exist; required in the `prod` profile, `run.sh` defaults it to the public address | `http://localhost:8080` |
+| `AUTH_INTERNAL_BASE_URL` | Optional; the address the application uses to reach its own sign-in endpoints, defaults to the issuer; `run.sh` sets the container's own port | `http://localhost:8080` |
+| `AUTH_SIGNING_KEY` | The Base64 of the PKCS#8 RSA private key that signs the passes; required in the `prod` profile. Make it with `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 \| openssl pkcs8 -topk8 -nocrypt -outform DER \| base64 -w0` | the development key of the repo-root `.env` |
+| `AUTH_SIGNING_KEY_ID` | The `kid` that names that key in the published key set; required in the `prod` profile | `dev-signing-key-1` |
+| `AUTH_SITE_CLIENT_SECRET` | The secret of the site's own client of the sign-in server; the server stores its hash at start and the site signs in with it; required in the `prod` profile | the development value of the repo-root `.env` |
+| `AUTH_SERVER_ENABLED` | Optional; whether this application runs its own sign-in server (`true`, the default). Set `false` when `AUTH_ISSUER` names an external issuer, which the REST API then only trusts | `true` (default) |
+| `AUTH_ACCESS_TOKEN_TTL` | Optional; lifetime of an access token | `15m` (default) |
+| `AUTH_REFRESH_TOKEN_TTL` | Optional; lifetime of a refresh token | `30d` (default) |
 | `MARKETPLACE_REGISTRATION_MAXPERHOUR` | Optional. Successful registrations allowed per client address per hour (`marketplace.registration.max-per-hour`); `run.sh` sets it to 100000 on the container it starts | `10` |
 
 ---

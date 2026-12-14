@@ -36,7 +36,8 @@ services:
       - sonarqube_temp:/opt/sonarqube/temp
     environment:
       SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
-    restart: unless-stopped
+    # Not started with Docker, as it holds about 2 GiB; scripts/sonar/run.sh starts it.
+    restart: "no"
 
 volumes:
   sonarqube_data:

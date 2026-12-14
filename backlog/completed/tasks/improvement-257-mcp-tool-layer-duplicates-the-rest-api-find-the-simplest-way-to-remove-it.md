@@ -55,13 +55,13 @@ Every phase and every option is judged by whether it brings this scenario closer
 | [improvement-259](../../tasks/improvement-259-generic-openapi-mcp-engine-no-per-operation-code-serves-several-rest-apis.md) | Investigation first: a generic engine that builds the MCP tools from a catalog file, with no per-operation code, able to serve several REST APIs | medium-high |
 | [improvement-260](../../tasks/improvement-260-rest-api-describes-itself-completely-and-writes-its-catalog-file-at-build.md) | The REST API describes itself completely and writes its catalog file during its own build | medium-high |
 | [improvement-258](../../tasks/improvement-258-mcp-prompts-and-resources-carry-the-site-filters-and-the-creation-checklists-pilot.md) | Pilot of MCP prompts and resources that carry the site's filters and the creation checklists | low |
-| [improvement-262](../../tasks/improvement-262-assistant-created-content-is-limited-marked-and-reviewable-spam-and-abuse-protection.md) | Protection against spam and abuse: a stricter limit, a mark on assistant-created entries, the chat client's confirmation of writes; depends on improvement-261 | medium-high |
+| [improvement-262](improvement-262-assistant-created-content-is-limited-marked-and-reviewable-spam-and-abuse-protection.md) | Protection against spam and abuse: a stricter limit, a mark on assistant-created entries, the chat client's confirmation of writes; depends on improvement-261 | medium-high |
 | Model measurement | Records and compares models on the agent calls of this task and its sub-tasks (section below) | high (part of this task) |
 | Acceptance walk-through | Walk through the target scenario with a real web chat client (section below) | after improvement-261 |
 
 ## Findings of the first research
 
-Research topic `mcp-simplify`, done 2026-11-15; plan files in `backlog/research/mcp-simplify/`. Line counts after a change are estimates from reading the code, not measured.
+Research topic `mcp-simplify`, done 2026-11-15; its folder is removed and its findings are kept here. Line counts after a change are estimates from reading the code, not measured.
 
 **Why the duplication hurts.** Every one of the 71 REST operations is written twice: once as a controller method, once as a hand-written MCP tool (12 classes, 1515 lines in the tools package, 1810 in the module; about 2900 more lines of per-tool tests). A new REST operation touches 5 places by hand: the controller, a tool method, its tool test, the name list in `ToolNamesTest`, and an MCP Postman flow. Web chat assistants cannot use the site for writing at all: they do not send a pasted API key and expect a standard sign-in (OAuth).
 
@@ -135,11 +135,11 @@ Walk through the target scenario with at least one real web chat client: connect
 
 ## Status of the first research
 
-Done. The plan's decisions 1 to 3 are answered, decisions 5 to 7 are agreed with the user (tracked in improvement-261), and decisions 4 and 8 are working directions; decision 9 is its own task. Left to do: an entry in `backlog/research/tools/observations.md` (23 minutes, 19 steps, 27 sources, no warnings, about 285 thousand agent tokens), and removing the folder `backlog/research/mcp-simplify/` only with the user's explicit approval after the investigation of improvement-259 stops referring to it.
+Done. The plan's decisions 1 to 3 are answered, decisions 5 to 7 are agreed with the user (tracked in improvement-261), and decisions 4 and 8 are working directions; decision 9 is its own task. The run is recorded in `backlog/research/tools/observations.md` and the folder `backlog/research/mcp-simplify/` is removed with the user's approval (2026-12-12), after improvement-259 stopped referring to it.
 
 ## Related
 
-- [improvement-258](../../tasks/improvement-258-mcp-prompts-and-resources-carry-the-site-filters-and-the-creation-checklists-pilot.md), [improvement-259](../../tasks/improvement-259-generic-openapi-mcp-engine-no-per-operation-code-serves-several-rest-apis.md), [improvement-260](../../tasks/improvement-260-rest-api-describes-itself-completely-and-writes-its-catalog-file-at-build.md), [improvement-261](../../tasks/improvement-261-one-sign-in-system-for-the-site-ui-the-rest-api-and-web-chat-assistants.md), [improvement-262](../../tasks/improvement-262-assistant-created-content-is-limited-marked-and-reviewable-spam-and-abuse-protection.md).
+- [improvement-258](../../tasks/improvement-258-mcp-prompts-and-resources-carry-the-site-filters-and-the-creation-checklists-pilot.md), [improvement-259](../../tasks/improvement-259-generic-openapi-mcp-engine-no-per-operation-code-serves-several-rest-apis.md), [improvement-260](../../tasks/improvement-260-rest-api-describes-itself-completely-and-writes-its-catalog-file-at-build.md), [improvement-261](../../tasks/improvement-261-one-sign-in-system-for-the-site-ui-the-rest-api-and-web-chat-assistants.md), [improvement-262](improvement-262-assistant-created-content-is-limited-marked-and-reviewable-spam-and-abuse-protection.md).
 - Decision record "The MCP server is a separate module with no project dependencies that wraps the REST API over HTTP" in [`marketplace-app/DECISIONS.md`](../../marketplace-app/DECISIONS.md).
 - Cross-listed MCP decisions in [`docs/api-collections/DECISIONS.md`](../../docs/api-collections/DECISIONS.md).
 - [`.claude/DECISIONS.md`](../../.claude/DECISIONS.md): the Haiku-dispatch record and the usage tracking record ("Per-task ADR usage tracking, counted in each ADR's own `**Applied:**` line").

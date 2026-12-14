@@ -23,6 +23,9 @@ class UiLocaleHookImplTest {
     @Mock private ObjectProvider<LocaleProvider> uiLocaleProvider;
     @Mock private LocaleProvider localeProvider;
 
+    // Vaadin remembers the current UI only weakly, so the test holds it.
+    private final UI ui = new UI();
+
     private UiLocaleHookImpl hook;
 
     @BeforeEach
@@ -44,7 +47,7 @@ class UiLocaleHookImplTest {
 
     @Test
     void insideAUiThread_returnsTheUiProvidersLocale() {
-        UI.setCurrent(new UI());
+        UI.setCurrent(ui);
         when(uiLocaleProvider.getObject()).thenReturn(localeProvider);
         when(localeProvider.getCurrentLocale()).thenReturn(Locale.forLanguageTag("uk"));
 

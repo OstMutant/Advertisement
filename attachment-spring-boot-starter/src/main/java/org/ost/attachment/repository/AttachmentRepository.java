@@ -10,6 +10,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -91,6 +94,18 @@ public class AttachmentRepository {
                           .addValue("entityType", entityType.name())
                           .addValue("entityId",   entityId)
                           .addValue("actorId",        actorId))
+                  .update();
+    }
+
+    public void restoreDeletedAt(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull Instant deletedAt) {
+        jdbcClient.sql("""
+                        UPDATE attachment SET deleted_at = NULL, deleted_by_actor_id = NULL
+                        WHERE entity_type = :entityType AND entity_id = :entityId AND deleted_at = :deletedAt
+                        """)
+                  .paramSource(new MapSqlParameterSource()
+                          .addValue("entityType", entityType.name())
+                          .addValue("entityId",   entityId)
+                          .addValue("deletedAt",  OffsetDateTime.ofInstant(deletedAt, ZoneOffset.UTC)))
                   .update();
     }
 

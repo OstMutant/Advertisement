@@ -147,17 +147,18 @@ flowchart LR
         S4[advertisement-spring-boot-starter]
         S5[taxon-spring-boot-starter]
         S6[provider-profile-spring-boot-starter]
-        S7[apikey-spring-boot-starter]
+        S7[auth-spring-boot-starter]
         S8[contact-spring-boot-starter]
         S9[feedback-spring-boot-starter]
         S10[promotion-spring-boot-starter]
+        S11[counter-spring-boot-starter]
     end
 ```
 
 An arrow points from a module to the module that uses it. `platform-commons` is the contract module every starter depends on, and `query-lib`/`html-sanitizer-lib` are shared libraries that only the starters using SQL filters or sanitized text pull in; each domain starter owns one bounded context; `marketplace-orchestrator` composes
 cross-domain use cases for two delivery channels — `marketplace-app` (Vaadin UI) and
 `marketplace-rest-api` (external REST API). `marketplace-mcp` is a third adapter: an MCP server that
-lets AI agents use the REST API over HTTP with the caller's own API key, so it depends on no other
+lets AI agents use the REST API over HTTP with the caller's own API key or signed pass, so it depends on no other
 project module; `marketplace-app` bundles it together with the REST API. `integration-tests`
 (Testcontainers repository tests, test-only, not shown above) depends on every starter without any of
 them depending on it back.
@@ -172,7 +173,7 @@ These boundaries aren't just documented convention —
 enforces them with ArchUnit on every build: no UI class may touch a repository, no starter may
 import Vaadin or a sibling starter's package, every `*Port`/`*Hook` interface must live in
 `platform-commons` (except the forwarder SPIs in `marketplace-orchestrator`'s `spi` package), and no `marketplace-orchestrator` class may depend on more than two domain
-`*Port`s or touch `JdbcClient` directly. A boundary violation fails the build, not a code review.
+`*Port`s (apart from one allow-listed class) or touch `JdbcClient` directly. A boundary violation fails the build, not a code review.
 
 Per-module documentation:
 
@@ -187,10 +188,11 @@ Per-module documentation:
 | advertisement-spring-boot-starter | [README](advertisement-spring-boot-starter/README.md) | [DECISIONS](advertisement-spring-boot-starter/DECISIONS.md) |
 | taxon-spring-boot-starter | [README](taxon-spring-boot-starter/README.md) | [DECISIONS](taxon-spring-boot-starter/DECISIONS.md) |
 | provider-profile-spring-boot-starter | [README](provider-profile-spring-boot-starter/README.md) | [DECISIONS](provider-profile-spring-boot-starter/DECISIONS.md) |
-| apikey-spring-boot-starter | [README](apikey-spring-boot-starter/README.md) | [DECISIONS](apikey-spring-boot-starter/DECISIONS.md) |
+| auth-spring-boot-starter | [README](auth-spring-boot-starter/README.md) | [DECISIONS](auth-spring-boot-starter/DECISIONS.md) |
 | contact-spring-boot-starter | [README](contact-spring-boot-starter/README.md) | [DECISIONS](contact-spring-boot-starter/DECISIONS.md) |
 | feedback-spring-boot-starter | [README](feedback-spring-boot-starter/README.md) | [DECISIONS](feedback-spring-boot-starter/DECISIONS.md) |
 | promotion-spring-boot-starter | [README](promotion-spring-boot-starter/README.md) | [DECISIONS](promotion-spring-boot-starter/DECISIONS.md) |
+| counter-spring-boot-starter | [README](counter-spring-boot-starter/README.md) | [DECISIONS](counter-spring-boot-starter/DECISIONS.md) |
 | integration-tests | [README](integration-tests/README.md) | [DECISIONS](integration-tests/DECISIONS.md) |
 | marketplace-orchestrator | [README](marketplace-orchestrator/README.md) | [DECISIONS](marketplace-orchestrator/DECISIONS.md) |
 | marketplace-rest-api | [README](marketplace-rest-api/README.md) | [DECISIONS](marketplace-rest-api/DECISIONS.md) |
@@ -232,7 +234,7 @@ See [Module Layout](#module-layout) above for each layer's own README/DECISIONS,
 ## Roadmap
 
 Actively evolving on both sides: the engineering foundation keeps absorbing new patterns
-(the audit/attachment/taxon/provider-profile/apikey starters, the external REST API adapter,
+(the audit/attachment/taxon/provider-profile/auth starters, the external REST API adapter,
 Testcontainers-based integration tests, and the isolated local CI runner are all recent
 additions), and the product surface keeps growing on top of it. Architectural decisions may be
 revisited and implementations replaced — that's the point of treating this as a playground, not a

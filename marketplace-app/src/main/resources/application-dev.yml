@@ -1,7 +1,6 @@
-# Database connection for development (Local). ${VAR:default} placeholders resolve against the
-# repo-root .env when a script sources it (e.g. deploy-dev.sh, run-local.bat); the defaults here
-# are the same values .env ships, purely a safety net so an IDE dev run (which doesn't source
-# .env) still works unmodified.
+# Description: Development-profile settings -- database, storage, administrator, sign-in server and limits for local runs; the ${VAR:default} defaults are the values the repo-root .env ships, so an IDE dev run (which does not read .env) works unmodified.
+# Usage: read automatically by the app on startup when the dev profile is active (the default profile).
+# Env: DB_NAME, DB_PORT, DB_USER, DB_PASSWORD, S3_PORT, S3_REGION, S3_ACCESS_KEY, S3_SECRET_KEY, S3_BUCKET, ADMIN_EMAIL, ADMIN_PASSWORD_HASH, AUTH_ISSUER, AUTH_INTERNAL_BASE_URL, AUTH_SIGNING_KEY, AUTH_SIGNING_KEY_ID, AUTH_SITE_CLIENT_SECRET, AUTH_SERVER_ENABLED, AUTH_ACCESS_TOKEN_TTL, AUTH_REFRESH_TOKEN_TTL (all optional, each has a default); scripts/deploy-and-run/run.sh reads the repo-root .env and passes them to the container.
 spring:
   datasource:
     url: jdbc:postgresql://localhost:${DB_PORT:5432}/${DB_NAME:experiments}
@@ -32,14 +31,27 @@ storage:
 vaadin:
   productionMode: false
 
-# Developer-only pages (API flow runner) served by marketplace-rest-api
 marketplace:
   # The development administrator, created once on an empty database; the hash is the bcrypt hash of the .env ADMIN_PASSWORD.
   registration:
     bootstrap-admin-email: ${ADMIN_EMAIL:admin.en@example.com}
     bootstrap-admin-password-hash: ${ADMIN_PASSWORD_HASH:$2b$10$2JpoU3mnss4UdSvUsOPjeeJsN3cTnhmg17FDYy0zri3wb0qMp817C}
+  # Developer-only pages (API flow runner) served by marketplace-rest-api
   dev-tools:
     enabled: true
+  # The sign-in server; development key and address, every value except the site client's redirect address (derived from the issuer) is overridable by its AUTH_* variable.
+  auth:
+    server:
+      enabled: ${AUTH_SERVER_ENABLED:true}
+    issuer: ${AUTH_ISSUER:http://localhost:8080}
+    internal-base-url: ${AUTH_INTERNAL_BASE_URL:http://localhost:${server.port:8080}}
+    signing-key: ${AUTH_SIGNING_KEY:MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQDee/ecqeUCnhcT913nIqY9cF3FmY+wG35ncr57DJkWSSf/F0kUpqIHP7PR724Dt51NGEwZLcovIRM5aICgZ0AyC0avm31JbgEuWaSGRyRuB/pQ5ddVJWUbSWItLebJk2MLSQ2YF2bJ9oJ/sq7c7Rp6aGHL69Y3XR0cnpGlCqpaAm2Pa+nBHX3mkH7pTqLKdi6kXHdj3HewKKedUF7q1OuEEzjbonpLms8LVb0pfcLpOFwIjJ7CF0JtT3Bt9bRuTRAZLPVAja4N5e6CuC0vQMjl2kJbvWEix0DwgIr+BtOIcRJLXlFM5kV/U+et/oVEDzR9ENyaDKLFTtqxhpJWXPfjAgMBAAECggEAZR7dJSSHBRCLlrSYxoQWINiglj48c6ObaTNa5hyMu/dWKXgQ7ETsYfUPKvzy+NeMtEy10b/hJFiZHz+jLsSfBd/gKdK3OBe6i7GMuMc/BI+1su00WOvdL3DEIZq6SaYmnyt99UG1o1faamXxWlKd9ULaKFAxlgpJQAfGVMgrMysMYYAqJgNRqBNzRhLqBBvPHe76bkqk/yrqZYuBY0vKj3//MRM8Fg0lEQolCtWEl/EFD8o/0n8/31idYqo0pKmnj1TFmdoNVz2oYDs7jBpYtO6mZuhidQehmdqiIS4nFbkuPuqRg7x0xtdQoaOpNw4q+9WXusZjT8kO3QG2ep3vCQKBgQDxfV/63RhXNIyKkznUsYl+ylvRls+brCL9FkbGk3xqipXwuFuKSqYLShepdKk9uaBVpFFa+8lOugdPmIx7/LVEDBfSx1qxK+YgVUjG2GkeuHp36ei9STccqUp+HyF/u54d9HaDbjE2VDEErKZ+Gx60NCPySd6UjhKCU76AUonVRQKBgQDr2j9Ulg6Fl0BwQPRphHeapsm3z/ryQm9hYrXB+4fcJBY4kHBcZKyl/+bwKQnGmiiXLqbRXDTjPKzs1dyHPOX+xDmyFGhXBJMHqoMbx8O6PNl75WRi1Hun7Bvl1jRZowBrOW2u7XswZnrAWDi+6xC/LaaOm7knhk8nE8DfaspHBwKBgQCq8NvbIVyUhk8h3LuoEpBInwfF4eJNyNjvnDA3ark8VaNzxZyO1O6auTTsr/cJCXg0h19Lb0X9o3N/ZXW0YpsRcxn+Cz3ogjGhG52rnA81PtL6RSqJquUHNdLUWkcFOxLfE2g8+uh9E7WrIGeuhpYCa5IydRXIxJTXil4kScjlnQKBgCgtOXSTS03+gf+dUQVYh3dUyjABweHa51ZTllrBGlep3g8sq7dRfweYHCL1GrE2OYvnaotnharf/yUpGTQAb72Cd8GaMFwCb3ly1nq5AOKM0w+D+CHNyHLGicoRP0G1vrCFS+XslnucOXTikmgTavrmL+VDKbtN6dXiS4zDiEmpAoGAXkteemmv+5cwncUrW/wruW6Arl5rxgfdR2hG4MkgRlSGGsLs1QKMtCslBeHobNO0HUK9L7ktHMsR71lBur4p8hkniPItAAqgVluhYTHEXrHHbaTieCYoo3V0Tv5aW8Hbr3ySMRCe2Sy0SJgtR99vOXMz6XnGLl0btzfpu/eK1DY=}
+    signing-key-id: ${AUTH_SIGNING_KEY_ID:dev-signing-key-1}
+    access-token-ttl: ${AUTH_ACCESS_TOKEN_TTL:15m}
+    refresh-token-ttl: ${AUTH_REFRESH_TOKEN_TTL:30d}
+    # The site's own client of the sign-in server; development secret only.
+    site-client:
+      secret: ${AUTH_SITE_CLIENT_SECRET:dev-site-client-secret}
   # Seed scripts and API flows send hundreds of writes a minute with one account.
   rest-api:
     write-limit:

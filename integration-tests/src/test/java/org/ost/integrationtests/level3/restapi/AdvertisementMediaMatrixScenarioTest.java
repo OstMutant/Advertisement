@@ -16,6 +16,7 @@ import java.util.UUID;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.when;
+import static org.ost.integrationtests.support.TestImages.PNG_BYTES;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -23,20 +24,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Level 3 matrix: every advertisement media REST operation (gallery list, upload, video link, item delete) across the anonymous, owner, moderator and administrator roles, with its validation edges. */
+/** Level 3 matrix: the advertisement media REST operations (gallery list of an unknown advertisement, upload, video link, item delete) for the anonymous, moderator and administrator roles, with their validation edges. */
 @Level3ScenarioTest
 class AdvertisementMediaMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     private static final String ADS = "/api/advertisements";
     private static final String UNKNOWN_MEDIA = ADS + "/999999/media";
     private static final String VIDEO_URL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
-    private static final byte[] PNG_BYTES = {
-            (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
-            0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-            0x08, 0x06, 0x00, 0x00, 0x00, (byte) 0x1F, (byte) 0x15, (byte) 0xC4, (byte) 0x89,
-            0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, (byte) 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00, 0x05, 0x00, 0x01,
-            0x0D, 0x0A, 0x2D, (byte) 0xB4,
-            0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, (byte) 0xAE, 0x42, 0x60, (byte) 0x82};
 
     @BeforeEach
     void stubStorage() throws Exception {

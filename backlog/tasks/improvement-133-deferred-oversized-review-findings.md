@@ -497,6 +497,33 @@ task.
 
 Priority: lowest. Size: medium.
 
+### 50. Multi-line comment blocks in the script that lists the tooling folders (found during a documentation sync, 2026-11-29)
+
+`docs/architecture/scripts/model/tooling-dirs.sh` keeps several comment blocks of more than one line above
+its settings and inside one function, against the one-line rule; each carries a reason that has to move to
+its canonical home before the block is shortened.
+
+Why deferred: the change that surfaced it touched only the file-order list. Priority: lowest. Size: small.
+
+### 51. A browser-test flow that nothing calls (found during a documentation sync, 2026-11-29)
+
+`runCreateCityFlow` in `playwright/e2e/_flows/city.flow.js` is exported and used nowhere else; remove it or
+give it a caller.
+
+Why deferred: test code outside the change that surfaced it. Priority: lowest. Size: small.
+
+### 52. A history restore of an advertisement can silently keep the current photos (found while planning the restore of deleted advertisements, 2026-12-11)
+
+The attachment cleanup erases gallery snapshots by their own age (the retention period), not by the age of
+the history entry that refers to them. When the gallery has not changed for longer than that,
+`SnapshotRestoreService.restoreGallery` finds no urls, restores the text and leaves the current photos,
+with no message. Seen in the code, not reproduced.
+
+Why deferred: it belongs to the history restore, which the change that surfaced it does not touch; the fix
+needs a decision (keep a snapshot while a history entry refers to it, or tell the user). Priority: low. Size: medium.
+
+Related: [improvement-276](improvement-276-stale-lists-after-changes-by-other-users.md) (restore of deleted entries, "already restored" messages).
+
 ## Operational notes
 - token_cost_review: n/a
 - token_cost_research: n/a

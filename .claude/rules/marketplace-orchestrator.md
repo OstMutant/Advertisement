@@ -31,12 +31,17 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
   and `ProviderProfileDisplayEnrichmentService`'s own `applyCategoryAndCityData`, since both domains
   fold the exact same `TaxonType.CATEGORY`/`TaxonType.CITY` split into their own DTO's builder.
 - `AttachmentSnapshotReaderService` / `AttachmentSoftDeleteService` — shared read-only snapshot
-  lookup and soft-delete-cascade write against `AttachmentPort`.
+  lookup, soft-delete-cascade write and its undo by deletion moment against `AttachmentPort`.
 - `AdvertisementDisplayEnrichmentService` — assembles `AdvertisementInfoDto`'s display-only fields
   (category/city names, author name/email, media summary) from Taxon/User/Attachment.
 - `AdvertisementSaveService` — the atomic save/delete transaction for an advertisement: write +
   category/city assignment + attachment gallery commit + audit capture, all in one
   `TransactionTemplate`-bounded unit.
+- `AssistantWriteLimits` — the daily limits on advertisements and on provider profiles that a delegated pass creates and
+  deletes, per account (`AssistantLimitProperties`); `AdvertisementSaveService` counts a creation before the gallery
+  commit, so a refusal leaves no moved files, and a deletion only after it succeeded. Any other caller is never counted.
+- `CreationChannelService` — records at creation whether an advertisement or provider profile came through the REST API or the site, and answers that only to an administrator or a moderator; the two save services call it for a new entry only.
+- `AdvertisementRestoreService` — brings a deleted advertisement back in one transaction, for a moderator or an administrator only: the row, the photos deleted with it, and the categories and city of the clicked deletion entry; refused when the history has a newer entry or the owner's account is deleted.
 - `AdvertisementAuditEnrichService` — resolves raw category/city taxon ids and `AdKind` into
   display labels for audit timeline/activity diffs, and merges in attachment-domain media
   changes. The 2 i18n-touching lookups (locale, `AdKind` label) go through the
@@ -73,6 +78,12 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
   advertisement-to-profile fallback (the channel list of an entity that does not exist, checked through
   `EntityExistenceService`, throws `NoSuchElementException`), view recording, and deep-link building (Telegram and Viber
   only; a phone has none).
+- `RateLimiterFactory` — hands out the limiters of the application: over the counter of the installed
+  `CounterPort`, else over the memory of the instance; the one place `marketplace-app` and
+  `marketplace-rest-api` get a limiter from, since they do not see `*.spi`.
+- `LoginAttemptLimiter` — the one sign-in limit of every entrance that checks a password (the sign-in
+  page and the REST key issuance): per client address and e-mail, counted atomically before the check,
+  cleared by a success.
 - `FeedbackAccessService` — wraps `FeedbackPort` + `AuditPort` (the ≤2-port limit): feedback/reply
   CRUD, moderation transitions (flag/approve/confirm-violation/reject, each paired with an audit
   capture), and `findModerationQueue(actingUserId, filter, sort, page, size)` — the merged hidden +
@@ -113,7 +124,12 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
   (the best-ranked placement of each profile). One place for the Vaadin list, the REST endpoint and the
   MCP tool, so all three behave alike.
 - `UserDeleteService` — cascades a user's own dependent data (advertisements, provider profile, API keys)
-  before deleting the account itself, all in one transaction.
+  before deleting the account itself, all in one transaction; the deleted account is then reported to `CurrentUserChangeHook`.
+- `ActorIdentityService` — the external identities of local accounts (`findActorId`/`subjectFor`/`link`)
+  over a direct, mandatory `UserIdentityPort` field.
+- `ApiKeyManagementService` — wraps `ComponentFactory<ApiKeyPort>` (create, resolve, list, revoke,
+  availability) so neither `marketplace-app` nor `marketplace-rest-api` holds an `ApiKeyPort` directly.
+- `SignInClientLookupService` — wraps `ComponentFactory<SignInClientPort>` so `marketplace-app` reads who asks for access in a pending authorization, and where it is sent, for the consent page without holding the `*Port`.
 - `UserCleanupService` — the scheduled retention-purge use case: finds soft-deleted accounts past
   the retention window (`UserPort`) and permanently deletes whichever the `UserPurgeEligibilityService`
   collaborator confirms aren't still referenced (`UserAccountPort`). Its own `SchedulingConfigurer`
@@ -136,7 +152,7 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
   in this same module — a same-module direct call, no cross-module event needed.
   `marketplace-rest-api`'s `SitemapController` is a thin adapter over `getSitemap()`.
 - `TaxonCatalogService` — wraps `ComponentFactory<TaxonPort>`'s catalog-management methods
-  (`getAllByType`/`listAllByType`/`getUsageCounts`/`create`/`update`/`findById`/`getTranslations`)
+  (`getAllByType`/`getPageByType`/`countByType`/`getUsageCounts`/`create`/`update`/`findById`/`getTranslations`)
   — distinct from `TaxonLookupService`, which stays narrowly scoped to entity-assignment lookups.
 - `SnapshotMapper` — MapStruct mapper from a recorded snapshot to its domain's save data (advertisement, provider profile, settings), with `unmappedTargetPolicy = ERROR` so a field added to a snapshot or a save DTO and not mapped fails the build instead of being silently skipped by a restore; `SnapshotRestoreService` and the settings restore handler in `marketplace-app` use it.
 - `SnapshotRestoreService` — returns an advertisement, provider profile, user, the caller's own
@@ -164,16 +180,17 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
   otherwise `AccessDeniedException`; the snapshot must belong to the given entity, a snapshot of another entity reads as absent.
 - `UserProfileService` — mandatory direct `UserPort`/`UserAccountPort`/`UserPreferencesPort` fields
   (matching `UserDeleteService`'s existing `UserAccountPort` precedent) for profile/settings
-  read+write (`findById`/`save`/`loadSettings`/`saveSettings`).
-- `EntityExistenceService` — a named, documented exception to the ≤2-port rule (see below): holds
-  `AdvertisementPort`/`UserPort`/`TaxonPort`/`ProviderProfilePort`/`FeedbackPort` directly for pure
-  per-`EntityType` existence-check routing (`findExisting`).
+  read+write (`findById`/`save`/`loadSettings`/`saveSettings`); `save` and `updateLocale` report to `CurrentUserChangeHook`.
+- `EntityExistenceService` — a named, documented exception to the ≤2-port rule (see below): holds a
+  `ComponentFactory` for each of `AdvertisementPort`/`UserPort`/`TaxonPort`/`ProviderProfilePort`/`FeedbackPort`
+  for pure per-`EntityType` existence-check routing (`findExisting`).
 - `UserActorNameService` — actor-name-resolution collaborator `AuditDomainHookImpl` (in `spi/`,
   below) delegates to; stays in `services/` since it doesn't itself implement an SPI interface.
 - `AuthorizationService` — role/ownership rule composition (`canOperate`/`canEditAccount`/
   `canDeleteAccount`/`canEditRole`/`isPrivileged`, both `UserDto`-taking and id-taking overloads, plus throwing
   `require*` variants raising `AccessDeniedException`) over a direct, mandatory
-  `UserAuthorizationPort` field (same shape as `UserDeleteService`'s `UserAccountPort`) and the
+  `UserAuthorizationPort` field (same shape as `UserDeleteService`'s `UserAccountPort`), the
+  `CredentialScopeHook` (a delegated pass holds no role and deletes no account) and the
   `ActorLookupService` collaborator (id-taking overloads resolve the actor among active, not soft-deleted, accounts, then delegate to the
   `UserDto`-taking ones — the single source of truth for each rule). Reused both by
   `marketplace-app`'s `AccessEvaluator` and by this module's own save/delete services for
@@ -190,33 +207,33 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
 `org.ost.orchestrator.spi` — the `*Hook` implementations (see "Hook implementations" below):
 `AuditDomainHookImpl`, `CurrentActorHookImpl`, `ActivityEnrichHookImpl`, `UserSettingsChangedHookImpl`
 (the field-name-to-label mapping lives directly in `marketplace-app`'s `AuditTimelineRowRenderer`, with no per-domain Hook; see `.claude/nav/adr-index.md`).
-
 ### Forwarder SPI pattern
 
-The same shape recurs whenever an orchestrator-owned `*Hook` implementation (or an orchestrator
-service) needs a single value only a UI-shell resource can answer (translations, the current
-locale, the HTTP session, live Vaadin UI state) — declare a small, orchestrator-owned interface in
-`org.ost.orchestrator.spi`, let `marketplace-app` implement it with a thin `*Impl` wrapping the
-real resource. This is distinct from a genuine `platform-commons` `*Port`/`*Hook` (e.g.
-`UserAuthorizationPort`, wrapped by `AuthorizationService`): a forwarder SPI's only real caller and
-only real implementor are both inside this app (no starter involved), and it exists purely to keep
-a UI-shell dependency out of `marketplace-orchestrator` rather than to cross the
-starter-optionality boundary. Five so far:
+An orchestrator-owned `*Hook` implementation or service needs a value only an adapter's resource can answer
+(translations, the current locale, the HTTP session, live Vaadin UI state, the credential of the request) —
+declare a small orchestrator-owned interface in `org.ost.orchestrator.spi` and let the adapter that owns the
+resource implement it (`marketplace-app`, or `marketplace-rest-api` for the credential). This is distinct from
+a genuine `platform-commons` `*Port`/`*Hook` (e.g. `UserAuthorizationPort`, wrapped by
+`AuthorizationService`): a forwarder SPI's caller and implementor are both inside this app (no starter
+involved), and it keeps that adapter dependency out of `marketplace-orchestrator` rather than crossing the
+starter-optionality boundary. Seven so far:
 
-| Forwarder SPI | Real caller | `marketplace-app` implementor | Wraps |
+| Forwarder SPI | Real caller | Implementor | Wraps |
 |---|---|---|---|
-| `UiLabelHook` | `AuditDomainHookImpl` (actor-deleted suffix), `AdvertisementAuditEnrichService` (`AdKind` label, no-media text) | `UiLabelHookImpl` | `I18nService` |
+| `UiLabelHook` | `UserActorNameService` (actor-deleted suffix), `AdvertisementAuditEnrichService` (`AdKind` label, no-media text) | `UiLabelHookImpl` | `I18nService` |
 | `SessionActorHook` | `CurrentActorHookImpl` | `SessionActorHookImpl` | `AuthContextService` (actor id only) |
 | `UiLocaleHook` | `CurrentLocaleService` | `UiLocaleHookImpl` | `LocaleProvider` (inside a UI thread only) |
 | `SettingsChangeHook` | `UserSettingsChangedHookImpl` | `SettingsPaginationService` | live `PaginationBar` push (100% Vaadin, nothing to split out) |
-| `CurrentUserHook` | `CurrentUserService` | `AuthContextService` | `SecurityContextHolder` (full `UserDto` + locale) |
+| `CurrentUserHook` | `CurrentUserService` | `AuthContextService` | `SecurityContextHolder` (the actor id, then `UserDto` + saved locale read by it) |
+| `CurrentUserChangeHook` | `UserProfileService`, `UserDeleteService` | `CurrentUserMemo` | the per-request memo of the current user |
+| `CredentialScopeHook` | `AuthorizationService`, `AssistantWriteLimits`, `CreationChannelService` | `DelegatedPassCredentialScope` (`marketplace-rest-api`, which grants the marker authorities) | `SecurityContextHolder` (answers whether the request is a delegated pass or came through the REST API) |
 
-None of these five live in `platform-commons`: all are called only by this module's own Hook
+None of these seven live in `platform-commons`: all are called only by this module's own Hook
 implementations or services, never a starter, and this module is a mandatory, never-optional
 dependency of `marketplace-app` — the *Port/*Hook-must-live-in-platform-commons rule exists
-specifically for starter optionality, which doesn't apply here. Each `marketplace-app` `*Impl`
-lives in that module's own `spi/` package, a legal import since `marketplace-app` already depends
-on `marketplace-orchestrator`. Enforced by
+specifically for starter optionality, which doesn't apply here. Each implementor of the rows above sits in the package of the class
+that owns its resource (the table's Implementor column names it), not necessarily `spi/`; the
+adapter may import this module's SPI since it already depends on `marketplace-orchestrator`. Enforced by
 `ArchitectureRulesTest.marketplace_app_must_not_depend_on_platform_commons_spi_directly` (bans every
 direct `platform-commons` `*.spi` import from `marketplace-app`).
 Forwarder implementations are also called from the REST API, so they must not depend on a UI-scoped bean (they get the language from the orchestrator's `CurrentLocaleService`, see `.claude/nav/adr-index.md`'s matching decision).
@@ -231,7 +248,7 @@ inventing a second wiring approach for one module).
 
 ## Key constraints
 
-- **`pom.xml` declares all 10 starter `<dependency>` blocks** (all at `runtime` scope, so the
+- **`pom.xml` declares all 11 starter `<dependency>` blocks** (all at `runtime` scope, so the
   compiler never offers a starter class) — this is the one module in the app that
   pulls every starter JAR onto the runtime classpath, since `marketplace-app` does not declare
   them itself (`marketplace-app/pom.xml` depends only on `platform-commons` +
@@ -251,8 +268,8 @@ inventing a second wiring approach for one module).
   genuinely needs more than 2 optional domain ports, extract the shared parts into a `services.*`
   collaborator (as `TaxonLookupService`/`ActorLookupService`/etc. already do) rather than holding
   every `ComponentFactory<XPort>` directly in one class. **One granted exception:**
-  `EntityExistenceService` holds all 5 of `AdvertisementPort`/`UserPort`/`TaxonPort`/
-  `ProviderProfilePort`/`FeedbackPort` directly, allow-listed by name in the ArchUnit test — its `findExisting()`
+  `EntityExistenceService` holds a `ComponentFactory` for each of all 5 of `AdvertisementPort`/`UserPort`/`TaxonPort`/
+  `ProviderProfilePort`/`FeedbackPort`, allow-listed by name in the ArchUnit test — its `findExisting()`
   is pure per-`EntityType` dispatch with no cross-port composition to extract, so splitting it into
   five single-port classes plus a coordinator would be ceremony with no cohesion benefit. This is a
   case-by-case exception evaluated on its own merit, not a loosened threshold — a new class that
@@ -266,6 +283,10 @@ inventing a second wiring approach for one module).
 - **Feedback not-found errors are `NoSuchElementException`.** The feedback services in this module
   and the feedback starter beneath them report an unknown feedback, reply or profile by throwing
   `NoSuchElementException`, never a feedback-specific type; callers map it to 404.
+- **Role rights are decided only in `AuthorizationService`.** No other class of this module, the REST adapter or the application uses
+  `UserAuthorizationPort` (`ArchitectureRulesTest.only_authorization_service_asks_the_user_authorization_port`), so a delegated pass cannot
+  be given a role past its check. A rule that restricts a role holder (as account deletion does) must refuse a pass itself, because the
+  hidden role would otherwise widen it.
 - **No persistence access.** Enforced by `ArchitectureRulesTest.orchestrator_has_no_persistence_access`
   — zero imports of `JdbcClient`/`*Repository`/`*CrudRepository` anywhere in this module. Mirrors
   the `*PortImpl`/`*HookImpl` pure-delegation discipline one layer down — this module composes

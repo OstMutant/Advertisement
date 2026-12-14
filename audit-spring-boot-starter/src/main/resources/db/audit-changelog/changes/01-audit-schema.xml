@@ -43,10 +43,13 @@
             <column name="created_at" descending="true"/>
         </createIndex>
 
-        <!-- the purge by age (deleteOlderThan) and the timeline's newest-first order -->
+        <!-- the purge by age (deleteOlderThan) and the timeline's oldest-first order -->
         <createIndex indexName="idx_audit_created_at" tableName="audit_log">
             <column name="created_at" descending="true"/>
         </createIndex>
+
+        <!-- The timeline's newest-first order is DESC NULLS LAST, which only an index declared that way serves (createIndex cannot say it, hence sql). -->
+        <sql>CREATE INDEX idx_audit_newest ON audit_log (created_at DESC NULLS LAST, id DESC NULLS LAST)</sql>
 
     </changeSet>
 

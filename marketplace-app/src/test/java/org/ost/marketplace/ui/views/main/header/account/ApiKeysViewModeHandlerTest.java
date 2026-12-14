@@ -23,6 +23,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.NoSuchElementException;
 
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.any;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -100,7 +102,7 @@ class ApiKeysViewModeHandlerTest {
 
         assertDoesNotThrow(() -> handler.buildPrimaryContent());
 
-        verify(notificationService).error(API_KEYS_VIEW_NOTIFICATION_LOAD_ERROR);
+        verify(notificationService).failure(eq(API_KEYS_VIEW_NOTIFICATION_LOAD_ERROR), any(Exception.class));
         assertTrue(emptyText().isVisible());
     }
 

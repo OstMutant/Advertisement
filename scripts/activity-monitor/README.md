@@ -115,7 +115,7 @@ shows how they chain together.
   ([`profiles/agentic.sh`](profiles/agentic.sh)), which covers every script already on the
   `agentic-output.sh` contract.
 - `curl` + `jq` + `ANTHROPIC_API_KEY` — only for the `generic` fallback profile (a wrapped command
-  not yet on the `agentic-output.sh` contract); the primary 7 project scripts never need these.
+  not yet on the `agentic-output.sh` contract); the project scripts it has a profile for never need these.
 
 ## Adding a new profile
 

@@ -29,11 +29,13 @@ coordinates two independent services and never touches a repository directly:
   and — when an actor id is present — captures a `TaxonSnapshotDto` via the optional
   `ComponentFactory<AuditPort>`.
 - **Catalog/assignment read:** `TaxonPort.getForEntity`/`getForEntities`/`getAllByType`/
-  `findById`/`findByIds`/`listAllByType` → `DefaultTaxonPort` resolves the raw
+  `findById`/`findByIds`/`getPageByType` → `DefaultTaxonPort` resolves the raw
   `Taxon`/`TaxonTranslation`/`TaxonAssignment` rows (via `TaxonService` and, for entity-scoped
   lookups, `TaxonAssignmentService`) into locale-aware `TaxonDto`s — the requested locale first,
   falling back to `TaxonProperties.defaultLocale()`, then to any available translation.
-  `TaxonPort.getUsageCounts` follows the same read path but returns raw assignment counts
+  `getPageByType` and `countByType` narrow the catalog by name (any language), soft-delete state and
+  created and updated periods (`TaxonFilterDto`); the page also sorts by name or time. `getAllByType` returns every active taxon.
+  `TaxonPort.getUsageCounts` returns raw assignment counts for the given taxon ids
   (`TaxonAssignmentService.countByTaxonIds`) rather than `TaxonDto`s.
 - **Assignment write:** `TaxonPort.replaceAssignments` → `DefaultTaxonPort` →
   `TaxonAssignmentService.replaceAssignments`, which takes the ids per `TaxonType`, refuses an unknown
@@ -59,6 +61,7 @@ keyed by `EntityType` + entity id rather than a domain-specific FK). A partial u
   `TaxonTranslationDto`/`TaxonType` (own SPI contract), plus `AuditPort`/`ComponentFactory`/
   `EntityType` (the shared audit/assignment contracts every domain starter uses).
 - `query-lib` — the dynamic filter, sort and pagination clauses of `TaxonRepository`'s catalog queries.
+- PostgreSQL ICU collations `uk-x-icu` and `und-x-icu` — the name sort of the page query needs them; the `postgres` image of the repo-root `.env` has them, a managed database has to be checked for them.
 - No dependency on any sibling starter — the generic `EntityType`-keyed assignment table is what
   lets `provider-profile-spring-boot-starter` reuse this starter's assignment mechanism without a
   direct starter-to-starter dependency (enforced by the shared `enforce-no-starter-to-starter-deps`

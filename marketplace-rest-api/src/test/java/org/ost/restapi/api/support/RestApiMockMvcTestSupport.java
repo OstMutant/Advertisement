@@ -52,16 +52,10 @@ public final class RestApiMockMvcTestSupport {
         log.info("{}\n< HTTP {}{}", curl, result.getResponse().getStatus(), responseBody.isEmpty() ? "" : "\n" + responseBody);
     };
 
-    /** Pushes a resolved bearer-key authentication onto the security context, same shape {@link org.ost.restapi.config.ApiKeyAuthenticationFilter} builds in production. */
+    /** Pushes a resolved bearer-key authentication onto the security context, same shape {@link org.ost.restapi.config.ApiKeyAuthenticationProvider} builds in production. */
     public static void authenticateAs(Long actorId) {
         SecurityContextHolder.getContext().setAuthentication(
                 new PreAuthenticatedAuthenticationToken(actorId, null, List.of()));
-    }
-
-    /** Pushes a resolved Basic-auth authentication carrying the given principal onto the security context. */
-    public static void authenticateAs(Object principal) {
-        SecurityContextHolder.getContext().setAuthentication(
-                new PreAuthenticatedAuthenticationToken(principal, null, List.of()));
     }
 
     public static void clearAuthentication() {

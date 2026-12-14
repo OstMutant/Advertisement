@@ -163,12 +163,12 @@ private void refresh() {
         // fetch + render logic
     } catch (ConstraintViolationException ex) {
         log.warn("Validation error: {}", ex.getMessage(), ex);
-        showValidationErrors(ex);
+        notificationService.validationFailed(VALIDATION_FAILED_KEY, ex);
         clearContent();
         paginationBar.setTotalCount(0);
     } catch (Exception ex) {
         log.error("Failed to refresh view", ex);
-        notificationService.error(...);
+        notificationService.failure(LOAD_ERROR_KEY, ex);
         clearContent();
         paginationBar.setTotalCount(0);
     } finally {
@@ -178,6 +178,12 @@ private void refresh() {
 ```
 
 Never leave `refresh()` without try/catch — an unhandled exception means a blank screen for the user.
+
+### Error messages — never an exception's own text
+A user sees only translated text. A catch logs the exception and then calls
+`NotificationService.failure(fallbackKey, ex)` (the reason of a known refusal, otherwise the fallback)
+or `validationFailed(headingKey, ex)`; `error(key)` takes no arguments. A new refusal the user should
+understand gets its case in `failure`.
 
 ### Refresh method name
 The data refresh method in a View is always named `refresh()`, never `refreshGrid()`,
@@ -286,12 +292,26 @@ Translation keys — single consolidated enum:
   rules are independent of which module physically contains the controller class.
 - `SecurityConfig` uses `anyRequest().permitAll()` at the URL layer — deny-by-default does not
   apply to this app's single-route Vaadin SPA model (see `.claude/nav/adr-index.md`).
-- Login (`AuthService.login()`) and registration (`UserPort.register()` → `UserService.register()`)
-  are rate-limited via an in-memory Caffeine cache (5 attempts / 15 min), counting only real
-  failures — never successes (see `.claude/nav/adr-index.md`).
-- `application-prod.yml` sets `server.forward-headers-strategy: framework` — required for
-  `request.getRemoteAddr()` to resolve the real client IP behind Render's proxy, not Render's
-  own internal edge address (see `.claude/nav/adr-index.md`).
+- Actuator endpoints have their own rules ahead of the catch-all: health, `/livez` and `/readyz` are
+  public, Prometheus is public only on a separate management port, every other exposed endpoint needs
+  `ADMIN`, so adding an endpoint to the exposure list never makes it public; an anonymous request to one of them
+  gets 401, never a redirect to the sign-in page.
+- The health component `drain` is out of service while the file of `marketplace.drain.marker-file`
+  exists (empty by default); a readiness group that includes it lets a deployment move traffic away
+  from an instance before stopping it.
+- `InactiveAccountSessionFilter` ends a site session whose actor id no longer resolves to an active account, so a
+  signed-in request always has a current user. It is created in `SecurityConfig`, never a bean. A site session is ended
+  only through `AuthService.logout()`, because Vaadin installs its own security context holder strategy after the beans
+  are built, so an object that captured the strategy earlier clears the wrong context.
+- Login (the sign-in server's `/login` through `SubjectAuthenticationProvider`) goes through the orchestrator's
+  `LoginAttemptLimiter`, which every entrance that checks a password uses: the attempt is counted before the
+  password check and a success clears the count. Registration (`UserPort.register()` → `UserService.register()`)
+  counts only real failures. A success never stays counted (see `.claude/nav/adr-index.md`).
+- `application-prod.yml` sets `server.forward-headers-strategy: native`: Tomcat takes the client
+  address and the scheme from the `X-Forwarded-*` headers of an internal address only, so rate limits
+  see the real client and an HTTPS request gets a `Secure` session cookie. A proxy with a public
+  address needs `server.tomcat.remoteip.internal-proxies`, and the `Forwarded` header is not read
+  (see `.claude/nav/adr-index.md`).
 
 ---
 
@@ -308,12 +328,13 @@ Translation keys — single consolidated enum:
 → SPI interface naming (`*Port`, `*Hook`): `.claude/rules/platform-commons.md`
 
 ### Package structure
-- `config/` — app-level Spring configuration (`config/db/`, `config/ui/`, `config/seo/` for sub-domains)
-- `services/auth/` — authentication (`AuthService` — login/logout + rate limiting, `AuthContextService` — current-user context)
+- `config/` — app-level Spring configuration (`config/db/`, `config/ui/`, `config/seo/`, `config/health/`, `config/auth/` — the sign-in server's login chain `AuthServerLoginConfig` (with the `localeResolver` bean of its pages, and the registration of `InactiveAccountServerSessionFilter`, which forgets the server's session of an account that is no longer active before the authorization and consent addresses are served), `SiteLoginProperties`, `SiteClientRegistrationConfig` (the site as an OIDC client) and `SiteAuthorizationRequestResolver` (copies `ui_locales` and a validated `continue` into the sign-in request and returns the person to it) — for sub-domains)
+- `services/auth/` — authentication (`AuthService` — logout, `SiteOidcUserService`/`ActorOidcUser` — the site's OIDC principal whose name is the local actor id, `SubjectAuthenticationProvider` — the password check that signs a person in under the stable subject for the sign-in server, `AuthContextService` — current-user context, read by the actor id the authentication names; `CurrentUserMemo` — its per-request memo)
 - `services/i18n/` — `I18nKey` enum, `I18nService`, `I18nServiceImpl`, `LocaleProvider`, `InstantFormatter`
 - `services/security/` — `AccessEvaluator` (delegates role/ownership checks to `marketplace-orchestrator`'s `AuthorizationService` — see `.claude/rules/marketplace-orchestrator.md`)
-- `spi/` — thin, dedicated forwarders over a UI-shell resource, implementing the `UiLabelHook`/`SessionActorHook` SPIs that `marketplace-orchestrator`'s own `AuditDomainHookImpl`/`CurrentActorHookImpl`/`ActivityEnrichHookImpl` call through — see `.claude/rules/marketplace-orchestrator.md`'s "Forwarder SPI pattern" for the full table. `UiLabelHookImpl` wraps `I18nService` (`translateActorDeletedSuffix`, `labelFor(AdKind)`, `noMediaPlaceholder()` — one interface, since all three wrap the same resource); `SessionActorHookImpl` wraps `AuthContextService`. Three more forwarder SPIs are implemented directly by an existing class in its own natural package instead of a dedicated `spi/` wrapper, since each already owns the wrapped resource: `UiLocaleHookImpl` (`ui/views/services/`) implements `UiLocaleHook` over the UI-scoped `LocaleProvider`, the only locale class importing Vaadin; `SettingsPaginationService` (`ui/views/services/pagination/`) implements `SettingsChangeHook`; `AuthContextService` (`services/auth/`) implements `CurrentUserHook` against `SecurityContextHolder`. `AuditActivityEnrichHook`'s implementation, `ActivityEnrichHookImpl`, lives in `marketplace-orchestrator` — see `.claude/rules/marketplace-orchestrator.md`.
+- `spi/` — thin, dedicated forwarders over a UI-shell resource, implementing the `UiLabelHook`/`SessionActorHook` SPIs that `marketplace-orchestrator`'s own `AuditDomainHookImpl`/`CurrentActorHookImpl`/`ActivityEnrichHookImpl` call through — see `.claude/rules/marketplace-orchestrator.md`'s "Forwarder SPI pattern" for the full table. `UiLabelHookImpl` wraps `I18nService` (`translateActorDeletedSuffix`, `labelFor(AdKind)`, `noMediaPlaceholder()` — one interface, since all three wrap the same resource); `SessionActorHookImpl` wraps `AuthContextService`. `CurrentUserMemo` (`services/auth/`) implements `CurrentUserChangeHook`. Three more forwarder SPIs are implemented directly by an existing class in its own natural package instead of a dedicated `spi/` wrapper, since each already owns the wrapped resource: `UiLocaleHookImpl` (`ui/views/services/`) implements `UiLocaleHook` over the UI-scoped `LocaleProvider`; `SettingsPaginationService` (`ui/views/services/pagination/`) implements `SettingsChangeHook`; `AuthContextService` (`services/auth/`) implements `CurrentUserHook` against `SecurityContextHolder`. `AuditActivityEnrichHook`'s implementation, `ActivityEnrichHookImpl`, lives in `marketplace-orchestrator` — see `.claude/rules/marketplace-orchestrator.md`.
 - `ui/core/` — `Configurable<T,P>`, `Initialization<T>`, `UiComponentFactory<T, P>`, `PaginationDefaults`
+- `ui/auth/` — the pages of the sign-in server: `AuthPagesController` (GET `/login` and `/oauth2/consent`, rendered from the Thymeleaf templates under `templates/auth/` and the `static/auth-assets/` styles with the `auth.*` message keys), `AuthPageLocaleResolver`, `AuthPageFailureHandler`, `RefusedSignInViewResolver` (the page for a sign-in request the server cannot send back to its client), `ConditionalOnSignInPages` (the switch of these pages); the header button and the sign-up dialog reach the sign-in through `ui/views/main/header/SiteSignInUrl`
 - `ui/dto/` — `Identifiable` and other shared UI DTOs
 - `ui/mappers/` — UI-form ↔ DTO mappers (`AdvertisementMapper`, `UserMapper`, `*FilterMapper`)
 - `ui/query/` — query-bar infrastructure (`QueryBlock`, `QueryStatusBar`, `filter/`, `sort/`, `elements/`, `utils/`)

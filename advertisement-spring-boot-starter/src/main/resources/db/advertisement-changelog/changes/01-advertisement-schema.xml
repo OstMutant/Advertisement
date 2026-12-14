@@ -31,6 +31,7 @@
             <column name="updated_at" type="TIMESTAMP WITH TIME ZONE" remarks="Last modification time"/>
             <column name="deleted_at" type="TIMESTAMP WITH TIME ZONE" remarks="Soft-delete timestamp (NULL = active)"/>
             <column name="deleted_by" type="BIGINT" remarks="Who soft-deleted. References user_information(id), no FK"/>
+            <column name="created_via" type="VARCHAR(10)" remarks="SITE / API (CreationChannel): how the advertisement was created, API meaning a delegated pass or an API key; shown only to moderators and administrators; empty when unknown"/>
             <column name="version" type="BIGINT" defaultValueNumeric="0" remarks="Optimistic-lock counter (@Version, checked natively via CrudRepository.save())">
                 <constraints nullable="false"/>
             </column>
@@ -48,6 +49,10 @@
         <createIndex indexName="idx_advertisement_deleted_at" tableName="advertisement">
             <column name="deleted_at"/>
         </createIndex>
+
+        <!-- The newest-first list orders are DESC NULLS LAST, which only an index declared that way serves (createIndex cannot say it, hence sql). -->
+        <sql>CREATE INDEX idx_advertisement_newest ON advertisement (created_at DESC NULLS LAST, id DESC NULLS LAST)</sql>
+        <sql>CREATE INDEX idx_advertisement_recently_changed ON advertisement (updated_at DESC NULLS LAST, id DESC NULLS LAST)</sql>
 
         <!-- Trigram index: the title filter is ILIKE '%text%', which a B-tree index cannot serve (createIndex has no operator class, hence sql). -->
         <sql>CREATE EXTENSION IF NOT EXISTS pg_trgm</sql>

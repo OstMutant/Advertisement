@@ -17,11 +17,12 @@
 /integration-tests/target/
 /provider-profile-spring-boot-starter/target/
 /marketplace-orchestrator/target/
-/apikey-spring-boot-starter/target/
+/auth-spring-boot-starter/target/
 /marketplace-rest-api/target/
 /marketplace-mcp/target/
 /feedback-spring-boot-starter/target/
 /promotion-spring-boot-starter/target/
+/counter-spring-boot-starter/target/
 /contact-spring-boot-starter/target/
 
 # Vaadin frontend generated files
@@ -46,27 +47,28 @@
 # Integration test artifacts
 /integration-tests/reports/
 
-# Unit test artifacts
-/scripts/unit-tests/reports/
-
 # build-and-test artifacts
 /scripts/build-and-test/reports/
 
-# run-all-tests artifacts
+# Script logs
 /scripts/logs/
 
 # SonarQube
 /target/sonar
 /scripts/sonar/report
+/scripts/sonar/.sonar-token
+
+# Claude Code worktrees
 /.claude/worktrees
 
 # scripts/ci consolidated report output
 /scripts/ci/reports/
-/user-spring-boot-starter/target
-/advertisement-spring-boot-starter/target
 
 # collect-code.bat output (external audit dump — may be large, never commit)
 /all-code.txt
+/core-code.txt
+/core-scripts-code.txt
+/claude-context.txt
 /temp_files_list.tmp
 
 # local-only strategy docs (also in .git/info/exclude — belt and suspenders)

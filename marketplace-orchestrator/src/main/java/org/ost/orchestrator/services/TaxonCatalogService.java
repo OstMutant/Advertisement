@@ -4,15 +4,18 @@ import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.taxon.dto.TaxonDto;
+import org.ost.platform.taxon.dto.TaxonFilterDto;
 import org.ost.platform.taxon.dto.TaxonTranslationDto;
 import org.ost.platform.taxon.model.TaxonType;
 import org.ost.platform.taxon.spi.TaxonPort;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /** Catalog-management lookups and privileged-only category/city writes over {@link TaxonPort}; distinct from {@link TaxonLookupService}. */
 @Service
@@ -28,15 +31,22 @@ public class TaxonCatalogService {
                 .orElse(List.of());
     }
 
-    public List<TaxonDto> listAllByType(@NonNull TaxonType type, @NonNull Locale locale, boolean includeDeleted) {
+    public List<TaxonDto> getPageByType(@NonNull TaxonType type, @NonNull Locale locale, @NonNull TaxonFilterDto filter,
+                                        @NonNull Pageable pageable) {
         return taxonPortFactory.findIfAvailable()
-                .map(p -> p.listAllByType(type, locale, includeDeleted))
+                .map(p -> p.getPageByType(type, locale, filter, pageable))
                 .orElse(List.of());
     }
 
-    public Map<Long, Long> getUsageCounts(@NonNull TaxonType type) {
+    public long countByType(@NonNull TaxonType type, @NonNull TaxonFilterDto filter) {
         return taxonPortFactory.findIfAvailable()
-                .map(p -> p.getUsageCounts(type))
+                .map(p -> p.countByType(type, filter))
+                .orElse(0L);
+    }
+
+    public Map<Long, Long> getUsageCounts(@NonNull Set<Long> taxonIds) {
+        return taxonPortFactory.findIfAvailable()
+                .map(p -> p.getUsageCounts(taxonIds))
                 .orElse(Map.of());
     }
 

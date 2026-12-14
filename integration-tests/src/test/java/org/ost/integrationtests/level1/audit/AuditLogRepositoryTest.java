@@ -208,6 +208,27 @@ class AuditLogRepositoryTest extends AbstractPostgresIntegrationTest {
         assertThat(last.displayName()).contains("second");
     }
 
+    @Test
+    void getLastSnapshotIds_returnsTheIdOfTheNewestEntryOfEachEntity_andOmitsEntitiesWithNone() {
+        Instant t = Instant.parse("2026-01-01T00:00:00Z");
+        insertRowWithSnapshot(EntityType.USER, 60L, t, "first");
+        Long secondId = insertRowWithSnapshot(EntityType.USER, 60L, t.plusSeconds(1), "second");
+        Long onlyId = insertRowWithSnapshot(EntityType.USER, 61L, t, "only");
+
+        Map<Long, Long> lastIds = auditLogRepository.getLastSnapshotIds(EntityType.USER, Set.of(60L, 61L, 62L));
+
+        assertThat(lastIds).containsExactlyInAnyOrderEntriesOf(Map.of(60L, secondId, 61L, onlyId));
+    }
+
+    @Test
+    void getLastSnapshotIds_ignoresEntriesOfAnotherEntityType() {
+        Long advertisementRowId = insertRowWithSnapshot(EntityType.ADVERTISEMENT, 63L, Instant.parse("2026-01-01T00:00:00Z"), "other");
+
+        assertThat(auditLogRepository.getLastSnapshotIds(EntityType.USER, Set.of(63L))).isEmpty();
+        assertThat(auditLogRepository.getLastSnapshotIds(EntityType.ADVERTISEMENT, Set.of(63L)))
+                .containsExactlyEntriesOf(Map.of(63L, advertisementRowId));
+    }
+
     // insertRowWithSnapshot() writes snapshot_data with no "schemaVersion" key -- must still deserialize.
     @Test
     void getLastSnapshot_legacySnapshotWithNoSchemaVersionKey_stillDeserializesCorrectly() {

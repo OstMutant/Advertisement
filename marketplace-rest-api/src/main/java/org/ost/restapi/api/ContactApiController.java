@@ -50,7 +50,7 @@ public class ContactApiController {
     }
 
     @Operation(operationId = "revealAdvertisementContact", summary = "Reveal one contact channel of an advertisement",
-            description = "Public, no authentication needed; a bearer key, when sent, identifies the viewer. Records the view and counts toward a limit of 30 reveals per 15 minutes per client address (and viewer). Telegram and Viber also return a link that opens the chat.")
+            description = "Public, no authentication needed; an API key or access pass, when sent, identifies the viewer. Records the view and counts toward a limit of 30 reveals per 15 minutes per client address (and viewer). Telegram and Viber also return a link that opens the chat.")
     @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(examples = @ExampleObject(value = """
             {
               "channel": "TELEGRAM"
@@ -64,7 +64,7 @@ public class ContactApiController {
     }
 
     @Operation(operationId = "revealProviderProfileContact", summary = "Reveal one contact channel of a provider profile",
-            description = "Public, no authentication needed; a bearer key, when sent, identifies the viewer. Records the view and counts toward a limit of 30 reveals per 15 minutes per client address (and viewer). Telegram and Viber also return a link that opens the chat.")
+            description = "Public, no authentication needed; an API key or access pass, when sent, identifies the viewer. Records the view and counts toward a limit of 30 reveals per 15 minutes per client address (and viewer). Telegram and Viber also return a link that opens the chat.")
     @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(examples = @ExampleObject(value = """
             {
               "channel": "PHONE"

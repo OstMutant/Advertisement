@@ -209,9 +209,9 @@ re-derive it from git history. 8 scenarios, each with a `Classes involved` list 
    `DefaultTaxonPort`/`TaxonAssignmentService` (diff added/removed, `INSERT`/`DELETE FROM
    taxon_assignment`); notes `TaxonAuditHook` does not exist — the advertisement's own
    `AdvertisementSnapshotDto.categoryIds` captures the change instead.
-8. **Login and Registration Rate Limiting** — two diagrams: `AuthService.login()` (Caffeine cache
-   keyed `remoteAddr + "|" + email`, 5 attempts/15 min, increments only on
-   `BadCredentialsException`) and `UserService.register()` (keyed on `clientIp`, increments only on
+8. **Login and Registration Rate Limiting** — two diagrams: the sign-in password check (`SubjectAuthenticationProvider`
+   behind `LoginAttemptLimiter`: Caffeine cache keyed `remoteAddr + "|" + email`, 5 attempts/15 min, increments on every
+   authentication failure except a lock) and `UserService.register()` (keyed on `clientIp`, increments only on
    `DuplicateKeyException`) — notes an earlier version counted every attempt including successes,
    which locked out the Playwright e2e suite's bulk sign-ups from one IP.
 
@@ -318,7 +318,7 @@ standard pattern). *Password Storage* (LOW — `PasswordEncoderFactories
 .createDelegatingPasswordEncoder()`, `{bcrypt}`-prefixed hashes allow a future algorithm migration
 e.g. to Argon2id without a data rewrite). *Rate Limiting* (LOW — Caffeine cache, 5 attempts/15 min,
 `login()` keyed `remoteAddr + "|" + email`, `register()` keyed on the real client IP via
-`server.forward-headers-strategy: framework`; both increment only on real failure, never success —
+`server.forward-headers-strategy: native`; both increment only on real failure, never success —
 whether Render actually forwards `X-Forwarded-For` isn't verifiable outside a real deployment).
 *URL-Level Access Control* (LOW-MEDIUM — `anyRequest().permitAll()` is deliberate: Vaadin's root
 route bootstrap isn't recognized by `HandlerHelper.isFrameworkInternalRequest()`, so deny-by-default

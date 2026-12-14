@@ -1,0 +1,100 @@
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: #f5f7fa;
+  color: #334155;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.card {
+  width: 100%;
+  max-width: 400px;
+  padding: 32px 28px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(30, 41, 59, 0.08);
+}
+
+h1 {
+  margin: 0 0 20px;
+  color: #1e293b;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+label {
+  display: block;
+  margin: 16px 0 6px;
+  color: #475569;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+input[type="email"],
+input[type="password"] {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  color: #1e293b;
+  font: inherit;
+}
+
+input:focus-visible,
+button:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}
+
+button {
+  width: 100%;
+  margin-top: 24px;
+  padding: 11px 16px;
+  border: 1px solid #2563eb;
+  border-radius: 8px;
+  background: #2563eb;
+  color: #ffffff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:hover { background: #1d4ed8; }
+
+button.secondary {
+  margin-top: 10px;
+  border-color: #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+}
+
+button.secondary:hover { background: #f1f5f9; }
+
+.error {
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fee2e2;
+  color: #991b1b;
+  font-size: 0.9rem;
+}
+
+.client { margin: 0 0 4px; color: #1e293b; font-size: 1.125rem; font-weight: 600; overflow-wrap: anywhere; }
+.note { margin: 0 0 4px; color: #64748b; font-size: 0.875rem; overflow-wrap: anywhere; }
+.destination { margin: 16px 0 20px; padding: 12px; border: 2px solid #d97706; border-radius: 8px; background: #fffbeb; color: #78350f; }
+.destination .target { display: block; margin-top: 4px; color: #1e293b; font-size: 1.25rem; overflow-wrap: anywhere; }
+.lead { margin: 0 0 8px; }
+
+ul.scopes { margin: 0; padding: 0; list-style: none; }
+ul.scopes li { margin: 8px 0; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 8px; background: #f8fafc; }
+ul.scopes label { display: flex; align-items: flex-start; gap: 10px; margin: 0; color: #334155; font-size: 0.95rem; font-weight: 400; }
+ul.scopes input { margin-top: 5px; }

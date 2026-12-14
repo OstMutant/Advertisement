@@ -1,9 +1,9 @@
 package org.ost.orchestrator.services;
 
 import lombok.NonNull;
-import lombok.RequiredArgsConstructor;
 import org.ost.platform.contact.model.ContactChannel;
-import org.ost.platform.core.FailureRateLimiter;
+import org.ost.platform.core.RateLimitDefinition;
+import org.ost.platform.core.RateLimiter;
 import org.ost.platform.core.model.EntityType;
 import org.springframework.stereotype.Service;
 
@@ -18,15 +18,20 @@ import java.util.Set;
 
 /** The contact-reveal use case shared by the Vaadin UI and the REST API: rate limit, channel lookup, view recording and the deep link, in one place. */
 @Service
-@RequiredArgsConstructor
 public class ContactRevealService {
 
-    private static final int MAX_REVEALS = 30;
-    private static final Duration WINDOW = Duration.ofMinutes(15);
+    private static final RateLimitDefinition REVEALS = new RateLimitDefinition("contact-reveals", 30, Duration.ofMinutes(15));
 
-    private final FailureRateLimiter limiter = new FailureRateLimiter(MAX_REVEALS, WINDOW);
+    private final RateLimiter limiter;
     private final ContactAccessService contactAccessService;
     private final EntityExistenceService entityExistenceService;
+
+    public ContactRevealService(@NonNull RateLimiterFactory rateLimiters, @NonNull ContactAccessService contactAccessService,
+            @NonNull EntityExistenceService entityExistenceService) {
+        this.limiter = rateLimiters.create(REVEALS);
+        this.contactAccessService = contactAccessService;
+        this.entityExistenceService = entityExistenceService;
+    }
 
     /** The value of one revealed channel and, for messengers, the link that opens the chat; {@code deepLink} is null for a phone. */
     public record RevealedContact(ContactChannel channel, String value, String deepLink) {
@@ -42,12 +47,11 @@ public class ContactRevealService {
                 .orElse(List.of());
     }
 
-    /** Counts the attempt against the client-address and viewer limit (throws TooManyAttemptsException when reached), then returns the channel's value and deep link, recording the view only when the channel is set. */
+    /** Counts the attempt against the limit of the client address and, when signed in, the viewer (throws TooManyAttemptsException when reached), then returns the channel's value and deep link, recording the view only when the channel is set. */
     public Optional<RevealedContact> reveal(@NonNull EntityType entityType, @NonNull Long entityId,
             @NonNull ContactChannel channel, Long viewerId, @NonNull String clientAddress) {
         String key = viewerId != null ? clientAddress + "|" + viewerId : clientAddress;
-        limiter.checkAllowed(key, "Too many contact reveals, try again later");
-        limiter.recordAttempt(key);
+        limiter.acquire(key, "Too many contact reveals, try again later");
 
         Optional<RevealedContact> revealed = contactAccessService.resolveContact(entityType, entityId)
                 .flatMap(contact -> contact.presentChannels().stream().filter(entry -> entry.getKey() == channel).findFirst())

@@ -8,7 +8,7 @@
 #   --with-sonar       include SonarQube quality metrics; unless --no-sonar-rescan is given, it runs
 #                      scripts/sonar.sh --no-gate (a full build, test and scan, which starts the server)
 #                      when SonarQube is unreachable, has no analysis or is older than a changed .java file;
-#                      with no sonar.token in scripts/sonar/sonar-project.properties it never scans
+#                      with no token file scripts/sonar/.sonar-token it never scans
 #   --no-sonar-rescan  use the stored Sonar analysis as is (the CI sonar stage already scanned); only meaningful with --with-sonar
 #   --with-archunit    include the ArchUnit module-coupling export that build-and-test.sh --archunit-metrics wrote (never runs it)
 #   --with-ci-metrics  include the per-step status and duration of the last CI run (scripts/ci/reports/pipeline-metrics.json)

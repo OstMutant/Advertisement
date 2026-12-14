@@ -3,9 +3,11 @@ package org.ost.user.config;
 import liquibase.integration.spring.SpringLiquibase;
 import org.ost.platform.audit.spi.AuditPort;
 import org.ost.platform.core.ComponentFactory;
+import org.ost.platform.counter.spi.CounterPort;
 import org.ost.platform.user.model.EmailAddress;
 import org.ost.platform.user.spi.UserAccountPort;
 import org.ost.platform.user.spi.UserAuthorizationPort;
+import org.ost.platform.user.spi.UserIdentityPort;
 import org.ost.platform.user.spi.UserPort;
 import org.ost.platform.user.spi.UserPreferencesPort;
 import org.ost.platform.user.spi.UserSettingsChangedHook;
@@ -82,6 +84,8 @@ public class UserAutoConfiguration {
                                                        PasswordEncoder passwordEncoder) {
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
         provider.setPasswordEncoder(passwordEncoder);
+        // The signed-in principal is the user id alone, so no entity or password hash stays in a session.
+        provider.setForcePrincipalAsString(true);
         return new ProviderManager(provider);
     }
 
@@ -117,6 +121,12 @@ public class UserAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
+    public ComponentFactory<UserIdentityPort> userIdentityPortFactory(ObjectProvider<UserIdentityPort> p) {
+        return new ComponentFactory<>(p);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
     public ComponentFactory<UserSettingsChangedHook> userSettingsChangedHookFactory(ObjectProvider<UserSettingsChangedHook> p) {
         return new ComponentFactory<>(p);
     }
@@ -124,6 +134,12 @@ public class UserAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public ComponentFactory<AuditPort> auditPortFactory(ObjectProvider<AuditPort> p) {
+        return new ComponentFactory<>(p);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public ComponentFactory<CounterPort> counterPortFactory(ObjectProvider<CounterPort> p) {
         return new ComponentFactory<>(p);
     }
 }

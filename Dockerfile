@@ -16,7 +16,7 @@
 FROM eclipse-temurin:25-jdk AS builder
 WORKDIR /app
 
-# Copy every module (.dockerignore keeps build output and reports out of the context) -- the
+# Copy every module (Dockerfile.dockerignore keeps build output, tooling and reports out of the context) -- the
 # module list lives only in the root pom.xml, `-am` below builds whichever modules the app needs
 COPY . .
 RUN chmod +x mvnw && sed -i 's/\r//' mvnw

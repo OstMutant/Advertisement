@@ -1,6 +1,7 @@
 package org.ost.platform.providerprofile.spi;
 
 import lombok.NonNull;
+import org.ost.platform.core.model.CreationChannel;
 import org.ost.platform.core.model.SqlColumn;
 import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.providerprofile.dto.ProviderProfileDto;
@@ -44,7 +45,7 @@ public interface ProviderProfilePort {
     /** The profiles owned by these actors keyed by actor id; an actor without a profile is absent from the map. */
     Map<Long, ProviderProfileDto> findByActorIds(@NonNull Set<Long> actorIds);
 
-    /** {@code targetUserId} owns the profile, {@code actingUserId} is the auditing actor; {@code kind == SUPPORT} needs {@code actingUserIsPrivileged}, else {@link IllegalStateException}. */
+    /** {@code targetUserId} owns the profile, {@code actingUserId} is the auditing actor; {@code kind == SUPPORT} needs {@code actingUserIsPrivileged}, else {@link IllegalStateException}; a profile already SUPPORT may be saved without it. */
     Long save(@NonNull ProviderProfileSaveDto dto, @NonNull Long targetUserId, @NonNull Long actingUserId, boolean actingUserIsPrivileged);
 
     /** {@code version} must be the value last read; a stale value throws {@link org.ost.platform.core.StaleWriteException}. */
@@ -57,4 +58,10 @@ public interface ProviderProfilePort {
 
     /** A predicate over the caller's own profile-id column: true when that profile exists, locking its row until the caller's transaction ends. */
     SqlPredicate existsPredicate(@NonNull SqlColumn profileId);
+
+    /** Stores how the entry was created; {@link IllegalStateException} when no entry has this id. */
+    void recordCreationChannel(@NonNull Long id, @NonNull CreationChannel channel);
+
+    /** How the entry was created; empty when unknown or when there is no such entry. */
+    Optional<CreationChannel> findCreationChannel(@NonNull Long id);
 }

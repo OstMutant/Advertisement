@@ -1,6 +1,8 @@
 package org.ost.marketplace.ui.views.components.audit;
 import org.ost.marketplace.services.i18n.I18nKey;
 
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.spring.annotation.SpringComponent;
@@ -14,6 +16,7 @@ import org.ost.platform.audit.dto.AuditTimelineItemDto;
 import org.ost.platform.audit.dto.AuditActivityItemDto;
 import org.ost.marketplace.services.i18n.I18nService;
 import org.ost.marketplace.services.i18n.InstantFormatter;
+import org.ost.marketplace.ui.views.components.buttons.UiTertiaryButton;
 import org.ost.marketplace.ui.views.utils.HtmlExcerptUtil;
 import org.ost.platform.core.model.ActionType;
 import org.ost.platform.core.model.ChangeEntry;
@@ -32,6 +35,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -44,7 +48,7 @@ public class AuditTimelineRowRenderer implements Initialization<AuditTimelineRow
     private static final String CSS_CHANGES         = "activity-feed-changes";
     private static final String CSS_HISTORY_CHANGES = "entity-activity-changes";
 
-    // Entity types in this set get field-label translation; all others render raw changes via changeFormatter.buildChangesList().
+    // The timeline translates field labels only for these entity types; other types render raw changes via changeFormatter.buildChangesList().
     private static final Set<EntityType> LABELED_ENTITY_TYPES =
             EnumSet.of(EntityType.ADVERTISEMENT, EntityType.TAXON, EntityType.USER, EntityType.USER_SETTINGS,
                     EntityType.PROVIDER_PROFILE, EntityType.FEEDBACK, EntityType.FEEDBACK_COMMENT);
@@ -62,16 +66,22 @@ public class AuditTimelineRowRenderer implements Initialization<AuditTimelineRow
         return this;
     }
 
-    /** Actor names plus the set of entity refs still existing, used to mark rows whose entity was deleted. */
+    /** Actor names, the entity refs still existing, the ids of the history entries that can be restored, and the restore action. */
     record RowContext(
-            Map<Long, String> actorNames,
-            Set<EntityRef>    existingRefs) {}
+            Map<Long, String>                                    actorNames,
+            Set<EntityRef>                                       existingRefs,
+            Set<Long>                                            restorableSnapshotIds,
+            Consumer<AuditTimelineItemDto<AuditableSnapshot>>    onRestore) {}
 
     Div buildRow(@NonNull AuditTimelineItemDto<AuditableSnapshot> item, @NonNull RowContext ctx) {
         Div row = new Div();
         row.addClassName("activity-feed-row");
-        if (!ctx.existingRefs().contains(item.entityRef()))
+        boolean deleted = !ctx.existingRefs().contains(item.entityRef());
+        if (deleted)
             row.addClassName("activity-feed-row--deleted");
+        boolean restorable = ctx.restorableSnapshotIds().contains(item.snapshotId());
+        if (restorable)
+            row.addClassName("activity-feed-row--restorable");
 
         row.add(actionSpan(item.actionType()), typeSpan(item.entityRef().entityType()));
 
@@ -82,8 +92,20 @@ public class AuditTimelineRowRenderer implements Initialization<AuditTimelineRow
         rightGroup.addClassName("activity-feed-right-group");
         row.add(rightGroup);
 
+        if (restorable)
+            row.add(buildRestoreButton(item, ctx.onRestore()));
+
         row.add(buildActivityFieldsList(item));
         return row;
+    }
+
+    private Button buildRestoreButton(AuditTimelineItemDto<AuditableSnapshot> item,
+                                      Consumer<AuditTimelineItemDto<AuditableSnapshot>> onRestore) {
+        UiTertiaryButton btn = new UiTertiaryButton(i18n.get(I18nKey.AUDIT_HISTORY_RESTORE));
+        btn.addThemeVariants(ButtonVariant.LUMO_SMALL);
+        btn.addClassName("activity-feed-restore-btn");
+        btn.addClickListener(_ -> onRestore.accept(item));
+        return btn;
     }
 
     private Span actionSpan(ActionType actionType) {
@@ -187,6 +209,7 @@ public class AuditTimelineRowRenderer implements Initialization<AuditTimelineRow
                 case SettingsSnapshotDto.Fields.providerProfilesPageSize -> I18nKey.CHANGES_SETTING_PROVIDER_PROFILES_PAGE_SIZE;
                 case SettingsSnapshotDto.Fields.feedbackPageSize         -> I18nKey.CHANGES_SETTING_FEEDBACK_PAGE_SIZE;
                 case SettingsSnapshotDto.Fields.moderationPageSize       -> I18nKey.CHANGES_SETTING_MODERATION_PAGE_SIZE;
+                case SettingsSnapshotDto.Fields.taxonPageSize            -> I18nKey.CHANGES_SETTING_TAXON_PAGE_SIZE;
                 default                                                  -> null;
             };
             case PROVIDER_PROFILE -> switch (rawFieldKey) {

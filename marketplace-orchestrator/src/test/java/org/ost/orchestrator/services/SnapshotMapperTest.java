@@ -57,7 +57,7 @@ class SnapshotMapperTest {
 
     @Test
     void toSettings_mapsEverySizeAndTakesVersionFromParameter() {
-        SettingsSnapshotDto snapshot = new SettingsSnapshotDto(30, 31, 32, 33, 34, 35);
+        SettingsSnapshotDto snapshot = new SettingsSnapshotDto(30, 31, 32, 33, 34, 35, 20);
 
         UserSettingsDto settings = mapper.toSettings(snapshot, 4L);
 

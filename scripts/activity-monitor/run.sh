@@ -27,7 +27,7 @@
 #   STALL_THRESHOLD_SECONDS (default 120 -- silence past this marks a running step as stalled).
 # Input: the wrapped command's own stdout+stderr.
 # Outputs: $WORK_DIR/raw.log (full captured output), $WORK_DIR/tree.txt (latest rendered
-#   checklist, redrawable by --watch/--render), $WORK_DIR/exit_code.
+#   checklist, redrawable by --watch/--render; removed when a new run starts), $WORK_DIR/exit_code.
 # Returns: the wrapped command's own real exit code, unconditionally -- never a narration-derived
 #   status.
 # ────────────────────────────────────────────────────────────────────────────
@@ -67,6 +67,9 @@ declare -A STEP_LABELS=(
   ["ci.sh:api_flows"]="API collection flows"
   ["ci.sh:sonar"]="Sonar analysis"
   ["ci.sh:archunit_metrics"]="ArchUnit metrics"
+  ["ci.sh:lint"]="ESLint"
+  ["ci.sh:shellcheck"]="ShellCheck"
+  ["ci.sh:manifests"]="Kubernetes manifest check"
   ["ci.sh:pipeline_metrics"]="Pipeline metrics"
   ["ci.sh:docs"]="Docs freshness + architecture-model regen"
   ["ci.sh:ci-run"]="CI run"
@@ -80,6 +83,20 @@ declare -A STEP_LABELS=(
   ["playwright.sh:restart-app"]="Restart app"
   ["playwright.sh:arg-parsing"]="Argument parsing"
   ["playwright.sh:playwright-run"]="Playwright run"
+  ["k8s.sh:settings"]="Settings"
+  ["k8s.sh:cluster"]="Cluster"
+  ["k8s.sh:image"]="Image"
+  ["k8s.sh:ingress-controller"]="Ingress controller"
+  ["k8s.sh:secrets"]="Secrets"
+  ["k8s.sh:services"]="Services"
+  ["k8s.sh:bucket"]="Bucket"
+  ["k8s.sh:checks"]="Service checks"
+  ["k8s.sh:migrations"]="Migrations"
+  ["k8s.sh:application"]="Application"
+  ["k8s.sh:usage-figures"]="Usage figures"
+  ["k8s.sh:web-interface"]="Web interface"
+  ["k8s.sh:production-overlay"]="Production overlay"
+  ["k8s.sh:cleanup"]="Cleanup"
 )
 
 # Real container name per step; used for the "docker logs" failure pointer, and a container dying mid-step is a stronger stall signal than silence.
@@ -119,6 +136,9 @@ declare -A STEP_DESCRIPTIONS=(
   ["ci.sh:api_flows"]="deploys its own isolated stack and runs the REST and MCP collection flows once per role"
   ["ci.sh:sonar"]="waits for unit and integration, imports their coverage reports, scans and checks the quality gate"
   ["ci.sh:archunit_metrics"]="exports ArchUnit module-coupling metrics"
+  ["ci.sh:lint"]="runs ESLint over the Playwright sources"
+  ["ci.sh:shellcheck"]="runs ShellCheck at error severity over the project's shell scripts"
+  ["ci.sh:manifests"]="renders and validates the Kubernetes manifests without a cluster"
   ["ci.sh:pipeline_metrics"]="aggregates this run's own per-stage metrics"
   ["ci.sh:docs"]="doc-freshness checks plus architecture-model.json/architecture-map.html regen"
   ["ci.sh:ci-run"]="triggers a Dagu DAG run inside ci-runner"
@@ -132,6 +152,20 @@ declare -A STEP_DESCRIPTIONS=(
   ["playwright.sh:restart-app"]="restarts marketplace-app after a DB reset"
   ["playwright.sh:arg-parsing"]="validates the requested spec/scenario name"
   ["playwright.sh:playwright-run"]="runs the Playwright suite itself"
+  ["k8s.sh:settings"]="reads the settings from .env"
+  ["k8s.sh:cluster"]="creates or starts the cluster and its namespaces"
+  ["k8s.sh:image"]="builds the application image and loads it into the cluster"
+  ["k8s.sh:ingress-controller"]="applies Traefik and waits for it"
+  ["k8s.sh:secrets"]="creates or updates the Secrets and the certificate"
+  ["k8s.sh:services"]="deploys the database and the storage"
+  ["k8s.sh:bucket"]="creates the storage bucket"
+  ["k8s.sh:checks"]="checks that the database and the storage answer"
+  ["k8s.sh:migrations"]="runs the database migrations in a Job"
+  ["k8s.sh:application"]="deploys the application and checks it through the ingress"
+  ["k8s.sh:usage-figures"]="deploys the metrics server"
+  ["k8s.sh:web-interface"]="deploys Headlamp and checks its access"
+  ["k8s.sh:production-overlay"]="validates the production-like overlay in a dry run"
+  ["k8s.sh:cleanup"]="removes unused settings objects and earlier images"
 )
 
 # Script basename -> ordered list of the step ids that actually get their OWN
@@ -148,22 +182,23 @@ declare -A SCRIPT_STEP_SEQUENCE=(
   ["deploy-and-run.sh"]="infra build start-container start-application"
   ["reset.sh"]="reset"
   ["build-and-test.sh"]="build-and-test"
-  ["ci.sh"]="build-image start-ci-runner sync-source build unit integration e2e api_flows sonar archunit_metrics pipeline_metrics docs ci-run"
+  ["ci.sh"]="build-image start-ci-runner sync-source build unit integration e2e api_flows sonar archunit_metrics lint shellcheck manifests pipeline_metrics docs ci-run"
   ["run-all-tests.sh"]="run-all-tests"
   ["sonar.sh"]="sonar-analysis"
   ["playwright.sh"]="playwright-run"
+  ["k8s.sh"]="settings cluster image ingress-controller secrets services bucket checks migrations application usage-figures web-interface production-overlay cleanup"
 )
 
 # Step ids (space-separated, must be a contiguous run within the matching SCRIPT_STEP_SEQUENCE
 # entry) that genuinely execute in parallel with each other, not one after another -- e.g. ci.sh's
-# unit/integration/e2e/api_flows/archunit_metrics Dagu steps all depend only on "build", not on each
+# unit/integration/e2e/api_flows/archunit_metrics/lint/shellcheck/manifests Dagu steps all depend only on "build", not on each
 # other, and sonar waits for unit and integration (scripts/ci/dagu/ci.yaml), so it renders as
 # running while it waits. render_tree() treats the whole group as one unit: every member
 # still incomplete renders "running" simultaneously (not just the first, the way a normal sequence
 # step would) while any member is unfinished; the group as a whole only counts as "done" and
 # advances the sequence once every member has completed.
 declare -A SCRIPT_STEP_PARALLEL_GROUPS=(
-  ["ci.sh"]="unit integration e2e api_flows sonar archunit_metrics"
+  ["ci.sh"]="unit integration e2e api_flows sonar archunit_metrics lint shellcheck manifests"
 )
 
 # Script basename -> profile. Every script already on the shared agentic-output.sh contract maps
@@ -178,6 +213,7 @@ declare -A SCRIPT_PROFILE_MAP=(
   ["run-all-tests.sh"]="agentic"
   ["sonar.sh"]="agentic"
   ["playwright.sh"]="agentic"
+  ["k8s.sh"]="agentic"
 )
 
 # ── Step state (populated by the profile's try_mechanical_format, read by render_tree). Keyed by
@@ -743,7 +779,7 @@ main() {
 
   WORK_DIR="/tmp/activity-monitor/$run_name"
   mkdir -p "$WORK_DIR"
-  rm -f "$WORK_DIR/exit_code"
+  rm -f "$WORK_DIR/exit_code" "$WORK_DIR/tree.txt"
   RAW_LOG="$WORK_DIR/raw.log"
   : > "$RAW_LOG"
 

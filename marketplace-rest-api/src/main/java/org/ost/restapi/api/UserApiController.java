@@ -64,7 +64,7 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Set;
 
-/** Self-service registration (public), administrator account management, and ADMIN/MODERATOR read access to the user list. */
+/** Self-service registration (public), the caller's own account, settings and locale, administrator account management, and ADMIN/MODERATOR read access to the user list. */
 @RestController
 @RequestMapping("/api/users")
 @RequiredArgsConstructor
@@ -84,7 +84,7 @@ public class UserApiController {
     private final SnapshotRestoreService snapshotRestoreService;
     private final MergePatchSupport mergePatchSupport;
 
-    @Operation(operationId = "registerUser", summary = "Register a new account", description = "Public, no authentication needed. Rate-limited by client IP (5 failed attempts / 15 min). Follow up with POST /api/api-keys (Basic auth) to obtain a bearer key for the other endpoints.")
+    @Operation(operationId = "registerUser", summary = "Register a new account", description = "Public, no authentication needed. Rate-limited by client IP (5 failed attempts / 15 min). For the other endpoints sign in for an access pass, or obtain an API key with POST /api/api-keys (Basic auth).")
     @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(examples = @ExampleObject(value = """
             {
               "name": "Jane Doe",
@@ -112,7 +112,7 @@ public class UserApiController {
         return PagedResponseBuilder.build(httpRequest, page, size, total, items);
     }
 
-    @Operation(operationId = "getMe", summary = "Get the caller's own account", description = "Returns the account the API key belongs to, including its id. The ETag response header carries the version to send back via If-Match on PUT.")
+    @Operation(operationId = "getMe", summary = "Get the caller's own account", description = "Returns the account the API key or access pass belongs to, including its id. The ETag response header carries the version to send back via If-Match on PUT.")
     @ApiResponse(responseCode = "200", headers = @Header(name = "ETag", description = "Version to send back via If-Match on PUT"))
     @GetMapping("/me")
     @SecurityRequirement(name = "bearerKey")
@@ -141,7 +141,7 @@ public class UserApiController {
     }
 
     @Operation(operationId = "getUserHistorySnapshot", summary = "Get one recorded state of a user",
-            description = "Returns the recorded state and its version, for a restoring update (PUT with If-Match). Administrators and moderators can read any snapshot; anyone else only one from their own visible history. 403 when the snapshot is not visible to the caller, 404 when unknown.")
+            description = "Returns the recorded state and its version, for a restoring update (PUT with If-Match). " + ActivityHistorySupport.SNAPSHOT_REFUSALS)
     @GetMapping("/{id}/history/{snapshotId}")
     @SecurityRequirement(name = "bearerKey")
     public ActivityHistorySupport.SnapshotResponse historySnapshot(@AuthenticationPrincipal @NonNull Long actorId,
@@ -166,7 +166,7 @@ public class UserApiController {
     }
 
     @Operation(operationId = "restoreUserFromSnapshot", summary = "Restore a user to a recorded state",
-            description = "Returns the user's name and role to the recorded state through the normal save path (same permissions and validation as an update); nothing else is restored. If-Match carries the current version. 403 when the snapshot is not visible to the caller, 404 when unknown, 412 when the version is stale. 409 when it would leave no active administrator.")
+            description = "Returns the user's name and role to the recorded state through the normal save path (same permissions and validation as an update); nothing else is restored. If-Match carries the current version. " + ActivityHistorySupport.SNAPSHOT_REFUSALS + " 412 when the version is stale. 409 when it would leave no active administrator.")
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PostMapping("/{id}/history/{snapshotId}/restore")
     @SecurityRequirement(name = "bearerKey")
@@ -178,7 +178,7 @@ public class UserApiController {
         return ETagUtil.withVersion(ResponseEntity.ok(), restored.version()).body(restored);
     }
 
-    @Operation(operationId = "deleteUser", summary = "Delete a user", description = "Allowed for the account's owner or an administrator, as in the UI; an administrator cannot delete their own account (403). The user's advertisements, provider profile and API keys are removed first. 409 when it would leave no active administrator.")
+    @Operation(operationId = "deleteUser", summary = "Delete a user", description = "Allowed for the account's owner or an administrator, as in the UI; an administrator cannot delete their own account (403). A signed access pass deletes no account (403). The user's advertisements, provider profile and API keys are removed first. 409 when it would leave no active administrator.")
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -231,6 +231,7 @@ public class UserApiController {
                 .providerProfilesPageSize(merged.providerProfilesPageSize())
                 .feedbackPageSize(merged.feedbackPageSize())
                 .moderationPageSize(merged.moderationPageSize())
+                .taxonPageSize(merged.taxonPageSize())
                 .version(version)
                 .build();
         userProfileService.saveSettings(actorId, actorId, dto);
@@ -246,7 +247,7 @@ public class UserApiController {
     }
 
     @Operation(operationId = "getMySettingsHistorySnapshot", summary = "Get one recorded state of the caller's own settings",
-            description = "Returns the recorded state and its version, for a restoring update (PATCH with If-Match). Administrators and moderators can read any snapshot; anyone else only one from their own visible history. 403 when the snapshot is not visible to the caller, 404 when unknown.")
+            description = "Returns the recorded state and its version, for a restoring update (PATCH with If-Match). " + ActivityHistorySupport.SNAPSHOT_REFUSALS)
     @GetMapping("/me/settings/history/{snapshotId}")
     @SecurityRequirement(name = "bearerKey")
     public ActivityHistorySupport.SnapshotResponse mySettingsHistorySnapshot(@AuthenticationPrincipal @NonNull Long actorId,
@@ -255,7 +256,7 @@ public class UserApiController {
     }
 
     @Operation(operationId = "restoreMySettingsFromSnapshot", summary = "Restore the caller's own settings to a recorded state",
-            description = "Returns the page-size preferences to the recorded state through the normal save path (same validation as PATCH /api/users/me/settings). If-Match carries the current version. 403 when the snapshot is not visible to the caller, 404 when unknown, 412 when the version is stale.")
+            description = "Returns the page-size preferences to the recorded state through the normal save path (same validation as PATCH /api/users/me/settings). If-Match carries the current version. " + ActivityHistorySupport.SNAPSHOT_REFUSALS + " 412 when the version is stale.")
     @ApiResponse(responseCode = "200", headers = @Header(name = "ETag", description = "Version of the restored settings, to send back via If-Match on the next change"))
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PostMapping("/me/settings/history/{snapshotId}/restore")
@@ -282,12 +283,14 @@ public class UserApiController {
             @Min(PageSizeLimits.MIN_PAGE_SIZE) @Max(PageSizeLimits.MAX_PAGE_SIZE) int timelinePageSize,
             @Min(PageSizeLimits.MIN_PAGE_SIZE) @Max(PageSizeLimits.MAX_PAGE_SIZE) int providerProfilesPageSize,
             @Min(PageSizeLimits.MIN_PAGE_SIZE) @Max(PageSizeLimits.MAX_PAGE_SIZE) int feedbackPageSize,
-            @Min(PageSizeLimits.MIN_PAGE_SIZE) @Max(PageSizeLimits.MAX_PAGE_SIZE) int moderationPageSize
+            @Min(PageSizeLimits.MIN_PAGE_SIZE) @Max(PageSizeLimits.MAX_PAGE_SIZE) int moderationPageSize,
+            @Min(PageSizeLimits.MIN_PAGE_SIZE) @Max(PageSizeLimits.MAX_PAGE_SIZE) int taxonPageSize
     ) {
 
         static UserSettingsWriteRequest from(@NonNull UserSettingsDto settings) {
             return new UserSettingsWriteRequest(settings.getAdsPageSize(), settings.getUsersPageSize(), settings.getTimelinePageSize(),
-                    settings.getProviderProfilesPageSize(), settings.getFeedbackPageSize(), settings.getModerationPageSize());
+                    settings.getProviderProfilesPageSize(), settings.getFeedbackPageSize(), settings.getModerationPageSize(),
+                    settings.getTaxonPageSize());
         }
     }
 

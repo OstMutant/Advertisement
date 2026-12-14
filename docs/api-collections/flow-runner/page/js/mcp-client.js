@@ -3,7 +3,8 @@
  *   notifications/initialized), lists tools following pagination, calls a tool with an optional
  *   Bearer key, and closes the session. Answers may be application/json or text/event-stream; both
  *   are parsed. A 404 on a request that carried a session id starts a new session once and resends
- *   that request once.
+ *   that request once. A tools/call answered 401 with an empty body (the server asks the caller to sign
+ *   in) is returned as an error result naming the status and the WWW-Authenticate header.
  * Usage: None -- a library module imported by the MCP page and by check-collection.mjs.
  * Uses: None (fetch, Headers, TextEncoder, btoa/atob and URL globals only).
  * Env: None.
@@ -11,12 +12,20 @@
  *   an arguments object and an optional API key passed to callTool.
  * Outputs: Exports createMcpClient. HTTP requests to the endpoint only; no DOM or storage access, and
  *   the API key is sent only in the Authorization header of a callTool request.
- * Returns: open resolves to nothing; listTools to the tools array; callTool to the JSON-RPC result;
+ * Returns: open resolves to nothing; listTools to the tools array; callTool to the JSON-RPC result or the
+ *   error result of a refused call;
  *   close to nothing; parseBody to the parsed JSON message.
  * ────────────────────────────────────────────────────────────────────────── */
 
 const PROTOCOL_VERSION = "2025-11-25";
 
+/**
+ * Creates an MCP client bound to one streamable-HTTP endpoint.
+ * Globals: none.
+ * Arguments: endpoint, the MCP endpoint URL; fetchImpl, the fetch implementation (defaults to the global fetch).
+ * Outputs: HTTP requests to the endpoint only; no DOM or storage access.
+ * Returns: an object with open, listTools, callTool, close and parseBody.
+ */
 export function createMcpClient({ endpoint, fetchImpl = fetch }) {
   let sessionId = null;
   let protocolVersion = PROTOCOL_VERSION;
@@ -58,6 +67,9 @@ export function createMcpClient({ endpoint, fetchImpl = fetch }) {
   async function request(method, params, apiKey) {
     const response = await post({ jsonrpc: "2.0", id: nextId++, method, params }, apiKey);
     const text = await response.text();
+    if (method === "tools/call" && response.status === 401 && text === "") {
+      return signInRefusal(response.headers.get("www-authenticate"));
+    }
     if (!response.ok) {
       throw new Error(`MCP ${method} failed: HTTP ${response.status} ${text}`);
     }
@@ -66,6 +78,10 @@ export function createMcpClient({ endpoint, fetchImpl = fetch }) {
       throw new Error(`MCP ${method} error ${message.error.code}: ${message.error.message}`);
     }
     return message.result;
+  }
+
+  function signInRefusal(challenge) {
+    return { isError: true, content: [{ type: "text", text: `HTTP 401 sign-in required, WWW-Authenticate: ${challenge}` }] };
   }
 
   async function open() {

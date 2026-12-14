@@ -262,7 +262,7 @@ export async function createCatalog(container, { endpoint }) {
   });
   keyLabel.appendChild(keyInput);
   container.appendChild(keyLabel);
-  container.appendChild(el("p", "The key field stays empty until the flows have run on the Flows tab, or paste your own key. Public reads work without a key.", "tool-optional"));
+  container.appendChild(el("p", "The key field stays empty until the flows have run on the Flows tab, or paste your own key. Public operations work without a key.", "tool-optional"));
 
   const areas = new Map();
   let targets = new Map();

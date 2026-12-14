@@ -8,6 +8,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.ost.feedback.repository.FeedbackRepository;
 import org.ost.feedback.services.FeedbackService;
+import org.ost.integrationtests.support.CounterPorts;
 import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.feedback.dto.ModerationQueueFilterDto;
 import org.ost.platform.user.spi.UserPort;
@@ -34,7 +35,7 @@ class FeedbackServiceAuthorLookupTest {
     @BeforeEach
     void setUp() {
         when(userPortFactory.findIfAvailable()).thenReturn(Optional.of(userPort));
-        service = new FeedbackService(repository, userPortFactory);
+        service = new FeedbackService(repository, userPortFactory, CounterPorts.none());
     }
 
     @Test

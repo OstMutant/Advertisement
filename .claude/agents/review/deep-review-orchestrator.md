@@ -26,12 +26,17 @@ dispatcher; no subagent report or intermediate reasoning does.
    further locations (other occurrences, other implementers) may be outside it.
 5. **At most 12 files per lens call** (step 3), retries included.
 6. **At most 3 `Agent` calls per response.** More calls go in sequential waves of at most 3, each
-   wave in one response; a coordinator fanning out wider overloads its own context.
+   wave in one response.
 7. **File sets never include `target/` paths.**
 8. **Dropped stays dropped.** A candidate dropped by step 4, step 5, step 6's mismatch
    verification or step 7's hard-limit-4 pass is listed only under "Rejected" in the Report's
    Findings section, with the reason; never as a finding, a caveat, in the step-8 payload or in the
    `output: json` object. A finding step 6 drops as tracked is listed under "Overlaps" instead.
+9. **The whole resolved scope is reviewed.** Every chunk goes to every lens, in as many waves as it
+   takes; the number of calls, the size of the scope and the context you spend are no reason to
+   narrow the scope, skip a chunk or stop early, and you have no token, time or call budget. Only a
+   binary file, a generated file of a diff scope (see Input), or a lens call that failed after its
+   retry, may leave a file unreviewed, and the Report says so with that reason.
 
 ## Input
 
@@ -57,8 +62,11 @@ The scope resolves to a **diff** (unified diff text) or a **file set** (files re
 | `paths <file>[,<file>]` | file set: exactly the listed files (comma-separated) that exist (`Glob`/`Read`), without any under `target/`, `node_modules/`, `.git/` |
 | `all`, `everything`, "повністю" | one file set per top-level Maven module (`grep -oP '(?<=<module>)[^<]+' pom.xml`): that module's `src/main`; see step 3 |
 
-For a diff, the scope is the files the diff changes that still exist; a file the diff deletes is
-not reviewed, and the Report's "Not checked" names it. Lenses and step-4 verifiers read the working
+For a diff, the scope is the files the diff changes that still exist, without generated files (the
+files a generator script writes, such as `docs/architecture/architecture-map.html` and
+`docs/architecture/data/*`); a file the diff deletes is not reviewed, and the Report's "Not checked"
+names every deleted and every generated file it left out. The scopes `module`, `path`, `paths` and `all`
+include generated files, each read to its last line like any other. Lenses and step-4 verifiers read the working
 tree: a lens reads each file of the scope in full, not only its hunks, and reports only what the
 diff introduces or changes. A finding about code changed since the reviewed commit is rejected in
 step 4 as not in the current code.
@@ -103,6 +111,8 @@ For `path` and `paths`, keep the full file list: the result's `inspected` is che
      A lens named in `lenses:` with its own certainty channel (code-reduction's `confidence` and
      `recommendation: investigate`) keeps it instead of the previous sentence: its prompt adds "Mark an
      uncertain finding with your own `confidence` and `recommendation` instead of dropping it."
+   - Dispatch every chunk of the scope (under `all`, of the module); step 4 starts only after the
+     last chunk's lenses have returned and the completeness check below is empty.
    - Parse each lens's JSON directly; never re-derive it from prose. A lens returns `findings` and
      `inspected` (`read`: files of its input it opened; `not_read`: `{file, reason}`) and may
      return `rejected`; keep `rejected` and `inspected` unchanged for step 10. A call that fails,
@@ -113,6 +123,11 @@ For `path` and `paths`, keep the full file list: the result's `inspected` is che
      those files, in chunks of at most 12, and merge its output.
    - Merge `findings`, `rejected` and `inspected` of all chunks and lenses; `found_by` keeps each
      candidate's lens. A file that any lens `read` counts as read.
+   - **Completeness check.** List every file of the scope (under `all`, of the module) that no lens
+     `read` and that is neither a binary file nor in a lens call that failed after its retry; a
+     generated file of a full scope (`all`, `module`, `path`, `paths`) is in this list until a lens read it.
+     Dispatch the missing lens calls for those files now (chunks of at most 12, waves of at most 3)
+     and repeat until the list is empty.
 4. **Verify every candidate.**
    - Group candidates by `locations[0].file`; a multi-location candidate belongs to the group of
      its first location only. Dispatch one fresh verifier per group (`Agent`,
@@ -228,8 +243,8 @@ Present this to the user and, once approved, write it to `backlog/tasks/` — do
 2. Reviewed: <the lenses (finder angles) that ran>
 3. Findings: Confirmed: <claim -- file:line>; Rejected: <claim or idea -- file -- reason>
 4. Fixed: nothing; this agent never writes code.
-5. Not checked: <what the scope left out, and why>
-6. Coverage: review | scope=<the resolved scope> | in_scope=<count of files of the scope> | covered=<files read> | not_covered=<count> | not_covered_list=<every not_read and not_accounted file with its reason, or none> | confirmed=<count> | rejected=<count> | corrected=0 | level=<effort level that ran>
+5. Not checked: <each file left out under hard limit 9 (a binary file, or a lens call that failed after its retry) and each file the diff deletes, with its reason, or none>
+6. Coverage: review | scope=<the resolved scope> | in_scope=<count of files of the scope> | covered=<files read> | not_covered=<count> | not_covered_list=<every file left out under hard limit 9, each with its reason, or none> | confirmed=<count> | rejected=<count> | corrected=0 | level=<effort level that ran>
 ````
 
 With `output: json`: exactly one fenced `json` block, then the summary without the step-8 payload

@@ -2,6 +2,230 @@
 
 ---
 
+## ADR-108: A deleted advertisement is restored by a moderator from the history, with its photos found by the moment of deletion
+
+**Status:** Accepted
+
+**Changed:** 2026-12-12
+
+**Applied:** 1
+
+**Also affects:** marketplace-orchestrator, advertisement-spring-boot-starter, attachment-spring-boot-starter, platform-commons
+
+**Context:** A deleted advertisement stays in the table for the retention period, but nobody could bring it back; an assistant acting for a person can delete advertisements, within a daily limit. Deleting also removes the category and city assignments and soft-deletes the photos, and the gallery snapshots are erased by their own age, so a restore cannot rely on them.
+
+**Decision:** A moderator or an administrator restores it with a button on a deleted advertisement's `Deleted` row of the history tab, offered only on the `Deleted` row that is the newest history entry of the advertisement, the check the server makes by the id of the entry; a pass never can. `AdvertisementRestoreService` does it in one transaction: it clears the deletion mark, returning the owner and the exact deletion moment; it undeletes the photos that were deleted at that same moment, which the delete writes in one transaction with the advertisement; it assigns the categories and city of the clicked deletion entry, refusing an entry that is not the newest one; it captures a new gallery snapshot and records a restore entry. It is refused when the owner's account is deleted or the advertisement is not deleted. This is a server action, like the restore of a deleted category, and not the loading of an older version into a form.
+
+**Consequences:** Photos removed before the deletion stay removed. A person whose advertisement was deleted asks a moderator; there is no restore in the REST API or in the person's own screens. A restore only works while the row and its history entry exist, the retention period. An owner deleted at the same moment is not guarded. A restore does not give the assistant's daily deletion count back. The restored advertisement keeps its old update date and its last updater, so it does not move up in a list sorted by the date. The row forgets who deleted it; that stays in its `Deleted` history entry, and who restored it is kept only in its `Restored` entry, so a restore needs the audit starter and is never offered without it. Without the audit starter `updated_by` and `deleted_by` of the row are the only trace of who changed or deleted it. The owner sees only the history entries they authored, so the entry of the restore is visible to moderators and administrators only.
+
+**Rejected alternatives:** A list of the person's deleted advertisements (the main screens would change and the deleted rows would need their own access rule); restoring photos from the gallery snapshot (erased by age); a restore operation in the REST API for assistants (a pass could undo a moderator's removal).
+
+**History:**
+- 2026-12-11: was a button on every deleted row and no word on the count, the update date and who sees the restore entry; now the button only where the server would accept the restore, and those three consequences stated; reason: the server refuses a row whose content differs from the newest entry.
+- 2026-12-12: was no word on the last updater, on who deleted and who restored, and on a restore without the audit starter; now stated; reason: the restore reads its snapshot from the audit starter and clears the deletion mark of the row.
+- 2026-12-12: was a restore accepted from any `Deleted` row whose content equals the newest history entry; now only from the newest history entry, compared by id; reason: after a delete, a restore and a second delete with no edit two `Deleted` rows hold equal content, and a restore from the older one wrote a second restore entry on it.
+
+---
+
+## ADR-107: How an entry was created is stored beside the entity and shown only to moderators and administrators
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Also affects:** marketplace-orchestrator, marketplace-rest-api, advertisement-spring-boot-starter, provider-profile-spring-boot-starter, platform-commons
+
+**Context:** Assistants and scripts create advertisements and provider profiles through the REST API, and a moderator could not tell such an entry from one made by a person on the site. The read objects of both are returned by public REST operations.
+
+**Decision:** The tables `advertisement` and `provider_profile` carry a nullable column `created_via` (`SITE` or `API`, `API` meaning a delegated pass or an API key; empty when unknown). It is written once, by `CreationChannelService`, in the transaction that creates the entry. It is not a property of the entity, so an ordinary save cannot change or erase it, and not a field of any read object, so no public answer carries it. The same service answers it only to a moderator or an administrator, which excludes every pass; the site shows it as a badge on the view screens.
+
+**Consequences:** Entries made before the column have no value and no badge. The value is not in REST or MCP answers; adding it there needs a response of its own for privileged callers. When API keys are removed, `API` means a delegated pass only.
+
+**Rejected alternatives:** A field of the read object (public REST would return it to everyone); an entity property passed through the save (every save signature and request object would change, and an update that forgot to carry it would erase it); deriving it from the audit trail (the trail does not record the credential and is erased after the retention period).
+
+---
+
+## ADR-106: A delegated access pass creates and deletes only a limited number of advertisements and provider profiles per account a day
+
+**Status:** Accepted
+
+**Changed:** 2026-12-12
+
+**Applied:** 1
+
+**Also affects:** marketplace-orchestrator, marketplace-rest-api, marketplace-mcp
+
+**Context:** An assistant acts with the person's pass, and the request limit of 60 writes a minute lets one account create thousands of advertisements an hour. A person may ask for it, or text pasted into the chat may carry a hidden instruction to create or delete in bulk. A deleted advertisement cannot be brought back by its owner. A provider profile is one per account, yet an assistant could create and delete it in a loop without bound.
+
+**Decision:** A delegated pass may create 20 and delete 10 advertisements and create 5 and delete 5 provider profiles per account a day (`marketplace.assistant-limits.*`). `AssistantWriteLimits` in `marketplace-orchestrator` counts them through the shared limiter, inside the save and delete transaction: a creation after the row is written and before the gallery commit, a deletion after it succeeded; a profile is counted the same way, in its save and delete transaction. The budget belongs to the account, so all its passes and clients share it. The site UI is not limited. API keys are not counted, because they are to be removed.
+
+**Consequences:** A save that fails after the count gives it back, because the counter joins the save transaction; the window edge can let through up to twice the number. A profile is one per account, so its budget bounds only the create-and-delete loop, not the number of profiles at one time. Many accounts mean many budgets. Until API keys are gone, a caller with a key is not bound by these limits.
+
+**Rejected alternatives:** Counting requests in the REST write filter (a refused request would cost an attempt, and it cannot tell an advertisement from any other write); a budget per client (a new client registers itself for free); a budget per pass (a pass lives 15 minutes); limiting the MCP module (a pass can call the REST API directly); relying on the chat client to ask for confirmation (tool annotations are hints a client may ignore).
+
+**History:**
+- 2026-12-12: was a failed save after the count using one attempt without shared counters; now the count is given back; reason: the counter joins the save transaction.
+- 2026-12-12: was the limit on advertisements only; now also on creating and deleting a provider profile; reason: one profile per account does not bound a loop of creating and deleting it.
+
+---
+
+## ADR-105: The sign-in server lives inside the application and issues standard passes, so people, the REST API and assistants share one login and the issuer can be replaced
+
+**Status:** Accepted
+
+**Changed:** 2026-12-08
+
+**Verified:** 2026-12-03
+
+**Applied:** 1
+
+**Also affects:** user-spring-boot-starter, auth-spring-boot-starter, marketplace-rest-api, marketplace-mcp
+
+**Context:** There were three ways in: the Vaadin session, an API key issued through HTTP Basic, and the same key forwarded by the MCP module. Web-chat assistants accept only a standard OAuth sign-in, so serving them as they were would add a fourth way, with failure limits, sessions, passwords and rights spread over four places. An API key is long-lived and carries every right of its owner.
+
+**Decision:** An authorization server built on Spring Security (OAuth 2.1 and OpenID Connect) runs inside the application, in a starter made from the API-key starter; its login and consent pages are server-rendered outside Vaadin, and the site signs in as an OIDC client of the same server. An assistant receives a 15-minute pass for this site only, limited to the person's own content and never allowed an administrator or moderator operation, the deletion of an account, or the management of API keys; its renewal pass lasts 30 days and is rotated on each use with reuse detection. Clients register by dynamic client registration or by client ID metadata documents (own resolver with an SSRF guard). For a redirect address on `http://localhost`, as for a loopback IP, the port may differ from the registered one; scheme, host, path and query must match, and user info or a fragment is refused. An authorization request that names no scope is given the own-content scope when its client may have it, and the person still approves it on the consent page. The REST API and the MCP module only validate standard tokens, with the issuer and every other setting taken from one group `marketplace.auth.*` driven by `AUTH_*` variables. One table maps an issuer and a subject to the local user id, and the security context carries that id, so the domain code sees only the local id. API keys keep working beside passes; their fate is decided separately.
+
+**Consequences:** ADR-078, ADR-087 and ADR-092 change in place in the commits that make them untrue. The starter owns four tables (clients, issued passes, consents, use of renewal passes) and the signing key comes from configuration, so a restart disconnects nobody. Renewal passes for public clients are own code (Spring issues none and has no reuse detection) and need their own tests; open registration needs cleanup of unused clients. The port rule for `localhost` and the default scope are own code too: the port rule is one of the request validators set on the library's authorization-code provider, which the library reads only from a provider of its own class; the default scope is added where the request is read. A later move to Keycloak or another issuer replaces the server, the pages and the migration of users and nothing past the mapping table.
+
+**Rejected alternatives:** Keycloak now (a second service with its own database, CIMD experimental and unusable with one major chat client, no bcrypt import without an extension; kept as a later move); a managed service (users and login pages at a vendor, a per-user cost); Ory Hydra (CIMD only in the enterprise licence, a second service for the same hand-written pages); the community library for client ID metadata documents (a security hook skipped on a newer Spring Boot, classes inside Spring's own package names, one active maintainer, not endorsed); a shared form-login session for the site (two paths in for people and assistants; the written fallback only if the first proof on the real Vaadin version fails); wrapping the library's authorization-code provider to add the default scope (the library no longer found the request validators, so the `resource` check silently stopped, and the consent page still got no scope); refusing a request that names no scope (a client that omits it could then never sign in).
+
+**History:**
+- 2026-12-03: was the role restriction alone; now account deletion and API keys are refused too; reason: neither is the content of the person.
+- 2026-12-08: was the library's redirect and scope rules; now a variable port for `http://localhost` and the own-content scope for a request that names none; reason: a command-line assistant registers `localhost` with no port and could not sign in, and a request with no scope ended on a consent page that could only refuse.
+
+---
+
+## ADR-104: A user sees only translated error messages, never an exception's own text
+
+**Status:** Accepted
+
+**Applied:** 2
+
+**Context:** failure notifications showed exception messages, so an outage put database and storage addresses and library texts on screen, and some failures were reported as a wrong password or a taken e-mail.
+
+**Decision:** `NotificationService` offers no way to show free text: an error is a translation key, a validation failure lists its constraints under a translated heading, and `failure` shows the translated reason of a known refusal or the caller's fallback. The catch logs the exception.
+
+**Rejected alternatives:** passing the exception message into a translated template (leaks internals, untranslated); one generic message for every failure (hides refusals the user can act on).
+
+---
+
+## ADR-103: In a cluster a pod turns not ready before it stops, and pods are replaced one at a time
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Also affects:** scripts
+
+**Context:** The ingress keeps a user held to a pod while the pod counts as serving, also while it is terminating; a pod that stopped accepting requests before it counted as not serving failed those users' requests.
+
+**Decision:** A stopping pod first creates a marker file; the health component `drain`, part of the readiness group, then reports it not ready while it still serves, and the application is told to stop only after a wait longer than the readiness failure threshold. The local overlay replaces pods one at a time without an extra pod. Accepted: the users of a replaced pod sign in again, a replacement takes longer, and old and new versions run side by side, so a schema change must suit both once a production database exists.
+
+**Rejected alternatives:** retrying failed requests in the ingress (hides the cause, unsafe for writes); lower readiness thresholds (a short database outage would take every pod out); an extra pod during a replacement (memory).
+
+---
+
+## ADR-102: In a cluster the MCP server runs without sessions
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Also affects:** marketplace-mcp, scripts
+
+**Context:** With a session-keeping protocol the MCP session lives in one instance's memory, and a command-line client keeps no instance cookie, so its next call can reach another instance.
+
+**Decision:** The cluster settings run the MCP server in the stateless mode (`SPRING_AI_MCP_SERVER_PROTOCOL=STATELESS`), so any instance answers any call; outside the cluster the application's default stays. An MCP tool must not rely on a server session.
+
+**Rejected alternatives:** the session-keeping protocol with the ingress's sticky cookie (a client that keeps no cookie is not held to one instance).
+
+---
+
+## ADR-101: In a cluster the database migrations run in a Job before the application
+
+**Status:** Accepted
+
+**Applied:** 2
+
+**Also affects:** scripts
+
+**Context:** Two instances starting at once on an empty database fail while creating the migration tables, as a test showed.
+
+**Decision:** A Job runs the application image with `spring.context.exit=onRefresh` before the application is changed; the application has `LIQUIBASE_SHOULD_RUN=false` and the Job `LIQUIBASE_SHOULD_RUN=true`. Outside a cluster migrations run at start. Until the first production database the schema files are edited in place and databases are recreated; from then on only new change sets compatible with the previous version.
+
+**Consequences:** Applying the manifests without the deployment script starts the application without waiting for the migrations.
+
+**Rejected alternatives:** Relying on restarts; an own lock around the migrations; a migration container in every pod; a separate Liquibase image (a second list of change logs).
+
+---
+
+## ADR-100: In a cluster a user's session stays in one instance
+
+**Status:** Accepted
+
+**Verified:** 2026-11-29
+
+**Applied:** 1
+
+**Context:** Vaadin keeps the session in the instance's memory.
+
+**Decision:** The ingress sends a user to the same instance (sticky sessions); sessions are not replicated. A stopped or scaled-down instance signs its users out, and a settings change does not refresh screens open through another instance. Goal done 2026-11-29: the ingress setting.
+
+**Rejected alternatives:** Session replication to an external store (serialising Vaadin sessions, one more service).
+
+---
+
+## ADR-099: Scheduled cleanups run in every instance, without a lock
+
+**Status:** Accepted
+
+**Applied:** 2
+
+**Also affects:** advertisement-spring-boot-starter, attachment-spring-boot-starter, audit-spring-boot-starter, contact-spring-boot-starter, marketplace-orchestrator
+
+**Context:** With several instances every scheduled cleanup starts in each of them at the same time. Each cleanup deletes or updates by a condition, and a test runs every one of them twice with overlapping transactions.
+
+**Decision:** No distributed lock: every instance runs the cleanups. A cleanup must stay safe to run concurrently, and a new one gets its case in that test.
+
+**Rejected alternatives:** A lock library with a new starter for its table, and database advisory locks (more parts to maintain against duplicated work once a day with no harm found); Kubernetes CronJobs (the application would need a run-and-exit mode).
+
+---
+
+## ADR-098: Actuator serves health and metrics; only health is public, and a cluster moves it to its own port
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Context:** The application had no metrics and its only health check answered `ok` with the database down. A cluster needs probes and metrics, and the application must keep working without one. Every actuator endpoint was already marked as exposed in the configuration.
+
+**Decision:** Spring Boot Actuator with only `health` and `metrics` exposed by default; health shows its status to everyone and details to `ADMIN`; every other exposed endpoint needs `ADMIN`. By configuration a cluster adds a management port with Prometheus (public only there, and no route from outside reaches the port), `/livez` and `/readyz` on the application port, and the database in readiness; liveness checks no external system. `GET /health` stays.
+
+**Rejected alternatives:** A hand-written readiness endpoint (no metrics); the database in liveness (an outage would restart every instance); replacing `GET /health` (its existing clients would break); a separate login for metrics (a second authentication mechanism).
+
+---
+
+## ADR-097: The application stays deployment-neutral: it runs with and without Kubernetes
+
+**Status:** Accepted
+
+**Changed:** 2026-12-12
+
+**Applied:** 3
+
+**Also affects:** scripts
+
+**Context:** The application runs with Docker Compose and as a plain jar; no hosting provider is the target. Kubernetes is added for load measurement, CPU spread and readiness for a possible cluster. Behaviour that only a cluster needs (a shared session store, scheduler locks, readiness checks) would tie the application to a cluster if it were always on.
+
+**Decision:** Kubernetes is an optional layer. The application runs unchanged without it and with it. Every cluster-oriented behaviour is switched on by configuration and the default is today's single-instance behaviour. Manifests are added next to the existing setup and replace nothing. The three existing test levels run without a cluster.
+
+**Rejected alternatives:** Making the application cluster-only; keeping it single-instance only.
+
+**History:**
+- 2026-12-12: was shared failure counters listed among the cluster-only behaviours; now they are not; reason: the counters count in the database in every deployment.
+
+---
+
 ## ADR-096: The administrator is created once by the user changelog from a configured address and password hash, and registration always creates a plain user
 
 **Status:** Accepted
@@ -24,17 +248,22 @@
 
 **Status:** Accepted
 
-**Applied:** 1
+**Changed:** 2026-12-10
 
-**Also affects:** user-spring-boot-starter, feedback-spring-boot-starter
+**Applied:** 3
+
+**Also affects:** user-spring-boot-starter, feedback-spring-boot-starter, counter-spring-boot-starter
 
 **Context:** Under READ COMMITTED a statement reads the data as it was when the statement started, so two overlapping transactions each see the state before the other commits. A check or recount computed from that state, or an `INSERT ... SELECT ... ON CONFLICT` whose snapshot is taken before the conflict wait, is lost or violated when the second transaction commits. Three places met this: two sign-ups on an empty table both became administrators, two writes to one entity's feedback overwrote each other's aggregate, and two administrators could remove each other and leave none.
 
-**Decision:** A rule over data that several transactions can change at once takes `pg_advisory_xact_lock` as its own statement first and reads or recounts in a later statement, so the later statement's snapshot is taken after every earlier holder of the lock has committed. The lock is as narrow as the invariant: one key per owning entity for the feedback aggregate, one key for the set of administrators, one for registrations. A transaction takes one such lock only, so no lock order can cycle. The lock is taken in the repository or service method that owns the rule, never in a caller, and a test proves it by holding one transaction open until the second is seen blocked.
+**Decision:** A rule over data that several transactions can change at once takes `pg_advisory_xact_lock` as its own statement first and reads or recounts in a later statement, so the later statement's snapshot is taken after every earlier holder of the lock has committed. The lock is as narrow as the invariant: one key per owning entity for the feedback aggregate, one key for the set of administrators, one for registrations. A transaction takes one such lock only, so no lock order can cycle. The lock is taken in the repository or service method that owns the rule, never in a caller, and a test proves it by holding one transaction open until the second is seen blocked. A rule that one statement decides atomically, an `INSERT ... ON CONFLICT DO UPDATE ... WHERE` whose condition is read from the row the statement has locked, needs no such lock, since no earlier snapshot can make the condition stale; the counters of the limits are such a rule, and their race test also holds one transaction open until the second is seen blocked.
 
 **Consequences:** The aggregate always equals the stored reviews, the last active administrator cannot be deleted or demoted (`LastAdministratorException`, REST 409), and registrations stay serialized. Writers of the guarded data wait for each other briefly. A new rule of this kind adds its own key and its own race test.
 
 **Rejected alternatives:** `SERIALIZABLE` isolation: every caller needs retries and the failure reaches the user as an error. A row lock on the aggregate row: the row may not exist yet, and the stale snapshot is taken before the row lock is waited on. A trigger or constraint: it cannot express "at least one administrator remains" across rows without the same lock.
+
+**History:**
+- 2026-12-10: was every rule over data that several transactions change at once takes the advisory lock; now a rule that one statement decides atomically (an upsert whose condition is read from the locked row) needs none; reason: a counter call joins the caller's transaction, and the registration, which already holds its lock, may take one such lock only.
 
 ---
 
@@ -115,11 +344,11 @@ not hypermedia-driven REST.
 
 **Status:** Accepted
 
-**Changed:** 2026-11-15
+**Changed:** 2026-12-07
 
-**Verified:** 2026-11-15
+**Verified:** 2026-12-07
 
-**Applied:** 2
+**Applied:** 3
 
 **Also affects:** marketplace-mcp
 
@@ -135,8 +364,17 @@ run by default.
 `marketplace-app` the same way. It depends on no project module (no `platform-commons`,
 `marketplace-orchestrator`, starter or Vaadin) and reaches the REST API over HTTP at
 `marketplace.mcp.rest-base-url`; `ArchitectureTest` in the module enforces this. `/mcp` has its own
-stateless `@Order(3)` chain (no CSRF, `permitAll`, since the forwarded key is checked by the REST
-API) kept disjoint from the REST `/api/**` chains and the application's catch-all chain. A tool is
+stateless `@Order(3)` chain (no CSRF) kept disjoint from the REST `/api/**` chains and the application's catch-all
+chain, and serving the protected-resource metadata at `/.well-known/oauth-protected-resource/mcp`. The forwarded
+`Authorization` header is checked by the REST API; the chain itself checks only a signed pass: with an issuer set it
+validates it with its own decoder (a deliberate copy of the REST adapter's rules, because the module may depend on no
+project module, so a change to one is made in both), and a bad pass gets 401 with `resource_metadata`. A value with no dot
+is an API key and is left to REST, and anonymous requests pass. The challenge follows REST: the tools marked
+`@PublicOperation` are the operations that need no authentication (one source, guarded by a test against the live
+OpenAPI), and an anonymous `tools/call` of anything else gets 401 with `resource_metadata` and `scope`, which makes a web
+chat client sign in at its first call REST would refuse; that filter reads at most 64 KiB of the body, refuses a body with duplicate keys, and never
+reads the body of a request that carries an `Authorization` header. The REST API accepts by default exactly the
+audiences `<issuer>/api` and `<issuer>/mcp` (`marketplace.auth.audiences` overrides them). A tool is
 named after the REST `operationId` it wraps and returns paging as `{items, totalCount, page,
 hasMore, nextPage}`; a REST 429 or 401 reaches the agent as a readable tool error. The same chain
 checks the `Origin` header with the MCP SDK's `DefaultServerTransportSecurityValidator`
@@ -144,6 +382,9 @@ checks the `Origin` header with the MCP SDK's `DefaultServerTransportSecurityVal
 agents), one whose `Origin` is not in `marketplace.mcp.allowed-origins` gets 403 before any session
 opens. The default list is `http://localhost:*` and `http://127.0.0.1:*`; the allowed origins are
 never derived from the request's `Host`. The tool surface is 71 tools, read and write.
+
+**Consequences:** A REST contract change is an MCP change. Tool names are stable by contract.
+Extending the module with write tools or an admin page does not change this shape.
 
 **Rejected alternatives:**
 - **Tools generated from the OpenAPI specification** — no generator reads springdoc output
@@ -161,11 +402,10 @@ never derived from the request's `Host`. The tool surface is 71 tools, read and 
 - **Validating `Host`, or deriving the allowed origin from it** — an attacker controls `Host` in a
   DNS-rebinding attack, so deriving the allowed origin from it lets the attack through.
 
-**Consequences:** A REST contract change is an MCP change. Tool names are stable by contract.
-Extending the module with write tools or an admin page does not change this shape.
-
 **History:**
 - 2026-11-15: was a read-only first release of 11 tools with writes planned for a later wave; now 71 tools including write tools
+- 2026-12-06: was a `permitAll` chain whose forwarded key only REST checked; now the chain validates signed passes, serves the protected-resource metadata and challenges the first anonymous write; reason: web chat clients sign in through the sign-in server and need a 401 with the metadata address to start it
+- 2026-12-07: was a public read set of the GET operations only; now every public operation; reason: registration needs no account to exist and a contact reveal is part of reading the catalogue (the owner's decision, found by the CI `api_flows` stage)
 
 ---
 
@@ -173,33 +413,45 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Status:** Accepted
 
-**Applied:** 2
+**Changed:** 2026-12-12
+
+**Verified:** 2026-12-09
+
+**Applied:** 4
 
 **Also affects:** marketplace-rest-api
 
 **Context:** Any account holder can issue themselves an API key (`POST /api/api-keys`, no approval), after which every create/update/delete endpoint accepted unlimited request volume. Each write costs a database write and an audit row, and media uploads cost storage. The host (Render) leaves application-level abuse to the owner and offers no route-level limit; Cloudflare Free/Pro rules count only by client IP, per-key counting is Enterprise-only. The existing limiters (failed logins, failed registrations, contact reveals, feedback writes) are per address or per viewer and do not bound what an authenticated account writes.
 
-**Decision:** `ApiWriteRateLimitFilter` sits in the `@Order(2)` bearer chain right after `ApiKeyAuthenticationFilter`. It counts every `POST`/`PUT`/`PATCH`/`DELETE` of an authenticated account (the `Long` id the key resolved to) in the shared `FailureRateLimiter`, before the handler runs and whatever its outcome, and answers 429 with `Retry-After` once the budget is used. Reads, public requests and key issuance (its own chain) are not counted. The numbers are configuration, `marketplace.rest-api.write-limit.max-requests` (60) and `.window` (1 minute) in `ApiWriteLimitProperties`; the `dev` profile and the local Docker stack raise `max-requests` so e2e seeding and API flows never provoke the limiter. `TooManyRequestsResponse` writes the 429 for this filter and `BasicLoginRateLimitFilter`, because exceptions thrown in a filter never reach `ApiExceptionHandler`. Each counted endpoint documents the 429 with `@ApiResponse`. This is a per-account volume quota, the same kind `ContactRevealService` and `FeedbackService` use; it does not conflict with the rule that the login and registration limiters count only real failures, which is about address-keyed abuse of authentication.
+**Decision:** `ApiWriteRateLimitFilter` sits in the `@Order(2)` bearer chain right after `BearerTokenAuthenticationFilter`. It counts every `POST`/`PUT`/`PATCH`/`DELETE` of an authenticated account (keyed by `Authentication.getName()`, so the keys and passes of one account share a budget) in the `RateLimiter` `api-writes`, before the handler runs and whatever its outcome, and answers 429 with `Retry-After` once the budget is used. Reads, public requests and key issuance (its own chain) are not counted. The numbers are configuration, `marketplace.rest-api.write-limit.max-requests` (60) and `.window` (1 minute) in `ApiWriteLimitProperties`; the `dev` profile and the local Docker stack raise `max-requests` so e2e seeding and API flows never provoke the limiter. `TooManyRequestsResponse` writes the 429 for this filter and `BasicLoginRateLimitFilter`, because exceptions thrown in a filter never reach `ApiExceptionHandler`. Each counted endpoint documents the 429 with `@ApiResponse`. This is a per-account volume quota, the same kind `ContactRevealService` and `FeedbackService` use; it does not conflict with the rule that the login and registration limiters count only real failures, which is about address-keyed abuse of authentication.
 
-**Rejected alternatives:** A proxy or Cloudflare rule: no route-level limit on Render, IP-only counting on Free/Pro. Bucket4j: a new dependency and a second mechanism beside `FailureRateLimiter`. Resilience4j: not keyed per caller. A `HandlerInterceptor`: Spring warns against interceptors as a security layer, and multipart is parsed before `preHandle`. A stricter budget for media upload: the real cost is stored bytes, a per-account storage cap fits better. Counting key issuance: an earlier decision deferred a per-user key cap, which fits better than a rate. The draft `RateLimit` headers: still a draft, only `Retry-After` is sent.
+**Rejected alternatives:** A proxy or Cloudflare rule: no route-level limit on Render, IP-only counting on Free/Pro. Bucket4j: a new dependency and a second mechanism beside `RateLimiter`. Resilience4j: not keyed per caller. A `HandlerInterceptor`: Spring warns against interceptors as a security layer, and multipart is parsed before `preHandle`. A stricter budget for media upload: the real cost is stored bytes, a per-account storage cap fits better. Counting key issuance: an earlier decision deferred a per-user key cap, which fits better than a rate. The draft `RateLimit` headers: still a draft, only `Retry-After` is sent.
 
-**Consequences:** The counter is in memory, so with N instances the real limit is N times the setting; one instance is assumed. The window is fixed from the first request and check-then-count is not atomic, so a burst or a window edge can let through up to about twice the budget. Unlimited successful registration lets someone get around a per-account limit with many accounts; a registration volume cap, a per-user key cap and a storage cap remain open. A signed-in contact reveal also counts toward the write budget.
+**Consequences:** Every instance counts in one table of the database, so the limit holds across instances. The window is fixed from the first request, so a window edge can let through up to about twice the budget; the count and the check are one atomic step, so concurrent requests of one account never pass more than the budget within one window. Unlimited successful registration lets someone get around a per-account limit with many accounts; a registration volume cap, a per-user key cap and a storage cap remain open. A signed-in contact reveal also counts toward the write budget.
+
+**History:**
+- 2026-12-03: was after `ApiKeyAuthenticationFilter`, counting by the `Long` id a key resolved to; now after the bearer token filter, counting by the authentication name; reason: signed passes share the chain.
+- 2026-12-09: was a check of the count followed by a separate count, so a burst of concurrent requests could pass the check together and exceed the budget; now one atomic step; reason: the record's own consequences named that burst.
+- 2026-12-10: was the counter in memory, so N instances gave N times the setting and one instance was assumed; now the counter is in memory only without the shared switch and in one table of the database with it; reason: the shared counters of the cluster.
+- 2026-12-12: was the counter in memory without the shared switch and in the database with it; now always in the database while the counter module is present; reason: the decision of the counter module puts every limit there.
 
 ---
 
-## ADR-090: An administrator cannot delete their own account
+## ADR-090: An administrator cannot delete their own account; a delegated pass deletes none
 
 **Status:** Accepted
 
-**Changed:** 2026-11-19
+**Changed:** 2026-12-03
 
-**Applied:** 1
+**Verified:** 2026-12-03
+
+**Applied:** 2
 
 **Also affects:** marketplace-orchestrator, marketplace-rest-api
 
 **Context:** An administrator may not change their own role, but could delete their own account. The only administrator could therefore remove themselves; the database then held users and no administrator, and nobody could become one again because the first-account rule counts non-deleted users.
 
-**Decision:** Deleting an account follows the same rule as changing a role: an administrator never deletes their own account. It is a plain authorization rule, `AuthorizationService.canDeleteAccount` (the account-edit rule, and not an administrator acting on their own id), required first by `UserDeleteService.delete`. The user list hides the delete button on the administrator's own row and the delete confirmation checks the rule again; the REST delete answers 403. Any other administrator can still delete that account.
+**Decision:** Deleting an account follows the same rule as changing a role: an administrator never deletes their own account. It is a plain authorization rule, `AuthorizationService.canDeleteAccount` (the account-edit rule, and not an administrator acting on their own id), required first by `UserDeleteService.delete`. The user list hides the delete button on the administrator's own row and the delete confirmation checks the rule again; the REST delete answers 403. Any other administrator can still delete that account. A delegated access pass deletes no account, the person's own included: `canDeleteAccount` refuses every pass, because the rule above restricts a role holder and a pass hides the role.
 
 **Rejected alternatives:** a "last administrator" guard that only counts active administrators before a delete, without a lock: two requests at the same moment can both pass.
 
@@ -207,6 +459,7 @@ Extending the module with write tools or an admin page does not change this shap
 
 **History:**
 - 2026-11-19: was a plain self-delete rule with the same-moment removal of two administrators accepted as a limit; now `UserService.delete` and `UserService.save` also refuse to remove the last active administrator under an advisory lock; reason: two administrators removing each other at once could leave none.
+- 2026-12-03: was a rule about roles only; now a pass is refused outright; reason: hiding the role from a pass would have let the pass of an administrator delete that administrator.
 
 ---
 
@@ -232,9 +485,9 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Status:** Accepted
 
-**Applied:** 1
+**Applied:** 2
 
-**Also affects:** apikey-spring-boot-starter
+**Also affects:** auth-spring-boot-starter
 
 **Context:** API keys could be issued, listed and revoked only through the REST API. A user who issued keys through Swagger or a script could not see which keys exist, which are still used, or remove forgotten ones without calling REST by hand. `AccountOverlay` (ADR-074) already carries per-account sections, and ADR-087 deferred an audit log of key issuance and failures.
 
@@ -256,19 +509,26 @@ Extending the module with write tools or an admin page does not change this shap
 
 **Status:** Accepted
 
-**Verified:** 2026-11-15
+**Changed:** 2026-12-10
 
-**Applied:** 4
+**Verified:** 2026-12-09
+
+**Applied:** 7
 
 **Also affects:** marketplace-rest-api
 
 **Context:** The external REST API had one security chain for `/api/**` with HTTP Basic enabled everywhere. Basic authenticates the request with an `AuthenticatedPrincipal`, while every bearer-only controller method takes `@AuthenticationPrincipal Long actorId`, so a Basic request to such an endpoint reached the controller with a null id and ended as a 500 instead of a 401. In the other direction a Bearer request to the key-issuance endpoint left its `AuthenticatedPrincipal` null. Each 401 also carried a Basic challenge, which makes browsers open their login prompt and keep sending the credentials (seen in Swagger UI). No test sent the wrong kind of credential to an endpoint, and guessing passwords at the Basic key-issuance endpoint was not limited, unlike the UI login.
 
-**Decision:** Two chains in `ApiSecurityConfig`. The first, `@Order(1)`, matches only `POST /api/api-keys`, accepts HTTP Basic, and keeps the Basic challenge. The second, `@Order(2)`, matches `/api/**`, has no Basic, keeps the bearer-key filter and the public read rules, and answers an unauthenticated request with 401 and a Bearer challenge (`realm="api"`, plus `error="invalid_token"` when a bearer header was sent but failed, per RFC 6750). A Basic header on those endpoints is ignored, so the request is anonymous and answered 401. In front of Basic on the key-issuance chain, `BasicLoginRateLimitFilter` counts failed logins in the existing in-memory `FailureRateLimiter`: one counter per client address and normalised email, 5 failures in 15 minutes, a success clears it, and a blocked caller gets 429 with `Retry-After` before the credentials are checked again.
+**Decision:** Two chains in `ApiSecurityConfig`. The first, `@Order(1)`, matches only `POST /api/api-keys`, accepts HTTP Basic, and keeps the Basic challenge. The second, `@Order(2)`, matches `/api/**`, has no Basic and reads a bearer value: an API key, or, when `marketplace.auth.issuer` is set, a signed pass. It keeps the public read rules and answers an unauthenticated request with 401 and a Bearer challenge (`realm="api"`, plus `error="invalid_token"` when a bearer header was sent but failed, per RFC 6750). A value that cannot be authenticated is answered 401 on every path, public reads included; signing keys are cached and fetched at a limited rate, so within one window a pass with an unknown key id is answered 401 without a new fetch, and keys that cannot be fetched answer 503; the key address is the optional `marketplace.auth.jwk-set-uri`; a pass writes only with the `marketplace.own` scope (403 `insufficient_scope`) and never manages API keys. A Basic header on those endpoints is ignored, so the request is anonymous and answered 401. In front of Basic on the key-issuance chain, `BasicLoginRateLimitFilter` applies the sign-in limit of `LoginAttemptLimiter`, the same counter the sign-in page uses (ADR-026): an accepted password clears it, and a blocked caller gets 429 with `Retry-After` before the credentials are checked. A lockout caused at one entrance holds at the other.
 
-**Rejected alternatives:** One chain with Basic kept and a custom entry point: Basic would still authenticate every path, so the principal-type mismatch would remain. A request-rate library (Bucket4j, Resilience4j, Guava): they count requests, not failed logins, and cannot know the outcome before consuming; the existing limiter already is the failure counter. Three counters (address and email, email, address): more moving parts than this size needs; the accepted limits are that a changed address gives a fresh counter and that any lockout can delay a victim's key issuance, never their bearer-key requests. A 401 without any challenge header: HTTP requires a challenge on 401.
+**Rejected alternatives:** One chain with Basic kept and a custom entry point: Basic would still authenticate every path, so the principal-type mismatch would remain. A request-rate library (Bucket4j, Resilience4j, Guava): a new dependency beside the limiter that already counts and clears. Three counters (address and email, email, address): more moving parts than this size needs; the accepted limits are that a changed address gives a fresh counter and that any lockout can delay a victim's key issuance, never their bearer-key requests. A 401 without any challenge header: HTTP requires a challenge on 401.
 
 **Consequences:** Deferred, not decided here: equal response time for an unknown email and a wrong password, an audit log of key issuance and failures, HTTPS on the key endpoint, trusted-proxy configuration for the client address once a reverse proxy exists, progressive lockout, and API-key hygiene (expiry, per-user cap; last use is tracked in `ApiKey.lastUsedAt`).
+
+**History:**
+- 2026-12-03: was a bearer-key filter on the second chain that left a bad key on a public read anonymous; now the bearer filter of Spring with API keys and signed passes; reason: passes beside keys, and a client must learn that its credential expired.
+- 2026-12-03: was a key fetch for every unknown key id at a fixed address; now a cached, rate-limited fetch from a configurable address; reason: anonymous callers could force a fetch per request, and another issuer serves its keys elsewhere.
+- 2026-12-10: was a counter of its own (`basic-failures`); now the sign-in limit shared with the sign-in page; reason: a separate counter doubled the attempts against one password.
 
 ---
 
@@ -583,48 +843,29 @@ cast; verified it was real and genuinely not already closed by ADR-058, which on
 - Any future `Configurable<T, P>` consumer now declares `UiComponentFactory<T, P>` with both type
   arguments explicit; a single-argument declaration no longer compiles.
 
-## ADR-081: `GET /api/taxons` filter/sort/pagination reverted — ADR-080's Taxon mandate was applied without checking UI parity, no real caller ever needed it
+## ADR-081: `GET /api/taxons` returns the complete list; filter, sort and pages exist only for the management screen
 
 **Status:** Accepted
 
-**Verified:** 2026-11-15
+**Applied:** 2
+
+**Changed:** 2026-12-01
+
+**Verified:** 2026-12-01
 
 **Also affects:** marketplace-rest-api, taxon-spring-boot-starter, platform-commons
 
-**Context:** ADR-080 added filter/sort/pagination to all three REST list endpoints (Advertisement,
-ProviderProfile, Taxon) in one pass, applying "REST parity with UI" uniformly without confirming
-each domain's own UI actually has these features. Taxon's UI (`CategoryManagementView`/
-`CityManagementView`) has never had a filter box, a sort control, or a `PaginationBar` — both just
-call `listAllByType(type, locale, true)` and split active/deleted client-side in Java. Confirmed by
-grepping the whole repository: `TaxonCatalogService.getPage()` and `count(TaxonType,
-TaxonFilterDto)` had zero real callers anywhere, not even their own unit test; `TaxonApiController
-.list()`'s `filter`/`sort` query params were functionally equivalent to the pre-existing
-`getAllByType()` for every real-world call (empty filter, `id`-only sort — the same order
-`getAllByType()` already produces by default) and differed only when a caller actually exercised
-the feature this ADR removes.
+**Context:** a REST list endpoint takes filter, sort and pagination only when a real caller needs them.
+The category and city screens show their entries by pages, with a name, state and period filter and a sort; API
+and MCP callers need the whole dictionary to resolve ids and names.
 
-**Decision:** Remove the REST-facing filter/sort/pagination layer for Taxon end to end:
-`TaxonApiController.list()` no longer accepts `filter`/`sort` query params and calls
-`TaxonCatalogService.getAllByType(type, locale)` directly; `TaxonCatalogService.getPage()`/
-`getAll()`/`count(TaxonType, TaxonFilterDto)` removed; `TaxonPort.getPageByType()`/`count()`
-removed from the interface; `TaxonFilterDto` (`platform-commons`) deleted entirely;
-`DefaultTaxonPort`'s corresponding overrides and `TaxonService`/`TaxonRepository`'s `countByType`
-removed as now-dead code.
+**Decision:** `TaxonApiController.list()` takes no filter or sort parameters and returns every active
+taxon of the type. `TaxonPort.getPageByType` and `countByType` with `TaxonFilterDto` serve the
+management screen.
 
-`TaxonRepository`'s own generic filter/sort/`Pageable` machinery (`FILTER`, `SORT_FIELDS`, the
-`Pageable` parameter on `findAllByType`) is deliberately kept as ordinary reusable repository
-infrastructure, unrelated to the REST-facing feature being removed — every remaining real caller
-(`getAllByType`, `listAllByType`) already calls it with fixed defaults
-(`Pageable.unpaged(Sort.by("id"))`).
-
-ADR-080 itself stays `Accepted` for its Advertisement and ProviderProfile portions — both domains'
-UIs genuinely have `PaginationBar`/`QueryBlock`, so that parity mandate remains valid and
-untouched. Only ADR-080's Taxon-specific mandate (its decision item 4) is reversed here.
-
-**Consequences:**
-- A future REST list endpoint follows ADR-080's shape only after confirming the corresponding UI
-  actually has filter/sort/pagination — this ADR is the record of what happens when that check is
-  skipped.
+**History:**
+- 2026-12-01: was no filter, sort or pagination for taxons in any layer; now the port offers them to the
+  management screens and the REST list is unchanged; reason: the screens got pages, a filter and a sort.
 
 ---
 
@@ -782,25 +1023,30 @@ instead of build-time).
 
 ---
 
-## ADR-078: External REST API authentication — long-lived bearer API-key, not OAuth2
+## ADR-078: External REST API authentication — a long-lived bearer API key for scripting, beside signed passes from the sign-in server
 
 **Status:** Accepted
 
-**Applied:** 1
+**Changed:** 2026-12-04
+
+**Verified:** 2026-12-04
+
+**Applied:** 2
 
 **Also affects:** marketplace-mcp
 
 **Context:** Building an external, Postman/Swagger-testable REST API (`marketplace-rest-api`) needed
 a real authentication mechanism beyond the existing Vaadin session login. The API serves
 programmatic/script access to a user's own account (external integrations, Playwright test
-seeding) — not third-party apps acting on behalf of a user. Considered reshaping the
-credential-issuance endpoint into a genuine OAuth2 client-credentials flow, since that is what
-Postman natively auto-refreshes without a custom script, and OpenAPI models declaratively via
-`securitySchemes: oauth2`.
+seeding). Considered reshaping the credential-issuance endpoint into a genuine OAuth2
+client-credentials flow, since that is what Postman natively auto-refreshes without a custom script,
+and OpenAPI models declaratively via `securitySchemes: oauth2`. People and web-chat assistants,
+which a key cannot serve (it is long-lived and carries every right of its owner), come in with a pass
+of the sign-in server instead.
 
-**Decision:** Kept the simpler, already-implemented pattern: a per-user, long-lived, revocable
-bearer API key (`POST /api/api-keys` issues it behind HTTP Basic auth; `Authorization: Bearer
-<key>` authenticates every other call, resolved via `ApiKeyAuthenticationFilter` →
+**Decision:** For scripting the simpler, already-implemented pattern stays: a per-user, long-lived,
+revocable bearer API key (`POST /api/api-keys` issues it behind HTTP Basic auth; `Authorization: Bearer
+<key>` authenticates every other call, resolved via `ApiKeyAuthenticationProvider` →
 `ApiKeyManagementService`). This is the same pattern Stripe, GitHub, OpenAI, and Anthropic's own
 API use for exactly this use case (a user scripting against their own account) — a legitimate,
 standard pattern in its own right, not a simplified OAuth2. Key hashing is SHA-256 of a 32-byte
@@ -808,8 +1054,14 @@ standard pattern in its own right, not a simplified OAuth2. Key hashing is SHA-2
 low-entropy human password against offline brute-force; it buys nothing for an already-random
 256-bit token and would add real latency to every authenticated request.
 
-The MCP server (`marketplace-mcp`) reuses this credential unchanged: an agent's connection carries
-the person's own key, the module forwards the `Authorization` header to the REST API as received,
+Beside the key, a signed pass of the sign-in server is accepted: `PassDecoderFactory` checks the signature
+(the signing keys are fetched from the issuer at a limited rate), the issuer, the audience (`<issuer>/api` or
+`<issuer>/mcp`) and the expiry, and refuses key-bound passes; the person is the local user the subject maps to.
+A pass holds no administrator or moderator right, cannot manage API keys or delete an account, and a write needs
+the scope `marketplace.own`.
+
+The MCP server (`marketplace-mcp`) reuses these credentials unchanged: an agent's connection carries
+the person's own key or pass, the module forwards the `Authorization` header to the REST API as received,
 holds no credential of its own and never authenticates on the caller's behalf, so every tool call
 is authorized, rate-limited and audited as that account.
 
@@ -819,15 +1071,18 @@ is authorized, rate-limited and audited as that account.
 - **`mcp-server-security` (community project)** — OAuth2 with JWT only, a basic API-key mode, not
   endorsed by Spring AI, and no stated Spring Boot 4 compatibility; the forwarded key needs none
   of it.
-- **OAuth2 client-credentials flow** — the natural fit for Postman/Swagger's native no-script
-  auto-auth, but solves a different problem: delegated third-party authorization, multiple
-  registered clients, short-lived token rotation. None apply here (no third-party apps, one
-  "client" = the account owner). Doing it properly would need a refresh-token mechanism, a
-  client-registration concept, and scopes — solving problems this app doesn't have, purely so
-  Postman's UI doesn't need a 5-line pre-request script. Rejected as disproportionate complexity
-  (YAGNI) for the actual requirement.
+- **OAuth2 client-credentials flow as the scripting key** — the natural fit for Postman/Swagger's native
+  no-script auto-auth, but solves a different problem: delegated third-party authorization, multiple
+  registered clients, short-lived token rotation. None apply to a person scripting their own account (one
+  "client" = the account owner); third-party clients are served by the sign-in server, not by reshaping the
+  key. Doing it for the key would need a refresh-token mechanism, a client-registration concept, and
+  scopes, purely so Postman's UI doesn't need a 5-line pre-request script. Rejected as disproportionate
+  complexity (YAGNI) for the actual requirement.
 - **bcrypt/`PasswordEncoder` for key hashing** — no benefit for an already-high-entropy random
   token; only adds latency.
+
+**History:**
+- 2026-12-04: was the API key as the only credential of the REST API, OAuth2 rejected; now a signed pass of the sign-in server is accepted beside the key, the key staying for scripting; reason: web-chat assistants accept only a standard sign-in and a key is long-lived and carries every right of its owner.
 
 ---
 
@@ -1104,25 +1359,29 @@ corresponding `*Service` and delegate.
 ## ADR-016: Full user decoupling — marketplace no longer imports org.ost.user.* internals
 **Status:** Accepted
 
-**Verified:** 2026-11-15
+**Applied:** 1
+
+**Changed:** 2026-12-03
+
+**Verified:** 2026-12-03
 
 **Context:** marketplace-app previously imported `User` entity, `UserService`, `UserSettingsService`,
 and `UserPrincipal` directly — violating the module import rule.
 
 **Decision:**
-- `AuthenticatedPrincipal` added to `platform-commons` (`org.ost.platform.user.model`, a data contract rather than a Port or Hook, so it needs no ArchUnit allow-list entry).
-- `UserPrincipal` (user-starter) implements `AuthenticatedPrincipal.toUserDto()`.
-- `AuthContextService` rewritten: reads `AuthenticatedPrincipal` via pattern matching; returns `Optional<UserDto>`.
-- `UserAccountPort` (split out of `UserPort`) gains `save(UserProfileDto, Long actingUserId)` and `refreshCurrentUserInContext(Long userId)`.
+- A password sign-in yields the decimal actor id as the principal; on every chain `Authentication.getName()` is that id, and
+  `AuthContextService` reads the account and the saved language by it, once per request (`CurrentUserMemo`, dropped through
+  `CurrentUserChangeHook` by the profile write path and by account deletion). The site's security chain ends the session of an
+  account that is no longer active.
+- `UserAccountPort` (split out of `UserPort`) has `save(UserProfileDto, Long actingUserId)`; no starter writes the security context.
 - All 22 files now use `UserDto`/`UserPort` from platform-commons exclusively.
-
-Key design — `refreshCurrentUserInContext` in `UserAccountPort`: updating the Spring Security principal
-requires `UserPrincipal(User)` — which needs the password hash (not in `UserDto`). Moving this
-responsibility into the port implementation avoids exposing the `User` entity or password hash across the
-module boundary.
 
 **Consequences:** `UserSortMeta` and `UserQueryConfig`: `User.Fields.*` replaced with string
 literals (field names are stable). `UserMapper` maps `UserDto → UserEditDto`.
+
+**History:**
+- 2026-12-03: was an `AuthenticatedPrincipal` contract with a principal refresh through `UserAccountPort`; now the id as the principal and a read by id; reason: one principal shape for every sign-in path, without type branching, and no stale name after a rename.
+- 2026-12-03: was a request memo dropped by profile writes only, with a deleted account keeping its site session; now deletion drops it too and the session is ended; reason: saving a form failed and the language could not be changed in such a session.
 
 ---
 
@@ -1404,6 +1663,8 @@ cross-module abstraction.
 
 **Status:** Accepted
 
+**Applied:** 1
+
 **Context:** Hardening `SecurityConfig` from `anyRequest().permitAll()`
 to `anyRequest().denyAll()` (permitting only `vaadinInternalRequestMatcher` and `/health`), to
 guard against future public REST endpoints being accidentally exposed, was proposed and tried.
@@ -1434,44 +1695,53 @@ catch-all, as a discipline/process rule rather than a global switch.
 
 ---
 
-## ADR-026: Rate limiting counts only real failures, never successful attempts
+## ADR-026: A successful attempt never stays counted against a rate limit
 
 **Status:** Accepted
 
-**Verified:** 2026-11-15
+**Changed:** 2026-12-10
 
-**Applied:** 1
+**Verified:** 2026-12-12
 
-**Context:** Rate limiting (a Caffeine cache wrapped by `FailureRateLimiter` in `platform-commons`) was added to `AuthService.login()`
-(`org.ost.marketplace.services.auth` — corrected 2026-07-13; `AuthService` lives in
-marketplace-app, not `org.ost.user.services`) and `UserService.register()` (`org.ost.user.services`,
-correct as originally written). The first version incremented the attempt counter on *every* call
+**Applied:** 4
+
+**Context:** Rate limiting (`RateLimiter` in `platform-commons`, over a counter in the database, or over an in-memory counter only when the counter module is absent) guards the sign-in
+password check (`LoginAttemptLimiter` in `marketplace-orchestrator`) and `UserService.register()` (`org.ost.user.services`).
+The first version incremented the attempt counter on *every* call
 regardless of outcome. This broke the Playwright e2e suite:
 all signups run from the same client IP (the test-runner container), and the 6th successful
 signup within the 15-minute window was rejected as "too many attempts" — the generic
 `catch (Exception ex)` in `SignUpDialog` then misreported it as "email already registered",
 masking the real cause.
 
-**Decision:** Both limiters now increment only on an actual failure:
-- `AuthService.login()` — increments on `BadCredentialsException`, invalidates the cache entry
-  on success (unchanged from the original design — this one was correct from the start).
-- `UserService.register()` — increments only on `DuplicateKeyException` from `repository.save()`
-  (a TOCTOU race past the client-side email-uniqueness check); the client-side binder validator
-  already rejects duplicate emails before `register()` is ever called, so this path is rare by
-  design. Successful registrations never count toward the limit.
+**Decision:** A successful attempt never stays counted:
+- the sign-in password check (`LoginAttemptLimiter` in `marketplace-orchestrator`, used by the sign-in page and the REST key
+  issuance) — the attempt is counted in one atomic step before the password is checked and a success clears the count, so
+  attempts sent at once cannot pass the limit; a key over the limit is refused before the check. An attempt that ends in a
+  server error stays counted, and more than five sign-ins of one key arriving at once are refused even with the right password.
+- `UserService.register()` — counts only a taken e-mail (a soft-deleted account's too). The check of the limit, the lookup of
+  the e-mail and the count run under the registration lock, so attempts sent at once cannot pass the limit. The sign-up dialog
+  rejects the e-mail of an active account before `register()` is called, so from there this path is rare; the e-mail of a
+  soft-deleted account passes the dialog, and the REST registration reaches the path directly. Successful registrations never
+  count toward the limit.
 
-Both dialogs (`LoginDialog`, `SignUpDialog`) catch `TooManyAttemptsException` (`platform-commons`, thrown when the
-limit is exceeded) separately from the generic exception handler, showing a dedicated
-"too many attempts, try again later" notification (`LOGIN_ERROR_TOO_MANY_ATTEMPTS`,
-`SIGNUP_ERROR_TOO_MANY_ATTEMPTS`) instead of a misleading generic error.
+The sign-in page shows a blocked key as its own text (`/login?error=too_many`, message `login.error.too.many.attempts`), and
+`SignUpDialog` catches `TooManyAttemptsException` (`platform-commons`, thrown when the limit is exceeded) separately from the
+generic exception handler, showing a dedicated "too many attempts, try again later" notification
+(`SIGNUP_ERROR_TOO_MANY_ATTEMPTS`) instead of a misleading generic error.
 
 **Consequences:**
 - e2e coverage: `02-marketplace-authentication-flow.spec.js` — `rateLimitUser exceeds login
   attempts` test signs up a dedicated throwaway user and drives 5 wrong-password attempts + a
   6th blocked attempt, to avoid locking out shared `TEST_USERS` accounts used by later specs.
-- No equivalent e2e test exists for the registration limiter's `DuplicateKeyException` path —
-  it is not reachable through the normal UI flow (client-side check intercepts first) and would
-  require bypassing that check to force a real race.
+- e2e coverage of the registration limit: `02-marketplace-authentication-flow.spec.js` sends parallel REST registrations of a
+  taken e-mail from an address of its own.
+
+**History:**
+- 2026-12-06: was the limiter inside `AuthService.login()`, counting `BadCredentialsException`, with a dialog notification; now `LoginAttemptLimiter` behind `SubjectAuthenticationProvider`, counting every authentication failure except a lock, shown on the sign-in page; reason: the site signs in through the sign-in server's own page and one counter is shared by every entrance that checks a password (stated in `LoginAttemptLimiter`'s own Javadoc).
+- 2026-12-10: was the count taken after a failed check, with the REST Basic login counting apart; now one limit counted before the check and cleared by a success; reason: two counters gave one address twice the attempts, and parallel requests all passed before any failure was counted.
+- 2026-12-10: was titled for counting only real failures and silent about simultaneous sign-ins; now the title states what holds for both limits and the refusal of more than five at once is recorded; reason: the sign-in attempt is counted before its outcome is known.
+- 2026-12-10: was a registration failure counted after `save` threw and its transaction rolled back; now a taken e-mail is found and counted under the registration lock; reason: parallel attempts all passed the check before any failure was recorded.
 
 ---
 
@@ -1479,23 +1749,30 @@ limit is exceeded) separately from the generic exception handler, showing a dedi
 
 **Status:** Accepted
 
+**Applied:** 1
+
+**Changed:** 2026-11-29
+
+**Verified:** 2026-11-29
+
 **Context:** An external audit pass (round 7) found that `UserService.register()`'s rate
 limiter (ADR-026) keys solely on `clientIp` (`request.getRemoteAddr()` from
 `SignUpDialog`), with no email component (unlike the login limiter, which keys on
 `remoteAddr + "|" + email` and stays scoped to one target account even if `remoteAddr`
-collapses). The project's README documents the deployed target as Render, which — like
-essentially all PaaS providers — terminates the connection at its own edge and forwards to the
-app instance over its internal network. `server.forward-headers-strategy` was not configured
-anywhere, so `request.getRemoteAddr()` returned Render's internal proxy address for every
+collapses). Behind a reverse proxy, a load balancer or an Ingress — as on essentially all PaaS providers
+and clusters — the connection ends at the proxy, which forwards to the app instance over an
+internal network. `server.forward-headers-strategy` was not configured
+anywhere, so `request.getRemoteAddr()` returned the proxy's internal address for every
 user, not the real client IP. This collapsed the registration limiter into one shared bucket
 for the entire platform: 5 failed registrations from anyone (even organic
 `DuplicateKeyException` races) would lock out registration for everyone for 15 minutes.
 
-**Decision:** `application-prod.yml` — added `server.forward-headers-strategy: framework`, so
-Spring's `ForwardedHeaderFilter` translates `X-Forwarded-For` into the request's apparent
-remote address before the app sees it. This assumes Render forwards this header (standard
-PaaS behavior) — not independently verifiable from this dev environment; needs confirming
-once actually deployed.
+**Decision:** `application-prod.yml` sets `server.forward-headers-strategy: native`: Tomcat takes the
+client address and the scheme from the `X-Forwarded-*` headers only when the request comes from an
+internal address, so the registration limiter sees the real client and an HTTPS request gets a `Secure`
+session cookie. A proxy with a public address needs `server.tomcat.remoteip.internal-proxies`, and the
+`Forwarded` header is not read. That the proxy in front sends these headers is an assumption that cannot
+be verified from this development environment.
 
 A coarser global (IP-independent) backstop limiter was considered and rejected: registration
 failures don't have a natural key to count against the way login does (a login failure is
@@ -1507,6 +1784,9 @@ codebase's actual threat model. Fixing the IP resolution itself is the real fix.
 **Consequences:**
 - The login limiter (`AuthService`) was not touched — its compound key already scopes lockout
   to one target account even under a fully collapsed `remoteAddr`.
+
+**History:**
+- 2026-11-29: was `server.forward-headers-strategy: framework` (Spring's `ForwardedHeaderFilter`); now `native`; reason: with `framework` the session cookie of an HTTPS request had no `Secure` attribute, and the headers were taken from any client.
 
 ---
 
@@ -1652,7 +1932,7 @@ softDeleteAll), `TaxonAssignmentService` (assign/unassign/replaceAssignments),
 `AdvertisementSaveService` (the marketplace-app-level save transaction, distinct from
 `AdvertisementService.save()` which already logged), and both cleanup services
 (`AuditCleanupService`/`AdvertisementService.cleanup()`, which discarded the deleted-row count).
-`LoginDialog` also lacked the generic catch-all exception log that `SignUpDialog` already had.
+The former login dialog also lacked the generic catch-all exception log that `SignUpDialog` already had.
 
 **Decision:**
 1. `RequestCorrelationFilter` (`marketplace-app/config`, extends `OncePerRequestFilter`) puts a
@@ -2422,8 +2702,8 @@ again later from `activate()`/`buildBinder()` (e.g. `saveButton`/`discardButton`
 `DeleteActionButton`/`EditActionButton`) simplified to a plain
 `applyConfig(String tooltip, Runnable onClick, String cssClassName)`. `BaseDialog.buildLayout()`
 (the niladic lifecycle hook, previously `abstract`) became a no-op default method —
-`LoginDialog`/`SignUpDialog` still override and `@PostConstruct`-annotate it (they remain Spring
-beans, holding real dependencies like `AuthService`/`UserPort`), but `ConfirmActionDialog` calls
+`SignUpDialog` still overrides and `@PostConstruct`-annotates it (it remains a Spring
+bean, holding real dependencies like `UserPort`), but `ConfirmActionDialog` calls
 `buildLayout(layout)` inline in its own constructor instead. Dead code found and removed along the
 way: `QueryComboField<T>` and `QueryNumberField` had zero real construction sites anywhere in the
 app.
@@ -2550,7 +2830,7 @@ types implement `Configurable`, contradicting the `UiComponentFactory` vs `Compo
 **Changed:** 2026-11-20
 
 **Verified:** 2026-11-16
-**Applied:** 1
+**Applied:** 2
 
 **Context:** The app was a pure single-route Vaadin SPA (`MainView` at `@Route("")`); opening an
 advertisement was entirely session-state-driven
@@ -2674,7 +2954,11 @@ predicted would be needed.
 
 **Status:** Accepted
 
-**Verified:** 2026-11-15
+**Applied:** 1
+
+**Changed:** 2026-12-01
+
+**Verified:** 2026-12-01
 
 **Context:** `AdvertisementsView`/`UserView` both sort `updatedAt DESC, createdAt DESC` and paginate with plain
 OFFSET. Editing a row on page 2+ changes its `updatedAt`, so the next `refresh()` (fired
@@ -2695,10 +2979,11 @@ full-list rebuild:
   position in the currently-rendered list/grid, without touching row count or order.
 - `Runnable onListChanged` — fired after a CREATE save; row count genuinely changes, so this still
   does a full `refresh()`.
-- `Runnable onClosed` — fired on every overlay close (Advertisement/User only, not Taxon — see
-  below); triggers a cheap `count()`-only query compared against the count captured at the last
-  `refresh()`, surfacing a refresh affordance if they differ (see "Amended" below for its final
-  shape). No continuous polling — this is the only place a stale-count check happens.
+- `Runnable onClosed` — fired on every overlay close; triggers a cheap `count()`-only query compared against the count captured at the last
+  `refresh()`, showing a refresh button if they differ. The button is one `UiIconButton` (`VaadinIcon.REFRESH`) whose
+  `title`/`aria-label` (a static `*_TOOLTIP_REFRESH_AVAILABLE` string) carries the explanation; a click calls
+  `PaginationBar.resetToFirstPage()` and then `refresh()`. No continuous polling — this is the only place a
+  stale-count check happens.
 
 Per-domain implementation:
 - **Advertisement** (`AdvertisementOverlay`, `AdvertisementCardView`, `AdvertisementsView`):
@@ -2714,13 +2999,11 @@ Per-domain implementation:
   currently-rendered page; `updateRowInPlace(UserDto)` replaces the matching entry by `id()` and
   re-calls `grid.setItems(currentItems)` — no ordering API needed since `Grid`/`ListDataProvider`
   render directly from the list's own order.
-- **Taxon** (`AbstractTaxonOverlay`, `AbstractTaxonManagementView`): converted for consistency of approach only —
-  Taxon has no pagination (`listAllByType()` loads the whole list at once), so the "wrong page"
-  symptom this issue exists for cannot occur here. `updateRowInPlace(TaxonDto)` finds the row `Div`
+- **Taxon** (`AbstractTaxonOverlay`, `AbstractTaxonManagementView`): an edit keeps the row's place on the
+  page. `updateRowInPlace(TaxonDto)` finds the row `Div`
   by a `data-taxon-id` attribute and replaces it via `Div`'s own `HasOrderedComponents`
   implementation (unlike `FlexLayout`, `Div` implements the interface directly — no cast needed).
-  **No `onClosed`/banner for Taxon** — no count concept to compare against without pagination, so
-  the banner would have nothing meaningful to show.
+  `onClosed` and the refresh button work for Taxon as for the other two.
 - Delete/restore (all three domains) still call a full `refresh()` directly — row count or
   active/deleted section membership changes there regardless, so splicing doesn't apply.
 
@@ -2737,26 +3020,17 @@ matching the pre-existing (and correct) behavior of never auto-closing after any
 **Consequences:**
 - Editing a row on any page no longer moves or hides it — the currently-rendered page is a
   "frozen" working set until the user takes an action that does a real refresh (page/filter
-  change, or clicking the new banner's "Refresh" button).
+  change, or clicking the refresh button).
 - If other users create/delete rows while someone is browsing, that browser's view goes stale
-  silently until the on-close count check fires (Advertisement/User) — deliberately not
+  silently until the on-close count check fires — deliberately not
   continuously polled; deeper OFFSET-under-concurrent-mutation instability (unrelated rows
   shifting pages due to someone else's insert/delete, not this user's own edit) remains a known,
   unaddressed gap, tracked as a keyset-pagination follow-up in the backlog.
 - Verified via `bash scripts/unit-tests.sh marketplace-app` (73/73, including ArchUnit boundary
   checks) and a full Playwright re-run after the Taxon fix above: `e2e --full --ux`, 50/50.
 
-**Amended (2026-07-25):** the "N changes — Refresh" banner (`Div` with a `Span` message + a
-`UiPrimaryButton`) was replaced with a single `UiIconButton` (`VaadinIcon.REFRESH`), same
-visibility trigger (`count()` mismatch on overlay close), but no message text — the button's
-native `title`/`aria-label` (set from `*_TOOLTIP_REFRESH_AVAILABLE`, a static string, no count
-param) carries the explanation instead of a persistent banner row. Its click handler now also
-calls the new `PaginationBar.resetToFirstPage()` before `refresh()` — since the sort is
-`updatedAt DESC, createdAt DESC`, every change (the user's own CREATE, or anyone else's mutation)
-surfaces on page 1, so jumping there on refresh is where the changes actually are, not wherever
-the user happened to be paginated to. i18n keys `*_BANNER_CHANGES_AVAILABLE`/`*_BUTTON_REFRESH`
-removed in favor of a single `*_TOOLTIP_REFRESH_AVAILABLE` key per domain (Advertisement, User;
-Taxon still has neither). Re-verified: unit-tests 73/73, Playwright `e2e --full --ux` 50/50.
+**History:**
+- 2026-12-01: was no close check and no refresh button for Taxon; now it has both; reason: its lists got pages.
 
 ## ADR-064: `advertisement` → `user_information` hard FK coupling removed — last one between starters
 
@@ -2836,7 +3110,9 @@ job in a different starter with no cross-starter ordering guarantee.
 later, narrower change (shared base class behind two still-separate bean classes) that does not
 reopen it.
 
-**Verified:** 2026-11-15
+**Applied:** 1
+
+**Verified:** 2026-12-13
 
 **Context:** Local service listings are geo-first ("плиточник у Луцьку" is a real query shape); without a city
 facet the catalog is unfilterable past one city. The issue's own research (see its `## Suggested
@@ -2895,10 +3171,11 @@ either, only ever created through the running admin UI).
 **Consequences:**
 - Zero schema changes anywhere in this feature — verified no new Liquibase changeset was needed in
   any of the three starters it touches.
-- A **real, unrelated bug was found and fixed as a side effect**: `AbstractTaxonManagementView`/
-  `AbstractTaxonOverlay`'s `listAllByType()`/`findById()` calls hardcode `Locale.ENGLISH` rather than the
-  current UI locale — pre-existing, not introduced by this change, left as-is (out of scope; not
-  yet filed as a separate issue at the time of this ADR).
+- A **real, unrelated bug was found as a side effect**: the management screens read taxons through
+  `getPageByType()` and `findById()` with a hardcoded `Locale.ENGLISH` instead of the current UI locale;
+  it was not introduced by this change and is fixed since: `AbstractTaxonManagementView` and
+  `AbstractTaxonFormOverlayModeHandler` pass `LocaleProvider.getCurrentLocale()`, and the name sort follows
+  the shown name (ADR-007 of `taxon-spring-boot-starter`).
 - Playwright: extended existing tests rather than adding new spec files, per explicit instruction —
   city admin creation/edit folded into spec 03's existing category-admin tests (`city.flow.js` new
   shared flow file, mirroring `category.flow.js`'s shape only where the UI shape actually matches
@@ -3127,6 +3404,8 @@ to read-time display composition in `marketplace-orchestrator`, which resolves l
 `AdvertisementDisplayEnrichmentService` (see ADR-073). This entry's own reasoning for extracting
 enrichment out of `AdvertisementService` still holds — only the exact signature/location changed.
 
+**Applied:** 1
+
 **Context:** `/deep-review full` (2026-07-29) found
 `AdvertisementService.findById()` hardcoded `Locale.ENGLISH` for category/city enrichment, while
 `getFiltered()` (the list view's path) correctly used the caller's real locale. The only UI path
@@ -3178,9 +3457,11 @@ concrete precedent alongside `AttachmentSnapshotService`.
 
 **Status:** Accepted
 
-**Changed:** 2026-11-15
+**Applied:** 1
 
-**Verified:** 2026-11-15
+**Changed:** 2026-12-03
+
+**Verified:** 2026-12-03
 
 **Context:** F-04 (provider profiles) originally planned to merge `locale`/
 `settings` together with the new provider-facing fields into one `actor_profile` table/module.
@@ -3214,10 +3495,8 @@ boot-starter` module) is tracked separately in the backlog.
 - `User.toDto()` (ADR-069) stays zero-arg — the entity no longer carries `locale` at all and
   `UserDto` carries none; the one place that reads the locale is the single-actor
   `UserPreferencesRepository.findLocaleByActorId` lookup.
-  `UserPrincipal` gained a second constructor component (`locale`) for the same reason; both
-  construction sites (`UserAutoConfiguration`'s `UserDetailsService` bean, `UserService
-  .refreshSecurityContext()`) now go through one `UserService.toPrincipal(User)` method rather than
-  each independently resolving the locale.
+  The principal carries no locale; the saved language is read by actor id through
+  `UserPreferencesRepository.findLocaleByActorId`.
 - `UserPort`'s external contract (`updateLocale`, `loadSettings`/`saveSettings`)
   is unchanged — marketplace-app (`VaadinLocaleProvider`, `LocaleSelectorComponent`) needed zero
   changes.
@@ -3251,10 +3530,17 @@ Provider-profile work attaches to its own table/module, never to this one.
 
 **History:**
 - 2026-11-15: was a bulk `findLocalesByActorIds`, `User.toDto(String locale)` and `UserService` helpers `toDto(User)`/`enrichWithLocale`, with the retention purge in `UserService.cleanup()`; now only `findLocaleByActorId`, a zero-arg `User.toDto()`, no composition helpers, and the per-id delete in `UserService.purge()`; reason: `UserDto` no longer carries `locale`
+- 2026-12-03: was a `locale` component of `UserPrincipal`; now read by actor id; reason: the principal is the id alone.
 
 ## ADR-071: `UserDto.locale` removed, `UserProfileUpdate` renamed, `UserPort` split
 
 **Status:** Accepted
+
+**Applied:** 1
+
+**Changed:** 2026-12-03
+
+**Verified:** 2026-12-03
 
 **Also affects:** user-spring-boot-starter
 
@@ -3271,18 +3557,14 @@ mutation / authorization / preferences). See `platform-commons/DECISIONS.md` ADR
 starter-module-level rationale for the port split itself.
 
 **Decision:**
-- `UserDto` (platform-commons) loses `locale`. The current session's locale is read from
-  `AuthenticatedPrincipal.locale()` (new interface method; `UserPrincipal`, already a record with
-  a `locale` component since the first slice, satisfies it for free) via a new
-  `AuthContextService.getCurrentUserLocale()`, which reads the already-resolved,
-  session-cached `SecurityContextHolder` principal — no extra DB call versus before.
-  `VaadinLocaleProvider` repointed accordingly. `User.toDto()` reverts to a plain no-arg method;
+- `UserDto` (platform-commons) loses `locale`. The current user's saved locale is read by actor id through
+  `AuthContextService.getCurrentUserLocale()` and remembered for one request; the principal carries no locale.
+  `VaadinLocaleProvider` reads it there. `User.toDto()` is a plain no-arg method;
   `UserService`'s `enrichWithLocale()`/private `toDto(User)` composition helpers (added in the first slice)
   are deleted entirely — `getFiltered`/`getFilteredByOffset`/`findById`/`findDtoByEmail`/`findByIds`
-  all go back to a plain `User::toDto` method reference, touching `user_preferences` not at all.
+  all use a plain `User::toDto` method reference, touching `user_preferences` not at all.
   `UserPreferencesRepository.findLocalesByActorIds()` (the bulk lookup added in the first slice) is deleted as
-  dead code — the only remaining locale read is `UserService.toPrincipal()`'s single-actor lookup
-  at login/`refreshSecurityContext()` time, confirmed via grep to be the sole call site left.
+  dead code; the single-actor lookup `findLocaleByActorId` is the only locale read.
 - `UserProfileUpdate` → `UserEditableFields` (`user-spring-boot-starter` only — internal rename,
   `UserProfileDto`, the platform-commons DTO, is unchanged). `UserProfileCrudRepository` →
   `UserEditableFieldsCrudRepository`.
@@ -3298,10 +3580,7 @@ starter-module-level rationale for the port split itself.
   `AuditDomainHookImpl`, plus their test files) repointed to inject only the port(s) it actually
   calls, verified against the live codebase via grep before editing, not assumed.
 
-**Found and fixed during `/code-review`'s 8-angle pass:** `AuthenticatedPrincipal` gained a second
-abstract method (`locale()`), which silently breaks any lambda-based implementation (no longer a
-functional interface) — the one such site (`AuthContextServiceTest`) was converted to an anonymous
-class. Two of the three new port-impl classes (`UserAccountPortImpl`, `UserPreferencesPortImpl`)
+**Found and fixed during `/code-review`'s 8-angle pass:** Two of the three new port-impl classes (`UserAccountPortImpl`, `UserPreferencesPortImpl`)
 initially omitted the class-level `@Transactional(readOnly = true)` the pre-split `UserPortImpl`
 and every other established `*PortImpl` in this codebase carries — added for consistency. A stale
 `{@link UserPort}` Javadoc reference survived in `AccessEvaluatorTest` after its field was renamed
@@ -3310,6 +3589,9 @@ to `UserAuthorizationPort` — corrected.
 **Consequence:** `UserDto` is now a pure identity/auth view — no field on it exists for the benefit
 of exactly one consumer. Any future addition to `UserDto` should clear the same bar: is this read
 by more than the one place asking for it, or does it belong behind a narrower lookup instead.
+
+**History:**
+- 2026-12-03: was the session locale read from `AuthenticatedPrincipal.locale()` without a database call; now read by actor id, once per request; reason: the principal is the id alone.
 
 ## ADR-073: `AdvertisementSaveService`/`UserDeleteService` move to `marketplace-orchestrator`; `AdvertisementAuditEnrichService` stays
 **Status:** Accepted — the "`AdvertisementAuditEnrichService` stays in `marketplace-app`" call below

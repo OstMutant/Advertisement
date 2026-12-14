@@ -17,5 +17,6 @@ public class SettingsEditDto implements EditDto {
     private Integer providerProfilesPageSize;
     private Integer feedbackPageSize;
     private Integer moderationPageSize;
+    private Integer taxonPageSize;
     private long    version;
 }

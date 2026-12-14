@@ -18,7 +18,9 @@ import org.springframework.data.domain.Sort;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /** Sole {@link AuditPort} implementation: delegates to the repository and read service, resolving null actor ids via {@link CurrentActorHook}. */
 @Slf4j
@@ -90,6 +92,11 @@ public class DefaultAuditPort implements AuditPort {
     @Override
     public Optional<AuditableSnapshot> getLastSnapshot(@NonNull EntityType entityType, @NonNull Long entityId) {
         return auditReadService.getLastSnapshot(entityType, entityId);
+    }
+
+    @Override
+    public Map<Long, Long> getLastSnapshotIds(@NonNull EntityType entityType, @NonNull Set<Long> entityIds) {
+        return auditReadService.getLastSnapshotIds(entityType, entityIds);
     }
 
     @Override

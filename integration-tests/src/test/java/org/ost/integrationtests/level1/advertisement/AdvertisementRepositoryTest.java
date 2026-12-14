@@ -11,7 +11,9 @@ import org.ost.integrationtests.support.RepositoryTestSupport;
 import org.ost.integrationtests.support.TestDataCleaner;
 import org.ost.platform.advertisement.dto.AdvertisementFilterDto;
 import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
+import org.ost.platform.advertisement.dto.DeletedAdvertisementDto;
 import org.ost.platform.advertisement.model.AdKind;
+import org.ost.platform.core.model.CreationChannel;
 import org.ost.platform.core.model.SqlPredicate;
 import org.ost.user.config.UserAutoConfiguration;
 import org.ost.user.entity.User;
@@ -297,5 +299,67 @@ class AdvertisementRepositoryTest extends AbstractPostgresIntegrationTest {
         advertisementRepository.softDelete(saved.getId(), actorId, saved.getVersion());
 
         assertThat(advertisementRepository.findAdvertisementById(saved.getId())).isEmpty();
+    }
+
+    @Test
+    void restore_returnsOwnerAndExactDeletedAt_clearsDeletionMarkAndRaisesVersion() {
+        Advertisement saved = save("Restorable", "d");
+        advertisementRepository.softDelete(saved.getId(), actorId, saved.getVersion());
+        OffsetDateTime deletedAt = jdbcClient.sql("SELECT deleted_at FROM advertisement WHERE id = :id")
+                .param("id", saved.getId()).query(OffsetDateTime.class).single();
+        long versionBefore = jdbcClient.sql("SELECT version FROM advertisement WHERE id = :id")
+                .param("id", saved.getId()).query(Long.class).single();
+
+        DeletedAdvertisementDto restored = advertisementRepository.restore(saved.getId()).orElseThrow();
+
+        assertThat(restored.ownerId()).isEqualTo(actorId);
+        assertThat(restored.deletedAt()).isEqualTo(deletedAt.toInstant());
+        assertThat(jdbcClient.sql("SELECT deleted_at IS NULL AND deleted_by IS NULL FROM advertisement WHERE id = :id")
+                .param("id", saved.getId()).query(Boolean.class).single()).isTrue();
+        assertThat(jdbcClient.sql("SELECT version FROM advertisement WHERE id = :id")
+                .param("id", saved.getId()).query(Long.class).single()).isEqualTo(versionBefore + 1);
+    }
+
+    @Test
+    void restore_notDeletedAdvertisement_returnsEmpty() {
+        Advertisement saved = save("Active", "d");
+
+        assertThat(advertisementRepository.restore(saved.getId())).isEmpty();
+    }
+
+    @Test
+    void restore_unknownId_returnsEmpty() {
+        assertThat(advertisementRepository.restore(999_999L)).isEmpty();
+    }
+
+    @Test
+    void deleteOlderThan_removesAnOldDeletedAdvertisement_butNotARestoredOne() {
+        Advertisement restored = save("Restored", "d");
+        Advertisement gone = save("Gone", "d");
+        advertisementRepository.softDelete(restored.getId(), actorId, restored.getVersion());
+        advertisementRepository.softDelete(gone.getId(), actorId, gone.getVersion());
+        jdbcClient.sql("UPDATE advertisement SET deleted_at = NOW() - INTERVAL '100 days' WHERE id IN (:restored, :gone)")
+                .param("restored", restored.getId()).param("gone", gone.getId()).update();
+        advertisementRepository.restore(restored.getId());
+
+        assertThat(advertisementRepository.deleteOlderThan(30)).isEqualTo(1);
+
+        assertThat(jdbcClient.sql("SELECT COUNT(*) FROM advertisement WHERE id = :id").param("id", gone.getId()).query(Long.class).single()).isZero();
+        assertThat(jdbcClient.sql("SELECT COUNT(*) FROM advertisement WHERE id = :id").param("id", restored.getId()).query(Long.class).single()).isEqualTo(1L);
+    }
+
+    @Test
+    void updateCreationChannel_existingRow_storesTheChannel() {
+        Advertisement saved = save("Channel", "d");
+
+        advertisementRepository.updateCreationChannel(saved.getId(), CreationChannel.API);
+
+        assertThat(advertisementRepository.findCreationChannel(saved.getId())).contains(CreationChannel.API);
+    }
+
+    @Test
+    void updateCreationChannel_unknownId_throws() {
+        assertThatThrownBy(() -> advertisementRepository.updateCreationChannel(999_999_999L, CreationChannel.API))
+                .isInstanceOf(IllegalStateException.class);
     }
 }

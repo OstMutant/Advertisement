@@ -8,9 +8,9 @@ import java.util.function.Consumer;
 /** Contract shared by {@link CityOverlay}/{@link CategoryOverlay} so {@code AbstractTaxonManagementView} can open either without depending on the concrete class. */
 public interface TaxonManagementOverlay {
 
-    void openForView(@NonNull TaxonDto entity, @NonNull Consumer<TaxonDto> onUpdated);
+    void openForView(@NonNull TaxonDto entity, @NonNull Consumer<TaxonDto> onUpdated, @NonNull Runnable onClosed);
 
-    void openForCreate(@NonNull Runnable onListChanged);
+    void openForCreate(@NonNull Runnable onListChanged, @NonNull Runnable onClosed);
 
-    void openForEdit(@NonNull TaxonDto entity, @NonNull Consumer<TaxonDto> onUpdated);
+    void openForEdit(@NonNull TaxonDto entity, @NonNull Consumer<TaxonDto> onUpdated, @NonNull Runnable onClosed);
 }

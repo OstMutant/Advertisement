@@ -58,13 +58,13 @@ import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.Set;
 
-/** Advertisement CRUD: reads are public except history, writes need a bearer key. */
+/** Advertisement CRUD: reads are public except history, writes need bearer authentication. */
 @RestController
 @RequestMapping("/api/advertisements")
 @RequiredArgsConstructor
 public class AdvertisementApiController {
 
-    private static final String WRITE_PERMISSION = "the owner of the advertisement, an administrator or a moderator may call it, with their API key.";
+    private static final String WRITE_PERMISSION = "the owner of the advertisement, an administrator or a moderator may call it.";
 
     // Mirrors the UI sort set in AdvertisementSortMeta; this module cannot import it.
     private static final Set<String> SORTABLE_FIELDS = Set.of(
@@ -80,7 +80,7 @@ public class AdvertisementApiController {
     private final SnapshotRestoreService snapshotRestoreService;
     private final MergePatchSupport mergePatchSupport;
 
-    @Operation(operationId = "createAdvertisement", summary = "Create an advertisement", description = "categoryIds come from GET /api/taxons?type=CATEGORY, cityTaxonId from GET /api/taxons?type=CITY.")
+    @Operation(operationId = "createAdvertisement", summary = "Create an advertisement", description = "categoryIds come from GET /api/taxons?type=CATEGORY, cityTaxonId from GET /api/taxons?type=CITY. A delegated access pass may create a limited number of advertisements per account a day.")
     @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(examples = @ExampleObject(value = """
             {
               "title": "Plumbing services",
@@ -89,7 +89,7 @@ public class AdvertisementApiController {
               "categoryIds": [1],
               "cityTaxonId": 5
             }""")))
-    @ApiResponse(responseCode = "429", description = "Write limit reached")
+    @ApiResponse(responseCode = "429", description = "Write limit or daily limit of the pass reached")
     @PostMapping
     @SecurityRequirement(name = "bearerKey")
     public ResponseEntity<AdvertisementInfoDto> create(@AuthenticationPrincipal Long actorId, @RequestBody @Valid AdvertisementWriteRequest request,
@@ -110,9 +110,11 @@ public class AdvertisementApiController {
         int size = userProfileService.resolveAdsPageSize(actorId);
         Sort sortObj = SortQueryParser.parse(sort, SORTABLE_FIELDS, DEFAULT_SORT);
         List<AdvertisementInfoDto> items = readService.getFiltered(filter, page, size, sortObj);
-        items = enrichmentService.enrichWithCategoriesAndCity(items, Locale.forLanguageTag(locale));
-        items = enrichmentService.enrichWithActorInfo(items);
-        items = enrichmentService.enrichWithMediaSummary(items);
+        if (!items.isEmpty()) {
+            items = enrichmentService.enrichWithCategoriesAndCity(items, Locale.forLanguageTag(locale));
+            items = enrichmentService.enrichWithActorInfo(items);
+            items = enrichmentService.enrichWithMediaSummary(items);
+        }
         int total = readService.count(filter);
         return PagedResponseBuilder.build(httpRequest, page, size, total, items);
     }
@@ -135,7 +137,7 @@ public class AdvertisementApiController {
     }
 
     @Operation(operationId = "getAdvertisementHistorySnapshot", summary = "Get one recorded state of an advertisement",
-            description = "Returns the recorded state and its version, for a restoring update (PUT with If-Match). Administrators and moderators can read any snapshot; anyone else only one from their own visible history. 403 when the snapshot is not visible to the caller, 404 when unknown.")
+            description = "Returns the recorded state and its version, for a restoring update (PUT with If-Match). " + ActivityHistorySupport.SNAPSHOT_REFUSALS)
     @GetMapping("/{id}/history/{snapshotId}")
     @SecurityRequirement(name = "bearerKey")
     public ActivityHistorySupport.SnapshotResponse historySnapshot(@AuthenticationPrincipal @NonNull Long actorId,
@@ -183,7 +185,7 @@ public class AdvertisementApiController {
     }
 
     @Operation(operationId = "restoreAdvertisementFromSnapshot", summary = "Restore an advertisement to a recorded state",
-            description = "Returns the advertisement to the recorded state through the normal save path (same permissions and validation as an update). If-Match carries the current version. The gallery returns to the recorded gallery when the snapshot has one and is left unchanged otherwise. 403 when the snapshot is not visible to the caller, 404 when unknown, 412 when the version is stale.")
+            description = "Returns the advertisement to the recorded state through the normal save path (same permissions and validation as an update). If-Match carries the current version. The gallery returns to the recorded gallery when the snapshot has one and is left unchanged otherwise. " + ActivityHistorySupport.SNAPSHOT_REFUSALS + " 412 when the version is stale.")
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PostMapping("/{id}/history/{snapshotId}/restore")
     @SecurityRequirement(name = "bearerKey")
@@ -196,8 +198,8 @@ public class AdvertisementApiController {
         return ETagUtil.withVersion(ResponseEntity.ok(), restored.getVersion()).body(restored);
     }
 
-    @Operation(operationId = "deleteAdvertisement", summary = "Delete an advertisement", description = "If-Match must carry the version from the last GET response's ETag; " + WRITE_PERMISSION)
-    @ApiResponse(responseCode = "429", description = "Write limit reached")
+    @Operation(operationId = "deleteAdvertisement", summary = "Delete an advertisement", description = "If-Match must carry the version from the last GET response's ETag; " + WRITE_PERMISSION + " A delegated access pass may delete a limited number of advertisements per account a day.")
+    @ApiResponse(responseCode = "429", description = "Write limit or daily limit of the pass reached")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @SecurityRequirement(name = "bearerKey")

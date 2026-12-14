@@ -13,8 +13,9 @@ public class InfrastructureTools {
 
     private final RestApiClient restApi;
 
+    @PublicOperation
     @McpTool(name = "getHealth",
-            description = "Liveness check: answers ok when the application is up. Public, no API key needed. "
+            description = "Liveness check: answers ok when the application is up. Public, no sign-in is needed. "
                     + "The result has status and body.",
             annotations = @McpTool.McpAnnotations(title = "Check that the application is up", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
@@ -22,9 +23,10 @@ public class InfrastructureTools {
         return ToolResults.text(restApi.getText("/health"));
     }
 
+    @PublicOperation
     @McpTool(name = "getSitemap",
             description = "Returns the sitemap XML that lists every active advertisement and provider profile URL, cached for 15 minutes. "
-                    + "Public, no API key needed. The result has status and the XML text in body.",
+                    + "Public, no sign-in is needed. The result has status and the XML text in body.",
             annotations = @McpTool.McpAnnotations(title = "Read the sitemap", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
     public CallToolResult getSitemap() {

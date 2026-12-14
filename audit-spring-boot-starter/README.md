@@ -27,6 +27,7 @@ per-entity activity, a cross-entity timeline feed, and snapshot lookups for rest
 - **Latest-snapshot lookup:** `AuditPort.getLastSnapshot` → `DefaultAuditPort` →
   `AuditReadService.getLastSnapshot` → `AuditLogRepository.getLastSnapshot`, returning only the
   single most recent snapshot with no diff — for callers that need current state, not full history.
+- **Latest entry ids:** `AuditPort.getLastSnapshotIds` → `DefaultAuditPort` → `AuditReadService.getLastSnapshotIds` → `AuditLogRepository.getLastSnapshotIds`, one `DISTINCT ON` read of the id of the newest history entry of each listed entity — for the Timeline's restore check, which offers the button only on the newest entry.
 - **Timeline read:** `AuditPort.getTimelinePage` → `DefaultAuditPort` →
   `AuditReadService.getTimelinePage` → `AuditLogRepository.findTimeline` (dynamic filter/sort built
   with `query-lib`'s `SqlFilterBuilder`/`OrderByBuilder`) → every `AuditActivityEnrichHook` merges

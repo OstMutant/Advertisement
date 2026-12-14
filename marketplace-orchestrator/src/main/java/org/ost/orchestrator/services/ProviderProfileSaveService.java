@@ -36,6 +36,8 @@ public class ProviderProfileSaveService {
     private final SitemapService                           sitemapService;
     private final AuthorizationService                     authorizationService;
     private final PromotionRefreshService                  promotionRefreshService;
+    private final CreationChannelService                   creationChannelService;
+    private final AssistantWriteLimits                     assistantWriteLimits;
 
     public Long save(@NonNull ProviderProfileSaveDto dto, @NonNull Long targetUserId, @NonNull Long actorId) {
         Long savedId = tx.execute(status -> {
@@ -45,6 +47,10 @@ public class ProviderProfileSaveService {
             authorizationService.requireCanEditAccount(actorId, isNew ? targetUserId : existing.getActorId());
 
             Long id = saveThroughPort(dto, targetUserId, actorId);
+            if (isNew) {
+                creationChannelService.recordProviderProfile(id);
+                assistantWriteLimits.countProfileCreation(actorId);
+            }
 
             Set<Long> catIds = dto.categoryIds() != null ? dto.categoryIds() : Set.of();
             taxonAssignmentWriteService.replace(EntityType.PROVIDER_PROFILE, id, catIds, dto.cityTaxonId());
@@ -124,6 +130,9 @@ public class ProviderProfileSaveService {
                 taxonAssignmentWriteService.clear(EntityType.PROVIDER_PROFILE, id);
             }
             providerProfilePortFactory.get().delete(id, version);
+            if (snapshot != null) {
+                assistantWriteLimits.countProfileDeletion(actorId);
+            }
             contactAccessService.delete(EntityType.PROVIDER_PROFILE, id);
             feedbackAccessService.deleteByEntity(EntityType.PROVIDER_PROFILE, id);
             promotionRefreshService.entityRemoved(EntityType.PROVIDER_PROFILE, id);

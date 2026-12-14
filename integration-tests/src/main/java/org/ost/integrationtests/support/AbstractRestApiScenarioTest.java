@@ -1,14 +1,19 @@
 package org.ost.integrationtests.support;
 
 import jakarta.servlet.Filter;
+import lombok.NonNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.ost.attachment.services.StorageService;
 import org.ost.integrationtests.AbstractPostgresIntegrationTest;
+import org.ost.platform.user.model.Role;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.authentication.preauth.PreAuthenticatedAuthenticationToken;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -17,11 +22,13 @@ import org.springframework.web.servlet.HandlerMapping;
 import software.amazon.awssdk.services.s3.S3Client;
 
 import java.util.Base64;
+import java.util.Collection;
+import java.util.function.Supplier;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Shared Level 3 scaffolding: real security-chain MockMvc, DB cleanup, S3 stubs, and a register-user-plus-issue-key step every scenario starts with. */
+/** Shared Level 3 scaffolding: DB cleanup and a real security-chain MockMvc before each test, S3 stubs, and helpers that register users and issue their keys. */
 public abstract class AbstractRestApiScenarioTest extends AbstractPostgresIntegrationTest {
 
     @MockitoBean protected S3Client s3Client;
@@ -35,13 +42,14 @@ public abstract class AbstractRestApiScenarioTest extends AbstractPostgresIntegr
 
     @BeforeEach
     void setUpRestApiScenario() {
+        boolean countsAsCoverage = getClass().isAnnotationPresent(Level3ScenarioTest.class);
         ExercisedOperations.recordScenarioClass(getClass());
         TestDataCleaner.cleanAll(jdbcClient);
         // A request counts only when it reached a handler; a security rejection does not exercise an operation.
         mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).addFilters(springSecurityFilterChain)
                 .alwaysDo(result -> {
                     Object pattern = result.getRequest().getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
-                    if (pattern != null) {
+                    if (countsAsCoverage && pattern != null) {
                         ExercisedOperations.recordRequest(result.getRequest().getMethod(), pattern.toString(), result.getResponse().getStatus());
                     }
                 }).build();
@@ -53,15 +61,16 @@ public abstract class AbstractRestApiScenarioTest extends AbstractPostgresIntegr
 
     /** Registers a plain user through the API (registration never creates an administrator) and issues its bearer key. */
     protected RegisteredUser registerUserAndIssueApiKey(String namePrefix) throws Exception {
-        return registerAccount(namePrefix, false);
+        return registerAndIssueApiKey(namePrefix, Role.USER);
     }
 
     /** Registers a user through the API, makes it an administrator with one update, and issues its bearer key. */
     protected RegisteredUser registerAdministratorAndIssueApiKey(String namePrefix) throws Exception {
-        return registerAccount(namePrefix, true);
+        return registerAndIssueApiKey(namePrefix, Role.ADMIN);
     }
 
-    private RegisteredUser registerAccount(String namePrefix, boolean administrator) throws Exception {
+    /** Registers a user through the API, sets its role with one update when it is not USER, and issues its bearer key. */
+    protected RegisteredUser registerAndIssueApiKey(@NonNull String namePrefix, @NonNull Role role) throws Exception {
         String email = namePrefix.toLowerCase().replace(" ", "") + "-" + System.nanoTime() + "@example.com";
         String password = "password123";
         String registerBody = """
@@ -70,8 +79,8 @@ public abstract class AbstractRestApiScenarioTest extends AbstractPostgresIntegr
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         long userId = JsonScenarioUtils.extractId(registerResponse);
-        if (administrator) {
-            jdbcClient.sql("UPDATE user_information SET role = 'ADMIN' WHERE id = :id").param("id", userId).update();
+        if (role != Role.USER) {
+            jdbcClient.sql("UPDATE user_information SET role = :role WHERE id = :id").param("role", role.name()).param("id", userId).update();
         }
 
         String basicAuth = Base64.getEncoder().encodeToString((email + ":" + password).getBytes());
@@ -104,5 +113,23 @@ public abstract class AbstractRestApiScenarioTest extends AbstractPostgresIntegr
 
     protected static String bearer(RegisteredUser user) {
         return "Bearer " + user.rawApiKey();
+    }
+
+    /** Runs the action with the user signed in as on the site, then clears the security context. */
+    protected <T> T callAs(long userId, Collection<? extends GrantedAuthority> authorities, Supplier<T> action) {
+        SecurityContextHolder.getContext().setAuthentication(new PreAuthenticatedAuthenticationToken(userId, null, authorities));
+        try {
+            return action.get();
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    /** Runs the action with the user signed in as on the site, then clears the security context. */
+    protected void runAs(long userId, Collection<? extends GrantedAuthority> authorities, Runnable action) {
+        callAs(userId, authorities, () -> {
+            action.run();
+            return null;
+        });
     }
 }

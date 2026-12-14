@@ -20,6 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Read-side query service assembling entity activity history and cross-entity timeline pages from
@@ -55,6 +56,10 @@ public class AuditReadService {
 
     public Optional<AuditableSnapshot> getLastSnapshot(@NonNull EntityType entityType, @NonNull Long entityId) {
         return repository.getLastSnapshot(entityType, entityId);
+    }
+
+    public Map<Long, Long> getLastSnapshotIds(@NonNull EntityType entityType, @NonNull Set<Long> entityIds) {
+        return repository.getLastSnapshotIds(entityType, entityIds);
     }
 
     // ── Activity ──────────────────────────────────────────────────────────────

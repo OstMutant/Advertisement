@@ -62,10 +62,7 @@ Steps:
    case write directly.
 5. Assign a Priority (mandatory — see `.claude/rules/backlog-tasks.md` "Task Lifecycle": every new task needs
    both a `**Priority:**` line and a ranked row in `BACKLOG.md` in the same change, never left for
-   later triage). Judge tier from the same rubric already used throughout this backlog: 🟢 cheap +
-   low-impact, 🟡 high/medium ROI (real bug or high-value fix, proportionate effort), 🔵 larger
-   tech-debt (no live bug, bigger effort or needs a design decision), ⚪ lowest (preventive/no
-   observed impact, or blocked on other deprioritized work).
+   later triage). Judge the tier by the legend at the top of `backlog/BACKLOG.md`.
 6. Insert a new row into `backlog/BACKLOG.md`'s Priority order table at the position matching that
-   tier (near similarly-tiered existing rows), renumbering subsequent rows sequentially.
+   tier (near similarly-tiered existing rows).
 7. Report the created file path and its assigned position in the priority table.

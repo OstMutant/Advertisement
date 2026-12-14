@@ -1,25 +1,29 @@
 /* ── Header ──────────────────────────────────────────────────────────────────
  * Description: Flow helpers for the Category reference-data domain -- switching to the
- *   Reference Data / Categories tab, creating a category through its overlay form, selecting an
- *   item in any vaadin-multi-select-combo-box via shadow-DOM traversal (also reused outside the
+ *   Reference Data / Categories tab, creating a category through its overlay form, narrowing a category or city list to the entries a name finds, selecting an
+ *   item in any vaadin-multi-select-combo-box by typing its label (also reused outside the
  *   advertisement form, e.g. the provider-profile overlay's own category combo box), and
  *   asserting category names/chips (including deleted/struck-through state) appear on a card,
  *   view overlay, or activity diff.
  * Usage: None -- a library only, required by spec files (see Input).
- * Uses: ../_helpers (screenshot).
+ * Uses: ../_helpers (screenshot, notification), ./filter.flow (applyFilter, clearFilter, waitForVaadin).
  * Env: None.
- * Input: required by 03-marketplace-promotion-flow.spec.js (selectCategoryInAdForm,
- *   assertViewOverlayHasDeletedCategory, assertActivityDiffHasStruckThroughCategory),
+ * Input: required by 03-marketplace-promotion-flow.spec.js (openReferenceDataTab, findTaxons,
+ *   clearTaxonFilter, assertViewOverlayHasDeletedCategory, assertActivityDiffHasStruckThroughCategory),
  *   04-provider-profile-flow.spec.js (selectInMultiSelectComboBox),
  *   05-marketplace-advertisement-flow.spec.js (assertViewOverlayHasCategories),
- *   06-seed-filter-sort-pagination.spec.js (runCreateCategoryFlow); also required internally by
- *   advertisement.flow.js, city.flow.js, delete.flow.js, and seed.flow.js.
- * Outputs: exports openReferenceDataTab, runCreateCategoryFlow, selectInMultiSelectComboBox,
+ *   07-marketplace-delete-flow.spec.js (assertCardHasCategories),
+ *   08-accessibility.spec.js (findTaxons); also required internally by advertisement.flow.js and city.flow.js.
+ * Outputs: exports openReferenceDataTab, findTaxons, clearTaxonFilter, runCreateCategoryFlow, selectInMultiSelectComboBox,
  *   selectCategoryInAdForm, assertCardHasCategories, assertViewOverlayHasCategories,
- *   assertViewOverlayHasDeletedCategory, assertActivityDiffHasStruckThroughCategory.
+ *   assertViewOverlayHasDeletedCategory, assertActivityDiffHasStruckThroughCategory, and the locators
+ *   taxonLocaleContent, taxonRowName, categoryOverlay, categoryManagementView.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
-const { screenshot } = require('../_helpers');
+const { screenshot, notification } = require('../_helpers');
+const { applyFilter, clearFilter, waitForVaadin } = require('./filter.flow');
+
+const TAXON_NAME_PLACEHOLDER = /name\.\.\.|назва\.\.\./i;
 
 /**
  * Navigates to the Reference Data tab, then (re-)selects the Categories sub-tab.
@@ -27,10 +31,52 @@ const { screenshot } = require('../_helpers');
  * @returns {Promise<void>}
  */
 async function openReferenceDataTab(page) {
-  await page.locator('.main-tabs').getByRole('tab', { name: /Reference Data|Довідникові дані/i }).click();
+  await page.locator('.main-tabs').getByRole('tab', { name: /Reference Data|Довідник/i }).click();
   // Sub-tabs retain their last selection across visibility toggles — reselect Categories explicitly.
   await page.locator('.reference-data-sub-tabs').getByRole('tab', { name: /Categories|Категорії/i }).click();
-  await page.locator('.category-management-view').waitFor({ timeout: 5000 });
+  await categoryManagementView(page).waitFor({ timeout: 5000 });
+}
+
+/** Opens the category or city list's query panel when it is closed and returns the list's view. */
+async function openTaxonQuery(page, domain) {
+  const view = page.locator(`.${domain}-management-view`);
+  const nameField = view.getByPlaceholder(TAXON_NAME_PLACEHOLDER).first();
+  if (!await nameField.isVisible()) await view.locator('.query-status-bar').click();
+  await nameField.waitFor({ state: 'visible', timeout: 5000 });
+  return view;
+}
+
+/**
+ * Narrows a category or city list to the entries whose name contains the text, so an entry is found
+ * whatever page it would otherwise be on.
+ * @param {import('@playwright/test').Page} page
+ * @param {'category'|'city'} domain
+ * @param {string} name part of a name in any language.
+ * @param {'Deleted'|'All'} [state] when left out, the state filter stays as it is.
+ * @returns {Promise<import('@playwright/test').Locator>} the list's view.
+ */
+async function findTaxons(page, domain, name, state) {
+  const view = await openTaxonQuery(page, domain);
+  // The placeholder matches the field host as well as its input, so only the textbox is filled.
+  await view.getByRole('textbox').and(view.getByPlaceholder(TAXON_NAME_PLACEHOLDER)).fill(name);
+  if (state) {
+    await view.getByRole('combobox').and(view.getByPlaceholder(/^(active|активні)$/i)).click();
+    await page.getByRole('option', { name: state, exact: true }).click();
+  }
+  await waitForVaadin(page);
+  await applyFilter(page, `.${domain}-management-view .taxon-query-block`);
+  return view;
+}
+
+/**
+ * Returns a category or city list to its default filter and sort: active entries by name.
+ * @param {import('@playwright/test').Page} page
+ * @param {'category'|'city'} domain
+ * @returns {Promise<void>}
+ */
+async function clearTaxonFilter(page, domain) {
+  await openTaxonQuery(page, domain);
+  await clearFilter(page, `.${domain}-management-view .taxon-query-block`);
 }
 
 /**
@@ -48,11 +94,11 @@ async function openReferenceDataTab(page) {
  */
 async function runCreateCategoryFlow(page, expect, { nameEn, descriptionEn, nameUk, descriptionUk, screenshotPrefix }) {
   await openReferenceDataTab(page);
-  await page.locator('.category-management-view').getByRole('button', { name: /add new|додати/i }).click();
-  const overlay = page.locator('.category-overlay');
+  await categoryManagementView(page).getByRole('button', { name: /add new|додати/i }).click();
+  const overlay = categoryOverlay(page);
   await overlay.waitFor({ timeout: 5000 });
 
-  const localeContents = overlay.locator('.taxon-locale-content');
+  const localeContents = taxonLocaleContent(overlay);
   await localeContents.nth(0).getByRole('textbox', { name: /name|назва/i }).fill(nameEn);
   await localeContents.nth(0).getByRole('textbox', { name: /description|опис/i }).fill(descriptionEn);
   await localeContents.nth(1).getByRole('textbox', { name: /name|назва/i }).fill(nameUk);
@@ -61,135 +107,42 @@ async function runCreateCategoryFlow(page, expect, { nameEn, descriptionEn, name
   if (screenshotPrefix) await screenshot(page, `${screenshotPrefix}-form`);
 
   await overlay.getByRole('button', { name: /зберегти|save/i }).click();
-  await expect(page.locator('vaadin-notification-card')).toBeVisible({ timeout: 5000 });
-  await page.locator('vaadin-notification-card').getByRole('button').click();
+  await expect(notification(page)).toBeVisible({ timeout: 5000 });
+  await notification(page).getByRole('button').click();
   await overlay.getByRole('button', { name: /cancel|скасувати/i }).click();
   await overlay.waitFor({ state: 'hidden', timeout: 8000 });
-  await expect(page.locator('.taxon-row-name', { hasText: nameEn })).toBeVisible({ timeout: 5000 });
+  const view = await findTaxons(page, 'category', nameEn);
+  await expect(view.getByText(nameEn, { exact: true })).toBeVisible({ timeout: 5000 });
 
   if (screenshotPrefix) await screenshot(page, `${screenshotPrefix}-created`);
 }
 
-// Waits for Vaadin server round-trips to settle (same pattern as waitForVaadin in filter.flow.js).
-async function waitForVaadinIdle(page) {
-  await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
-  await page.waitForFunction(() => {
-    if (window.Vaadin?.Flow?.clients) {
-      const clients = Object.values(window.Vaadin.Flow.clients);
-      if (clients.some(c => typeof c.isActive === 'function' && c.isActive())) return false;
-    }
-    return true;
-  }, { timeout: 8000 });
-}
-
 /**
- * Selects an item in any vaadin-multi-select-combo-box, piercing shadow DOM and scrolling the
- * virtual list as needed to find the item by its exact label.
+ * Toggles an item of any vaadin-multi-select-combo-box: a selected one is removed with its chip's
+ * button, another one is selected by typing its label and clicking the suggestion with exactly that label.
  * @param {import('@playwright/test').Page} page
  * @param {import('@playwright/test').Locator} comboBox the vaadin-multi-select-combo-box itself.
- * @param {string} itemLabel exact item label to select.
+ * @param {string} itemLabel exact item label.
  * @returns {Promise<void>}
  */
 async function selectInMultiSelectComboBox(page, comboBox, itemLabel) {
-  // Click input to open the dropdown — blurs title/description so Vaadin syncs their values
-  // to the server before we interact with the combo box.
-  await comboBox.getByRole('combobox').click();
-  await waitForVaadinIdle(page);
-  await page.locator('vaadin-multi-select-combo-box-overlay[opened]').first().waitFor({ state: 'visible', timeout: 5000 });
-  // The combo-box-overlay is a child overlay appended inside the parent advertisement overlay's
-  // shadow root, not in document.body — document.querySelector does not pierce shadow DOM.
-  // We traverse all shadow roots to find it, then click the item by its label property.
-  // Avoids keyboard typing — per-character input events trigger binder validation that can
-  // mark the Set<Long> field invalid while the text "CategoryName" is still in the input.
-  // For large lists Vaadin's virtual scroller only renders visible items, so we scroll the
-  // dropdown to bring the target item into the DOM before searching.
-  const result = await page.evaluate(async (name) => {
-    function shadowFind(root, selector) {
-      const el = root.querySelector(selector);
-      if (el) return el;
-      for (const child of root.querySelectorAll('*')) {
-        if (child.shadowRoot) {
-          const found = shadowFind(child.shadowRoot, selector);
-          if (found) return found;
-        }
-      }
-      return null;
-    }
-    function findItem(root, label) {
-      if (!root) return null;
-      for (const tag of ['vaadin-multi-select-combo-box-item', 'vaadin-combo-box-item']) {
-        for (const el of root.querySelectorAll(tag)) {
-          if (el.label === label) return el;
-        }
-      }
-      for (const child of root.querySelectorAll('*')) {
-        if (child.shadowRoot) {
-          const found = findItem(child.shadowRoot, label);
-          if (found) return found;
-        }
-      }
-      return null;
-    }
-    // Find ALL overlay instances (there may be multiple — pick the opened/visible one).
-    function shadowFindAll(root, selector, acc = []) {
-      acc.push(...root.querySelectorAll(selector));
-      for (const child of root.querySelectorAll('*')) {
-        if (child.shadowRoot) shadowFindAll(child.shadowRoot, selector, acc);
-      }
-      return acc;
-    }
-    const allOverlays = shadowFindAll(document, 'vaadin-multi-select-combo-box-overlay');
-    const overlayEl = allOverlays.find(o => o.hasAttribute('opened') || o.getBoundingClientRect().height > 0) || allOverlays[0];
-    if (!overlayEl) return { found: false, debug: `overlay not found; total=${allOverlays.length}` };
-
-    // Items may be in shadow root, light DOM, or in slot.assignedElements().
-    const sr = overlayEl.shadowRoot;
-    const slot = sr?.querySelector('slot');
-    const assigned = slot ? [...slot.assignedElements({ flatten: true })] : [];
-    const allRoots = [sr, overlayEl, ...assigned.map(e => e.shadowRoot).filter(Boolean), ...assigned];
-
-    // First attempt — item may already be visible in the current viewport.
-    let item = null;
-    for (const root of allRoots) {
-      item = findItem(root, name);
-      if (item) break;
-    }
-
-    // If not found, scroll the virtual scroller to bring the item into the DOM.
-    if (!item) {
-      const scroller = assigned.find(e => e.tagName?.toLowerCase().includes('scroller'));
-      if (scroller) {
-        const itemHeight = 36;
-        const totalCount = scroller.items?.length ?? 50;
-        for (let step = 1; step <= totalCount && !item; step++) {
-          scroller.scrollTop = step * itemHeight;
-          await new Promise(r => requestAnimationFrame(r));
-          for (const root of allRoots) {
-            item = findItem(root, name);
-            if (item) break;
-          }
-        }
-      }
-    }
-
-    if (!item) {
-      return { found: false, debug: JSON.stringify({
-        overlayCount: allOverlays.length,
-        opened: overlayEl.hasAttribute('opened'),
-        srTags: sr ? [...sr.querySelectorAll('*')].map(c => c.tagName).slice(0, 30) : [],
-        assignedTags: assigned.map(e => e.tagName),
-        assignedLabels: assigned.map(e => e.label || e.textContent?.trim().slice(0, 20)),
-      }) };
-    }
-    item.click();
-    return { found: true };
-  }, itemLabel);
-
-  if (!result.found) throw new Error(`Item "${itemLabel}" not found. DOM: ${result.debug}`);
-  await waitForVaadinIdle(page);
-  await page.keyboard.press('Escape');
+  // Focusing the input blurs title/description, so Vaadin syncs their values before the change.
+  const input = comboBox.getByRole('combobox');
+  await input.click();
+  await waitForVaadin(page);
+  const selected = await comboBox.evaluate((el, label) => (el.selectedItems || []).some(i => i.label === label), itemLabel);
+  if (selected) {
+    // Clicking a selected suggestion found by its typed label leaves it selected.
+    await page.keyboard.press('Escape');
+    await comboBox.locator(`vaadin-multi-select-combo-box-chip[title="${itemLabel}"] [part="remove-button"]`).click();
+  } else {
+    await input.fill(itemLabel);
+    await page.getByRole('option', { name: itemLabel, exact: true }).click();
+    await waitForVaadin(page);
+    await page.keyboard.press('Escape');
+  }
   await page.locator('vaadin-multi-select-combo-box-overlay[opened]').first().waitFor({ state: 'hidden', timeout: 5000 });
-  await waitForVaadinIdle(page);
+  await waitForVaadin(page);
 }
 
 /**
@@ -273,8 +226,63 @@ async function assertActivityDiffHasStruckThroughCategory(page, expect, changes,
   if (screenshotName) await screenshot(page, screenshotName);
 }
 
+/**
+ * The name and description fields of one language tab of a category or city form, inside the given scope.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the '.taxon-locale-content' elements inside the scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function taxonLocaleContent(scope) {
+  return scope.locator('.taxon-locale-content');
+}
+
+/**
+ * The name of the rows of a category or city list, inside the given scope; the options of locator (for example hasText) narrow it.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the '.taxon-row-name' elements inside the scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @param {object} [options] the options of `locator`, for example `{ hasText }`.
+ * @returns {import('@playwright/test').Locator}
+ */
+function taxonRowName(scope, options) {
+  return scope.locator('.taxon-row-name', options);
+}
+
+/**
+ * The category form overlay, inside the given scope.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the '.category-overlay' elements inside the scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function categoryOverlay(scope) {
+  return scope.locator('.category-overlay');
+}
+
+/**
+ * The category management page of the Reference Data tab, inside the given scope.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the '.category-management-view' elements inside the scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function categoryManagementView(scope) {
+  return scope.locator('.category-management-view');
+}
+
 module.exports = {
   openReferenceDataTab,
+  findTaxons,
+  clearTaxonFilter,
   runCreateCategoryFlow,
   selectInMultiSelectComboBox,
   selectCategoryInAdForm,
@@ -282,4 +290,5 @@ module.exports = {
   assertViewOverlayHasCategories,
   assertViewOverlayHasDeletedCategory,
   assertActivityDiffHasStruckThroughCategory,
+  taxonLocaleContent, taxonRowName, categoryOverlay, categoryManagementView,
 };

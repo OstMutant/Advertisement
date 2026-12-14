@@ -17,6 +17,7 @@ import org.ost.platform.audit.api.AuditableSnapshot;
 import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.taxon.spi.TaxonPort;
+import org.ost.platform.user.spi.UserAuthorizationPort;
 import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -107,8 +108,7 @@ class ArchitectureRulesTest {
     @ArchTest
     static final ArchRule starters_must_not_depend_on_vaadin =
             noClasses().that().resideInAnyPackage(
-                            "org.ost.audit..", "org.ost.attachment..", "org.ost.user..",
-                            "org.ost.advertisement..", "org.ost.taxon..", "org.ost.apikey..")
+                            STARTER_PACKAGES.stream().map(p -> p + "..").toArray(String[]::new))
                     .should().dependOnClassesThat().resideInAPackage("com.vaadin..")
                     .because("starters have no Vaadin dependency — UI code lives only in "
                             + "marketplace-app, see each starter's rules file under .claude/rules/, \"Key constraints\"");
@@ -124,7 +124,8 @@ class ArchitectureRulesTest {
 
     // The forwarder SPIs live in org.ost.orchestrator.spi, not platform-commons: see .claude/rules/marketplace-orchestrator.md "Forwarder SPI pattern".
     private static final List<String> ORCHESTRATOR_HOOK_ALLOWLIST = List.of(
-            "UiLabelHook", "SessionActorHook", "UiLocaleHook", "SettingsChangeHook", "CurrentUserHook");
+            "UiLabelHook", "SessionActorHook", "UiLocaleHook", "SettingsChangeHook", "CurrentUserHook",
+            "CurrentUserChangeHook", "CredentialScopeHook");
 
     @ArchTest
     static final ArchRule hooks_live_only_in_platform_commons =
@@ -140,7 +141,7 @@ class ArchitectureRulesTest {
                             + "sees the type regardless of which starters are present — see "
                             + ".claude/rules/platform-commons.md \"Why ports and hooks must live in "
                             + "platform-commons\". UiLabelHook/SessionActorHook/UiLocaleHook/"
-                            + "SettingsChangeHook/CurrentUserHook are allow-listed above: called only by "
+                            + "SettingsChangeHook/CurrentUserHook/CurrentUserChangeHook/CredentialScopeHook are allow-listed above: used only by "
                             + "the mandatory marketplace-orchestrator dependency, never a starter, so they live in "
                             + "org.ost.orchestrator.spi.");
 
@@ -156,8 +157,16 @@ class ArchitectureRulesTest {
                         }
                     })
                     .because("marketplace-app and marketplace-rest-api should have zero direct "
-                            + "*Port/*Hook usage from platform-commons — cross-domain composition "
+                            + "dependencies on a platform-commons *.spi package — cross-domain composition "
                             + "routes through marketplace-orchestrator instead, see .claude/rules/marketplace-orchestrator.md \"Key constraints\".");
+
+    @ArchTest
+    static final ArchRule only_authorization_service_asks_the_user_authorization_port =
+            noClasses().that().resideInAnyPackage("org.ost.orchestrator..", "org.ost.restapi..", "org.ost.marketplace..")
+                    .and().doNotHaveFullyQualifiedName("org.ost.orchestrator.services.AuthorizationService")
+                    .should().dependOnClassesThat().areAssignableTo(UserAuthorizationPort.class)
+                    .because("a role decided straight from the port skips the delegated-pass check of AuthorizationService, "
+                            + "see .claude/rules/marketplace-orchestrator.md \"Key constraints\"");
 
     @ArchTest
     static final ArchRule no_class_level_preauthorize_on_services =
@@ -219,7 +228,7 @@ class ArchitectureRulesTest {
                     .should().dependOnClassesThat().resideInAPackage("java.util.stream..")
                     .orShould().dependOnClassesThat().resideInAnyPackage(
                             "com.fasterxml.jackson.databind..", "com.fasterxml.jackson.core..", "tools.jackson..")
-                    .because("*PortImpl/*HookImpl classes are pure delegation, no business logic and no Jackson "
+                    .because("*PortImpl/*HookImpl classes are pure delegation: no stream pipelines and no Jackson "
                             + "serialization (annotations excepted) — "
                             + "see .claude/rules/platform-commons.md \"Hook and Port Implementation Rules\". "
                             + "Coordination-layer implementations use the Default*Port naming instead "
@@ -260,7 +269,7 @@ class ArchitectureRulesTest {
                         public boolean test(JavaClass input) {
                             String pkg = input.getPackageName();
                             return STARTER_PACKAGES.stream().anyMatch(p -> pkg.matches(
-                                    Pattern.quote(p) + "\\.(util|services|repository)(\\..*)?"));
+                                    Pattern.quote(p) + "(\\..*)?\\.(util|services|repository)(\\..*)?"));
                         }
                     })
                     .because("marketplace/orchestrator/marketplace-rest-api may import from starters "

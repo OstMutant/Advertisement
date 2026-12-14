@@ -24,7 +24,7 @@
 
 **Verified:** 2026-11-15
 
-**Applied:** 2
+**Applied:** 3
 
 **Also affects:** marketplace-orchestrator, marketplace-app, marketplace-rest-api, marketplace-mcp, feedback-spring-boot-starter, provider-profile-spring-boot-starter, promotion-spring-boot-starter
 
@@ -250,6 +250,10 @@ listing) that does not exist today.
 ## ADR-001: Package restructure — core / audit / attachment / user / advertisement
 **Status:** Accepted
 
+**Applied:** 1
+
+**Verified:** 2026-12-03
+
 **Context:** The old flat structure mixed audit, attachment, and shared types in `events.*`
 with no clear ownership, making it impossible to tell which package belonged to which subsystem.
 
@@ -276,7 +280,7 @@ user.dto       — UserDto, UserFilterDto, UserProfileDto, UserSettingsDto,
                  UserSnapshotDto, SettingsSnapshotDto, SignUpDto
 user.model     — Role
 user.spi       — UserPort, UserAccountPort, UserAuthorizationPort, UserPreferencesPort,
-                 AuthenticatedPrincipal, UserSettingsChangedHook
+                 UserIdentityPort, UserSettingsChangedHook
 
 advertisement.dto  — AdvertisementInfoDto, AdvertisementFilterDto,
                      AdvertisementSaveDto, AdvertisementSnapshotDto
@@ -316,7 +320,9 @@ facades and passive marker types — two very different things demanding differe
 
 ## ADR-003: SPI naming convention — Port and Hook suffixes
 **Status:** Accepted
-**Verified:** 2026-11-15
+
+**Applied:** 1
+**Verified:** 2026-12-03
 
 **Context:** The initial 7-suffix convention (`*Extension`, `*Consumer`, `*Provider`, `*Resolver`,
 `*Checker`, `*Binding`) created too many distinctions with no practical difference in implementation
@@ -330,7 +336,7 @@ strategy.
 | `*Hook` | starter → marketplace | Starter calls back for domain data, events, or UI contributions |
 
 Current `*Port` interfaces: `AuditPort`, `AttachmentPort`, `AttachmentAuditPort`, `UserPort`,
-`UserAccountPort`, `UserAuthorizationPort`, `UserPreferencesPort`, `AdvertisementPort`, `TaxonPort`,
+`UserAccountPort`, `UserAuthorizationPort`, `UserPreferencesPort`, `UserIdentityPort`, `AdvertisementPort`, `TaxonPort`,
 `ProviderProfilePort`, `ApiKeyPort`, `ContactPort`, `FeedbackPort`, `PromotionPlacementPort`.
 Current `*Hook` interfaces: `CurrentActorHook`, `AuditDomainHook`, `AuditActivityEnrichHook`,
 `UserSettingsChangedHook`.
@@ -347,30 +353,29 @@ Current `*Hook` interfaces: `CurrentActorHook`, `AuditDomainHook`, `AuditActivit
 
 ---
 
-## ADR-004: Shared kernel — contracts only, no implementations
+## ADR-004: Shared kernel — contracts and the small utilities several modules share, no Spring beans
 **Status:** Accepted
-**Changed:** 2026-11-15
+
+**Applied:** 1
+**Changed:** 2026-12-10
 
 **Context:** Every module depends on `platform-commons`. If it pulled in Spring Boot or any
 framework, every module would inherit that transitive dependency — including `query-lib` which
 is intentionally framework-free.
 
-**Decision:** `platform-commons` contains only contracts: DTOs, SPI interfaces, annotations,
-and domain model records. It declares `spring-data-commons` and `spring-boot-autoconfigure`, and some
-types (`ComponentFactory`, `CleanupProperties`, several Ports) import Spring types. No Vaadin, no
-Spring beans, no autoconfiguration.
+**Decision:** `platform-commons` contains the contracts — DTOs, SPI interfaces, annotations and domain model records — and the small utility classes that more than one module uses and that need no Spring bean, such as `RateLimiter` and `InMemoryCounter` (the memory fallback every starter needs to run alone) and `YoutubeUtil`; a class only one module needs lives in that module. It declares `spring-data-commons`, `spring-boot-autoconfigure` and Caffeine (for `InMemoryCounter`), and some types (`ComponentFactory`, `CleanupProperties`, several Ports) import Spring types. No Vaadin, no Spring beans, no autoconfiguration.
 
-**Consequences:** Rejected: placing conditional Spring annotations or beans in this module —
-contracts declare no Spring bean and carry no autoconfiguration.
+**Consequences:** Rejected: placing conditional Spring annotations or beans in this module — the kernel declares no Spring bean and carries no autoconfiguration; an implementation beyond the memory fallback, such as the database counters, lives in its own starter.
 
 **History:**
 - 2026-11-15: was pure Java with no Spring Boot dependency; now declares `spring-data-commons` and `spring-boot-autoconfigure` and some contract types import Spring, still with no Vaadin and no Spring beans
+- 2026-12-10: was contracts only; now the contracts and the small utility classes that more than one module uses and that need no Spring bean (`RateLimiter` and `InMemoryCounter` among them); reason: the memory fallback of the shared counters has to live where every starter can reach it, and the module's rules already allow utilities used by two or more modules.
 
 ---
 
 ## ADR-006: ComponentFactory<T> — typed wrapper over ObjectProvider<T>
 **Status:** Accepted
-**Applied:** 1
+**Applied:** 2
 **Verified:** 2026-11-11
 
 **Context:** Optional starter dependencies in marketplace-app need typed, ergonomic access
@@ -690,6 +695,8 @@ is in hand). `DefaultAuditPort.getSnapshotContent()` forwards `targetClass` stra
 
 ## ADR-024: Snapshot schema versioning — a real `schemaVersion` field everywhere, no reflection
 **Status:** Accepted
+
+**Applied:** 1
 **Verified:** 2026-11-15
 
 **Context:** Field renames or type changes in `AuditableSnapshot` implementations (and in the
@@ -792,7 +799,9 @@ findings, grouped together since both touch this module's own naming/package rul
 
 **Status:** Accepted
 
-**Applied:** 1
+**Verified:** 2026-12-03
+
+**Applied:** 2
 
 **Also affects:** user-spring-boot-starter
 
@@ -811,7 +820,7 @@ span two concerns and inject two ports — not a sign the split is wrong, just t
 flows touch two bounded contexts in one user action.
 
 **Decision:** `UserPort` (platform-commons) split into 4 interfaces, same `org.ost.platform.user.spi`
-package: `UserPort` (narrowed to query only), `UserAccountPort` (save/delete/register/refresh),
+package: `UserPort` (narrowed to query only), `UserAccountPort` (save/delete/register/purge),
 `UserAuthorizationPort` (isAdmin/isModerator/isOwner), `UserPreferencesPort` (settings/locale, plus
 a new `findLocale(Long)` for a future admin-views-another-user case). `UserPortImpl` (starter) split
 into 4 correspondingly-named thin-delegation impl classes; `UserAutoConfiguration` gained 3 more

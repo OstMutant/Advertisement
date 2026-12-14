@@ -1,5 +1,6 @@
 package org.ost.marketplace.ui.views.main.header.account;
 
+import lombok.extern.slf4j.Slf4j;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
@@ -22,6 +23,7 @@ import org.ost.marketplace.ui.views.components.overlay.AbstractViewOverlayModeHa
 import org.ost.marketplace.ui.views.components.overlay.BreadcrumbStep;
 import org.ost.marketplace.ui.views.components.dialogs.ConfirmActionDialog;
 import org.ost.marketplace.ui.views.rules.I18nParams;
+import org.ost.marketplace.ui.views.services.CreationChannelBadgeService;
 import org.ost.marketplace.ui.views.services.NotificationService;
 import org.ost.marketplace.ui.views.utils.TaxonChipRowUtil;
 import org.ost.orchestrator.services.AuditQueryService;
@@ -45,6 +47,7 @@ import java.util.stream.Collectors;
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
 /** Provider Profile section in View mode, the default entry point; shows an empty state with Create when no profile exists. */
+@Slf4j
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor
@@ -72,6 +75,7 @@ public class ProviderProfileViewModeHandler extends AbstractViewOverlayModeHandl
     private final AuditQueryService          auditQueryService;
     private final EntityActivityOverlay      entityActivityOverlay;
     private final TaxonLookupService         taxonLookupService;
+    private final CreationChannelBadgeService creationChannelBadgeService;
     private final LocaleProvider             localeProvider;
     @Getter
     private final I18nService                i18nService;
@@ -127,6 +131,7 @@ public class ProviderProfileViewModeHandler extends AbstractViewOverlayModeHandl
         TaxonChipRowUtil.buildChipRow(card, taxons, TaxonType.CITY, "provider-profile-city-chips",
                 "provider-profile-city-chip", getValue(PROVIDER_PROFILE_OVERLAY_FIELD_CITY));
         card.add(kindBadge);
+        creationChannelBadgeService.addForProviderProfile(card, profile.getId());
         card.add(metaPanelFactory.build(EntityMetaPanel.Parameters.overlay(profile.getCreatedAt(), profile.getUpdatedAt())));
         return card;
     }
@@ -219,8 +224,9 @@ public class ProviderProfileViewModeHandler extends AbstractViewOverlayModeHandl
                         providerProfileSaveService.delete(profile.getId(), access.getCurrentUserId(), profile.getVersion());
                         notificationService.success(PROVIDER_PROFILE_VIEW_NOTIFICATION_DELETED);
                         params.getOnDeleted().run();
-                    } catch (Exception _) {
-                        notificationService.error(PROVIDER_PROFILE_VIEW_NOTIFICATION_DELETE_ERROR);
+                    } catch (Exception e) {
+                        log.error("Failed to delete provider profile", e);
+                        notificationService.failure(PROVIDER_PROFILE_VIEW_NOTIFICATION_DELETE_ERROR, e);
                     }
                 }
         ).open();

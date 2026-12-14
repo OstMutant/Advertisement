@@ -5,6 +5,7 @@ other modules' files and cross-listed here via their own `**Also affects:**` tag
 Do not hand-edit this file — add `**Also affects:** provider-profile-spring-boot-starter` to the real ADR in its
 home file instead, then regenerate via `bash docs/architecture/scripts/generate-architecture-model.sh`.
 
+- [ADR-107 (marketplace-app)](../marketplace-app/DECISIONS.md) — How an entry was created is stored beside the entity and shown only to moderators and administrators
 - [ADR-075 (marketplace-app)](../marketplace-app/DECISIONS.md) — Providers public catalog — OG/sitemap/deep-link pattern applied to a second domain, view-only catalog overlay
 - [ADR-036 (platform-commons)](../platform-commons/DECISIONS.md) — `TaxonPort` exposes a typed SQL predicate; the default-method allowance stays for calls to the interface's own methods
 - [ADR-035 (platform-commons)](../platform-commons/DECISIONS.md) — Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer

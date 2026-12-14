@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Description: creates the user_information and user_preferences tables with their index, the role check constraint, the email check constraint and the foreign key, then once, on an empty user table with an administrator configured, the first administrator account. -->
+<!-- Description: creates the user_information, user_preferences and user_external_identity tables with the user and identity indexes, the identity unique constraints, the role check constraint, the email check constraint and the foreign key, then once, on an empty user table with an administrator configured, the first administrator account and its settings row. -->
 <databaseChangeLog
         xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -10,7 +10,7 @@
 
         <!-- ── user_information ────────────────────────────────────────────── -->
         <createTable tableName="user_information"
-                      remarks="Registration always creates a USER; the one ADMIN account is inserted by changeSet 02-bootstrap-administrator from the configured address and password hash, and a later administrator is made by an administrator. locale/settings moved out to user_preferences -- see marketplace-app/DECISIONS.md ADR-070.">
+                      remarks="Registration always creates a USER; the one ADMIN account is inserted by changeSet 02-bootstrap-administrator from the configured address and password hash, and a later administrator is made by an administrator.">
             <column name="id" type="BIGSERIAL" remarks="Auto-increment">
                 <constraints primaryKey="true" nullable="false"/>
             </column>
@@ -28,7 +28,7 @@
                 <constraints nullable="false"/>
             </column>
             <column name="updated_at" type="TIMESTAMP WITH TIME ZONE" remarks="Last profile update"/>
-            <column name="version" type="BIGINT" defaultValueNumeric="0" remarks="Optimistic-lock counter, checked by Spring Data via @Version on UserEditableFields (profile edits save through editableFieldsCrud)">
+            <column name="version" type="BIGINT" defaultValueNumeric="0" remarks="Optimistic-lock counter, checked by Spring Data via @Version on User and on UserEditableFields (profile edits save through editableFieldsCrud)">
                 <constraints nullable="false"/>
             </column>
             <column name="deleted_at" type="TIMESTAMP WITH TIME ZONE" remarks="Soft-delete timestamp"/>
@@ -74,8 +74,8 @@
                 <constraints nullable="false" unique="true"/>
             </column>
             <column name="locale" type="VARCHAR(10)" remarks="BCP-47 language tag (e.g., 'en', 'uk')"/>
-            <column name="settings" type="JSONB" defaultValue='{"adsPageSize":20,"usersPageSize":20,"timelinePageSize":20,"providerProfilesPageSize":20,"feedbackPageSize":20,"moderationPageSize":20,"version":0}'
-                    remarks="Pagination defaults; own optimistic-lock version embedded in the JSONB, not a SQL column -- see marketplace-app/DECISIONS.md ADR-044 (superseded by ADR-070)">
+            <column name="settings" type="JSONB" defaultValue='{"adsPageSize":20,"usersPageSize":20,"timelinePageSize":20,"providerProfilesPageSize":20,"feedbackPageSize":20,"moderationPageSize":20,"taxonPageSize":20,"version":0}'
+                    remarks="Pagination defaults; own optimistic-lock version embedded in the JSONB, not a SQL column">
                 <constraints nullable="false"/>
             </column>
             <column name="created_at" type="TIMESTAMP WITH TIME ZONE" defaultValueComputed="NOW()" remarks="Row creation timestamp">
@@ -86,7 +86,41 @@
 
     </changeSet>
 
-    <!-- Inserts the account only while the user table is empty; runOnChange lets a changed address or hash re-run the check without a checksum error, and a table with accounts is left untouched. The changelog parameters come from marketplace.registration.bootstrap-admin-email and bootstrap-admin-password-hash (UserAutoConfiguration). -->
+    <changeSet id="01-user-external-identity-schema" author="ostap">
+
+        <!-- ── user_external_identity ──────────────────────────────────────── -->
+        <createTable tableName="user_external_identity"
+                      remarks="Maps the identity a token issuer names (issuer and subject) to a local account, so a signed pass resolves to a user. A user has at most one row per issuer; the rows are removed when the account is deleted.">
+            <column name="id" type="BIGSERIAL" remarks="Auto-increment">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="issuer" type="VARCHAR(255)" remarks="Identifier of the token issuer that names the subject">
+                <constraints nullable="false"/>
+            </column>
+            <column name="subject" type="VARCHAR(255)" remarks="Identifier of the account as this issuer names it; the site's own issuer uses a random UUID, never the e-mail or the numeric id">
+                <constraints nullable="false"/>
+            </column>
+            <column name="actor_id" type="BIGINT" remarks="The local account this identity belongs to. References user_information(id), no FK">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP WITH TIME ZONE" defaultValueComputed="NOW()" remarks="Row creation timestamp">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addUniqueConstraint tableName="user_external_identity" columnNames="issuer, subject"
+                             constraintName="uq_user_external_identity_issuer_subject"/>
+
+        <addUniqueConstraint tableName="user_external_identity" columnNames="issuer, actor_id"
+                             constraintName="uq_user_external_identity_issuer_actor"/>
+
+        <createIndex indexName="idx_user_external_identity_actor" tableName="user_external_identity">
+            <column name="actor_id"/>
+        </createIndex>
+
+    </changeSet>
+
+    <!-- Inserts the account only while the user table is empty; runOnChange lets a changed address or hash re-run the check. -->
     <changeSet id="02-bootstrap-administrator" author="ostap" runOnChange="true">
         <preConditions onFail="MARK_RAN">
             <changeLogPropertyDefined property="bootstrapAdminEmail"/>

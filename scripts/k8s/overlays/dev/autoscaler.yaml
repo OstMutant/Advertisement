@@ -1,0 +1,40 @@
+# Description: The HorizontalPodAutoscaler "app" for local verification -- two to three replicas, one more
+#   when the pods use over 70% of their CPU request or over 55% of their memory request (about 1.1 GiB,
+#   as the heap is capped at half of the 2Gi limit, so a higher memory target would never be reached),
+#   and back one at a time after 120 s below the targets.
+# Usage: included by this overlay.
+# Env: None.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: app
+  labels:
+    app.kubernetes.io/name: app
+    app.kubernetes.io/part-of: advertisement
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: app
+  minReplicas: 2
+  maxReplicas: 3
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 55
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 120
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 60

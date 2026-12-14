@@ -5,8 +5,10 @@ import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
 import org.ost.platform.audit.spi.AuditPort;
 import org.ost.platform.core.ComponentFactory;
-import org.ost.platform.core.FailureRateLimiter;
 import org.ost.platform.core.LastAdministratorException;
+import org.ost.platform.core.RateLimitDefinition;
+import org.ost.platform.core.RateLimiter;
+import org.ost.platform.counter.spi.CounterPort;
 import org.ost.platform.user.dto.SignUpDto;
 import org.ost.platform.user.dto.UserDto;
 import org.ost.platform.user.dto.UserFilterDto;
@@ -18,18 +20,18 @@ import org.ost.platform.user.model.Role;
 import org.ost.user.config.RegistrationProperties;
 import org.ost.user.entity.User;
 import org.ost.query.sort.OffsetPageable;
+import org.ost.user.repository.UserExternalIdentityRepository;
 import org.ost.user.repository.UserPreferencesRepository;
 import org.ost.user.repository.UserRepository;
 import org.ost.user.security.UserPrincipal;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.Duration;
@@ -42,35 +44,43 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** User domain logic: filtered queries, registration (every new account is a plain user; rate limits on failed and on successful registrations), profile update, soft-delete, retention purge and security principal refresh. */
+/** User domain logic: filtered queries, registration (every new account is a plain user; rate limits on failed and on successful registrations), profile update, soft-delete and retention purge (both remove the external identities of the account). */
 @Slf4j
 @Service
 @Validated
 public class UserService {
 
-    private static final int MAX_REGISTER_ATTEMPTS = 5;
-
-    private final FailureRateLimiter registerLimiter = new FailureRateLimiter(MAX_REGISTER_ATTEMPTS, Duration.ofMinutes(15));
+    private static final RateLimitDefinition REGISTRATION_FAILURES = new RateLimitDefinition("registration-failures", 5, Duration.ofMinutes(15));
+    private static final String TOO_MANY_FAILURES = "Too many failed registration attempts, try again later";
 
     private final UserRepository            repository;
     private final UserPreferencesRepository preferencesRepository;
+    private final UserExternalIdentityRepository identityRepository;
     private final PasswordEncoder           passwordEncoder;
     private final UserPreferencesService    preferencesService;
     private final ComponentFactory<AuditPort> auditPortFactory;
-    private final FailureRateLimiter        registrationLimiter;
+    private final RateLimiter registerLimiter;
+    private final RateLimiter registrationLimiter;
+    private final TransactionTemplate transactions;
 
     public UserService(@NonNull UserRepository repository,
                        @NonNull UserPreferencesRepository preferencesRepository,
+                       @NonNull UserExternalIdentityRepository identityRepository,
                        @NonNull PasswordEncoder passwordEncoder,
                        @NonNull UserPreferencesService preferencesService,
                        @NonNull ComponentFactory<AuditPort> auditPortFactory,
-                       @NonNull RegistrationProperties registrationProperties) {
+                       @NonNull RegistrationProperties registrationProperties,
+                       @NonNull ComponentFactory<CounterPort> counterPorts,
+                       @NonNull PlatformTransactionManager transactionManager) {
         this.repository = repository;
         this.preferencesRepository = preferencesRepository;
+        this.identityRepository = identityRepository;
         this.passwordEncoder = passwordEncoder;
         this.preferencesService = preferencesService;
         this.auditPortFactory = auditPortFactory;
-        this.registrationLimiter = new FailureRateLimiter(registrationProperties.maxPerHour(), Duration.ofHours(1));
+        this.registerLimiter = RateLimiter.of(REGISTRATION_FAILURES, counterPorts);
+        this.registrationLimiter = RateLimiter.of(new RateLimitDefinition("registrations", registrationProperties.maxPerHour(), Duration.ofHours(1)), counterPorts);
+        this.transactions = new TransactionTemplate(transactionManager);
     }
 
     public List<UserDto> getFiltered(@Valid @NonNull UserFilterDto filter, int page, int size, @NonNull Sort sort) {
@@ -113,6 +123,7 @@ public class UserService {
         if (repository.softDelete(userId, actingUserId) == 0) {
             throw new NoSuchElementException("User " + userId + " not found");
         }
+        identityRepository.deleteByActorId(userId);
         auditPortFactory.ifAvailable(p -> p.captureDeletion(userId, toSnapshot(before), actingUserId));
     }
 
@@ -134,32 +145,41 @@ public class UserService {
     public void purge(@NonNull Set<Long> ids) {
         for (Long id : ids) {
             preferencesRepository.deleteByActorId(id);
+            identityRepository.deleteByActorId(id);
             repository.deleteById(id);
         }
         log.info("User purge finished: purged={}", ids.size());
     }
 
-    @Transactional
+    /** Owns its transaction, so the count of a taken e-mail is committed before the refusal is thrown; callers must not wrap it in one. */
     public void register(@Valid @NonNull SignUpDto dto, @NonNull String clientIp) {
-        registerLimiter.checkAllowed(clientIp, "Too many failed registration attempts, try again later");
+        // Refuses a blocked address before the cost of hashing; the check that counts runs under the lock.
+        registerLimiter.checkAllowed(clientIp, TOO_MANY_FAILURES);
         log.info("User register: email={}", dto.getEmail());
         String passwordHash = passwordEncoder.encode(dto.getPassword());
+        boolean created = transactions.execute(status -> createAccount(dto, passwordHash, clientIp));
+        if (!created) {
+            throw new DuplicateKeyException("The e-mail is already registered");
+        }
+    }
+
+    /** Runs in the registration transaction: the lock, both limit checks, the save or the count of a taken e-mail are one critical section. */
+    private boolean createAccount(SignUpDto dto, String passwordHash, String clientIp) {
         repository.lockRegistrations();
+        registerLimiter.checkAllowed(clientIp, TOO_MANY_FAILURES);
         registrationLimiter.checkAllowed(clientIp, "Too many registrations from this address, try again later");
-        String email = new EmailAddress(dto.getEmail()).value();
+        EmailAddress email = new EmailAddress(dto.getEmail());
+        if (repository.existsByEmail(email)) {
+            registerLimiter.recordFailure(clientIp);
+            return false;
+        }
         User newUser = User.builder()
                 .name(dto.getName().trim())
-                .email(email)
+                .email(email.value())
                 .passwordHash(passwordHash)
                 .role(Role.USER)
                 .build();
-        User saved;
-        try {
-            saved = repository.save(newUser);
-        } catch (DuplicateKeyException ex) {
-            registerLimiter.recordFailure(clientIp);
-            throw ex;
-        }
+        User saved = repository.save(newUser);
         registrationLimiter.recordAttempt(clientIp);
         preferencesRepository.insertDefault(saved.getId());
         UserSettingsDto defaults = UserSettingsDto.defaultSettings();
@@ -167,6 +187,7 @@ public class UserService {
             p.captureCreation(saved.getId(), toSnapshot(saved),                       saved.getId());
             p.captureCreation(saved.getId(), preferencesService.toSettingsSnapshot(defaults), saved.getId());
         });
+        return true;
     }
 
     public Optional<UserDto> findById(@NonNull Long id) {
@@ -178,21 +199,7 @@ public class UserService {
     }
 
     public UserPrincipal toPrincipal(@NonNull User user) {
-        return new UserPrincipal(user, preferencesService.findLocale(user.getId()));
-    }
-
-    public void refreshSecurityContext(@NonNull Long userId) {
-        try {
-            User user = repository.findById(userId).orElseThrow();
-            UserPrincipal principal = toPrincipal(user);
-            Authentication currentAuth = SecurityContextHolder.getContext().getAuthentication();
-            Authentication newAuth = new UsernamePasswordAuthenticationToken(
-                    principal, currentAuth != null ? currentAuth.getCredentials() : null, principal.getAuthorities());
-            SecurityContextHolder.getContext().setAuthentication(newAuth);
-            log.debug("Refreshed security principal for user id={}", userId);
-        } catch (Exception ex) {
-            log.error("Failed to refresh security principal for user id={}", userId, ex);
-        }
+        return new UserPrincipal(user);
     }
 
     public Optional<User> findByEmail(@NonNull EmailAddress email) {

@@ -2,6 +2,7 @@ package org.ost.orchestrator.services;
 
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
+import org.ost.orchestrator.spi.CurrentUserChangeHook;
 import org.ost.platform.user.dto.SignUpDto;
 import org.ost.platform.user.dto.UserDto;
 import org.ost.platform.user.dto.UserFilterDto;
@@ -18,7 +19,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.Optional;
 
-/** Profile and settings read and write; {@link #save} enforces self-or-admin authorization. */
+/** Profile and settings read and write; {@link #save} enforces self-or-admin authorization, and a profile or language write is reported to {@link CurrentUserChangeHook}. */
 @Service
 @RequiredArgsConstructor
 public class UserProfileService {
@@ -27,6 +28,7 @@ public class UserProfileService {
     private final UserAccountPort     accountPort;
     private final UserPreferencesPort preferencesPort;
     private final AuthorizationService authorizationService;
+    private final CurrentUserChangeHook currentUserChangeHook;
 
     public Optional<UserDto> findById(@NonNull Long id) {
         return userPort.findById(id);
@@ -37,20 +39,18 @@ public class UserProfileService {
     }
 
     public void save(@NonNull UserProfileDto dto, @NonNull Long actingUserId) {
-        Optional<UserDto> actor = userPort.findActiveById(actingUserId);
-        if (actor.isEmpty()) {
-            authorizationService.requireCanEditAccount(actingUserId, dto.id());
-            return;
-        }
-        authorizationService.requireCanEditAccount(actor.get(), dto.id());
+        UserDto actor = userPort.findActiveById(actingUserId)
+                .orElseThrow(() -> new AccessDeniedException("User " + actingUserId + " is not an active account"));
+        authorizationService.requireCanEditAccount(actor, dto.id());
 
         // Self-edit reuses the actor row already fetched above instead of fetching it again.
-        Optional<UserDto> target = actingUserId.equals(dto.id()) ? actor : userPort.findById(dto.id());
+        Optional<UserDto> target = actingUserId.equals(dto.id()) ? Optional.of(actor) : userPort.findById(dto.id());
         boolean roleChanged = target.map(existing -> existing.role() != dto.role()).orElse(false);
         if (roleChanged) {
-            authorizationService.requireCanEditRole(actor.get(), dto.id());
+            authorizationService.requireCanEditRole(actor, dto.id());
         }
         accountPort.save(dto, actingUserId);
+        currentUserChangeHook.onUserChanged(dto.id());
     }
 
     public UserSettingsDto loadSettings(@NonNull Long userId) {
@@ -117,14 +117,11 @@ public class UserProfileService {
 
     public void updateLocale(@NonNull Long userId, @NonNull String locale) {
         preferencesPort.updateLocale(userId, locale);
+        currentUserChangeHook.onUserChanged(userId);
     }
 
     /** The user's saved UI language tag, empty when none was ever chosen. */
     public Optional<String> findLocale(@NonNull Long userId) {
         return preferencesPort.findLocale(userId);
-    }
-
-    public void refreshCurrentUserInContext(@NonNull Long userId) {
-        accountPort.refreshCurrentUserInContext(userId);
     }
 }

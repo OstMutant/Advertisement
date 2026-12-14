@@ -394,7 +394,7 @@ class UserApiControllerTest {
 
     private static UserSettingsDto currentSettings() {
         return UserSettingsDto.builder().adsPageSize(20).usersPageSize(20).timelinePageSize(20).providerProfilesPageSize(20)
-                .feedbackPageSize(40).moderationPageSize(50).version(0).build();
+                .feedbackPageSize(40).moderationPageSize(50).taxonPageSize(60).version(0).build();
     }
 
     @Test
@@ -413,7 +413,7 @@ class UserApiControllerTest {
     }
 
     @Test
-    void updateSettings_singleMember_keepsTheOtherFiveAndUsesTheIfMatchVersion() throws Exception {
+    void updateSettings_singleMember_keepsTheOthersAndUsesTheIfMatchVersion() throws Exception {
         UserSettingsDto current = currentSettings().toBuilder().version(3).build();
         when(userProfileService.loadSettings(ACTOR_ID)).thenReturn(current);
 

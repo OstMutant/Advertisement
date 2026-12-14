@@ -145,7 +145,7 @@ class AdvertisementAuditEnrichServiceTest {
 
     @ParameterizedTest
     @MethodSource("unchangedTaxonFieldCases")
-    void mergeMediaChanges_taxonFieldUnchanged_stillAddsResolvedListEntry(
+    void mergeMediaChanges_taxonFieldUnchanged_addsTheResolvedListAsAnUnchangedValue(
             AdvertisementSnapshotDto current, AdvertisementSnapshotDto previous, Set<Long> taxonIds,
             Map<Long, TaxonDto> taxons, String field, ChangeEntry.ListChange.Item expected) {
         when(taxonLookupService.findByIds(taxonIds, Locale.ENGLISH)).thenReturn(taxons);
@@ -160,7 +160,7 @@ class AdvertisementAuditEnrichServiceTest {
         List<AuditTimelineItemDto<AdvertisementSnapshotDto>> result = service.mergeMediaChanges(List.of(item));
 
         assertThat(result.getFirst().changes())
-                .contains(new ChangeEntry.ListChange(field, List.of(expected), List.of(expected)));
+                .contains(new ChangeEntry.ListChange(field, List.of(), List.of(expected)));
     }
 
     @Test

@@ -3,6 +3,7 @@ package org.ost.feedback.config;
 import liquibase.integration.spring.SpringLiquibase;
 import org.ost.platform.feedback.spi.FeedbackPort;
 import org.ost.platform.core.ComponentFactory;
+import org.ost.platform.counter.spi.CounterPort;
 import org.ost.platform.user.spi.UserPort;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -39,6 +40,12 @@ public class FeedbackAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public ComponentFactory<UserPort> userPortFactory(ObjectProvider<UserPort> p) {
+        return new ComponentFactory<>(p);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public ComponentFactory<CounterPort> counterPortFactory(ObjectProvider<CounterPort> p) {
         return new ComponentFactory<>(p);
     }
 }

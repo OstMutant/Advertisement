@@ -152,7 +152,7 @@ public class AdvertisementAuditEnrichService {
                 idToItems(prevId, itemById), idToItems(currId, itemById));
     }
 
-    // Replaces the field's change entry with a list change of resolved items, appending one when the field has a value but no entry.
+    // Replaces the field's change entry with a list change of resolved items; a field with a value but no entry gets one with no previous items, so it is drawn as an unchanged value.
     private static List<ChangeEntry> resolveListField(List<ChangeEntry> changes, String field, boolean hasValue,
                                                        List<ChangeEntry.ListChange.Item> prevItems,
                                                        List<ChangeEntry.ListChange.Item> currItems) {
@@ -163,7 +163,7 @@ public class AdvertisementAuditEnrichService {
         }
         if (!hasValue) return changes;
         List<ChangeEntry> withEntry = new ArrayList<>(changes);
-        withEntry.add(resolved);
+        withEntry.add(new ChangeEntry.ListChange(field, List.of(), currItems));
         return withEntry;
     }
 

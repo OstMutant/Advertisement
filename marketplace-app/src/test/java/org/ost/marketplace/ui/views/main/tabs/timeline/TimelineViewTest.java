@@ -5,11 +5,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.ost.marketplace.services.i18n.I18nService;
 import org.ost.marketplace.services.security.AccessEvaluator;
 import org.ost.marketplace.ui.query.QueryStatusBar;
 import org.ost.marketplace.ui.views.components.PaginationBar;
 import org.ost.marketplace.ui.views.components.audit.AuditTimelineListRenderer;
+import org.ost.marketplace.ui.views.services.NotificationService;
 import org.ost.marketplace.ui.views.services.pagination.SettingsPaginationBinding;
+import org.ost.orchestrator.services.AdvertisementRestoreService;
 import org.ost.orchestrator.services.AuditQueryService;
 import org.ost.platform.audit.dto.AuditTimelineFilterDto;
 import org.ost.platform.core.ComponentFactory;
@@ -31,12 +34,16 @@ class TimelineViewTest {
     @Mock private ComponentFactory<AuditTimelineListRenderer> rendererFactory;
     @Mock private PaginationBar paginationBar;
     @Mock private SettingsPaginationBinding settingsPaginationBinding;
+    @Mock private AdvertisementRestoreService advertisementRestoreService;
+    @Mock private NotificationService notificationService;
+    @Mock private I18nService i18n;
 
     private TimelineView view;
 
     @BeforeEach
     void setUp() {
-        view = new TimelineView(auditQueryService, access, queryStatusBar, rendererFactory, paginationBar, settingsPaginationBinding);
+        view = new TimelineView(auditQueryService, access, queryStatusBar, rendererFactory, paginationBar, settingsPaginationBinding,
+                advertisementRestoreService, notificationService, i18n);
     }
 
     @Test

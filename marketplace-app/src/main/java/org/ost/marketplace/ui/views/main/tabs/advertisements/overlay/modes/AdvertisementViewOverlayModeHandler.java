@@ -23,6 +23,7 @@ import org.ost.marketplace.ui.core.UiComponentFactory;
 import org.ost.marketplace.ui.views.components.ContactRevealPanel;
 import org.ost.marketplace.ui.views.components.EntityMetaPanel;
 import org.ost.marketplace.ui.views.services.AppLinkService;
+import org.ost.marketplace.ui.views.services.CreationChannelBadgeService;
 import org.ost.marketplace.ui.views.services.NotificationService;
 import org.ost.marketplace.ui.views.utils.ShareUtil;
 import org.ost.marketplace.ui.views.utils.TaxonChipRowUtil;
@@ -62,6 +63,7 @@ public class AdvertisementViewOverlayModeHandler extends AbstractViewOverlayMode
     private final AttachmentMediaService                            attachmentMediaService;
     private final ComponentFactory<AttachmentGalleryService>      galleryServiceFactory;
     private final TaxonLookupService                                taxonLookupService;
+    private final CreationChannelBadgeService                       creationChannelBadgeService;
     private final LocaleProvider                                    localeProvider;
     private final AppLinkService                                    appLinkService;
     private final NotificationService                               notificationService;
@@ -99,6 +101,7 @@ public class AdvertisementViewOverlayModeHandler extends AbstractViewOverlayMode
                 "advertisement-city-chip", getValue(ADVERTISEMENT_OVERLAY_FIELD_CITY));
 
         textCard.add(buildAdKindBadge(params.getAd()));
+        creationChannelBadgeService.addForAdvertisement(textCard, params.getAd().getId());
 
         Div viewBody = new Div(textCard);
         if (attachmentMediaService.isAvailable()) {

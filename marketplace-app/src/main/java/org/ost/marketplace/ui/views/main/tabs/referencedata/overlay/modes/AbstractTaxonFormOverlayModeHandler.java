@@ -4,6 +4,7 @@ import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import lombok.NonNull;
 import org.ost.marketplace.services.i18n.I18nKey;
+import org.ost.marketplace.services.i18n.LocaleProvider;
 import org.ost.marketplace.services.security.AccessEvaluator;
 import org.ost.marketplace.ui.core.UiComponentFactory;
 import org.ost.marketplace.ui.dto.EditDto;
@@ -62,6 +63,7 @@ public abstract class AbstractTaxonFormOverlayModeHandler<T extends EditDto> ext
     protected abstract NotificationService getNotificationService();
     protected abstract AuditQueryService   getAuditQueryService();
     protected abstract EntityActivityOverlay getEntityActivityOverlay();
+    protected abstract LocaleProvider        getLocaleProvider();
     protected abstract UiComponentFactory<OverlayFormBinder<T>, OverlayFormBinder.Parameters<T>> getFormBinderFactory();
     protected abstract TaxonType  getTaxonType();
     protected abstract Class<T>   getDtoClass();
@@ -135,7 +137,7 @@ public abstract class AbstractTaxonFormOverlayModeHandler<T extends EditDto> ext
                 getTaxonCatalogService().update(params.entity().getId(), translations, getAccess().getCurrentUserId(), params.entity().getVersion());
                 savedEntityId = params.entity().getId();
             }
-            savedEntity = getTaxonCatalogService().findById(savedEntityId, Locale.ENGLISH).orElse(null);
+            savedEntity = getTaxonCatalogService().findById(savedEntityId, getLocaleProvider().getCurrentLocale()).orElse(null);
             getSavedEntity().ifPresent(fresh -> params = created ? params.asEdit(fresh) : params.withEntity(fresh));
         });
     }

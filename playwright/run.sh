@@ -5,7 +5,7 @@
 #   actually has data (stops the app around the reset, restarts it after), syncs spec/flow/helper
 #   files and playwright.config.js into the container via `docker cp` (volume mounts don't work when
 #   the caller is itself a container), runs the tests, then copies the HTML report back out.
-#   Reuses `pw-runner` across calls -- the `playwright`/`@playwright/test` npm packages are only
+#   Reuses `pw-runner` across calls (recreated from the pinned image when it is not running) -- the `playwright`/`@playwright/test` npm packages are only
 #   installed once (skipped on later runs if already present), and the pinned npm package version
 #   must match the container's own pre-baked Playwright browser version (both hardcoded here as
 #   PLAYWRIGHT_VERSION -- bump both together, never independently).
@@ -28,10 +28,12 @@
 # Uses: bash, docker, curl, npx playwright (inside pw-runner), npx eslint (inside pw-runner, --lint
 #   only), playwright/shot.js (inside pw-runner, --shot only), scripts/deploy-and-run/reset.sh (DB reset, only when the DB actually has data),
 #   scripts/utils/agentic-output.sh (emit_agentic_success_block/emit_agentic_error_block), scripts/utils/project-label.sh,
-#   scripts/utils/session-id.sh (write_session_info), scripts/utils/docker-pull-retry.sh (docker_pull_missing_retry).
+#   scripts/utils/env-file.sh (read_env_value),
+#   scripts/utils/session-id.sh (write_session_info), scripts/utils/docker-pull-retry.sh (docker_pull_missing_retry),
+#   scripts/utils/wait-for-app.sh (wait_for_app_ready).
 # Env: APP_URL (default http://localhost:8081), APP_CONTAINER (marketplace-app), PW_CONTAINER
 #   (pw-runner), DB_PORT (5432), DB_USER (experiments_user), DB_NAME (experiments) -- all
-#   overridable, used by scripts/ci/dagu/ci.yaml's e2e step for its isolated e2e stack.
+#   overridable, used by the CI runner's e2e step for its isolated e2e stack.
 #   TEST_REPORTS_VOLUME (default test-reports) -- the Docker volume mounted at /reports of pw-runner.
 #   ADMIN_EMAIL, ADMIN_PASSWORD (default: the repo-root .env values) -- forwarded into the
 #   pw-runner container for the adminEn test user.
@@ -60,6 +62,9 @@
 #   ESLint output goes straight to stdout; it installs the package.json devDependencies and leaves
 #   the scratch directories /lint (e2e lint) and /lint-page (page lint, the joined page script) in pw-runner. --shot produces no HTML report/run.log either -- only
 #   scripts/logs/playwright/shots/<name>.png, a look-at-a-page image, not a test result.
+#   Every test run first kills stale Playwright processes inside pw-runner and deletes /tmp/e2e,
+#   /tmp/playwright.config.js, /tmp/test-results, /tmp/*.spec.js and /reports/playwright there, so the
+#   previous HTML report is gone before the new one is written.
 # Returns: 0 if the Playwright run passes; non-zero if the app container isn't found/doesn't start,
 #   the DB reset fails, or any test fails. Also prints a single-line AGENTIC_SUCCESS_BLOCK JSON
 #   marker on a clean finish, or an AGENTIC_ERROR_BLOCK JSON marker
@@ -74,8 +79,10 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SECONDS=0
 source "$ROOT/scripts/utils/agentic-output.sh"
 source "$ROOT/scripts/utils/project-label.sh"
+source "$ROOT/scripts/utils/env-file.sh"
 source "$ROOT/scripts/utils/session-id.sh"
 source "$ROOT/scripts/utils/docker-pull-retry.sh"
+source "$ROOT/scripts/utils/wait-for-app.sh"
 
 # ── Parse args ───────────────────────────────────────────────────────────────
 UX=""
@@ -113,7 +120,7 @@ DB_USER="${DB_USER:-experiments_user}"
 DB_NAME="${DB_NAME:-experiments}"
 
 # One pinned version drives both the npm packages and the image tag, which must match (see .claude/rules/playwright.md).
-PLAYWRIGHT_VERSION="1.65.0"
+PLAYWRIGHT_VERSION="1.66.0"
 PLAYWRIGHT_IMAGE="mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-jammy"
 
 # ── Reuse pw-runner if running, else start it, before the app/DB checks so log_orchestrator can write from the first message ──
@@ -128,9 +135,6 @@ else
   fi
 fi
 docker exec "$PW_CONTAINER" sh -c "mkdir -p /reports/playwright-log" >/dev/null 2>&1 || true
-
-# Kills a Playwright process left running in pw-runner by an interrupted run.
-docker exec "$PW_CONTAINER" pkill -f "node.*playwright" 2>/dev/null || true
 
 #######################################
 # Appends one progress message to orchestrator.log in the test-reports volume, so it outlives the terminal.
@@ -165,7 +169,7 @@ if [ -n "$LINT" ]; then
   docker cp "$ROOT/playwright/eslint.config.js" "$PW_CONTAINER":/lint/
   docker cp "$ROOT/playwright/package.json" "$PW_CONTAINER":/lint/
   docker exec "$PW_CONTAINER" bash -c "cd /lint && npm install --no-save -q 2>&1 | grep -v '^npm notice'"
-  PW_LINT_MAX_WARNINGS="${PW_LINT_MAX_WARNINGS:-$(grep -E '^PW_LINT_MAX_WARNINGS=' "$ROOT/.env" 2>/dev/null | cut -d= -f2-)}"
+  PW_LINT_MAX_WARNINGS="${PW_LINT_MAX_WARNINGS:-$(read_env_value PW_LINT_MAX_WARNINGS)}"
   docker exec "$PW_CONTAINER" bash -c "cd /lint && npx eslint . ${PW_LINT_MAX_WARNINGS:+--max-warnings $PW_LINT_MAX_WARNINGS}"
   EXIT_CODE=$?
   if [ "$EXIT_CODE" -eq 0 ]; then
@@ -217,6 +221,9 @@ if [ -n "$SHOT_URL" ]; then
   exit $EXIT_CODE
 fi
 
+# Kills a Playwright process left running in pw-runner by an interrupted run; only a test run does, as a lint or screenshot may run beside tests.
+docker exec "$PW_CONTAINER" pkill -f "node.*playwright" 2>/dev/null || true
+
 if ! docker inspect "$APP_CONTAINER" &>/dev/null; then
   echo "ERROR: Container '$APP_CONTAINER' not found. Build and start it:"
   echo "  docker build -f Dockerfile -t marketplace-app ."
@@ -238,29 +245,23 @@ if [ "$STATUS" != "running" ]; then
   echo "Starting $APP_CONTAINER..."
   log_orchestrator "Starting $APP_CONTAINER..."
   docker start "$APP_CONTAINER"
-  echo "Waiting for startup (tailing logs)..."
-  end=$((SECONDS + 120))
-  while true; do
-    if docker logs "$APP_CONTAINER" 2>&1 | grep -q "Started Application"; then
-      echo "App ready."
-      log_orchestrator "App ready."
-      break
-    fi
-    if [ $SECONDS -ge $end ]; then
-      echo "ERROR: startup timed out"
-      log_orchestrator "ERROR: startup timed out"
-      docker logs --tail=40 "$APP_CONTAINER"
-      emit_agentic_error_block "transient" "true" "start-app" "$APP_CONTAINER did not report 'Started Application' within the startup timeout."
-      exit 1
-    fi
-    sleep 2
-  done
+  echo "Waiting for startup (readiness probe)..."
+  if wait_for_app_ready "$APP_URL"; then
+    echo "App ready."
+    log_orchestrator "App ready."
+  else
+    echo "ERROR: startup timed out"
+    log_orchestrator "ERROR: startup timed out"
+    docker logs --tail=40 "$APP_CONTAINER"
+    emit_agentic_error_block "transient" "true" "start-app" "$APP_CONTAINER did not report readiness UP within the startup timeout."
+    exit 1
+  fi
 else
   curl -s --max-time 5 "$APP_URL" >/dev/null 2>&1 \
     || { echo "ERROR: $APP_CONTAINER running but not responding"; log_orchestrator "ERROR: $APP_CONTAINER running but not responding"; docker logs --tail=30 "$APP_CONTAINER"; emit_agentic_error_block "transient" "true" "check-app-container" "$APP_CONTAINER is running but not responding on $APP_URL."; exit 1; }
 fi
 
-ADMIN_EMAIL="${ADMIN_EMAIL:-$(grep -E '^ADMIN_EMAIL=' "$ROOT/.env" 2>/dev/null | cut -d= -f2-)}"
+ADMIN_EMAIL="${ADMIN_EMAIL:-$(read_env_value ADMIN_EMAIL)}"
 
 # ── Reset database: the schema is recreated only while the app is stopped and only when the DB holds more than the configured administrator ──
 DB_CONTAINER=$(docker ps --filter "publish=$DB_PORT" --format "{{.Names}}" | head -1)
@@ -276,26 +277,25 @@ if [ -n "$DB_CONTAINER" ]; then
     echo "Database has data — stopping app, resetting, restarting..."
     log_orchestrator "Database has data — stopping app, resetting, restarting..."
     docker stop "$APP_CONTAINER" >/dev/null
-    DB_NAME="$DB_NAME" DB_USER="$DB_USER" bash "$ROOT/scripts/deploy-and-run/reset.sh" --container "$DB_CONTAINER"
-    RESTART_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    if ! DB_NAME="$DB_NAME" DB_USER="$DB_USER" bash "$ROOT/scripts/deploy-and-run/reset.sh" --container "$DB_CONTAINER"; then
+      echo "ERROR: database reset failed"
+      log_orchestrator "ERROR: database reset failed"
+      docker start "$APP_CONTAINER" >/dev/null
+      emit_agentic_error_block "transient" "true" "reset-db" "The database reset failed; $APP_CONTAINER was started again without waiting, the database may be partly reset."
+      exit 1
+    fi
     docker start "$APP_CONTAINER" >/dev/null
     echo "Waiting for application to restart..."
-    end=$((SECONDS + 120))
-    while true; do
-      if docker logs "$APP_CONTAINER" --since "$RESTART_AT" 2>&1 | grep -q "Started Application"; then
-        echo "App ready."
-        log_orchestrator "App ready."
-        break
-      fi
-      if [ $SECONDS -ge $end ]; then
-        echo "ERROR: restart timed out"
-        log_orchestrator "ERROR: restart timed out"
-        docker logs --tail=40 "$APP_CONTAINER"
-        emit_agentic_error_block "transient" "true" "restart-app" "$APP_CONTAINER did not report 'Started Application' within the restart timeout after the DB reset."
-        exit 1
-      fi
-      sleep 2
-    done
+    if wait_for_app_ready "$APP_URL"; then
+      echo "App ready."
+      log_orchestrator "App ready."
+    else
+      echo "ERROR: restart timed out"
+      log_orchestrator "ERROR: restart timed out"
+      docker logs --tail=40 "$APP_CONTAINER"
+      emit_agentic_error_block "transient" "true" "restart-app" "$APP_CONTAINER did not report readiness UP within the restart timeout after the DB reset."
+      exit 1
+    fi
   fi
 else
   echo "WARNING: No postgres container found on port $DB_PORT — test accounts may not exist."
@@ -312,8 +312,8 @@ sync_e2e_files /tmp
 docker cp "$ROOT/playwright/playwright.config.js" "$PW_CONTAINER":/tmp/
 
 # ── Build run command (APP_URL is forwarded explicitly because playwright.config.js reads the container's env, not this shell's) ──
-ADMIN_PASSWORD="${ADMIN_PASSWORD:-$(grep -E '^ADMIN_PASSWORD=' "$ROOT/.env" 2>/dev/null | cut -d= -f2-)}"
-PW_WORKERS="${PW_WORKERS:-$(grep -E '^PW_WORKERS=' "$ROOT/.env" 2>/dev/null | cut -d= -f2-)}"
+ADMIN_PASSWORD="${ADMIN_PASSWORD:-$(read_env_value ADMIN_PASSWORD)}"
+PW_WORKERS="${PW_WORKERS:-$(read_env_value PW_WORKERS)}"
 PW_ENV="PLAYWRIGHT_BROWSERS_PATH=/ms-playwright APP_URL=$(printf '%q' "$APP_URL") ADMIN_EMAIL=$(printf '%q' "$ADMIN_EMAIL") ADMIN_PASSWORD=$(printf '%q' "$ADMIN_PASSWORD") PW_WORKERS=$(printf '%q' "$PW_WORKERS")"
 [ -n "$UX" ]   && PW_ENV="$PW_ENV PW_SCREENSHOTS=1"
 [ -n "$FULL" ] && PW_ENV="$PW_ENV PW_FULL=1"

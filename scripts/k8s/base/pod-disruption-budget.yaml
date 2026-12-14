@@ -1,0 +1,17 @@
+# Description: The PodDisruptionBudget "app" -- a voluntary disruption (a node drain, an eviction) may
+#   take down one application pod at a time, so with two ready pods the other keeps serving. With one
+#   replica it protects nothing, as the only pod may then be evicted.
+# Usage: included by the base, never applied on its own.
+# Env: None.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: app
+  labels:
+    app.kubernetes.io/name: app
+    app.kubernetes.io/part-of: advertisement
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: app

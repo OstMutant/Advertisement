@@ -18,8 +18,8 @@
     <name>Integration Tests</name>
     <description>
         Sole home for every Testcontainers-based repository test and its supporting fixtures,
-        across every domain starter. Domain starters (advertisement/audit/attachment/user/taxon
-        -spring-boot-starter) never carry test code for this purpose themselves — this module
+        across every domain starter. Domain starters never carry test code for this purpose
+        themselves — this module
         depends on whichever starters it needs to test (compile scope; it is never shipped or
         deployed, so this does not violate the "starters must not depend on each other" rule,
         which governs production runtime composability, not test-time verification). One
@@ -72,7 +72,7 @@
 
         <dependency>
             <groupId>org.ost</groupId>
-            <artifactId>apikey-spring-boot-starter</artifactId>
+            <artifactId>auth-spring-boot-starter</artifactId>
         </dependency>
 
         <dependency>
@@ -87,6 +87,11 @@
         <dependency>
             <groupId>org.ost</groupId>
             <artifactId>promotion-spring-boot-starter</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.ost</groupId>
+            <artifactId>counter-spring-boot-starter</artifactId>
         </dependency>
 
         <!-- Level 2/3 scenario tests compose use cases and HTTP endpoints across several starters at once. -->
@@ -110,8 +115,14 @@
             <artifactId>spring-boot-starter-test</artifactId>
         </dependency>
 
-        <!-- AbstractPostgresIntegrationTest (src/main/java) uses @Tag, so junit-jupiter-api must
-             be visible at compile scope here, not just test scope via spring-boot-starter-test. -->
+        <!-- AuthorizationServerSchemaTest drives Spring's own JDBC services against the auth schema; the plain jar brings no auto-configuration. -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-oauth2-authorization-server</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- AbstractPostgresIntegrationTest (src/main/java) uses @Tag, so junit-jupiter-api is needed at compile scope. -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-api</artifactId>

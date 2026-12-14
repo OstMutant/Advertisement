@@ -15,7 +15,7 @@
 # Uses: bash, docker (SonarQube server + scanner containers), scripts/build-and-test.sh,
 #   scripts/utils/ensure-docker-plugins.sh's ensure_docker_compose, python3 (HTML report),
 #   scripts/utils/agentic-output.sh (emit_agentic_success_block/emit_agentic_error_block), scripts/utils/project-label.sh,
-#   scripts/utils/ensure-sonar-token.sh's ensure_sonar_token, scripts/utils/session-id.sh
+#   scripts/utils/ensure-sonar-token.sh's ensure_sonar_token and read_sonar_token, scripts/utils/session-id.sh
 #   (write_session_info), scripts/utils/docker-pull-retry.sh (docker_pull_retry).
 # Env: SONAR_JACOCO_FROM (unset by default) -- space-separated BUILD_CONTAINER_NAMEs whose JaCoCo
 #   XML reports in /reports/<name>/jacoco/ (test-reports volume) are imported instead of running
@@ -33,19 +33,20 @@
 #   SONAR_BUILD_ARGS (default empty) -- extra flags for the build-and-test.sh call that runs this stage's own tests; the CI passes --no-install so the reactor built once by the build step is not installed again.
 #   SONARQUBE_VERSION (default set in docker-compose.sonar.yml) -- the SonarQube server image tag
 #   the compose file starts; the scanner image tag is fixed by SCANNER_IMAGE in this script.
-# Input: sonar-project.properties, each module's src/main/java (copied from the host into the
+# Input: sonar-project.properties, the root pom.xml (module list), the git-ignored token file
+#   scripts/sonar/.sonar-token, each module's src/main/java (copied from the host into the
 #   scanner container with `docker cp`, because volume mounts do not work when the caller is
 #   itself a container), the Maven cache Docker volume's target-classes/<module> (mounted into
 #   the scanner container), the running SonarQube server's own API.
 # Outputs: analysis uploaded to http://localhost:9099/dashboard?id=advertisement (anonymous
-#   browsing enabled every run -- see DECISIONS.md); local report at
-#   scripts/sonar/report/report.html. Self-heals two things every run: the sonar token in
-#   sonar-project.properties (regenerated via local admin/admin credentials and written back if
+#   browsing enabled every run -- see .claude/nav/adr-index.md); local report at
+#   scripts/sonar/report/report.html. Self-heals two things every run: the sonar token in the
+#   git-ignored scripts/sonar/.sonar-token (regenerated via local admin/admin credentials and written back if
 #   invalid/missing), and a stale-image DB_MIGRATION_NEEDED dead-end on the embedded database (not
 #   supported -- local scan history is wiped via `docker compose down -v` and the server restarts
-#   fresh on the new image) -- see DECISIONS.md. Every run also rewrites sonar.sources and
-#   sonar.java.binaries in sonar-project.properties from pom.xml, logs to /tmp/sonar.log, and
-#   copies its run log to scripts/logs/sonar/.
+#   fresh on the new image) -- see .claude/nav/adr-index.md. Every run also rewrites sonar.sources and
+#   sonar.java.binaries in sonar-project.properties from pom.xml when they differ from it, logs to
+#   /tmp/sonar.log, and copies its run log to scripts/logs/sonar/.
 # Returns: 0 on success, and with --no-gate whatever the quality gate result (a failure before the
 #   gate check still exits non-zero); non-zero if the quality gate result is ERROR.
 #   Also prints a single-line AGENTIC_SUCCESS_BLOCK JSON marker on a clean finish, or an
@@ -77,6 +78,7 @@ SONAR_URL="http://localhost:9099"
 COMPOSE_FILE="$ROOT/scripts/sonar/docker-compose.sonar.yml"
 SCANNER_CONTAINER="${SONAR_SCANNER_CONTAINER:-sonar-scanner}"
 PROPS_FILE="$ROOT/scripts/sonar/sonar-project.properties"
+TOKEN_FILE="$ROOT/scripts/sonar/.sonar-token"
 
 # ── Validate the sonar-project.properties module list against pom.xml and auto-fix drift (newline='' keeps the CRLF working tree intact) ──
 echo "Validating sonar-project.properties module list against pom.xml..."
@@ -137,7 +139,7 @@ PYEOF
 source "$ROOT/scripts/utils/ensure-docker-plugins.sh"
 ensure_docker_compose
 
-# ── Ensure the SonarQube server image and container are up; the pull is skipped when the image exists locally, --pull-latest forces it (see DECISIONS.md) ──
+# ── Ensure the SonarQube server image and container are up; the pull is skipped when the image exists locally, --pull-latest forces it (see .claude/nav/adr-index.md) ──
 SERVER_IMAGE=$(docker compose -f "$COMPOSE_FILE" config --images)
 if [ -n "$PULL_LATEST" ] || ! docker image inspect "$SERVER_IMAGE" >/dev/null 2>&1; then
   echo "Pulling SonarQube server image..."
@@ -147,12 +149,13 @@ else
 fi
 # ── Ensure server is up and the stored token is valid (shared with the sonar-analyst agent's MCP launcher) ──
 source "$ROOT/scripts/utils/ensure-sonar-token.sh"
-if ! ensure_sonar_token "$COMPOSE_FILE" "$PROPS_FILE" "$SONAR_URL"; then
+if ! ensure_sonar_token "$COMPOSE_FILE" "$TOKEN_FILE" "$SONAR_URL"; then
   emit_agentic_error_block "permission" "false" "token-generation" "Failed to generate a new SonarQube token via admin/admin credentials -- an authorisation problem, not a transient one."
   exit 1
 fi
+SONAR_TOKEN=$(read_sonar_token "$TOKEN_FILE")
 
-# ── Ensure the scanner image and container are up; same pull-skip rule, --pull-latest forces it (see DECISIONS.md) ──
+# ── Ensure the scanner image and container are up; same pull-skip rule, --pull-latest forces it (see .claude/nav/adr-index.md) ──
 SCANNER_IMAGE="sonarsource/sonar-scanner-cli:12.4"
 if [ -n "$PULL_LATEST" ] || ! docker image inspect "$SCANNER_IMAGE" >/dev/null 2>&1; then
   echo "Pulling scanner image..."
@@ -174,7 +177,7 @@ fi
 # --user root: the scanner image runs as a non-root user, so the root-owned /reports volume rejects mkdir otherwise.
 docker exec --user root "$SCANNER_CONTAINER" mkdir -p /reports/sonar >/dev/null 2>&1 || true
 
-# Prune any now-dangling image left by either freshness check above (same as deploy-and-run.sh, see DECISIONS.md).
+# Prune any now-dangling image left by either freshness check above (same as deploy-and-run.sh, see .claude/nav/adr-index.md).
 docker image prune -f >/dev/null
 
 # ── Build and test all modules via build-and-test.sh (JaCoCo data comes from the test phase) unless SONAR_JACOCO_FROM names finished runs; the distinct container name allows a parallel Dagu branch ──
@@ -235,7 +238,7 @@ fi
 
 docker cp "$PROPS_FILE" "$SCANNER_CONTAINER:/tmp/sonar-src/sonar-project.properties"
 
-# ── Run analysis: exit code read via PIPESTATUS (see DECISIONS.md); qualitygate.wait stays on even with --no-gate so the HTML report finds server-side results ──
+# ── Run analysis: exit code read via PIPESTATUS (see .claude/nav/adr-index.md); qualitygate.wait stays on even with --no-gate so the HTML report finds server-side results ──
 GATE_FLAG="-Dsonar.qualitygate.wait=true"
 
 echo "Running SonarQube analysis..."
@@ -243,6 +246,7 @@ set +e
 docker exec "$SCANNER_CONTAINER" sonar-scanner \
   -Dproject.settings=/tmp/sonar-src/sonar-project.properties \
   -Dsonar.projectBaseDir=/tmp/sonar-src \
+  -Dsonar.token="$SONAR_TOKEN" \
   $GATE_FLAG 2>&1 | tee "$LOG"
 EXIT_CODE=${PIPESTATUS[0]}
 set -e
@@ -256,8 +260,6 @@ REPORT_FILE="$REPORT_DIR/report.html"
 mkdir -p "$REPORT_DIR"
 
 echo "Generating HTML report..."
-
-SONAR_TOKEN=$(grep "^sonar.token=" "$PROPS_FILE" | cut -d= -f2 | tr -d '\r')
 
 cat > /tmp/sonar-gen-report.py << 'PYEOF'
 import urllib.request, urllib.error, json, datetime, os, base64

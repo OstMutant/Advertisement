@@ -13,6 +13,7 @@ import org.ost.platform.core.model.EntityType;
 import org.springframework.stereotype.Component;
 
 import java.io.InputStream;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -31,6 +32,11 @@ public class DefaultAttachmentPort implements AttachmentPort {
     @Override
     public void softDeleteAll(@NonNull EntityRef entity, @NonNull Long actorId) {
         attachmentService.softDeleteAll(entity.entityType(), entity.entityId(), actorId);
+    }
+
+    @Override
+    public void restoreDeletedAt(@NonNull EntityRef entity, @NonNull Instant deletedAt) {
+        attachmentService.restoreDeletedAt(entity.entityType(), entity.entityId(), deletedAt);
     }
 
     @Override

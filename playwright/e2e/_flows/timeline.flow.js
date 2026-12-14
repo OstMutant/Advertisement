@@ -3,16 +3,17 @@
  *   asserting activity-feed rows (single-row presence, multi-row counts with title/actor/changes
  *   text checks, uniform entity-type/action across all visible rows), the actor-picker visibility
  *   toggle, and filling the entity-type/action-type/actor-picker filter controls (including chip
- *   removal and chip-count reads), and the length limit of the actor picker's search field.
+ *   removal and chip-count reads), and the length limit of the actor picker's search field;
+ *   openTimelineOfActor opens the Timeline narrowed to one actor (and optionally one entity type) and waits for a matching row.
  * Usage: None -- a library only, required by spec files (see Input).
- * Uses: ./_helpers (screenshot, assertRightAligned), ./filter.flow (openQueryPanel, waitForVaadin).
+ * Uses: ./_helpers (screenshot, assertRightAligned), ./filter.flow (openQueryPanel, applyFilter, clearFilter, waitForVaadin).
  * Env: None.
- * Input: required by 02-marketplace-authentication-flow.spec.js, 03-marketplace-promotion-flow.spec.js,
- *   05-marketplace-advertisement-flow.spec.js, 06-seed-filter-sort-pagination.spec.js.
- * Outputs: exports openTimelineTab, openTimelineFilter, closeTimelineFilter, assertFeedHasRow,
+ * Input: required by 03-marketplace-promotion-flow.spec.js, 05-marketplace-advertisement-flow.spec.js,
+ *   06-seed-filter-sort-pagination.spec.js, 07-marketplace-delete-flow.spec.js.
+ * Outputs: exports timelineRows, openTimelineTab, openTimelineFilter, closeTimelineFilter, assertFeedHasRow,
  *   assertTimelineHasRows, assertAllRowsHaveType, assertAllRowsHaveAction, assertActorPickerVisible,
  *   fillEntityType, fillActionType, fillActorPicker, runVerifyActorSearchLengthLimitFlow, removeActorChip,
- *   actorChipCount, TIMELINE_BLOCK.
+ *   actorChipCount, openTimelineOfActor, TIMELINE_BLOCK.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
 const { screenshot, assertRightAligned } = require('../_helpers');
@@ -29,7 +30,7 @@ const TIMELINE_BLOCK = '.timeline-query-block';
 async function openTimelineTab(page) {
   await page.getByRole('tab', { name: /timeline|таймлайн/i }).click();
   await page.locator('.activity-feed').waitFor({ timeout: 8000 });
-  await page.locator('.activity-feed .activity-feed-row').first().waitFor({ timeout: 8000 });
+  await timelineRows(page).first().waitFor({ timeout: 8000 });
 }
 
 /**
@@ -62,10 +63,7 @@ async function closeTimelineFilter(page) {
 async function assertFeedHasRow(page, expect, { action, entityType, editor, screenshotName } = {}) {
   const feed = page.locator('.activity-feed');
   await feed.waitFor({ timeout: 8000 });
-  let row = feed.locator('.activity-feed-row');
-  if (action)     row = row.filter({ has: page.locator(`.activity-feed-action--${action}`) });
-  if (entityType) row = row.filter({ has: page.locator(`.activity-feed-type--${entityType}`) });
-  if (editor)     row = row.filter({ hasText: editor });
+  const row = timelineRows(page, { action, entityType, text: editor });
   await expect(row.first()).toBeVisible({ timeout: 8000 });
   if (screenshotName) await screenshot(page, screenshotName);
 }
@@ -81,9 +79,7 @@ async function assertFeedHasRow(page, expect, { action, entityType, editor, scre
 async function assertTimelineHasRows(page, expect, { action, entityType, minCount = 1, titleText, allFieldsText, actorText, changesText, screenshotName } = {}) {
   const feed = page.locator('.activity-feed');
   await feed.waitFor({ timeout: 8000 });
-  let rows = feed.locator('.activity-feed-row');
-  if (action)     rows = rows.filter({ has: page.locator(`.activity-feed-action--${action}`) });
-  if (entityType) rows = rows.filter({ has: page.locator(`.activity-feed-type--${entityType}`) });
+  const rows = timelineRows(page, { action, entityType });
   await expect(rows.first()).toBeVisible({ timeout: 8000 });
   const count = await rows.count();
   expect(count).toBeGreaterThanOrEqual(minCount);
@@ -126,7 +122,7 @@ async function assertTimelineHasRows(page, expect, { action, entityType, minCoun
  * Returns: Promise<void>.
  */
 async function assertAllRowsHaveType(page, expect, entityType, screenshotName) {
-  const rows = page.locator('.activity-feed .activity-feed-row');
+  const rows = timelineRows(page);
   // Wait for the feed to show the filtered results — first row must already have the correct type
   await expect(rows.first().locator(`.activity-feed-type--${entityType}`)).toBeVisible({ timeout: 8000 });
   const count = await rows.count();
@@ -144,7 +140,7 @@ async function assertAllRowsHaveType(page, expect, entityType, screenshotName) {
  * Returns: Promise<void>.
  */
 async function assertAllRowsHaveAction(page, expect, action, screenshotName) {
-  const rows = page.locator('.activity-feed .activity-feed-row');
+  const rows = timelineRows(page);
   // Wait for filter to take effect — first row must have the correct action class
   await expect(rows.first().locator(`.activity-feed-action--${action}`)).toBeVisible({ timeout: 8000 });
   const count = await rows.count();
@@ -318,7 +314,42 @@ function actorChipCount(page) {
   return page.locator('.user-picker-chip').count();
 }
 
+/**
+ * Opens the Timeline tab narrowed to one actor and to one entity type (default 'ADVERTISEMENT'; null skips it), then waits for a row with the given title.
+ * Arguments: page, expect, actorName, title, { entityType }.
+ * Outputs: none.
+ * Returns: Promise<void>.
+ */
+async function openTimelineOfActor(page, expect, actorName, title, { entityType = 'ADVERTISEMENT' } = {}) {
+  await openTimelineTab(page);
+  await openTimelineFilter(page);
+  await fillActorPicker(page, actorName, { useSearch: true });
+  if (entityType) await fillEntityType(page, entityType);
+  await applyFilter(page, TIMELINE_BLOCK);
+  await closeTimelineFilter(page);
+  await expect(timelineRows(page, { text: title }).first()).toBeVisible({ timeout: 8000 });
+}
+
+/**
+ * The rows of the Timeline feed, narrowed by action, entity type and text when they are given.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the '.activity-feed-row' elements that match.
+ * @param {import('@playwright/test').Page} page
+ * @param {{action?: string, entityType?: string, text?: string|RegExp}} [filters]
+ * @returns {import('@playwright/test').Locator}
+ */
+function timelineRows(page, { action, entityType, text } = {}) {
+  let rows = page.locator('.activity-feed .activity-feed-row');
+  if (action)     rows = rows.filter({ has: page.locator(`.activity-feed-action--${action}`) });
+  if (entityType) rows = rows.filter({ has: page.locator(`.activity-feed-type--${entityType}`) });
+  if (text)       rows = rows.filter({ hasText: text });
+  return rows;
+}
+
 module.exports = {
+  timelineRows,
   openTimelineTab,
   openTimelineFilter,
   closeTimelineFilter,
@@ -333,5 +364,6 @@ module.exports = {
   runVerifyActorSearchLengthLimitFlow,
   removeActorChip,
   actorChipCount,
+  openTimelineOfActor,
   TIMELINE_BLOCK,
 };

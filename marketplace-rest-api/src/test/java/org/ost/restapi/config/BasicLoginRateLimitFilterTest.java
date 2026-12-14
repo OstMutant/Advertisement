@@ -4,12 +4,14 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.ost.orchestrator.services.LoginAttemptLimiter;
 import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -20,7 +22,7 @@ class BasicLoginRateLimitFilterTest {
 
     @BeforeEach
     void setUp() {
-        filter = new BasicLoginRateLimitFilter();
+        filter = new BasicLoginRateLimitFilter(new LoginAttemptLimiter(InMemoryRateLimiters.create()));
     }
 
     @Test
@@ -74,6 +76,22 @@ class BasicLoginRateLimitFilterTest {
     }
 
     @Test
+    void acceptedPasswordWithARefusedRequest_clearsTheCounter() throws Exception {
+        for (int attempt = 1; attempt <= 10; attempt++) {
+            assertThat(run(login("a@example.com"), HttpServletResponse.SC_BAD_REQUEST).getStatus()).isEqualTo(400);
+        }
+    }
+
+    @Test
+    void serverError_staysCounted() throws Exception {
+        for (int attempt = 1; attempt <= 5; attempt++) {
+            run(login("a@example.com"), HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+        }
+
+        assertThat(run(login("a@example.com"), HttpServletResponse.SC_CREATED).getStatus()).isEqualTo(429);
+    }
+
+    @Test
     void anotherEmail_hasItsOwnCounter() throws Exception {
         for (int attempt = 1; attempt <= 6; attempt++) {
             run(login("a@example.com"), HttpServletResponse.SC_UNAUTHORIZED);
@@ -100,6 +118,16 @@ class BasicLoginRateLimitFilterTest {
         }
 
         assertThat(run(login("  A@Example.COM "), HttpServletResponse.SC_UNAUTHORIZED).getStatus()).isEqualTo(429);
+    }
+
+    @Test
+    void everyHeaderFormSpringAccepts_isCounted() throws Exception {
+        String credentials = basic("a@example.com:secret").substring("Basic ".length());
+        for (String prefix : List.of("BasicX", "Basic\t", "  Basic ", "basic ", "Basic ")) {
+            assertThat(run(withAuthorization(prefix + credentials), HttpServletResponse.SC_UNAUTHORIZED).getStatus()).isEqualTo(401);
+        }
+
+        assertThat(run(withAuthorization("BasicX" + credentials), HttpServletResponse.SC_UNAUTHORIZED).getStatus()).isEqualTo(429);
     }
 
     private MockHttpServletResponse run(MockHttpServletRequest request, int downstreamStatus) throws Exception {

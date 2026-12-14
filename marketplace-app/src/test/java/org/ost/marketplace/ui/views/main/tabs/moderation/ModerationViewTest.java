@@ -43,6 +43,7 @@ import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /** A caller who cannot moderate gets an empty list and no query rather than an error, and a card shows the reported date in the human format and the text as HTML. */
@@ -81,7 +82,7 @@ class ModerationViewTest {
         view.refreshOnTabSelect();
 
         verify(feedbackAccessService, never()).findModerationQueue(any(), any(), any(), anyInt(), anyInt());
-        verify(notificationService, never()).error(any(), any());
+        verifyNoInteractions(notificationService);
         verify(paginationBar).setTotalCount(0);
     }
 

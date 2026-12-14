@@ -25,12 +25,11 @@ public class AdvertisementTools {
 
     private final RestApiClient restApi;
 
+    @PublicOperation
     @McpTool(name = "listAdvertisements",
             description = "Lists marketplace advertisements, one page at a time, optionally filtered and sorted. "
-                    + "The list is public, no API key is needed. Page size is not a parameter: it comes from the caller's saved "
-                    + "settings. " + ToolDescriptions.TOTAL_COUNT_NOTE
-                    + "The result has items, totalCount, page, returned, hasMore and nextPage; when hasMore is true "
-                    + "call again with page = nextPage to continue.",
+                    + "The list is public, no sign-in is needed. Page size is not a parameter: it comes from the caller's saved "
+                    + "settings. " + ToolDescriptions.TOTAL_COUNT_NOTE + ToolDescriptions.PAGED_RESULT,
             annotations = @McpTool.McpAnnotations(title = "List advertisements", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
     public CallToolResult listAdvertisements(
@@ -54,10 +53,11 @@ public class AdvertisementTools {
         return ToolResults.paged(restApi.get(path), pageNumber);
     }
 
+    @PublicOperation
     @McpTool(name = "getAdvertisement",
             description = "Returns one advertisement by id with its category and city names, author and media summary. "
                     + "The result has item and etag; the etag is the version a later update or delete must send as If-Match. "
-                    + "Public, no API key needed. Answers an error when the id is unknown.",
+                    + "Public, no sign-in is needed. Answers an error when the id is unknown.",
             annotations = @McpTool.McpAnnotations(title = "Get an advertisement", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
     public CallToolResult getAdvertisement(
@@ -67,9 +67,10 @@ public class AdvertisementTools {
         return ToolResults.single("item", restApi.get(path));
     }
 
+    @PublicOperation
     @McpTool(name = "listAdvertisementMedia",
             description = "Lists the photos and videos in one advertisement's gallery, in display order. "
-                    + "The result has items and totalCount. Public, no API key needed. Answers an error when the id is unknown.",
+                    + "The result has items and totalCount. Public, no sign-in is needed. Answers an error when the id is unknown.",
             annotations = @McpTool.McpAnnotations(title = "List advertisement media", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
     public CallToolResult listAdvertisementMedia(
@@ -78,8 +79,9 @@ public class AdvertisementTools {
     }
 
     @McpTool(name = "createAdvertisement",
-            description = "Creates a marketplace advertisement for the caller, who must send their API key. "
+            description = "Creates a marketplace advertisement for the caller. " + ToolDescriptions.SIGNED_IN
                     + "adKind is OFFER, REQUEST or PRODUCT; categoryIds takes category ids and cityTaxonId a city id, both from listTaxons. "
+                    + "A signed-in assistant may create a limited number of advertisements a day; over it the call is refused with HTTP 429. "
                     + "The result has status, item and etag of the new advertisement, the etag being its version for a later update or delete; location is not returned.",
             annotations = @McpTool.McpAnnotations(title = "Create an advertisement", readOnlyHint = false,
                     destructiveHint = false, idempotentHint = false, openWorldHint = false))
@@ -95,7 +97,7 @@ public class AdvertisementTools {
 
     @McpTool(name = "updateAdvertisement",
             description = "Replaces the fields of one advertisement with the values sent. Only its author, an administrator or a moderator "
-                    + "may call it, with their API key. etag is the version returned by getAdvertisement, sent as If-Match; "
+                    + "may call it. " + ToolDescriptions.OWN_OR_ROLE + "etag is the version returned by getAdvertisement, sent as If-Match; "
                     + "a stale etag is refused with HTTP 412. The result has status, item and etag of the updated advertisement; the etag is the new version for a later If-Match.",
             annotations = @McpTool.McpAnnotations(title = "Update an advertisement", readOnlyHint = false,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
@@ -113,7 +115,7 @@ public class AdvertisementTools {
 
     @McpTool(name = "patchAdvertisement",
             description = "Changes only the fields named in patch, sent as a JSON merge patch; null clears categoryIds or cityTaxonId, and null on title, description or adKind is refused with HTTP 400. "
-                    + "Only its author, an administrator or a moderator may call it, with their API key. "
+                    + "Only its author, an administrator or a moderator may call it. " + ToolDescriptions.OWN_OR_ROLE
                     + "etag is the version returned by getAdvertisement, sent as If-Match; a stale etag is refused with HTTP 412. "
                     + "The result has status, item and etag of the updated advertisement; the etag is the new version for a later If-Match.",
             annotations = @McpTool.McpAnnotations(title = "Patch an advertisement", readOnlyHint = false,
@@ -127,8 +129,9 @@ public class AdvertisementTools {
     }
 
     @McpTool(name = "deleteAdvertisement",
-            description = "Deletes one advertisement. Only its author, an administrator or a moderator may call it, with their API key. "
+            description = "Deletes one advertisement. Only its author, an administrator or a moderator may call it. " + ToolDescriptions.OWN_OR_ROLE
                     + "etag is the version returned by getAdvertisement, sent as If-Match; a stale etag is refused with HTTP 412. "
+                    + "A signed-in assistant may delete a limited number of advertisements a day; over it the call is refused with HTTP 429. "
                     + "The result has status (204); no etag is returned.",
             annotations = @McpTool.McpAnnotations(title = "Delete an advertisement", readOnlyHint = false,
                     destructiveHint = true, idempotentHint = true, openWorldHint = false))
@@ -139,8 +142,7 @@ public class AdvertisementTools {
     }
 
     @McpTool(name = "getAdvertisementHistory",
-            description = "Lists the change history of one advertisement, newest first. Needs the caller's API key; "
-                    + "administrators and moderators see every entry, other callers only the entries they authored. "
+            description = "Lists the change history of one advertisement, newest first. " + ToolDescriptions.HISTORY_VISIBILITY
                     + "Answers an empty list when nothing is recorded for the id, an unknown or deleted one included. The result has items and totalCount; each item has a snapshotId "
                     + "that getAdvertisementHistorySnapshot takes.",
             annotations = @McpTool.McpAnnotations(title = "List advertisement history", readOnlyHint = true,
@@ -151,8 +153,7 @@ public class AdvertisementTools {
     }
 
     @McpTool(name = "getAdvertisementHistorySnapshot",
-            description = "Returns one recorded state of an advertisement from its history, with its version. Needs the caller's API key. "
-                    + "Answers HTTP 403 when the snapshot is not visible to the caller and HTTP 404 when it is unknown. "
+            description = "Returns one recorded state of an advertisement from its history, with its version. " + ToolDescriptions.SNAPSHOT_VISIBILITY
                     + "The result has snapshot, the recorded state, and version.",
             annotations = @McpTool.McpAnnotations(title = "Get an advertisement history snapshot", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
@@ -164,7 +165,7 @@ public class AdvertisementTools {
 
     @McpTool(name = "restoreAdvertisementFromSnapshot",
             description = "Restores an advertisement to a recorded state from its history, identified by id and snapshotId. "
-                    + "Only its author, an administrator or a moderator may call it, with their API key. "
+                    + "Only its author, an administrator or a moderator may call it. " + ToolDescriptions.OWN_OR_ROLE
                     + "etag is the version returned by getAdvertisement, sent as If-Match; a stale etag is refused with HTTP 412. "
                     + "The gallery returns to the recorded gallery when the snapshot has one and is left unchanged otherwise. "
                     + "The result has status, item and etag of the restored advertisement; the etag is the new version for a later If-Match.",

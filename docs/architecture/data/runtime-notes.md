@@ -26,8 +26,9 @@ dependency).
 
 **Sibling containers reachable via the mounted `docker.sock`** (managed from `claude-dev`, never
 nested inside it): `marketplace-app`, `advertisement-db` (Postgres), `advertisement-seaweedfs`
-(S3-compatible storage), `sonarqube` + `sonar-scanner`, and short-lived tooling containers spun up
-per script run (the Playwright runner, the isolated CI runner).
+(S3-compatible storage), `sonarqube` + `sonar-scanner`, `advertisement-control-plane` (the node of
+the optional local `kind` cluster, whose own containers run inside it), and short-lived tooling
+containers spun up per script run (the Playwright runner, the isolated CI runner).
 
 **Architecture map tooling** (`docs/architecture/scripts/`, plus `.claude/nav/scripts/generate-adr-index.sh`) —
 the scripts that build and verify `architecture-map.html`:

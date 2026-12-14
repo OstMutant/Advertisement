@@ -19,6 +19,7 @@ import org.ost.orchestrator.services.AuthorizationService;
 import org.ost.orchestrator.services.FeedbackAccessService;
 import org.ost.orchestrator.services.ProviderProfileReadService;
 import org.ost.orchestrator.services.UserActorNameService;
+import org.ost.orchestrator.spi.CredentialScopeHook;
 import org.ost.orchestrator.spi.UiLabelHook;
 import org.ost.platform.advertisement.model.AdKind;
 import org.ost.platform.audit.spi.AuditPort;
@@ -66,12 +67,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-/**
- * Level 2: {@link FeedbackAccessService}'s own public API -- the merged moderation queue
- * (filter/sort/status transitions) is real cross-source business logic composed here, not a
- * thin pass-through, so it needs a real multi-starter Spring context to exercise, not a Level 1
- * repository test.
- */
+/** Level 2: {@link FeedbackAccessService}'s merged moderation queue (filter, sort, status transitions) over a real multi-starter Spring context. */
 @SpringBootTest(classes = {
         FeedbackAutoConfiguration.class,
         ProviderProfileAutoConfiguration.class,
@@ -89,8 +85,7 @@ import static org.mockito.Mockito.verify;
 @TestPropertySource(properties = "spring.datasource.hikari.maximum-pool-size=2")
 class FeedbackAccessServiceTest extends AbstractPostgresIntegrationTest {
 
-    /** {@link UiLabelHook} is only implemented in marketplace-app in production (not a dependency
-     *  of integration-tests) -- this stub satisfies UserActorNameService's transitive dependency. */
+    /** Stands in for the {@link UiLabelHook} that only marketplace-app implements, which UserActorNameService needs. */
     @TestConfiguration
     static class StubUiLabelHookConfig {
         @Bean
@@ -116,6 +111,9 @@ class FeedbackAccessServiceTest extends AbstractPostgresIntegrationTest {
 
     @MockitoBean
     private AuditPort auditPort;
+
+    @MockitoBean
+    private CredentialScopeHook credentialScopeHook;
 
     @Autowired
     private FeedbackAccessService feedbackAccessService;

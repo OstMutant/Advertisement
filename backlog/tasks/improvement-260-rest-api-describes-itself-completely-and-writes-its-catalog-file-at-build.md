@@ -41,7 +41,6 @@ Out of scope: any change of the REST response body or contract; the MCP-side cod
 
 - [improvement-259](improvement-259-generic-openapi-mcp-engine-no-per-operation-code-serves-several-rest-apis.md): the investigation that proposes how the catalog file is produced; its execution plan holds the steps of this task (1-6).
 - [improvement-257](../completed/tasks/improvement-257-mcp-tool-layer-duplicates-the-rest-api-find-the-simplest-way-to-remove-it.md): the parent task; the web-chat sign-in and the model measurement stay there.
-- [`backlog/research/mcp-simplify/plan-human.md`](../research/mcp-simplify/plan-human.md): the earlier research plan.
 - [`.claude/rules/marketplace-rest-api.md`](../../.claude/rules/marketplace-rest-api.md).
 
 ## Operational notes

@@ -1,8 +1,8 @@
 package org.ost.marketplace.ui.views.components.audit;
 
 import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.dom.Element;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -27,6 +27,7 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Named.named;
+import static org.ost.marketplace.ui.support.ElementTree.withClass;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -63,16 +64,16 @@ class AuditTimelineRowRendererFeedbackTest {
     @MethodSource("feedbackTypes")
     void buildRow_existingEntry_isNotMarkedDeletedAndHasItsTypeStyle(EntityType type, AuditableSnapshot snapshot) {
         Div row = renderer.buildRow(item(type, snapshot),
-                new AuditTimelineRowRenderer.RowContext(Map.of(), Set.of(new EntityRef(type, ENTITY_ID))));
+                new AuditTimelineRowRenderer.RowContext(Map.of(), Set.of(new EntityRef(type, ENTITY_ID)), Set.of(), _ -> {}));
 
         assertThat(row.getClassNames()).doesNotContain("activity-feed-row--deleted");
-        assertThat(texts(row, "activity-feed-type--" + type.name().toLowerCase())).isNotEmpty();
+        assertThat(withClass(row.getElement(), "activity-feed-type--" + type.name().toLowerCase())).isNotEmpty();
     }
 
     @ParameterizedTest
     @MethodSource("feedbackTypes")
     void buildRow_removedEntry_isMarkedDeleted(EntityType type, AuditableSnapshot snapshot) {
-        Div row = renderer.buildRow(item(type, snapshot), new AuditTimelineRowRenderer.RowContext(Map.of(), Set.of()));
+        Div row = renderer.buildRow(item(type, snapshot), new AuditTimelineRowRenderer.RowContext(Map.of(), Set.of(), Set.of(), _ -> {}));
 
         assertThat(row.getClassNames()).contains("activity-feed-row--deleted");
     }
@@ -81,17 +82,31 @@ class AuditTimelineRowRendererFeedbackTest {
     @MethodSource("feedbackTypes")
     void buildRow_moderationFields_areShownWithTheirLabels(EntityType type, AuditableSnapshot snapshot) {
         Div row = renderer.buildRow(item(type, snapshot),
-                new AuditTimelineRowRenderer.RowContext(Map.of(), Set.of(new EntityRef(type, ENTITY_ID))));
+                new AuditTimelineRowRenderer.RowContext(Map.of(), Set.of(new EntityRef(type, ENTITY_ID)), Set.of(), _ -> {}));
 
         String text = row.getElement().getTextRecursively();
         assertThat(text).contains(I18nKey.CHANGES_FIELD_MODERATION_STATUS.name(), I18nKey.CHANGES_FIELD_MODERATION_REASON.name());
     }
 
-    private static List<Element> texts(Div row, String cssClass) {
-        return descendants(row.getElement()).filter(e -> !e.isTextNode() && e.getClassList().contains(cssClass)).toList();
+    @Test
+    void buildRow_deletedAdvertisementInTheRestorableSet_showsTheRestoreButton() {
+        Div row = renderer.buildRow(deletedAdvertisement(),
+                new AuditTimelineRowRenderer.RowContext(Map.of(), Set.of(), Set.of(1L), _ -> {}));
+
+        assertThat(withClass(row.getElement(), "activity-feed-restore-btn")).hasSize(1);
     }
 
-    private static Stream<Element> descendants(Element element) {
-        return Stream.concat(Stream.of(element), element.getChildren().flatMap(AuditTimelineRowRendererFeedbackTest::descendants));
+    @Test
+    void buildRow_deletedAdvertisementNotInTheRestorableSet_showsNoRestoreButton() {
+        Div row = renderer.buildRow(deletedAdvertisement(),
+                new AuditTimelineRowRenderer.RowContext(Map.of(), Set.of(), Set.of(), _ -> {}));
+
+        assertThat(withClass(row.getElement(), "activity-feed-restore-btn")).isEmpty();
     }
+
+    private static AuditTimelineItemDto<AuditableSnapshot> deletedAdvertisement() {
+        return new AuditTimelineItemDto<>(1L, new EntityRef(EntityType.ADVERTISEMENT, ENTITY_ID), ActionType.DELETED,
+                Instant.parse("2026-01-01T00:00:00Z"), List.of(), 7L, null, null);
+    }
+
 }

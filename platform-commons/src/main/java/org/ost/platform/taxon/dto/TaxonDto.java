@@ -6,6 +6,8 @@ import lombok.Value;
 import lombok.experimental.FieldNameConstants;
 import org.ost.platform.taxon.model.TaxonType;
 
+import java.time.Instant;
+
 /** A single localised taxon entry (category or city) as returned to callers. */
 @Value
 @Builder
@@ -18,4 +20,6 @@ public class TaxonDto {
     @NonNull String    description;
     boolean            deleted;
     Long               version;
+    Instant            createdAt;
+    Instant            updatedAt;
 }

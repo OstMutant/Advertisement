@@ -38,19 +38,23 @@
 #   scripts/utils/ensure-docker-plugins.sh's ensure_buildx), scripts/build-and-test.sh (unless
 #   --from-scratch), scripts/deploy-and-run/reset.sh (with --reset-only-db),
 #   scripts/utils/agentic-output.sh (emit_agentic_success_block/emit_agentic_error_block),
-#   scripts/utils/session-id.sh, scripts/utils/project-label.sh, scripts/utils/docker-pull-retry.sh (docker_pull_retry, docker_pull_missing_bases),
-#   scripts/utils/wait-for-db.sh (wait_for_db_ready).
+#   scripts/utils/session-id.sh, scripts/utils/project-label.sh, scripts/utils/docker-pull-retry.sh
+#   (docker_pull_retry, docker_pull_missing_bases), scripts/utils/wait-for-db.sh (wait_for_db_ready), scripts/utils/clock-jump.sh
+#   (clock_tick_start/clock_tick_check),
+#   scripts/utils/seaweedfs-s3-config.sh and scripts/utils/seaweedfs-bucket.sh (their text runs inside
+#   a SeaweedFS container), scripts/utils/env-file.sh (load_env_defaults).
 # Env: NETWORK (default advertisement), DB_CONTAINER (advertisement-db), SEAWEEDFS_CONTAINER
 #   (advertisement-seaweedfs), APP_CONTAINER (marketplace-app), APP_IMAGE (marketplace-app), DB_PORT
 #   (5432), SEAWEEDFS_PORT (9000), SEAWEEDFS_CONSOLE_PORT (9333), APP_PORT (8081), DB_VOLUME
 #   (advertisement_postgres_data), SEAWEEDFS_VOLUME (advertisement_seaweedfs_data), APP_JAR_VOLUME
-#   (<APP_CONTAINER>-jar), SEAWEEDFS_IMAGE (default: the tag in docker-compose.seaweedfs.yml) -- all overridable,
-#   used by scripts/ci/dagu/ci.yaml's e2e step for its isolated e2e stack. DB_NAME/DB_USER/DB_PASSWORD/
+#   (<APP_CONTAINER>-jar), SEAWEEDFS_IMAGE (default: the tag in docker-compose.seaweedfs.yml) -- all overridable;
+#   scripts/ci/dagu/ci.yaml's e2e and api_flows steps set every one of them except APP_JAR_VOLUME and SEAWEEDFS_IMAGE for
+#   their isolated stacks, a person running the script by hand sets none and gets the defaults shown. DB_NAME/DB_USER/DB_PASSWORD/
 #   S3_ACCESS_KEY/S3_SECRET_KEY/S3_BUCKET/S3_REGION fall back to the repo-root .env, then a
-#   hardcoded default. ADMIN_EMAIL and ADMIN_PASSWORD_HASH (the administrator the app creates once on an empty database) have no default: they come from the environment or the repo-root .env, like POSTGRES_IMAGE below. POSTGRES_IMAGE has no default: it comes from the environment or the repo-root
+#   hardcoded default. ADMIN_EMAIL and ADMIN_PASSWORD_HASH (the administrator the app creates once on an empty database) have no default: they come from the environment or the repo-root .env, like POSTGRES_IMAGE below. AUTH_SIGNING_KEY, AUTH_SIGNING_KEY_ID and AUTH_SITE_CLIENT_SECRET likewise have no default; AUTH_ISSUER defaults to the public address http://localhost:<APP_PORT>. POSTGRES_IMAGE has no default: it comes from the environment or the repo-root
 #   .env, and the script stops with an error when neither has it.
 #   MAVEN_CACHE_VOLUME (default maven-cache) -- name of the Docker volume the app jar is copied from.
-# Input: repo source, .env (POSTGRES_IMAGE, ADMIN_EMAIL, ADMIN_PASSWORD_HASH and the DB_*/S3_* fallback defaults, as the docker-compose
+# Input: repo source, .env (POSTGRES_IMAGE, ADMIN_EMAIL, ADMIN_PASSWORD_HASH, AUTH_SIGNING_KEY, AUTH_SIGNING_KEY_ID, AUTH_SITE_CLIENT_SECRET and the DB_*/S3_* fallback defaults, as the docker-compose
 #   files read them),
 #   the Maven cache Docker volume (its jar is copied into the app container's own <APP_CONTAINER>-jar volume
 #   unless --from-scratch).
@@ -70,7 +74,7 @@
 #   version (a throw-away container of POSTGRES_IMAGE) and stops when it differs from the image's
 #   (skipped for a tag that does not start with a number); a container that still exits at start
 #   stops the run within seconds with its last log lines instead of waiting for it.
-# Returns: 0 on success, non-zero on build/startup failure, a missing POSTGRES_IMAGE, ADMIN_EMAIL or ADMIN_PASSWORD_HASH, a DB volume of
+# Returns: 0 on success, non-zero on build/startup failure, a missing POSTGRES_IMAGE, ADMIN_EMAIL, ADMIN_PASSWORD_HASH, AUTH_SIGNING_KEY, AUTH_SIGNING_KEY_ID or AUTH_SITE_CLIENT_SECRET, a DB volume of
 #   another PostgreSQL major version, or a DB container that is not running or not ready within 120 s; 2 when
 #   --reuse-jar is combined with --from-scratch or --with-tests.
 # ────────────────────────────────────────────────────────────────────────────
@@ -85,16 +89,11 @@ source "$ROOT/scripts/utils/agentic-output.sh"
 source "$ROOT/scripts/utils/project-label.sh"
 source "$ROOT/scripts/utils/docker-pull-retry.sh"
 source "$ROOT/scripts/utils/wait-for-db.sh"
+source "$ROOT/scripts/utils/clock-jump.sh"
 
-# Load the repo-root .env defaults into ENV_*-prefixed vars (not exported), so an already-exported override is never clobbered; a value in single quotes is read without them.
-if [ -f "$ROOT/.env" ]; then
-  while IFS='=' read -r _env_key _env_value; do
-    [[ "$_env_key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
-    _env_value="${_env_value%$'\r'}"
-    [[ "$_env_value" =~ ^\'(.*)\'$ ]] && _env_value="${BASH_REMATCH[1]}"
-    printf -v "ENV_$_env_key" '%s' "$_env_value"
-  done < <(grep -v '^\s*#' "$ROOT/.env" | grep -v '^\s*$')
-fi
+# The repo-root .env defaults as ENV_<key>, so an already-exported override is never replaced.
+source "$ROOT/scripts/utils/env-file.sh"
+load_env_defaults
 
 NETWORK="${NETWORK:-advertisement}"
 DB_CONTAINER="${DB_CONTAINER:-advertisement-db}"
@@ -108,6 +107,7 @@ SEAWEEDFS_CONSOLE_PORT="${SEAWEEDFS_CONSOLE_PORT:-9333}"
 SEAWEEDFS_IMAGE="${SEAWEEDFS_IMAGE:-$(sed -n 's/^x-seaweedfs-image: &seaweedfs_image //p' "$ROOT/scripts/deploy-and-run/docker-compose.seaweedfs.yml" | tr -d '\r')}"
 [ -n "$SEAWEEDFS_IMAGE" ] || { echo "ERROR: SeaweedFS image tag not found in docker-compose.seaweedfs.yml" >&2; exit 1; }
 APP_PORT="${APP_PORT:-8081}"
+AUTH_ISSUER="${AUTH_ISSUER:-http://localhost:$APP_PORT}"
 DB_VOLUME="${DB_VOLUME:-advertisement_postgres_data}"
 POSTGRES_IMAGE="${POSTGRES_IMAGE:-${ENV_POSTGRES_IMAGE:?POSTGRES_IMAGE is set neither in the environment nor in the repo-root .env}}"
 SEAWEEDFS_VOLUME="${SEAWEEDFS_VOLUME:-advertisement_seaweedfs_data}"
@@ -120,6 +120,9 @@ S3_BUCKET="${S3_BUCKET:-${ENV_S3_BUCKET:-advertisement}}"
 S3_REGION="${S3_REGION:-${ENV_S3_REGION:-us-east-1}}"
 ADMIN_EMAIL="${ADMIN_EMAIL:-${ENV_ADMIN_EMAIL:?ADMIN_EMAIL is set neither in the environment nor in the repo-root .env}}"
 ADMIN_PASSWORD_HASH="${ADMIN_PASSWORD_HASH:-${ENV_ADMIN_PASSWORD_HASH:?ADMIN_PASSWORD_HASH is set neither in the environment nor in the repo-root .env}}"
+AUTH_SIGNING_KEY="${AUTH_SIGNING_KEY:-${ENV_AUTH_SIGNING_KEY:?AUTH_SIGNING_KEY is set neither in the environment nor in the repo-root .env}}"
+AUTH_SIGNING_KEY_ID="${AUTH_SIGNING_KEY_ID:-${ENV_AUTH_SIGNING_KEY_ID:?AUTH_SIGNING_KEY_ID is set neither in the environment nor in the repo-root .env}}"
+AUTH_SITE_CLIENT_SECRET="${AUTH_SITE_CLIENT_SECRET:-${ENV_AUTH_SITE_CLIENT_SECRET:?AUTH_SITE_CLIENT_SECRET is set neither in the environment nor in the repo-root .env}}"
 
 # ── Parse args ────────────────────────────────────────────────────────────────
 MODE="default"
@@ -216,12 +219,12 @@ configure_seaweedfs() {
   echo "Configuring SeaweedFS bucket..."
   docker rm -f seaweedfs-init 2>/dev/null || true
   set +e
-  OUTPUT=$(docker run --rm --network "$NETWORK" --entrypoint /bin/sh "$SEAWEEDFS_IMAGE" -c "
-    echo 's3.bucket.create -name $S3_BUCKET' | weed shell -master=$SEAWEEDFS_CONTAINER:9333
-  " 2>&1)
+  OUTPUT=$(docker run --rm --network "$NETWORK" -e S3_BUCKET="$S3_BUCKET" --entrypoint /bin/sh "$SEAWEEDFS_IMAGE" \
+    -c "$(tr -d '\r' < "$ROOT/scripts/utils/seaweedfs-bucket.sh")
+create_seaweedfs_bucket $SEAWEEDFS_CONTAINER:9333" 2>&1)
   RC=$?
   set -e
-  if [ $RC -ne 0 ] && ! echo "$OUTPUT" | grep -q "already exists"; then
+  if [ $RC -ne 0 ]; then
     echo "$OUTPUT" >&2
     echo "Bucket configuration failed." >&2
     return 1
@@ -276,11 +279,9 @@ start_infra() {
       -p "$SEAWEEDFS_PORT":9000 -p "$SEAWEEDFS_CONSOLE_PORT":9333 \
       -v "$SEAWEEDFS_VOLUME":/data \
       -e S3_ACCESS_KEY="$S3_ACCESS_KEY" -e S3_SECRET_KEY="$S3_SECRET_KEY" -e S3_BUCKET="$S3_BUCKET" \
-      --entrypoint /bin/sh "$SEAWEEDFS_IMAGE" -c "
+      --entrypoint /bin/sh "$SEAWEEDFS_IMAGE" -c "$(tr -d '\r' < "$ROOT/scripts/utils/seaweedfs-s3-config.sh")
         mkdir -p /etc/seaweedfs &&
-        esc() { printf '%s' \"\$1\" | sed 's/\\\\/\\\\\\\\/g; s/\\\"/\\\\\\\\\\\"/g'; } &&
-        AK=\$(esc \"\$S3_ACCESS_KEY\") && SK=\$(esc \"\$S3_SECRET_KEY\") && BK=\$(esc \"\$S3_BUCKET\") &&
-        printf '{\"identities\":[{\"name\":\"admin\",\"credentials\":[{\"accessKey\":\"%s\",\"secretKey\":\"%s\"}],\"actions\":[\"Admin\",\"Read\",\"Write\",\"List\",\"Tagging\"]},{\"name\":\"anonymous\",\"actions\":[\"Read:%s\"]}]}' \"\$AK\" \"\$SK\" \"\$BK\" > /etc/seaweedfs/s3.json &&
+        write_s3_config /etc/seaweedfs/s3.json &&
         weed server -dir=/data -s3 -s3.port=9000 -s3.config=/etc/seaweedfs/s3.json -ip.bind=0.0.0.0
       "
 
@@ -373,6 +374,7 @@ start_app_container() {
     -e S3_PUBLIC_URL="http://localhost:$SEAWEEDFS_PORT/$S3_BUCKET"
     -e APP_PUBLIC_URL="http://localhost:$APP_PORT"
     -e ADMIN_EMAIL="$ADMIN_EMAIL" -e ADMIN_PASSWORD_HASH="$ADMIN_PASSWORD_HASH"
+    -e AUTH_ISSUER="$AUTH_ISSUER" -e AUTH_INTERNAL_BASE_URL=http://localhost:8080 -e AUTH_SIGNING_KEY="$AUTH_SIGNING_KEY" -e AUTH_SIGNING_KEY_ID="$AUTH_SIGNING_KEY_ID" -e AUTH_SITE_CLIENT_SECRET="$AUTH_SITE_CLIENT_SECRET"
     -e MARKETPLACE_RESTAPI_WRITELIMIT_MAXREQUESTS=100000
     -e MARKETPLACE_REGISTRATION_MAXPERHOUR=100000
     -e JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=50.0 -XX:+UseG1GC")
@@ -399,7 +401,8 @@ start_app_container() {
 # ── Helper: wait for the app to start; returns 0 = started, 1 = Liquibase checksum mismatch, 2 = other failure ──
 wait_for_app() {
   echo "Waiting for application to start..."
-  local end=$((SECONDS + 180))
+  local ticks=0
+  clock_tick_start
   while true; do
     local logs
     logs=$(docker logs "$APP_CONTAINER" 2>&1)
@@ -412,10 +415,12 @@ wait_for_app() {
     if [ "$(docker container inspect -f '{{.State.Running}}' "$APP_CONTAINER" 2>/dev/null)" != "true" ]; then
       return 2
     fi
-    if [ $SECONDS -ge $end ]; then
+    if [ "$ticks" -ge 90 ]; then
       return 2
     fi
     sleep 2
+    ticks=$((ticks + 1))
+    clock_tick_check 2
   done
 }
 

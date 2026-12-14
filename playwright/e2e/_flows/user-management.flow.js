@@ -6,7 +6,8 @@
  *   mode + grid badge check). Also verifies the outer breadcrumb link closes all the way to the list.
  * Usage: None -- a library only, required by spec files (see Input).
  * Uses: @playwright/test (expect), ../_helpers (screenshot, assertComputedColor, assertRightAligned,
- *   closeNotification), ./entity-activity.flow (openEntityActivity, closeEntityActivity).
+ *   closeNotification, accountOverlay, notificationContainer, visibleOverlay), ./entity-activity.flow (openEntityActivity,
+ *   closeEntityActivity, activityRow, activityVersion, activityChanges, activityAction).
  * Env: None.
  * Input: required by 02-marketplace-authentication-flow.spec.js, 03-marketplace-promotion-flow.spec.js,
  *   04-provider-profile-flow.spec.js, 07-marketplace-delete-flow.spec.js, and by
@@ -15,13 +16,13 @@
  * Outputs: exports closeUserOverlay, closeUserOverlayFromEdit, clearUserFilter,
  *   runNavigateToUsersTabFlow, runFilterUserByEmailFlow, runOpenUserViewDialogFlow,
  *   runOpenUserEditViaViewFlow, runOpenUserEditViaListFlow, runFillUserRoleFlow,
- *   runSaveUserEditFlow, runPromoteUserFlow, runVerifyOuterLinkClosesToListFlow.
+ *   runSaveUserEditFlow, runPromoteUserFlow, runVerifyOuterLinkClosesToListFlow, and the locator userGridName.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
 const { expect } = require('@playwright/test');
-const { screenshot, assertComputedColor, assertRightAligned, accountOverlay } = require('../_helpers');
-const { closeNotification } = require('../_helpers');
-const { openEntityActivity, closeEntityActivity } = require('./entity-activity.flow');
+const { screenshot, assertComputedColor, assertRightAligned, accountOverlay, notificationContainer } = require('../_helpers');
+const { closeNotification, visibleOverlay } = require('../_helpers');
+const { openEntityActivity, closeEntityActivity, activityRow, activityVersion, activityChanges, activityAction } = require('./entity-activity.flow');
 
 // Expected computed colors per role -- must match user-grid.css's role badge colors exactly.
 const ROLE_COLOR = {
@@ -91,7 +92,7 @@ async function runFilterUserByEmailFlow(page, email) {
 async function runOpenUserViewDialogFlow(page, email, name) {
   await runFilterUserByEmailFlow(page, email);
   await waitForFilteredUser(page, name);
-  await page.locator('.user-grid-name:visible').first().click();
+  await userGridName(page).first().click();
   await page.locator('.account-overlay.overlay--visible').waitFor({ timeout: 5000 });
   await screenshot(page, 'user-management-view-dialog-opened');
 }
@@ -104,11 +105,11 @@ async function runOpenUserViewDialogFlow(page, email, name) {
  */
 async function waitForFilteredUser(page, name) {
   if (name == null) {
-    await page.locator('.user-grid-name:visible').first().waitFor({ timeout: 5000 });
+    await userGridName(page).first().waitFor({ timeout: 5000 });
     return;
   }
-  await expect(page.locator('.user-grid-name:visible')).toHaveCount(1, { timeout: 5000 });
-  await expect(page.locator('.user-grid-name:visible').filter({ hasText: name })).toHaveCount(1, { timeout: 5000 });
+  await expect(userGridName(page)).toHaveCount(1, { timeout: 5000 });
+  await expect(userGridName(page).filter({ hasText: name })).toHaveCount(1, { timeout: 5000 });
 }
 
 /**
@@ -179,7 +180,7 @@ async function runSaveUserEditFlow(page, expect, role) {
   const saveButton = accountOverlay(page).getByRole('button', { name: /Save|Зберегти/i });
   await expect(saveButton).toBeEnabled({ timeout: 5000 });
   await saveButton.click();
-  await expect(page.locator('vaadin-notification-container')).toContainText(
+  await expect(notificationContainer(page)).toContainText(
     /User updated successfully|Користувача успішно оновлено/i,
     { timeout: 5000 }
   );
@@ -219,11 +220,11 @@ async function runPromoteUserFlow(page, expect, user, { role = null, name = null
 
   // Check activity in EDIT overlay — v2 updated + v1 created
   const activityList = await openEntityActivity(page, '.user-history-button');
-  await expect(activityList.locator('.entity-activity-row')).toHaveCount(2, { timeout: 5000 });
+  await expect(activityRow(activityList)).toHaveCount(2, { timeout: 5000 });
 
-  const row0 = activityList.locator('.entity-activity-row').nth(0);
-  await expect(row0.locator('.entity-activity-action')).toContainText(/updated/i);
-  await expect(row0.locator('.entity-activity-version')).toContainText('v2');
+  const row0 = activityRow(activityList).nth(0);
+  await expect(activityAction(row0)).toContainText(/updated/i);
+  await expect(activityVersion(row0)).toContainText('v2');
   // The actor name and the timestamp must both sit flush against the row's right edge.
   const meta0 = row0.locator('.entity-activity-meta');
   await assertRightAligned(expect, meta0.locator('.entity-activity-time'), meta0);
@@ -231,7 +232,7 @@ async function runPromoteUserFlow(page, expect, user, { role = null, name = null
   const timeBox = await meta0.locator('.entity-activity-time').boundingBox();
   expect(userBox.x, 'actor name must sit to the left of the timestamp, both on the right side of the row').toBeLessThan(timeBox.x);
   expect(timeBox.x - (userBox.x + userBox.width), 'actor name and timestamp must be adjacent, not far apart').toBeLessThan(20);
-  const changes0 = row0.locator('.entity-activity-changes');
+  const changes0 = activityChanges(row0);
   await expect(changes0).toContainText(/Role/i);
   await expect(changes0).toContainText('USER');
   await expect(changes0).toContainText(role);
@@ -239,10 +240,10 @@ async function runPromoteUserFlow(page, expect, user, { role = null, name = null
   await expect(changes0).toContainText(user.email);
   await expect(row0.locator('.entity-activity-changes-item--unchanged').first()).toBeVisible();
 
-  const row1 = activityList.locator('.entity-activity-row').nth(1);
-  await expect(row1.locator('.entity-activity-action')).toContainText(/created/i);
-  await expect(row1.locator('.entity-activity-version')).toContainText('v1');
-  const changes1 = row1.locator('.entity-activity-changes');
+  const row1 = activityRow(activityList).nth(1);
+  await expect(activityAction(row1)).toContainText(/created/i);
+  await expect(activityVersion(row1)).toContainText('v1');
+  const changes1 = activityChanges(row1);
   await expect(changes1).toContainText('USER');
   await expect(changes1).toContainText(user.name);
   await expect(changes1).toContainText(user.email);
@@ -290,10 +291,23 @@ async function runVerifyOuterLinkClosesToListFlow(page, expect, email, name) {
   await runOpenUserEditViaViewFlow(page, email, name);
   await openEntityActivity(page, '.user-history-button');
   await closeEntityActivity(page, 'outer');
-  await expect(page.locator('.base-overlay.overlay--visible')).toHaveCount(0, { timeout: 5000 });
+  await expect(visibleOverlay(page)).toHaveCount(0, { timeout: 5000 });
   await expect(page.locator('.user-list-layout')).toBeVisible({ timeout: 5000 });
   await screenshot(page, 'user-management-outer-link-to-list');
   await clearUserFilter(page);
+}
+
+/**
+ * The visible name cells of the user grid, inside the given scope.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the '.user-grid-name:visible' elements inside the scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function userGridName(scope) {
+  return scope.locator('.user-grid-name:visible');
 }
 
 module.exports = {
@@ -309,4 +323,5 @@ module.exports = {
   runSaveUserEditFlow,
   runPromoteUserFlow,
   runVerifyOuterLinkClosesToListFlow,
+  userGridName,
 };

@@ -3,9 +3,9 @@
 # Description: The SPI Map: subsystem order and labels, the interfaces and implementations extracted from real Java source, and the diagram groups for the SPI Map and Bounded Contexts screens.
 # Usage: sourced at top level by generate-architecture-model.sh in the order that script names, never run on its own.
 # Uses: bash, grep, sed, find, python3.
-# Env: None (reads REPO_ROOT and the variables set by the fragments sourced before it).
-# Input: Java sources under platform-commons and every starter and the application modules.
-# Outputs: defines SPI_SUBSYSTEM_* tables, spi_subsystem_label_for, spi_kind_for, spi_map_json, spi_map_diagrams_json, bounded_contexts_diagrams_json.
+# Env: REPO_ROOT and the variables set by the fragments sourced before it, plus ARCHUNIT_METRICS_FILE and ARCHUNIT_METRICS_FILE_FALLBACK (the optional ArchUnit metrics, grep is used when neither file exists).
+# Input: Java sources under platform-commons and every starter and the application modules; the optional ArchUnit metrics JSON named by ARCHUNIT_METRICS_FILE.
+# Outputs: defines SPI_SUBSYSTEM_* tables, diagram_groups_json, spi_subsystem_label_for, spi_kind_for, spi_map_json, spi_map_diagrams_json, bounded_contexts_diagrams_json.
 # Returns: 0 on source; each function returns the status of its last command.
 # ────────────────────────────────────────────────────────────────────────────
 
@@ -40,10 +40,7 @@ declare -A SPI_SUBSYSTEM_LABEL=(
   [providerprofile]="Provider Profile Subsystem"
   [core]="Core / Platform"
 )
-# Fallback for any subsystem discovered above with no explicit override: Title-Case the key + "
-# Subsystem" (e.g. "feedback" -> "Feedback Subsystem"). Add a real SPI_SUBSYSTEM_LABEL entry
-# whenever this generic fallback reads awkwardly (multi-word/abbreviated names, same as
-# "providerprofile"/"apikey"/"taxon"/"core" already need above).
+# Returns the SPI_SUBSYSTEM_LABEL entry of a subsystem key, or the Title-Cased key plus " Subsystem" when it has none.
 spi_subsystem_label_for() {
   local s="$1"
   if [ -n "${SPI_SUBSYSTEM_LABEL[$s]:-}" ]; then
@@ -95,8 +92,8 @@ diagram_groups_json="  {\"key\": \"bounded-contexts\", \"label\": \"Bounded Cont
 # starter->marketplace media-change callback) or a design rationale (User's 4-port split) that no
 # per-interface extraction, mechanical or not, has any way to produce on its own.
 declare -A SPI_SUBSYSTEM_NOTE=(
-  [attachment]="AttachmentMediaChangeHook does not exist -- there is no starter->marketplace media-change callback. Media summaries are computed at read time via AttachmentPort.getMediaSummaries() instead (see marketplace-app/DECISIONS.md ADR-035)."
-  [user]="Split into 4 narrow ports (see platform-commons/DECISIONS.md ADR-026 for the rationale -- interface cohesion, not runtime-toggle behavior; all 4 are always implemented by user-spring-boot-starter)."
+  [attachment]="AttachmentMediaChangeHook does not exist -- there is no starter->marketplace media-change callback. Media summaries are computed at read time via AttachmentPort.getMediaSummaries() instead (see marketplace-app/DECISIONS.md)."
+  [user]="Split into narrow ports (see platform-commons/DECISIONS.md for the rationale -- interface cohesion, not runtime-toggle behavior; all of them are always implemented by user-spring-boot-starter)."
 )
 spi_kind_for() {
   case "$1" in
@@ -107,6 +104,12 @@ spi_kind_for() {
   esac
 }
 
+#######################################
+# Builds the SPI Map's JSON nodes, edges and details from every *.spi interface under platform-commons.
+# Globals: REPO_ROOT, bc_shared_mod, ARCHUNIT_METRICS_FILE, ARCHUNIT_METRICS_FILE_FALLBACK.
+# Outputs: the JSON object of the SPI Map to stdout.
+# Returns: the status of its last command.
+#######################################
 spi_map_json() {
   local nodes="" edges="" details="" first_node=true first_edge=true first_detail=true
   local -A group_seen=() caller_node_seen=()

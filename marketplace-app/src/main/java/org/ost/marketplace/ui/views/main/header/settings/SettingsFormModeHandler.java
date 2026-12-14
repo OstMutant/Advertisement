@@ -76,6 +76,7 @@ public class SettingsFormModeHandler extends AbstractFormOverlayModeHandler<Sett
     private IntegerField     providerProfilesPageSizeField;
     private IntegerField     feedbackPageSizeField;
     private IntegerField     moderationPageSizeField;
+    private IntegerField     taxonPageSizeField;
     private UiPrimaryButton  saveButton;
     private UiTertiaryButton discardButton;
 
@@ -115,16 +116,18 @@ public class SettingsFormModeHandler extends AbstractFormOverlayModeHandler<Sett
             usersPageSizeField.setReadOnly(!canEdit);
             timelinePageSizeField.setReadOnly(!canEdit);
             moderationPageSizeField.setReadOnly(!canEdit);
+            taxonPageSizeField.setReadOnly(!canEdit);
             usersPageSizeField.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
             timelinePageSizeField.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
             moderationPageSizeField.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
+            taxonPageSizeField.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
         }
 
         Div cardHeader = new Div(VaadinIcon.COG.create(), new Span(getValue(SETTINGS_SECTION_TITLE)));
         cardHeader.addClassName("overlay__form-card-header");
 
         Div fieldsCard = privileged
-                ? new Div(cardHeader, adsPageSizeField, providerProfilesPageSizeField, feedbackPageSizeField, usersPageSizeField, timelinePageSizeField, moderationPageSizeField)
+                ? new Div(cardHeader, adsPageSizeField, providerProfilesPageSizeField, feedbackPageSizeField, usersPageSizeField, timelinePageSizeField, moderationPageSizeField, taxonPageSizeField)
                 : new Div(cardHeader, adsPageSizeField, providerProfilesPageSizeField, feedbackPageSizeField);
         fieldsCard.addClassName("overlay__form-fields-card");
 
@@ -166,6 +169,7 @@ public class SettingsFormModeHandler extends AbstractFormOverlayModeHandler<Sett
                     .providerProfilesPageSize(dto.getProviderProfilesPageSize() != null ? dto.getProviderProfilesPageSize() : PaginationDefaults.DEFAULT_PAGE_SIZE)
                     .feedbackPageSize(dto.getFeedbackPageSize() != null ? dto.getFeedbackPageSize() : PaginationDefaults.DEFAULT_PAGE_SIZE)
                     .moderationPageSize(dto.getModerationPageSize() != null ? dto.getModerationPageSize() : PaginationDefaults.DEFAULT_PAGE_SIZE)
+                    .taxonPageSize(dto.getTaxonPageSize() != null ? dto.getTaxonPageSize() : PaginationDefaults.DEFAULT_PAGE_SIZE)
                     .version(dto.getVersion())
                     .build());
             dto.setVersion(userProfileService.loadSettings(dto.getId()).getVersion());
@@ -200,6 +204,7 @@ public class SettingsFormModeHandler extends AbstractFormOverlayModeHandler<Sett
                 .adsPageSize(source.getAdsPageSize()).usersPageSize(source.getUsersPageSize())
                 .timelinePageSize(source.getTimelinePageSize()).providerProfilesPageSize(source.getProviderProfilesPageSize())
                 .feedbackPageSize(source.getFeedbackPageSize()).moderationPageSize(source.getModerationPageSize())
+                .taxonPageSize(source.getTaxonPageSize())
                 .version(source.getVersion()).build();
     }
 
@@ -207,6 +212,7 @@ public class SettingsFormModeHandler extends AbstractFormOverlayModeHandler<Sett
         tgt.setAdsPageSize(src.getAdsPageSize()); tgt.setUsersPageSize(src.getUsersPageSize());
         tgt.setTimelinePageSize(src.getTimelinePageSize()); tgt.setProviderProfilesPageSize(src.getProviderProfilesPageSize());
         tgt.setFeedbackPageSize(src.getFeedbackPageSize()); tgt.setModerationPageSize(src.getModerationPageSize());
+        tgt.setTaxonPageSize(src.getTaxonPageSize());
         tgt.setVersion(src.getVersion());
     }
 
@@ -223,6 +229,7 @@ public class SettingsFormModeHandler extends AbstractFormOverlayModeHandler<Sett
         providerProfilesPageSizeField  = newPageSizeField(getValue(SETTINGS_PROVIDER_PROFILES_PAGE_SIZE_LABEL));
         feedbackPageSizeField          = newPageSizeField(getValue(SETTINGS_FEEDBACK_PAGE_SIZE_LABEL));
         moderationPageSizeField        = newPageSizeField(getValue(SETTINGS_MODERATION_PAGE_SIZE_LABEL));
+        taxonPageSizeField             = newPageSizeField(getValue(SETTINGS_TAXON_PAGE_SIZE_LABEL));
 
         bindPageSizeField(adsPageSizeField,               SettingsEditDto::getAdsPageSize,               SettingsEditDto::setAdsPageSize);
         bindPageSizeField(usersPageSizeField,             SettingsEditDto::getUsersPageSize,             SettingsEditDto::setUsersPageSize);
@@ -230,6 +237,7 @@ public class SettingsFormModeHandler extends AbstractFormOverlayModeHandler<Sett
         bindPageSizeField(providerProfilesPageSizeField,  SettingsEditDto::getProviderProfilesPageSize,  SettingsEditDto::setProviderProfilesPageSize);
         bindPageSizeField(feedbackPageSizeField,          SettingsEditDto::getFeedbackPageSize,          SettingsEditDto::setFeedbackPageSize);
         bindPageSizeField(moderationPageSizeField,        SettingsEditDto::getModerationPageSize,        SettingsEditDto::setModerationPageSize);
+        bindPageSizeField(taxonPageSizeField,             SettingsEditDto::getTaxonPageSize,             SettingsEditDto::setTaxonPageSize);
         binder.readInitialValues();
     }
 

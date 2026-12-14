@@ -2,6 +2,7 @@ package org.ost.provider.spi;
 
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
+import org.ost.platform.core.model.CreationChannel;
 import org.ost.platform.core.model.SqlColumn;
 import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.providerprofile.dto.ProviderProfileDto;
@@ -82,5 +83,16 @@ public class ProviderProfilePortImpl implements ProviderProfilePort {
     @Override
     public SqlPredicate existsPredicate(@NonNull SqlColumn profileId) {
         return service.existsPredicate(profileId);
+    }
+
+    @Override
+    @Transactional
+    public void recordCreationChannel(@NonNull Long id, @NonNull CreationChannel channel) {
+        service.recordCreationChannel(id, channel);
+    }
+
+    @Override
+    public Optional<CreationChannel> findCreationChannel(@NonNull Long id) {
+        return service.findCreationChannel(id);
     }
 }

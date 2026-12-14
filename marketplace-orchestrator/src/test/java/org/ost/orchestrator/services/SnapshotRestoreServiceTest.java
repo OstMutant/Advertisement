@@ -46,7 +46,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/** Unit tests for {@link SnapshotRestoreService}: snapshot values are mapped onto each domain's save DTO and saved through its normal path. */
+/** Unit tests for {@link SnapshotRestoreService}: snapshot values are mapped onto what each domain saves (a save DTO, a profile update, settings or a translation map) and saved through its normal path. */
 @ExtendWith(MockitoExtension.class)
 class SnapshotRestoreServiceTest {
 
@@ -236,7 +236,7 @@ class SnapshotRestoreServiceTest {
 
     @Test
     void restoreSettings_savesAllPageSizesAndVersion() {
-        SettingsSnapshotDto snapshot = new SettingsSnapshotDto(30, 31, 32, 33, 34, 35);
+        SettingsSnapshotDto snapshot = new SettingsSnapshotDto(30, 31, 32, 33, 34, 35, 20);
         stubSnapshot(EntityType.USER_SETTINGS, RESOURCE_ID, snapshot, SettingsSnapshotDto.class);
 
         service.restoreSettings(ACTOR_ID, RESOURCE_ID, SNAPSHOT_ID, VERSION);

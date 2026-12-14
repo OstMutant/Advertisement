@@ -72,15 +72,14 @@ public class LocaleSelectorComponent extends HorizontalLayout {
     }
 
     private void handleLocaleChange(Locale newLocale) {
-        authContextService.getCurrentUser().ifPresentOrElse(currentUser -> {
-            userProfileService.updateLocale(currentUser.id(), newLocale.toLanguageTag());
-            userProfileService.refreshCurrentUserInContext(currentUser.id());
-        }, () -> {
-            UI ui = UI.getCurrent();
-            if (ui != null && ui.getSession() != null) {
-                ui.getSession().setLocale(newLocale);
-            }
-        });
+        authContextService.getCurrentUser().ifPresentOrElse(
+                currentUser -> userProfileService.updateLocale(currentUser.id(), newLocale.toLanguageTag()),
+                () -> {
+                    UI ui = UI.getCurrent();
+                    if (ui != null && ui.getSession() != null) {
+                        ui.getSession().setLocale(newLocale);
+                    }
+                });
         localeProvider.refreshCurrentLocale();
         getUI().ifPresent(ui -> ui.getPage().reload());
     }

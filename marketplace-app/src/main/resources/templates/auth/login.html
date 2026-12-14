@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="#{auth.login.title}">Sign in</title>
+  <link rel="stylesheet" th:href="@{/auth-assets/auth.css}">
+</head>
+<body>
+<main class="card">
+  <h1 th:text="#{auth.login.title}">Sign in</h1>
+  <p class="error" role="alert" th:if="${tooManyAttempts}" th:text="#{login.error.too.many.attempts}">Too many attempts</p>
+  <p class="error" role="alert" th:if="${failed}" th:text="#{login.error}">Invalid email or password</p>
+  <form method="post" th:action="@{/login}">
+    <label for="username" th:text="#{login.email.label}">Email</label>
+    <input id="username" name="username" type="email" autocomplete="username" required autofocus>
+    <label for="password" th:text="#{login.password.label}">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+    <button type="submit" th:text="#{login.button.submit}">Log In</button>
+  </form>
+</main>
+</body>
+</html>

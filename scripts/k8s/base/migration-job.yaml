@@ -1,0 +1,52 @@
+# Description: Job "migrate" -- brings the database schema up to date before the application is
+#   changed: the application image started with "spring.context.exit=onRefresh", so every database
+#   migration runs while the application is assembled and the process ends before a server, a schedule
+#   or a start-up listener starts. 1Gi of memory (request and limit), a 500m CPU request, one retry,
+#   each attempt in a new pod and limited to 10 minutes; a failed or cut-off attempt's pod stays with
+#   its log. An attempt with a change to apply waits about 5 minutes for a taken migration lock and
+#   fails; one with nothing to apply does not take the lock. A change still running when the attempt's
+#   time is up is cut off and can leave the lock taken, so a longer migration needs a longer limit here
+#   and in the applying script.
+# Usage: created by the applying side before the application, and deleted first when it exists; the
+#   settings come from the base's environment patch, and the base switches the migrations on
+#   (LIQUIBASE_SHOULD_RUN).
+# Uses: the application image (java).
+# Env: APP_IMAGE (placeholder, filled automatically by the applying script).
+# Input: the ConfigMap "app-config", the Secrets "app", "db" and "storage", the database.
+# Outputs: the database schema brought up to date, with the administrator account created while the user
+#   table is empty; the start-up log in each pod.
+# Returns: the Job completes when an attempt ends with status 0 (changes applied or none pending), and
+#   fails after 2 failed attempts.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+  labels:
+    app.kubernetes.io/name: migrate
+    app.kubernetes.io/part-of: advertisement
+    advertisement/app-environment: "true"
+    advertisement/before-app: "true"
+spec:
+  backoffLimit: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: migrate
+        app.kubernetes.io/part-of: advertisement
+    spec:
+      restartPolicy: Never
+      # Per attempt, not on the Job: a pod cut off by its own limit stays and keeps its log
+      activeDeadlineSeconds: 600
+      # Without this, Kubernetes adds APP_* variables for the Service "app" to the application's environment
+      enableServiceLinks: false
+      containers:
+        - name: migrate
+          image: ${APP_IMAGE}
+          # A JVM system property: Spring does not read it from the environment
+          command: ["java", "-Dspring.context.exit=onRefresh", "-jar", "app.jar"]
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              memory: 1Gi

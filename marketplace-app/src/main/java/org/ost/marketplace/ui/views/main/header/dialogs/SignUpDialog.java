@@ -1,5 +1,7 @@
 package org.ost.marketplace.ui.views.main.header.dialogs;
 
+import org.springframework.dao.DuplicateKeyException;
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.data.binder.BeanValidationBinder;
 import com.vaadin.flow.spring.annotation.SpringComponent;
 import jakarta.annotation.PostConstruct;
@@ -10,6 +12,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.ost.platform.core.TooManyAttemptsException;
 import org.ost.platform.user.dto.SignUpDto;
 import org.ost.marketplace.services.i18n.I18nService;
+import org.ost.marketplace.services.i18n.LocaleProvider;
+import org.ost.marketplace.ui.views.main.header.SiteSignInUrl;
 import org.ost.orchestrator.services.UserProfileService;
 import org.ost.marketplace.ui.views.services.NotificationService;
 import org.ost.marketplace.ui.views.rules.I18nParams;
@@ -37,6 +41,7 @@ public class SignUpDialog extends BaseDialog implements I18nParams {
     private final transient I18nService                             i18nService;
     private final transient NotificationService                     notificationService;
     private final transient HttpServletRequest                      request;
+    private final transient LocaleProvider                          localeProvider;
     private final           DialogLayout                            layout = new DialogLayout();
 
     private UiTextField     nameField;
@@ -95,7 +100,8 @@ public class SignUpDialog extends BaseDialog implements I18nParams {
                         return email != null && userProfileService.findByEmail(new EmailAddress(email)).isEmpty();
                     } catch (Exception e) {
                         log.warn("Failed to check email uniqueness", e);
-                        return false;
+                        // Registration itself reports the failure, and the unique index still refuses a taken e-mail.
+                        return email != null;
                     }
                 }, getValue(SIGNUP_ERROR_EMAIL_EXISTS))
                 .bind(SignUpDto::getEmail, SignUpDto::setEmail);
@@ -112,11 +118,14 @@ public class SignUpDialog extends BaseDialog implements I18nParams {
             userProfileService.register(dto, request.getRemoteAddr());
             notificationService.success(SIGNUP_SUCCESS);
             close();
+            SiteSignInUrl.open(UI.getCurrent(), localeProvider.getCurrentLocale());
         } catch (TooManyAttemptsException _) {
             notificationService.error(SIGNUP_ERROR_TOO_MANY_ATTEMPTS);
+        } catch (DuplicateKeyException _) {
+            notificationService.error(SIGNUP_ERROR_EMAIL_EXISTS);
         } catch (Exception ex) {
             log.error("Registration failed unexpectedly", ex);
-            notificationService.error(SIGNUP_ERROR_EMAIL_EXISTS);
+            notificationService.failure(SIGNUP_ERROR_UNAVAILABLE, ex);
         }
     }
 }

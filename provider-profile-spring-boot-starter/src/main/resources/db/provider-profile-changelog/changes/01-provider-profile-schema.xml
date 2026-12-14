@@ -25,6 +25,7 @@
                 <constraints nullable="false"/>
             </column>
             <column name="updated_at" type="TIMESTAMP WITH TIME ZONE" remarks="Last update"/>
+            <column name="created_via" type="VARCHAR(10)" remarks="SITE / API (CreationChannel): how the profile was created, API meaning a delegated pass or an API key; shown only to moderators and administrators; empty when unknown"/>
             <column name="version" type="BIGINT" defaultValueNumeric="0" remarks="Optimistic-lock counter (@Version, native CrudRepository.save())">
                 <constraints nullable="false"/>
             </column>

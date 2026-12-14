@@ -41,6 +41,19 @@ class SortProcessorTest {
     }
 
     @Test
+    void descriptions_aPinnedField_isDescribedFirstWhateverItsPositionInTheSort() {
+        SortFieldMeta promoted = SortFieldMeta.pinned("promoted", I18nKey.PROVIDERS_SORT_PROMOTED);
+        SortProcessor processor = new SortProcessor(new CustomSort(
+                Sort.by(Sort.Order.desc("updatedAt"), Sort.Order.desc("createdAt"), Sort.Order.desc("promoted"))));
+        processor.register(CREATED, mock(SortIcon.class), handler);
+        processor.register(UPDATED, mock(SortIcon.class), handler);
+        processor.register(promoted, mock(SortIcon.class), handler);
+
+        assertThat(describe(processor)).containsExactly(
+                "PROVIDERS_SORT_PROMOTED_DESC", "PROVIDERS_SORT_UPDATED_AT_DESC", "USER_SORT_CREATED_DESC");
+    }
+
+    @Test
     void descriptions_aSortPropertyThatIsNotRegistered_isSkipped() {
         SortProcessor processor = new SortProcessor(new CustomSort(Sort.by(Sort.Order.desc("promoted"), Sort.Order.desc("updatedAt"))));
         processor.register(UPDATED, mock(SortIcon.class), handler);

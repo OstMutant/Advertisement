@@ -5,11 +5,12 @@ import jakarta.servlet.Filter;
 import org.junit.jupiter.api.Test;
 import org.ost.integrationtests.support.AbstractRestApiScenarioTest;
 import org.ost.integrationtests.support.Level3ScenarioTest;
-import org.ost.restapi.config.ApiKeyAuthenticationFilter;
+import org.ost.restapi.config.ApiWriteRateLimitFilter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
@@ -33,9 +34,10 @@ class ApiAuthenticationChainScenarioTest extends AbstractRestApiScenarioTest {
     @Autowired private ApplicationContext applicationContext;
 
     @Test
-    void apiKeyFilter_isNoServletFilterBean_soItRunsOnlyInsideTheApiSecurityChains() {
+    void bearerFilters_areNoServletFilterBeans_soTheyRunOnlyInsideTheApiSecurityChains() {
         assertThat(applicationContext.getBeansOfType(Filter.class).values())
-                .noneMatch(ApiKeyAuthenticationFilter.class::isInstance);
+                .noneMatch(BearerTokenAuthenticationFilter.class::isInstance)
+                .noneMatch(ApiWriteRateLimitFilter.class::isInstance);
     }
 
     @Test

@@ -46,10 +46,7 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.stream.Collectors;
 
-/**
- * Category/city catalog management — reads are public except the history, writes require the caller to be
- * privileged (admin/moderator), enforced inside {@link TaxonCatalogService} itself.
- */
+/** Category and city catalog: reads are public except the history, writes need an administrator or moderator, checked inside {@link TaxonCatalogService}. */
 @RestController
 @RequestMapping("/api/taxons")
 @RequiredArgsConstructor
@@ -113,7 +110,7 @@ public class TaxonApiController {
     }
 
     @Operation(operationId = "getTaxonHistorySnapshot", summary = "Get one recorded state of a category or city",
-            description = "Returns the recorded state and its version, for a restoring update (PUT with If-Match). Administrators and moderators can read any snapshot; anyone else only one from their own visible history. 403 when the snapshot is not visible to the caller, 404 when unknown.")
+            description = "Returns the recorded state and its version, for a restoring update (PUT with If-Match). " + ActivityHistorySupport.SNAPSHOT_REFUSALS)
     @GetMapping("/{id}/history/{snapshotId}")
     @SecurityRequirement(name = "bearerKey")
     public ActivityHistorySupport.SnapshotResponse historySnapshot(@AuthenticationPrincipal @NonNull Long actorId,
@@ -165,7 +162,7 @@ public class TaxonApiController {
     }
 
     @Operation(operationId = "restoreTaxonFromSnapshot", summary = "Restore a category or city to a recorded state",
-            description = "Returns the taxon to the recorded translations through the normal save path (same permissions and validation as an update). If-Match carries the current version. 403 when the snapshot is not visible to the caller, 404 when unknown, 412 when the version is stale.")
+            description = "Returns the taxon to the recorded translations through the normal save path (same permissions and validation as an update). If-Match carries the current version. " + ActivityHistorySupport.SNAPSHOT_REFUSALS + " 412 when the version is stale.")
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PostMapping("/{id}/history/{snapshotId}/restore")
     @SecurityRequirement(name = "bearerKey")
@@ -187,10 +184,7 @@ public class TaxonApiController {
                 }));
     }
 
-    /**
-     * Request body for creating a taxon — a thin wrapper since {@code Map<Locale,...>} can't bind
-     * from JSON directly.
-     */
+    /** Request body for creating a taxon: a list of translations, because {@code Map<Locale,...>} cannot bind from JSON directly. */
     public record TaxonCreateRequest(@NotNull TaxonType type, @NotEmpty List<@Valid TaxonTranslationRequest> translations) {
     }
 

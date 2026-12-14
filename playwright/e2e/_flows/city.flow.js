@@ -3,17 +3,18 @@
  *   creating a city through its overlay form, selecting a city in the advertisement form, and
  *   asserting a city name is shown on a card / view overlay.
  * Usage: None -- a library only, required by spec files (see Input).
- * Uses: ../_helpers (screenshot, assertOverlayHasText), ./category.flow
- *   (openReferenceDataTab, shared with the Categories sub-tab since both live under Reference Data).
+ * Uses: ../_helpers (screenshot, assertOverlayHasText, notification), ./category.flow
+ *   (openReferenceDataTab and findTaxons, shared with the Categories sub-tab since both live under Reference Data).
  * Env: None.
- * Input: required by 06-seed-filter-sort-pagination.spec.js (runCreateCityFlow); also required
- *   internally by advertisement.flow.js and seed.flow.js (selectCityInAdForm).
+ * Input: required by 03-marketplace-promotion-flow.spec.js (openCitiesSubTab),
+ *   07-marketplace-delete-flow.spec.js (assertCardHasCity) and advertisement.flow.js
+ *   (selectCityInAdForm, assertCardHasCity, assertViewOverlayHasCity).
  * Outputs: exports openCitiesSubTab, runCreateCityFlow, selectCityInAdForm, assertCardHasCity,
- *   assertViewOverlayHasCity.
+ *   assertViewOverlayHasCity, and the locators cityOverlay, cityManagementView.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
-const { screenshot, assertOverlayHasText } = require('../_helpers');
-const { openReferenceDataTab } = require('./category.flow');
+const { screenshot, assertOverlayHasText, notification } = require('../_helpers');
+const { openReferenceDataTab, findTaxons, taxonLocaleContent } = require('./category.flow');
 
 /**
  * Navigates to Reference Data, then switches to the Cities sub-tab.
@@ -23,7 +24,7 @@ const { openReferenceDataTab } = require('./category.flow');
 async function openCitiesSubTab(page) {
   await openReferenceDataTab(page);
   await page.locator('.reference-data-sub-tabs').getByRole('tab', { name: /Cities|Міста/i }).click();
-  await page.locator('.city-management-view').waitFor({ timeout: 5000 });
+  await cityManagementView(page).waitFor({ timeout: 5000 });
 }
 
 /**
@@ -41,11 +42,11 @@ async function openCitiesSubTab(page) {
  */
 async function runCreateCityFlow(page, expect, { nameEn, descriptionEn, nameUk, descriptionUk, screenshotPrefix }) {
   await openCitiesSubTab(page);
-  await page.locator('.city-management-view').getByRole('button', { name: /add new|додати/i }).click();
-  const overlay = page.locator('.city-overlay');
+  await cityManagementView(page).getByRole('button', { name: /add new|додати/i }).click();
+  const overlay = cityOverlay(page);
   await overlay.waitFor({ timeout: 5000 });
 
-  const localeContents = overlay.locator('.taxon-locale-content');
+  const localeContents = taxonLocaleContent(overlay);
   await localeContents.nth(0).getByRole('textbox', { name: /name|назва/i }).fill(nameEn);
   await localeContents.nth(0).getByRole('textbox', { name: /description|опис/i }).fill(descriptionEn);
   await localeContents.nth(1).getByRole('textbox', { name: /name|назва/i }).fill(nameUk);
@@ -54,18 +55,19 @@ async function runCreateCityFlow(page, expect, { nameEn, descriptionEn, nameUk, 
   if (screenshotPrefix) await screenshot(page, `${screenshotPrefix}-form`);
 
   await overlay.getByRole('button', { name: /зберегти|save/i }).click();
-  await expect(page.locator('vaadin-notification-card')).toBeVisible({ timeout: 5000 });
-  await page.locator('vaadin-notification-card').getByRole('button').click();
+  await expect(notification(page)).toBeVisible({ timeout: 5000 });
+  await notification(page).getByRole('button').click();
   await overlay.getByRole('button', { name: /cancel|скасувати/i }).click();
   await overlay.waitFor({ state: 'hidden', timeout: 8000 });
-  await expect(page.locator('.city-management-view .taxon-row-name', { hasText: nameEn })).toBeVisible({ timeout: 5000 });
+  const view = await findTaxons(page, 'city', nameEn);
+  await expect(view.getByText(nameEn, { exact: true })).toBeVisible({ timeout: 5000 });
 
   if (screenshotPrefix) await screenshot(page, `${screenshotPrefix}-created`);
 }
 
 /**
- * Selects a city in the advertisement form's city combo box by typing its name and confirming
- * the first suggestion.
+ * Selects a city in the advertisement form's city combo box by typing its name and clicking the
+ * suggestion with exactly that name, once it is listed.
  * @param {import('@playwright/test').Page} page
  * @param {import('@playwright/test').Locator} overlay the advertisement overlay.
  * @param {string} cityName
@@ -75,8 +77,7 @@ async function selectCityInAdForm(page, overlay, cityName) {
   const comboBox = overlay.getByTestId('advertisement-overlay-field-city').getByRole('combobox');
   await comboBox.click();
   await comboBox.fill(cityName);
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('Enter');
+  await page.getByRole('option', { name: cityName, exact: true }).click();
 }
 
 /**
@@ -109,10 +110,37 @@ async function assertViewOverlayHasCity(page, expect, overlay, cityName, screens
   return assertOverlayHasText(page, expect, chips, cityName, screenshotName);
 }
 
+/**
+ * The city form overlay, inside the given scope.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the '.city-overlay' elements inside the scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function cityOverlay(scope) {
+  return scope.locator('.city-overlay');
+}
+
+/**
+ * The city management page of the Reference Data tab, inside the given scope.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the '.city-management-view' elements inside the scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function cityManagementView(scope) {
+  return scope.locator('.city-management-view');
+}
+
 module.exports = {
   openCitiesSubTab,
   runCreateCityFlow,
   selectCityInAdForm,
   assertCardHasCity,
   assertViewOverlayHasCity,
+  cityOverlay, cityManagementView,
 };

@@ -11,8 +11,8 @@ import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.ost.orchestrator.services.ApiKeyManagementService;
 import org.ost.platform.apikey.dto.ApiKeySummaryDto;
-import org.ost.platform.user.model.AuthenticatedPrincipal;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -42,10 +42,10 @@ public class ApiKeyController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @SecurityRequirement(name = "basicAuth")
-    public ApiKeyCreatedResponse create(@AuthenticationPrincipal @NonNull AuthenticatedPrincipal principal,
+    public ApiKeyCreatedResponse create(@NonNull Authentication authentication,
             @Valid @RequestBody(required = false) ApiKeyCreateRequest request) {
         String label = request != null ? request.label() : null;
-        String rawKey = apiKeyManagementService.create(principal.toUserDto().id(), label);
+        String rawKey = apiKeyManagementService.create(Long.valueOf(authentication.getName()), label);
         return new ApiKeyCreatedResponse(rawKey);
     }
 

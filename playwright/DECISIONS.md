@@ -4,9 +4,9 @@
 
 ## ADR-005: Isolated parallel e2e suite — setup project, own data per test, per-worker accounts with saved sessions
 **Status:** Accepted
-**Changed:** 2026-11-23
+**Changed:** 2026-12-13
 
-**Applied:** 2
+**Applied:** 3
 
 **Context:** The suite ran one worker, in file order, over one shared database: each spec used the
 accounts, categories and cities the previous one left behind. A failed test could not be retried,
@@ -24,8 +24,9 @@ config comment blamed Vaadin; the real causes were shared database rows and shar
 - The worker count is `PW_WORKERS` in the repo-root `.env`; more than 2 workers did not shorten the run
   on a 4-core machine (measured: 14.1 min on 1 worker, 10.5 on 2, 10.4 on 3, about 10.5 on 4).
 - Locators are role, label and text first, `getByTestId` for `Ui*` fields, raw CSS only where an
-  element has no role or name; `PW_LINT_MAX_WARNINGS` in `.env` makes the lint run fail when the count
-  of raw locators grows.
+  element has no role or name; a selector used in several places lives in one named function.
+  `PW_LINT_MAX_WARNINGS` in `.env` is the count of raw locators left that way: the lint run fails when
+  it grows, and the limit is lowered whenever raw locators are replaced.
 
 **Consequences:**
 - Any spec, any single test and the whole suite run in any order and in parallel; a spec passes when
@@ -45,13 +46,14 @@ config comment blamed Vaadin; the real causes were shared database rows and shar
 
 **History:**
 - 2026-11-23: was a setup project that signed up the first administrator on an empty database; now it logs in the administrator the application creates at its start, after waiting for the rendered home page; reason: registration never promotes anyone, and a freshly started application answers its first pages slowly.
+- 2026-12-13: was a lint limit that counted every raw locator call; now a selector used in several places lives in one named function and the limit counts the raw locators left that way; reason: repeated selectors were collected into functions, so the count shows what stays raw and the limit was lowered to it.
 
 ---
 
 ## ADR-004: ESLint via eslint-plugin-playwright, delegated to pw-runner not ci-runner
 **Status:** Accepted
 
-**Applied:** 1
+**Applied:** 2
 
 **Context:** `playwright/e2e` had no static-analysis gate at all — nothing catches an un-awaited
 Playwright API call (a real, silent test-failure mode: the test continues past an action that

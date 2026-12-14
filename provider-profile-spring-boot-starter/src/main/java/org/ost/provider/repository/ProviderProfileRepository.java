@@ -7,6 +7,7 @@ import org.ost.platform.providerprofile.dto.ProviderProfileFilterDto;
 import org.ost.platform.providerprofile.dto.ProviderProfileScope;
 import org.ost.platform.providerprofile.model.ProviderKind;
 import org.ost.platform.core.StaleWriteException;
+import org.ost.platform.core.model.CreationChannel;
 import org.ost.platform.core.model.SqlColumn;
 import org.ost.platform.core.model.SqlPredicate;
 import org.ost.provider.entity.ProviderProfile;
@@ -188,6 +189,24 @@ public class ProviderProfileRepository {
                 .paramSource(new MapSqlParameterSource("ids", userIds.toArray(new Long[0])))
                 .query(Long.class)
                 .list());
+    }
+
+    public void updateCreationChannel(@NonNull Long id, @NonNull CreationChannel channel) {
+        int updated = jdbcClient.sql("UPDATE provider_profile SET created_via = :channel WHERE id = :id")
+                .paramSource(new MapSqlParameterSource()
+                        .addValue("id", id)
+                        .addValue("channel", channel.name()))
+                .update();
+        if (updated == 0) {
+            throw new IllegalStateException("No provider_profile row for id=" + id);
+        }
+    }
+
+    public Optional<CreationChannel> findCreationChannel(@NonNull Long id) {
+        return jdbcClient.sql("SELECT created_via FROM provider_profile WHERE id = :id")
+                .paramSource(new MapSqlParameterSource("id", id))
+                .query(String.class).optional()
+                .map(CreationChannel::valueOf);
     }
 
 }

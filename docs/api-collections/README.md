@@ -56,9 +56,10 @@ behind the same switch as the REST page. Its section tabs are `Tools` and `Flows
   Both pages start the shared runner modules with `startRunnerPage(profile)`; [`rest-page.js`](flow-runner/page/js/rest-page.js) and
   [`mcp-page.js`](flow-runner/page/js/mcp-page.js) hold each page's own settings.
 
-The page opens an MCP session (`initialize`, then `notifications/initialized`), opens a new one when the
-server answers 404 to a session id, and closes the session when the page is hidden. Answers may come as
-JSON or as an event stream; both are read.
+The page initializes the server (`initialize`, then `notifications/initialized`). A server that keeps
+sessions answers with a session id: the page then opens a new session when the server answers 404 to that
+id, and closes the session when the page is hidden. A server without sessions gives no id. Answers may
+come as JSON or as an event stream; both are read.
 
 ## Entry points
 

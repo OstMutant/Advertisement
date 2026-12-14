@@ -1,0 +1,103 @@
+# Description: The application as every environment runs it -- Deployment "app" with one replica,
+#   replaced by stopping the old pod first, 2Gi of memory (request and limit), a 500m CPU request and
+#   no CPU limit, and the Service "app" (8080) inside the cluster, through which the ingress keeps a
+#   user on one pod with the cookie "advertisement-instance" (HttpOnly, SameSite Lax, Secure). The pod
+#   may take 5 minutes to start (GET /livez), is restarted after 3 failed /livez checks 10 s apart, and
+#   gets no traffic after 6 failed /readyz checks 5 s apart; a stopping pod creates the drain marker
+#   file, so it turns not ready while it still serves, waits 40 s before the application is told to
+#   stop and is killed after 80 s. The management port 8081 is in no Service. Its settings and
+#   credentials come from the base's environment patch, and the base switches its database migrations
+#   off.
+# Usage: included by an environment overlay, which completes the ConfigMap and whose deployer creates
+#   the Secrets.
+# Env: APP_IMAGE (placeholder, filled automatically by the applying script).
+apiVersion: v1
+kind: Service
+metadata:
+  name: app
+  labels:
+    app.kubernetes.io/name: app
+    app.kubernetes.io/part-of: advertisement
+  annotations:
+    # A user stays on one instance, as the user's session is kept in that instance's memory
+    traefik.ingress.kubernetes.io/service.sticky.cookie: "true"
+    traefik.ingress.kubernetes.io/service.sticky.cookie.name: advertisement-instance
+    traefik.ingress.kubernetes.io/service.sticky.cookie.httponly: "true"
+    traefik.ingress.kubernetes.io/service.sticky.cookie.samesite: lax
+    traefik.ingress.kubernetes.io/service.sticky.cookie.secure: "true"
+spec:
+  selector:
+    app.kubernetes.io/name: app
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+  labels:
+    app.kubernetes.io/name: app
+    app.kubernetes.io/part-of: advertisement
+    advertisement/app-environment: "true"
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: app
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: app
+        app.kubernetes.io/part-of: advertisement
+    spec:
+      # Without this, Kubernetes adds APP_* variables for the Service "app" to the application's environment
+      enableServiceLinks: false
+      # Longer than the pre-stop wait plus the application's 30 s graceful stop
+      terminationGracePeriodSeconds: 80
+      containers:
+        - name: app
+          image: ${APP_IMAGE}
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: management
+              containerPort: 8081
+          lifecycle:
+            preStop:
+              # Reports the pod not ready and keeps serving until the ingress has moved its users away
+              exec:
+                command:
+                  - sh
+                  - -c
+                  - touch "$MARKETPLACE_DRAIN_MARKERFILE" && sleep 40
+          resources:
+            requests:
+              cpu: 500m
+              memory: 2Gi
+            limits:
+              memory: 2Gi
+          startupProbe:
+            # Room for a slow start on a busy node before the liveness checks begin
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 6

@@ -1,5 +1,6 @@
 package org.ost.marketplace.ui.views.components;
 
+import lombok.extern.slf4j.Slf4j;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import lombok.NonNull;
@@ -7,6 +8,7 @@ import org.ost.marketplace.ui.views.services.NotificationService;
 import org.ost.platform.core.EditWindowClosedException;
 import org.ost.platform.core.SelfActionNotAllowedException;
 import org.ost.platform.core.StaleWriteException;
+import org.ost.platform.core.TooManyAttemptsException;
 import org.ost.platform.feedback.model.FeedbackHiddenException;
 import org.ost.platform.feedback.model.FeedbackNotFlaggableException;
 
@@ -18,6 +20,7 @@ import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_NOTIFICATION_SE
 import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_NOTIFICATION_STALE_WRITE;
 
 /** Maps feedback write failures to notifications for click-listener actions; shared by FeedbackPanel and FeedbackReplyPanel. */
+@Slf4j
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class FeedbackErrorHandlingUtil {
 
@@ -34,8 +37,12 @@ public final class FeedbackErrorHandlingUtil {
             notificationService.error(FEEDBACK_NOTIFICATION_STALE_WRITE);
         } catch (SelfActionNotAllowedException _) {
             notificationService.error(FEEDBACK_NOTIFICATION_SELF_ACTION_NOT_ALLOWED);
-        } catch (Exception _) {
-            notificationService.error(FEEDBACK_NOTIFICATION_SAVE_ERROR);
+        } catch (TooManyAttemptsException e) {
+            log.warn("Feedback limit reached: {}", e.getMessage());
+            notificationService.failure(FEEDBACK_NOTIFICATION_SAVE_ERROR, e);
+        } catch (Exception e) {
+            log.error("Feedback action failed", e);
+            notificationService.failure(FEEDBACK_NOTIFICATION_SAVE_ERROR, e);
         }
     }
 }

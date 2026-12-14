@@ -30,10 +30,11 @@
         <module>advertisement-spring-boot-starter</module>
         <module>taxon-spring-boot-starter</module>
         <module>provider-profile-spring-boot-starter</module>
-        <module>apikey-spring-boot-starter</module>
+        <module>auth-spring-boot-starter</module>
         <module>contact-spring-boot-starter</module>
         <module>feedback-spring-boot-starter</module>
         <module>promotion-spring-boot-starter</module>
+        <module>counter-spring-boot-starter</module>
         <module>marketplace-orchestrator</module>
         <module>marketplace-rest-api</module>
         <module>marketplace-mcp</module>
@@ -54,6 +55,7 @@
         <spring-ai.version>2.0.2</spring-ai.version>
         <jacoco.version>0.8.16</jacoco.version>
         <tika-core.version>4.2.0</tika-core.version>
+        <nimbus-jose-jwt.version>10.9.1</nimbus-jose-jwt.version>
     </properties>
 
     <dependencyManagement>
@@ -77,6 +79,12 @@
                 <version>${spring-ai.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <!-- Aligns Spring Security's and the Vaadin license checker's differing versions for the dependency-convergence rule -->
+            <dependency>
+                <groupId>com.nimbusds</groupId>
+                <artifactId>nimbus-jose-jwt</artifactId>
+                <version>${nimbus-jose-jwt.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.apache.commons</groupId>
@@ -155,7 +163,7 @@
             </dependency>
             <dependency>
                 <groupId>org.ost</groupId>
-                <artifactId>apikey-spring-boot-starter</artifactId>
+                <artifactId>auth-spring-boot-starter</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
@@ -171,6 +179,11 @@
             <dependency>
                 <groupId>org.ost</groupId>
                 <artifactId>promotion-spring-boot-starter</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.ost</groupId>
+                <artifactId>counter-spring-boot-starter</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

@@ -12,7 +12,10 @@ import org.ost.orchestrator.services.AuditQueryService;
 import org.ost.orchestrator.services.ContactAccessService;
 import org.ost.orchestrator.services.FeedbackAccessService;
 import org.ost.orchestrator.services.ProviderProfileReadService;
+import org.ost.orchestrator.services.RateLimiterFactory;
 import org.ost.orchestrator.services.TaxonCatalogService;
+import org.ost.orchestrator.spi.CredentialScopeHook;
+import org.ost.orchestrator.spi.CurrentUserChangeHook;
 import org.ost.orchestrator.spi.CurrentUserHook;
 import org.ost.orchestrator.spi.SessionActorHook;
 import org.ost.orchestrator.spi.SettingsChangeHook;
@@ -25,6 +28,10 @@ import org.ost.platform.attachment.spi.AttachmentPort;
 import org.ost.platform.audit.spi.AuditPort;
 import org.ost.platform.contact.spi.ContactPort;
 import org.ost.platform.core.ComponentFactory;
+import org.ost.platform.core.RateLimitDefinition;
+import org.ost.platform.core.RateLimiter;
+import org.ost.platform.core.TooManyAttemptsException;
+import org.ost.platform.counter.spi.CounterPort;
 import org.ost.platform.feedback.spi.FeedbackPort;
 import org.ost.platform.promotion.spi.PromotionPlacementPort;
 import org.ost.platform.providerprofile.spi.ProviderProfilePort;
@@ -37,12 +44,14 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.ResolvableType;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
 /** Verifies the orchestrator and domain starters start against real Postgres with each optional starter left out. */
@@ -56,6 +65,8 @@ class OptionalStarterAbsenceTest extends AbstractPostgresIntegrationTest {
         }
     }
 
+    private static final Starter COUNTER = new Starter("counter", "org.ost.counter", List.of(CounterPort.class), List.of());
+
     static Stream<Starter> optionalStarters() {
         return Stream.of(
                 new Starter("audit", "org.ost.audit", List.of(AuditPort.class), List.of(c -> c.getBean(AuditQueryService.class).isAvailable())),
@@ -65,13 +76,14 @@ class OptionalStarterAbsenceTest extends AbstractPostgresIntegrationTest {
                         List.of(c -> c.getBean(AdvertisementReadService.class).isAvailable())),
                 new Starter("provider-profile", "org.ost.provider", List.of(ProviderProfilePort.class),
                         List.of(c -> c.getBean(ProviderProfileReadService.class).isAvailable())),
-                new Starter("apikey", "org.ost.apikey", List.of(ApiKeyPort.class),
+                new Starter("auth", "org.ost.auth", List.of(ApiKeyPort.class),
                         List.of(c -> c.getBean(ApiKeyManagementService.class).isAvailable())),
                 new Starter("contact", "org.ost.contact", List.of(ContactPort.class),
                         List.of(c -> c.getBean(ContactAccessService.class).isAvailable())),
                 new Starter("feedback", "org.ost.feedback", List.of(FeedbackPort.class),
                         List.of(c -> c.getBean(FeedbackAccessService.class).isAvailable())),
                 new Starter("promotion", "org.ost.promotion", List.of(PromotionPlacementPort.class), List.of()),
+                COUNTER,
                 new Starter("taxon", "org.ost.taxon", List.of(TaxonPort.class),
                         List.of(c -> c.getBean(TaxonCatalogService.class).isAvailable())));
     }
@@ -97,6 +109,18 @@ class OptionalStarterAbsenceTest extends AbstractPostgresIntegrationTest {
     }
 
     @Test
+    void withoutTheCounterModule_limitsCountInTheMemoryOfTheInstance() {
+        runner(COUNTER).run(context -> {
+            assertThat(context).hasNotFailed();
+            RateLimiter limiter = context.getBean(RateLimiterFactory.class).create(new RateLimitDefinition("memory-fallback", 1, Duration.ofMinutes(1)));
+
+            limiter.acquire("k", "refused");
+
+            assertThatThrownBy(() -> limiter.acquire("k", "refused")).isInstanceOf(TooManyAttemptsException.class);
+        });
+    }
+
+    @Test
     void startsWithEveryStarterPresent() {
         runner(null).run(context -> assertThat(context).hasNotFailed());
     }
@@ -118,7 +142,9 @@ class OptionalStarterAbsenceTest extends AbstractPostgresIntegrationTest {
                 .withUserConfiguration(modules.toArray(Class<?>[]::new))
                 .withBean(UiLabelHook.class, () -> mock(UiLabelHook.class))
                 .withBean(UiLocaleHook.class, () -> mock(UiLocaleHook.class))
+                .withBean(CredentialScopeHook.class, () -> mock(CredentialScopeHook.class))
                 .withBean(CurrentUserHook.class, () -> mock(CurrentUserHook.class))
+                .withBean(CurrentUserChangeHook.class, () -> mock(CurrentUserChangeHook.class))
                 .withBean(SessionActorHook.class, () -> mock(SessionActorHook.class))
                 .withBean(SettingsChangeHook.class, () -> mock(SettingsChangeHook.class))
                 .withPropertyValues(
@@ -138,7 +164,7 @@ class OptionalStarterAbsenceTest extends AbstractPostgresIntegrationTest {
     /** The orchestrator and the starters; the REST API and MCP adapters are not part of this check. */
     private static boolean isModuleUnderTest(String autoConfigurationName) {
         return autoConfigurationName.startsWith("org.ost.orchestrator.")
-                || Stream.of("audit", "attachment", "user", "advertisement", "taxon", "provider", "apikey", "contact", "feedback", "promotion")
+                || Stream.of("audit", "attachment", "user", "advertisement", "taxon", "provider", "auth", "contact", "counter", "feedback", "promotion")
                         .anyMatch(p -> autoConfigurationName.startsWith("org.ost." + p + "."));
     }
 

@@ -5,4 +5,6 @@ import org.springframework.data.repository.CrudRepository;
 
 /** Trivial save/find for {@link User} -- bespoke queries live in {@code UserRepository} instead. */
 interface UserCrudRepository extends CrudRepository<User, Long> {
+
+    boolean existsByEmail(String email);
 }

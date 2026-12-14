@@ -2,15 +2,23 @@
 
 The shared kernel — cross-module contracts (`*Port`/`*Hook` SPIs, DTOs, domain enums) every
 starter and `marketplace-app`/`marketplace-orchestrator` compile against, with zero dependency on
-any of them. No business logic lives here — only the shapes other modules agree to.
+any of them. No business logic lives here — only the shapes other modules agree to and the few small utilities several of them share.
 
 ## What it provides
 
 - **`core.*`** — cross-cutting types shared by every module: `ComponentFactory` (top-level) and the
   `OptionalComponentUnavailableException` it throws when an optional component is not installed,
-  `core.model` (`ActionType`, `ChangeEntry`, `EntityRef`, `EntityType`, `SqlColumn`, `SqlPredicate`,
+  `RateLimiter` and `RateLimitDefinition` (named limits over a counter),
+  `AuthServerSessionKeys` (the session attribute of the sign-in server's own login session),
+  `AuthServerClients` (the id of the site's own client of the sign-in server),
+  `AuthServerAddresses` (the paths of the sign-in server and of the protected resource),
+  `AuthServerScopes` (the scopes the sign-in server grants that other modules decide by),
+  `AuthServerSwitch` (the property that switches the sign-in server on),
+  `AuthServerParameters` (request parameter names the server and the site agree on),
+  `core.model` (`ActionType`, `ChangeEntry`, `CreationChannel`, `EntityRef`, `EntityType`, `SqlColumn`, `SqlPredicate`,
   `SupportedLocales`), `core.config`
   (`CleanupProperties`), `core.spi` (`CurrentActorHook`), `core.validation` (`ValidRange`).
+- **`counter.*`** — `Counter` and `CounterDefinition` (a named counter with a window), `InMemoryCounter` (the fallback that counts in the memory of the instance), `counter.spi` (`CounterPort`).
 - **`audit.*`** — the audit subsystem's contracts: `audit.api` (`AuditableSnapshot`), `audit.dto`
   (`AuditActivityItemDto`, `AuditSnapshotContentDto`, `AuditTimelineItemDto`,
   `AuditTimelineFilterDto`), `audit.spi` (`AuditPort`, `AuditDomainHook`,
@@ -20,12 +28,14 @@ any of them. No business logic lives here — only the shapes other modules agre
   (`AttachmentMediaContentType`, `AttachmentAllowedContentTypes`), `attachment.util`
   (`YoutubeUtil`).
 - **`user.*`** — `user.spi` (`UserPort`/`UserAccountPort`/`UserAuthorizationPort`/
-  `UserPreferencesPort` — one logical domain split across four narrow interfaces, plus
-  `AuthenticatedPrincipal`, `UserSettingsChangedHook`), `user.dto` (`UserDto`, `UserFilterDto`,
+  `UserPreferencesPort`/`UserIdentityPort` — one logical domain split across narrow interfaces, plus
+  `UserSettingsChangedHook`), `user.dto` (`UserDto`, `UserFilterDto`,
   `UserProfileDto`, `UserSettingsDto`, `UserSnapshotDto`, `SettingsSnapshotDto`, `SignUpDto`),
-  `user.model` (`Role`, `EmailAddress`).
+  `user.model` (`Role`, `EmailAddress`, `PageSizeLimits`).
 - **`apikey.*`** — `apikey.spi` (`ApiKeyPort`), `apikey.dto` (`ApiKeySummaryDto`), `apikey.model`
   (`ApiKeyAlreadyRevokedException`).
+- **`auth.*`** — `auth.spi` (`SignInClientPort`, who asks for access in a pending authorization and where it is sent, for the consent page),
+  `auth.dto` (`SignInClientDto`).
 - **`advertisement.*`** — `advertisement.spi` (`AdvertisementPort`), `advertisement.dto`
   (`AdvertisementInfoDto`, `AdvertisementFilterDto`, `AdvertisementSaveDto`,
   `AdvertisementSnapshotDto`), `advertisement.model` (`AdKind`).
@@ -39,7 +49,7 @@ any of them. No business logic lives here — only the shapes other modules agre
 
 Domain packages follow a three-way split: `<domain>.spi` (interfaces a starter
 implements and `marketplace-orchestrator`/`marketplace-app` call through), `<domain>.dto`
-(request/response/snapshot records crossing module boundaries), `<domain>.model` (narrow domain enums; `audit` has none); `audit.api` (marker interfaces) and `attachment.util` (a shared utility) are the two extra
+(request/response/snapshot records crossing module boundaries), `<domain>.model` (narrow domain enums, exceptions and constants; `audit` has none); `audit.api` (marker interfaces) and `attachment.util` (a shared utility) are the two extra
 sub-packages. This split — not a single flat package per domain — is what lets a consumer depend on just
 the DTO shapes without pulling in SPI contracts it doesn't need, and is why `platform-commons`
 itself carries no Spring Boot starter dependency: it's pure contracts, auto-configured nowhere.
@@ -50,6 +60,6 @@ itself carries no Spring Boot starter dependency: it's pure contracts, auto-conf
   `marketplace-orchestrator`, and `marketplace-app` can safely depend on without risking a cycle.
 - Jackson (`jackson-annotations`/`jackson-databind`), `jakarta.validation-api`, Lombok (optional),
   `spring-data-commons` — DTO serialization/validation/paging types; Caffeine for
-  `FailureRateLimiter`; `spring-boot-autoconfigure` in `provided` scope, only for
+  `InMemoryCounter`; `spring-boot-autoconfigure` in `provided` scope, only for
   `CleanupProperties`' `@ConfigurationProperties` binding. Never a Spring Boot starter dependency,
   since this module is never itself autoconfigured.

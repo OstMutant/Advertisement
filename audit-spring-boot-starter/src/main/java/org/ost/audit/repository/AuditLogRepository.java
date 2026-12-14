@@ -27,7 +27,10 @@ import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.ost.platform.audit.dto.AuditTimelineFilterDto.Fields.actionTypes;
 import static org.ost.platform.audit.dto.AuditTimelineFilterDto.Fields.actorIds;
@@ -161,7 +164,7 @@ public class AuditLogRepository {
         return jdbcClient.sql(sql).paramSource(params).query(Integer.class).single();
     }
 
-    // ── Read — snapshot-specific (used by DefaultAuditPort for restore flows) ─
+    // ── Read — snapshot-specific (used by DefaultAuditPort for the activity panel and the restore flows) ─
 
     public Optional<AuditableSnapshot> getLastSnapshot(@NonNull EntityType entityType, @NonNull Long entityId) {
         return jdbcClient.sql("""
@@ -175,6 +178,22 @@ public class AuditLogRepository {
                          .query(String.class)
                          .optional()
                          .map(this::parseSnapshot);
+    }
+
+    public Map<Long, Long> getLastSnapshotIds(@NonNull EntityType entityType, @NonNull Set<Long> entityIds) {
+        return jdbcClient.sql("""
+                        SELECT DISTINCT ON (entity_id) entity_id, id
+                        FROM audit_log
+                        WHERE entity_type = :entityType AND entity_id = ANY(:entityIds)
+                        ORDER BY entity_id, id DESC
+                        """)
+                         .paramSource(new MapSqlParameterSource()
+                                 .addValue("entityType", entityType.name())
+                                 .addValue("entityIds", entityIds.toArray(new Long[0])))
+                         .query((rs, rowNum) -> Map.entry(rs.getLong("entity_id"), rs.getLong("id")))
+                         .list()
+                         .stream()
+                         .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
     public Optional<AuditSnapshotContentDto<? extends AuditableSnapshot>> getSnapshotContent(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull Long snapshotId) {

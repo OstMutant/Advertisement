@@ -1,0 +1,26 @@
+# Description: Ingress "app-http" -- plain-HTTP access to the application's Service through the
+#   ingress controller for the host localhost, for local verification only.
+# Usage: included by this overlay.
+# Env: None.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: app-http
+  labels:
+    app.kubernetes.io/name: app
+    app.kubernetes.io/part-of: advertisement
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: app
+                port:
+                  name: http

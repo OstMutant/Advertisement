@@ -1,5 +1,11 @@
 package org.ost.orchestrator.services;
 
+import java.util.Set;
+import java.util.Optional;
+import java.util.Locale;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageRequest;
+import org.ost.platform.taxon.dto.TaxonFilterDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -123,5 +129,24 @@ class TaxonCatalogServiceTest {
         assertThatThrownBy(() -> service.restore(1L, ACTOR_ID))
                 .isInstanceOf(AccessDeniedException.class);
         verify(taxonPort, never()).restore(any(), any());
+    }
+
+    @Test
+    void countByType_withoutTheTaxonStarter_isZero() {
+        when(taxonPortFactory.findIfAvailable()).thenReturn(Optional.empty());
+
+        assertThat(service.countByType(TaxonType.CITY, TaxonFilterDto.empty())).isZero();
+        assertThat(service.getUsageCounts(Set.of(1L))).isEmpty();
+    }
+
+    @Test
+    void getPageByType_asksThePortForExactlyThatPage() {
+        TaxonFilterDto filter = TaxonFilterDto.builder().name("a").build();
+        Pageable page = PageRequest.of(2, 20);
+        when(taxonPortFactory.findIfAvailable()).thenReturn(Optional.of(taxonPort));
+
+        service.getPageByType(TaxonType.CATEGORY, Locale.ENGLISH, filter, page);
+
+        verify(taxonPort).getPageByType(TaxonType.CATEGORY, Locale.ENGLISH, filter, page);
     }
 }

@@ -29,12 +29,13 @@ public abstract class AbstractTaxonOverlay<H extends AbstractTaxonFormOverlayMod
             TaxonDto                    entity,
             @NonNull Consumer<TaxonDto> onUpdated,
             @NonNull Runnable           onListChanged,
+            @NonNull Runnable           onClosed,
             boolean                     enteredFromView
     ) {
-        OverlaySession toEdit()                   { return new OverlaySession(Mode.EDIT, entity, onUpdated, onListChanged, true); }
-        OverlaySession toView()                   { return new OverlaySession(Mode.VIEW, entity, onUpdated, onListChanged, false); }
-        OverlaySession toCreated(TaxonDto created) { return new OverlaySession(Mode.EDIT, created, _ -> onListChanged.run(), onListChanged, false); }
-        OverlaySession withEntity(TaxonDto fresh) { return new OverlaySession(mode, fresh, onUpdated, onListChanged, enteredFromView); }
+        OverlaySession toEdit()                   { return new OverlaySession(Mode.EDIT, entity, onUpdated, onListChanged, onClosed, true); }
+        OverlaySession toView()                   { return new OverlaySession(Mode.VIEW, entity, onUpdated, onListChanged, onClosed, false); }
+        OverlaySession toCreated(TaxonDto created) { return new OverlaySession(Mode.EDIT, created, _ -> onListChanged.run(), onListChanged, onClosed, false); }
+        OverlaySession withEntity(TaxonDto fresh) { return new OverlaySession(mode, fresh, onUpdated, onListChanged, onClosed, enteredFromView); }
     }
 
     protected OverlaySession session;
@@ -78,21 +79,21 @@ public abstract class AbstractTaxonOverlay<H extends AbstractTaxonFormOverlayMod
     }
 
     @Override
-    public void openForView(@NonNull TaxonDto entity, @NonNull Consumer<TaxonDto> onUpdated) {
+    public void openForView(@NonNull TaxonDto entity, @NonNull Consumer<TaxonDto> onUpdated, @NonNull Runnable onClosed) {
         ensureInitialized();
-        openSession(new OverlaySession(Mode.VIEW, entity, onUpdated, () -> {}, false));
+        openSession(new OverlaySession(Mode.VIEW, entity, onUpdated, () -> {}, onClosed, false));
     }
 
     @Override
-    public void openForCreate(@NonNull Runnable onListChanged) {
+    public void openForCreate(@NonNull Runnable onListChanged, @NonNull Runnable onClosed) {
         ensureInitialized();
-        openSession(new OverlaySession(Mode.CREATE, null, _ -> {}, onListChanged, false));
+        openSession(new OverlaySession(Mode.CREATE, null, _ -> {}, onListChanged, onClosed, false));
     }
 
     @Override
-    public void openForEdit(@NonNull TaxonDto entity, @NonNull Consumer<TaxonDto> onUpdated) {
+    public void openForEdit(@NonNull TaxonDto entity, @NonNull Consumer<TaxonDto> onUpdated, @NonNull Runnable onClosed) {
         ensureInitialized();
-        openSession(new OverlaySession(Mode.EDIT, entity, onUpdated, () -> {}, false));
+        openSession(new OverlaySession(Mode.EDIT, entity, onUpdated, () -> {}, onClosed, false));
     }
 
     private void openSession(OverlaySession s) {
@@ -121,6 +122,12 @@ public abstract class AbstractTaxonOverlay<H extends AbstractTaxonFormOverlayMod
             case EDIT   -> i18n().get(getTitleEdit());
             case CREATE -> i18n().get(getTitleNew());
         });
+    }
+
+    @Override
+    protected void closeToList() {
+        session.onClosed().run();
+        super.closeToList();
     }
 
     private void switchToEdit() {

@@ -3,8 +3,8 @@
 Dagu (https://github.com/dagucloud/dagu) is a single-binary, no-database DAG/workflow engine with a
 built-in web UI — clickable "Start", live per-stage status/logs, run history. This project runs it
 in one persistent `ci-runner` container to orchestrate the same checks a hosted CI would (compile,
-unit tests, Testcontainers integration tests, Playwright e2e, optionally SonarQube and an ArchUnit
-module-coupling export), isolated from the normal dev stack and safe to run alongside it.
+tests, SonarQube and static checks; the full stage list is in the header of [`ci.yaml`](dagu/ci.yaml)),
+isolated from the normal dev stack and safe to run alongside it.
 
 ## Requirements
 
@@ -99,8 +99,8 @@ the script's own header for the exact output/exit-code contract.
 The e2e stage runs its own `ci-advertisement-db`/`ci-advertisement-seaweedfs`/`ci-marketplace-app`
 containers on different host ports (15432/19000/19333/18081) and a separate Docker network
 (`ci-advertisement`) from the persistent dev stack — safe to run concurrently with normal dev work.
-They're left running after the run by default, for debugging (`--teardown-e2e-after` to tear them
-down instead). Since the containers (and their DB/SeaweedFS volumes) can persist across runs, the
+They're torn down after the run by default (`--keep-e2e-stack` leaves them for debugging). Since the
+containers (and their DB/SeaweedFS volumes) can then persist across runs, the
 stage's own deploy always applies `--reset-only-db` first (recreates the empty schema — clears leftover data
 from a prior run, and the next app start applies every changelog again, the administrator included) unless `--reset-e2e-stack` asks for a
 full `--reset` instead (only needed when the DB schema itself changed since the stack was last
@@ -111,7 +111,7 @@ skipping itself. The API collection flows for every role (REST and MCP) run in t
 toggleable flag) — `ci-runner`'s own Docker-outside-of-Docker nature hits the same
 dynamically-assigned-port problem regardless of host machine.
 
-`--reset-ci-cache` (Dagu parameter `reset_ci_cache`, a checkbox in the "Start" dialog) wipes the CI's own build caches, the volumes `ci-maven-cache` (Maven dependencies and built jars) and `ci-vaadin-cache` (Node.js for the Vaadin build), and removes the `sonar-scanner-ci` container that mounts the first one, before the build. It does not wipe `ci-test-reports` (test results) or `ci-dagu-home` (run history). It is off by default, and the next run then downloads the dependencies and Node.js again.
+`--reset-ci-cache` (Dagu parameter `reset_ci_cache`, a checkbox in the "Start" dialog) wipes the CI's own build caches, the volumes `ci-maven-cache` (Maven dependencies and built jars) and `ci-vaadin-cache` (Node.js for the Vaadin build), and removes the `sonar-scanner-ci` container that mounts the first one and every stopped container that mounts either volume, before the build. It does not wipe `ci-test-reports` (test results) or `ci-dagu-home` (run history). It is off by default, and the next run then downloads the dependencies and Node.js again.
 
 ## Can I develop and run the app/tests myself while this runs?
 

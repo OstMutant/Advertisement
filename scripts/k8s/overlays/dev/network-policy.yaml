@@ -1,0 +1,29 @@
+# Description: Who may reach the application -- only the ingress controller's pods, on the application
+#   port. The management port has no rule, so no pod reaches it. Probes come from the node and are not
+#   cut by a policy. Lives in this overlay because it names the ingress controller's namespace, which
+#   the base does not know.
+# Usage: included by this overlay.
+# Env: None.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: app
+  labels:
+    app.kubernetes.io/name: app
+    app.kubernetes.io/part-of: advertisement
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: app
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - port: http

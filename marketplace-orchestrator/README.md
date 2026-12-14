@@ -16,7 +16,7 @@ allowed to perform directly against multiple domain `*Port`s.
   every list of provider profiles uses.
 - `*Hook` SPI implementations (`org.ost.orchestrator.spi`) that only need domain-port access —
   ones that also need a UI-shell resource (translations, current locale, session state) go through
-  a small forwarder SPI declared here and implemented by `marketplace-app` instead, keeping this
+  a small forwarder SPI declared here and implemented by the adapter that owns the resource (`marketplace-app`, or the REST adapter for the delegated pass) instead, keeping this
   module free of any Vaadin/UI-shell dependency.
 - **No SPI/Port implementation of its own** — this module composes results from the domain
   starters' own `*Port`s, it never implements one.
@@ -28,12 +28,16 @@ allowed to perform directly against multiple domain `*Port`s.
 | `AdvertisementSaveService`/`ProviderProfileSaveService` | The atomic save/delete transaction per domain — write + taxon assignment + audit capture (+ attachment gallery, advertisement only), one `TransactionTemplate`-bounded unit each; a provider profile's delete also removes its contact info and its feedback. |
 | `AuthorizationService` | The single source of truth for ownership/role rules (`canOperate`/`isPrivileged`/`require*`) — both `AccessEvaluator` (`marketplace-app`) and this module's own save/delete services call through it, so a REST caller and a Vaadin user get identical authorization behavior. |
 | `TaxonLookupService`/`ActorLookupService`/`TaxonAssignmentWriteService` | Shared read/write collaborators every domain's save path reuses, instead of each domain re-implementing the same `TaxonPort`/`UserPort` calls. |
-| `EntityExistenceService` | The one class allowed to hold more than two domain `*Port`s directly (all five) — pure per-`EntityType` existence-check dispatch with no cross-port composition to extract. |
+| `EntityExistenceService` | The one class allowed to hold more than two domain `*Port` `ComponentFactory`s (all five) — pure per-`EntityType` existence-check dispatch with no cross-port composition to extract. |
+| `ActorIdentityService` | Resolves and records the issuer and subject pairs of local accounts over a direct `UserIdentityPort`, for the sign-in adapters. |
+| `SignInClientLookupService` | Wraps `ComponentFactory<SignInClientPort>` so `marketplace-app` reads who asks for access in a pending authorization, and where it is sent, for its consent page without holding a `*Port`. |
 | `ApiKeyManagementService` | Wraps `ComponentFactory<ApiKeyPort>` so neither `marketplace-rest-api` nor `marketplace-app` holds a `*Port` directly; `isAvailable()` lets the UI hide its API keys tab when the starter is absent — same shape as every other `*ReadService`/`*CatalogService` here. |
+| `RateLimiterFactory` | Hands out the limiters of the application over the counter of the installed `CounterPort`, else over the memory of the instance, so `marketplace-app` and `marketplace-rest-api` get a limiter without seeing a `*.spi`. |
+| `LoginAttemptLimiter` | The one sign-in limit shared by the sign-in page and the REST key issuance, per client address and e-mail. |
 
 ## Dependencies
 
-- All ten domain starters, every one at runtime scope so the compiler never offers a starter class — the one module that pulls every starter jar onto
+- All eleven domain starters, every one at runtime scope so the compiler never offers a starter class — the one module that pulls every starter jar onto
   the app's runtime classpath, since `marketplace-app` no longer declares them itself. Every access
   still goes through `ComponentFactory<XPort>` against a `platform-commons` interface, never a
   starter's concrete class — this is a Maven-classpath-assembly concern only, enforced at the code

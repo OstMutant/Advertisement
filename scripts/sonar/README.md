@@ -21,9 +21,9 @@ flowchart TD
     D -->|yes| D1[recreate] --> E
     D -->|no| E{"DB migration<br/>NOT_SUPPORTED?"}
     E -->|yes| E1[wipe volumes] --> F2
-    E -->|no| F2[sonar-project.properties]
-    F2 --> G{"token<br/>invalid?"}
-    G -->|yes| G1[regenerate token] --> I
+    E -->|no| F2[".sonar-token"]
+    F2 --> G{"token file missing<br/>or token invalid?"}
+    G -->|yes| G1["regenerate token into .sonar-token"] --> I
     G -->|no| I{"scanner container<br/>stale or not running?"}
     I -->|yes| I1[recreate scanner container] --> J
     I -->|no| J{"SONAR_JACOCO_FROM<br/>set?"}
@@ -38,6 +38,10 @@ flowchart TD
 
 Each file's own header has its own Description/Usage/Env/Input/Outputs/Returns — this file only
 shows how they chain together.
+
+The SonarQube token is kept in the git-ignored file `scripts/sonar/.sonar-token` (one line, the
+token), not in the tracked `sonar-project.properties`. It is recreated via the local admin/admin
+credentials whenever the file is missing or the stored token no longer authenticates.
 
 ## Dependencies
 

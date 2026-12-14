@@ -21,6 +21,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -170,6 +171,16 @@ class AttachmentGalleryTest {
 
         assertThat(recorded).isNull();
         verify(attachmentMediaService, never()).captureSnapshot(any(), any());
+    }
+
+    @Test
+    void loadFromSnapshotId_loadedSnapshot_doesNotReloadTheSavedGallery() {
+        clearInvocations(attachmentMediaService);
+        when(attachmentMediaService.getUrlsBySnapshotId(EntityType.ADVERTISEMENT, AD_ID, LOADED_SNAPSHOT_ID)).thenReturn(Optional.of(new String[0]));
+
+        gallery.loadFromSnapshotId(LOADED_SNAPSHOT_ID);
+
+        verify(attachmentMediaService, never()).getByEntityId(any(), any());
     }
 
     @Test

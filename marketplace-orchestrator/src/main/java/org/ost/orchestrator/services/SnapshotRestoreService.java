@@ -58,7 +58,7 @@ public class SnapshotRestoreService {
         userProfileService.save(new UserProfileDto(userId, snapshot.name(), Role.valueOf(snapshot.role()), version), actingUserId);
     }
 
-    /** Restores the six page-size settings of the user whose settings the snapshot belongs to. */
+    /** Restores the page-size settings of the user whose settings the snapshot belongs to. */
     public void restoreSettings(@NonNull Long actingUserId, @NonNull Long userId, @NonNull Long snapshotId, Long version) {
         SettingsSnapshotDto snapshot = read(actingUserId, EntityType.USER_SETTINGS, userId, snapshotId, SettingsSnapshotDto.class);
         userProfileService.saveSettings(actingUserId, userId, snapshotMapper.toSettings(snapshot, version));

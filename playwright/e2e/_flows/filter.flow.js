@@ -6,18 +6,24 @@
  *   ad-kind, date range), sort-icon cycling, pagination navigation, and higher-level verification
  *   helpers that assert a full sort/date-range/pagination scenario end to end.
  * Usage: None -- a library only, required by spec files (see Input).
- * Uses: @playwright/test (expect), ../_helpers (screenshot).
+ * Uses: @playwright/test (expect), ../_helpers (screenshot, paginationCountVisible).
  * Env: None.
- * Input: required directly by 06-seed-filter-sort-pagination.spec.js, indirectly by
- *   01-marketplace-empty-flow.spec.js, and by every spec that goes through ./timeline.flow.
+ * Input: required by 01-marketplace-empty-flow.spec.js (setDateRange),
+ *   03-marketplace-promotion-flow.spec.js (applyFilter, clickSort, goToNextPage, setDateRange),
+ *   04-provider-profile-flow.spec.js (verifyDateRangeFilters, openQueryPanel, applyFilter, clearFilter,
+ *   fillText, fillRole, goToNextPage, goToPrevPage, goToFirstPage, goToLastPage, assertSortStatusLine),
+ *   06-seed-filter-sort-pagination.spec.js (the query-panel, filter-field, sort and pagination helpers), category.flow.js
+ *   (applyFilter, clearFilter, waitForVaadin) and timeline.flow.js (openQueryPanel, applyFilter,
+ *   clearFilter, waitForVaadin).
  * Outputs: exports openQueryPanel, applyFilter, clearFilter, waitForVaadin,
  *   clickSort, resetDefaultSorts, fillText, fillNumber, fillRole, fillCategory, fillCity,
  *   fillAdKind, setDateRange, getRow, getTotalCount, goToNextPage, goToPrevPage, goToFirstPage,
- *   goToLastPage, verifyPagination, verifyDateRangeFilters, verifySortColumn, assertSortStatusLine.
+ *   goToLastPage, verifyPagination, verifyDateRangeFilters, verifySortColumn, verifySortColumnChanges,
+ *   assertSortStatusLine.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
 const { expect } = require('@playwright/test');
-const { screenshot } = require('../_helpers');
+const { screenshot, paginationCountVisible } = require('../_helpers');
 
 // ── panel helpers ─────────────────────────────────────────────────────────────
 
@@ -300,7 +306,7 @@ async function setDateRange(page, blockSelector, pickerStartIndex, startDate, en
  * @returns {Promise<number>}
  */
 async function getTotalCount(page) {
-  const text = await page.locator('.pagination-count:visible').textContent({ timeout: 5000 });
+  const text = await paginationCountVisible(page).textContent({ timeout: 5000 });
   const m = text.match(/of\s+(\d+)/);
   return m ? parseInt(m[1], 10) : 0;
 }
@@ -517,31 +523,31 @@ async function verifyDateRangeFilters(page, block, prefix, minCount, { scopeFilt
 async function verifyPagination(page, prefix, total) {
   const last = total;
 
-  await expect(page.locator('.pagination-count:visible'))
+  await expect(paginationCountVisible(page))
     .toContainText(`1\u201320 of ${total}`, { timeout: 8000 });
   await screenshot(page, `${prefix}-pagination-page1`);
 
   await goToNextPage(page);
-  await expect(page.locator('.pagination-count:visible'))
+  await expect(paginationCountVisible(page))
     .toContainText(`21\u201340 of ${total}`, { timeout: 5000 });
   await screenshot(page, `${prefix}-pagination-page2`);
 
   await goToNextPage(page);
-  await expect(page.locator('.pagination-count:visible'))
+  await expect(paginationCountVisible(page))
     .toContainText(`41\u2013${last} of ${total}`, { timeout: 5000 });
   await screenshot(page, `${prefix}-pagination-page3`);
 
   await goToFirstPage(page);
-  await expect(page.locator('.pagination-count:visible'))
+  await expect(paginationCountVisible(page))
     .toContainText(`1\u201320 of ${total}`, { timeout: 5000 });
 
   await goToLastPage(page);
-  await expect(page.locator('.pagination-count:visible'))
+  await expect(paginationCountVisible(page))
     .toContainText(`41\u2013${last} of ${total}`, { timeout: 5000 });
   await screenshot(page, `${prefix}-pagination-last`);
 
   await goToPrevPage(page);
-  await expect(page.locator('.pagination-count:visible'))
+  await expect(paginationCountVisible(page))
     .toContainText(`21\u201340 of ${total}`, { timeout: 5000 });
   await screenshot(page, `${prefix}-pagination-prev`);
 }

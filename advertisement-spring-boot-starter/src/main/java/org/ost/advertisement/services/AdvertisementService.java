@@ -9,7 +9,9 @@ import org.ost.advertisement.repository.AdvertisementRepository;
 import org.ost.platform.advertisement.dto.AdvertisementFilterDto;
 import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
 import org.ost.platform.advertisement.dto.AdvertisementSaveDto;
+import org.ost.platform.advertisement.dto.DeletedAdvertisementDto;
 import org.ost.platform.core.ComponentFactory;
+import org.ost.platform.core.model.CreationChannel;
 import org.ost.platform.core.model.EntityType;
 import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.taxon.spi.TaxonPort;
@@ -83,9 +85,24 @@ public class AdvertisementService {
         repository.clearActorReferences(userIds);
     }
 
+    @Transactional
+    public void recordCreationChannel(@NonNull Long id, @NonNull CreationChannel channel) {
+        repository.updateCreationChannel(id, channel);
+    }
+
+    public Optional<CreationChannel> findCreationChannel(@NonNull Long id) {
+        return repository.findCreationChannel(id);
+    }
+
     public void delete(@NonNull Long id, @NonNull Long actingUserId, Long version) {
         log.info("Advertisement delete: id={}", id);
         repository.softDelete(id, actingUserId, version);
+    }
+
+    @Transactional
+    public Optional<DeletedAdvertisementDto> restore(@NonNull Long id) {
+        log.info("Advertisement restore: id={}", id);
+        return repository.restore(id);
     }
 
     @Transactional

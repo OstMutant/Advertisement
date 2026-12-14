@@ -4,6 +4,8 @@ import lombok.NonNull;
 import org.ost.platform.advertisement.dto.AdvertisementFilterDto;
 import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
 import org.ost.platform.advertisement.dto.AdvertisementSaveDto;
+import org.ost.platform.advertisement.dto.DeletedAdvertisementDto;
+import org.ost.platform.core.model.CreationChannel;
 import org.springframework.data.domain.Sort;
 
 import java.util.List;
@@ -29,6 +31,9 @@ public interface AdvertisementPort {
      *  {@link org.ost.platform.core.StaleWriteException}. */
     void delete(@NonNull Long id, @NonNull Long actingUserId, Long version);
 
+    /** Clears the deletion mark of a deleted advertisement and returns its owner and former deletion moment; empty when there is no deleted advertisement with that id. */
+    Optional<DeletedAdvertisementDto> restore(@NonNull Long id);
+
     Set<Long> findExistingIds(@NonNull Set<Long> ids);
 
     List<AdvertisementInfoDto> findByCreator(@NonNull Long userId);
@@ -38,4 +43,10 @@ public interface AdvertisementPort {
 
     /** Nulls {@code updated_by}/{@code deleted_by} on every advertisement referencing any of {@code userIds}. */
     void clearActorReferences(@NonNull Set<Long> userIds);
+
+    /** Stores how the entry was created; {@link IllegalStateException} when no entry has this id. */
+    void recordCreationChannel(@NonNull Long id, @NonNull CreationChannel channel);
+
+    /** How the entry was created; empty when unknown, when there is no such entry or when the advertisement is deleted. */
+    Optional<CreationChannel> findCreationChannel(@NonNull Long id);
 }

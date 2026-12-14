@@ -24,11 +24,12 @@ public class UserTools {
 
     private final RestApiClient restApi;
 
+    @PublicOperation
     @McpTool(name = "registerUser",
-            description = "Registers a new user account with a name, email and password. No API key is needed. "
+            description = "Registers a new user account with a name, email and password. No sign-in is needed. "
                     + "Registration is rate limited per client address to 5 failed attempts per 15 minutes; a new account is always "
-                    + "a plain user. Afterwards issue a bearer API key with issueApiKey, using Basic authentication "
-                    + "with the email and password. The result has status and item of the new user; no location is returned.",
+                    + "a plain user. Afterwards the person signs in when the first write asks for it; for scripts, "
+                    + "issueApiKey with Basic authentication (email and password) gives an API key. The result has status and item of the new user; no location is returned.",
             annotations = @McpTool.McpAnnotations(title = "Register a user", readOnlyHint = false,
                     destructiveHint = false, idempotentHint = false, openWorldHint = false))
     public CallToolResult registerUser(
@@ -45,9 +46,9 @@ public class UserTools {
 
     @McpTool(name = "listUsers",
             description = "Lists user accounts, one page at a time, optionally filtered and sorted. "
-                    + "Only administrators and moderators may call it, with their API key; other callers are refused. "
+                    + ToolDescriptions.ROLE_ONLY
                     + "Page size is not a parameter: it comes from the caller's saved settings. "
-                    + ToolDescriptions.TOTAL_COUNT_NOTE + "The result has items, totalCount, page, returned, hasMore and nextPage; when hasMore is true call again with page = nextPage.",
+                    + ToolDescriptions.TOTAL_COUNT_NOTE + ToolDescriptions.PAGED_RESULT,
             annotations = @McpTool.McpAnnotations(title = "List users", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
     public CallToolResult listUsers(
@@ -80,7 +81,7 @@ public class UserTools {
     }
 
     @McpTool(name = "getUser",
-            description = "Returns one user account by id. Allowed to administrators and moderators, and to the user themselves, with the caller's API key. "
+            description = "Returns one user account by id. Allowed to administrators and moderators, and to the user themselves. " + ToolDescriptions.OWN_OR_ROLE
                     + "The result has item and etag; the etag is the version updateUser and restoreUserFromSnapshot must send as If-Match. "
                     + "Answers an error when the id is unknown.",
             annotations = @McpTool.McpAnnotations(title = "Get a user", readOnlyHint = true,
@@ -92,7 +93,7 @@ public class UserTools {
 
     @McpTool(name = "updateUser",
             description = "Replaces the name and role of one user account. A user may change their own name; only an administrator may change a role, "
-                    + "and never their own. Needs the caller's API key. "
+                    + "and never their own. " + ToolDescriptions.OWN_OR_ROLE
                     + "etag is the version returned by getUser, sent as If-Match; a stale etag is refused with HTTP 412. "
                     + "The result has status, item and etag of the updated user.",
             annotations = @McpTool.McpAnnotations(title = "Update a user", readOnlyHint = false,
@@ -111,7 +112,7 @@ public class UserTools {
 
     @McpTool(name = "deleteUser",
             description = "Deletes one user account together with its advertisements, provider profile and API keys. "
-                    + "Allowed to the account's owner or an administrator, with the caller's API key; an administrator cannot delete their own account. "
+                    + "Allowed to the account's owner or an administrator; an administrator cannot delete their own account. " + ToolDescriptions.API_KEY_ONLY
                     + "The result has status (204); no etag is returned.",
             annotations = @McpTool.McpAnnotations(title = "Delete a user", readOnlyHint = false,
                     destructiveHint = true, idempotentHint = true, openWorldHint = false))
@@ -121,8 +122,7 @@ public class UserTools {
     }
 
     @McpTool(name = "getUserHistory",
-            description = "Lists the change history of one user account, newest first. Needs the caller's API key; "
-                    + "administrators and moderators see every entry, other callers only the entries they authored. "
+            description = "Lists the change history of one user account, newest first. " + ToolDescriptions.HISTORY_VISIBILITY
                     + "Answers an empty list when nothing is recorded for the id, an unknown or deleted one included. The result has items and totalCount; each item has a snapshotId "
                     + "that getUserHistorySnapshot takes.",
             annotations = @McpTool.McpAnnotations(title = "List user history", readOnlyHint = true,
@@ -133,8 +133,7 @@ public class UserTools {
     }
 
     @McpTool(name = "getUserHistorySnapshot",
-            description = "Returns one recorded state of a user account from its history, with its version. Needs the caller's API key. "
-                    + "Answers HTTP 403 when the snapshot is not visible to the caller and HTTP 404 when it is unknown. "
+            description = "Returns one recorded state of a user account from its history, with its version. " + ToolDescriptions.SNAPSHOT_VISIBILITY
                     + "The result has snapshot, the recorded state, and version.",
             annotations = @McpTool.McpAnnotations(title = "Get a user history snapshot", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
@@ -146,7 +145,7 @@ public class UserTools {
 
     @McpTool(name = "restoreUserFromSnapshot",
             description = "Restores the name and role of a user account to a recorded state from its history, identified by id and snapshotId. "
-                    + "Same permissions and validation as updateUser; nothing else is restored. Needs the caller's API key. "
+                    + "Same permissions and validation as updateUser; nothing else is restored. " + ToolDescriptions.OWN_OR_ROLE
                     + "etag is the version returned by getUser, sent as If-Match; a stale etag is refused with HTTP 412. "
                     + "The result has status, item and etag of the restored user.",
             annotations = @McpTool.McpAnnotations(title = "Restore a user from a snapshot", readOnlyHint = false,

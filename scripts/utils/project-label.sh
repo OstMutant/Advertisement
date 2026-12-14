@@ -5,7 +5,7 @@
 #   repo-root .env (PROJECT_LABEL). A container created before the label existed has none until it
 #   is recreated; short-lived `--rm` helpers need none.
 # Usage: source scripts/utils/project-label.sh; docker run -d --label "$PROJECT_LABEL" ...
-# Uses: bash, grep, head, cut.
+# Uses: bash, scripts/utils/env-file.sh (read_env_value).
 # Env: None.
 # Input: PROJECT_LABEL in the .env at the repo root (two levels above this file).
 # Outputs: sets and exports PROJECT_LABEL (key=value).
@@ -13,7 +13,8 @@
 #   script running under `set -e` stops, any other caller decides).
 # ────────────────────────────────────────────────────────
 
-PROJECT_LABEL="$(grep -E '^PROJECT_LABEL=' "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/.env" | head -1 | cut -d= -f2- || true)"
+source "$(dirname "${BASH_SOURCE[0]}")/env-file.sh"
+PROJECT_LABEL="$(read_env_value PROJECT_LABEL)"
 export PROJECT_LABEL
 if [ -z "$PROJECT_LABEL" ]; then
   echo "ERROR: PROJECT_LABEL is missing in the repo-root .env" >&2

@@ -1,6 +1,7 @@
 package org.ost.integrationtests.support;
 
 import java.util.Optional;
+import org.ost.orchestrator.spi.CurrentUserChangeHook;
 import org.ost.orchestrator.spi.CurrentUserHook;
 import org.ost.orchestrator.spi.SessionActorHook;
 import org.ost.orchestrator.spi.SettingsChangeHook;
@@ -11,28 +12,31 @@ import org.ost.platform.user.dto.UserDto;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.data.domain.AuditorAware;
-import org.springframework.security.core.Authentication;
+import org.springframework.security.authentication.AuthenticationTrustResolver;
+import org.springframework.security.authentication.AuthenticationTrustResolverImpl;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-/** Shared Level 3 wiring: stand-ins for the marketplace-app forwarder hooks (the real ones are covered by marketplace-app unit tests and the end-to-end suite), plus a singleton {@link AuditorAware} reading the resolved bearer-key principal from the security context. */
+/** Shared Level 3 wiring: stand-ins for the marketplace-app forwarder hooks (the real ones are covered by marketplace-app unit tests and the end-to-end suite), plus a singleton {@link AuditorAware} reading the actor id the current authentication names. */
 @TestConfiguration
 public class RestApiTestSupport {
 
-    // @CreatedBy/@LastModifiedBy read this per insert -- mirrors marketplace-app's JdbcAuditingConfig, off the resolved bearer-key principal instead of a Vaadin session.
+    private static final AuthenticationTrustResolver TRUST_RESOLVER = new AuthenticationTrustResolverImpl();
+
+    // @CreatedBy/@LastModifiedBy read this per insert -- mirrors marketplace-app's JdbcAuditingConfig.
     @Bean
     public AuditorAware<Long> auditorAware() {
-        return () -> {
-            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-            return auth != null && auth.getPrincipal() instanceof Long id ? Optional.of(id) : Optional.empty();
-        };
+        return RestApiTestSupport::currentActorId;
     }
 
     @Bean
     public SessionActorHook sessionActorHook() {
-        return () -> {
-            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-            return auth != null && auth.getPrincipal() instanceof Long id ? Optional.of(id) : Optional.empty();
-        };
+        return RestApiTestSupport::currentActorId;
+    }
+
+    private static Optional<Long> currentActorId() {
+        return Optional.ofNullable(SecurityContextHolder.getContext().getAuthentication())
+                .filter(TRUST_RESOLVER::isAuthenticated)
+                .map(authentication -> Long.valueOf(authentication.getName()));
     }
 
     @Bean
@@ -53,6 +57,11 @@ public class RestApiTestSupport {
                 return Optional.empty();
             }
         };
+    }
+
+    @Bean
+    public CurrentUserChangeHook currentUserChangeHook() {
+        return userId -> { };
     }
 
     @Bean

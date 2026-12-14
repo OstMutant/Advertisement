@@ -63,12 +63,14 @@ public class SortProcessor {
     }
 
     public List<String> loopSortDescriptions(BiFunction<I18nKey, Direction, String> transformer) {
-        List<String> result = new ArrayList<>();
-        newSort.getSort().forEach(order -> fieldsMap.keySet().stream()
-                .filter(meta -> meta.property().equals(order.getProperty()))
-                .findFirst()
-                .ifPresent(meta -> result.add(transformer.apply(meta.i18nKey(), order.getDirection()))));
-        return result;
+        return newSort.getSort().stream()
+                .flatMap(order -> fieldsMap.keySet().stream()
+                        .filter(meta -> meta.property().equals(order.getProperty()))
+                        .limit(1)
+                        .map(meta -> Map.entry(meta, order.getDirection())))
+                .sorted(Comparator.comparing((Map.Entry<SortFieldMeta, Direction> entry) -> !entry.getKey().pinnedFirst()))
+                .map(entry -> transformer.apply(entry.getKey().i18nKey(), entry.getValue()))
+                .toList();
     }
 
     private void updateItemDirectionAndRefreshColor(String property, SortIcon sortIcon) {

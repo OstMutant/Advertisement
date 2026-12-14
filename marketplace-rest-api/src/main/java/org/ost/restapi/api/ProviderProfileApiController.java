@@ -91,7 +91,7 @@ public class ProviderProfileApiController {
               "telegram": "plumber_master",
               "viber": "+380501234567"
             }""")))
-    @ApiResponse(responseCode = "429", description = "Write limit reached")
+    @ApiResponse(responseCode = "429", description = "Write limit or daily limit of the pass reached")
     @PostMapping
     @SecurityRequirement(name = "bearerKey")
     public ResponseEntity<ProviderProfileDto> create(@AuthenticationPrincipal Long actorId, @RequestBody @Valid ProviderProfileWriteRequest request,
@@ -112,8 +112,10 @@ public class ProviderProfileApiController {
         int size = userProfileService.resolveProviderProfilesPageSize(actorId);
         Sort sortObj = SortQueryParser.parse(sort, SORTABLE_FIELDS, DEFAULT_SORT);
         List<ProviderProfileDto> items = readService.getFiltered(filter, page, size, sortObj);
-        items = enrichmentService.enrichWithCategoriesAndCity(items, Locale.forLanguageTag(locale));
-        items = enrichmentService.enrichWithActorInfo(items);
+        if (!items.isEmpty()) {
+            items = enrichmentService.enrichWithCategoriesAndCity(items, Locale.forLanguageTag(locale));
+            items = enrichmentService.enrichWithActorInfo(items);
+        }
         int total = readService.count(filter);
         return PagedResponseBuilder.build(httpRequest, page, size, total, items);
     }
@@ -137,7 +139,7 @@ public class ProviderProfileApiController {
     }
 
     @Operation(operationId = "getProviderProfileHistorySnapshot", summary = "Get one recorded state of a provider profile",
-            description = "Returns the recorded state and its version, for a restoring update (PUT with If-Match). Administrators and moderators can read any snapshot; anyone else only one from their own visible history. 403 when the snapshot is not visible to the caller, 404 when unknown.")
+            description = "Returns the recorded state and its version, for a restoring update (PUT with If-Match). " + ActivityHistorySupport.SNAPSHOT_REFUSALS)
     @GetMapping("/{id}/history/{snapshotId}")
     @SecurityRequirement(name = "bearerKey")
     public ActivityHistorySupport.SnapshotResponse historySnapshot(@AuthenticationPrincipal @NonNull Long actorId,
@@ -145,7 +147,7 @@ public class ProviderProfileApiController {
         return activityHistorySupport.snapshot(actorId, EntityType.PROVIDER_PROFILE, id, snapshotId, ProviderProfileSnapshotDto.class);
     }
 
-    @Operation(operationId = "updateProviderProfile", summary = "Update a provider profile", description = "If-Match must carry the version from the last GET response's ETag; the owner of the profile or an administrator may call it, with their API key. Full replace, same as the other fields -- omitting phone/telegram/viber clears them.")
+    @Operation(operationId = "updateProviderProfile", summary = "Update a provider profile", description = "If-Match must carry the version from the last GET response's ETag; the owner of the profile or an administrator may call it. Full replace, same as the other fields -- omitting phone/telegram/viber clears them.")
     @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(examples = @ExampleObject(value = """
             {
               "kind": "MASTER",
@@ -167,7 +169,7 @@ public class ProviderProfileApiController {
     }
 
     @Operation(operationId = "patchProviderProfile", summary = "Partially update a provider profile",
-            description = "JSON Merge Patch (RFC 7396): send only the fields to change. A field left out keeps its value; null clears about, categoryIds, cityTaxonId, phone, telegram or viber; null on kind is 400. categoryIds is replaced as a whole. An unknown field is 400. kind=SUPPORT still requires a privileged caller. Contacts are never returned by this call. If-Match must carry the version from the last GET response's ETag (412 when stale); the owner of the profile or an administrator may call it, with their API key.")
+            description = "JSON Merge Patch (RFC 7396): send only the fields to change. A field left out keeps its value; null clears about, categoryIds, cityTaxonId, phone, telegram or viber; null on kind is 400. categoryIds is replaced as a whole. An unknown field is 400. kind=SUPPORT still requires a privileged caller. Contacts are never returned by this call. If-Match must carry the version from the last GET response's ETag (412 when stale); the owner of the profile or an administrator may call it.")
     @io.swagger.v3.oas.annotations.parameters.RequestBody(content = {
             @Content(mediaType = "application/merge-patch+json", schema = @Schema(implementation = ProviderProfileWriteRequest.class),
                     examples = @ExampleObject(value = "{\"telegram\": \"plumber_master\"}")),
@@ -187,7 +189,7 @@ public class ProviderProfileApiController {
     }
 
     @Operation(operationId = "restoreProviderProfileFromSnapshot", summary = "Restore a provider profile to a recorded state",
-            description = "Returns the profile to the recorded state through the normal save path (same permissions and validation as an update). If-Match carries the current version. 403 when the snapshot is not visible to the caller, 404 when unknown, 412 when the version is stale.")
+            description = "Returns the profile to the recorded state through the normal save path (same permissions and validation as an update). If-Match carries the current version. " + ActivityHistorySupport.SNAPSHOT_REFUSALS + " 412 when the version is stale.")
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PostMapping("/{id}/history/{snapshotId}/restore")
     @SecurityRequirement(name = "bearerKey")
@@ -217,8 +219,8 @@ public class ProviderProfileApiController {
         return enrichmentService.enrichWithPromotion(enrich(profile, locale));
     }
 
-    @Operation(operationId = "deleteProviderProfile", summary = "Delete a provider profile", description = "If-Match must carry the version from the last GET response's ETag; the owner of the profile or an administrator may call it, with their API key.")
-    @ApiResponse(responseCode = "429", description = "Write limit reached")
+    @Operation(operationId = "deleteProviderProfile", summary = "Delete a provider profile", description = "If-Match must carry the version from the last GET response's ETag; the owner of the profile or an administrator may call it.")
+    @ApiResponse(responseCode = "429", description = "Write limit or daily limit of the pass reached")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @SecurityRequirement(name = "bearerKey")

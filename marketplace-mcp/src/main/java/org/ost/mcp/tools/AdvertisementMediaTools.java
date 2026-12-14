@@ -26,7 +26,7 @@ public class AdvertisementMediaTools {
 
     @McpTool(name = "uploadAdvertisementMedia",
             description = "Uploads one or more photos or videos to the gallery of an advertisement. "
-                    + "Only the advertisement's author, administrators and moderators may call it, with their API key; others get HTTP 403, and an unknown advertisement HTTP 404. "
+                    + ToolDescriptions.MEDIA_WRITERS
                     + "Each file is sent as base64 text with its fileName and contentType (JPEG, PNG, WebP, GIF, MP4 or WebM); at most 10 items per advertisement and 50 MB per file. "
                     + "The result has status and item, where item lists the created gallery items with id, url, filename and contentType.",
             annotations = @McpTool.McpAnnotations(title = "Upload advertisement media", readOnlyHint = false,
@@ -37,19 +37,13 @@ public class AdvertisementMediaTools {
         List<FilePart> parts = new ArrayList<>();
         for (MediaFile file : files) {
             if (file.fileName() == null || file.contentType() == null || file.contentBase64() == null) {
-                return CallToolResult.builder()
-                        .addTextContent("Every file needs fileName, contentType and contentBase64")
-                        .isError(true)
-                        .build();
+                return ToolResults.error("Every file needs fileName, contentType and contentBase64");
             }
             try {
                 byte[] bytes = Base64.getDecoder().decode(file.contentBase64());
                 parts.add(new FilePart(file.fileName(), file.contentType(), new ByteArrayResource(bytes)));
             } catch (IllegalArgumentException _) {
-                return CallToolResult.builder()
-                        .addTextContent("contentBase64 of file " + file.fileName() + " is not valid base64")
-                        .isError(true)
-                        .build();
+                return ToolResults.error("contentBase64 of file " + file.fileName() + " is not valid base64");
             }
         }
         return ToolResults.written(restApi.postMultipart(RestPath.of("/api/advertisements/{id}/media", id).build(), "files", parts));
@@ -57,7 +51,7 @@ public class AdvertisementMediaTools {
 
     @McpTool(name = "addAdvertisementVideo",
             description = "Adds a video link to the gallery of an advertisement. "
-                    + "Only the advertisement's author, administrators and moderators may call it, with their API key; others get HTTP 403, and an unknown advertisement HTTP 404. "
+                    + ToolDescriptions.MEDIA_WRITERS
                     + "The url must be a YouTube or Vimeo link; any other host is refused with HTTP 400. The video counts against the limit of 10 gallery items. "
                     + "The result has status and item, the created gallery item.",
             annotations = @McpTool.McpAnnotations(title = "Add advertisement video", readOnlyHint = false,
@@ -71,7 +65,7 @@ public class AdvertisementMediaTools {
 
     @McpTool(name = "deleteAdvertisementMedia",
             description = "Removes one item from the gallery of an advertisement. "
-                    + "Only the advertisement's author, administrators and moderators may call it, with their API key; others get HTTP 403, and an unknown advertisement HTTP 404. "
+                    + ToolDescriptions.MEDIA_WRITERS
                     + "attachmentId is the item id from listAdvertisementMedia; an item that belongs to another advertisement is refused with HTTP 404. "
                     + "The result has status.",
             annotations = @McpTool.McpAnnotations(title = "Delete advertisement media", readOnlyHint = false,

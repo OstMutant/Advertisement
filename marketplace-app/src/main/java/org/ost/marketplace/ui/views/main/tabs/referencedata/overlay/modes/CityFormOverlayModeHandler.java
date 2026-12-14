@@ -4,6 +4,7 @@ import com.vaadin.flow.spring.annotation.SpringComponent;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.ost.marketplace.services.i18n.I18nService;
+import org.ost.marketplace.services.i18n.LocaleProvider;
 import org.ost.marketplace.services.security.AccessEvaluator;
 import org.ost.marketplace.ui.core.Configurable;
 import org.ost.marketplace.ui.core.UiComponentFactory;
@@ -38,6 +39,7 @@ public class CityFormOverlayModeHandler extends AbstractTaxonFormOverlayModeHand
     @Getter private final NotificationService                                          notificationService;
     @Getter private final UiComponentFactory<OverlayFormBinder<CityEditDto>, OverlayFormBinder.Parameters<CityEditDto>> formBinderFactory;
     @Getter private final EntityActivityOverlay                                        entityActivityOverlay;
+    @Getter private final LocaleProvider                                               localeProvider;
 
     @Override
     public CityFormOverlayModeHandler configure(Parameters p) {
