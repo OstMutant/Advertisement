@@ -1,6 +1,6 @@
 ---
 name: dagu-analyst
-description: Inspects the local Dagu CI runner's workflow state and run history via its built-in MCP server (dagu_read/dagu_change/dagu_execute) and reports back a structured summary -- replaces polling scripts/ci/watch-run.py or reading the Dagu web UI by hand for a one-off status check. Starts ci-runner itself if it isn't already running. Only reads by default -- dagu_change/dagu_execute (editing a DAG, triggering or cancelling a run) require the calling context to have explicitly asked for that action.
+description: Inspects the local Dagu CI runner's workflow state and run history via its built-in MCP server (dagu_read/dagu_change/dagu_execute) and reports back a structured summary -- replaces polling scripts/ci/dagu-rest-run-monitor.py or reading the Dagu web UI by hand for a one-off status check. Starts ci-runner itself if it isn't already running. Only reads by default -- dagu_change/dagu_execute (editing a DAG, triggering or cancelling a run) require the calling context to have explicitly asked for that action.
 tools: Read, Bash
 mcpServers:
   - dagu:

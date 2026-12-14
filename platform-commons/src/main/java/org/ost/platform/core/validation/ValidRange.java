@@ -5,6 +5,7 @@ import jakarta.validation.Payload;
 
 import java.lang.annotation.*;
 
+/** Class-level constraint checking that the named start field is not after the named end field; repeatable. */
 @Documented
 @Constraint(validatedBy = ValidRangeValidator.class)
 @Target(ElementType.TYPE)
@@ -21,6 +22,7 @@ public @interface ValidRange {
 
     String end();
 
+    /** Container annotation holding repeated @ValidRange constraints on one type, as @Repeatable requires. */
     @Documented
     @Target(ElementType.TYPE)
     @Retention(RetentionPolicy.RUNTIME)

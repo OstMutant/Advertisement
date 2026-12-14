@@ -45,7 +45,7 @@ public class AccountTools {
                     + "adsPageSize, usersPageSize, timelinePageSize, providerProfilesPageSize, feedbackPageSize and moderationPageSize, "
                     + "each an integer within the allowed range. A field left out keeps its value; null or an unknown field is refused with HTTP 400. "
                     + "Needs the API key. etag is the version returned by getMySettings, sent as If-Match; a stale etag is refused with HTTP 412. "
-                    + "The result has status and item; no etag is returned, so read the version with getMySettings before the next change.",
+                    + "The result has status, item and etag of the saved settings; the etag is the version for the next change.",
             annotations = @McpTool.McpAnnotations(title = "Update my settings", readOnlyHint = false,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
     public CallToolResult updateMySettings(
@@ -90,7 +90,7 @@ public class AccountTools {
     @McpTool(name = "restoreMySettingsFromSnapshot",
             description = "Returns the caller's page-size settings to a recorded state from their history, with the same validation as updateMySettings. "
                     + "Needs the API key. etag is the version returned by getMySettings, sent as If-Match; a stale etag is refused with HTTP 412. "
-                    + "The result has status and item of the restored settings; no etag is returned, so read the version with getMySettings before the next change.",
+                    + "The result has status, item and etag of the restored settings; the etag is the version for the next change.",
             annotations = @McpTool.McpAnnotations(title = "Restore my settings from a snapshot", readOnlyHint = false,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
     public CallToolResult restoreMySettingsFromSnapshot(

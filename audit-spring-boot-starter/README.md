@@ -12,8 +12,7 @@ per-entity activity, a cross-entity timeline feed, and snapshot lookups for rest
 - **Read side:** per-entity activity history, a filtered/sorted/paginated cross-entity timeline
   feed, and snapshot lookups (latest-only, or a specific point in time) for restore flows.
 - **Scheduled cleanup** keeps `audit_log` from growing unbounded, on a configurable cron schedule.
-- **SPI implementation:** `AuditPort` (called by `marketplace-orchestrator`'s domain services after
-  every write, and by `marketplace-app`'s activity/history UI for reads).
+- **SPI implementation:** `AuditPort` (called by `marketplace-orchestrator`'s domain services after every write).
 
 ## Data flow
 
@@ -45,8 +44,9 @@ per-entity activity, a cross-entity timeline feed, and snapshot lookups for rest
 Liquibase changelog: `db/audit-changelog/`. Single table `audit_log` — write-only, never updated,
 holding `entity_type`/`entity_id`/`action_type`, the JSONB `snapshot_data`, and `actor_id` with
 **no FK** (matches this codebase's actor-reference-column convention). Row version and the
-previous same-entity snapshot are derived at query time via SQL window functions rather than
-stored, so no separate snapshot-history table exists.
+previous same-entity snapshot are derived at query time rather than stored (window functions for
+one entity's history, per-row lookups on the page for the timeline), so no separate snapshot-history
+table exists.
 
 ## Dependencies
 

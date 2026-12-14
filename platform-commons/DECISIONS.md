@@ -2,11 +2,84 @@
 
 ---
 
+## ADR-036: `TaxonPort` exposes a typed SQL predicate; the default-method allowance stays for calls to the interface's own methods
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Also affects:** taxon-spring-boot-starter, advertisement-spring-boot-starter, provider-profile-spring-boot-starter
+
+**Context:** The earlier decision allowed one default method with composed logic on `TaxonPort` (`resolveCategoryAndCityFilter`) as a named exception to "no business logic in platform-commons"; no other Port had one then, and `ProviderProfilePort` has since used the same allowance for two convenience overloads that call its own fuller methods. The method existed to combine id sets in memory; the id-set flow is replaced by a predicate built by Taxon (see the Taxon decision on the category and city filter).
+
+**Decision:** `findEntityIdsWithAnyTaxon`, `resolveCategoryAndCityFilter` and its private helper are removed; `TaxonPort` declares `categoryAndCityPredicate(...)` returning `Optional<SqlPredicate>`. `SqlColumn` (`alias + "." + column`) and `SqlPredicate` (text, bound parameters, `asAndClause()`) live in `core.model` as plain value objects: shared by three modules, no Spring or JDBC import, derivations only of their own fields, constructor invariants that fail fast. No governance exception is needed for them. The default-method allowance itself stays, as the one standing rule: a `default` method on a `*Port` interface may compose logic only when every operation is a call to that same interface's own other abstract methods — no external service calls, no injected state, no side effects; it does not extend to a default method that calls a different Port or service, holds state, or has side effects.
+
+**Rejected alternatives:** placing the types in `query-lib` (makes `platform-commons` depend on its JDBC starter) or in a new library (a first internal dependency of `platform-commons` for no gain).
+
+---
+
+## ADR-035: Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer
+
+**Status:** Accepted
+
+**Verified:** 2026-11-15
+
+**Applied:** 2
+
+**Also affects:** marketplace-orchestrator, marketplace-app, marketplace-rest-api, marketplace-mcp, feedback-spring-boot-starter, provider-profile-spring-boot-starter, promotion-spring-boot-starter
+
+**Context:** Searchers should see a few standout provider profiles first, for a reason that can
+change over time: a rating rule now, a purchase later. Three mechanisms were compared: (m1) evaluate
+the rule on every read, (m2) a job that rebuilds one table from scratch, (m3) a table of placements
+with one writer per reason. The reason must be pluggable without touching the domain tables, and a
+promoted entry must be clearly marked and stay in the one list the caller filters and sorts.
+
+**Decision:** Mechanism m3. A new `promotion-spring-boot-starter` owns table `promotion_placement`
+(`entity_type`, `entity_id`, `reason`), keyed by `EntityRef` plus a
+`PromotionReason` value, with no FK, like `audit_log` and `contact_info`. A placement has no period: its
+reason's writer adds the row while the entry is promoted and removes it when it stops, as every other
+table reads a state from a fact and not from a comparison with the clock. It is reached only through
+`PromotionPlacementPort` in `platform-commons`. Each reason has exactly one writer. The first,
+`TOP_RATED`, is a rule in `marketplace-orchestrator` that reads the rating through `FeedbackPort`
+(average at least 4.8 from at least 5 visible reviews, both settings) and keeps only its own
+reason's rows. Every reason is one `PromotionRule` bean and any process reports a change with one
+explicit call to `PromotionRefreshService`, so the placement follows a review change immediately;
+a deletion removes the entity's placements in the same transaction, and a recount at start-up
+heals anything missed. Promoted entries have no block of their own: a list of the
+entity type carries a badge on each promoted entry (the reason for everyone, the details for
+privileged users), one filter "promoted only" over every reason and one sort "promoted", on by
+default, which puts promoted entries first, a paid reason above an earned one, and then the caller's
+own order. Changing the sort merges them into the ordinary list, and the list total changes only when
+the filter is on. The orchestrator turns the filter and the sort into a scope handed to the owning
+domain's port, so the domain starter never learns that promotion exists; UI, REST and MCP behave the
+same. The first version covers provider profiles only; the table is generic over entity type, so advertisements can be added
+later without a schema change.
+
+**Rejected alternatives:** the rule evaluated on every read (a rating query per list request, and no
+place for a purchase reason); a job-rebuilt table shared by all reasons (a rebuild would erase a paid
+grant); a hidden rank boost inside the list (unlabelled, and the caller cannot change it); a separate
+strip above the list (looks foreign beside a vertical list and needs an endpoint and a tool of its
+own); interleaved slots in the list (annoys searchers, unstable paging); a column on
+`provider_profile`/`advertisement` (couples two starters to an optional feature).
+
+**Consequences:** a purchase adds a `PromotionReason` value, a label, a single-grant port method (the
+payment module as its only writer, audited), ranked above the earned reason, with the badge wording
+settled against the advertising law; nothing else changes, since it uses the same filter, sort and
+badge. A purchase ends through its own expiry cleanup in the payment module, and the badge carries the
+reason alone, with no end date for any caller. The starter is optional like every other: with it absent,
+nothing is promoted and the list is unchanged.
+
+---
+
 ## ADR-034: `feedback-spring-boot-starter` reuses `EntityRef` and stays self-contained — no Hook, no columns on `provider_profile`/`advertisement`
 
 **Status:** Accepted
 
-**Context:** F-06 (reviews & ratings) needed a rating+text feedback entry attachable to either a
+**Applied:** 1
+
+**Verified:** 2026-11-15
+
+**Context:** The reviews & ratings feature needed a rating+text feedback entry attachable to either a
 `PROVIDER_PROFILE` or an `ADVERTISEMENT`. An earlier draft of the design denormalized the
 aggregate avg-rating/count directly onto `provider_profile`/`advertisement` (one column each),
 updated through a new Hook (`feedback-starter` → `marketplace-orchestrator` →
@@ -23,7 +96,7 @@ same starter, recomputed and upserted in the same transaction as every feedback 
 `contact-spring-boot-starter`'s `contact_info`/`contact_view` precedent exactly. No column is added
 to `provider_profile` or `advertisement`, and no Hook exists for this starter at all: any future
 consumer (e.g. a card wanting to show the aggregate) reads it through `FeedbackPort.getAggregate`,
-the same way `ContactRevealPanel` already reads through `ContactPort`.
+the same way `ContactAccessService` in `marketplace-orchestrator` already reads through `ContactPort`.
 
 **Rejected alternative:** Hook-routed denormalization onto `provider_profile`/`advertisement`'s own
 tables (the earlier draft) — rejected once the "not on cards" requirement removed its only
@@ -34,7 +107,8 @@ aggregate table.
 **Consequences:** `feedback-spring-boot-starter` is fully independent — it can be added or removed
 from the classpath without any other starter's schema or code changing. A future reviewable entity
 type (e.g. adding feedback to a new domain) only needs a new `EntityType` value and no schema
-change to this starter at all.
+change to this starter at all. The promotion rule for provider profiles is the first reader of the
+aggregate beyond the entity's own page; it reads it through `FeedbackPort`, as this decision allows.
 
 ---
 
@@ -57,7 +131,11 @@ third time.
 
 ## ADR-032: `TaxonPort.resolveCategoryAndCityFilter` as a default method — a narrow, bounded exception to "no business logic in platform-commons"
 
-**Status:** Accepted
+**Status:** Superseded by ADR-036
+
+**Verified:** 2026-11-15
+
+**Applied:** 2
 
 **Also affects:** advertisement-spring-boot-starter, provider-profile-spring-boot-starter
 
@@ -73,7 +151,7 @@ compile-time dependency on a sibling starter's concrete class, violating "no dir
 sibling modules" and breaking `TaxonPort`'s optional-degradation contract).
 
 A `default` method directly on `TaxonPort` was chosen instead — but this sits in tension with
-`platform-commons/CLAUDE.md`'s own governance table, which lists "Business logic of any kind" under
+the governance table in `.claude/rules/platform-commons.md`, which lists "Business logic of any kind" under
 NOT ALLOWED, and states for `*PortImpl` classes: "A port is not a facade that orchestrates — it is
 a thin adapter... All business logic belongs in the service." An independent `/code-review` pass
 flagged this tension directly (PLAUSIBLE verdict, not refuted): no other `*Port` interface in the
@@ -107,6 +185,8 @@ rule. `.claude/rules/platform-commons.md` states this same boundary directly, no
 
 **Status:** Accepted
 
+**Changed:** 2026-11-19
+
 **Also affects:** provider-profile-spring-boot-starter, marketplace-orchestrator, marketplace-app
 
 **Context:** ADR-027 gave `provider_profile` a plain `city_taxon_id` column, on the stated
@@ -137,19 +217,17 @@ city and both domains' `categoryIds`:
   what actually removes the NPE's root cause: there is no longer a separate, null-key-prone city
   lookup at all.
 - `ProviderProfileSaveService.save()` (extending ADR-030's move of assignment-writing into this
-  class) unions the category-id set with the single city id before one
+  class) passes the category-id set and the single city id to
+  `TaxonAssignmentWriteService.replace`, which lists them under their own `TaxonType` in one
   `TaxonPort.replaceAssignments()` call — `replaceAssignments()` diff-replaces every taxon type for
-  the entity at once, so a nullable single city id must be unioned in beforehand, never written via
-  a second call. This union logic already existed, privately, in `AdvertisementSaveService`; both
-  save services now share it via a new `TaxonAssignmentWriteService.unionAssignmentIds(Set<Long>,
-  Long)` static helper instead of each keeping its own private copy.
-- `ProviderProfileService` (the starter's own service) gains `resolveCityFilter`/
-  `resolveCategoryAndCityFilter`, copied from `AdvertisementService`'s existing pattern — city
-  filtering is now resolved into an id-set via `TaxonPort.findEntityIdsWithAnyTaxon()` and
-  intersected with the category constraint, the same as `advertisement`'s own city filter already
-  works. `ProviderProfileRepository` drops `city_taxon_id` from its `SELECT`/`ROW_MAPPER`/
-  `SqlBoundFilter` entirely — no SQL replacement needed, since the existing `allowedIds`
-  AND-by-id mechanism already covers it.
+  the entity at once, so the city must be listed in the same call, never written via a second call.
+  Both save services share this through the one `TaxonAssignmentWriteService.replace` method instead
+  of each keeping its own private copy.
+- `ProviderProfileService` (the starter's own service) resolves the query-time city/category
+  filter in `resolveTaxonPredicate`, which builds an `SqlPredicate` through
+  `TaxonPort.categoryAndCityPredicate`, the same as `advertisement`'s own filter. `ProviderProfileRepository` drops
+  `city_taxon_id` from its `SELECT`/`ROW_MAPPER`/`SqlBoundFilter` entirely and appends that predicate
+  to its own statements.
 
 **Explicitly not done (deferred, per the narrowed scope above):** `platform-commons`'s
 `ProviderProfileDto`/`SaveDto`/`FilterDto`/`SnapshotDto` keep `Long cityTaxonId`/`String cityName`
@@ -162,6 +240,10 @@ Advertisement-side REST/UI class are untouched. `marketplace-rest-api`'s
 disproportionate to the actual ask (bring Provider's storage in line with Advertisement's existing
 mechanism) and as unnecessary speculative generality for a requirement (multiple cities per
 listing) that does not exist today.
+
+**History:**
+- 2026-11-15: was a `resolveCityFilter`/`resolveCategoryAndCityFilter` pair intersecting an id-set from `TaxonPort.findEntityIdsWithAnyTaxon()`; now `resolveTaxonPredicate` builds an `SqlPredicate` through `TaxonPort.categoryAndCityPredicate`
+- 2026-11-19: was a static `unionAssignmentIds` helper merging the city id into the category-id set before one flat-set `replaceAssignments()` call; now `TaxonAssignmentWriteService.replace(categoryIds, cityId)` lists each under its own `TaxonType`; reason: the taxon starter now refuses an id of another type than listed, so the caller must say which ids are meant as which type.
 
 ---
 
@@ -234,6 +316,7 @@ facades and passive marker types — two very different things demanding differe
 
 ## ADR-003: SPI naming convention — Port and Hook suffixes
 **Status:** Accepted
+**Verified:** 2026-11-15
 
 **Context:** The initial 7-suffix convention (`*Extension`, `*Consumer`, `*Provider`, `*Resolver`,
 `*Checker`, `*Binding`) created too many distinctions with no practical difference in implementation
@@ -248,7 +331,7 @@ strategy.
 
 Current `*Port` interfaces: `AuditPort`, `AttachmentPort`, `AttachmentAuditPort`, `UserPort`,
 `UserAccountPort`, `UserAuthorizationPort`, `UserPreferencesPort`, `AdvertisementPort`, `TaxonPort`,
-`ProviderProfilePort`.
+`ProviderProfilePort`, `ApiKeyPort`, `ContactPort`, `FeedbackPort`, `PromotionPlacementPort`.
 Current `*Hook` interfaces: `CurrentActorHook`, `AuditDomainHook`, `AuditActivityEnrichHook`,
 `UserSettingsChangedHook`.
 
@@ -266,22 +349,29 @@ Current `*Hook` interfaces: `CurrentActorHook`, `AuditDomainHook`, `AuditActivit
 
 ## ADR-004: Shared kernel — contracts only, no implementations
 **Status:** Accepted
+**Changed:** 2026-11-15
 
 **Context:** Every module depends on `platform-commons`. If it pulled in Spring Boot or any
 framework, every module would inherit that transitive dependency — including `query-lib` which
 is intentionally framework-free.
 
-**Decision:** `platform-commons` contains only pure Java: DTOs, SPI interfaces, annotations,
-and domain model records. No Spring Boot autoconfiguration, no Spring beans, no framework
-annotations beyond `@interface`.
+**Decision:** `platform-commons` contains only contracts: DTOs, SPI interfaces, annotations,
+and domain model records. It declares `spring-data-commons` and `spring-boot-autoconfigure`, and some
+types (`ComponentFactory`, `CleanupProperties`, several Ports) import Spring types. No Vaadin, no
+Spring beans, no autoconfiguration.
 
-**Consequences:** Rejected: placing conditional Spring annotations in this module — contracts
-must be pure Java with no Spring context dependency.
+**Consequences:** Rejected: placing conditional Spring annotations or beans in this module —
+contracts declare no Spring bean and carry no autoconfiguration.
+
+**History:**
+- 2026-11-15: was pure Java with no Spring Boot dependency; now declares `spring-data-commons` and `spring-boot-autoconfigure` and some contract types import Spring, still with no Vaadin and no Spring beans
 
 ---
 
 ## ADR-006: ComponentFactory<T> — typed wrapper over ObjectProvider<T>
 **Status:** Accepted
+**Applied:** 1
+**Verified:** 2026-11-11
 
 **Context:** Optional starter dependencies in marketplace-app need typed, ergonomic access
 without unchecked casts. Raw `ObjectProvider<T>` doesn't know about the `Configurable<T, P>`
@@ -301,6 +391,13 @@ compile time, only at runtime once the dependent starter is actually absent from
 **Consequences:**
 - All optional starter components in marketplace-app use `ComponentFactory<T>` injection; direct
   `ObjectProvider<T>` fields are not used for this purpose.
+- The "every consuming config class" rule above is enforced: an architecture test requires a `@Bean`
+  `ComponentFactory<T>` in the same module for every `ComponentFactory<T>` field the orchestrator or a starter
+  holds, and a level-2 integration test starts the application's beans once per optional starter without it.
+- `get()` on a factory whose component is not installed throws `OptionalComponentUnavailableException`, which carries the
+  missing type, instead of Spring's own missing-bean exception, so a caller can answer "not available here" without reading
+  the message text; several candidates stay Spring's exception, since that is a wiring fault. The REST adapter answers 503 for it, and a level-2 test calls every REST operation with each optional
+  starter left out and accepts no other server fault.
 - Rejected: singleton factory with `<T> T get(Class<T> type)` — pushes a type token to every call
   site, requires an unchecked cast, unsound at compile time.
 - Rejected: a single generic `InjectionPoint`-resolved factory bean — one explicit `@Bean` per
@@ -308,20 +405,26 @@ compile time, only at runtime once the dependent starter is actually absent from
 
 ---
 
-## ADR-008: AuditableSnapshot uses Id.NAME polymorphism; no subtype registration in starter
+## ADR-008: AuditableSnapshot uses Id.NAME polymorphism; subtypes listed on the interface
 **Status:** Accepted
+
+**Changed:** 2026-11-21
+**Applied:** 1
 
 **Context:** `Id.CLASS` embeds fully-qualified class names into stored JSON — any package rename
 or class move silently breaks deserialization of all existing snapshot rows.
 
-**Decision:** `@JsonTypeInfo` on `AuditableSnapshot` uses `Id.NAME`. Concrete snapshot DTOs live
-in marketplace-app and carry `@JsonTypeName("stable_short_name")`. Subtype registration happens
-in `marketplace-app/JacksonConfig` via `@PostConstruct registerAuditSnapshotSubtypes(auditObjectMapper)`.
+**Decision:** `@JsonTypeInfo` on `AuditableSnapshot` uses `Id.NAME` and `@JsonSubTypes` lists every
+implementor. The concrete snapshot DTOs live in `platform-commons`, in the package of their domain, and
+carry `@JsonTypeName("stable_short_name")`. Neither a starter nor the application registers anything.
 
 **Consequences:**
-- platform-commons must never import or reference concrete `AuditableSnapshot` implementations.
-- Subtype registration always stays in the consuming application.
+- The list and the DTOs sit in the same module, so a new snapshot is one DTO plus one `@JsonSubTypes` entry there.
+- No starter and no application code registers subtypes.
 - Changing `@JsonTypeName` values requires a DB migration.
+
+**History:**
+- 2026-11-21: was registration of the subtype classes in marketplace-app's JacksonConfig through @PostConstruct on an already built mapper, with this record saying the DTOs live in marketplace-app, which was not true; now @JsonSubTypes on AuditableSnapshot; reason: a Jackson 3 mapper is immutable and the registration was repeated in four places.
 
 ---
 
@@ -344,6 +447,7 @@ add it preemptively.
 
 ## ADR-010: Attachment lifecycle — SPI ports replace ApplicationEvents
 **Status:** Accepted
+**Verified:** 2026-11-15
 
 **Context:** Events were a one-way pipe with no return value, forcing the starter to denormalize
 derived fields into the event payload and the domain to listen and translate.
@@ -351,12 +455,12 @@ derived fields into the event payload and the domain to listen and translate.
 **Decision:** Dropped `AdvertisementDeletedEvent`, `AdvertisementRestoredEvent`,
 `AdvertisementMediaUpdatedEvent`. Cross-module attachment lifecycle is carried by SPIs instead:
 `AttachmentPort` (domain → starter) exposes `softDeleteAll(EntityRef, Long actorId)`,
-`getMediaSummary(EntityRef)`, and restore via `restoreToUrls(EntityType, Long, String[])`/
-`restoreToUrlsAndCapture(...)`; `AttachmentMediaSummaryDto` (`attachment.dto`) is the
-display-ready record `getMediaSummary` returns. `AttachmentMediaChangeHook` (the starter → domain
+`getMediaSummaries(EntityType, Set<Long>)`, and restore via `restoreToUrls(EntityType, Long, String[])`;
+`AttachmentMediaSummaryDto` (`attachment.dto`) is the display-ready record `getMediaSummaries`
+returns per entity id. `AttachmentMediaChangeHook` (the starter → domain
 direction this ADR originally also introduced) does not exist — it had zero implementations and
 was deleted entirely rather than kept as dead API surface (see
-`attachment-spring-boot-starter/CLAUDE.md`).
+`.claude/rules/attachment-spring-boot-starter.md`).
 
 **Consequences:** Rejected: keeping events alongside the SPI — splits the contract surface.
 The starter speaks SPI and only SPI.
@@ -367,14 +471,15 @@ The starter speaks SPI and only SPI.
 **Status:** Accepted — see `audit-spring-boot-starter/DECISIONS.md` ADR-010 for the same decision
 from the audit starter's side (corrected together, 2026-07-16 — the two entries had drifted to
 describe different, both-inaccurate mechanisms with no cross-reference between them)
+**Verified:** 2026-11-15
 
 **Context:** The audit starter called `AttachmentAuditHook` (an `attachment.spi` interface) directly
 — starter-to-starter coupling. Marketplace is the correct orchestrator.
 
 **Decision (corrected 2026-07-16):** `AuditActivityEnrichHook` SPI added to `audit.spi`.
 `AuditReadService` (audit starter) injects it as `List<AuditActivityEnrichHook>` — a plain
-required field per ADR-012's rule, not `ObjectProvider`. Marketplace implements
-`ActivityEnrichHookImpl`, which delegates directly to `AdvertisementEnrichService` — it has no
+required field per ADR-012's rule, not `ObjectProvider`. `marketplace-orchestrator` implements
+`org.ost.orchestrator.spi.ActivityEnrichHookImpl`, which delegates directly to `AdvertisementAuditEnrichService` — it has no
 `ObjectProvider<AttachmentAuditHook>` reference at all; that class doesn't call into the
 attachment starter through this hook.
 
@@ -385,14 +490,16 @@ from outside the audit domain flows through a hook in `audit.spi`.
 
 ## ADR-012: Starters inject hooks as required beans; marketplace uses ObjectProvider
 **Status:** Accepted
+**Changed:** 2026-11-15
 
 **Context:** A starter is only on the classpath when a consuming application (marketplace-app or
 equivalent) is present — that application is always responsible for providing all hook implementations.
 Using `ObjectProvider` in a starter implies the hook is optional, which is architecturally false.
 
 **Decision:**
-- Starters: inject `*Hook` implementations as plain required fields (`@RequiredArgsConstructor`).
-  No `ObjectProvider`, no `required = false`.
+- Starters: inject `*Hook` implementations as plain required fields (`@RequiredArgsConstructor`),
+  except a hook that is genuinely optional, which is resolved through `ComponentFactory<Hook>`
+  (`UserPreferencesService` and `UserSettingsChangedHook`). No raw `ObjectProvider`, no `required = false`.
 - Marketplace: `ObjectProvider` for all starter ports and components — starters are genuinely optional.
 
 **Consequences:**
@@ -406,6 +513,9 @@ Using `ObjectProvider` in a starter implies the hook is optional, which is archi
   `currentActorHook` only. `AttachmentMediaChangeHook` itself was deleted entirely (see ADR-010
   above), not just left unimplemented, so there is no exception left to document — this ADR's rule
   holds without carve-outs today.
+
+**History:**
+- 2026-11-15: was every `*Hook` injected as a plain required field in a starter; now a genuinely optional hook is resolved through `ComponentFactory`
 
 ---
 
@@ -495,42 +605,47 @@ starter's repository to throw `OptimisticLockingFailureException`.
 
 **Status:** Accepted
 
+**Applied:** 1
+
+**Verified:** 2026-11-16
+
 **Context:** The same three-line "if there's a snapshot, expand the changes against it; otherwise return the
 changes as-is" check was independently copy-pasted four times: inline in
 `TaxonActivityFieldsHookImpl` and `AdvertisementActivityFieldsHookImpl` (marketplace-app), and
 routed through `UserService.expandActivityFields()` → `UserPort.expandActivityFields()` for
-`UserActivityFieldsHookImpl`/`UserSettingsActivityFieldsHookImpl` — despite nothing about the
+`UserActivityFieldsHookImpl`/`UserSettingsActivityFieldsHookImpl` (all since removed) — despite nothing about the
 logic being user-domain-specific. It operates purely on `AuditTimelineItemDto`'s own
 `snapshotData()`/`changes()` fields.
 
 **Decision:** Added `expandedChanges()` as a default-shaped instance method directly on
 `AuditTimelineItemDto` (`platform-commons/*.dto`), and deleted `UserService
 .expandActivityFields()` / `UserPort.expandActivityFields()` / `UserPortImpl
-.expandActivityFields()` entirely — all four call sites now read `item.expandedChanges()`. This is
-a `*.dto` class gaining a method, which `platform-commons/CLAUDE.md`'s package-semantics rule
-forbids ("`*.dto` — plain value objects with no behavior"). Justified as a narrow exception: the
+.expandActivityFields()` entirely — the only call site, `AuditTimelineRowRenderer`, reads
+`item.expandedChanges()`. This is a `*.dto` class gaining a method, which the package-semantics
+rule in `.claude/rules/platform-commons.md` forbids ("`*.dto` — plain value objects with no behavior"). Justified as a narrow exception: the
 same file already has an identically-shaped precedent (`withChanges()`, a wither over the record's
 own fields), and the method calls no service, holds no dependency, and branches only on the
 record's own fields — the same "pure derivation" spirit that lets `diff()` live on
 `AuditableSnapshot` (a `*.api` marker, not `*.dto`, but the same category of exception). See
-`platform-commons/CLAUDE.md`'s "Narrow exception" note under Package Semantics for the boundary
+the "Narrow exception" note under Package Semantics in `.claude/rules/platform-commons.md` for the boundary
 this does not extend past (no service calls, no cross-DTO production, no domain branching beyond
 this record's own fields).
 
 **Consequences:** `UserActivityFieldsHookImpl`/`UserSettingsActivityFieldsHookImpl` no longer need
 a `UserPort` dependency at all for this method — removed the now-unused field from both.
-
-**Amendment (same precedent, `core.model` this time):** `ChangeEntry` (`core.model`, not `*.dto`)
-gained the same shape of method twice — `replaceIfField()` then `mapField()` — both pure
-derivations over the record's own fields, no external dependencies. `platform-commons/CLAUDE.md`'s
-"Narrow exception" note was reworded to state the principle package-agnostically instead of
-literally scoped to `*.dto`, since this ADR's own reasoning already treated it that way.
+The same exception covers `ChangeEntry` (`core.model`, not `*.dto`), whose variants implement
+`replaceIfField()`, `mapField()`, `touchesField()`, `hasPrevious()`, `fieldName()` and `plain()`, all
+pure derivations over the record's own fields with no external dependencies;
+the "Narrow exception" note in `.claude/rules/platform-commons.md` states the principle
+package-agnostically instead of scoped to `*.dto`.
 
 ---
 
 ## ADR-023: `Class<T> targetClass` type-token added to `AuditPort.getSnapshotContent()` / `AuditDomainHook.castIfKnown()`
 
 **Status:** Accepted
+
+**Verified:** 2026-11-19
 
 **Context:** `AuditDomainHookImpl.castIfKnown()` used a `switch` over the four known snapshot DTO
 types to confirm `content.snapshotData()` was *one of* them, then did an unchecked cast to the
@@ -539,15 +654,15 @@ caller-inferred `T` without ever checking it matched *that specific* `T`. A call
 match a `switch` case arm and silently return mismatched-type content.
 
 **Decision:** Added a `@NonNull Class<T> targetClass` parameter to both
-`AuditPort.getSnapshotContent(Long snapshotId, EntityType entityType, Class<T> targetClass)` and
+`AuditPort.getSnapshotContent(EntityType entityType, Long entityId, Long snapshotId, Class<T> targetClass)` and
 `AuditDomainHook.castIfKnown(AuditSnapshotContentDto<? extends AuditableSnapshot> content, Class<T>
 targetClass)`. `AuditDomainHookImpl.castIfKnown()` now does `targetClass.cast(content.snapshotData())`
 inside a `try`/`catch (ClassCastException)` — a real, JVM-verified generic downcast via the reified
 `Class<T>` token, with zero `instanceof`, zero `switch`, and zero `@SuppressWarnings("unchecked")`
 (`Class.cast()` is checked by construction; no erasure ambiguity remains once a concrete `Class<T>`
 is in hand). `DefaultAuditPort.getSnapshotContent()` forwards `targetClass` straight through to
-`auditDomainHook.castIfKnown()`. The four UI call sites (`AdvertisementFormOverlayModeHandler`,
-`UserFormOverlayModeHandler`, `TaxonFormOverlayModeHandler`, `SettingsFormModeHandler`) pass a
+`auditDomainHook.castIfKnown()`. The UI call sites (`AccountNameFormModeHandler`, `ProviderProfileFormOverlayModeHandler`,
+`SettingsFormModeHandler`, `AdvertisementFormOverlayModeHandler`, `AbstractTaxonFormOverlayModeHandler`) pass a
 `.class` literal (e.g. `AdvertisementSnapshotDto.class`) instead of the old
 `port.<AdvertisementSnapshotDto>getSnapshotContent(...)` type-witness syntax.
 
@@ -575,6 +690,7 @@ is in hand). `DefaultAuditPort.getSnapshotContent()` forwards `targetClass` stra
 
 ## ADR-024: Snapshot schema versioning — a real `schemaVersion` field everywhere, no reflection
 **Status:** Accepted
+**Verified:** 2026-11-15
 
 **Context:** Field renames or type changes in `AuditableSnapshot` implementations (and in the
 other two JSON-persisted blobs in the system) caused silent data loss on read — Jackson's
@@ -639,15 +755,17 @@ future task.
   meaningful single-target comparison is possible (`user_information.settings`,
   `attachment_snapshot.changes_summary`) — at the cost of one extra `if` per read path, no new
   parsing step, no new wrapper class.
-- The next new snapshot-bearing domain (F-04's `ActorProfileSnapshotDto`) must
+- The next new snapshot-bearing domain (after `ProviderProfileSnapshotDto`) must
   add its own `schemaVersion` record component + `SCHEMA_VERSION` constant, following this pattern
   — not a `@SchemaVersion` annotation (removed, no longer exists).
 
 ---
 
-## ADR-025: Batch G governance cleanup — DTO boundary, Hook→Port rename
+## ADR-025: Governance cleanup — DTO boundary, Hook→Port rename
 
 **Status:** Accepted
+
+**Verified:** 2026-11-15
 
 **Context:** A repo-wide SOLID/DRY review surfaced two independent `platform-commons` governance
 findings, grouped together since both touch this module's own naming/package rules.
@@ -656,10 +774,10 @@ findings, grouped together since both touch this module's own naming/package rul
 - `SettingsSnapshotDto.from(UserSettingsDto settings)` was removed — it reached into a sibling
   DTO's fields to construct itself, exceeding the `*.dto` package's "pure derivation over its own
   fields" exception (ADR-002/ADR-021). Moved to
-  `UserSettingsService.toSettingsSnapshot(UserSettingsDto)` in `user-spring-boot-starter`, as a
-  genuine instance method — `UserService` holds `UserSettingsService` as a constructor-injected
-  field and calls it like any other collaborator; safe because `UserSettingsService`'s own
-  constructor deps (`UserSettingsRepository`, `ComponentFactory<UserSettingsChangedHook>`,
+  `UserPreferencesService.toSettingsSnapshot(UserSettingsDto)` in `user-spring-boot-starter`, as a
+  genuine instance method — `UserService` holds `UserPreferencesService` as a constructor-injected
+  field and calls it like any other collaborator; safe because `UserPreferencesService`'s own
+  constructor deps (`UserPreferencesRepository`, `ComponentFactory<UserSettingsChangedHook>`,
   `ComponentFactory<AuditPort>`) never reference `UserService`, so no circular dependency results.
 - `AttachmentAuditHook` renamed to `AttachmentAuditPort` (and its implementation,
   `AttachmentAuditHookImpl` → `AttachmentAuditPortImpl`). Its call direction was always marketplace
@@ -673,6 +791,8 @@ findings, grouped together since both touch this module's own naming/package rul
 ## ADR-026: One starter, multiple `*Port` interfaces — `UserPort` split into 4
 
 **Status:** Accepted
+
+**Applied:** 1
 
 **Also affects:** user-spring-boot-starter
 
@@ -714,18 +834,22 @@ remain single interfaces — they don't (yet) show the same multi-concern consum
 did. If one of them grows a similarly-mixed consumer profile later, this ADR is the precedent to
 cite, with the same consumer-grep-first discipline, not a rubber stamp for splitting on sight.
 
-## ADR-027: `ProviderProfilePort` added — F-04 Batch B, `provider-profile-spring-boot-starter`
+## ADR-027: `ProviderProfilePort` added — `provider-profile-spring-boot-starter`
 
 **Status:** Accepted (the `city_taxon_id`-is-a-plain-column portion reversed by ADR-031; every
 other divergence below remains Accepted)
 
+**Verified:** 2026-11-15
+
+**Changed:** 2026-11-18
+
 **Also affects:** provider-profile-spring-boot-starter
 
-**Context:** F-04 adds a "provider profile" concept — any actor can optionally
+**Context:** This adds a "provider profile" concept — any actor can optionally
 describe themselves as a service provider (`MASTER`/`SHOP`/`SUPPORT`). The original single-table
 design (merging this with locale/settings into one `actor_profile` row) was superseded before
 implementation by a 2026-07-31 reconsideration: three tables, not one — `user_information`
-(auth, unchanged), `user_preferences` (locale/settings, Batch A, already shipped), and a new
+(auth, unchanged), `user_preferences` (locale/settings, already shipped), and a new
 standalone `provider_profile` table/module (this ADR).
 
 **Decision:** New package `org.ost.platform.providerprofile` (`model.ProviderKind`,
@@ -757,7 +881,8 @@ in a later batch — see ADR-030.
   columns to null, `actor_id` is the sole, non-nullable owner reference, so `findOwnerIds()` alone
   (block purge while a profile exists) is sufficient.
 - `ProviderProfileService.save()` enforces `kind == SUPPORT` requires an `actingUserIsPrivileged`
-  boolean the caller (marketplace-app) computes via `AccessEvaluator` and passes in — the **one**
+  boolean the caller (marketplace-app) computes via `AccessEvaluator` and passes in, except when the stored
+  profile is already SUPPORT (its owner may save other changes) — the **one**
   authorization-shaped rule this starter enforces server-side, an explicit, deliberate exception to
   the "authorization lives only in marketplace-app" convention (confirmed via `/code-review`
   verification against the approved issue plan during this batch — REFUTED as an architecture
@@ -769,16 +894,16 @@ in a later batch — see ADR-030.
   `ProviderProfileSaveService` in a later batch — see ADR-030. `ProviderProfileService` itself now
   only resolves read-only, query-time category filters via `TaxonPort`.
 
-**Found and fixed during `/code-review`'s 8-angle pass (Batch B):** `ProviderProfileFilterDto
+**Found and fixed during `/code-review`'s 8-angle pass:** `ProviderProfileFilterDto
 .cityTaxonId` was declared but never wired into the repository's `SqlFilterBuilder` (a dead filter
-field — fixed, now bound to `pp.city_taxon_id`); `ProviderProfileService.delete()` unconditionally
+field — fixed when found; the column and its binding are gone since city moved to `taxon_assignment`); `ProviderProfileService.delete()` unconditionally
 cleared taxon assignments before checking the row existed, unlike `AdvertisementService.delete()`'s
 existence-guarded pattern (fixed, same guard added); an unnecessary empty-set defensive check in
-`ProviderProfileEnrichmentService.findCities()` was removed (`TaxonPort.findByIds()`'s own contract
+the city lookup of `ProviderProfileDisplayEnrichmentService` was removed (`TaxonPort.findByIds()`'s own contract
 already handles an empty input set). Two further real findings — `HTML_SANITIZER`/`sanitizeHtml()`
 duplication with `AdvertisementService`, and the shared "stale id during concurrent delete" edge
 case both `AdvertisementService.save()` and `ProviderProfileService.save()` have — were kept out of
-this batch (they require touching `advertisement-spring-boot-starter`, outside Batch B's own
+this batch (they require touching `advertisement-spring-boot-starter`, outside this batch's own
 scope) and filed as a follow-up batch, at the user's explicit direction, rather than the generic
 deferred-findings bucket. **Both resolved:** the sanitizer duplication moved into a new shared
 `html-sanitizer-lib` module (see ADR-001 there); the stale-id-during-concurrent-delete race is now
@@ -789,6 +914,9 @@ a hard `OptimisticLockingFailureException` guard in `marketplace-orchestrator` (
 migrate" open question from the superseded single-table design is moot). Starters may call other
 starters' `*Port`s via `platform-commons` — this is the correct pattern for cross-domain SPI
 composition; direct starter-to-starter imports remain forbidden regardless.
+
+**History:**
+- 2026-11-18: was a `kind == SUPPORT` save refused for every non-privileged actor; now allowed when the stored profile is already SUPPORT; reason: the owner of a SUPPORT profile could not save any change, because the form sends the current kind back.
 
 ---
 
@@ -820,6 +948,8 @@ the caller explicitly enriches, matching the DTOs' pre-existing hybrid nature (d
 
 **Status:** Accepted
 
+**Verified:** 2026-11-15
+
 **Context:** Moving `AuditDomainHookImpl`/`CurrentActorHookImpl` (and, later, `ActivityEnrichHookImpl`)
 out of `marketplace-app/spi` and into `marketplace-orchestrator` needed a way for those classes to
 reach two UI-shell resources — translations and the current actor's session id — without
@@ -827,8 +957,8 @@ reach two UI-shell resources — translations and the current actor's session id
 only ever runs `marketplace-app -> marketplace-orchestrator`, never the reverse). Moving the whole
 300-key `I18nKey` enum (or `AuthContextService`) into `platform-commons` was rejected: the
 overwhelming majority of those keys are `marketplace-app`-only Vaadin UI strings, unrelated to any
-Hook, and relocating them would contradict `marketplace-app/CLAUDE.md`'s "all UI i18n lives here"
-rule for a handful of keys.
+Hook, and relocating them would contradict the "all UI i18n lives here" rule in
+`.claude/rules/marketplace-app.md` for a handful of keys.
 
 **Decision:** `UiLabelHook`/`SessionActorHook` (and a later addition, `UiLocaleHook`) are
 forwarder SPIs — but they do **not** live in `platform-commons`, unlike every other `*Hook` in this
@@ -837,12 +967,12 @@ project. Since `marketplace-app` already legally depends on `marketplace-orchest
 *Hook-must-live-in-platform-commons rule exists specifically for starter optionality, which never
 applied to this pair — no starter calls either interface, and `marketplace-orchestrator` is a
 mandatory, never-optional dependency of `marketplace-app`. All three forwarder SPIs live in
-`org.ost.orchestrator.spi` instead, implemented by thin `*Impl` classes in `marketplace-app/spi`
+`org.ost.orchestrator.spi` instead, implemented by thin `*Impl` classes in `marketplace-app`
 wrapping `I18nService`/`AuthContextService`/`LocaleProvider` — see
-`marketplace-orchestrator/DECISIONS.md` and `marketplace-orchestrator/CLAUDE.md`'s "Forwarder SPI
-pattern" for the full design and its evolution.
+`marketplace-orchestrator/DECISIONS.md` and the "Forwarder SPI pattern" section of
+`.claude/rules/marketplace-orchestrator.md` for the full design and its evolution.
 
-**Consequences:** `platform-commons/CLAUDE.md`'s `*Hook` row names `marketplace-orchestrator` as a
+**Consequences:** The `*Hook` row in `.claude/rules/platform-commons.md` names `marketplace-orchestrator` as a
 second legitimate `*Hook` caller alongside "starter," but this specific pair contributes **zero
 new types** to `platform-commons` itself. `ArchitectureRulesTest
 .marketplace_app_must_not_depend_on_platform_commons_spi_directly` carries a named allow-list
@@ -853,6 +983,8 @@ entry for these forwarder SPIs living outside `platform-commons`.
 ## ADR-030: `ProviderProfilePort.save()` gains `targetUserId`; category-assignment write and audit capture move to `marketplace-orchestrator`
 
 **Status:** Accepted
+
+**Verified:** 2026-11-16
 
 **Also affects:** provider-profile-spring-boot-starter, marketplace-orchestrator, marketplace-app
 
@@ -868,7 +1000,7 @@ created it under their own account instead.
 **Decision:** `ProviderProfilePort.save()`/`ProviderProfileService.save()` now take two distinct
 identity parameters — `targetUserId` (whose profile this is; the row's `actor_id` on create) and
 `actingUserId` (who performed the save, audit purposes only) — mirroring the same split already
-used elsewhere in this app's write paths. They diverge whenever an admin/moderator edits another
+used elsewhere in this app's write paths. They diverge whenever an administrator edits another
 user's profile.
 
 Category-assignment writes (`TaxonAssignmentWriteService.replace()`) and audit capture
@@ -876,7 +1008,7 @@ Category-assignment writes (`TaxonAssignmentWriteService.replace()`) and audit c
 `ProviderProfileService` into a new `marketplace-orchestrator` service, `ProviderProfileSaveService`
 — the atomic save/delete transaction, mirroring `AdvertisementSaveService`'s existing shape
 exactly. `ProviderProfileService` itself now only resolves read-only, query-time category filters
-via `TaxonPort.findEntityIdsWithAnyTaxon()`.
+via `TaxonPort.categoryAndCityPredicate(...)`, in `ProviderProfileService.resolveTaxonPredicate`.
 
 **Consequences:** `UserDeleteService` (`marketplace-orchestrator`) now cascades a user's provider
 profile through `ProviderProfileSaveService.delete()` instead of a direct `ProviderProfilePort`

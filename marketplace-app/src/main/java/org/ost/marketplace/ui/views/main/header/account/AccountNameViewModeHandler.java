@@ -26,18 +26,14 @@ import org.springframework.context.annotation.Scope;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
-/**
- * {@code AccountOverlay}'s Name section, View mode -- the default entry point (mirrors the
- * deleted {@code UserViewOverlayModeHandler}'s card layout). The Edit button is visible only for
- * self/admin ({@link AccessEvaluator#canEditUserAccount}); a moderator viewing another user's
- * account sees this card with no way to reach Edit mode at all.
- */
+/** Name section in View mode, the default entry point; the Edit button appears only where canEditUserAccount allows it. */
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor
 public class AccountNameViewModeHandler extends AbstractViewOverlayModeHandler
         implements Configurable<AccountNameViewModeHandler, AccountNameViewModeHandler.Parameters>, I18nParams {
 
+    /** Name view inputs; onEdit and onClose are required (non-null) callbacks back into the overlay. */
     @Value
     @lombok.Builder
     public static class Parameters {

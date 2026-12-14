@@ -2,6 +2,89 @@
 
 ---
 
+## ADR-038: The generator's page and model code live in separate source files that the generator joins, not in one 4,900-line script
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Context:** `generate-architecture-model.sh` held the model builder (about 2,400 lines of bash) and the whole page (CSS and about 2,470 lines of JavaScript inside heredocs) in one file. The page code had no syntax check or lint, an edit meant finding a place in a file nobody could read in one go, and the generated map had to stay byte-identical for the change to be safe.
+
+**Decision:**
+1. The page code is plain files in `docs/architecture/page/` (`style.css` and the JavaScript fragments). They are slices of one classic browser script, joined by the generator in the order of `page/order.txt` and written into the HTML after the model JSON. The generator stops when `order.txt` and the folder disagree.
+2. The model builder is the fragments in `docs/architecture/scripts/model/`, sourced at top level in a fixed order; each carries its own header.
+3. The generator runs `node --check` on the joined page script before writing the HTML. `playwright/run.sh --lint` (the existing `lint` stage) lints the same joined script with `page/eslint.config.js`, warning limit 0. The config reads the names of functions called from inline `on*="..."` attributes from the script itself and takes browser globals from the `globals` package, so there are no hand-kept lists.
+4. The split was checked by comparing the generated model and HTML byte for byte before and after.
+
+**Rejected alternatives:** the browser loading the page files separately (the map is one self-contained file that opens from disk and is shared as one file); a Node rewrite of the generator with a bundler (a new runtime and build step for a tool that needs only `cat`); linting each fragment alone (the fragments use each other's functions and the page globals, so every file would report errors).
+
+**Consequences:** a new page file is added to the folder and one line of `order.txt`; a function called only from generated markup needs no registration; the generator header embedded in the model changes with every header edit, so a comparison baseline is renewed after one.
+
+---
+
+## ADR-037: The architecture map shows each module's README on its module page, searches client-side with MiniSearch, and loads its four browser libraries from local files next to the page
+
+**Status:** Accepted
+
+**Applied:** 2
+
+**Context:** The map held every module's `README.md` in its model but showed it nowhere, had no search, and the root README never linked to it. A research on wiki and documentation-site tools found none that draws diagrams from `pom.xml`, Java source or Liquibase, and a second site would be a second source of truth. The page also loaded its libraries from a CDN, so it needed a network.
+
+**Decision:**
+1. A module page ends with that module's own README, with a link to its source file; README flowcharts are drawn by the existing `renderFlowBlocks()`.
+2. Search is built in the browser from the model the page already holds (modules, ADRs, backlog tasks, database tables, the root documents and every script-tree folder), with MiniSearch: prefix and fuzzy matching, title boosted, at most 20 results, an opening action per result and no ids in inline handlers. Nothing is precomputed into the JSON. A command, skill or agent is found by its folder README and file name and opens its folder.
+3. The four browser libraries (cytoscape, dagre, cytoscape-dagre, minisearch) are plain files in `docs/architecture/vendor/`, each with its LICENSE, loaded by relative script tags. The page works without a network and needs that folder beside it; the screenshot script copies it too.
+4. The root README links to the map.
+
+**Rejected alternatives:** a documentation site next to the map, or a replacement of the map (Structurizr, Backstage, MkDocs Material, Docusaurus, VitePress, Starlight, docsify, Pagefind: none draws from the code, and a second site means a second source of truth); loading the libraries from a CDN (needs a network); inlining them into the HTML, plain or as gzip plus base64 (a single file to send, but it adds start-up code and about 500 KB for no gain on a file opened from disk); `marked` for the README renderer (two more scripts for a few rendered details).
+
+**Consequences:** The page grows by the README text only; searching by ADR body text works only in a build with `--with-adr-details`. Sent alone, the HTML shows no diagrams and no search. A new library goes into `vendor/` with its license.
+
+---
+
+## ADR-036: The architecture map draws every diagram with Cytoscape — Mermaid.js is removed from the page
+
+**Status:** Accepted
+
+**Applied:** 2
+
+**Context:** Mermaid.js stayed on the page for two uses only: the Database ERD (a Mermaid `erDiagram`
+built by `buildDbErdMermaidSource()`) and the fenced mermaid blocks of README files shown inside the
+map. Every other diagram was already drawn with Cytoscape, so the page loaded two rendering engines
+(four scripts from the network) and kept a second zoom and pan mechanism (a CSS scale transform and
+drag-to-pan) for the Mermaid output. The generic fallback that drew a sequence diagram was dead: no
+diagram group has one.
+
+**Decision:**
+1. The Database ERD is a Cytoscape graph: one node per table, grouped in a frame per owning module
+   (frames laid out in a grid of three, each keeping its own inner layout); a solid edge per real
+   foreign key, labelled with the column; a dashed edge per relationship the codebase leaves
+   unconstrained, added after the layout so only real foreign keys position the frames, its label
+   shown on hover. A click on a table jumps to its schema section, a click on an arrow centres the
+   column that holds the reference. Columns, types, constraints and indexes stay in that section,
+   which already listed them.
+2. A README flowchart fence is drawn by `renderFlowBlocks()`, one read-only Cytoscape graph per fence.
+   `parseFlowchart()` (replacing `parseMermaidGraph()`) reads the dialect the repository's READMEs use:
+   `graph`/`flowchart` with a direction, `subgraph`, rectangle, decision `{..}` and cylinder `[(..)]`
+   nodes, plain, labelled and dashed edges, and node chains on one line. The fence source is kept in a
+   hidden `<pre>`, not in an attribute, because `esc()` does not escape double quotes.
+3. Mermaid text is still produced by the markdown export builders; it needs no library and GitHub
+   draws it.
+4. Removed: the library script, `mermaid.initialize()`, every `mermaid.run()`, `wireDbErdEntityClicks()`,
+   the sequence-diagram fallback, drag-to-pan and the CSS zoom box.
+
+**Rejected alternatives:** ERD nodes carrying every column (18 tables of about ten columns each, not
+readable, and the schema section already lists them); one cloud of tables with no module grouping (a
+single dagre pass stacked the frames in one column, hence the grid); HTML cards without a graph; showing README
+flowcharts as plain code (loses the pictures); keeping Mermaid for README blocks only (the page would
+still load the library).
+
+**Consequences:** The old ERD's crow's-foot cardinality marks and in-diagram column lists are gone. The
+README standard still requires a Mermaid `Flow` section in each README, so a new node shape or edge form
+used there must be added to `parseFlowchart()`; the screenshot script compares each fence's edge count
+with its source and fails on a mismatch. Three scripts still load from `unpkg`; working offline is a
+separate matter.
+
 ## ADR-035: Code Quality screen always shows real test reports and run logs, grouped by folder under a session ID; cards are plain relative links
 
 **Status:** Accepted
@@ -48,7 +131,7 @@ generations of the same state against each other.
 
 ## ADR-034: Database ERD's no-FK point relationships derived from a `remarks=` marker convention, not a hand-curated list
 
-**Status:** Accepted
+**Status:** Accepted — the small hand-curated list kept by decision #3 was later removed entirely: every conceptual relationship is derived from a `remarks=` marker and no hand-typed list remains
 
 **Context:** `db_erd_conceptual_relationships_json()` (established by ADR-017) held 9 hand-curated
 `{from, to, label}` entries for conceptual (no real SQL-level FK) relationships. Adding
@@ -808,8 +891,9 @@ general correctness fix independent of this diagram's fate.
 
 **Status:** Accepted — decision #3's hand-preserved list of actor-reference/no-FK point
 relationships is superseded by ADR-034 (now derived mechanically from a `remarks=` marker
-convention); the entity_type/entity_id generic-relationship portion of that same list, and every
-other part of this decision, still stands.
+convention) and the generic entity_type/entity_id remainder of that list was removed too; every
+other part of this decision still stands. The Render step (native Mermaid `erDiagram`,
+`wireDbErdEntityClicks()`) is superseded by ADR-036.
 
 **Context:** Asked to migrate `04-database-erd.md` fully into `architecture-map.html`, same spirit
 as Module Dependencies (01)/SPI Map (02) — live diagram + real links + every piece of the
@@ -975,6 +1059,8 @@ copy, no CSS patch needed.
 
 **Status:** Accepted
 
+**Verified:** 2026-11-19
+
 **Context:** User asked to mechanize `bounded-contexts.md`'s actual content (not just its
 rendering, which ADR-029 already fixed), maximally, marking anything uncertain rather than
 guessing, with the eventual goal of deleting the `.md` the same way 01/02/04 were. First
@@ -1062,8 +1148,8 @@ Markdown" button, and no "(live)" marker on the Diagrams list card.
 - `BC_LABEL_PAYLOAD` (bash) — a small map from relationship *label* to a real "what crosses"
   description, checked directly against the real `Port` method signatures it describes
   (`AuditPort.capture*()` all take `AuditableSnapshot`; `AttachmentPort.getMediaSummaries()`
-  returns `AttachmentMediaSummaryDto`; `TaxonPort.replaceAssignments()` takes a `Set<Long>` of
-  taxon ids) — not guessed. Rendered as a new "What crosses" column in the Relationships table.
+  returns `AttachmentMediaSummaryDto`; `TaxonPort.replaceAssignments()` takes the taxon ids per
+  `TaxonType`) — not guessed. Rendered as a new "What crosses" column in the Relationships table.
 - Added a "Legend" section (box = bounded context, solid line = real relationship, dashed line =
   "decouples" compile-time-only dependency) — same shape 01/02/04 already have.
 - `exportBoundedContextsMarkdown()` added, wired into the shared toolbar's existing conditional —
@@ -1322,74 +1408,55 @@ issue, never renumbered) had no home either.
 
 **Status:** Accepted
 
+**Changed:** 2026-11-15
+
 **Context:** User request (revived here in a smaller shape than originally drafted): rather than
 each module's own page carrying a
 "Code Metrics" section (`renderModuleCodeMetricsHtml()`), gather all SonarQube + ArchUnit data
-into one System-level card/screen, with a clear breakdown of which numbers came from which source,
-and stop repeating it per module.
+into one System-level "Code Quality" screen, with a clear breakdown of which numbers came from
+which source, and stop repeating it per module.
 
 **Decision:**
-1. New 7th System card, "✅ Code Quality" → new `renderCodeQuality()` screen. Two separate
-   `<section>`s, one per source (never merged into one combined table) — "SonarQube" (module | Java
-   files | lines of code | complexity | cognitive complexity | code smells) and "ArchUnit" (module
-   | efferent coupling | afferent coupling | instability | abstractness), each with its own
-   `Source:` line (analysis date for Sonar, "from the last `bash scripts/unit-tests.sh` run" for
-   ArchUnit) and its own empty-state message naming the exact opt-in flag/prerequisite when that
-   source's data is `null`. Every module name in both tables is a `module-link` back to that
-   module's own page (verified data still round-trips through real module pages, just not
-   duplicated onto them anymore).
-2. `renderModuleCodeMetricsHtml()` (the old per-module inline table) and its one call site inside
-   `renderModule()` are both removed.
-3. Verified with real data: temporarily regenerated with `--with-sonar --with-archunit` (SonarQube
-   already running, `marketplace-app/target/architecture-metrics.json` already present from an
-   earlier `bash scripts/unit-tests.sh` run in this session) to confirm both tables actually
-   populate correctly, then regenerated again with no flags before committing — the committed
-   default stays `sonarMetrics`/`archUnitMetrics: null`, per ADR-021/Step 0's opt-in design; this
-   verification pass never changed that default.
+1. A System card "Code Quality" opens `renderCodeQuality()`, a landing screen of cards; the
+   "Sonar Metrics" and "ArchUnit" cards each open their own section — one per source, never merged
+   into one combined table. Sonar: module | Java files | lines of code | complexity |
+   complexity/file | cognitive complexity | cognitive/file | code smells | code smells/1k LOC.
+   ArchUnit: module | efferent coupling | afferent coupling | instability | abstractness |
+   distance from main sequence. Each section has its own `Source:` line (analysis date for Sonar,
+   "from the last `bash scripts/build-and-test.sh --archunit-metrics` run" for ArchUnit) and its
+   own empty-state message naming the exact opt-in flag/prerequisite when that source's data is
+   `null`. Every module name in both tables is a `module-link` back to that module's own page.
+2. `renderModuleCodeMetricsHtml()` (the old per-module inline table) and its call site inside
+   `renderModule()` do not exist; module pages carry no Sonar/ArchUnit data.
+3. Each section ends with an "Overview" block (`glossaryBlock()` over `SONAR_GLOSSARY` /
+   `ARCHUNIT_GLOSSARY`): one row per column explaining what it means, why it matters and how to
+   read a high or low value (e.g. Instability's "0 = safe to keep unchanged, risky to modify";
+   Distance from Main Sequence's Zone of Pain/Zone of Uselessness framing from Robert Martin's
+   stability/abstractness model) — one paragraph per field, not a multi-section essay.
+4. Green/yellow/red colors (`metricClass(value, green, yellow)` ->
+   `.metric-good`/`.metric-watch`/`.metric-critical`; `--critical`/`--critical-bg` follow the
+   `--active`/`--transitional` badge palette) apply to derived ratios only, never to raw counts
+   (Ce/Ca, code smells and complexity totals have no universal per-module threshold). Thresholds:
+   Complexity/file <10/10-20/>20; Cognitive/file <10/10-25/>25; Code smells/1k LOC <5/5-15/>15;
+   Distance from Main Sequence (`|A+I-1|`) <0.3/0.3-0.6/>0.6.
+5. The committed `architecture-model.json` keeps `sonarMetrics`/`archUnitMetrics` as `null`,
+   per ADR-021's opt-in design; the freshness gate regenerates with no flags for its comparison.
 
 **Consequences:**
-- Module pages get shorter (one less section); the "Code Quality" screen is now the single place
-  either metric source is ever displayed.
-- No diagram screen needed a change — confirmed by grep before starting that
-  `renderModuleCodeMetricsHtml`'s only real call site was `renderModule()`; no diagram ever
-  rendered Sonar/ArchUnit data directly.
+- Module pages are shorter; the "Code Quality" screen is the single place either metric source is
+  displayed.
+- No diagram screen needed a change — `renderModuleCodeMetricsHtml`'s only call site was
+  `renderModule()`; no diagram ever rendered Sonar/ArchUnit data directly.
 
-**Amendment (same session, immediate follow-up): per-column Overview + green/yellow/red
-thresholds added, and the committed baseline deliberately carries real Sonar/ArchUnit data (not
-`null`) — a one-off, explicit exception to ADR-021's default.**
-1. **Column descriptions.** New `<section class="block"><h3>Overview</h3>` at the bottom of the
-   Code Quality screen — one row per field (`CODE_QUALITY_GLOSSARY` array) explaining what it
-   means, reusing the exact tooltip text drafted (but never implemented) in the original,
-   larger version of this issue before it was trimmed down to just the companion-server plan.
-2. **Color thresholds** on derived ratios only, never on raw counts (Ce/Ca, code smells, complexity
-   totals have no universal per-module threshold — only ratios do): 3 new SonarQube table columns
-   (Complexity/file, Cognitive/file, Code smells/1k LOC) and 1 new ArchUnit table column (Distance
-   from Main Sequence = `|A+I-1|`, not previously shown at all). `metricClass(value, green, yellow)`
-   → `.metric-good`/`.metric-watch`/`.metric-critical`, new CSS custom properties (`--critical:
-   #c0392b; --critical-bg: #fdecea;`) matching the existing `--active`/`--transitional` badge
-   palette convention. Thresholds: Complexity/file <10/10-20/>20; Cognitive/file <10/10-25/>25;
-   Code smells/1k LOC <5/5-15/>15; Distance from Main Sequence <0.3/0.3-0.6/>0.6 — same numbers
-   originally drafted, verified against this repo's real current data (e.g. `marketplace-app`
-   Complexity/file 46.8 → red, `query-lib`/`platform-commons` Distance from Main Sequence 0.75/0.68
-   → red, most starters' Distance ~0.0-0.13 → green).
-3. **Committed baseline carries real data, on explicit user instruction** — the user asked to run
-   with `--with-sonar --with-archunit` and then, when told this makes
-   `check-architecture-model-freshness.sh` report the committed copy as stale (that gate always
-   regenerates with no flags for its comparison, per ADR-021's design), explicitly chose to keep
-   the real-data version anyway and accept the gate showing red until a future no-flags
-   regeneration. Not a silent contradiction of ADR-021's "default stays null" consequence — a
-   deliberate, disclosed, one-off exception; ADR-021's default-off behavior itself is unchanged.
-4. **Overview descriptions expanded** (immediate follow-up, same session) — the first pass's
-   `CODE_QUALITY_GLOSSARY` entries were one-line definitions only; the user asked for more depth.
-   Each entry now also explains *why* the field matters and how to read a high/low value (e.g.
-   Instability's "0 = safe to keep unchanged, risky to modify" / "1 = safe to change freely, since
-   nothing breaks downstream"; Distance from Main Sequence's Zone of Pain/Zone of Uselessness
-   framing from Robert Martin's original stability/abstractness model) — still one paragraph per
-   field, not a multi-section essay.
+**History:**
+- 2026-11-15: was a single Code Quality screen with Sonar and ArchUnit as two sections and one Overview block at its bottom, and a committed baseline that carried real Sonar/ArchUnit data as an explicit exception; now a landing screen with a separate section per source, each with its own Overview, and a committed baseline with `null` metrics per the opt-in default
 
 ## ADR-025: Bounded Contexts domain discovery is self-describing (pom.xml property), not a hardcoded module-name pattern
 
 **Status:** Accepted
+
+**Changed:** 2026-11-21
+**Applied:** 1
 
 **Context:** `marketplace-orchestrator` was added as a new module (a structural category — not a
 `*-spring-boot-starter`, not `platform-commons`/`marketplace-app`) but never appeared on the
@@ -1406,15 +1473,15 @@ instead of pattern-matching its artifact name:
 ```xml
 <properties>
     <architecture.boundedContext>starter</architecture.boundedContext>
-    <!-- or: shared / ui / orchestrator -->
+    <!-- or: shared / ui / orchestrator / rest-api / mcp / library / testing -->
 </properties>
 ```
-All 9 current bounded-context modules (`platform-commons`, `marketplace-app`,
-`marketplace-orchestrator`, and the 6 `*-spring-boot-starter` modules) carry this property.
-`query-lib`/`integration-tests` carry none — absence of the property means "not a bounded
-context," a safe default rather than an easy-to-forget hardcoded exclusion list. The generator
+Every module of the reactor carries this property, including `query-lib` and `html-sanitizer-lib`
+(`library`) and `integration-tests` (`testing`), which get a label but no domain box. A module
+without the property, or with an unknown value, stops the generator with an error naming the
+module, so a new module cannot be forgotten. The generator
 loops `$MODULES` (already read from the root `pom.xml` reactor list) and reads each module's own
-property via `sed`/`grep` instead of the old suffix match; `shared`/`ui`/`orchestrator` are handled
+property via `sed`/`grep` instead of the old suffix match; `shared`/`ui`/`orchestrator`/`rest-api`/`mcp` are handled
 as named singletons (their JSON shape genuinely differs — no persistence, hand-picked "ports"
 signal), `starter` kind reuses the existing id/label derivation from the artifact name.
 `Orchestrator`'s own JSON branch: `entities`/`tables` empty (no persistence), `services` from real
@@ -1422,6 +1489,11 @@ signal), `starter` kind reuses the existing id/label derivation from the artifac
 `*Port` interfaces its source actually injects via `ComponentFactory<XPort>` (the real call-direction
 signal — orchestrator calls Ports, it never `implements` one, so the existing starter branch's
 `implements XPort` grep would find nothing).
+
+The `#arch-embed` markers of every `CLAUDE.md` and `.claude/rules/*.md` are scanned instead of
+listed (a key found in two files stops the run), and the `spi` directories of the ui and
+orchestrator modules and the source roots of the starters are found from the roles, not from
+module names.
 
 New real relationship edges, not asserted: `Shared -> Orchestrator` (`decouples`, real pom.xml
 dependency), `Orchestrator -> <starter>` (`calls`, real per-`*Port`-interface evidence: which
@@ -1438,8 +1510,8 @@ not fixed speculatively ahead of that work.
 `unexpected EOF` / stray `(` syntax error surfaced 40+ lines later, at an unrelated array literal —
 bash reports the *next* place parsing desynchronizes, not the actual unclosed quote, so trust
 `bash -n` on the smallest reproducible snippet, not the reported line number, when debugging this
-class of error). Separately, `grep -o ...` finding no match for `query-lib`/`integration-tests`
-(no `architecture.boundedContext` property) exits 1; under this script's `set -o pipefail`, that
+class of error). Separately, `grep -o ...` finding no match for a module without an
+`architecture.boundedContext` property exits 1; under this script's `set -o pipefail`, that
 non-zero status propagates through the rest of the pipe even though the final `sed` stage exits 0,
 which combined with `set -e` silently aborted the whole script with no error message — fixed with
 `|| true` on every such bare `pipeline-into-assignment` where "no match" is an expected, valid
@@ -1448,8 +1520,11 @@ outcome, not a real failure.
 **Consequences:** a future new module type (e.g. a second BFF-style module, or a reporting module)
 becomes visible on this diagram from the same commit that adds its `pom.xml` property — no
 separate edit to `generate-architecture-model.sh` required, closing the exact gap this ADR fixes
-for `marketplace-orchestrator`. Regenerated via `bash scripts/architecture/generate-architecture-model.sh`;
+for `marketplace-orchestrator`. The same holds for a new `#arch-embed` block. Regenerated via `bash scripts/architecture/generate-architecture-model.sh`;
 `check-architecture-model-freshness.sh` confirmed green.
+
+**History:**
+- 2026-11-21: was: absence of the property meant "not a bounded context"; the #arch-embed key list and the layer and spi paths were written into the generator scripts; now: every module declares a role (library and testing added), a module without a role or with an unknown one stops the run, the embed markers and the spi and starter source roots are found from the files and the roles; reason: a new module or marker did not appear on the map until a script was edited (shown by a probe with a dummy module and a dummy marker)
 
 ## ADR-028: Bounded Contexts splits into Context Map + Shared Dependencies; per-box item cap; tighter Mermaid spacing; audited-via evidence repaired
 
@@ -1605,7 +1680,7 @@ all 3 accurately needs its own scoped pass (verify each full call chain from scr
 
 ## ADR-032: Every `SCRIPT_GROUP` script self-documents via a fixed 7-field header, plus a rendered `README.md` per directory — no hand-written prose describing what a script does anywhere in the tool
 
-**Status:** Accepted
+**Status:** Accepted — point 4's live Mermaid drawing of a README fence is superseded by ADR-036.
 **Verified:** 2026-08-21
 
 **Context:** Nothing in the tool described what a script in `scripts/` actually does, what it

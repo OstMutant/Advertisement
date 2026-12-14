@@ -21,6 +21,7 @@ import java.util.UUID;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
+/** Lightbox viewer that shows an image, an uploaded video or an embed, switching by content type. */
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor
@@ -33,8 +34,7 @@ public class CardLightboxViewer extends HorizontalLayout {
     private UiIconButton  prevBtn;
     private UiIconButton  nextBtn;
 
-    // Unique per instance -- see update()'s comment for why these replace a shared CSS class in
-    // the page-level executeJs() calls below.
+    // Unique per instance so page-level executeJs() can target each element by id.
     private final String iframeId  = "card-lightbox-iframe-" + UUID.randomUUID();
     private final String videoElId = "card-lightbox-video-" + UUID.randomUUID();
 
@@ -77,9 +77,7 @@ public class CardLightboxViewer extends HorizontalLayout {
 
     private static final String BLANK_SRC = "about:blank";
 
-    // Vaadin only reliably updates a rendered iframe/video src via page-level executeJs()
-    // targeted by the element's own unique id -- element-scoped calls and attribute diffing don't
-    // apply reliably once the element has already rendered once (see git history 4310b0be).
+    // Iframe and video src are set via page-level executeJs() by unique id (see .claude/nav/adr-index.md).
     void update(AttachmentItemDto a) {
         String ct = a.contentType();
         if (AttachmentMediaContentType.isEmbedded(ct)) {

@@ -12,6 +12,7 @@ import org.ost.orchestrator.services.CurrentUserService;
 import java.util.Locale;
 import java.util.Optional;
 
+/** Resolves the locale per UI: the user's saved locale, then the session locale, then the JVM default. */
 @Slf4j
 @SpringComponent
 @Scope(value = "vaadin-ui", proxyMode = ScopedProxyMode.TARGET_CLASS)

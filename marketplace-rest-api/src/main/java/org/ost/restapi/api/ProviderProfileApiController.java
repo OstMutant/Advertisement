@@ -59,23 +59,18 @@ import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.Set;
 
-/**
- * Full CRUD over {@link ProviderProfileSaveService}/{@link ProviderProfileReadService} — v1 is
- * self-service only, {@code targetUserId} is always the caller's own id. Every returned
- * {@link ProviderProfileDto} is enriched with category/city names and actor info via
- * {@link ProviderProfileDisplayEnrichmentService}, the same pipeline the Vaadin UI uses.
- */
+/** Full CRUD over {@link ProviderProfileSaveService}/{@link ProviderProfileReadService}; {@code targetUserId} is always the caller's own id, and every returned profile is enriched like the Vaadin UI's. */
 @RestController
 @RequestMapping("/api/provider-profiles")
 @RequiredArgsConstructor
 public class ProviderProfileApiController {
 
 
-    // Mirrors ProviderProfileSortMeta's UI-sortable set -- marketplace-rest-api can't import that
-    // class (wrong dependency direction, see .claude/rules/marketplace-rest-api.md), so both sides
-    // independently reference the same ProviderProfileDto.Fields.* constants instead.
+    // Same sortable set as ProviderProfileSortMeta, built from the shared ProviderProfileDto.Fields constants.
     private static final Set<String> SORTABLE_FIELDS = Set.of(
-            ProviderProfileDto.Fields.createdAt, ProviderProfileDto.Fields.updatedAt);
+            ProviderProfileDto.Fields.createdAt, ProviderProfileDto.Fields.updatedAt, ProviderProfileDto.Fields.promoted);
+
+    private static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, ProviderProfileDto.Fields.promoted, ProviderProfileDto.Fields.updatedAt, ProviderProfileDto.Fields.createdAt);
 
     private final ProviderProfileSaveService saveService;
     private final ProviderProfileReadService readService;
@@ -98,23 +93,24 @@ public class ProviderProfileApiController {
             }""")))
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
     @SecurityRequirement(name = "bearerKey")
-    public ProviderProfileDto create(@AuthenticationPrincipal Long actorId, @RequestBody @Valid ProviderProfileWriteRequest request) {
+    public ResponseEntity<ProviderProfileDto> create(@AuthenticationPrincipal Long actorId, @RequestBody @Valid ProviderProfileWriteRequest request,
+            @RequestParam(defaultValue = SupportedLocales.DEFAULT_TAG) String locale) {
         ProviderProfileSaveDto dto = new ProviderProfileSaveDto(null, request.kind(), request.about(), request.categoryIds(), request.cityTaxonId(),
                 request.phone(), request.telegram(), request.viber(), null);
         Long id = saveService.save(dto, actorId, actorId);
-        return enrich(readService.findById(id).orElseThrow(), SupportedLocales.DEFAULT);
+        ProviderProfileDto created = enrichWithPromotion(readService.findById(id).orElseThrow(), Locale.forLanguageTag(locale));
+        return ETagUtil.withVersion(ResponseEntity.status(HttpStatus.CREATED), created.getVersion()).body(created);
     }
 
-    @Operation(operationId = "listProviderProfiles", summary = "List/filter/sort provider profiles", description = "size is not caller-supplied -- it comes from the caller's saved settings (PATCH /api/users/me/settings), or the shared default for anonymous callers.")
+    @Operation(operationId = "listProviderProfiles", summary = "List/filter/sort provider profiles", description = "size is not caller-supplied -- it comes from the caller's saved settings (PATCH /api/users/me/settings), or the shared default for anonymous callers. Default order when sort is omitted: promoted profiles first, then most recently changed, then most recently created, then id; sort=promoted,asc lists the promoted ones last. promoted=true keeps only promoted profiles. Each item has promoted and promotionReason.")
     @GetMapping
     public ResponseEntity<List<ProviderProfileDto>> list(@AuthenticationPrincipal Long actorId,
             @ModelAttribute @Valid ProviderProfileFilterDto filter, @RequestParam(defaultValue = "0") int page,
             @RequestParam(required = false) String sort, @RequestParam(defaultValue = SupportedLocales.DEFAULT_TAG) String locale,
             HttpServletRequest httpRequest) {
         int size = userProfileService.resolveProviderProfilesPageSize(actorId);
-        Sort sortObj = SortQueryParser.parse(sort, SORTABLE_FIELDS);
+        Sort sortObj = SortQueryParser.parse(sort, SORTABLE_FIELDS, DEFAULT_SORT);
         List<ProviderProfileDto> items = readService.getFiltered(filter, page, size, sortObj);
         items = enrichmentService.enrichWithCategoriesAndCity(items, Locale.forLanguageTag(locale));
         items = enrichmentService.enrichWithActorInfo(items);
@@ -122,12 +118,13 @@ public class ProviderProfileApiController {
         return PagedResponseBuilder.build(httpRequest, page, size, total, items);
     }
 
+
     @Operation(operationId = "getProviderProfile", summary = "Get one provider profile by id",
             description = "Public. Returns one provider profile with its ETag, the version to send back via If-Match on update or delete. 404 when the id is unknown.")
     @ApiResponse(responseCode = "200", headers = @Header(name = "ETag", description = "Version to send back via If-Match on update/delete"))
     @GetMapping("/{id}")
     public ResponseEntity<ProviderProfileDto> getById(@PathVariable Long id, @RequestParam(defaultValue = SupportedLocales.DEFAULT_TAG) String locale) {
-        ProviderProfileDto profile = enrich(readService.findById(id).orElseThrow(NoSuchElementException::new), Locale.forLanguageTag(locale));
+        ProviderProfileDto profile = enrichWithPromotion(readService.findById(id).orElseThrow(NoSuchElementException::new), Locale.forLanguageTag(locale));
         return ETagUtil.withVersion(ResponseEntity.ok(), profile.getVersion()).body(profile);
     }
 
@@ -148,7 +145,7 @@ public class ProviderProfileApiController {
         return activityHistorySupport.snapshot(actorId, EntityType.PROVIDER_PROFILE, id, snapshotId, ProviderProfileSnapshotDto.class);
     }
 
-    @Operation(operationId = "updateProviderProfile", summary = "Update a provider profile", description = "If-Match must carry the version from the last GET response's ETag; the owner of the profile, an administrator or a moderator may call it, with their API key. Full replace, same as the other fields -- omitting phone/telegram/viber clears them.")
+    @Operation(operationId = "updateProviderProfile", summary = "Update a provider profile", description = "If-Match must carry the version from the last GET response's ETag; the owner of the profile or an administrator may call it, with their API key. Full replace, same as the other fields -- omitting phone/telegram/viber clears them.")
     @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(examples = @ExampleObject(value = """
             {
               "kind": "MASTER",
@@ -162,14 +159,15 @@ public class ProviderProfileApiController {
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PutMapping("/{id}")
     @SecurityRequirement(name = "bearerKey")
-    public ProviderProfileDto update(@AuthenticationPrincipal Long actorId, @PathVariable Long id,
+    public ResponseEntity<ProviderProfileDto> update(@AuthenticationPrincipal Long actorId, @PathVariable Long id,
             @RequestBody @Valid ProviderProfileWriteRequest request,
-            @Parameter(description = "Version from the last GET response's ETag") @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch) {
-        return saveExisting(actorId, id, request, ETagUtil.requireIfMatch(ifMatch));
+            @Parameter(description = "Version from the last GET response's ETag") @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch,
+            @RequestParam(defaultValue = SupportedLocales.DEFAULT_TAG) String locale) {
+        return saveExisting(actorId, id, request, ETagUtil.requireIfMatch(ifMatch), Locale.forLanguageTag(locale));
     }
 
     @Operation(operationId = "patchProviderProfile", summary = "Partially update a provider profile",
-            description = "JSON Merge Patch (RFC 7396): send only the fields to change. A field left out keeps its value; null clears about, categoryIds, cityTaxonId, phone, telegram or viber; null on kind is 400. categoryIds is replaced as a whole. An unknown field is 400. kind=SUPPORT still requires a privileged caller. Contacts are never returned by this call. If-Match must carry the version from the last GET response's ETag (412 when stale); the owner of the profile, an administrator or a moderator may call it, with their API key.")
+            description = "JSON Merge Patch (RFC 7396): send only the fields to change. A field left out keeps its value; null clears about, categoryIds, cityTaxonId, phone, telegram or viber; null on kind is 400. categoryIds is replaced as a whole. An unknown field is 400. kind=SUPPORT still requires a privileged caller. Contacts are never returned by this call. If-Match must carry the version from the last GET response's ETag (412 when stale); the owner of the profile or an administrator may call it, with their API key.")
     @io.swagger.v3.oas.annotations.parameters.RequestBody(content = {
             @Content(mediaType = "application/merge-patch+json", schema = @Schema(implementation = ProviderProfileWriteRequest.class),
                     examples = @ExampleObject(value = "{\"telegram\": \"plumber_master\"}")),
@@ -178,13 +176,14 @@ public class ProviderProfileApiController {
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PatchMapping(value = "/{id}", consumes = {"application/merge-patch+json", MediaType.APPLICATION_JSON_VALUE})
     @SecurityRequirement(name = "bearerKey")
-    public ProviderProfileDto patch(@AuthenticationPrincipal Long actorId, @PathVariable Long id,
+    public ResponseEntity<ProviderProfileDto> patch(@AuthenticationPrincipal Long actorId, @PathVariable Long id,
             @RequestBody JsonNode patch,
-            @Parameter(description = "Version from the last GET response's ETag") @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch) {
+            @Parameter(description = "Version from the last GET response's ETag") @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch,
+            @RequestParam(defaultValue = SupportedLocales.DEFAULT_TAG) String locale) {
         Long version = ETagUtil.requireIfMatch(ifMatch);
         ProviderProfileSnapshotDto current = saveService.findCurrentSnapshot(id).orElseThrow(NoSuchElementException::new);
         ProviderProfileWriteRequest merged = mergePatchSupport.apply(ProviderProfileWriteRequest.from(current), patch, ProviderProfileWriteRequest.class);
-        return saveExisting(actorId, id, merged, version);
+        return saveExisting(actorId, id, merged, version, Locale.forLanguageTag(locale));
     }
 
     @Operation(operationId = "restoreProviderProfileFromSnapshot", summary = "Restore a provider profile to a recorded state",
@@ -192,18 +191,21 @@ public class ProviderProfileApiController {
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PostMapping("/{id}/history/{snapshotId}/restore")
     @SecurityRequirement(name = "bearerKey")
-    public ProviderProfileDto restoreFromSnapshot(@AuthenticationPrincipal @NonNull Long actorId, @PathVariable @NonNull Long id,
+    public ResponseEntity<ProviderProfileDto> restoreFromSnapshot(@AuthenticationPrincipal @NonNull Long actorId, @PathVariable @NonNull Long id,
             @PathVariable @NonNull Long snapshotId,
-            @Parameter(description = "Current version from the last GET response's ETag") @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch) {
+            @Parameter(description = "Current version from the last GET response's ETag") @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch,
+            @RequestParam(defaultValue = SupportedLocales.DEFAULT_TAG) String locale) {
         Long savedId = snapshotRestoreService.restoreProviderProfile(actorId, id, snapshotId, ETagUtil.requireIfMatch(ifMatch));
-        return enrich(readService.findById(savedId).orElseThrow(), SupportedLocales.DEFAULT);
+        ProviderProfileDto restored = enrichWithPromotion(readService.findById(savedId).orElseThrow(), Locale.forLanguageTag(locale));
+        return ETagUtil.withVersion(ResponseEntity.ok(), restored.getVersion()).body(restored);
     }
 
-    private ProviderProfileDto saveExisting(Long actorId, Long id, ProviderProfileWriteRequest request, Long version) {
+    private ResponseEntity<ProviderProfileDto> saveExisting(Long actorId, Long id, ProviderProfileWriteRequest request, Long version, Locale locale) {
         ProviderProfileSaveDto dto = new ProviderProfileSaveDto(id, request.kind(), request.about(), request.categoryIds(), request.cityTaxonId(),
                 request.phone(), request.telegram(), request.viber(), version);
         Long savedId = saveService.save(dto, actorId, actorId);
-        return enrich(readService.findById(savedId).orElseThrow(), SupportedLocales.DEFAULT);
+        ProviderProfileDto saved = enrichWithPromotion(readService.findById(savedId).orElseThrow(), locale);
+        return ETagUtil.withVersion(ResponseEntity.ok(), saved.getVersion()).body(saved);
     }
 
     private ProviderProfileDto enrich(ProviderProfileDto profile, Locale locale) {
@@ -211,7 +213,11 @@ public class ProviderProfileApiController {
         return enrichmentService.enrichWithActor(profile);
     }
 
-    @Operation(operationId = "deleteProviderProfile", summary = "Delete a provider profile", description = "If-Match must carry the version from the last GET response's ETag; the owner of the profile, an administrator or a moderator may call it, with their API key.")
+    private ProviderProfileDto enrichWithPromotion(ProviderProfileDto profile, Locale locale) {
+        return enrichmentService.enrichWithPromotion(enrich(profile, locale));
+    }
+
+    @Operation(operationId = "deleteProviderProfile", summary = "Delete a provider profile", description = "If-Match must carry the version from the last GET response's ETag; the owner of the profile or an administrator may call it, with their API key.")
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -237,4 +243,5 @@ public class ProviderProfileApiController {
                     snapshot.cityTaxonId(), snapshot.phone(), snapshot.telegram(), snapshot.viber());
         }
     }
+
 }

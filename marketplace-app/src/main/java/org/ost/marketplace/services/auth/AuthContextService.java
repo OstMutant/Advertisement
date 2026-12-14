@@ -2,7 +2,7 @@ package org.ost.marketplace.services.auth;
 
 import org.ost.orchestrator.spi.CurrentUserHook;
 import org.ost.platform.user.dto.UserDto;
-import org.ost.platform.user.spi.AuthenticatedPrincipal;
+import org.ost.platform.user.model.AuthenticatedPrincipal;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.ost.orchestrator.services.UserProfileService;

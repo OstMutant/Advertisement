@@ -20,5 +20,5 @@ Example: `moderatorEn edits EN advertisement — discard, two saves with activit
 
 ---
 
-Shared step sequences live in `_flows/` — see its own `README.md`. Each spec file's own header
-states what it covers — also browsable via `architecture-map.html`'s Tooling & Pipelines card.
+Shared step sequences live in [`_flows/`](_flows/) — see its own [`README.md`](_flows/README.md). Each spec file's own header
+states what it covers — also browsable via the Tooling & Pipelines card of [`architecture-map.html`](../../docs/architecture/architecture-map.html).

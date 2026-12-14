@@ -51,6 +51,11 @@
   text-overflow: ellipsis;
 }
 
+.provider-profile-category-chip--deleted,
+.provider-profile-city-chip--deleted {
+  text-decoration: line-through;
+}
+
 .provider-profile-view-empty-text {
   color: var(--app-text-muted);
   font-size: 0.9rem;

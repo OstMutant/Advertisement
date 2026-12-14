@@ -5,6 +5,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.support.ReloadableResourceBundleMessageSource;
 
+/** Loads UTF-8 message bundles from classpath i18n/messages with a reloadable source. */
 @Configuration
 public class I18nConfig {
 

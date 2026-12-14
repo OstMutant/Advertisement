@@ -21,6 +21,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/** Verifies a caller who cannot view the timeline gets an empty feed and no audit query, even with a resolved actor id. */
 @ExtendWith(MockitoExtension.class)
 class TimelineViewTest {
 

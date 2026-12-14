@@ -1,5 +1,7 @@
 package org.ost.restapi.api.audit;
 
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.ost.orchestrator.services.AuditQueryService;
@@ -23,20 +25,26 @@ public class ActivityHistorySupport {
     public List<HistoryEntryResponse> history(@NonNull Long actorId, @NonNull EntityType entityType, @NonNull Long entityId) {
         return auditQueryService.getEntityActivity(actorId, entityType, entityId).stream()
                 .map(item -> new HistoryEntryResponse(item.snapshotId(), item.version(), item.actionType(),
-                        item.actorId(), item.createdAt(), item.changes()))
+                        item.actorId(), item.createdAt(), plainChanges(item.changes())))
                 .toList();
+    }
+
+    /** The changes with list values as plain text, so the response carries only field and media entries. */
+    public static List<ChangeEntry> plainChanges(@NonNull List<ChangeEntry> changes) {
+        return changes.stream().map(ChangeEntry::plain).toList();
     }
 
     public <T extends AuditableSnapshot> SnapshotResponse snapshot(@NonNull Long actorId, @NonNull EntityType entityType,
             @NonNull Long entityId, @NonNull Long snapshotId, @NonNull Class<T> snapshotClass) {
-        return auditQueryService.getSnapshotContent(actorId, entityId, snapshotId, entityType, snapshotClass)
+        return auditQueryService.getSnapshotContent(actorId, entityType, entityId, snapshotId, snapshotClass)
                 .map(content -> new SnapshotResponse(content.snapshotData(), content.version()))
                 .orElseThrow(() -> new NoSuchElementException("Snapshot " + snapshotId + " not found"));
     }
 
     /** One entry of an entity's history, newest first. */
-    public record HistoryEntryResponse(Long snapshotId, int version, ActionType actionType, Long actorId,
-                                       Instant createdAt, List<ChangeEntry> changes) {
+    public record HistoryEntryResponse(Long snapshotId, int version, ActionType actionType, Long actorId, Instant createdAt,
+                                       @ArraySchema(schema = @Schema(oneOf = {ChangeEntry.FieldChange.class, ChangeEntry.MediaChange.class}))
+                                       List<ChangeEntry> changes) {
     }
 
     /** A recorded state of the entity; a client restores it by sending the values back in a normal update. */

@@ -10,6 +10,7 @@ import org.springframework.data.domain.Sort.Direction;
 import java.util.*;
 import java.util.function.BiFunction;
 
+/** Tracks sort icons against an original and a working CustomSort, and colours them by change state. */
 public class SortProcessor {
 
     protected final CustomSort defaultSort;
@@ -63,13 +64,10 @@ public class SortProcessor {
 
     public List<String> loopSortDescriptions(BiFunction<I18nKey, Direction, String> transformer) {
         List<String> result = new ArrayList<>();
-        for (Map.Entry<SortFieldMeta, SortIcon> entry : fieldsMap.entrySet()) {
-            SortFieldMeta meta = entry.getKey();
-            Direction direction = newSort.getDirection(meta.property());
-            if (direction != null) {
-                result.add(transformer.apply(meta.i18nKey(), direction));
-            }
-        }
+        newSort.getSort().forEach(order -> fieldsMap.keySet().stream()
+                .filter(meta -> meta.property().equals(order.getProperty()))
+                .findFirst()
+                .ifPresent(meta -> result.add(transformer.apply(meta.i18nKey(), order.getDirection()))));
         return result;
     }
 

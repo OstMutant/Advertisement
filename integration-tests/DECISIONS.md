@@ -5,6 +5,8 @@
 ## ADR-011: Level 3 scenario tests derive expected ordering from observed DB timestamps instead of pinning them
 **Status:** Accepted
 
+**Applied:** 1
+
 **Context:** Level 3 scenario tests asserting sort/filter behavior over `created_at`/`updated_at`
 repeatedly failed under real host/container clock non-monotonicity (a later INSERT landing an
 earlier timestamp than an earlier one) — confirmed directly against live CI data, not assumed. An
@@ -21,7 +23,8 @@ derive the expected outcome from those observed values rather than from assumed 
 values tie (a tie makes a derived expected order ambiguous), and logs a warning when observed
 values come back out of insertion order (expected, not fatal — the point of deriving from
 observation is to be immune to this). Applied to `UserApiKeyAdvertisementScenarioTest`,
-`ProviderProfilePaginationScenarioTest.sortByEachField_bothDirections`, and
+`ProviderProfilePaginationScenarioTest.sortByEachField_bothDirections`,
+`ProviderProfilePaginationScenarioTest.noSortParam_pagesInUiDefaultOrderWithoutRepeatOrGap`, and
 `UserPaginationScenarioTest.filterByCreatedAtRange_returnsOnlyWithinBounds`.
 
 **Rejected alternative — pin timestamps via `UPDATE` after creation (the original fix):** works,
@@ -77,6 +80,7 @@ Postgres-backed test in the repo already lives in one place.
 
 ## ADR-001: One module owns every Testcontainers test — domain starters carry zero test code
 **Status:** Accepted
+**Verified:** 2026-11-15
 
 **Context:** The natural first instinct is "each starter hosts its own repository tests in its own
 `src/test/java`." But a repository test that needs an FK-satisfying row from another domain (e.g.
@@ -92,7 +96,7 @@ boot-starter`, `user-spring-boot-starter`, etc.) never carry test code for this 
 `src/test/java` additions to them, ever. `integration-tests` depends on whichever starters it needs
 to test (`compile` scope, since its own `src/main`/`src/test` reference those classes directly) —
 safe only because this module is never shipped, deployed, or depended upon by anything else (a
-leaf node with zero inbound edges — see `docs/architecture-map.html`'s Module Dependencies page). This does
+leaf node with zero inbound edges — see `docs/architecture/architecture-map.html`'s Module Dependencies page). This does
 **not** violate `.claude/rules.md` "Module Import Rules" ("starters must NOT import from each
 other"): that rule governs production runtime composability (a starter must compile and run
 standalone when a sibling isn't on the classpath, because `ObjectProvider`-based optional wiring
@@ -111,7 +115,7 @@ schema would actually catch.
   actor row, instead of duplicated per starter.
 - Adding a new `*RepositoryTest` for a starter never touched before means adding that starter as a
   new `compile`-scope dependency of `integration-tests` — never touching the starter's own pom.
-- See `integration-tests/CLAUDE.md` for the full narrative.
+- See `.claude/rules/integration-tests.md` for the full narrative.
 
 ---
 
@@ -142,6 +146,7 @@ invocation; Ryuk (when not disabled) tears it down at JVM exit.
 
 ## ADR-006: Reusable test "steps" — `RepositoryTestSupport` / `RepositoryTestAutoConfig` / `TestDataCleaner`
 **Status:** Accepted
+**Verified:** 2026-11-15
 
 **Context:** Every `*RepositoryTest` needs the same `@TestConfiguration` bean bag (Spring Boot
 autoconfiguration for `JdbcClient`/`DataSource`/Liquibase, a `MutableAuditorAware`, empty
@@ -155,8 +160,7 @@ dependencies are added: adding a new starter dependency silently broke unrelated
 contexts by pulling in that starter's autoconfiguration for every test using the shared config,
 regardless of whether that test asked for it.
 
-**Decision:** By direct analogy with Playwright's `_flows/*.flow.js` convention (`playwright/
-CLAUDE.md`: extract a shared helper only once two or more consumers need it), extracted to
+**Decision:** By direct analogy with Playwright's `_flows/*.flow.js` convention (`.claude/rules/playwright.md`: extract a shared helper only once two or more consumers need it), extracted to
 `org.ost.integrationtests.support` (in `src/main`, not `src/test`, so `*RepositoryTest` classes can
 import without a test-jar dependency):
 - `RepositoryTestAutoConfig` — a composed `@ImportAutoConfiguration` meta-annotation carrying an
@@ -179,14 +183,14 @@ import without a test-jar dependency):
   possible port.
 - `TestDataCleaner.cleanTables(jdbcClient, "table1", "table2", ...)` — FK-ordered row deletion, the
   lower-level overload; `cleanAll(jdbcClient)` wraps it with the full FK-safe table list and is what
-  `*RepositoryTest` classes should actually call from `@BeforeEach` (see `integration-tests/CLAUDE.md`'s
+  `*RepositoryTest` classes should actually call from `@BeforeEach` (see `.claude/rules/integration-tests.md`'s
   "Always use `cleanAll`" note). Catches and swallows Postgres "undefined table" (SQLSTATE `42P01`)
   in `cleanTables()` — the singleton-container design (ADR-002) means a test class can legitimately
   run before some other, later-running test class has applied its own domain's Liquibase changelog,
   so "nothing to clean because the schema doesn't exist yet" is an expected state, not an error.
 
 **Consequences:**
-- Full usage example: `integration-tests/CLAUDE.md` "Reusable test support (steps/blocks)".
+- Full usage example: `.claude/rules/integration-tests.md` "Reusable test support (steps/blocks)".
 - Any *new* `@SpringBootTest`-based test class in this module that needs Boot infrastructure beyond
   what's in `RepositoryTestAutoConfig`'s list must extend the list explicitly, not reach for
   `@EnableAutoConfiguration` as a shortcut — that would silently reintroduce the fragility this
@@ -196,6 +200,7 @@ import without a test-jar dependency):
 
 ## ADR-007: `run.sh` auto-detects starter staleness instead of a manual skip-`-am` flag
 **Status:** Accepted
+**Verified:** 2026-11-15
 
 **Context:** `run.sh` always ran `./mvnw -pl integration-tests -am test` — `-am` ("also-make")
 rebuilds every module `integration-tests` depends on (`platform-commons`, `advertisement`/`user`/
@@ -210,7 +215,7 @@ flag to drop `-am` was considered and rejected: its safety would depend on the d
 remembering to stop using it right after editing a starter's own source, or it would silently test
 against a stale `~/.m2` JAR — the kind of footgun this project avoids elsewhere (e.g. the reason
 `UserEditableFields` exists as a narrower entity instead of relying on builder discipline — see
-`user-spring-boot-starter/CLAUDE.md`).
+`.claude/rules/user-spring-boot-starter.md`).
 
 **Decision:** `run.sh` compares each starter module's newest `.java` file (`find <module>/src/main
 -name '*.java' -newer <installed-jar>`) against its installed `~/.m2` JAR's mtime before every run.
@@ -241,6 +246,7 @@ stale-JAR risk the auto-detection exists to close.
 
 ## ADR-008: Test package-private/private internal logic through its public entry point, never through a same-package trick or a widened production visibility
 **Status:** Accepted
+**Verified:** 2026-11-15
 
 **Context:** `DefaultTaxonPort.resolveTranslation()` is package-private —
 it has no direct external impact of its own; it only matters through the public
@@ -250,10 +256,10 @@ to unit-test it directly were considered and rejected:
    `integration-tests/src/test/java` — Java's package-private access works across separate JARs/
    modules as long as there's no `module-info.java` (confirmed none exists in this project), so
    this technically compiles. Rejected: breaks `integration-tests`' own established package
-   convention (`org.ost.integrationtests.<domain>`) purely to route around a visibility a starter
+   convention (`org.ost.integrationtests.level1.<domain>`) purely to route around a visibility a starter
    deliberately chose, for a method with no meaning outside its one caller.
 2. Widening `resolveTranslation()` to `public` on `DefaultTaxonPort` so a normal
-   `org.ost.integrationtests.taxon` test could call it directly. Rejected: weakens encapsulation of
+   `org.ost.integrationtests.level1.taxon` test could call it directly. Rejected: weakens encapsulation of
    a genuine internal implementation detail purely for test convenience — nothing outside
    `DefaultTaxonPort` has ever needed to call it, and widening visibility is a production-code
    change made *for* a test, not a real requirement.
@@ -261,7 +267,7 @@ to unit-test it directly were considered and rejected:
 **Decision:** Test the *behavior* through the public contract that actually exercises the internal
 method, using repository-level fixture setup (bypassing service-layer validation) when needed to
 reach a state the public API itself can't produce. Concretely, `TaxonPortTranslationFallbackTest`
-(`org.ost.integrationtests.taxon`) calls the real `TaxonPort.findById()` and asserts on the
+(`org.ost.integrationtests.level1.taxon`) calls the real `TaxonPort.findById()` and asserts on the
 returned `TaxonDto.name` for each fallback tier — never references `resolveTranslation()` or
 `DefaultTaxonPort` by name at all. Fixture setup goes through `TaxonRepository`/
 `TaxonTranslationRepository` directly (not `TaxonPort.create()`), because `TaxonService.create()`'s
@@ -291,6 +297,7 @@ directly via repositories instead of through the service layer.
 ## ADR-010: `@Tag("testcontainers")` on the shared base class + Surefire `excludedGroups`; `SharedEnvConfig` gains a testable overload
 
 **Status:** Accepted
+**Verified:** 2026-11-15
 
 **Context:** A plain `mvn install`/`mvn test` from the repo root — a normal thing a new
 contributor or a future CI pipeline would run — silently required a reachable Docker daemon,
@@ -312,7 +319,7 @@ depends on) had zero test coverage of its own walk-up/missing-file logic.
 - `integration-tests/run.sh` — the sanctioned way to run these tests — passes
   `-Dsurefire.excludedGroups=` (blank, overriding the pom's default) unconditionally, so it keeps
   running the full suite (Docker-backed + Docker-free together) exactly as before this change;
-  confirmed via `bash scripts/integration-tests.sh --sandbox` (no scenario), 88/88 green.
+  confirmed via `bash integration-tests/run.sh --sandbox` (no scenario), 88/88 green.
 - `run.sh` also gained a Docker daemon precheck (`docker info` before invoking `mvn`, clear message
   + exit 1 on failure) and a CI-environment guard (fails fast if `GITHUB_ACTIONS` is set alongside
   `--sandbox` or the sandbox-only `TESTCONTAINERS_RYUK_DISABLED`/`INTEGRATION_TESTS_POSTGRES_FIXED_PORT`
@@ -356,7 +363,7 @@ tests.
   suite — unaffected in behavior, verified 88/88 green.
 - Any future `*RepositoryTest`/`*ServiceTest` extending `AbstractPostgresIntegrationTest` is tagged
   automatically; no new discipline required per class.
-- Doc note added to `integration-tests/CLAUDE.md` (near the `SharedEnvConfig` description):
+- Doc note added to `.claude/rules/integration-tests.md` (near the `SharedEnvConfig` description):
   the repo-root `.env` is intentionally committed and must only ever hold non-secret, dev-only
   values.
 - Explicitly out of scope (per the originating issue): a GitHub Actions workflow itself — this

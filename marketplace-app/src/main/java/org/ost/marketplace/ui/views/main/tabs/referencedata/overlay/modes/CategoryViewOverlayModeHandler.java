@@ -14,12 +14,14 @@ import org.springframework.context.annotation.Scope;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
+/** Read-only view of a category taxon; the edit action is delegated to the onEdit callback in Parameters. */
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor
 public class CategoryViewOverlayModeHandler extends AbstractTaxonViewOverlayModeHandler
         implements Configurable<CategoryViewOverlayModeHandler, CategoryViewOverlayModeHandler.Parameters> {
 
+    /** All three fields are @NonNull: the view requires its taxon plus edit and close callbacks, with no save path. */
     @Value
     @lombok.Builder
     public static class Parameters {

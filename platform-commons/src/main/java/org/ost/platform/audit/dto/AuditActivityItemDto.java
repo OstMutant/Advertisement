@@ -7,6 +7,7 @@ import org.ost.platform.core.model.ChangeEntry;
 import java.time.Instant;
 import java.util.List;
 
+/** One audit entry with its snapshot and the previous snapshot; withChanges() returns a copy with the changes replaced. */
 public record AuditActivityItemDto<T extends AuditableSnapshot>(
         Long              snapshotId,
         int               version,

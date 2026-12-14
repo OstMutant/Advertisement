@@ -62,6 +62,7 @@ class DevToolsConfigTest {
         });
     }
 
+    /** Enables Spring MVC in the WebApplicationContextRunner, which has no web autoconfiguration to do it. */
     @Configuration
     @EnableWebMvc
     static class MvcConfig {

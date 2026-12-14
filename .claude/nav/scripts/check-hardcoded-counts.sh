@@ -27,11 +27,7 @@ while IFS= read -r -d '' f; do SEARCH_PATHS+=("$f"); done < <(find "$REPO_ROOT" 
 
 mismatch=""
 
-# architecture-model.json / architecture-map.html carry full ADR body text -- historical ADR prose
-# can legitimately mention an unrelated past "N modules" count (e.g. a starter-list length, a
-# table/module split) that has nothing to do with the reactor's total module count; excluded here,
-# same as this repo's own DECISIONS.md files are excluded below for the identical reason -- any
-# DECISIONS.md is an append-only historical record, never rewritten to keep a past count current.
+# Generated architecture files and DECISIONS.md are excluded: their historical prose can cite unrelated counts.
 while IFS=: read -r file lineno match; do
   num="${match%% *}"
   if [ "$num" -ne "$REAL_COUNT" ]; then

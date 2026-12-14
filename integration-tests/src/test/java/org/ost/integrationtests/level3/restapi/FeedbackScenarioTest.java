@@ -28,7 +28,7 @@ class FeedbackScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void visitor_listsEmpty_thenReviewerReviews_andProfileShowsIt() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long profileId = createProviderProfile(owner);
@@ -55,7 +55,7 @@ class FeedbackScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void secondReviewBySameUser_isConflict() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long profileId = createProviderProfile(owner);
@@ -67,7 +67,7 @@ class FeedbackScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void editOwnReview_withIfMatch() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
@@ -98,8 +98,75 @@ class FeedbackScenarioTest extends AbstractRestApiScenarioTest {
     }
 
     @Test
+    void hiddenReview_cannotBeEditedByItsAuthor_andIsNotEditable() throws Exception {
+        registerAdministratorAndIssueApiKey("Admin");
+        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
+        RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
+        long profileId = createProviderProfile(owner);
+        String created = createReview(reviewer, profileId, 5, TEXT_GREAT);
+        String editPath = "/api/feedback/" + JsonScenarioUtils.extractId(created);
+        String ifMatch = "\"" + JsonScenarioUtils.extractLongField(created, "version") + "\"";
+
+        mockMvc.perform(get(feedbackPath(profileId)).header(HttpHeaders.AUTHORIZATION, bearer(reviewer)))
+                .andExpect(jsonPath("$[0].editable").value(true));
+
+        mockMvc.perform(post(editPath + "/flags")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(stranger))
+                        .contentType(MediaType.APPLICATION_JSON).content(FLAG_BODY))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get(feedbackPath(profileId)).header(HttpHeaders.AUTHORIZATION, bearer(reviewer)))
+                .andExpect(jsonPath("$[0].hidden").value(true))
+                .andExpect(jsonPath("$[0].editable").value(false));
+
+        mockMvc.perform(put(editPath)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(reviewer))
+                        .header(HttpHeaders.IF_MATCH, ifMatch)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"rating":4,"text":"Changed"}"""))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void hiddenReply_cannotBeEditedOrDeletedByTheOwner() throws Exception {
+        registerAdministratorAndIssueApiKey("Admin");
+        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
+        RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
+        long profileId = createProviderProfile(owner);
+        long feedbackId = JsonScenarioUtils.extractId(createReview(reviewer, profileId, 5, TEXT_GREAT));
+        String replyPath = "/api/feedback/" + feedbackId + "/reply";
+        String reply = mockMvc.perform(post(replyPath)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"text":"Thank you"}"""))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+
+        mockMvc.perform(post(replyPath + "/flags")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(stranger))
+                        .contentType(MediaType.APPLICATION_JSON).content(FLAG_BODY))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get(feedbackPath(profileId)).header(HttpHeaders.AUTHORIZATION, bearer(owner)))
+                .andExpect(jsonPath("$[0].reply.hidden").value(true))
+                .andExpect(jsonPath("$[0].reply.editable").value(false));
+
+        mockMvc.perform(put(replyPath)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .header(HttpHeaders.IF_MATCH, "\"" + JsonScenarioUtils.extractLongField(reply, "version") + "\"")
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"text":"Edited reply"}"""))
+                .andExpect(status().isConflict());
+
+        mockMvc.perform(delete(replyPath).header(HttpHeaders.AUTHORIZATION, bearer(owner)))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
     void reply_onlyByProfileOwner() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long profileId = createProviderProfile(owner);
@@ -139,8 +206,32 @@ class FeedbackScenarioTest extends AbstractRestApiScenarioTest {
     }
 
     @Test
+    void list_carriesTheReplyOfEachEntryAndNoneForAnEntryWithoutOne() throws Exception {
+        registerAdministratorAndIssueApiKey("Admin");
+        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        long profileId = createProviderProfile(owner);
+        long first = JsonScenarioUtils.extractId(createReview(registerUserAndIssueApiKey("ReviewerA"), profileId, 5, "First"));
+        createReview(registerUserAndIssueApiKey("ReviewerB"), profileId, 4, "Second");
+        long third = JsonScenarioUtils.extractId(createReview(registerUserAndIssueApiKey("ReviewerC"), profileId, 3, "Third"));
+        for (long feedbackId : new long[] {first, third}) {
+            mockMvc.perform(post("/api/feedback/" + feedbackId + "/reply")
+                            .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                            .contentType(MediaType.APPLICATION_JSON).content("""
+                                    {"text":"Reply to %d"}""".formatted(feedbackId)))
+                    .andExpect(status().isCreated());
+        }
+
+        mockMvc.perform(get(feedbackPath(profileId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].reply.text").value("Reply to " + third))
+                .andExpect(jsonPath("$[1].reply").doesNotExist())
+                .andExpect(jsonPath("$[2].reply.text").value("Reply to " + first));
+    }
+
+    @Test
     void flag_byOtherUserAccepted_andSelfFlagIsForbidden() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
@@ -166,7 +257,7 @@ class FeedbackScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void afterFlag_entryIsHiddenWithoutText() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
@@ -187,7 +278,7 @@ class FeedbackScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void hiddenReview_isCountedInTotalCountHeader() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
@@ -208,7 +299,7 @@ class FeedbackScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void flagTwice_secondIsConflict_andFirstReasonSurvives() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
@@ -230,7 +321,7 @@ class FeedbackScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void anonymousWrites_areUnauthorized() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         long profileId = createProviderProfile(owner);
@@ -255,7 +346,7 @@ class FeedbackScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void eleventhReviewInADay_isTooManyRequests() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser reviewer = registerUserAndIssueApiKey("Reviewer");
         for (int i = 0; i < 10; i++) {
             RegisteredUser owner = registerUserAndIssueApiKey("Owner");
@@ -302,9 +393,5 @@ class FeedbackScenarioTest extends AbstractRestApiScenarioTest {
 
     private static String feedbackPath(long profileId) {
         return "/api/provider-profiles/" + profileId + "/feedback";
-    }
-
-    private static String bearer(RegisteredUser user) {
-        return "Bearer " + user.rawApiKey();
     }
 }

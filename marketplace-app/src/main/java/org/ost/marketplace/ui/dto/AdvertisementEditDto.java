@@ -6,6 +6,7 @@ import org.ost.platform.advertisement.model.AdKind;
 import java.time.Instant;
 import java.util.Set;
 
+/** Mutable advertisement form model; categories and city are carried as taxon ids. */
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder

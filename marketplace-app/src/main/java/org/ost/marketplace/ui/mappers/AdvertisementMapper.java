@@ -8,6 +8,7 @@ import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
 import org.ost.platform.advertisement.dto.AdvertisementSnapshotDto;
 import org.ost.marketplace.ui.dto.AdvertisementEditDto;
 
+/** Maps advertisements to the edit form and restores a form from a snapshot, ignoring server-managed fields. */
 @Mapper(componentModel = "spring")
 public interface AdvertisementMapper {
 

@@ -4,6 +4,7 @@ import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import org.ost.platform.user.model.PageSizeLimits;
 
+/** Re-exports the platform page-size limits for UI use. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class PaginationDefaults {
 

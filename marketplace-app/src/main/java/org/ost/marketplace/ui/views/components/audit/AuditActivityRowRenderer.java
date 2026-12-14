@@ -24,13 +24,16 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.LongConsumer;
 
+/** Renders one audit history row: metadata, field changes, and a restore or current-state action. */
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor
 public class AuditActivityRowRenderer implements Initialization<AuditActivityRowRenderer> {
 
+    /** Actor id to display name lookup, resolved once per list render and shared by every row. */
     record RowContext(Map<Long, String> actorNames) {}
 
+    /** Per-list render options (entity, current snapshot, history size, restore permission) applied to each buildRow call. */
     record RenderConfig(
             EntityRef                            entityRef,
             AuditableSnapshot                    currentSnapshot,

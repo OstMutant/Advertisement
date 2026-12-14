@@ -27,7 +27,7 @@ public interface AuditPort {
     void captureRestore(@NonNull Long entityId, @NonNull AuditableSnapshot snapshot, @NonNull Long actorId);
 
     <T extends AuditableSnapshot> Optional<AuditSnapshotContentDto<T>> getSnapshotContent(
-            @NonNull Long snapshotId, @NonNull EntityType entityType, @NonNull Class<T> targetClass);
+            @NonNull EntityType entityType, @NonNull Long entityId, @NonNull Long snapshotId, @NonNull Class<T> targetClass);
 
     // ── read side (UI) ────────────────────────────────────────────────────────
 

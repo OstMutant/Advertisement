@@ -4,6 +4,7 @@ import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.ost.feedback.services.FeedbackService;
 import org.ost.platform.core.model.EntityType;
+import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.feedback.dto.FeedbackAggregateDto;
 import org.ost.platform.feedback.dto.FeedbackCommentDto;
 import org.ost.platform.feedback.dto.FeedbackCommentSaveDto;
@@ -17,8 +18,11 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /** Pure delegation to {@link FeedbackService} -- no business logic of its own, per this project's {@code *PortImpl} convention. */
 @Service
@@ -39,9 +43,14 @@ public class FeedbackPortImpl implements FeedbackPort {
     }
 
     @Override
+    public boolean existsByAuthor(@NonNull Long authorId, @NonNull EntityType entityType, @NonNull Long entityId) {
+        return service.existsByAuthor(authorId, entityType, entityId);
+    }
+
+    @Override
     @Transactional
-    public FeedbackDto save(@NonNull FeedbackSaveDto dto) {
-        return service.save(dto);
+    public FeedbackDto save(@NonNull FeedbackSaveDto dto, SqlPredicate entityExists) {
+        return service.save(dto, entityExists);
     }
 
     @Override
@@ -50,14 +59,24 @@ public class FeedbackPortImpl implements FeedbackPort {
     }
 
     @Override
+    public Set<Long> findEntityIdsWithRatingAtLeast(@NonNull EntityType entityType, double minAverage, int minReviews) {
+        return service.findEntityIdsWithRatingAtLeast(entityType, minAverage, minReviews);
+    }
+
+    @Override
     public Optional<FeedbackCommentDto> findCommentByFeedback(@NonNull Long feedbackId) {
         return service.findCommentByFeedback(feedbackId);
     }
 
     @Override
+    public Map<Long, FeedbackCommentDto> findCommentsByFeedbackIds(@NonNull Collection<Long> feedbackIds) {
+        return service.findCommentsByFeedbackIds(feedbackIds);
+    }
+
+    @Override
     @Transactional
-    public FeedbackCommentDto saveComment(@NonNull FeedbackCommentSaveDto dto) {
-        return service.saveComment(dto);
+    public FeedbackCommentDto saveComment(@NonNull FeedbackCommentSaveDto dto, SqlPredicate entityExists) {
+        return service.saveComment(dto, entityExists);
     }
 
     @Override
@@ -115,6 +134,12 @@ public class FeedbackPortImpl implements FeedbackPort {
     }
 
     @Override
+    @Transactional
+    public void deleteByEntity(@NonNull EntityType entityType, @NonNull Long entityId) {
+        service.deleteByEntity(entityType, entityId);
+    }
+
+    @Override
     public List<FeedbackDto> findHiddenFeedback(@NonNull Pageable pageable) {
         return service.findHiddenFeedback(pageable);
     }
@@ -152,5 +177,15 @@ public class FeedbackPortImpl implements FeedbackPort {
     @Override
     public int countModerationQueue(@NonNull ModerationQueueFilterDto filter) {
         return service.countModerationQueue(filter);
+    }
+
+    @Override
+    public Set<Long> findExistingFeedbackIds(@NonNull Set<Long> ids) {
+        return service.findExistingFeedbackIds(ids);
+    }
+
+    @Override
+    public Set<Long> findExistingCommentIds(@NonNull Set<Long> ids) {
+        return service.findExistingCommentIds(ids);
     }
 }

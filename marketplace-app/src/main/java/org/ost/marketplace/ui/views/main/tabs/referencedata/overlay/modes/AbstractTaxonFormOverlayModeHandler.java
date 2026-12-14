@@ -30,6 +30,7 @@ import org.ost.platform.taxon.model.TaxonType;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.ost.marketplace.services.i18n.I18nKey.FORM_DISCARD_CHANGES;
 import static org.ost.marketplace.services.i18n.I18nKey.FORM_RESTORE_BANNER;
@@ -37,8 +38,10 @@ import static org.ost.marketplace.services.i18n.I18nKey.FORM_RESTORE_BANNER;
 /** Shared save/discard/restore/history lifecycle for a taxon-backed edit form, parameterized by the concrete City/Category subclass's DTO type, services, and labels. */
 public abstract class AbstractTaxonFormOverlayModeHandler<T extends EditDto> extends AbstractFormOverlayModeHandler<T> implements I18nParams {
 
+    /** CREATE or EDIT; the audit-history wiring is gated on mode not being CREATE and audit being available. */
     public enum Mode { CREATE, EDIT }
 
+    /** Immutable form inputs; withEntity swaps in a refreshed entity while keeping mode, callbacks and breadcrumb steps. */
     public record Parameters(
             TaxonDto              entity,
             @NonNull Mode         mode,
@@ -47,6 +50,7 @@ public abstract class AbstractTaxonFormOverlayModeHandler<T extends EditDto> ext
             @NonNull List<BreadcrumbStep> breadcrumbSteps
     ) {
         Parameters withEntity(TaxonDto fresh) { return new Parameters(fresh, mode, onSave, onCancel, breadcrumbSteps); }
+        Parameters asEdit(TaxonDto created)   { return new Parameters(created, Mode.EDIT, onSave, onCancel, breadcrumbSteps); }
     }
 
     /** The domain-specific i18n keys this handler needs -- everything else is already covered by {@link LocaleTranslationForm.Labels}. */
@@ -67,12 +71,13 @@ public abstract class AbstractTaxonFormOverlayModeHandler<T extends EditDto> ext
     protected abstract Labels     getLabels();
 
     protected Parameters params;
-    protected Long savedEntityId;
+    protected TaxonDto savedEntity;
     private LocaleTranslationForm<T> localeForm;
     private UiPrimaryButton   saveButton;
     private UiTertiaryButton  discardButton;
 
-    public Long getSavedEntityId() { return savedEntityId; }
+    /** The taxon as stored by the last save, read once after the write; empty when nothing was saved. */
+    public Optional<TaxonDto> getSavedEntity() { return Optional.ofNullable(savedEntity); }
 
     @Override
     public void activate(OverlayLayout layout) {
@@ -122,14 +127,16 @@ public abstract class AbstractTaxonFormOverlayModeHandler<T extends EditDto> ext
         return binder.save(dto -> {
             if (!getTaxonCatalogService().isAvailable()) return;
             Map<Locale, TaxonTranslationDto> translations = localeForm.extractTranslations(dto);
-            if (params.mode() == Mode.CREATE) {
+            boolean created = params.mode() == Mode.CREATE;
+            Long savedEntityId;
+            if (created) {
                 savedEntityId = getTaxonCatalogService().create(getTaxonType(), translations, getAccess().getCurrentUserId());
             } else {
                 getTaxonCatalogService().update(params.entity().getId(), translations, getAccess().getCurrentUserId(), params.entity().getVersion());
                 savedEntityId = params.entity().getId();
             }
-            getTaxonCatalogService().findById(savedEntityId, Locale.ENGLISH)
-                    .ifPresent(fresh -> params = params.withEntity(fresh));
+            savedEntity = getTaxonCatalogService().findById(savedEntityId, Locale.ENGLISH).orElse(null);
+            getSavedEntity().ifPresent(fresh -> params = created ? params.asEdit(fresh) : params.withEntity(fresh));
         });
     }
 
@@ -144,7 +151,7 @@ public abstract class AbstractTaxonFormOverlayModeHandler<T extends EditDto> ext
     }
 
     private void handleRestoreFromActivity(long snapshotId) {
-        getAuditQueryService().getSnapshotContent(getAccess().getCurrentUserId(), params.entity().getId(), snapshotId, EntityType.TAXON, TaxonSnapshotDto.class)
+        getAuditQueryService().getSnapshotContent(getAccess().getCurrentUserId(), EntityType.TAXON, params.entity().getId(), snapshotId, TaxonSnapshotDto.class)
                 .ifPresent(content -> {
                     TaxonSnapshotDto snapshot = content.snapshotData();
                     T dto = newDto();
@@ -162,8 +169,8 @@ public abstract class AbstractTaxonFormOverlayModeHandler<T extends EditDto> ext
 
     private T buildDto() {
         T dto = newDto();
-        Long id = params.entity() != null ? params.entity().getId() : savedEntityId;
-        if (id != null) {
+        if (params.entity() != null) {
+            Long id = params.entity().getId();
             dto.setId(id);
             localeForm.applyTranslations(dto, getTaxonCatalogService().getTranslations(id));
         }

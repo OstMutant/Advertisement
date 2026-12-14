@@ -25,19 +25,17 @@ import static org.ost.marketplace.services.i18n.I18nKey.ENTITY_META_AUTHOR;
 import static org.ost.marketplace.services.i18n.I18nKey.ENTITY_META_CREATED;
 import static org.ost.marketplace.services.i18n.I18nKey.ENTITY_META_UPDATED;
 
-/**
- * Author + created/updated meta line shared by every card and detail-view surface, where a null
- * {@code authorName} omits the author span and {@link Variant} selects card (one collapsed date)
- * vs overlay (created plus updated-if-edited) layout.
- */
+/** Author and created/updated meta line; a null authorName omits the author span, and Variant picks the card or overlay layout. */
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor
 public class EntityMetaPanel extends Div
         implements Configurable<EntityMetaPanel, EntityMetaPanel.Parameters>, I18nParams, Initialization<EntityMetaPanel> {
 
+    /** Selects the card or overlay layout of the meta line; it drives the CSS modifier class and the card-only branch. */
     public enum Variant { CARD, OVERLAY }
 
+    /** Author fields are nullable and the no-author card/overlay factories pass null for them. */
     @Value
     @lombok.Builder
     public static class Parameters {

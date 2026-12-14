@@ -8,7 +8,7 @@ import java.util.List;
 
 /**
  * Provides attachment-domain data to marketplace orchestration code.
- * Marketplace delegates to this port from {@code ActivityEnrichHookImpl}.
+ * Marketplace orchestration calls this port from {@code AttachmentMediaService}.
  * Implementation lives in attachment-spring-boot-starter.
  * Injected via {@code ObjectProvider} — no-op when attachment is absent.
  */

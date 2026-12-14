@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/** Checks I18nKey keys are non-blank and unique, and that each action, ad-kind, provider-kind and entity-type mapper covers every value. */
 class I18nKeyTest {
 
     @Test

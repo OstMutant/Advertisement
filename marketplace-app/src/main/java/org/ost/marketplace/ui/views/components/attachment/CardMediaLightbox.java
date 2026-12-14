@@ -16,6 +16,7 @@ import java.util.List;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
+/** Card-style lightbox dialog over a list of attachments, with prev/next and thumbnail navigation. */
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor

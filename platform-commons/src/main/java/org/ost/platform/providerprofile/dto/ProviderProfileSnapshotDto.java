@@ -38,7 +38,7 @@ public record ProviderProfileSnapshotDto(
         categoryIds = categoryIds != null ? List.copyOf(categoryIds.stream().sorted().toList()) : List.of();
     }
 
-    // Pre-existing shape, kept for callers that don't set contact fields.
+    // Constructor for callers that leave the contact fields unset.
     public ProviderProfileSnapshotDto(ProviderKind kind, String about, List<Long> categoryIds, Long cityTaxonId) {
         this(kind, about, categoryIds, cityTaxonId, null, null, null, SCHEMA_VERSION);
     }

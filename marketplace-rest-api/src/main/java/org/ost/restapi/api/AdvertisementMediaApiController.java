@@ -59,14 +59,27 @@ public class AdvertisementMediaApiController {
             throw new IllegalArgumentException("A gallery holds at most %d items".formatted(AttachmentLimits.MAX_FILES));
         }
         List<AdvertisementMediaService.UploadItem> items = new ArrayList<>();
-        for (MultipartFile file : files) {
-            if (file.getOriginalFilename() == null || file.getContentType() == null) {
-                throw new IllegalArgumentException("Every file needs a name and a content type");
+        try {
+            for (MultipartFile file : files) {
+                if (file.getOriginalFilename() == null || file.getContentType() == null) {
+                    throw new IllegalArgumentException("Every file needs a name and a content type");
+                }
+                items.add(new AdvertisementMediaService.UploadItem(file.getOriginalFilename(), file.getInputStream(),
+                        file.getSize(), file.getContentType()));
             }
-            items.add(new AdvertisementMediaService.UploadItem(file.getOriginalFilename(), file.getInputStream(),
-                    file.getSize(), file.getContentType()));
+            return mediaService.uploadAll(actorId, id, items).stream().map(AdvertisementMediaApiController::toResponse).toList();
+        } finally {
+            items.forEach(AdvertisementMediaApiController::closeQuietly);
         }
-        return mediaService.uploadAll(actorId, id, items).stream().map(AdvertisementMediaApiController::toResponse).toList();
+    }
+
+    // A stream the storage already consumed is closed again harmlessly; one never reached must not stay open.
+    private static void closeQuietly(AdvertisementMediaService.UploadItem item) {
+        try {
+            item.content().close();
+        } catch (IOException _) {
+            // nothing to do: the request is already answered or failing for another reason
+        }
     }
 
     @Operation(operationId = "addAdvertisementVideo", summary = "Add a video link to an advertisement's gallery",
@@ -94,9 +107,11 @@ public class AdvertisementMediaApiController {
         return new MediaItemResponse(item.id(), item.url(), item.filename(), item.contentType());
     }
 
+    /** Advertisement media item as the API returns it: four fields projected from AttachmentItemDto. */
     public record MediaItemResponse(Long id, String url, String filename, String contentType) {
     }
 
+    /** Video link request body; these constraints check presence and length only, the YouTube/Vimeo host rule is enforced downstream. */
     public record VideoRequest(@NotBlank @Size(max = 2048) String url) {
     }
 }

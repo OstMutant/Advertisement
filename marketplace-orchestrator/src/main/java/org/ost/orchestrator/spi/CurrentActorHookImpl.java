@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.Optional;
 
+/** Platform CurrentActorHook that forwards to SessionActorHook, implemented by marketplace-app. */
 @Component
 @RequiredArgsConstructor
 public class CurrentActorHookImpl implements CurrentActorHook {

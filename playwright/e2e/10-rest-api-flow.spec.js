@@ -4,9 +4,9 @@
  *   (contact reveals, reviews and replies, flags and moderation, account deletion), an advertisement
  *   with a real media upload, and the audit timeline with settings history. Every step is a plain
  *   HTTP request through Playwright's request fixture; no browser is used.
- * Usage: run via the Playwright test runner -- `bash /app/playwright/run.sh 10-rest-api-flow --ux`
+ * Usage: run via the Playwright test runner -- `bash playwright/run.sh 10-rest-api-flow --ux`
  *   (runs alone or with any other spec), or as part of the full e2e suite
- *   (`bash /app/playwright/run.sh e2e --ux`).
+ *   (`bash playwright/run.sh e2e --ux`).
  * Uses: @playwright/test (via ./_fixtures and ./_helpers).
  * Env: ADMIN_EMAIL, ADMIN_PASSWORD -- optional overrides for the administrator account (read by ./_helpers).
  * Input: ./_fixtures (test, expect, adminKey, createUser, unique, runId), ./_helpers (YT_URL,

@@ -24,25 +24,18 @@ import org.ost.marketplace.ui.views.services.AppLinkService;
 import org.ost.marketplace.ui.views.services.NotificationService;
 import org.ost.marketplace.ui.views.utils.HtmlExcerptUtil;
 import org.ost.marketplace.ui.views.utils.ShareUtil;
+import org.ost.marketplace.ui.views.utils.TaxonChipRowUtil;
 import org.ost.orchestrator.services.ProviderProfileSaveService;
 import org.ost.orchestrator.services.TaxonLookupService;
 import org.ost.platform.core.model.EntityRef;
 import org.ost.platform.core.model.EntityType;
 import org.ost.platform.providerprofile.dto.ProviderProfileDto;
-import org.ost.platform.taxon.dto.TaxonDto;
 import org.ost.platform.taxon.model.TaxonType;
 import org.springframework.context.annotation.Scope;
 
-import java.util.List;
-
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
-/**
- * Read-only view of a provider profile inside the public Providers catalog -- {@code onEdit}
- * switches the owning {@code ProviderProfileCatalogOverlay} to its own Edit mode (same overlay,
- * no separate class to jump to), so this handler itself never renders a form of its own; no
- * history button either.
- */
+/** Read-only provider profile view in the public catalog; onEdit switches the owning overlay to Edit mode and renders no form itself. */
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor
@@ -51,6 +44,7 @@ public class ProviderProfileCatalogViewModeHandler extends AbstractViewOverlayMo
 
     private static final String OVERLAY_VIEW_CARD = "overlay__view-card";
 
+    /** All fields are @NonNull; the view carries an edit and a deleted callback and no save or cancel, since it never writes. */
     @Value
     @lombok.Builder
     public static class Parameters {
@@ -99,9 +93,9 @@ public class ProviderProfileCatalogViewModeHandler extends AbstractViewOverlayMo
         textCard.addClassName(OVERLAY_VIEW_CARD);
 
         var taxons = taxonLookupService.getForEntity(EntityType.PROVIDER_PROFILE, profile.getId(), localeProvider.getCurrentLocale());
-        buildChipRow(textCard, taxons, TaxonType.CATEGORY, "provider-profile-categories-chips",
+        TaxonChipRowUtil.buildChipRow(textCard, taxons, TaxonType.CATEGORY, "provider-profile-categories-chips",
                 "provider-profile-category-chip", getValue(PROVIDER_PROFILE_OVERLAY_FIELD_CATEGORIES));
-        buildChipRow(textCard, taxons, TaxonType.CITY, "provider-profile-city-chips",
+        TaxonChipRowUtil.buildChipRow(textCard, taxons, TaxonType.CITY, "provider-profile-city-chips",
                 "provider-profile-city-chip", getValue(PROVIDER_PROFILE_OVERLAY_FIELD_CITY));
         textCard.add(kindBadge);
 
@@ -120,26 +114,6 @@ public class ProviderProfileCatalogViewModeHandler extends AbstractViewOverlayMo
                 metaPanelFactory.build(EntityMetaPanel.Parameters.overlay(profile.getCreatedAt(), profile.getUpdatedAt())));
         viewBody.addClassName("overlay__view-body");
         return viewBody;
-    }
-
-    private static void buildChipRow(Div textCard, List<TaxonDto> taxons, TaxonType type,
-                                      String rowCssClass, String chipCssClass, String ariaLabel) {
-        List<TaxonDto> matching = taxons.stream().filter(t -> t.getType() == type).toList();
-        if (matching.isEmpty()) return;
-        Div row = new Div();
-        row.addClassName(rowCssClass);
-        row.getElement().setAttribute("role", "list");
-        row.getElement().setAttribute("aria-label", ariaLabel);
-        Span label = new Span(ariaLabel + ":");
-        label.addClassName("overlay-chips-label");
-        row.add(label);
-        matching.forEach(taxon -> {
-            Span chip = new Span(taxon.getName());
-            chip.addClassName(chipCssClass);
-            chip.getElement().setAttribute("role", "listitem");
-            row.add(chip);
-        });
-        textCard.add(row);
     }
 
     @Override

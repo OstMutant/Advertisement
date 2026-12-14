@@ -11,7 +11,7 @@ import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.ost.orchestrator.services.ApiKeyManagementService;
 import org.ost.platform.apikey.dto.ApiKeySummaryDto;
-import org.ost.platform.user.spi.AuthenticatedPrincipal;
+import org.ost.platform.user.model.AuthenticatedPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -26,11 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/**
- * Issues, lists, and revokes the caller's own API keys. Issuance is authenticated via HTTP Basic
- * (the caller has no key yet); listing and revocation use the same bearer-key authentication as
- * every other {@code /api/**} endpoint.
- */
+/** Issues, lists and revokes the caller's own API keys: issuance uses HTTP Basic, the rest bearer keys. */
 @RestController
 @RequestMapping("/api/api-keys")
 @RequiredArgsConstructor

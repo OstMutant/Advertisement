@@ -5,6 +5,7 @@ import com.vaadin.flow.component.icon.Icon;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 
+/** Centered icon, title and hint block for an empty list, with all text supplied by the caller. */
 public class EmptyStateView extends VerticalLayout {
 
     public EmptyStateView(VaadinIcon icon, String title, String hint) {

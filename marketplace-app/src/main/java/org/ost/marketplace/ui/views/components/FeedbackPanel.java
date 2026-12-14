@@ -22,10 +22,12 @@ import org.ost.marketplace.ui.views.components.fields.UiTextArea;
 import org.ost.marketplace.ui.views.rules.I18nParams;
 import org.ost.marketplace.ui.views.services.NotificationService;
 import org.ost.marketplace.ui.views.services.pagination.SettingsPaginationBinding;
+import org.ost.marketplace.ui.views.utils.HtmlExcerptUtil;
 import org.ost.orchestrator.services.FeedbackAccessService;
 import org.ost.orchestrator.services.FeedbackWriteService;
 import org.ost.platform.core.model.EntityRef;
 import org.ost.platform.feedback.dto.FeedbackAggregateDto;
+import org.ost.platform.feedback.dto.FeedbackCommentDto;
 import org.ost.platform.feedback.dto.FeedbackDto;
 import org.ost.platform.feedback.dto.FeedbackSaveDto;
 import org.ost.platform.feedback.model.FeedbackModerationStatus;
@@ -66,6 +68,7 @@ import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_SECTION_LABEL;
 public class FeedbackPanel extends Div
         implements Configurable<FeedbackPanel, FeedbackPanel.Parameters>, Initialization<FeedbackPanel>, I18nParams {
 
+    /** Feedback target and its owner's user id; the owner is not offered the add-feedback form for their own entity. */
     @Value
     @lombok.Builder
     public static class Parameters {
@@ -85,7 +88,6 @@ public class FeedbackPanel extends Div
 
     private Div headerContainer;
     private Div listContainer;
-    private Map<Long, String> authorNamesById = Map.of();
     private boolean hasOwnEntry;
     private Div formContainer;
     private boolean addFormOpen = false;
@@ -130,7 +132,7 @@ public class FeedbackPanel extends Div
     private void buildFormContainer(EntityRef entityRef) {
         formContainer = new Div();
         formContainer.addClassName("feedback-form-container");
-        if (addFormOpen && access.isLoggedIn() && !hasOwnEntry) {
+        if (addFormOpen && canAdd()) {
             formContainer.add(buildForm(entityRef));
         } else {
             formContainer.add(buildAddTrigger(entityRef));
@@ -151,8 +153,12 @@ public class FeedbackPanel extends Div
         return trigger;
     }
 
+    private boolean canAdd() {
+        return access.isLoggedIn() && !hasOwnEntry && !access.getCurrentUserId().equals(ownerUserId);
+    }
+
     private void updateAddControlsVisibility(EntityRef entityRef) {
-        if (access.isLoggedIn() && !hasOwnEntry) {
+        if (canAdd()) {
             if (!addFormOpen) {
                 formContainer.removeAll();
                 formContainer.add(buildAddTrigger(entityRef));
@@ -194,28 +200,31 @@ public class FeedbackPanel extends Div
         List<FeedbackDto> entries = feedbackAccessService.findForEntity(entityRef.entityType(), entityRef.entityId(),
                 paginationBar.getCurrentPage(), paginationBar.getPageSize());
         hasOwnEntry = access.isLoggedIn()
-                && entries.stream().anyMatch(entry -> entry.authorId().equals(access.getCurrentUserId()));
+                && feedbackAccessService.hasFeedbackBy(access.getCurrentUserId(), entityRef.entityType(), entityRef.entityId());
         if (entries.isEmpty()) {
             Span empty = new Span(getValue(FEEDBACK_EMPTY));
             empty.addClassName("feedback-empty");
             listContainer.add(empty);
             return;
         }
-        authorNamesById = feedbackAccessService.resolveAuthorNames(
+        Map<Long, String> authorNamesById = feedbackAccessService.resolveAuthorNames(
                 entries.stream().map(FeedbackDto::authorId).collect(Collectors.toSet()));
         Set<Long> currentFeedbackIds = entries.stream().map(FeedbackDto::id).collect(Collectors.toSet());
         replyPanelsByFeedbackId.keySet().removeIf(id -> !currentFeedbackIds.contains(id));
+        Map<Long, FeedbackCommentDto> repliesByFeedbackId = feedbackAccessService.findCommentsByFeedbackIds(currentFeedbackIds);
 
         entries.forEach(entry -> {
+            FeedbackReplyPanel.Parameters replyParameters =
+                    new FeedbackReplyPanel.Parameters(entry.id(), ownerUserId, repliesByFeedbackId.get(entry.id()));
             FeedbackReplyPanel replyPanel = replyPanelsByFeedbackId.computeIfAbsent(entry.id(),
-                    id -> feedbackReplyPanelFactory.build(new FeedbackReplyPanel.Parameters(id, ownerUserId)));
-            replyPanel.configure(new FeedbackReplyPanel.Parameters(entry.id(), ownerUserId));
-            listContainer.add(buildEntryRow(entityRef, entry));
+                    id -> feedbackReplyPanelFactory.build(replyParameters));
+            replyPanel.configure(replyParameters);
+            listContainer.add(buildEntryRow(entityRef, entry, authorNamesById));
             listContainer.add(replyPanel);
         });
     }
 
-    private Div buildEntryRow(EntityRef entityRef, FeedbackDto entry) {
+    private Div buildEntryRow(EntityRef entityRef, FeedbackDto entry, Map<Long, String> authorNamesById) {
         Div row = new Div();
         row.addClassName("feedback-entry");
         row.addClassName("feedback-entry-row");
@@ -293,14 +302,17 @@ public class FeedbackPanel extends Div
         editRatingField.setValue(entry.rating());
         editRatingField.addClassName("feedback-entry-edit-rating");
 
+        // the stored text is sanitized markup; the plain text field shows and compares its visible text
+        String editableText = HtmlExcerptUtil.editableText(entry.feedbackText());
         UiTextArea editTextField = new UiTextArea(getValue(FEEDBACK_FORM_FIELD_TEXT), null,
                 FeedbackSaveDto.TEXT_MAX_LENGTH, true, "feedback-entry-edit-field-text");
-        editTextField.setValue(entry.feedbackText());
+        editTextField.setValue(editableText);
 
         UiIconButton saveButton = new UiIconButton(getValue(FEEDBACK_FORM_BUTTON_SUBMIT), VaadinIcon.CHECK.create());
         saveButton.addClassName("feedback-entry-save-icon");
         saveButton.addClickListener(_ -> {
-            if (editRatingField.getValue() == null || editTextField.getValue() == null || editTextField.getValue().isBlank()) return;
+            boolean blankText = editTextField.flagIfBlank();
+            if (editRatingField.getValue() == null || blankText) return;
             FeedbackErrorHandlingUtil.runCatchingFeedbackErrors(notificationService, () -> {
                 feedbackWriteService.edit(access.getCurrentUserId(), entry.id(), editRatingField.getValue(), editTextField.getValue(), entry.version());
                 notificationService.success(FEEDBACK_NOTIFICATION_SAVED);
@@ -312,7 +324,7 @@ public class FeedbackPanel extends Div
         discardButton.addClassName("feedback-entry-discard-icon");
         discardButton.addClickListener(_ -> {
             boolean unchanged = Objects.equals(editRatingField.getValue(), entry.rating())
-                    && Objects.equals(editTextField.getValue(), entry.feedbackText());
+                    && Objects.equals(editTextField.getValue(), editableText);
             if (unchanged) {
                 viewContainer.setVisible(true);
                 editContainer.setVisible(false);
@@ -320,7 +332,7 @@ public class FeedbackPanel extends Div
                 editActions.setVisible(false);
             } else {
                 editRatingField.setValue(entry.rating());
-                editTextField.setValue(entry.feedbackText());
+                editTextField.setValue(editableText);
             }
         });
 
@@ -342,7 +354,7 @@ public class FeedbackPanel extends Div
                 editActions.setVisible(true);
             } else {
                 editRatingField.setValue(entry.rating());
-                editTextField.setValue(entry.feedbackText());
+                editTextField.setValue(editableText);
                 viewContainer.setVisible(true);
                 editContainer.setVisible(false);
                 viewActions.setVisible(true);
@@ -368,11 +380,14 @@ public class FeedbackPanel extends Div
         UiIconButton submit = new UiIconButton(getValue(FEEDBACK_FORM_BUTTON_SUBMIT), VaadinIcon.CHECK.create());
         submit.addClassName("feedback-form-submit");
         submit.addClickListener(_ -> {
-            if (ratingField.getValue() == null || textField.getValue() == null || textField.getValue().isBlank()) return;
-            feedbackWriteService.create(access.getCurrentUserId(), entityRef.entityId(), ratingField.getValue(), textField.getValue());
-            notificationService.success(FEEDBACK_NOTIFICATION_SAVED);
-            addFormOpen = false;
-            refresh(entityRef);
+            boolean blankText = textField.flagIfBlank();
+            if (ratingField.getValue() == null || blankText) return;
+            FeedbackErrorHandlingUtil.runCatchingFeedbackErrors(notificationService, () -> {
+                feedbackWriteService.create(access.getCurrentUserId(), entityRef.entityId(), ratingField.getValue(), textField.getValue());
+                notificationService.success(FEEDBACK_NOTIFICATION_SAVED);
+                addFormOpen = false;
+                refresh(entityRef);
+            });
         });
 
         UiIconButton close = new UiIconButton(getValue(FEEDBACK_FORM_BUTTON_CLOSE), VaadinIcon.CLOSE.create());

@@ -31,16 +31,14 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// Covers improvement-070: extractUrls() switched from an unsafe (String[]) cast + silent
-// catch-all to Array.getResultSet() (no cast at all) + a logged SQLException. Round-tripping
-// multiple urls through a real Postgres text[] column exercises the new extraction for real,
-// rather than mocking java.sql.Array/ResultSet.
+/** Round-trips multiple URLs through a real Postgres text[] column to exercise {@code extractUrls}. */
 @SpringBootTest(classes = {
         AttachmentAutoConfiguration.class,
         AttachmentSnapshotRepositoryTest.TestConfig.class
 })
 class AttachmentSnapshotRepositoryTest extends AbstractPostgresIntegrationTest {
 
+    /** Context with empty auditor and current-actor beans, so no signed-in user is present. */
     @TestConfiguration
     @RepositoryTestAutoConfig
     @EnableJdbcAuditing
@@ -93,9 +91,20 @@ class AttachmentSnapshotRepositoryTest extends AbstractPostgresIntegrationTest {
                 List.of(new AttachmentMediaChange(null, List.of("single.jpg"))), 42L);
         Long id = snapshotRepository.findLatestId(EntityType.ADVERTISEMENT, 2L).orElseThrow();
 
-        Optional<List<String>> result = snapshotRepository.getUrlsById(id);
+        Optional<List<String>> result = snapshotRepository.getUrlsById(EntityType.ADVERTISEMENT, 2L, id);
 
         assertThat(result).contains(List.of("https://s3.example/single.jpg"));
+    }
+
+    @Test
+    void getUrlsById_anotherEntityAnotherTypeOrMissingId_returnsEmpty() {
+        snapshotRepository.insert(EntityType.ADVERTISEMENT, 2L, new String[]{"https://s3.example/a.jpg"},
+                List.of(new AttachmentMediaChange(null, List.of("a.jpg"))), 42L);
+        Long id = snapshotRepository.findLatestId(EntityType.ADVERTISEMENT, 2L).orElseThrow();
+
+        assertThat(snapshotRepository.getUrlsById(EntityType.ADVERTISEMENT, 3L, id)).isEmpty();
+        assertThat(snapshotRepository.getUrlsById(EntityType.PROVIDER_PROFILE, 2L, id)).isEmpty();
+        assertThat(snapshotRepository.getUrlsById(EntityType.ADVERTISEMENT, 2L, id + 1000)).isEmpty();
     }
 
     @Test
@@ -138,7 +147,7 @@ class AttachmentSnapshotRepositoryTest extends AbstractPostgresIntegrationTest {
         int deleted = snapshotRepository.deleteOlderThan(90);
 
         assertThat(deleted).isEqualTo(1);
-        assertThat(snapshotRepository.getUrlsById(oldId)).isEmpty();
-        assertThat(snapshotRepository.getUrlsById(recentId)).isPresent();
+        assertThat(snapshotRepository.getUrlsById(EntityType.ADVERTISEMENT, 3L, oldId)).isEmpty();
+        assertThat(snapshotRepository.getUrlsById(EntityType.ADVERTISEMENT, 4L, recentId)).isPresent();
     }
 }

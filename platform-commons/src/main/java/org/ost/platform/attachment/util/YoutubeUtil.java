@@ -6,6 +6,7 @@ import lombok.NoArgsConstructor;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+/** Pure YouTube URL parser and URL builders; performs no network access. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class YoutubeUtil {
 

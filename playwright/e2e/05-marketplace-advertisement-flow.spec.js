@@ -10,9 +10,9 @@
  *   it creates its own accounts, categories, cities and advertisements with run-id names, and
  *   filters the advertisement list and the timeline to its own data before asserting.
  *   Per test:
- *   - "userEn creates advertisement -- ...": create (title+desc+2 categories+city+Request+YouTube+
- *     image+WebM) -> lightbox plays video and closes YouTube -> card/overlay field order -> no
- *     feedback panel.
+ *   - "userEn creates advertisement -- ...": create (discard clears the form, title+desc+2
+ *     categories+city+Request+YouTube+image+WebM) -> lightbox plays video and closes YouTube
+ *     -> card/overlay field order -> no feedback panel.
  *   - "userEn creates a minimal advertisement -- ...": no category/city -> chip rows absent, reduced
  *     field order -> delete.
  *   - "userEn creates, edits and restores advertisement -- ...": create (single activity row) ->
@@ -28,19 +28,19 @@
  *     replace, timeline check with the category name resolved.
  *   - "userEn verifies lightbox -- ...": YouTube to image blanks the iframe, WebM to image stops video.
  *   - "adminEn verifies long description -- ...": activity diff collapsible value, truncated card.
- *   - "userEn opens a deep link -- ...": /ads/:id overlay, share button, own URL in sitemap.xml,
+ *   - "userEn opens a deep link -- ...": /ads/:id overlay, share button, upload after the direct visit, own URL in sitemap.xml,
  *     crawler meta tags, history Back, Ukrainian category chip for a Ukrainian user.
  *   - boundary (PW_FULL): "maxEn/maxUk creates and edits max-content advertisement -- ...".
- * Usage: run via the Playwright test runner -- `bash /app/playwright/run.sh 05-marketplace-
+ * Usage: run via the Playwright test runner -- `bash playwright/run.sh 05-marketplace-
  *   advertisement-flow --ux` (runs alone or with any other spec), or as part of the full e2e suite
- *   (`bash /app/playwright/run.sh e2e --ux`). The boundary describe block additionally needs
+ *   (`bash playwright/run.sh e2e --ux`). The boundary describe block additionally needs
  *   `--full` (sets PW_FULL) to run.
  * Uses: @playwright/test, Node's fs module (temp PNG cleanup for uploaded images).
  * Env: PW_FULL -- when unset/falsy, the 'Max-content advertisement boundary' describe block is
  *   skipped entirely.
  * Input: ./_fixtures (test, expect, runId, unique, adminKey, createUser, userAccount,
  *   moderatorAccount, adminAccount, pageAs), ./_helpers (screenshot, waitForOverlayClosed,
- *   closeOverlay, closeNotification, YT_URL, avatar, stubYoutubeEmbed, downloadPng, assertAbsent,
+ *   closeOverlay, closeNotification, YT_URL, stubYoutubeEmbed, writeAvatarPng, assertAbsent,
  *   assertVerticalOrder), ./_flows/advertisement.flow, ./_flows/advertisement-filter.flow,
  *   ./_flows/delete.flow, ./_flows/entity-activity.flow, ./_flows/timeline.flow,
  *   ./_flows/filter.flow, ./_flows/attachment.flow, ./_flows/seed.flow, ./_flows/category.flow.
@@ -52,8 +52,8 @@
  * ──────────────────────────────────────────────────────────────────────────── */
 const fs = require('fs');
 const { test, expect } = require('./_fixtures');
-const { screenshot, waitForOverlayClosed, closeOverlay, closeNotification, YT_URL, avatar, stubYoutubeEmbed, downloadPng, assertAbsent, assertVerticalOrder } = require('./_helpers');
-const { MINIMAL_WEBM, assertAllRichTags, runCreateAdvertisementFlow, runEditAdvertisementFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow, cardByTitle, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList, deleteAllGalleryItems } = require('./_flows/advertisement.flow');
+const { screenshot, waitForOverlayClosed, closeOverlay, closeNotification, YT_URL, stubYoutubeEmbed, writeAvatarPng, assertAbsent, assertVerticalOrder } = require('./_helpers');
+const { setUploadFiles, MINIMAL_WEBM, assertRichTextShownAsPlainText, runCreateAdvertisementFlow, runEditAdvertisementFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow, cardByTitle, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList, deleteAllGalleryItems } = require('./_flows/advertisement.flow');
 const { runOpenFilterPanelFlow, runFillTitleFilterFlow, runApplyFilterFlow } = require('./_flows/advertisement-filter.flow');
 const { confirmDeleteDialog } = require('./_flows/delete.flow');
 const { closeEntityActivity } = require('./_flows/entity-activity.flow');
@@ -283,7 +283,7 @@ test.describe('Advertisement flow', () => {
       const adminPage = await pageAs(adminAccount);
       await openTimelineOfActor(adminPage, owner.name, updated.title);
       await assertTimelineHasRows(adminPage, expect, { action: 'updated', entityType: 'advertisement', minCount: 2, allFieldsText: [updated.title], screenshotName: 'adv-useren-edit-timeline-admin' });
-      assertAllRichTags(expect, await collectTimelineHtml(adminPage, updated.title), 'timeline');
+      assertRichTextShownAsPlainText(expect, await collectTimelineHtml(adminPage, updated.title), 'timeline');
       await screenshot(adminPage, 'adv-useren-edit-timeline-rich-html');
     });
 
@@ -293,7 +293,6 @@ test.describe('Advertisement flow', () => {
         restoredTitle: original.title, restoredDescription: original.description,
         rowsBeforeRestore: 4,
         targetRestoredVersion: 5,
-        restoreCountAfterRestore: 3,
         screenshotPrefix: 'adv-useren-restore',
       });
     });
@@ -331,7 +330,6 @@ test.describe('Advertisement flow', () => {
       await runRestoreAdvertisementFlow(page, expect, {
         currentTitle: updated.title,
         restoredTitle: original.title, restoredDescription: original.description,
-        restoreCountAfterRestore: 2,
         screenshotPrefix: 'adv-useruk-restore',
       });
     });
@@ -448,7 +446,7 @@ test.describe('Advertisement flow', () => {
   test('userEn verifies lightbox — YouTube to image blanks iframe, WebM to image stops video', async ({ userAccount, pageAs, unique, runId }) => {
     const title = unique('Lightbox Test Ad');
     const imgPath = `/tmp/lightbox-avatar-${runId}.png`;
-    await downloadPng(avatar('lightbox'), imgPath);
+    writeAvatarPng('lightbox', imgPath);
     const page = await pageAs(userAccount);
     await stubYoutubeEmbed(page);
 
@@ -461,9 +459,9 @@ test.describe('Advertisement flow', () => {
     await ov.locator('.attachment-gallery__video-input').getByPlaceholder(/video url|відео посилання/i).locator('input').fill(YT_URL);
     await ov.locator('.attachment-gallery__video-input').getByRole('button', { name: /add video|додати відео/i }).click();
     await ov.locator('.attachment-gallery__item').first().waitFor({ timeout: 10000 });
-    await ov.locator('vaadin-upload input[type="file"]').setInputFiles(imgPath);
+    await setUploadFiles(ov, imgPath);
     await ov.locator('.attachment-gallery__item').nth(1).waitFor({ timeout: 10000 });
-    await ov.locator('vaadin-upload input[type="file"]').setInputFiles({ name: 'lightbox-test.webm', mimeType: 'video/webm', buffer: MINIMAL_WEBM });
+    await setUploadFiles(ov, { name: 'lightbox-test.webm', mimeType: 'video/webm', buffer: MINIMAL_WEBM });
     await ov.locator('.attachment-gallery__item').nth(2).waitFor({ timeout: 15000 });
     await ov.getByRole('button', { name: /зберегти|save/i }).click();
     await waitForOverlayClosed(page);
@@ -519,7 +517,9 @@ test.describe('Advertisement flow', () => {
   test('adminEn verifies long description — activity diff shows all fields, collapsible value toggle, card truncated', async ({ request, adminAccount, pageAs, unique }) => {
     const LONG_DESC = 'This description is intentionally long to test the three-line clamp on the advertisement card. ' +
       'It continues with more text to reliably exceed the visible area at any viewport width. ' +
-      'A third sentence ensures truncation activates even on wide screens, confirming the CSS clamp works as expected.';
+      'A third sentence ensures truncation activates even on wide screens, confirming the CSS clamp works as expected. ' +
+      'A fourth and a fifth sentence keep the plain text above the three-line clamp of the activity diff at every viewport width, ' +
+      'because the diff now shows the visible words without the paragraph margins that used to add height.';
     const SHORT_DESC = 'Short initial description for expand test.';
     const TITLE = unique('Expand Toggle Test Ad');
 
@@ -564,7 +564,7 @@ test.describe('Advertisement flow', () => {
     });
   });
 
-  test('userEn opens a deep link — direct navigation to /ads/:id opens the correct advertisement overlay, share button copies link, sitemap.xml lists the ad, userUk reopens the same link with the category shown in Ukrainian', async ({ request, adminKey, createUser, pageAs, unique }) => {
+  test('userEn opens a deep link — direct navigation to /ads/:id opens the correct advertisement overlay, share button copies link, upload after the direct visit, sitemap.xml lists the ad, userUk reopens the same link with the category shown in Ukrainian', async ({ request, adminKey, createUser, pageAs, unique }) => {
     const title = unique('Deep Link Test Advertisement');
     const vehicles = await createTaxon(request, adminKey, unique, 'CATEGORY', 'Vehicles', 'Транспорт');
     const owner = await createUser();
@@ -583,6 +583,7 @@ test.describe('Advertisement flow', () => {
     const overlay = page.locator('.advertisement-overlay');
     await overlay.waitFor({ timeout: 10000 });
     await expect(overlay.locator('.overlay__view-title')).toHaveText(title);
+    await expect(page).toHaveURL(new RegExp(`/ads/${adId}$`));
     await screenshot(page, 'adv-deep-link-opened');
 
     await test.step('share button — copies link to clipboard, shows confirmation notification', async () => {
@@ -598,6 +599,18 @@ test.describe('Advertisement flow', () => {
     });
 
     await closeOverlay(page);
+
+    await test.step('upload after a direct visit — a file added on the deep link page is accepted and saved', async () => {
+      await page.goto(`/ads/${adId}`);
+      await overlay.waitFor({ timeout: 10000 });
+      await switchToEditMode(page, overlay, 'adv-deep-link-upload');
+      await setUploadFiles(overlay, { name: 'deep-link.webm', mimeType: 'video/webm', buffer: MINIMAL_WEBM });
+      await overlay.locator('.attachment-gallery__item').first().waitFor({ timeout: 15000 });
+      await saveAndWaitForIdle(page, expect, overlay, 'adv-deep-link-upload');
+      await overlay.getByRole('button', { name: /^(view|перегляд)$/i }).click();
+      await expect(overlay.locator('.overlay__view-title')).toHaveText(title, { timeout: 5000 });
+      await closeOverlay(page);
+    });
 
     await test.step('sitemap.xml — valid XML, lists this advertisement\'s deep link', async () => {
       const response = await page.request.get('/sitemap.xml');
@@ -677,7 +690,7 @@ test.describe('Max-content advertisement boundary', () => {
       });
 
       const imgs = [1, 2, 3].map(n => `/tmp/${key}-edit-img${n}-${runId}.png`);
-      await Promise.all(imgs.map((p, i) => downloadPng(avatar(`${key}-edit-${i + 1}`), p)));
+      imgs.forEach((p, i) => writeAvatarPng(`${key}-edit-${i + 1}`, p));
 
       const overlay = await openCardOverlay(page, cardByTitle(page, title), `${key}-edit`);
       await switchToEditMode(page, overlay, `${key}-edit`);
@@ -707,10 +720,10 @@ test.describe('Max-content advertisement boundary', () => {
         await overlay.locator('.attachment-gallery__video-input').getByRole('button', { name: /add video|додати відео/i }).click();
         await overlay.locator('.attachment-gallery__item').nth(0).waitFor({ timeout: 10000 });
 
-        await overlay.locator('vaadin-upload input[type="file"]').setInputFiles(imgs);
+        await setUploadFiles(overlay, imgs);
         await overlay.locator('.attachment-gallery__item').nth(3).waitFor({ timeout: 20000 });
 
-        await overlay.locator('vaadin-upload input[type="file"]').setInputFiles(
+        await setUploadFiles(overlay, 
           [1, 2, 3, 4, 5, 6].map(n => ({ name: `vid${n}.webm`, mimeType: 'video/webm', buffer: MINIMAL_WEBM })),
         );
         await overlay.locator('.attachment-gallery__item').nth(9).waitFor({ timeout: 40000 });

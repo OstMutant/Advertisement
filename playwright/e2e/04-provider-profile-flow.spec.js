@@ -16,24 +16,28 @@
  *     administrator (Users grid, view and edit), each in its own session.
  *   - "moderator views a user's account": read-only Name, Settings and Provider Profile tabs; no API keys tab.
  *   - "administrator creates and edits a user's SUPPORT provider profile via the Users grid, then
- *     that user edits it": SUPPORT stays visible but disabled for the non-privileged owner.
+ *     that user edits it": SUPPORT stays visible but disabled for the non-privileged owner, who can still save a change.
  *   - "anonymous visitor browses the public Providers catalog": four own profiles (SHOP, SUPPORT,
  *     MASTER, SHOP), own-category scope, kind/category/city filters, Updated/Created sort cycles,
  *     date-range filters.
+ *   - "anonymous visitor sees promoted profiles inside the Providers list": no badge before the fifth review,
+ *     promoted profiles first with a badge after it, Promoted only, the Promotion sort turned off.
  *   - "administrator edits other users' provider profiles from the catalog": card Edit button,
- *     overlay Edit button, the administrator's own review and its edit, no reply trigger for a non-owner.
+ *     overlay Edit button, the administrator's own review and its edit (an apostrophe stays an apostrophe and a line break stays a line break when the form is reopened), no reply trigger for a non-owner.
  *   - "provider owner writes, edits and deletes the single reply to a review".
  *   - "non-privileged non-owner sees no Edit button": someone else's card and overlay, own card.
  *   - "user opens a provider deep link": overlay, field order, contact reveal, anonymous feedback
  *     panel, share button, sitemap.xml, crawler meta tags, card click and browser Back.
- *   - "user deletes their own provider profile from the public catalog".
+ *   - "user deletes their own provider profile from the public catalog": confirm dialog, only the own
+ *     card removed from the scoped catalog, empty AccountOverlay state, its flagged review and reply
+ *     removed from the moderation queue with it.
  *   - "moderator reports and moderates a review and a reply": report popup, merged queue, profile
  *     link, approve restores both.
  *   - "moderator works a 7-item moderation queue": filters, pagination, confirm violation and the
  *     status filter.
- * Usage: run via the Playwright test runner -- `bash /app/playwright/run.sh 04-provider-profile-
+ * Usage: run via the Playwright test runner -- `bash playwright/run.sh 04-provider-profile-
  *   flow --ux` (runs alone or with any other spec), or as part of the full e2e suite
- *   (`bash /app/playwright/run.sh e2e --ux`).
+ *   (`bash playwright/run.sh e2e --ux`).
  * Uses: @playwright/test (via ./_fixtures and ./_helpers).
  * Env: None.
  * Input: ./_fixtures (test, expect, pageAs, adminAccount, moderatorAccount, adminKey, createUser,
@@ -55,7 +59,7 @@ const { runNavigateToUsersTabFlow, runOpenUserEditViaListFlow, runOpenUserViewDi
 const { confirmDeleteDialog } = require('./_flows/delete.flow');
 const { openCardOverlay } = require('./_flows/advertisement.flow');
 const { runOpenFilterPanelFlow, runFillTitleFilterFlow, runApplyFilterFlow } = require('./_flows/advertisement-filter.flow');
-const { verifyDateRangeFilters, openQueryPanel, applyFilter, clearFilter, fillText, fillRole, goToNextPage, goToPrevPage, goToFirstPage, goToLastPage } = require('./_flows/filter.flow');
+const { verifyDateRangeFilters, openQueryPanel, applyFilter, clearFilter, fillText, fillRole, goToNextPage, goToPrevPage, goToFirstPage, goToLastPage, assertSortStatusLine } = require('./_flows/filter.flow');
 const { changePageSizes, getPageSizes, pageSizeField } = require('./_flows/settings.flow');
 const { selectInMultiSelectComboBox } = require('./_flows/category.flow');
 const { issueApiKeyViaApi, postViaApi, createProviderProfileViaApi, seedTaxonsViaApi } = require('./_flows/seed.flow');
@@ -79,6 +83,15 @@ async function createTaxon(request, adminKey, unique, type, label) {
   const name = unique(label);
   const [id] = await seedTaxonsViaApi(request, adminKey, type, [{ nameEn: name, descriptionEn: label, nameUk: `${name} uk`, descriptionUk: label }]);
   return { id, name };
+}
+
+// Soft-deletes a taxon through the REST API, sending the version it was last read at.
+async function softDeleteTaxon(request, adminKey, taxonId) {
+  const headers = { Authorization: `Bearer ${adminKey}` };
+  const current = await request.get(`/api/taxons/${taxonId}`, { headers });
+  expect(current.ok()).toBeTruthy();
+  const deleted = await request.delete(`/api/taxons/${taxonId}`, { headers: { ...headers, 'If-Match': current.headers()['etag'] } });
+  expect(deleted.status()).toBe(204);
 }
 
 const createCategory = (request, adminKey, unique, label) => createTaxon(request, adminKey, unique, 'CATEGORY', label);
@@ -272,7 +285,7 @@ test.describe('Provider Profile flow', () => {
     await closeNotification(page);
 
     // Save now switches straight to View -- no Cancel click needed (Tabs never re-fires a click on an already-selected tab).
-    await expect(page.locator('.account-overlay .provider-profile-kind-badge')).toContainText('MASTER', { timeout: 5000 });
+    await expect(page.locator('.account-overlay .provider-profile-kind-badge')).toContainText('Master', { timeout: 5000 });
     await expect(page.locator('.account-overlay .provider-profile-category-chip')).toContainText(category.name);
     await expect(page.locator('.account-overlay .provider-profile-city-chip')).toContainText(city.name);
     await screenshot(page, 'provider-profile-view-after-create');
@@ -337,7 +350,7 @@ test.describe('Provider Profile flow', () => {
 
     await test.step('account-tab view — chip rows absent, reduced field order intact', async () => {
       const viewCard = page.locator('.account-overlay .overlay__view-card');
-      await expect(viewCard.locator('.provider-profile-kind-badge')).toContainText('MASTER', { timeout: 5000 });
+      await expect(viewCard.locator('.provider-profile-kind-badge')).toContainText('Master', { timeout: 5000 });
       await assertAbsent(expect, viewCard.locator('.provider-profile-categories-chips'));
       await assertAbsent(expect, viewCard.locator('.provider-profile-city-chips'));
       await assertVerticalOrder(page, expect, [
@@ -404,7 +417,7 @@ test.describe('Provider Profile flow', () => {
     await closeNotification(page);
 
     // Save now switches straight to View -- assert the rendered chips/badge instead of raw form fields.
-    await expect(page.locator('.account-overlay .provider-profile-kind-badge')).toContainText('SHOP', { timeout: 5000 });
+    await expect(page.locator('.account-overlay .provider-profile-kind-badge')).toContainText('Shop', { timeout: 5000 });
     await expect(page.locator('.account-overlay .provider-profile-category-chip')).toContainText([electronics.name, vehicles.name]);
     await screenshot(page, 'provider-profile-edit-after-save');
 
@@ -535,7 +548,7 @@ test.describe('Provider Profile flow', () => {
       await closeOverlay(visitorPage);
     });
 
-    await test.step('administrator opens the owner account from the Users grid — Provider Profile view shows the Contacts header with values and counters, Edit shows the same values', async () => {
+    await test.step('administrator opens the owner account from the Users grid — Provider Profile view shows the Contacts header with values and counters, Edit shows the same values, the owner\'s Settings are read-only', async () => {
       const adminPage = await pageAs(adminAccount);
       await runNavigateToUsersTabFlow(adminPage, expect);
       await runOpenUserViewDialogFlow(adminPage, owner.email);
@@ -552,6 +565,11 @@ test.describe('Provider Profile flow', () => {
       await screenshot(adminPage, 'provider-profile-contacts-admin-edit');
 
       await accountOverlay(adminPage).getByRole('button', { name: 'Cancel', exact: true }).click();
+
+      await accountOverlay(adminPage).getByRole('tab', { name: 'Settings' }).click();
+      await expect(accountOverlay(adminPage).getByRole('button', { name: 'Save' })).toHaveCount(0, { timeout: 5000 });
+      await expect(accountOverlay(adminPage).getByRole('spinbutton').first()).not.toBeEditable({ timeout: 5000 });
+      await screenshot(adminPage, 'provider-profile-admin-foreign-settings-readonly');
       await closeUserOverlay(adminPage);
     });
   });
@@ -619,7 +637,7 @@ test.describe('Provider Profile flow', () => {
     await closeNotification(adminPage);
 
     // Save now switches straight to View -- no Cancel click needed.
-    await expect(adminPage.locator('.account-overlay .provider-profile-kind-badge')).toContainText('SUPPORT', { timeout: 5000 });
+    await expect(adminPage.locator('.account-overlay .provider-profile-kind-badge')).toContainText('Support', { timeout: 5000 });
     await expect(adminPage.locator('.account-overlay .provider-profile-city-chip')).toContainText(city.name);
     await screenshot(adminPage, 'provider-profile-admin-via-grid-view');
 
@@ -654,6 +672,14 @@ test.describe('Provider Profile flow', () => {
       await expect(supportRadio).toHaveJSProperty('disabled', true);
       await screenshot(page, 'provider-catalog-support-disabled-not-offered');
 
+      // the owner can still save a change: the kind sent back is SUPPORT, which is allowed for a profile that already is one
+      await fillAbout(page, 'Support profile text changed by its owner.');
+      await accountOverlay(page).getByRole('button', { name: 'Save', exact: true }).click();
+      await expect(page.locator('vaadin-notification-container')).toContainText('Provider profile saved', { timeout: 5000 });
+      await closeNotification(page);
+      await expect(page.locator('.account-overlay .provider-profile-kind-badge')).toContainText('Support', { timeout: 5000 });
+
+      await accountOverlay(page).getByRole('button', { name: 'Edit', exact: true }).click();
       await accountOverlay(page).getByRole('button', { name: 'Cancel', exact: true }).click();
     });
   });
@@ -689,11 +715,12 @@ test.describe('Provider Profile flow', () => {
 
     await page.goto('/');
     await openProvidersTab(page);
+    await assertSortStatusLine(page, '↕️ Sort: Promotion (Descending), Updated (Descending), Created (Descending)');
     await openCatalogQuery(page);
     const bothCategories = [vehicles, electronics];
     await applyCatalogFilter(page, { categories: bothCategories });
 
-    const container = page.locator('.provider-profile-container');
+    const container = page.getByTestId('provider-profile-container');
     const cards = providerProfileCard(container);
     await expect(cards).toHaveCount(4, { timeout: 10000 });
     await expect(container.locator('.provider-profile-kind-badge--shop')).toHaveCount(2);
@@ -853,7 +880,79 @@ test.describe('Provider Profile flow', () => {
     });
   });
 
-  test('administrator edits other users\' provider profiles from the catalog — card Edit button opens this same overlay in Edit mode (no unrelated Name/Settings tabs), overlay Edit button does the same, the administrator leaves a review and edits it in place, a non-owner sees no reply trigger', async ({ pageAs, adminAccount, createUser, adminKey, request, unique }) => {
+  test('anonymous visitor sees promoted profiles inside the Providers list — no badge and the plain order before the fifth review, after it the top-rated profiles lead with a badge in the promoted colours, Promoted only keeps just them, turning the Promotion sort off merges them back', async ({ page, request, createUser, adminKey, unique }) => {
+    test.setTimeout(240_000);
+    const category = await createCategory(request, adminKey, unique, 'Promo');
+    const rated = await createOwnerWithProfile(request, createUser, profileBody({
+      kind: 'MASTER', about: 'Master with the top rating.', categories: [category],
+    }), { name: unique('Rated') });
+    const few = await createOwnerWithProfile(request, createUser, profileBody({
+      kind: 'MASTER', about: 'Master with too few reviews.', categories: [category],
+    }), { name: unique('Few') });
+    const alsoRated = await createOwnerWithProfile(request, createUser, profileBody({
+      kind: 'MASTER', about: 'Second master with the top rating.', categories: [category],
+    }), { name: unique('AlsoRated') });
+    for (let i = 0; i < 3; i++) await reviewViaApi(request, await createUser(), few.profileId, 5, 'Great work.');
+    for (let i = 0; i < 4; i++) await reviewViaApi(request, await createUser(), rated.profileId, 5, 'Great work.');
+
+    const container = page.getByTestId('provider-profile-container');
+    const titles = container.getByTestId('provider-profile-card-title');
+    const badges = container.getByTestId('provider-profile-promotion-badge');
+    const promotionIcon = page.locator('.provider-profile-query-block .query-inline-row')
+      .filter({ has: page.locator('.query-inline-label-sort', { hasText: 'Promotion' }) })
+      .locator('.sort-icon');
+
+    await page.goto('/');
+    await openProvidersTab(page);
+    await applyCatalogFilter(page, { categories: [category] });
+
+    await test.step('before the fifth review nothing is promoted — no badge, the newest profile first', async () => {
+      await expect(providerProfileCard(container)).toHaveCount(3, { timeout: 10000 });
+      await expect(badges).toHaveCount(0);
+      await expect(titles).toHaveText([named(alsoRated.owner.name), named(few.owner.name), named(rated.owner.name)]);
+    });
+
+    await reviewViaApi(request, await createUser(), rated.profileId, 4, 'Good work.');
+    for (let i = 0; i < 5; i++) await reviewViaApi(request, await createUser(), alsoRated.profileId, 5, 'Great work.');
+    await page.reload();
+    await openProvidersTab(page);
+    await applyCatalogFilter(page, { categories: [category] });
+
+    await test.step('after it the two top-rated profiles lead, each with a badge, the other profile follows without one', async () => {
+      await expect(providerProfileCard(container)).toHaveCount(3, { timeout: 10000 });
+      await expect(titles).toHaveText([named(alsoRated.owner.name), named(rated.owner.name), named(few.owner.name)]);
+      await expect(badges).toHaveCount(2);
+      await expect(badges.first()).toHaveText('Top rated');
+      await expect(badges.first()).toHaveCSS('color', 'rgb(122, 75, 0)');
+      await expect(badges.first()).toHaveCSS('background-color', 'rgb(255, 241, 207)');
+      await expect(providerProfileCard(container).nth(2).getByTestId('provider-profile-promotion-badge')).toHaveCount(0);
+      await expect(badges.first()).not.toHaveAttribute('title', /.+/);
+      await screenshot(page, 'providers-promoted-first-with-badge');
+    });
+
+    await test.step('Promoted only keeps just the promoted profiles', async () => {
+      await openCatalogQuery(page);
+      await page.getByRole('checkbox', { name: 'Promoted only' }).check();
+      await applyFilter(page, CATALOG_BLOCK);
+      await expect(providerProfileCard(container)).toHaveCount(2, { timeout: 10000 });
+      await expect(titles).toHaveText([named(alsoRated.owner.name), named(rated.owner.name)]);
+      await screenshot(page, 'providers-promoted-only');
+      await page.getByRole('checkbox', { name: 'Promoted only' }).uncheck();
+      await applyFilter(page, CATALOG_BLOCK);
+      await expect(providerProfileCard(container)).toHaveCount(3, { timeout: 10000 });
+    });
+
+    await test.step('turning the Promotion sort off merges the promoted profiles back into the ordinary order', async () => {
+      await expect(promotionIcon).toHaveAttribute('aria-label', 'Descending');
+      await promotionIcon.click();
+      await expect(promotionIcon).toHaveAttribute('aria-label', 'No sorting');
+      await applyFilter(page, CATALOG_BLOCK);
+      await expect(titles).toHaveText([named(alsoRated.owner.name), named(few.owner.name), named(rated.owner.name)], { timeout: 10000 });
+      await expect(badges).toHaveCount(2);
+    });
+  });
+
+  test('administrator edits other users\' provider profiles from the catalog — card Edit button opens this same overlay in Edit mode (no unrelated Name/Settings tabs), overlay Edit button does the same, the administrator leaves a review and edits it in place with an apostrophe and then a line break in the text, a non-owner sees no reply trigger', async ({ pageAs, adminAccount, createUser, adminKey, request, unique }) => {
     test.setTimeout(180_000);
     const category = await createCategory(request, adminKey, unique, 'Vehicles');
     const city = await createCity(request, adminKey, unique, 'Kyiv');
@@ -924,16 +1023,35 @@ test.describe('Provider Profile flow', () => {
       await expect(inlineTextArea).toHaveValue('Great master, highly recommend!', { timeout: 5000 });
 
       await entry.locator('.feedback-entry-edit-rating [data-rating="5"]').click();
-      await inlineTextArea.fill('Updated: even better than I thought!');
+      await inlineTextArea.fill("Updated: it's even better than I thought!");
       await entry.locator('.feedback-entry-save-icon').click();
       await page.locator('vaadin-notification-card').filter({ hasText: /thanks for your feedback/i }).first().waitFor({ timeout: 5000 });
       await closeNotification(page);
 
       await expect(entry.locator('.feedback-entry-rating')).toHaveText('★★★★★', { timeout: 5000 });
-      await expect(entry.locator('.feedback-entry-text')).toContainText('Updated: even better than I thought!');
+      await expect(entry.locator('.feedback-entry-text')).toContainText("Updated: it's even better than I thought!");
       await expect(feedbackPanel.locator('.feedback-header-count')).toContainText('(1)');
       await expect(feedbackPanel.locator('.feedback-header-avg')).toContainText('5.0');
       await screenshot(page, 'provider-catalog-feedback-panel-edited');
+
+      // reopening the edit form shows the typed characters, not the stored markup, and closing it unchanged returns to the entry
+      await entry.locator('.feedback-entry-edit-icon').click();
+      await expect(inlineTextArea).toHaveValue("Updated: it's even better than I thought!", { timeout: 5000 });
+      await entry.locator('.feedback-entry-discard-icon').click();
+      await expect(entry.locator('.feedback-entry-text')).toBeVisible({ timeout: 5000 });
+
+      // a two-line text keeps its line break in the entry and in the reopened edit form
+      const entryText = entry.locator('.feedback-entry-text');
+      await entry.getByRole('button', { name: 'Edit' }).click();
+      await inlineTextArea.fill('First line\nSecond line');
+      await entry.getByRole('button', { name: 'Leave feedback' }).click();
+      await page.locator('vaadin-notification-card').filter({ hasText: /thanks for your feedback/i }).first().waitFor({ timeout: 5000 });
+      await closeNotification(page);
+      await expect(entryText).toHaveCSS('white-space', 'pre-line', { timeout: 5000 });
+      await entry.getByRole('button', { name: 'Edit' }).click();
+      await expect(inlineTextArea).toHaveValue('First line\nSecond line', { timeout: 5000 });
+      await entry.getByRole('button', { name: 'Discard' }).click();
+      await expect(entryText).toBeVisible({ timeout: 5000 });
 
       // reply panel — non-owner (administrator) sees no reply trigger on the profile owner's feedback entry
       await assertRightAligned(expect, feedbackPanel.locator('.entity-actions-column').first(), feedbackPanel.locator('.feedback-entry-row').first(), 20);
@@ -958,7 +1076,7 @@ test.describe('Provider Profile flow', () => {
     });
   });
 
-  test('provider owner writes, edits and deletes the single reply to a review — a second attempt shows no trigger, the composer is gone once a reply exists, deleting it brings the trigger back', async ({ pageAs, createUser, adminKey, request, unique }) => {
+  test('provider owner writes, edits and deletes the single reply to a review — the owner sees no add-feedback form on their own profile, a second attempt shows no trigger, the composer is gone once a reply exists, deleting it brings the trigger back', async ({ pageAs, createUser, adminKey, request, unique }) => {
     const category = await createCategory(request, adminKey, unique, 'Vehicles');
     const city = await createCity(request, adminKey, unique, 'Lviv');
     const master = await createOwnerWithProfile(request, createUser, profileBody({
@@ -974,6 +1092,11 @@ test.describe('Provider Profile flow', () => {
 
     const feedbackPanel = feedbackPanelIn(ownOverlay);
     const replyPanel = feedbackPanel.locator('.feedback-reply-panel').first();
+
+    // The owner cannot review their own profile -- no add-feedback trigger or form.
+    await expect(feedbackPanel.locator('.feedback-entry').first()).toBeVisible({ timeout: 5000 });
+    await assertAbsent(expect, feedbackPanel.getByRole('button', { name: 'Add feedback' }));
+    await assertAbsent(expect, feedbackPanel.locator('.feedback-form'));
 
     await replyPanel.getByRole('button', { name: 'Reply', exact: true }).click();
     const replyField = replyPanel.getByTestId('feedback-reply-field-text').locator('textarea');
@@ -1031,7 +1154,7 @@ test.describe('Provider Profile flow', () => {
     await screenshot(page, 'providers-catalog-non-owner-no-edit');
   });
 
-  test('user opens a provider deep link — direct navigation to /providers/:id opens the catalog overlay, contact reveal panel (phone reveal, Telegram deep link), anonymous visitor sees the empty feedback panel without a form, share button copies link, sitemap.xml lists it, crawler-facing meta tags, card click updates the URL and browser Back closes the overlay', async ({ page: anonymousPage, pageAs, createUser, adminKey, request, unique }) => {
+  test('user opens a provider deep link — direct navigation to /providers/:id opens the catalog overlay, contact reveal panel (phone reveal, Telegram deep link), anonymous visitor sees the empty feedback panel without a form, share button copies link, sitemap.xml lists it, crawler-facing meta tags with the owner name as og:title, card click updates the URL and browser Back closes the overlay, a deleted category stays listed struck through', async ({ page: anonymousPage, pageAs, createUser, adminKey, request, unique }) => {
     test.setTimeout(180_000);
     const category = await createCategory(request, adminKey, unique, 'Electronics');
     const city = await createCity(request, adminKey, unique, 'Lviv');
@@ -1053,6 +1176,7 @@ test.describe('Provider Profile flow', () => {
     const overlay = page.locator('.provider-profile-catalog-overlay');
     await overlay.waitFor({ timeout: 10000 });
     await expect(overlay.locator('.provider-profile-kind-badge')).toContainText('Shop');
+    await expect(page).toHaveURL(new RegExp(`/providers/${providerId}(-profile)?$`));
     await screenshot(page, 'provider-catalog-deep-link-opened');
 
     await test.step('catalog overlay — every field renders in the expected top-to-bottom order', async () => {
@@ -1121,10 +1245,11 @@ test.describe('Provider Profile flow', () => {
       expect(body).toContain(`/providers/${providerId}</loc>`);
     });
 
-    await test.step('crawler-facing HTML — og:title/description/url, og:type=profile, twitter:card uses name= not property=, JSON-LD ProfilePage block present', async () => {
+    await test.step('crawler-facing HTML — og:title is the owner name, og:type=profile, twitter:card uses name= not property=, JSON-LD ProfilePage block present', async () => {
       const response = await page.request.get(`/providers/${providerId}`);
       expect(response.ok()).toBeTruthy();
       const html = await response.text();
+      expect(html).toContain(`<meta property="og:title" content="${shop.owner.name}">`);
       expect(html).toContain('<meta property="og:type" content="profile">');
       expect(html).toContain('<meta name="twitter:card" content="summary_large_image">');
       expect(html).not.toContain('property="twitter:card"');
@@ -1141,9 +1266,19 @@ test.describe('Provider Profile flow', () => {
       await overlay.waitFor({ state: 'hidden', timeout: 10000 });
       await expect(page).toHaveURL(/\/$/);
     });
+
+    await test.step('deleted category — its chip is still listed and struck through in the catalog overlay', async () => {
+      await softDeleteTaxon(request, adminKey, category.id);
+      await page.goto(deepLink(providerId));
+      const deletedChip = overlay.getByText(category.name, { exact: true });
+      await expect(deletedChip).toBeVisible({ timeout: 10000 });
+      await expect(deletedChip).toHaveClass(/provider-profile-category-chip--deleted/);
+      await expect(deletedChip).toHaveCSS('text-decoration-line', 'line-through');
+      await screenshot(page, 'provider-catalog-deleted-category-chip');
+    });
   });
 
-  test('user deletes their own provider profile from the public catalog — confirm dialog, only the own card removed from the scoped catalog, empty AccountOverlay state', async ({ pageAs, createUser, adminKey, request, unique }) => {
+  test('user deletes their own provider profile from the public catalog — confirm dialog, only the own card removed from the scoped catalog, empty AccountOverlay state, its flagged review and reply removed from the moderation queue with it', async ({ pageAs, createUser, adminKey, request, unique }) => {
     const category = await createCategory(request, adminKey, unique, 'Electronics');
     const city = await createCity(request, adminKey, unique, 'Kyiv');
     const own = await createOwnerWithProfile(request, createUser, profileBody({
@@ -1152,6 +1287,17 @@ test.describe('Provider Profile flow', () => {
     await createOwnerWithProfile(request, createUser, profileBody({
       kind: 'SHOP', about: 'Another retail shop for electronics.', categories: [category], city,
     }));
+    const reason = unique('Cascade');
+    const reviewer = await createUser();
+    const { feedbackId } = await reviewViaApi(request, reviewer, own.profileId, 4, 'Review removed together with its profile.');
+    await replyViaApi(request, own.key, feedbackId, 'Reply removed together with its profile.');
+    const reporter = await createUser();
+    const reporterKey = await issueApiKeyViaApi(request, reporter);
+    await flagViaApi(request, reporterKey, `/api/feedback/${feedbackId}/flags`, `${reason}: flagged review`);
+    await flagViaApi(request, reporterKey, `/api/feedback/${feedbackId}/reply/flags`, `${reason}: flagged reply`);
+    const queueBefore = await request.get('/api/moderation/queue', { headers: bearer(adminKey), params: { reasonText: reason } });
+    expect(queueBefore.ok()).toBeTruthy();
+    expect((await queueBefore.json()).filter(entry => entry.profileId === own.profileId)).toHaveLength(2);
     const page = await pageAs(own.owner);
     await openProvidersTab(page);
     await applyCatalogFilter(page, { categories: [category] });
@@ -1177,6 +1323,12 @@ test.describe('Provider Profile flow', () => {
     await openProviderProfileTab(page);
     await expect(emptyProfileText(page)).toBeVisible({ timeout: 5000 });
     await runCloseSettingsFlow(page);
+
+    await test.step('the profile\'s flagged review and reply left the moderation queue with it', async () => {
+      const queueAfter = await request.get('/api/moderation/queue', { headers: bearer(adminKey), params: { reasonText: reason } });
+      expect(queueAfter.ok()).toBeTruthy();
+      expect(await queueAfter.json()).toHaveLength(0);
+    });
   });
 
   test('moderator reports and moderates a review and a reply on a provider\'s profile — report-with-reason popup, merged moderation queue lists both with a working profile link, approve restores both', async ({ pageAs, moderatorAccount, createUser, adminKey, request, unique }) => {
@@ -1217,6 +1369,7 @@ test.describe('Provider Profile flow', () => {
 
     await page.getByRole('tab', { name: /moderation/i }).click();
     await scopeModerationQueue(page, `${tag}:`);
+    await assertSortStatusLine(page, '↕️ Sort: Reported (Descending)');
     const list = page.locator('.moderation-list');
     const feedbackCard = moderationCard(list).filter({ hasText: 'Reportable feedback text.' });
     const replyCard = moderationCard(list).filter({ hasText: 'Reportable reply text.' });
@@ -1358,6 +1511,7 @@ test.describe('Provider Profile flow', () => {
     await page.getByRole('tab', { name: /moderation/i }).click();
     const list = page.locator('.moderation-list');
     await scopeModerationQueue(page, `${tag}:`);
+    await assertSortStatusLine(page, '↕️ Sort: Reported (Descending)');
     await expect(moderationCard(list)).toHaveCount(7, { timeout: 8000 });
     for (const text of otherReviewerTexts) {
       await expect(moderationCard(list).filter({ hasText: text })).toBeVisible({ timeout: 5000 });

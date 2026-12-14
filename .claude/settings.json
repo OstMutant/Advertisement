@@ -25,15 +25,15 @@
         "hooks": [
           {
             "type": "command",
-            "command": "input=$(cat); cmd=$(echo \"$input\" | sed -E 's/^.*\"command\":\"((\\\\.|[^\"\\\\])*)\".*$/\\1/'); sid=$(echo \"$input\" | grep -o '\"session_id\":\"[^\"]*\"' | head -1 | sed 's/\"session_id\":\"//;s/\"$//'); is_mutation=false; echo \"$cmd\" | grep -qE '\\bgit\\b' && echo \"$cmd\" | grep -qE '\\b(commit|push)\\b' && is_mutation=true; if [ \"$is_mutation\" = true ]; then marker=\"/tmp/claude-commit-approved/$sid\"; if [ -n \"$sid\" ] && [ -f \"$marker\" ] && [ -z \"$(find \"$marker\" -mmin +5 2>/dev/null)\" ]; then rm -f \"$marker\"; exit 0; else echo 'git commit/push BLOCKED for this session \u2014 say \"\u0437\u0440\u043e\u0431\u0438 \u043a\u043e\u043c\u0456\u0442\" first' >&2; exit 2; fi; fi; exit 0"
+            "command": "input=$(cat); cmd=$(echo \"$input\" | sed -E 's/^.*\"command\":\"((\\\\.|[^\"\\\\])*)\".*$/\\1/'); sid=$(echo \"$input\" | grep -o '\"session_id\":\"[^\"]*\"' | head -1 | sed 's/\"session_id\":\"//;s/\"$//'); is_mutation=false; echo \"$cmd\" | grep -qE '(^|\\\\n|[^[:alnum:]_./-])git[[:space:]]+(((-C|-c)[[:space:]]+[^[:space:]]+|--[a-z-]+)[[:space:]]+)*(commit|push)\\b' && is_mutation=true; if [ \"$is_mutation\" = true ]; then marker=\"/tmp/claude-commit-approved/$sid\"; if [ -n \"$sid\" ] && [ -f \"$marker\" ] && [ -z \"$(find \"$marker\" -mmin +5 2>/dev/null)\" ]; then rm -f \"$marker\"; exit 0; else echo 'git commit/push BLOCKED for this session \u2014 say \"\u0437\u0440\u043e\u0431\u0438 \u043a\u043e\u043c\u0456\u0442\" first' >&2; exit 2; fi; fi; exit 0"
           },
           {
             "type": "command",
-            "command": "cmd=$(cat | grep -o '\"command\":\"[^\"]*\"' | sed 's/\"command\":\"//;s/\"$//'); echo \"$cmd\" | grep -qE 'scripts/[A-Za-z0-9_./-]+\\.sh' && exit 0; echo \"$cmd\" | grep -qE '(^|[;&|]|&&|\\|\\|)[[:space:]]*(sudo[[:space:]]+)?(\\./?mvnw|mvn|docker)\\b' && echo '{\"systemMessage\":\"Raw mvn/mvnw/docker command detected -- check .claude/rules/scripts.md and CLAUDE.md Always-use-project-scripts rule before running this directly.\",\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"This Bash command invokes mvn/mvnw/docker directly rather than via scripts/*.sh. Re-check .claude/rules/scripts.md / CLAUDE.md Scripts section for whether a project script should be used instead before proceeding.\"}}'; exit 0"
+            "command": "input=$(cat); cmd=$(echo \"$input\" | sed -E 's/^.*\"command\":\"((\\\\.|[^\"\\\\])*)\".*$/\\1/'); echo \"$cmd\" | grep -qE 'scripts/[A-Za-z0-9_./-]+\\.sh' && exit 0; echo \"$cmd\" | grep -qE '(^|[;&|]|&&|\\|\\|)[[:space:]]*(sudo[[:space:]]+)?(docker[[:space:]]+(build|run)\\b|(\\./?mvnw|mvn)\\b[^;&|]*\\b(compile|test|clean|package)\\b)' && { echo 'BLOCKED: raw docker build/run and mvn compile/test/clean/package are not allowed; use a project script (scripts/deploy-and-run.sh, scripts/ci.sh, scripts/build-and-test.sh), see the Scripts rules' >&2; exit 2; }; echo \"$cmd\" | grep -qE '(^|[;&|]|&&|\\|\\|)[[:space:]]*(sudo[[:space:]]+)?(\\./?mvnw|mvn|docker)\\b' && echo '{\"systemMessage\":\"Raw mvn/mvnw/docker command detected -- check the Scripts rules (.claude/rules/scripts.md, section Scripts) before running this directly.\",\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"This Bash command invokes mvn/mvnw/docker directly rather than via scripts/*.sh. Re-check the Scripts rules (.claude/rules/scripts.md, section Scripts) for whether a project script should be used instead before proceeding.\"}}'; exit 0"
           },
           {
             "type": "command",
-            "command": "input=$(cat); cmd=$(echo \"$input\" | sed -E 's/^.*\"command\":\"((\\\\.|[^\"\\\\])*)\".*$/\\1/'); echo \"$cmd\" | grep -qE 'scripts/[A-Za-z0-9_./-]+\\.sh' || exit 0; sid=$(echo \"$input\" | grep -o '\"session_id\":\"[^\"]*\"' | head -1 | sed 's/\"session_id\":\"//;s/\"$//'); if [ -f \"/tmp/claude-nav-check/$sid/context-loading\" ] && [ -f \"/tmp/claude-nav-check/$sid/flows\" ]; then exit 0; fi; echo 'scripts/*.sh invocation BLOCKED -- Read .claude/nav/context-loading.md and .claude/nav/flows.md first (per rules.md), then retry' >&2; exit 2"
+            "command": "input=$(cat); cmd=$(echo \"$input\" | sed -E 's/^.*\"command\":\"((\\\\.|[^\"\\\\])*)\".*$/\\1/'); echo \"$cmd\" | grep -qE 'scripts/[A-Za-z0-9_./-]+\\.sh' || exit 0; sid=$(echo \"$input\" | grep -o '\"session_id\":\"[^\"]*\"' | head -1 | sed 's/\"session_id\":\"//;s/\"$//'); if [ -f \"/tmp/claude-nav-check/$sid/context-loading\" ] && [ -f \"/tmp/claude-nav-check/$sid/flows\" ] && [ -f \"/tmp/claude-nav-check/$sid/scripts-rules\" ]; then exit 0; fi; echo 'scripts/*.sh invocation BLOCKED -- Read .claude/nav/context-loading.md, .claude/nav/flows.md and .claude/rules/scripts.md first (per rules.md), then retry' >&2; exit 2"
           }
         ]
       },
@@ -71,7 +71,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "file=$(cat | grep -o '\"file_path\":\"[^\"]*\"' | head -1 | sed 's/\"file_path\":\"//;s/\"$//'); echo \"$file\" | grep -qE -- '-spring-boot-starter/.*/db/.*changelog' || exit 0; starter=$(echo \"$file\" | grep -oE '[a-z-]+-spring-boot-starter' | head -1); echo \"Reminder: $file is a Liquibase changelog edit -- check that $starter/CLAUDE.md's Schema/Tables section still matches before committing.\" >&2; exit 0"
+            "command": "file=$(cat | grep -o '\"file_path\":\"[^\"]*\"' | head -1 | sed 's/\"file_path\":\"//;s/\"$//'); echo \"$file\" | grep -qE -- '-spring-boot-starter/.*/db/.*changelog' || exit 0; starter=$(echo \"$file\" | grep -oE '[a-z-]+-spring-boot-starter' | head -1); echo \"Reminder: $file is a Liquibase changelog edit -- check that .claude/rules/$starter.md's Schema section still matches before committing, and that every column that references another table without a foreign key has a References <table>(<column>), no FK marker in its remarks=.\" >&2; exit 0"
           }
         ]
       },
@@ -80,7 +80,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "file=$(cat | grep -o '\"file_path\":\"[^\"]*\"' | head -1 | sed 's/\"file_path\":\"//;s/\"$//'); echo \"$file\" | grep -qE -- '-spring-boot-starter/.*/db/.*changelog' || exit 0; starter=$(echo \"$file\" | grep -oE '[a-z-]+-spring-boot-starter' | head -1); echo \"Reminder: $file is a Liquibase changelog edit -- check that $starter/CLAUDE.md's Schema/Tables section still matches before committing.\" >&2; exit 0"
+            "command": "file=$(cat | grep -o '\"file_path\":\"[^\"]*\"' | head -1 | sed 's/\"file_path\":\"//;s/\"$//'); echo \"$file\" | grep -qE -- '-spring-boot-starter/.*/db/.*changelog' || exit 0; starter=$(echo \"$file\" | grep -oE '[a-z-]+-spring-boot-starter' | head -1); echo \"Reminder: $file is a Liquibase changelog edit -- check that .claude/rules/$starter.md's Schema section still matches before committing, and that every column that references another table without a foreign key has a References <table>(<column>), no FK marker in its remarks=.\" >&2; exit 0"
           }
         ]
       },
@@ -89,7 +89,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "input=$(cat); file=$(echo \"$input\" | grep -o '\"file_path\":\"[^\"]*\"' | head -1 | sed 's/\"file_path\":\"//;s/\"$//'); sid=$(echo \"$input\" | grep -o '\"session_id\":\"[^\"]*\"' | head -1 | sed 's/\"session_id\":\"//;s/\"$//'); [ -z \"$sid\" ] && exit 0; mkdir -p \"/tmp/claude-nav-check/$sid\"; echo \"$file\" | grep -q 'context-loading\\.md$' && touch \"/tmp/claude-nav-check/$sid/context-loading\"; echo \"$file\" | grep -q 'flows\\.md$' && touch \"/tmp/claude-nav-check/$sid/flows\"; exit 0"
+            "command": "input=$(cat); file=$(echo \"$input\" | grep -o '\"file_path\":\"[^\"]*\"' | head -1 | sed 's/\"file_path\":\"//;s/\"$//'); sid=$(echo \"$input\" | grep -o '\"session_id\":\"[^\"]*\"' | head -1 | sed 's/\"session_id\":\"//;s/\"$//'); [ -z \"$sid\" ] && exit 0; mkdir -p \"/tmp/claude-nav-check/$sid\"; echo \"$file\" | grep -q 'context-loading\\.md$' && touch \"/tmp/claude-nav-check/$sid/context-loading\"; echo \"$file\" | grep -q 'flows\\.md$' && touch \"/tmp/claude-nav-check/$sid/flows\"; echo \"$file\" | grep -q '\\.claude/rules/scripts\\.md$' && touch \"/tmp/claude-nav-check/$sid/scripts-rules\"; exit 0"
           }
         ]
       }

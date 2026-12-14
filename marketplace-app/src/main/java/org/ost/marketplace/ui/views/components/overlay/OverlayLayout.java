@@ -7,6 +7,7 @@ import lombok.Getter;
 
 import java.util.List;
 
+/** Overlay frame with a breadcrumb row, header actions and a content body; links are separated by a chevron. */
 public class OverlayLayout extends Div {
 
     @Getter

@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
+/** Loads SVG resources from the classpath; missing or unreadable files become HTML comments. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class SvgUtil {
 

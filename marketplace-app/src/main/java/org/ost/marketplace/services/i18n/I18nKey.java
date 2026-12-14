@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.ost.platform.advertisement.model.AdKind;
 import org.ost.platform.core.model.ActionType;
 import org.ost.platform.core.model.EntityType;
+import org.ost.platform.promotion.model.PromotionReason;
 import org.ost.platform.providerprofile.model.ProviderKind;
 
 /** Single consolidated enum of all translation keys in the app for type-safe i18n access. */
@@ -166,6 +167,9 @@ public enum I18nKey {
     PROVIDERS_VIEW_NOTIFICATION_REFRESH_ERROR("providers.view.notification.refresh.error"),
     PROVIDERS_VIEW_NOTIFICATION_VALIDATION_FAILED("providers.view.notification.validation.failed"),
     PROVIDERS_VIEW_TOOLTIP_REFRESH_AVAILABLE("providers.view.tooltip.refresh.available"),
+    PROMOTION_REASON_TOP_RATED("promotion.reason.top_rated"),
+    PROVIDERS_SORT_PROMOTED("providers.sort.promoted"),
+    PROVIDERS_FILTER_PROMOTED_ONLY("providers.filter.promotedOnly"),
     PROVIDERS_SORT_CREATED_AT("providers.sort.createdAt"),
     PROVIDERS_SORT_UPDATED_AT("providers.sort.updatedAt"),
     PROVIDERS_FILTER_KIND("providers.filter.kind"),
@@ -439,6 +443,8 @@ public enum I18nKey {
     CHANGES_FIELD_PHONE("changes.field.phone"),
     CHANGES_FIELD_TELEGRAM("changes.field.telegram"),
     CHANGES_FIELD_VIBER("changes.field.viber"),
+    CHANGES_FIELD_MODERATION_STATUS("changes.field.moderation-status"),
+    CHANGES_FIELD_MODERATION_REASON("changes.field.moderation-reason"),
     CHANGES_SETTING_ADS_PAGE_SIZE("audit.changes.setting.adsPageSize"),
     CHANGES_SETTING_USERS_PAGE_SIZE("audit.changes.setting.usersPageSize"),
     CHANGES_SETTING_TIMELINE_PAGE_SIZE("audit.changes.setting.timelinePageSize"),
@@ -563,6 +569,10 @@ public enum I18nKey {
     FEEDBACK_CONFIRM_REPORT_CANCEL_BUTTON("feedback.confirm.report.cancelButton"),
     FEEDBACK_NOTIFICATION_REPORTED("feedback.notification.reported"),
     FEEDBACK_NOTIFICATION_EDIT_WINDOW_CLOSED("feedback.notification.editWindowClosed"),
+    FEEDBACK_NOTIFICATION_HIDDEN("feedback.notification.hidden"),
+    FEEDBACK_NOTIFICATION_NOT_FLAGGABLE("feedback.notification.notFlaggable"),
+    FEEDBACK_NOTIFICATION_STALE_WRITE("feedback.notification.staleWrite"),
+    FEEDBACK_NOTIFICATION_SELF_ACTION_NOT_ALLOWED("feedback.notification.selfActionNotAllowed"),
     FEEDBACK_NOTIFICATION_SAVE_ERROR("feedback.notification.saveError"),
     MAIN_TAB_MODERATION("mainTab.moderation"),
     MODERATION_EMPTY("moderation.empty"),
@@ -623,6 +633,14 @@ public enum I18nKey {
             case SUPPORT -> PROVIDER_KIND_SUPPORT;
         };
     }
+
+    public static I18nKey forPromotionReason(PromotionReason reason) {
+        return switch (reason) {
+            case TOP_RATED -> PROMOTION_REASON_TOP_RATED;
+        };
+    }
+
+
 
     public static I18nKey forEntityType(EntityType entityType) {
         return switch (entityType) {

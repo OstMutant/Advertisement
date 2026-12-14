@@ -26,8 +26,8 @@ public class UserTools {
 
     @McpTool(name = "registerUser",
             description = "Registers a new user account with a name, email and password. No API key is needed. "
-                    + "Registration is rate limited per client address to 5 failed attempts per 15 minutes; the first account ever "
-                    + "registered becomes the administrator. Afterwards issue a bearer API key with issueApiKey, using Basic authentication "
+                    + "Registration is rate limited per client address to 5 failed attempts per 15 minutes; a new account is always "
+                    + "a plain user. Afterwards issue a bearer API key with issueApiKey, using Basic authentication "
                     + "with the email and password. The result has status and item of the new user; no location is returned.",
             annotations = @McpTool.McpAnnotations(title = "Register a user", readOnlyHint = false,
                     destructiveHint = false, idempotentHint = false, openWorldHint = false))
@@ -61,7 +61,7 @@ public class UserTools {
             @McpToolParam(required = false, description = "Only accounts updated at or before this ISO-8601 date-time") String updatedAtEnd,
             @McpToolParam(required = false, description = "Only accounts with an id at or after this value") Long startId,
             @McpToolParam(required = false, description = "Only accounts with an id at or before this value") Long endId,
-            @McpToolParam(required = false, description = "Sort as field,direction with field id, name, email, role, createdAt or updatedAt and direction asc or desc, for example name,asc") String sort) {
+            @McpToolParam(required = false, description = "Sort as field,direction with field id, name, email, role, createdAt or updatedAt and direction asc or desc, for example name,asc; without it the newest changes come first, then the newest created, then id") String sort) {
         int pageNumber = page == null ? 0 : page;
         String path = RestPath.of("/api/users")
                 .param("page", pageNumber)
@@ -123,7 +123,7 @@ public class UserTools {
     @McpTool(name = "getUserHistory",
             description = "Lists the change history of one user account, newest first. Needs the caller's API key; "
                     + "administrators and moderators see every entry, other callers only the entries they authored. "
-                    + "Answers an error when the id is unknown. The result has items and totalCount; each item has a snapshotId "
+                    + "Answers an empty list when nothing is recorded for the id, an unknown or deleted one included. The result has items and totalCount; each item has a snapshotId "
                     + "that getUserHistorySnapshot takes.",
             annotations = @McpTool.McpAnnotations(title = "List user history", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))

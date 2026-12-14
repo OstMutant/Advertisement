@@ -3,6 +3,7 @@ package org.ost.platform.attachment.model;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
+/** Media kinds an attachment can hold, each keyed by its stored content-type value. */
 @Getter
 @RequiredArgsConstructor
 public enum AttachmentMediaContentType {

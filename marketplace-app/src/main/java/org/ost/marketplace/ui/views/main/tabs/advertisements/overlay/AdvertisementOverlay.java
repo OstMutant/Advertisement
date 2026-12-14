@@ -24,14 +24,17 @@ import java.util.function.Consumer;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
+/** Advertisement overlay whose session holds the mode (VIEW, EDIT or CREATE), the ad and the list callbacks. */
 @SpringComponent
 @UIScope
 @RequiredArgsConstructor
 @SuppressWarnings("java:S110")
 public class AdvertisementOverlay extends AbstractEntityOverlay<AdvertisementFormOverlayModeHandler> {
 
+    /** VIEW, EDIT and CREATE; CREATE is the only mode whose session carries no advertisement (ad is null). */
     private enum Mode {VIEW, EDIT, CREATE}
 
+    /** Immutable per-open state; toView, toEdit and withAd derive new sessions, and enteredFromView records whether edit was reached from view. */
     private record OverlaySession(
             Mode mode,
             AdvertisementInfoDto ad,
@@ -84,9 +87,9 @@ public class AdvertisementOverlay extends AbstractEntityOverlay<AdvertisementFor
     @Override
     protected void proceed() {
         if (session.mode() == Mode.EDIT) {
-            applyFreshOrFallback(Optional.ofNullable(currentFormHandler.getSavedInfoDto()),
+            Optional.ofNullable(currentFormHandler.getSavedInfoDto()).ifPresentOrElse(
                     f -> { session = session.withAd(f); session.onUpdated().accept(f); },
-                    this::closeToList);
+                    () -> onPostSaveRefetchMissing(this::closeToList));
         } else {
             session.onListChanged().run();
             closeToList();

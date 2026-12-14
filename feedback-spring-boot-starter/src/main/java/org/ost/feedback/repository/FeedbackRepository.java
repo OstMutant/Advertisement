@@ -8,6 +8,7 @@ import org.ost.feedback.entity.FeedbackComment;
 import org.ost.feedback.entity.FeedbackContent;
 import org.ost.platform.core.StaleWriteException;
 import org.ost.platform.core.model.EntityType;
+import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.feedback.dto.ModerationQueueFilterDto;
 import org.ost.platform.feedback.dto.ModerationQueueItemDto;
 import org.ost.platform.feedback.model.FeedbackModerationStatus;
@@ -26,11 +27,15 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /** Bespoke {@code JdbcClient} queries across all 5 feedback tables; trivial CRUD delegates to the {@code *CrudRepository}s. */
 @Repository
@@ -38,7 +43,7 @@ import java.util.Set;
 @SuppressWarnings("java:S1192")
 public class FeedbackRepository {
 
-    /** Read record joining {@code feedback}+{@code feedback_content}+{@code feedback_rating} -- same fields as {@code FeedbackDto}. */
+    /** Read record joining {@code feedback}+{@code feedback_content}+{@code feedback_rating}: the same fields as {@code FeedbackDto} plus the {@code contentId} of its content row. */
     public record FeedbackView(
             Long id,
             EntityType entityType,
@@ -145,9 +150,7 @@ public class FeedbackRepository {
             JOIN feedback_content c ON c.id = fc.content_id
             """;
 
-    // 'FEEDBACK' branch joins feedback_rating for its own rating; 'COMMENT' branch joins feedback
-    // (aliased ff) ONLY to resolve entity_id here in SQL -- this JOIN is the actual N+1 fix (previously
-    // one findFeedbackById() call per comment, from the orchestrator layer).
+    // 'COMMENT' branch joins feedback (aliased ff) only to resolve entity_id in SQL.
     private static final String MODERATION_QUEUE_CTE = """
             WITH moderation_queue AS (
                 SELECT 'FEEDBACK' AS item_type, f.id, f.entity_id, c.content_text, r.rating,
@@ -185,9 +188,7 @@ public class FeedbackRepository {
         @Override public String sqlExpression() { return "moderation_status"; }
     };
 
-    // Tiebreaker must be (item_type, id) together, never id alone -- id is NOT globally unique
-    // across this UNION ALL (feedback and feedback_comment each have their own independent
-    // sequence), unlike every other *SortMeta in this app which sorts a single real table.
+    // Tiebreaker is (item_type, id) together: id alone is not unique across the UNION ALL.
     private static final List<SortField> MODERATION_QUEUE_SORT_FIELDS = List.of(
             SortField.of(ModerationQueueItemDto.Fields.createdAt, "created_at", Sort.Direction.DESC,
                     SortField.of("itemType", "item_type"), SortField.of("rowId", "id")),
@@ -215,7 +216,7 @@ public class FeedbackRepository {
                 .addValue("entityType", entityType.name())
                 .addValue("entityId", entityId);
         String pageClause = PaginationSqlBuilder.pageLimit(params, pageable);
-        return jdbcClient.sql(VIEW_SELECT + " WHERE f.entity_type = :entityType AND f.entity_id = :entityId ORDER BY c.created_at DESC" + pageClause)
+        return jdbcClient.sql(VIEW_SELECT + " WHERE f.entity_type = :entityType AND f.entity_id = :entityId ORDER BY c.created_at DESC, c.id DESC" + pageClause)
                 .paramSource(params)
                 .query(VIEW_ROW_MAPPER)
                 .list();
@@ -249,6 +250,32 @@ public class FeedbackRepository {
         return feedbackCrud.save(feedback);
     }
 
+    /** Inserts the link row only when {@code entityExists} holds for the owner, which must be built over alias {@code f} and column {@code entity_id}; empty when no row was inserted. */
+    public Optional<Feedback> saveLinkIfEntityExists(@NonNull Feedback feedback, @NonNull SqlPredicate entityExists) {
+        String sql = """
+                INSERT INTO feedback (entity_type, entity_id, author_id, content_id)
+                SELECT :entityType, f.entity_id, :authorId, :contentId
+                FROM (SELECT CAST(:entityId AS BIGINT) AS entity_id) f
+                """ + "WHERE " + entityExists.asCondition() + " RETURNING id";
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("entityType", feedback.getEntityType().name())
+                .addValue("entityId", feedback.getEntityId())
+                .addValue("authorId", feedback.getAuthorId())
+                .addValue("contentId", feedback.getContentId());
+        params.addValues(entityExists.params());
+        return jdbcClient.sql(sql)
+                .paramSource(params)
+                .query(Long.class)
+                .optional()
+                .map(id -> Feedback.builder()
+                        .id(id)
+                        .entityType(feedback.getEntityType())
+                        .entityId(feedback.getEntityId())
+                        .authorId(feedback.getAuthorId())
+                        .contentId(feedback.getContentId())
+                        .build());
+    }
+
     /** Upserts the 1:1 {@code feedback_rating} row for one feedback entry. */
     public void upsertRating(@NonNull Long feedbackId, int rating) {
         jdbcClient.sql("""
@@ -263,8 +290,11 @@ public class FeedbackRepository {
                 .update();
     }
 
-    /** Recomputes {@code avg_rating}/{@code review_count} from {@code feedback}/{@code feedback_rating} and upserts the one {@code feedback_aggregate} row -- caller runs this in the same transaction as the triggering feedback write. */
+    /** Recomputes {@code avg_rating}/{@code review_count} from the visible ({@code NEW}) entries and upserts the one {@code feedback_aggregate} row, after a per-entity lock taken as its own statement. */
     public void upsertAggregate(@NonNull EntityType entityType, @NonNull Long entityId) {
+        jdbcClient.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended(:lockName, 0))) AS t")
+                .param("lockName", "feedback_aggregate:" + entityType.name() + ":" + entityId)
+                .query(Integer.class).single();
         jdbcClient.sql("""
                         INSERT INTO feedback_aggregate (entity_type, entity_id, avg_rating, review_count, updated_at)
                         SELECT :entityType, :entityId, COALESCE(AVG(r.rating), 0), COUNT(*), NOW()
@@ -295,12 +325,35 @@ public class FeedbackRepository {
                 .optional();
     }
 
+    public Set<Long> findEntityIdsWithRatingAtLeast(@NonNull EntityType entityType, double minAverage, int minReviews) {
+        return jdbcClient.sql("""
+                        SELECT entity_id
+                        FROM feedback_aggregate
+                        WHERE entity_type = :entityType AND avg_rating >= :minAverage AND review_count >= :minReviews
+                        """)
+                .paramSource(new MapSqlParameterSource()
+                        .addValue("entityType", entityType.name())
+                        .addValue("minAverage", BigDecimal.valueOf(minAverage))
+                        .addValue("minReviews", minReviews))
+                .query(Long.class)
+                .set();
+    }
+
     /** The single reply to one feedback entry, if any. */
     public Optional<FeedbackCommentView> findCommentByFeedback(@NonNull Long feedbackId) {
         return jdbcClient.sql(COMMENT_VIEW_SELECT + " WHERE fc.feedback_id = :feedbackId")
                 .paramSource(new MapSqlParameterSource().addValue("feedbackId", feedbackId))
                 .query(COMMENT_VIEW_ROW_MAPPER)
                 .optional();
+    }
+
+    /** The replies to the given feedback entries in one query, keyed by feedback id; an entry without a reply has no key. */
+    public Map<Long, FeedbackCommentView> findCommentsByFeedbackIds(@NonNull Collection<Long> feedbackIds) {
+        return jdbcClient.sql(COMMENT_VIEW_SELECT + " WHERE fc.feedback_id = ANY(:feedbackIds)")
+                .paramSource(new MapSqlParameterSource().addValue("feedbackIds", feedbackIds.toArray(new Long[0])))
+                .query(COMMENT_VIEW_ROW_MAPPER)
+                .list().stream()
+                .collect(Collectors.toMap(FeedbackCommentView::feedbackId, Function.identity()));
     }
 
     public Optional<FeedbackCommentView> findCommentViewById(@NonNull Long id) {
@@ -312,6 +365,30 @@ public class FeedbackRepository {
 
     public FeedbackComment saveCommentLink(@NonNull FeedbackComment comment) {
         return feedbackCommentCrud.save(comment);
+    }
+
+    /** Inserts the reply link only when {@code entityExists} holds for the owner of the replied entry, built over alias {@code f} and column {@code entity_id}; empty when the entry or its owner is gone. */
+    public Optional<FeedbackComment> saveCommentLinkIfEntityExists(@NonNull FeedbackComment comment, @NonNull SqlPredicate entityExists) {
+        String sql = """
+                INSERT INTO feedback_comment (content_id, author_id, feedback_id)
+                SELECT :contentId, :authorId, f.id
+                FROM feedback f
+                """ + "WHERE f.id = :feedbackId AND " + entityExists.asCondition() + " RETURNING id";
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("contentId", comment.getContentId())
+                .addValue("authorId", comment.getAuthorId())
+                .addValue("feedbackId", comment.getFeedbackId());
+        params.addValues(entityExists.params());
+        return jdbcClient.sql(sql)
+                .paramSource(params)
+                .query(Long.class)
+                .optional()
+                .map(id -> FeedbackComment.builder()
+                        .id(id)
+                        .contentId(comment.getContentId())
+                        .authorId(comment.getAuthorId())
+                        .feedbackId(comment.getFeedbackId())
+                        .build());
     }
 
     /** Deletes the reply and its own content row -- no FK cascade configured, so both run explicitly. */
@@ -327,7 +404,12 @@ public class FeedbackRepository {
     /** Moves the shared content row from one of the {@code from} statuses to {@code to}; the guard is in the WHERE, zero means the entry was not in an allowed source status. */
     public int transitionModerationStatus(@NonNull Long contentId, @NonNull Set<FeedbackModerationStatus> from, @NonNull FeedbackModerationStatus to) {
         String[] fromNames = from.stream().map(Enum::name).toArray(String[]::new);
-        return jdbcClient.sql("UPDATE feedback_content SET moderation_status = :to WHERE id = :contentId AND moderation_status = ANY(:from)")
+        return jdbcClient.sql("""
+                        UPDATE feedback_content
+                        SET moderation_status = :to,
+                            moderation_reason = CASE WHEN :to = 'NEW' THEN NULL ELSE moderation_reason END
+                        WHERE id = :contentId AND moderation_status = ANY(:from)
+                        """)
                 .paramSource(new MapSqlParameterSource()
                         .addValue("contentId", contentId)
                         .addValue("to", to.name())
@@ -348,7 +430,7 @@ public class FeedbackRepository {
         MapSqlParameterSource params = new MapSqlParameterSource();
         String pageClause = PaginationSqlBuilder.pageLimit(params, pageable);
         params.addValue("status", status.name());
-        return jdbcClient.sql(VIEW_SELECT + " WHERE c.moderation_status = :status ORDER BY c.created_at ASC" + pageClause)
+        return jdbcClient.sql(VIEW_SELECT + " WHERE c.moderation_status = :status ORDER BY c.created_at ASC, c.id ASC" + pageClause)
                 .paramSource(params)
                 .query(VIEW_ROW_MAPPER)
                 .list();
@@ -358,7 +440,7 @@ public class FeedbackRepository {
         MapSqlParameterSource params = new MapSqlParameterSource();
         String pageClause = PaginationSqlBuilder.pageLimit(params, pageable);
         params.addValue("status", status.name());
-        return jdbcClient.sql(COMMENT_VIEW_SELECT + " WHERE c.moderation_status = :status ORDER BY c.created_at ASC" + pageClause)
+        return jdbcClient.sql(COMMENT_VIEW_SELECT + " WHERE c.moderation_status = :status ORDER BY c.created_at ASC, c.id ASC" + pageClause)
                 .paramSource(params)
                 .query(COMMENT_VIEW_ROW_MAPPER)
                 .list();
@@ -395,6 +477,34 @@ public class FeedbackRepository {
                 .update();
         jdbcClient.sql("DELETE FROM feedback_content WHERE id = :contentId")
                 .paramSource(new MapSqlParameterSource().addValue("contentId", contentId))
+                .update();
+    }
+
+    /** Hard-deletes every feedback entry of one owning entity with its reply, rating and content rows, plus the entity's aggregate row -- no FK cascade configured. */
+    public void deleteByEntity(@NonNull EntityType entityType, @NonNull Long entityId) {
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("entityType", entityType.name())
+                .addValue("entityId", entityId);
+        jdbcClient.sql("""
+                        WITH deleted_comments AS (
+                            DELETE FROM feedback_comment
+                            WHERE feedback_id IN (SELECT id FROM feedback WHERE entity_type = :entityType AND entity_id = :entityId)
+                            RETURNING content_id
+                        ), deleted_ratings AS (
+                            DELETE FROM feedback_rating
+                            WHERE feedback_id IN (SELECT id FROM feedback WHERE entity_type = :entityType AND entity_id = :entityId)
+                        ), deleted_feedback AS (
+                            DELETE FROM feedback
+                            WHERE entity_type = :entityType AND entity_id = :entityId
+                            RETURNING content_id
+                        )
+                        DELETE FROM feedback_content
+                        WHERE id IN (SELECT content_id FROM deleted_comments UNION SELECT content_id FROM deleted_feedback)
+                        """)
+                .paramSource(params)
+                .update();
+        jdbcClient.sql("DELETE FROM feedback_aggregate WHERE entity_type = :entityType AND entity_id = :entityId")
+                .paramSource(params)
                 .update();
     }
 
@@ -435,5 +545,19 @@ public class FeedbackRepository {
                 .paramSource(params)
                 .query(Long.class)
                 .single();
+    }
+
+    public List<Long> findExistingFeedbackIds(@NonNull Long[] ids) {
+        return jdbcClient.sql("SELECT id FROM feedback WHERE id = ANY(:ids)")
+                .paramSource(new MapSqlParameterSource("ids", ids))
+                .query(Long.class)
+                .list();
+    }
+
+    public List<Long> findExistingCommentIds(@NonNull Long[] ids) {
+        return jdbcClient.sql("SELECT id FROM feedback_comment WHERE id = ANY(:ids)")
+                .paramSource(new MapSqlParameterSource("ids", ids))
+                .query(Long.class)
+                .list();
     }
 }

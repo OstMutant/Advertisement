@@ -8,14 +8,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.Properties;
 
-/**
- * Reads the repo-root {@code .env} file — the single source of truth shared with Docker Compose
- * (which loads it natively) for values like the Postgres image tag, so the two never drift apart.
- * Locates the file by walking up from the JVM's working directory, so it resolves correctly
- * regardless of whether the build is launched from the repo root, a module subdirectory, or an
- * IDE test runner (which commonly sets the working directory to the module, not the reactor
- * root).
- */
+/** Reads the repo-root .env file by walking up from the working directory, shared with Docker Compose. */
 final class SharedEnvConfig {
 
     private static final int MAX_PARENT_LEVELS = 5;
@@ -27,12 +20,7 @@ final class SharedEnvConfig {
         return require(key, new File("").getAbsoluteFile());
     }
 
-    /**
-     * Package-visible overload taking an explicit starting directory instead of always resolving
-     * the JVM's actual working directory -- exists so {@code SharedEnvConfigTest} can exercise
-     * the walk-up logic against isolated {@code @TempDir} trees. {@link #require(String)} is the
-     * only entry point real callers use.
-     */
+    /** Overload taking an explicit start directory, used by SharedEnvConfigTest to exercise the walk-up logic. */
     static String require(String key, @NonNull File startDir) {
         Properties properties = load(startDir);
         String value = properties.getProperty(key);

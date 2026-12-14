@@ -12,8 +12,11 @@ Java package root: `org.ost.user`
 
 ## What it owns
 
-See `user-spring-boot-starter/README.md`'s "Key classes" table for the class list and one-line
-roles — not restated here. `UserPreferences` is table-only (no entity —
+The class list and one-line roles (entities, key services, contracts) are generated from the code:
+see the `user-spring-boot-starter` node on the module page of
+[`architecture-map.html`](../../docs/architecture/architecture-map.html) and in
+[`architecture-model.json`](../../docs/architecture/data/architecture-model.json), not restated here.
+`UserPreferences` is table-only (no entity —
 `UserPreferencesRepository` uses raw `JdbcClient`); `UserSettingsChangedHook` implementations
 fire on settings change.
 
@@ -24,7 +27,7 @@ fire on settings change.
 ## Schema
 
 Liquibase changelog: `db/user-changelog/user-changelog-master.xml`  
-Tables: `user_information` (auth only — email, password hash, role, name), `user_preferences`
+Tables: `user_information` (auth only — email stored lower-case and kept so by a check constraint, password hash, role, name), `user_preferences`
 (locale + settings JSONB, one row per actor, keyed by `actor_id` with no FK — matches this
 codebase's actor-reference-column convention, e.g. `advertisement.created_by`)
 
@@ -40,23 +43,25 @@ codebase's actor-reference-column convention, e.g. `advertisement.created_by`)
   `.claude/nav/adr-index.md` for both the `UserDto`/consumer-repointing side and the
   starter-module-level port-split rationale.
 - `@EnableJdbcRepositories(basePackages = "org.ost.user.repository")` declared in `UserAutoConfiguration`.
-- First registered user is auto-promoted to `ADMIN` role — enforced in `UserService`.
-- `@PreAuthorize` must NOT be placed at class level on service beans — see marketplace-app/CLAUDE.md.
+- Registration never creates an administrator: `UserService.register` always saves a `USER`. The one `ADMIN` account is inserted once by changeSet `02-bootstrap-administrator` of `01-user-schema.xml` when `marketplace.registration.bootstrap-admin-email` and `bootstrap-admin-password-hash` (`RegistrationProperties`, a bcrypt hash; required in the `prod` profile as `ADMIN_EMAIL` and `ADMIN_PASSWORD_HASH`, set in `application-dev.yml` for development) are configured and the user table is empty; with them unset the changeSet is recorded as run and nothing is created. A reset database must be recreated through Liquibase (a schema drop), because a truncate leaves the changeset marked as run. A further administrator is made by an administrator.
+- The last active administrator cannot be deleted or demoted: `UserService.delete` takes a transaction-scoped advisory lock (`UserRepository.lockAdministrators`) first, and `UserService.save` does when the new role is not `ADMIN`; after the lock the stored target is read and `LastAdministratorException` (`platform-commons`) is thrown when it is an administrator and no other active one exists, so two administrators removing each other at once cannot leave none. The REST adapter answers 409. See `.claude/nav/adr-index.md` for the lock rule.
+- `@PreAuthorize` must NOT be placed at class level on service beans — see `.claude/rules/marketplace-app.md`.
 - `passwordEncoder()` bean in `UserAutoConfiguration` uses
   `PasswordEncoderFactories.createDelegatingPasswordEncoder()` (not a raw `BCryptPasswordEncoder`)
   so stored hashes carry an algorithm prefix (`{bcrypt}`) and future algorithm migration doesn't
   require a data rewrite.
 - `UserService.register(dto, clientIp)` takes the caller's IP as a plain `String` (never
   `HttpServletRequest`) to stay transport-agnostic — marketplace-app extracts
-  `request.getRemoteAddr()` and passes it down. Rate-limited via an in-memory Caffeine cache
-  (5 failures / 15 min), counting only `DuplicateKeyException` failures — never successful
-  registrations (see `.claude/nav/adr-index.md`).
+  `request.getRemoteAddr()` and passes it down. Rate-limited by two in-memory
+  limiters per address: 5 `DuplicateKeyException` failures / 15 min, and successful registrations
+  capped by `marketplace.registration.max-per-hour` (default 10 / hour; a failed duplicate does not
+  count toward it); the hourly check runs under the lock `UserRepository.lockRegistrations` takes, so check and record are one critical section per instance (see `.claude/nav/adr-index.md`).
 - `User.version` (`@Version`) is used by `UserRepository.save()` (registration, via
   `UserCrudRepository`). The real profile-edit path (`UserService.save()` →
   `UserRepository.updateProfile()`) goes through a second, narrower entity —
   `UserEditableFields` (`id`, `name`, `role`, `updatedAt`, `version` — no `email`/`passwordHash`,
   named for the restricted-column-set it represents, not "profile" — that word is reserved for
-  F-04's provider-profile concept) — mapped to the same `user_information` table via its own
+  the provider-profile concept) — mapped to the same `user_information` table via its own
   `UserEditableFieldsCrudRepository`. Spring Data JDBC's native `@Version` handling applies (throws
   `OptimisticLockingFailureException` on a version mismatch, same as `Advertisement`/`Taxon`,
   caught at the repository boundary and rethrown as `StaleWriteException`), and
@@ -77,6 +82,5 @@ codebase's actor-reference-column convention, e.g. `advertisement.created_by`)
   `OptimisticLockingFailureException`, rethrown as `StaleWriteException` at the repository
   boundary, same as `User.version`/`UserEditableFields` above.
   Deliberately does **not** reuse the row's shared `user_information.version` — that would couple
-  a settings save to an unrelated profile-name edit in another tab. The original design and its
-  later supersession — `settings`/`locale` now live in their own `user_preferences` table, not on
-  `user_information` — are both recorded in `.claude/nav/adr-index.md`.
+  a settings save to an unrelated profile-name edit in another tab. `settings`/`locale` live in
+  their own `user_preferences` table, not on `user_information` — see `.claude/nav/adr-index.md`.

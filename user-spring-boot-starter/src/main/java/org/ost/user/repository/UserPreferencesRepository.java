@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -91,8 +92,8 @@ public class UserPreferencesRepository {
                                  log.debug("settings IS NULL for actorId={}, using defaults", actorId);
                                  return UserSettingsDto.defaultSettings();
                              });
-        } catch (Exception ex) {
-            log.warn("Failed to load settings for actorId={}, using defaults", actorId, ex);
+        } catch (JacksonException ex) {
+            log.warn("Unreadable settings for actorId={}, using defaults", actorId, ex);
             return UserSettingsDto.defaultSettings();
         }
     }

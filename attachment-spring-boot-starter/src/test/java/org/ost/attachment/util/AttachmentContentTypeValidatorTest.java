@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+/** Covers magic-byte matching per allowed content type and rejection of disallowed or mismatched uploads. */
 class AttachmentContentTypeValidatorTest {
 
     private static final byte[] JPEG_BYTES = {
@@ -64,8 +65,19 @@ class AttachmentContentTypeValidatorTest {
     void validate_allowedTypeWithMatchingBytes_returnsReadableStream(String contentType, String fixture, String filename)
             throws Exception {
         byte[] bytes = bytesFor(fixture);
-        InputStream validated = AttachmentContentTypeValidator.validate(new ByteArrayInputStream(bytes), filename, contentType);
-        assertThat(validated.readAllBytes()).isEqualTo(bytes);
+        AttachmentContentTypeValidator.Validated validated =
+                AttachmentContentTypeValidator.validate(new ByteArrayInputStream(bytes), filename, contentType);
+        assertThat(validated.contentType()).isEqualTo(contentType);
+        assertThat(validated.stream().readAllBytes()).isEqualTo(bytes);
+    }
+
+    @Test
+    void validate_declaredTypeDiffersFromAnAllowedDetectedType_reportsTheDetectedType() throws Exception {
+        byte[] bytes = bytesFor("PNG");
+        AttachmentContentTypeValidator.Validated validated =
+                AttachmentContentTypeValidator.validate(new ByteArrayInputStream(bytes), "photo.png", "image/jpeg");
+        assertThat(validated.contentType()).isEqualTo("image/png");
+        assertThat(validated.stream().readAllBytes()).isEqualTo(bytes);
     }
 
     @Test
@@ -82,7 +94,7 @@ class AttachmentContentTypeValidatorTest {
         TrackingInputStream stream = new TrackingInputStream(HTML_BYTES);
         assertThatThrownBy(() -> AttachmentContentTypeValidator.validate(stream, "photo.jpg", "image/jpeg"))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("does not match its declared type");
+                .hasMessageContaining("is not an allowed type");
         assertThat(stream.closed).isTrue();
     }
 
@@ -101,6 +113,7 @@ class AttachmentContentTypeValidatorTest {
                 .hasMessageContaining("Unsupported attachment content type");
     }
 
+    /** Input stream whose read always throws an IOException, so the validator's read-failure path is exercised. */
     private static final class ThrowingInputStream extends InputStream {
         @Override
         public int read() throws IOException {
@@ -108,6 +121,7 @@ class AttachmentContentTypeValidatorTest {
         }
     }
 
+    /** Input stream whose close always throws, so the test checks the type error survives a failed close. */
     private static final class CloseFailingInputStream extends FilterInputStream {
         private CloseFailingInputStream(byte[] bytes) {
             super(new ByteArrayInputStream(bytes));
@@ -119,6 +133,7 @@ class AttachmentContentTypeValidatorTest {
         }
     }
 
+    /** Input stream that records whether close() was called. */
     private static final class TrackingInputStream extends FilterInputStream {
         private boolean closed = false;
 

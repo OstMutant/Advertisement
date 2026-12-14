@@ -1,7 +1,5 @@
 package org.ost.attachment.repository;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
@@ -12,6 +10,8 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -63,9 +63,12 @@ public class AttachmentSnapshotRepository {
                          .optional();
     }
 
-    public Optional<List<String>> getUrlsById(@NonNull Long id) {
-        return jdbcClient.sql("SELECT attachment_urls FROM attachment_snapshot WHERE id = :id")
-                         .param("id", id)
+    public Optional<List<String>> getUrlsById(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull Long id) {
+        return jdbcClient.sql("SELECT attachment_urls FROM attachment_snapshot WHERE id = :id AND entity_type = :entityType AND entity_id = :entityId")
+                         .paramSource(new MapSqlParameterSource()
+                                 .addValue("id",         id)
+                                 .addValue("entityType", entityType.name())
+                                 .addValue("entityId",   entityId))
                          .query(URLS_ROW_MAPPER)
                          .optional();
     }

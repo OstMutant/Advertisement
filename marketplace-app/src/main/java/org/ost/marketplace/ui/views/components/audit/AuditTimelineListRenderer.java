@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+/** Resolves actor names and entity existence once per list, then builds each row with a fresh row renderer. */
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor

@@ -14,9 +14,9 @@
  *     the filter, own row has no delete button, own account delete answers 403": filter by e-mail -> cancel delete -> row still visible -> confirm delete -> row
  *     gone -> filter clear -> e-mail search finds no row; the administrator's own row has no delete
  *     button while another row has one, and the REST delete of the own account answers 403.
- * Usage: run via the Playwright test runner -- `bash /app/playwright/run.sh 07-marketplace-
+ * Usage: run via the Playwright test runner -- `bash playwright/run.sh 07-marketplace-
  *   delete-flow --ux` (runs alone or with any other spec), or as part of the full e2e suite
- *   (`bash /app/playwright/run.sh e2e --ux`).
+ *   (`bash playwright/run.sh e2e --ux`).
  * Uses: @playwright/test.
  * Env: None.
  * Input: ./_fixtures (test, expect, pageAs, userAccount, adminAccount, createUser, unique),

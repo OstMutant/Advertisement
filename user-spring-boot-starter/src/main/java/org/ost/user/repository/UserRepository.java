@@ -6,6 +6,7 @@ import org.ost.platform.core.StaleWriteException;
 import org.ost.platform.user.dto.UserDto;
 import org.ost.platform.user.dto.UserFilterDto;
 import org.ost.platform.user.dto.UserProfileDto;
+import org.ost.platform.user.model.EmailAddress;
 import org.ost.platform.user.model.Role;
 import org.ost.query.filter.SqlBoundFilter;
 import org.ost.query.filter.SqlCondition;
@@ -32,7 +33,7 @@ import java.util.stream.Collectors;
 import static org.ost.platform.user.dto.UserFilterDto.Fields.*;
 import static org.ost.query.filter.SqlCondition.*;
 
-/** Bespoke {@code JdbcClient} queries for {@code user_information} (filtering/sorting/pagination); trivial CRUD delegates to {@link UserCrudRepository}. */
+/** Bespoke {@code JdbcClient} queries and advisory locks for {@code user_information}; trivial CRUD delegates to {@link UserCrudRepository} and the editable-fields repository. */
 @Repository
 @RequiredArgsConstructor
 @SuppressWarnings("java:S1192")
@@ -69,6 +70,9 @@ public class UserRepository {
             SqlBoundFilter.of(email, "u.email", SqlCondition::equalsTo)
     ));
 
+    private static final long REGISTRATION_LOCK_KEY = 7_405_902_118L;
+    private static final long ADMINISTRATOR_LOCK_KEY = 7_405_902_119L;
+
     private final JdbcClient jdbcClient;
     private final UserCrudRepository crud;
     private final UserEditableFieldsCrudRepository editableFieldsCrud;
@@ -83,11 +87,18 @@ public class UserRepository {
     public Optional<User> findById(@NonNull Long id)    { return crud.findById(id); }
     public void deleteById(@NonNull Long id)            { crud.deleteById(id); }
 
+    public Optional<User> findActiveById(@NonNull Long id) {
+        return jdbcClient.sql("SELECT id, name, email, role, password_hash, created_at, updated_at, version FROM user_information WHERE id = :id AND deleted_at IS NULL")
+                .paramSource(new MapSqlParameterSource("id", id))
+                .query(ROW_MAPPER)
+                .optional();
+    }
+
     private static final List<SortField> SORT_FIELDS = List.of(
             SortField.of(UserDto.Fields.id,        "u.id"),
-            SortField.of(UserDto.Fields.name,      "u.name"),
-            SortField.of(UserDto.Fields.email,     "u.email"),
-            SortField.of(UserDto.Fields.role,      "u.role"),
+            SortField.of(UserDto.Fields.name,      "u.name",  SortField.of(UserDto.Fields.id, "u.id")),
+            SortField.of(UserDto.Fields.email,     "u.email", SortField.of(UserDto.Fields.id, "u.id")),
+            SortField.of(UserDto.Fields.role,      "u.role",  SortField.of(UserDto.Fields.id, "u.id")),
             SortField.of(UserDto.Fields.createdAt, "u.created_at", SortField.of(UserDto.Fields.id, "u.id")),
             SortField.of(UserDto.Fields.updatedAt, "u.updated_at", SortField.of(UserDto.Fields.id, "u.id")));
 
@@ -105,15 +116,42 @@ public class UserRepository {
         return jdbcClient.sql(sql).paramSource(params).query(Long.class).single();
     }
 
-    public Optional<User> findByEmail(@NonNull String email) {
+    /** Serializes registrations until the transaction ends, so the hourly limit check and its record are one critical section. */
+    public void lockRegistrations() {
+        jdbcClient.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(:key)) AS t")
+                .param("key", REGISTRATION_LOCK_KEY)
+                .query(Integer.class).single();
+    }
+
+    /** Serializes every change that can reduce the set of active administrators until the transaction ends, so the count read after it is not stale. */
+    public void lockAdministrators() {
+        jdbcClient.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(:key)) AS t")
+                .param("key", ADMINISTRATOR_LOCK_KEY)
+                .query(Integer.class).single();
+    }
+
+    public long countActiveAdministratorsExcluding(@NonNull Long id) {
+        return jdbcClient.sql("SELECT COUNT(*) FROM user_information WHERE role = 'ADMIN' AND deleted_at IS NULL AND id <> :id")
+                .param("id", id)
+                .query(Long.class).single();
+    }
+
+    public List<Long> findIdsByName(@NonNull String name) {
+        var params = new MapSqlParameterSource();
+        String sql = "SELECT u.id FROM user_information u%s"
+                .formatted(FILTER.build(params, UserFilterDto.builder().name(name).build(), " WHERE "));
+        return jdbcClient.sql(sql).paramSource(params).query(Long.class).list();
+    }
+
+    public Optional<User> findByEmail(@NonNull EmailAddress email) {
         var params = new MapSqlParameterSource();
         String sql = "SELECT id, name, email, role, password_hash, created_at, updated_at, version FROM user_information u WHERE u.deleted_at IS NULL%s"
-                .formatted(EMAIL_FILTER.build(params, email, " AND "));
+                .formatted(EMAIL_FILTER.build(params, email.value(), " AND "));
         return jdbcClient.sql(sql).paramSource(params).query(ROW_MAPPER).optional();
     }
 
-    public void softDelete(@NonNull Long id, @NonNull Long deletedByUserId) {
-        jdbcClient.sql("UPDATE user_information SET deleted_at = NOW(), deleted_by = :deletedBy WHERE id = :id AND deleted_at IS NULL")
+    public int softDelete(@NonNull Long id, @NonNull Long deletedByUserId) {
+        return jdbcClient.sql("UPDATE user_information SET deleted_at = NOW(), deleted_by = :deletedBy WHERE id = :id AND deleted_at IS NULL")
                   .paramSource(new MapSqlParameterSource()
                           .addValue("id",        id)
                           .addValue("deletedBy", deletedByUserId))

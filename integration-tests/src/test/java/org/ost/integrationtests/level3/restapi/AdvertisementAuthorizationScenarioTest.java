@@ -18,7 +18,7 @@ class AdvertisementAuthorizationScenarioTest extends AbstractRestApiScenarioTest
 
     @Test
     void nonOwner_editingAnotherUsersAdvertisement_getsRealForbidden() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
 
         String createBody = """
@@ -44,7 +44,7 @@ class AdvertisementAuthorizationScenarioTest extends AbstractRestApiScenarioTest
 
     @Test
     void staleVersion_onRealConcurrentEdit_getsRealPreconditionFailed() throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey("Owner");
+        RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         String createBody = """
                 {"title":"Original","description":"Desc","adKind":"OFFER"}""";
         String createResponse = mockMvc.perform(post("/api/advertisements")

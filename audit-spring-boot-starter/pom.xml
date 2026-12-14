@@ -45,8 +45,9 @@
             <artifactId>spring-boot-liquibase</artifactId>
         </dependency>
 
+        <!-- Serializes audit snapshots to and from the audit_log snapshot_data JSONB column. -->
         <dependency>
-            <groupId>com.fasterxml.jackson.core</groupId>
+            <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
         </dependency>
 
@@ -78,12 +79,7 @@
                             <rules>
                                 <bannedDependencies>
                                     <excludes>
-                                        <exclude>org.ost:audit-spring-boot-starter</exclude>
-                                        <exclude>org.ost:attachment-spring-boot-starter</exclude>
-                                        <exclude>org.ost:user-spring-boot-starter</exclude>
-                                        <exclude>org.ost:advertisement-spring-boot-starter</exclude>
-                                        <exclude>org.ost:taxon-spring-boot-starter</exclude>
-                                        <exclude>org.ost:provider-profile-spring-boot-starter</exclude>
+                                        <exclude>org.ost:*-spring-boot-starter</exclude>
                                     </excludes>
                                     <message>Starters must not depend on each other directly (see
                                         .claude/rules.md "Module Import Rules"). Use

@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.function.IntConsumer;
 import java.util.stream.IntStream;
 
+/** Clickable thumbnail strip for the card lightbox, with the current item's thumbnail highlighted. */
 class CardLightboxStrip extends Div {
 
     CardLightboxStrip(List<AttachmentItemDto> attachments) {

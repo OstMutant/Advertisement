@@ -2,10 +2,7 @@ package org.ost.query.filter;
 
 import lombok.RequiredArgsConstructor;
 
-/**
- * SQL comparison operators used by {@link SqlCondition} to format WHERE clause fragments.
- * Each variant holds a printf-style template: {@code %s} is the SQL expression, {@code :%s} the named param.
- */
+/** SQL comparison operators; each template's first %s is the SQL expression and the second the named parameter. */
 @RequiredArgsConstructor
 enum SqlOperator {
     EQUALS          ("%s = :%s"),

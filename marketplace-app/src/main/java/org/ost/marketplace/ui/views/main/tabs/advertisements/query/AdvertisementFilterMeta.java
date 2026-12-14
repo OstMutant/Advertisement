@@ -19,6 +19,7 @@ import static org.ost.platform.advertisement.dto.AdvertisementFilterDto.Fields.*
 import static org.ost.marketplace.ui.views.utils.SupportUtil.nullIfBlank;
 import static org.ost.marketplace.ui.query.utils.TimeZoneUtil.toInstant;
 
+/** Filter field metadata for the advertisement query bar, keyed by typed Fields.* constants, with created-at range validation. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class AdvertisementFilterMeta {
 

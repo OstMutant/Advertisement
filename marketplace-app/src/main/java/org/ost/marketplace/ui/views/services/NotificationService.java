@@ -19,22 +19,19 @@ import org.springframework.stereotype.Service;
 
 import static org.ost.marketplace.services.i18n.I18nKey.NOTIFICATION_CLOSE_TOOLTIP;
 
+/** Shows bottom-end toasts; calls from outside the UI thread are marshalled onto it via ui.access(). */
 @Service
 @RequiredArgsConstructor
 public class NotificationService {
 
     private final I18nService i18n;
 
-    /**
-     * Convenience method for success notifications
-     */
+    /** Shows a localized success notification. */
     public void success(@NonNull I18nKey key, Object... args) {
         show(NotificationType.SUCCESS, key, args);
     }
 
-    /**
-     * Convenience method for error notifications
-     */
+    /** Shows a localized error notification. */
     public void error(@NonNull I18nKey key, Object... args) {
         show(NotificationType.ERROR, key, args);
     }
@@ -43,8 +40,7 @@ public class NotificationService {
         show(NotificationType.ERROR, message);
     }
 
-    /** Fixed, localized notification for a denied authorization check -- never shows the raw
-     *  exception message, which carries internal actor/owner ids. */
+    /** Fixed localized error for a denied authorization check; never shows the raw exception message, which carries internal ids. */
     public void accessDenied() {
         error(I18nKey.COMMON_NOTIFICATION_ACCESS_DENIED);
     }
@@ -93,6 +89,7 @@ public class NotificationService {
         return layout;
     }
 
+    /** SUCCESS auto-closes after 5 seconds, while ERROR uses duration 0 and stays open until dismissed. */
     @Getter
     @RequiredArgsConstructor
     public enum NotificationType {

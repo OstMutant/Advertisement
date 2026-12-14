@@ -14,7 +14,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
-import org.springframework.context.annotation.DependsOn;
 import org.springframework.data.jdbc.repository.config.EnableJdbcRepositories;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.SchedulingConfigurer;
@@ -35,7 +34,6 @@ public class AdvertisementAutoConfiguration {
 
     @Bean("advertisementLiquibase")
     @ConditionalOnMissingBean(name = "advertisementLiquibase")
-    @DependsOn("userLiquibase")
     public SpringLiquibase advertisementLiquibase(DataSource dataSource) {
         SpringLiquibase liq = new SpringLiquibase();
         liq.setDataSource(dataSource);

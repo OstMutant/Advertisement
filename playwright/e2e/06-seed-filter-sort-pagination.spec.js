@@ -19,15 +19,16 @@
  *     full -> change all three sizes (5/6/7) -> worker user's own grid still shows 20 -> activity
  *     (all three fields, breadcrumb chain) -> ads grid (1-5) -> users grid (1-7) -> providers field
  *     round-trips (6) -> restore -> activity (>=2 rows) -> ads and users grids (1-20) -> providers
- *     field (20) -> an unsaved edit survives a trip into history and back.
+ *     field (20) -> an unsaved edit survives a trip into history and back ->
+ *     a second save without closing the overlay succeeds.
  *   - "administrator verifies timeline of own actors -- ...": seed 55 picker users, an actor with
  *     20 ads and one ad update, and a second actor with a 100-character name -> actor filter found
  *     by scrolling the narrowed picker grid (23 rows) -> ADVERTISEMENT (21) and USER (1) type
  *     filters -> CREATED (22) and UPDATED (1) action filters -> second actor chip (25) -> chip
  *     removal (23) -> pagination of 23.
- * Usage: run via the Playwright test runner -- `bash /app/playwright/run.sh 06-seed-filter-sort-
+ * Usage: run via the Playwright test runner -- `bash playwright/run.sh 06-seed-filter-sort-
  *   pagination --full --ux` (runs alone or with any other spec), or as part of the full e2e suite
- *   with the --full flag (`bash /app/playwright/run.sh e2e --full --ux`); omitted from a plain
+ *   with the --full flag (`bash playwright/run.sh e2e --full --ux`); omitted from a plain
  *   `e2e --ux` run.
  * Uses: @playwright/test.
  * Env: PW_FULL -- when unset/falsy, this entire spec file's describe block is skipped. PW_SCREENSHOTS
@@ -67,8 +68,9 @@ const {
   fillText, fillNumber, fillRole, fillCategory, fillCity, fillAdKind,
   getRow,
   verifyPagination, verifyDateRangeFilters, verifySortColumn, verifySortColumnChanges,
+  assertSortStatusLine,
 } = require('./_flows/filter.flow');
-const { changePageSizes, openHistory, closeHistory, restoreLatestFromActivity, getPageSizes, pageSizeField } = require('./_flows/settings.flow');
+const { changePageSizes, saveAdsPageSizeAgain, openHistory, closeHistory, restoreLatestFromActivity, getPageSizes, pageSizeField } = require('./_flows/settings.flow');
 const { openTimelineTab, openTimelineFilter, assertActorPickerVisible, assertAllRowsHaveType, assertAllRowsHaveAction, fillEntityType, fillActionType, fillActorPicker, removeActorChip, actorChipCount, TIMELINE_BLOCK } = require('./_flows/timeline.flow');
 const { goToNextPage } = require('./_flows/filter.flow');
 
@@ -160,6 +162,7 @@ test.describe('Seed data and query validation', () => {
     await page.getByRole('tab', { name: /Advertisements|Оголошення/i }).click();
     await page.locator(ADV_ITEM).first().waitFor({ timeout: 8000 });
 
+    await assertSortStatusLine(page, '↕️ Sort: Updated At (Descending), Created At (Descending)');
     await openQueryPanel(page, ADV_BLOCK);
     await screenshot(page, 'adv-filter-panel-open');
 
@@ -245,6 +248,7 @@ test.describe('Seed data and query validation', () => {
     await page.getByRole('tab', { name: /Users|Користувачі/i }).click();
     await page.locator(USER_ITEM).first().waitFor({ timeout: 8000 });
 
+    await assertSortStatusLine(page, '↕️ Sort: Updated At (Descending), Created At (Descending)');
     await openQueryPanel(page, USER_BLOCK);
     await screenshot(page, 'user-filter-panel-open');
 
@@ -364,7 +368,7 @@ test.describe('Seed data and query validation', () => {
 
   // ── settings page sizes, activity verification, restore ───────────────────
 
-  test('new administrator changes page sizes — activity diff, ads/users grids reflect sizes, providers field persists, restore defaults, no cross-session bleed', async ({ request, adminKey, createUser, userAccount, pageAs, unique }) => {
+  test('new administrator changes page sizes — activity diff, ads/users grids reflect sizes, providers field persists, restore defaults, unsaved edit survives history, repeated save, no cross-session bleed', async ({ request, adminKey, createUser, userAccount, pageAs, unique }) => {
     test.setTimeout(3 * 60 * 1000);
     const { label, slug } = seedLabel(unique);
     await createPlainAds(request, adminKey, `${label} Page Ad`, PAGE_FILL);
@@ -479,6 +483,8 @@ test.describe('Seed data and query validation', () => {
     await page.locator('.base-overlay.overlay--visible').getByRole('button', { name: /зберегти|save/i }).click();
     await page.locator('vaadin-notification-card').first().waitFor({ timeout: 8000 });
     await closeNotification(page);
+    // A second save without closing the overlay must not hit a stale version.
+    await saveAdsPageSizeAgain(page, 16);
     await screenshot(page, 'settings-history-trip-preserves-unsaved-edit');
   });
 
@@ -505,6 +511,7 @@ test.describe('Seed data and query validation', () => {
 
     const page = await pageAs(adminAccount);
     await openTimelineTab(page);
+    await assertSortStatusLine(page, '↕️ Sort: Date (Descending)');
     await openTimelineFilter(page);
     await assertActorPickerVisible(page, expect, true);
 

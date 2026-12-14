@@ -100,7 +100,7 @@ as-is.
   item 2 / `marketplace-app/DECISIONS.md` ADR-036 — the immediate parameter-binding fix that
   prompted this discussion; solves a different, narrower problem (one query's parameter shape, not
   overall table growth).
-- [improvement-052](improvement-052-first-admin-registration-toctou-race.md) — same
+- [improvement-052](../completed/tasks/improvement-052-first-admin-registration-toctou-race.md) — same
   "extracted from a discussion, deliberately deferred with an explicit trigger" shape.
 
 ## Sources consulted (2026-07-15)

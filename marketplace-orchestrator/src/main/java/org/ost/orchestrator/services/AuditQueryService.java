@@ -42,8 +42,7 @@ public class AuditQueryService {
 
     /** A privileged user reads any snapshot; anyone else only one that appears in their own visible activity of the entity. */
     public <T extends AuditableSnapshot> Optional<AuditSnapshotContentDto<T>> getSnapshotContent(
-            @NonNull Long actingUserId, @NonNull Long entityId, @NonNull Long snapshotId,
-            @NonNull EntityType entityType, @NonNull Class<T> targetClass) {
+            @NonNull Long actingUserId, @NonNull EntityType entityType, @NonNull Long entityId, @NonNull Long snapshotId, @NonNull Class<T> targetClass) {
         if (!authorizationService.isPrivileged(actingUserId)) {
             boolean visible = getEntityActivity(actingUserId, entityType, entityId).stream()
                     .anyMatch(item -> snapshotId.equals(item.snapshotId()));
@@ -51,7 +50,7 @@ public class AuditQueryService {
                 throw new AccessDeniedException("User " + actingUserId + " may not read snapshot " + snapshotId);
             }
         }
-        return auditPortFactory.findIfAvailable().flatMap(p -> p.getSnapshotContent(snapshotId, entityType, targetClass));
+        return auditPortFactory.findIfAvailable().flatMap(p -> p.getSnapshotContent(entityType, entityId, snapshotId, targetClass));
     }
 
     public List<AuditTimelineItemDto<AuditableSnapshot>> getTimelinePage(

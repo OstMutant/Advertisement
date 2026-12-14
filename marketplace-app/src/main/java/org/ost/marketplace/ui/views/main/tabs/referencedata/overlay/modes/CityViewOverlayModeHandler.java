@@ -14,12 +14,14 @@ import org.springframework.context.annotation.Scope;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
+/** Read-only view of a city taxon; the edit action is delegated to the onEdit callback in Parameters. */
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor
 public class CityViewOverlayModeHandler extends AbstractTaxonViewOverlayModeHandler
         implements Configurable<CityViewOverlayModeHandler, CityViewOverlayModeHandler.Parameters> {
 
+    /** All three fields are @NonNull: the view requires its city plus edit and close callbacks, with no save path. */
     @Value
     @lombok.Builder
     public static class Parameters {

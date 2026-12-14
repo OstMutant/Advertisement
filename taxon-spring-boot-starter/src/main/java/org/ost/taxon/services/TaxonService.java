@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.ost.platform.audit.spi.AuditPort;
 import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.taxon.dto.TaxonSnapshotDto;
+import org.ost.platform.taxon.model.TaxonDeletedException;
 import org.ost.platform.taxon.model.TaxonNotDeletedException;
 import org.ost.platform.taxon.model.TaxonType;
 import org.ost.taxon.config.TaxonProperties;
@@ -36,6 +37,8 @@ public class TaxonService {
     private final TaxonProperties            properties;
     private final ComponentFactory<AuditPort> auditPortFactory;
 
+    // ── Lifecycle & translations ─────────────────────────────────────────────
+
     @Transactional
     public Taxon create(@NonNull TaxonType type, String code,
                         @NonNull Map<Locale, TaxonTranslationData> translations,
@@ -62,13 +65,14 @@ public class TaxonService {
         log.info("Taxon update: id={}", id);
         validateTranslations(translations);
         Taxon existing = taxonRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Taxon not found: " + id));
+                .orElseThrow(() -> new NoSuchElementException("Taxon not found: " + id));
+        if (existing.getDeletedAt() != null) {
+            throw new TaxonDeletedException("Taxon " + id + " is deleted");
+        }
         Taxon updated = Taxon.builder()
                 .id(existing.getId())
                 .type(existing.getType())
                 .code(existing.getCode())
-                .deletedAt(existing.getDeletedAt())
-                .deletedBy(existing.getDeletedBy())
                 .createdAt(existing.getCreatedAt())
                 .createdBy(existing.getCreatedBy())
                 .updatedBy(actorId)
@@ -98,18 +102,19 @@ public class TaxonService {
     @Transactional
     public void restore(@NonNull Long id, Long actorId) {
         log.info("Taxon restore: id={}", id);
-        Taxon taxon = taxonRepository.findByIds(Set.of(id)).stream().findFirst()
+        taxonRepository.findByIds(Set.of(id)).stream().findFirst()
                 .orElseThrow(() -> new NoSuchElementException("Taxon " + id + " not found"));
-        if (taxon.getDeletedAt() == null) {
+        if (taxonRepository.restore(id) == 0) {
             throw new TaxonNotDeletedException("Taxon " + id + " is not deleted");
         }
-        taxonRepository.restore(id);
         if (actorId != null) {
             List<TaxonTranslation> translations = translationRepository.findAllByTaxonId(id);
             TaxonSnapshotDto snapshot = buildSnapshotFromTranslations(translations);
             auditPortFactory.ifAvailable(p -> p.captureRestore(id, snapshot, actorId));
         }
     }
+
+    // ── Query ────────────────────────────────────────────────────────────────
 
     public List<Taxon> listByType(@NonNull TaxonType type, @NonNull TaxonFilter filter, @NonNull Pageable pageable) {
         return taxonRepository.findAllByType(type, filter, pageable);
@@ -134,6 +139,8 @@ public class TaxonService {
     public Set<Long> findExistingIds(@NonNull Set<Long> ids) {
         return taxonRepository.findExistingIds(ids);
     }
+
+    // ── Helpers ──────────────────────────────────────────────────────────────
 
     private void validateTranslations(@NonNull Map<Locale, TaxonTranslationData> translations) {
         for (Locale locale : properties.supportedLocales()) {

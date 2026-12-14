@@ -22,10 +22,10 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
   reused by every domain's own display-enrichment step. Return raw `TaxonDto`/`UserDto` data —
   domain-specific field mapping stays in the calling class.
 - `TaxonAssignmentWriteService` — shared `TaxonPort.replaceAssignments()` write, reused by every
-  domain's save/delete path; also exposes the static `unionAssignmentIds(Set<Long>, Long)` helper
-  (union a nullable single city id into a category-id set before one `replace()` call, since
-  `replaceAssignments()` diff-replaces every taxon type for the entity at once), reused by both
-  `AdvertisementSaveService` and `ProviderProfileSaveService`.
+  domain's save/delete path: `replace(entityType, entityId, categoryIds, cityId)` lists the categories
+  and the nullable single city each under its own `TaxonType` in one call (the port diff-replaces every
+  taxon type for the entity at once and refuses an id of another type than listed), and `clear` lists
+  none; used by both `AdvertisementSaveService` and `ProviderProfileSaveService`.
 - `CategoryAndCitySplit` (package-private record) — splits one entity's assigned-taxon list into
   category ids/names and its first assigned city, shared by `AdvertisementDisplayEnrichmentService`
   and `ProviderProfileDisplayEnrichmentService`'s own `applyCategoryAndCityData`, since both domains
@@ -43,15 +43,16 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
   `CurrentLocaleService`/`UiLabelHook` pair (see "Hook implementations" below) instead
   of a direct `LocaleProvider`/`I18nService` dependency.
 - `ProviderProfileDisplayEnrichmentService` — the ProviderProfile equivalent of the Advertisement
-  enrichment service (category/city/actor only — no attachments).
+  enrichment service (category/city/actor, plus the promotion badge fields through
+  `enrichWithPromotion` — no attachments).
 - `ProviderProfileSaveService` — the ProviderProfile equivalent of `AdvertisementSaveService`:
-  write + category/city assignment (via `TaxonAssignmentWriteService.unionAssignmentIds` +
-  `TaxonAssignmentWriteService`) + audit capture, one `TransactionTemplate`-bounded unit.
-  `save(dto, targetUserId, actorId, actorIsPrivileged)` takes
+  write + category/city assignment (via `TaxonAssignmentWriteService`) + audit capture, one `TransactionTemplate`-bounded unit.
+  `save(dto, targetUserId, actorId)` takes
   two distinct identity parameters — `targetUserId` (whose profile this is, forwarded to
   `ProviderProfilePort.save()` as the row owner; it names the owner only for a create, while an edit is authorized against the existing profile's real owner) and `actorId` (who performed the save, audit-only)
-  — since an admin/moderator editing another user's profile makes the two diverge. No attachment
-  gallery step (unlike Advertisement) — provider profiles carry no media.
+  — since an administrator editing another user's profile makes the two diverge. No attachment
+  gallery step (unlike Advertisement) — provider profiles carry no media. `delete` also clears the
+  profile's contact info and its reviews, replies and rating summary (`FeedbackAccessService`) in the same transaction.
 - `AdvertisementOwnerProfileLookupService` — resolves an advertisement's owner's provider profile
   id (`AdvertisementPort` + `ProviderProfilePort`), `ContactAccessService`'s own collaborator for the
   ADVERTISEMENT-to-owner's-PROVIDER_PROFILE contact lookup, same "extract a services.* collaborator"
@@ -69,7 +70,8 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
 - `ContactRevealService` — the contact-reveal use case shared by the Vaadin UI and the REST API:
   rate limit (30 reveals per 15 minutes per client address and viewer, keyed by a plain string so
   this module stays transport-agnostic), channel lookup including `ContactAccessService`'s
-  advertisement-to-profile fallback, view recording, and deep-link building (Telegram and Viber
+  advertisement-to-profile fallback (the channel list of an entity that does not exist, checked through
+  `EntityExistenceService`, throws `NoSuchElementException`), view recording, and deep-link building (Telegram and Viber
   only; a phone has none).
 - `FeedbackAccessService` — wraps `FeedbackPort` + `AuditPort` (the ≤2-port limit): feedback/reply
   CRUD, moderation transitions (flag/approve/confirm-violation/reject, each paired with an audit
@@ -78,6 +80,8 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
   starter (author names resolved here for the current page only) as a `ModerationQueuePage`. The queue read and the hidden/confirmed-violation list reads require a privileged caller.
   `approveFeedback`/`approveComment` act only on a HIDDEN or CONFIRMED_HIDDEN entry, and
   `confirm*Violation` only on a HIDDEN one; any other status throws `FeedbackNotModeratableException`.
+  `deleteByEntity` removes every review, reply, rating and the aggregate of one owning entity and does
+  nothing when the feedback starter is absent; it records no audit entry, like the contact cascade.
 - `FeedbackCommentWriteService` — the owner-check collaborator for the single reply: only the
   reviewed `PROVIDER_PROFILE`'s own owner may create it (`FeedbackAccessService` +
   `ProviderProfileReadService` + `AuthorizationService.isOwner`), only the comment's own author may
@@ -87,9 +91,29 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
   shape as `AdvertisementOwnerProfileLookupService` above.
 - `FeedbackWriteService` — the REST and Vaadin write path for a provider profile's review: the caller
   is always the review's author, an edit only touches the caller's own review
-  (`AccessDeniedException` otherwise), and the reviewed profile must exist (`ProviderProfileReadService`).
-- `UserDeleteService` — cascades a user's own dependent data (advertisements, provider profile)
-  before deleting the account itself.
+  (`AccessDeniedException` otherwise), the reviewed profile must exist (`ProviderProfileReadService`), its owner cannot
+  review it (`SelfActionNotAllowedException`), and a new review is written only while the profile still exists (the profile
+  row is locked against a concurrent delete through `ProviderProfileReadService.existsPredicate`).
+- `PromotionRule` / `TopRatedPromotionRule` / `PromotionRefreshService` — keep promotion placements in
+  step with the data a reason depends on. A rule (one bean per reason) says whether one entity
+  qualifies and which entities do; `TopRatedPromotionRule` promotes a provider profile whose stored
+  review average and visible review count reach the configured minimums (`PromotionTopRatedProperties`,
+  read through `FeedbackPort`). `PromotionRefreshService` is the one explicit entry point any process
+  calls: `entityChanged` applies every rule of the entity type, isolates a failing rule and never throws
+  into the caller; `entityRemoved` clears every reason, strictly and inside the caller's transaction,
+  like the contact cascade; `recountAll` replaces each rule's rows and runs once at start-up. A new
+  reason is one new rule bean; a process that changes rule-relevant data adds one call
+  (`FeedbackAccessService` after every review write or moderation change, `ProviderProfileSaveService`
+  on delete).
+- `PromotionCatalogService` — turns a provider profile list's promotion filter and sort into the scope
+  the list query takes (`ProviderProfileScope`): no query and no scope unless the filter asks for
+  promoted profiles only or the sort carries `promoted`; the promoted ids grouped by reason rank are
+  listed first (or last for an ascending sort), the filter limits the list to them. It strips the
+  `promoted` order from the sort before the profile port sees it and gives the badge data of a page
+  (the best-ranked placement of each profile). One place for the Vaadin list, the REST endpoint and the
+  MCP tool, so all three behave alike.
+- `UserDeleteService` — cascades a user's own dependent data (advertisements, provider profile, API keys)
+  before deleting the account itself, all in one transaction.
 - `UserCleanupService` — the scheduled retention-purge use case: finds soft-deleted accounts past
   the retention window (`UserPort`) and permanently deletes whichever the `UserPurgeEligibilityService`
   collaborator confirms aren't still referenced (`UserAccountPort`). Its own `SchedulingConfigurer`
@@ -102,14 +126,15 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
 - `AdvertisementReadService` — wraps `ComponentFactory<AdvertisementPort>`'s query methods
   (`findById`/`getFiltered`/`count`) so marketplace-app never holds a direct `AdvertisementPort`.
 - `ProviderProfileReadService` — the `ProviderProfilePort` equivalent of `AdvertisementReadService`,
-  wrapping `ComponentFactory<ProviderProfilePort>`'s `getFiltered`/`count`/`findById`/`isAvailable`
+  wrapping `ComponentFactory<ProviderProfilePort>`'s `getFiltered`/`count`/`findById`/`existsPredicate`/`isAvailable`
   for the public Providers catalog listing, distinct from `ProviderProfileSaveService`'s
-  write/single-lookup methods.
+  write/single-lookup methods. `getFiltered`/`count` ask `PromotionCatalogService` for the scope, so a
+  promoted filter or sort works the same through every door; `getFilteredWithoutPromotion` is the same page without promotion marks, for callers that never show them (the sitemap).
 - `SitemapService` — builds and caches `/sitemap.xml`'s XML body (advertisements + provider
   profiles, one Caffeine cache entry, 15-minute TTL). `AdvertisementSaveService`/
   `ProviderProfileSaveService` call `invalidate()` after every save/delete, since both already live
   in this same module — a same-module direct call, no cross-module event needed.
-  `marketplace-app`'s `SitemapController` (`rest/`) is a thin adapter over `getSitemap()`.
+  `marketplace-rest-api`'s `SitemapController` is a thin adapter over `getSitemap()`.
 - `TaxonCatalogService` — wraps `ComponentFactory<TaxonPort>`'s catalog-management methods
   (`getAllByType`/`listAllByType`/`getUsageCounts`/`create`/`update`/`findById`/`getTranslations`)
   — distinct from `TaxonLookupService`, which stays narrowly scoped to entity-assignment lookups.
@@ -136,12 +161,12 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
   they authored (visibility is derived from the role, never passed in); `getTimelinePage`/
   `countTimeline` require a privileged user; `getSnapshotContent` lets a privileged user read any
   snapshot and anyone else only a snapshot present in their own visible activity of that entity,
-  otherwise `AccessDeniedException`.
+  otherwise `AccessDeniedException`; the snapshot must belong to the given entity, a snapshot of another entity reads as absent.
 - `UserProfileService` — mandatory direct `UserPort`/`UserAccountPort`/`UserPreferencesPort` fields
   (matching `UserDeleteService`'s existing `UserAccountPort` precedent) for profile/settings
   read+write (`findById`/`save`/`loadSettings`/`saveSettings`).
 - `EntityExistenceService` — a named, documented exception to the ≤2-port rule (see below): holds
-  `AdvertisementPort`/`UserPort`/`TaxonPort`/`ProviderProfilePort` directly for pure
+  `AdvertisementPort`/`UserPort`/`TaxonPort`/`ProviderProfilePort`/`FeedbackPort` directly for pure
   per-`EntityType` existence-check routing (`findExisting`).
 - `UserActorNameService` — actor-name-resolution collaborator `AuditDomainHookImpl` (in `spi/`,
   below) delegates to; stays in `services/` since it doesn't itself implement an SPI interface.
@@ -149,7 +174,7 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
   `canDeleteAccount`/`canEditRole`/`isPrivileged`, both `UserDto`-taking and id-taking overloads, plus throwing
   `require*` variants raising `AccessDeniedException`) over a direct, mandatory
   `UserAuthorizationPort` field (same shape as `UserDeleteService`'s `UserAccountPort`) and the
-  `ActorLookupService` collaborator (id-taking overloads resolve the actor, then delegate to the
+  `ActorLookupService` collaborator (id-taking overloads resolve the actor among active, not soft-deleted, accounts, then delegate to the
   `UserDto`-taking ones — the single source of truth for each rule). Reused both by
   `marketplace-app`'s `AccessEvaluator` and by this module's own save/delete services for
   service-boundary authorization — see the "Forwarder SPI pattern" section below for why
@@ -164,11 +189,7 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
 
 `org.ost.orchestrator.spi` — the `*Hook` implementations (see "Hook implementations" below):
 `AuditDomainHookImpl`, `CurrentActorHookImpl`, `ActivityEnrichHookImpl`, `UserSettingsChangedHookImpl`
-(`AuditActivityFieldsHook` and its four per-domain implementations were removed entirely — every
-implementation had converged to a one-line delegation with zero domain-specific logic, and the
-interface's only real caller was already `marketplace-app`'s own `AuditTimelineRowRenderer`, so
-the whole per-domain Hook pattern collapsed into one field-name-to-label mapping directly in that
-class; see `.claude/nav/adr-index.md`).
+(the field-name-to-label mapping lives directly in `marketplace-app`'s `AuditTimelineRowRenderer`, with no per-domain Hook; see `.claude/nav/adr-index.md`).
 
 ### Forwarder SPI pattern
 
@@ -184,7 +205,7 @@ starter-optionality boundary. Five so far:
 
 | Forwarder SPI | Real caller | `marketplace-app` implementor | Wraps |
 |---|---|---|---|
-| `UiLabelHook` | `AuditDomainHookImpl` (actor-deleted suffix), `AdvertisementAuditEnrichService` (`AdKind` label, strikethrough markup, no-media text) | `UiLabelHookImpl` | `I18nService` |
+| `UiLabelHook` | `AuditDomainHookImpl` (actor-deleted suffix), `AdvertisementAuditEnrichService` (`AdKind` label, no-media text) | `UiLabelHookImpl` | `I18nService` |
 | `SessionActorHook` | `CurrentActorHookImpl` | `SessionActorHookImpl` | `AuthContextService` (actor id only) |
 | `UiLocaleHook` | `CurrentLocaleService` | `UiLocaleHookImpl` | `LocaleProvider` (inside a UI thread only) |
 | `SettingsChangeHook` | `UserSettingsChangedHookImpl` | `SettingsPaginationService` | live `PaginationBar` push (100% Vaadin, nothing to split out) |
@@ -196,9 +217,8 @@ dependency of `marketplace-app` — the *Port/*Hook-must-live-in-platform-common
 specifically for starter optionality, which doesn't apply here. Each `marketplace-app` `*Impl`
 lives in that module's own `spi/` package, a legal import since `marketplace-app` already depends
 on `marketplace-orchestrator`. Enforced by
-`ArchitectureRulesTest.marketplace_app_must_not_depend_on_platform_commons_spi_directly` (bans any
-other direct `platform-commons` `*.spi` import from `marketplace-app`; `AuthenticatedPrincipal` is
-the one allow-listed exception — see that test's own comment for why).
+`ArchitectureRulesTest.marketplace_app_must_not_depend_on_platform_commons_spi_directly` (bans every
+direct `platform-commons` `*.spi` import from `marketplace-app`).
 Forwarder implementations are also called from the REST API, so they must not depend on a UI-scoped bean (they get the language from the orchestrator's `CurrentLocaleService`, see `.claude/nav/adr-index.md`'s matching decision).
 
 **Autoconfiguration entry point:** `OrchestratorAutoConfiguration` (`@ComponentScan` over
@@ -211,35 +231,38 @@ inventing a second wiring approach for one module).
 
 ## Key constraints
 
-- **`pom.xml` declares all 9 starter `<dependency>` blocks** (`audit`/`attachment`/`user`/
-  `advertisement` at `compile` scope, `taxon`/`provider-profile`/`apikey`/`contact`/`feedback` at
-  `runtime` scope, preserving their existing optional-module semantics unchanged) — this is the one module in the app that
-  pulls every starter JAR onto the runtime classpath, since `marketplace-app` no longer declares
+- **`pom.xml` declares all 10 starter `<dependency>` blocks** (all at `runtime` scope, so the
+  compiler never offers a starter class) — this is the one module in the app that
+  pulls every starter JAR onto the runtime classpath, since `marketplace-app` does not declare
   them itself (`marketplace-app/pom.xml` depends only on `platform-commons` +
   `marketplace-orchestrator`, so `Module Dependencies`/`Bounded Contexts` show the same converged
-  shape — see `platform-commons/DECISIONS.md` for the ADR reversing the earlier
-  "orchestrator must depend only on platform-commons" rule). This is a Maven-classpath-assembly
+  shape — see `.claude/nav/adr-index.md` for the dependency decision). This is a Maven-classpath-assembly
   concern only, not a license to touch starter internals — **no class in this module imports a
   starter's concrete class, ever.** Every domain access still goes through `ComponentFactory<XPort>`
-  against a `platform-commons` interface, exactly the mechanism `marketplace-app` itself used to
-  use directly — enforced at the code level (not the Maven level) by
+  against a `platform-commons` interface — enforced at the code level (not the Maven level) by
   `ArchitectureRulesTest.marketplace_must_not_import_starter_internals`, which bans importing any
   starter's `util`/`services`/`repository` package regardless of what's on the classpath.
 - **≤2 domain `*Port` types per class, via `ComponentFactory` only.** Enforced by
   `ArchitectureRulesTest.orchestrator_classes_depend_on_at_most_two_domain_ports`. Counts only
   `ComponentFactory<XPort>`-wrapped fields — a direct, mandatory `*Port` field (e.g.
   `UserAccountPort` in `UserDeleteService`, injected because `user-spring-boot-starter` is a
-  compile-scope, non-optional dependency of the final app) is a different shape from the optional
+  mandatory, non-optional starter of the final app) is a different shape from the optional
   cross-domain composition fan-out this rule guards against, and is not counted. When a use case
   genuinely needs more than 2 optional domain ports, extract the shared parts into a `services.*`
   collaborator (as `TaxonLookupService`/`ActorLookupService`/etc. already do) rather than holding
   every `ComponentFactory<XPort>` directly in one class. **One granted exception:**
-  `EntityExistenceService` holds all 4 of `AdvertisementPort`/`UserPort`/`TaxonPort`/
-  `ProviderProfilePort` directly, allow-listed by name in the ArchUnit test — its `findExisting()`
+  `EntityExistenceService` holds all 5 of `AdvertisementPort`/`UserPort`/`TaxonPort`/
+  `ProviderProfilePort`/`FeedbackPort` directly, allow-listed by name in the ArchUnit test — its `findExisting()`
   is pure per-`EntityType` dispatch with no cross-port composition to extract, so splitting it into
-  four single-port classes plus a coordinator would be ceremony with no cohesion benefit. This is a
+  five single-port classes plus a coordinator would be ceremony with no cohesion benefit. This is a
   case-by-case exception evaluated on its own merit, not a loosened threshold — a new class that
   exceeds 2 ports still fails the test unless it earns the same explicit allowlist entry.
+- **Declares the `ComponentFactory` of every port it consumes.** `OrchestratorAutoConfiguration` holds one
+  `@Bean @ConditionalOnMissingBean ComponentFactory<XPort>` per port type a service here injects, so the module
+  starts with any optional starter absent; a starter that also declares the same factory changes nothing, the first
+  registered wins. A new `ComponentFactory<XPort>` field needs its bean in the same change:
+  `ArchitectureRulesTest.component_factory_consumers_declare_their_own_factory` fails otherwise, and
+  `OptionalStarterAbsenceTest` (integration tests, level 2) starts the module once per optional starter without it.
 - **Feedback not-found errors are `NoSuchElementException`.** The feedback services in this module
   and the feedback starter beneath them report an unknown feedback, reply or profile by throwing
   `NoSuchElementException`, never a feedback-specific type; callers map it to 404.
@@ -248,8 +271,8 @@ inventing a second wiring approach for one module).
   the `*PortImpl`/`*HookImpl` pure-delegation discipline one layer down — this module composes
   results from domain Ports only, never touches SQL directly.
 - **Not every cross-domain call moves here.** Query-time filter resolution (e.g.
-  `AdvertisementService.resolveTaxonIdFilter()`, used to translate a category-id filter into an
-  advertisement-id set before `SqlFilterBuilder` builds the `WHERE` clause) stays inside the owning
+  `AdvertisementService.resolveTaxonPredicate()`, which obtains the owning starter's category/city
+  predicate before the repository appends it to its `WHERE` clause) stays inside the owning
   starter — it's part of executing the query itself, not display composition. `TaxonService`/
   `UserPreferencesService`/`UserService` calling `AuditPort.capture*()` (cross-cutting event
   reporting — a fire-and-forget write with no read-back, no cross-domain decision-making) also
@@ -268,28 +291,17 @@ inventing a second wiring approach for one module).
   collaborator, `AdvertisementAuditEnrichService`, does real category/city/`AdKind` diff-label
   resolution, not a single-value lookup — but only the UI-shell-touching calls go through
   `CurrentLocaleService`/`UiLabelHook`, so it splits the same way the narrower Hooks do: the pure-data
-  majority (change-merging, field resolution) stays a `marketplace-orchestrator` service — reversing
-  an earlier call that this one couldn't follow the same pattern (see `.claude/nav/adr-index.md` for
-  both decisions). `AuditActivityFieldsHook` — the fourth original Hook
-  interface, previously implemented by four per-domain classes here — was removed entirely: every
-  implementation had converged to a one-line delegation with zero domain-specific logic left, and
-  its only real caller was already `marketplace-app`'s own `AuditTimelineRowRenderer`, so the whole
-  field-name-to-label mapping now lives directly in that class instead of crossing the module
-  boundary at all.
+  majority (change-merging, field resolution) stays a `marketplace-orchestrator` service (see `.claude/nav/adr-index.md`).
 - **UI presence-guards also route through the orchestrator.** For literal BFF purity — zero direct
   `*Port` reference of any kind in marketplace-app — even a presence-only check (e.g. "is the
   attachment starter on the classpath, to decide whether to render a gallery button") goes through
   an orchestrator service's own `isAvailable()` method rather than a local `ComponentFactory<XPort>`
   field. `AdvertisementReadService`/`TaxonCatalogService`/`AttachmentMediaService`/`AuditQueryService`
   each expose `isAvailable()` for exactly this.
-- **Zero direct `*Port`/`*Hook` references remain in marketplace-app** (`AuthenticatedPrincipal`
-  is the one allow-listed exception — see the "Forwarder SPI pattern" section above). Authorization/
+- **Zero direct `*Port`/`*Hook` references remain in marketplace-app**. Authorization/
   ownership checks (`isAdmin`/`isModerator`/`isOwner`), called on nearly every render across the
-  whole UI, previously stayed as a direct `UserAuthorizationPort` field on `AccessEvaluator`
-  (`services/security/`) on the reasoning that an orchestrator round-trip would cost real latency
-  for no benefit — reversed once a future REST adapter entered the picture (see `improvement-150`):
-  a REST caller has no `AccessEvaluator` to reach, so the check needed to exist in the orchestrator
-  regardless. `AccessEvaluator` now depends on `AuthorizationService` (a thin wrapper over the same
+  whole UI, live in the orchestrator because a REST caller has no `AccessEvaluator` to reach.
+  `AccessEvaluator` (`services/security/`) depends on `AuthorizationService` (a thin wrapper over the same
   direct, mandatory `UserAuthorizationPort` field, just relocated). Every other `User*Port` usage
   in marketplace-app (search/filter, registration, locale, settings, pagination) routes through
   `UserProfileService`/`ActorLookupService`, same as `AccessEvaluator` now does via

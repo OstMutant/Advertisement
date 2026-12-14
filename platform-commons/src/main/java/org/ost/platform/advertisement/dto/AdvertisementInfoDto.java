@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 
+/** Read model of an advertisement with author and taxon names resolved for display; ownership is createdBy. */
 @Value
 @Builder(toBuilder = true)
 @FieldNameConstants

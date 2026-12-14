@@ -11,6 +11,7 @@ import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
 import org.ost.platform.advertisement.dto.AdvertisementSaveDto;
 import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.core.model.EntityType;
+import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.taxon.spi.TaxonPort;
 import org.ost.sanitizer.HtmlSanitizer;
 import org.springframework.data.domain.PageRequest;
@@ -36,24 +37,19 @@ public class AdvertisementService {
     // ── Query & filter ───────────────────────────────────────────────────────
 
     public List<AdvertisementInfoDto> getFiltered(@Valid @NonNull AdvertisementFilterDto filter, int page, int size, @NonNull Sort sort) {
-        Optional<Set<Long>> taxonFilter = resolveTaxonFilter(filter);
-        if (taxonFilter.filter(Set::isEmpty).isPresent()) {
-            return List.of();
-        }
-        return repository.findByFilter(filter, PageRequest.of(page, size, sort), taxonFilter.orElse(null));
+        return repository.findByFilter(filter, PageRequest.of(page, size, sort), resolveTaxonPredicate(filter).orElse(null));
     }
 
     public int count(@Valid @NonNull AdvertisementFilterDto filter) {
-        Optional<Set<Long>> taxonFilter = resolveTaxonFilter(filter);
-        if (taxonFilter.filter(Set::isEmpty).isPresent()) {
-            return 0;
-        }
-        return repository.countByFilter(filter, taxonFilter.orElse(null)).intValue();
+        return repository.countByFilter(filter, resolveTaxonPredicate(filter).orElse(null)).intValue();
     }
 
-    private Optional<Set<Long>> resolveTaxonFilter(AdvertisementFilterDto filter) {
-        return taxonPortFactory.findIfAvailable()
-                .flatMap(p -> p.resolveCategoryAndCityFilter(EntityType.ADVERTISEMENT, filter.getCategoryIds(), filter.getCityTaxonId()));
+    private Optional<SqlPredicate> resolveTaxonPredicate(AdvertisementFilterDto filter) {
+        if (filter.getCategoryIds() == null && filter.getCityTaxonId() == null) {
+            return Optional.empty();
+        }
+        return taxonPortFactory.get()
+                .categoryAndCityPredicate(EntityType.ADVERTISEMENT, AdvertisementRepository.ID, filter.getCategoryIds(), filter.getCityTaxonId());
     }
 
     // ── CRUD ─────────────────────────────────────────────────────────────────
@@ -103,7 +99,7 @@ public class AdvertisementService {
         return Advertisement.builder()
                 .id(dto.id())
                 .title(dto.title())
-                .description(HtmlSanitizer.sanitize(dto.description(), AdvertisementSaveDto.DESCRIPTION_MAX_LENGTH))
+                .description(HtmlSanitizer.sanitizeRequired(dto.description(), AdvertisementSaveDto.DESCRIPTION_MAX_LENGTH))
                 .adKind(dto.adKind())
                 .createdAt(before != null ? before.getCreatedAt() : null)
                 .createdBy(before != null ? before.getCreatedBy() : null)

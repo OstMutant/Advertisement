@@ -17,6 +17,7 @@ import java.util.Map;
 import static org.ost.marketplace.services.i18n.I18nKey.REFERENCE_DATA_TAB_CATEGORIES;
 import static org.ost.marketplace.services.i18n.I18nKey.REFERENCE_DATA_TAB_CITIES;
 
+/** Hosts the categories and cities management pages as sub-tabs; the cities page stays hidden until its tab is selected. */
 @SpringComponent
 @UIScope
 @RequiredArgsConstructor

@@ -21,22 +21,13 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * {@link TaxonRepository#findByIds} returns soft-deleted rows too (reversed 2026-07-21,
- * improvement-008/101 — see {@code .claude/nav/adr-index.md}): its only
- * caller, {@code DefaultTaxonPort.indexById()}, needs deleted taxons visible so the advertisement
- * view overlay can render them struck-through and audit diffs can resolve their real name instead
- * of a bare id.
- *
- * <p>{@code findByTypeAndCode} (formerly covered by the same class) was removed entirely during
- * improvement-058, along with {@code TaxonPort.findByCode}/{@code TaxonService.findByCode} —
- * confirmed zero callers anywhere in the codebase.
- */
+/** Verifies {@code TaxonRepository}: findByIds returns soft-deleted rows, plus stale-version save, soft delete (a repeated delete is refused), restore, and find-by-type paging and sort, and findExistingIds counting soft-deleted taxa. */
 @SpringBootTest(classes = {
         TaxonAutoConfiguration.class,
         RepositoryTestSupport.class
@@ -92,6 +83,61 @@ class TaxonRepositoryTest extends AbstractPostgresIntegrationTest {
         var result = taxonRepository.findByIds(Set.of(active.getId(), deleted.getId()));
 
         assertThat(result).extracting(Taxon::getId).containsExactlyInAnyOrder(active.getId(), deleted.getId());
+    }
+
+    @Test
+    void restore_deletedTaxon_changesOneRowAndAnImmediateSecondRestoreChangesNone() {
+        Taxon deleted = save("restore-once");
+        taxonRepository.softDelete(deleted.getId(), null, deleted.getVersion());
+        long versionAfterDelete = taxonRepository.findById(deleted.getId()).orElseThrow().getVersion();
+
+        assertThat(taxonRepository.restore(deleted.getId())).isEqualTo(1);
+        assertThat(taxonRepository.findById(deleted.getId()).orElseThrow().getVersion()).isEqualTo(versionAfterDelete + 1);
+        assertThat(taxonRepository.restore(deleted.getId())).isZero();
+        assertThat(taxonRepository.findById(deleted.getId()).orElseThrow().getVersion()).isEqualTo(versionAfterDelete + 1);
+    }
+
+    @Test
+    void softDelete_alreadyDeletedTaxon_withItsCurrentVersion_isRefusedAndKeepsTheFirstDeleter() {
+        Taxon taxon = save("deleted-twice");
+        taxonRepository.softDelete(taxon.getId(), 11L, taxon.getVersion());
+        long versionAfterDelete = taxonRepository.findById(taxon.getId()).orElseThrow().getVersion();
+
+        assertThatThrownBy(() -> taxonRepository.softDelete(taxon.getId(), 22L, versionAfterDelete))
+                .isInstanceOf(StaleWriteException.class);
+
+        assertThat(taxonRepository.findById(taxon.getId()).orElseThrow().getDeletedBy()).isEqualTo(11L);
+    }
+
+    @Test
+    void restore_activeTaxon_changesNoRow() {
+        Taxon active = save("restore-active");
+
+        assertThat(taxonRepository.restore(active.getId())).isZero();
+    }
+
+    @Test
+    void findTypesByIds_returnsEachTypeIncludingSoftDeletedAndLeavesOutUnknownIds() {
+        Taxon category = save("type-category");
+        Taxon city = taxonRepository.save(Taxon.builder().type(TaxonType.CITY).code("type-city").build());
+        Taxon deleted = save("type-deleted");
+        taxonRepository.softDelete(deleted.getId(), null, deleted.getVersion());
+
+        Map<Long, TaxonType> types = taxonRepository.findTypesByIds(Set.of(category.getId(), city.getId(), deleted.getId(), deleted.getId() + 1000));
+
+        assertThat(types).containsExactlyInAnyOrderEntriesOf(Map.of(
+                category.getId(), TaxonType.CATEGORY, city.getId(), TaxonType.CITY, deleted.getId(), TaxonType.CATEGORY));
+    }
+
+    @Test
+    void findExistingIds_includesSoftDeletedTaxaAndLeavesOutUnknownIds() {
+        Taxon active = save("exists-active");
+        Taxon deleted = save("exists-deleted");
+        taxonRepository.softDelete(deleted.getId(), null, deleted.getVersion());
+
+        Set<Long> existing = taxonRepository.findExistingIds(Set.of(active.getId(), deleted.getId(), deleted.getId() + 1000));
+
+        assertThat(existing).containsExactlyInAnyOrder(active.getId(), deleted.getId());
     }
 
     @Test

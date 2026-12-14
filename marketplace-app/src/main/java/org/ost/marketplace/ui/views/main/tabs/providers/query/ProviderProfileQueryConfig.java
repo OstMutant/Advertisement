@@ -2,7 +2,6 @@ package org.ost.marketplace.ui.views.main.tabs.providers.query;
 
 import com.vaadin.flow.spring.annotation.UIScope;
 import lombok.RequiredArgsConstructor;
-import org.ost.marketplace.services.i18n.I18nKey;
 import org.ost.marketplace.services.i18n.I18nService;
 import org.ost.marketplace.ui.mappers.ProviderProfileFilterMapper;
 import org.ost.marketplace.ui.query.QueryStatusBar;
@@ -36,6 +35,7 @@ public class ProviderProfileQueryConfig {
     @UIScope
     public SortProcessor providerProfileSortProcessor() {
         return new SortProcessor(new CustomSort(Sort.by(
+                Sort.Order.desc(ProviderProfileDto.Fields.promoted),
                 Sort.Order.desc(ProviderProfileDto.Fields.updatedAt),
                 Sort.Order.desc(ProviderProfileDto.Fields.createdAt)
         )));

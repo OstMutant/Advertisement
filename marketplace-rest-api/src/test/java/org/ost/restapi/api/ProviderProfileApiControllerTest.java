@@ -28,6 +28,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
@@ -37,6 +38,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
@@ -80,6 +83,7 @@ class ProviderProfileApiControllerTest {
         lenient().when(enrichmentService.enrichWithActor(any())).thenAnswer(inv -> inv.getArgument(0));
         lenient().when(enrichmentService.enrichWithCategoriesAndCity(any(), any())).thenAnswer(inv -> inv.getArgument(0));
         lenient().when(enrichmentService.enrichWithActorInfo(any())).thenAnswer(inv -> inv.getArgument(0));
+        lenient().when(enrichmentService.enrichWithPromotion(any(ProviderProfileDto.class))).thenAnswer(inv -> inv.getArgument(0));
         lenient().when(userProfileService.resolveProviderProfilesPageSize(any())).thenReturn(20);
     }
 
@@ -140,7 +144,7 @@ class ProviderProfileApiControllerTest {
     void list_delegatesToReadServiceAndSetsTotalCountHeader() throws Exception {
         ProviderProfileDto info = ProviderProfileDto.builder().id(1L).build();
         ProviderProfileFilterDto filter = ProviderProfileFilterDto.empty();
-        when(readService.getFiltered(eq(filter), eq(0), eq(20), eq(Sort.unsorted()))).thenReturn(List.of(info));
+        when(readService.getFiltered(eq(filter), eq(0), eq(20), eq(Sort.by(Sort.Direction.DESC, "promoted", "updatedAt", "createdAt", "id")))).thenReturn(List.of(info));
         when(readService.count(eq(filter))).thenReturn(1);
 
         mockMvc.perform(get("/api/provider-profiles"))
@@ -151,12 +155,12 @@ class ProviderProfileApiControllerTest {
     @Test
     void list_withSortParam_parsesIntoSort() throws Exception {
         ProviderProfileFilterDto filter = ProviderProfileFilterDto.empty();
-        when(readService.getFiltered(eq(filter), eq(0), eq(20), eq(Sort.by(Sort.Direction.DESC, "createdAt")))).thenReturn(List.of());
+        when(readService.getFiltered(eq(filter), eq(0), eq(20), eq(Sort.by(Sort.Direction.DESC, "createdAt", "id")))).thenReturn(List.of());
         when(readService.count(eq(filter))).thenReturn(0);
 
         mockMvc.perform(get("/api/provider-profiles").param("sort", "createdAt,desc")).andExpect(status().isOk());
 
-        verify(readService).getFiltered(eq(filter), eq(0), eq(20), eq(Sort.by(Sort.Direction.DESC, "createdAt")));
+        verify(readService).getFiltered(eq(filter), eq(0), eq(20), eq(Sort.by(Sort.Direction.DESC, "createdAt", "id")));
     }
 
     @Test
@@ -506,5 +510,104 @@ class ProviderProfileApiControllerTest {
 
         mockMvc.perform(post("/api/provider-profiles/7/history/5/restore").header("If-Match", "\"3\""))
                 .andExpect(status().isPreconditionFailed());
+    }
+
+    @Test
+    void list_promotedSortAscending_isAcceptedAndReachesTheReadService() throws Exception {
+        ProviderProfileFilterDto filter = ProviderProfileFilterDto.empty();
+        when(readService.getFiltered(eq(filter), eq(0), eq(20), any())).thenReturn(List.of());
+        when(readService.count(eq(filter))).thenReturn(0);
+
+        mockMvc.perform(get("/api/provider-profiles").param("sort", "promoted,asc")).andExpect(status().isOk());
+
+        verify(readService).getFiltered(eq(filter), eq(0), eq(20),
+                argThat(sort -> sort.getOrderFor("promoted") != null && sort.getOrderFor("promoted").isAscending()));
+    }
+
+    @Test
+    void list_promotedFilter_isBoundIntoTheFilter() throws Exception {
+        ProviderProfileFilterDto filter = ProviderProfileFilterDto.builder().promoted(true).build();
+        when(readService.getFiltered(eq(filter), eq(0), eq(20), any())).thenReturn(List.of());
+        when(readService.count(eq(filter))).thenReturn(0);
+
+        mockMvc.perform(get("/api/provider-profiles").param("promoted", "true")).andExpect(status().isOk());
+
+        verify(readService).getFiltered(eq(filter), eq(0), eq(20), any());
+    }
+
+    @Test
+    void getById_promotedProfile_carriesThePromotionFields() throws Exception {
+        ProviderProfileDto profile = ProviderProfileDto.builder().id(7L).kind(ProviderKind.MASTER).build();
+        when(readService.findById(7L)).thenReturn(Optional.of(profile));
+        when(enrichmentService.enrichWithPromotion(any(ProviderProfileDto.class)))
+                .thenReturn(profile.toBuilder().promoted(true).build());
+
+        mockMvc.perform(get("/api/provider-profiles/7"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.promoted").value(true));
+    }
+
+    // ── write responses: ETag and locale ─────────────────────────────────
+
+    @Test
+    void create_etagHeaderEqualsReturnedVersion() throws Exception {
+        when(saveService.save(any(), eq(ACTOR_ID), eq(ACTOR_ID))).thenReturn(1L);
+        when(readService.findById(1L)).thenReturn(Optional.of(ProviderProfileDto.builder().id(1L).version(3L).build()));
+
+        mockMvc.perform(post("/api/provider-profiles").contentType(MediaType.APPLICATION_JSON).content("{\"kind\":\"MASTER\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("ETag", "\"3\""))
+                .andExpect(jsonPath("$.version").value(3));
+    }
+
+    @Test
+    void update_etagHeaderEqualsReturnedVersion() throws Exception {
+        when(saveService.save(any(), eq(ACTOR_ID), eq(ACTOR_ID))).thenReturn(1L);
+        when(readService.findById(1L)).thenReturn(Optional.of(ProviderProfileDto.builder().id(1L).version(5L).build()));
+
+        mockMvc.perform(put("/api/provider-profiles/1").header("If-Match", "\"0\"")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"kind\":\"MASTER\"}"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("ETag", "\"5\""))
+                .andExpect(jsonPath("$.version").value(5));
+    }
+
+    @Test
+    void patch_etagHeaderEqualsReturnedVersion() throws Exception {
+        when(saveService.findCurrentSnapshot(1L)).thenReturn(Optional.of(CURRENT));
+        when(saveService.save(any(), eq(ACTOR_ID), eq(ACTOR_ID))).thenReturn(1L);
+        when(readService.findById(1L)).thenReturn(Optional.of(ProviderProfileDto.builder().id(1L).version(6L).build()));
+
+        mockMvc.perform(patch("/api/provider-profiles/1").header("If-Match", "\"4\"")
+                        .contentType("application/merge-patch+json").content("{}"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("ETag", "\"6\""))
+                .andExpect(jsonPath("$.version").value(6));
+    }
+
+    @Test
+    void restoreFromSnapshot_etagHeaderEqualsReturnedVersion() throws Exception {
+        when(snapshotRestoreService.restoreProviderProfile(ACTOR_ID, 7L, 5L, 3L)).thenReturn(7L);
+        when(readService.findById(7L)).thenReturn(Optional.of(ProviderProfileDto.builder().id(7L).version(2L).build()));
+
+        mockMvc.perform(post("/api/provider-profiles/7/history/5/restore").header("If-Match", "\"3\""))
+                .andExpect(status().isOk())
+                .andExpect(header().string("ETag", "\"2\""))
+                .andExpect(jsonPath("$.version").value(2));
+    }
+
+    @Test
+    void update_localeUk_returnsUkrainianNames() throws Exception {
+        ProviderProfileDto saved = ProviderProfileDto.builder().id(1L).build();
+        ProviderProfileDto ukrainian = saved.toBuilder().cityName("Київ").categoryNames(List.of("Сантехніка")).build();
+        when(saveService.save(any(), eq(ACTOR_ID), eq(ACTOR_ID))).thenReturn(1L);
+        when(readService.findById(1L)).thenReturn(Optional.of(saved));
+        when(enrichmentService.enrichWithCategoryAndCity(any(), eq(Locale.forLanguageTag("uk")))).thenReturn(ukrainian);
+
+        mockMvc.perform(put("/api/provider-profiles/1").param("locale", "uk").header("If-Match", "\"0\"")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"kind\":\"MASTER\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cityName").value("Київ"))
+                .andExpect(jsonPath("$.categoryNames[0]").value("Сантехніка"));
     }
 }

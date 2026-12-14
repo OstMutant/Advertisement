@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.ost.platform.core.FailureRateLimiter;
 import org.ost.platform.core.TooManyAttemptsException;
+import org.ost.platform.user.model.EmailAddress;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -19,6 +20,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 
+/** Handles login with per-IP-and-email failure rate limiting and session-id rotation on success. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -34,7 +36,7 @@ public class AuthService {
     private final HttpServletResponse response;
 
     public boolean login(@NonNull String email, @NonNull String rawPassword) {
-        String key = request.getRemoteAddr() + "|" + email;
+        String key = request.getRemoteAddr() + "|" + new EmailAddress(email).value();
         try {
             loginLimiter.checkAllowed(key, "Too many failed login attempts, try again later");
         } catch (TooManyAttemptsException ex) {

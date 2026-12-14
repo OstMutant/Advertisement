@@ -7,6 +7,7 @@ import org.ost.platform.user.dto.UserDto;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
+/** Sort field metadata for the user list, one constant per sortable UserDto field. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class UserSortMeta {
 

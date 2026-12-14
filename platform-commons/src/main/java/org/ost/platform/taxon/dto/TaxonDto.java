@@ -6,7 +6,7 @@ import lombok.Value;
 import lombok.experimental.FieldNameConstants;
 import org.ost.platform.taxon.model.TaxonType;
 
-/** A single localised taxon entry (category, tag, or classifier) as returned to callers. */
+/** A single localised taxon entry (category or city) as returned to callers. */
 @Value
 @Builder
 @FieldNameConstants

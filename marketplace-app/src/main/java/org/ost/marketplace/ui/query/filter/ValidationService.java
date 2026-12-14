@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.Set;
 
+/** Wraps the Bean Validation Validator and exposes property-scoped checks. */
 @Service
 @RequiredArgsConstructor
 public class ValidationService<T> {
@@ -18,19 +19,12 @@ public class ValidationService<T> {
         return validator.validate(obj).isEmpty();
     }
 
-    /**
-     * Checks field-level constraints directly on the property.
-     * Note: does NOT catch class-level (@ValidRange) violations.
-     */
+    /** Checks field-level constraints on one property; class-level @ValidRange violations are not included. */
     public boolean isValidProperty(@NonNull T obj, @NonNull String property) {
         return validator.validateProperty(obj, property).isEmpty();
     }
 
-    /**
-     * Checks all violations (including class-level @ValidRange) and returns
-     * true only if there are no violations whose property path matches the
-     * given property name.
-     */
+    /** Checks all violations, including class-level ones, and reports whether none has the given property as its path. */
     public boolean isValidForProperty(@NonNull T obj, @NonNull String property) {
         Set<ConstraintViolation<T>> violations = validator.validate(obj);
         return violations.stream()

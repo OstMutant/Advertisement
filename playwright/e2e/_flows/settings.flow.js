@@ -8,7 +8,7 @@
  * Env: None.
  * Input: required directly by 06-seed-filter-sort-pagination.spec.js and 04-provider-profile-
  *   flow.spec.js, and indirectly by every spec that goes through ./audit.flow.
- * Outputs: exports changePageSizes, openHistory, closeHistory, restoreLatestFromActivity, getPageSizes,
+ * Outputs: exports changePageSizes, saveAdsPageSizeAgain, openHistory, closeHistory, restoreLatestFromActivity, getPageSizes,
  *   pageSizeField, PAGE_SIZE_LABELS.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
@@ -25,6 +25,15 @@ const PAGE_SIZE_LABELS = {
 };
 
 /**
+ * The currently visible overlay of the page.
+ * @param {import('@playwright/test').Page} page
+ * @returns {import('@playwright/test').Locator}
+ */
+function visibleOverlay(page) {
+  return page.locator('.base-overlay.overlay--visible');
+}
+
+/**
  * Locates one page size field of the open Settings overlay by its label. The users, timeline and
  * moderation fields exist only for privileged actors.
  * @param {import('@playwright/test').Page} page
@@ -36,18 +45,17 @@ function pageSizeField(page, key) {
 }
 
 /**
- * Opens the Settings overlay, sets page size fields, and saves. All parameters optional (only
- * specified ones are filled).
+ * Opens the Settings overlay, sets the ads, provider profiles and users page sizes (and the moderation size when given), and saves.
  * @param {import('@playwright/test').Page} page
- * @param {number} [adsSize] advertisements page size.
- * @param {number} [providerProfilesSize] provider profiles page size.
- * @param {number} [usersSize] users page size.
+ * @param {number} adsSize advertisements page size.
+ * @param {number} providerProfilesSize provider profiles page size.
+ * @param {number} usersSize users page size.
  * @param {number} [moderationSize] moderation queue page size (privileged actors only).
  * @returns {Promise<void>}
  */
 async function changePageSizes(page, adsSize, providerProfilesSize, usersSize, moderationSize) {
   await page.getByRole('button', { name: /^(settings|налаштування)$/i }).click();
-  await page.locator('.base-overlay.overlay--visible').waitFor({ timeout: 5000 });
+  await visibleOverlay(page).waitFor({ timeout: 5000 });
   const adsInput        = pageSizeField(page, 'ads');
   const providersInput  = pageSizeField(page, 'providerProfiles');
   const usersInput      = pageSizeField(page, 'users');
@@ -62,7 +70,24 @@ async function changePageSizes(page, adsSize, providerProfilesSize, usersSize, m
     await moderationInput.click({ clickCount: 3 });
     await moderationInput.fill(String(moderationSize));
   }
-  await page.locator('.base-overlay.overlay--visible').getByRole('button', { name: /зберегти|save/i }).click();
+  await visibleOverlay(page).getByRole('button', { name: /зберегти|save/i }).click();
+}
+
+/**
+ * Saves a new advertisements page size in the already open Settings overlay and waits until the save settled
+ * (the Save button turns disabled again), so a repeated save without closing the overlay is exercised.
+ * @param {import('@playwright/test').Page} page
+ * @param {number} adsSize advertisements page size.
+ * @returns {Promise<void>}
+ */
+async function saveAdsPageSizeAgain(page, adsSize) {
+  const adsInput = pageSizeField(page, 'ads');
+  await adsInput.click({ clickCount: 3 });
+  await adsInput.fill(String(adsSize));
+  const saveButton = visibleOverlay(page).getByRole('button', { name: /зберегти|save/i });
+  await expect(saveButton).toBeEnabled({ timeout: 5000 });
+  await saveButton.click();
+  await expect(saveButton).toBeDisabled({ timeout: 5000 });
 }
 
 /**
@@ -96,27 +121,27 @@ async function closeHistory(page, via = 'settings') {
  */
 async function restoreLatestFromActivity(page) {
   await restoreFromEntityActivity(page);
-  const saveButton = page.locator('.base-overlay.overlay--visible').getByRole('button', { name: /зберегти|save/i });
+  const saveButton = visibleOverlay(page).getByRole('button', { name: /зберегти|save/i });
   await expect(saveButton).toBeEnabled({ timeout: 5000 });
   await saveButton.click();
 }
 
 /**
- * Opens the Settings overlay, reads all three page size fields, closes the overlay, and returns them.
+ * Opens the Settings overlay, reads the ads, provider profiles, users and moderation page size fields, closes the overlay, and returns them.
  * @param {import('@playwright/test').Page} page
- * @returns {Promise<{adsPageSize: number, providerProfilesPageSize: number, usersPageSize: number}>}
+ * @returns {Promise<{adsPageSize: number, providerProfilesPageSize: number, usersPageSize: number, moderationPageSize: number}>}
  */
 async function getPageSizes(page) {
   await page.getByRole('button', { name: /^(settings|налаштування)$/i }).click();
-  await page.locator('.base-overlay.overlay--visible').waitFor({ timeout: 5000 });
+  await visibleOverlay(page).waitFor({ timeout: 5000 });
   const sizeOf = key => pageSizeField(page, key).inputValue();
   const adsPageSize             = parseInt(await sizeOf('ads'), 10);
   const providerProfilesPageSize = parseInt(await sizeOf('providerProfiles'), 10);
   const usersPageSize            = parseInt(await sizeOf('users'), 10);
   const moderationPageSize       = parseInt(await sizeOf('moderation'), 10);
   await page.locator('.base-overlay.overlay--visible .overlay__breadcrumb-back').click();
-  await page.locator('.base-overlay.overlay--visible').waitFor({ state: 'hidden', timeout: 5000 });
+  await visibleOverlay(page).waitFor({ state: 'hidden', timeout: 5000 });
   return { adsPageSize, providerProfilesPageSize, usersPageSize, moderationPageSize };
 }
 
-module.exports = { changePageSizes, openHistory, closeHistory, restoreLatestFromActivity, getPageSizes, pageSizeField, PAGE_SIZE_LABELS };
+module.exports = { changePageSizes, saveAdsPageSizeAgain, openHistory, closeHistory, restoreLatestFromActivity, getPageSizes, pageSizeField, PAGE_SIZE_LABELS };

@@ -32,6 +32,17 @@ class SqlConditionTest {
     }
 
     @Test
+    void like_blank_returnsNull() {
+        assertThat(SqlCondition.like(MAPPING, "")).isNull();
+        assertThat(SqlCondition.like(MAPPING, "   ")).isNull();
+    }
+
+    @Test
+    void like_spaceInsideValue_isKept() {
+        assertThat(SqlCondition.like(MAPPING, "new york").value()).isEqualTo("%new york%");
+    }
+
+    @Test
     void like_percentInValue_isEscaped() {
         var condition = SqlCondition.like(MAPPING, "100%");
         assertThat(condition.value()).isEqualTo("%100\\%%");
@@ -116,6 +127,7 @@ class SqlConditionTest {
 
     // ── inSet ─────────────────────────────────────────────────────────────────
 
+    /** Test enum whose constant names are the input to inSet, so the condition's values are asserted as strings. */
     enum Role { ADMIN, USER }
 
     @Test

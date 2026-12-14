@@ -31,7 +31,7 @@ class UserApiKeyAdvertisementScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void createUser_issueApiKey_createSeveralAdvertisements() throws Exception {
-        RegisteredUser user = registerUserAndIssueApiKey("Scenario User");
+        RegisteredUser user = registerAdministratorAndIssueApiKey("Scenario User");
 
         Map<Long, String> titleById = new LinkedHashMap<>();
         for (int i = 1; i <= 3; i++) {

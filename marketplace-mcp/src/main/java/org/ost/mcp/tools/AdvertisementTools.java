@@ -39,7 +39,7 @@ public class AdvertisementTools {
             @McpToolParam(required = false, description = "Only advertisements in any of these category ids (from listTaxons with type CATEGORY)") List<Long> categoryIds,
             @McpToolParam(required = false, description = "Only advertisements in this city taxon id (from listTaxons with type CITY)") Long cityTaxonId,
             @McpToolParam(required = false, description = "Only these kinds: OFFER, REQUEST, PRODUCT") List<String> adKinds,
-            @McpToolParam(required = false, description = "Sort as field,direction with field title, createdAt or updatedAt and direction asc or desc, for example updatedAt,desc") String sort,
+            @McpToolParam(required = false, description = "Sort as field,direction with field title, createdAt or updatedAt and direction asc or desc, for example updatedAt,desc; without it the newest changes come first, then the newest created, then id") String sort,
             @McpToolParam(required = false, description = "Language tag for category and city names, for example en or uk") String locale) {
         int pageNumber = page == null ? 0 : page;
         String path = RestPath.of("/api/advertisements")
@@ -80,7 +80,7 @@ public class AdvertisementTools {
     @McpTool(name = "createAdvertisement",
             description = "Creates a marketplace advertisement for the caller, who must send their API key. "
                     + "adKind is OFFER, REQUEST or PRODUCT; categoryIds takes category ids and cityTaxonId a city id, both from listTaxons. "
-                    + "The result has status and item of the new advertisement; location and etag are not returned, so read the version with getAdvertisement.",
+                    + "The result has status, item and etag of the new advertisement, the etag being its version for a later update or delete; location is not returned.",
             annotations = @McpTool.McpAnnotations(title = "Create an advertisement", readOnlyHint = false,
                     destructiveHint = false, idempotentHint = false, openWorldHint = false))
     public CallToolResult createAdvertisement(
@@ -96,7 +96,7 @@ public class AdvertisementTools {
     @McpTool(name = "updateAdvertisement",
             description = "Replaces the fields of one advertisement with the values sent. Only its author, an administrator or a moderator "
                     + "may call it, with their API key. etag is the version returned by getAdvertisement, sent as If-Match; "
-                    + "a stale etag is refused with HTTP 412. The result has status and item of the updated advertisement; no etag is returned.",
+                    + "a stale etag is refused with HTTP 412. The result has status, item and etag of the updated advertisement; the etag is the new version for a later If-Match.",
             annotations = @McpTool.McpAnnotations(title = "Update an advertisement", readOnlyHint = false,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
     public CallToolResult updateAdvertisement(
@@ -112,10 +112,10 @@ public class AdvertisementTools {
     }
 
     @McpTool(name = "patchAdvertisement",
-            description = "Changes only the fields named in patch, sent as a JSON merge patch; null clears categoryIds or cityTaxonId, and null on title, description or adKind is refused with HTTP 400."
+            description = "Changes only the fields named in patch, sent as a JSON merge patch; null clears categoryIds or cityTaxonId, and null on title, description or adKind is refused with HTTP 400. "
                     + "Only its author, an administrator or a moderator may call it, with their API key. "
                     + "etag is the version returned by getAdvertisement, sent as If-Match; a stale etag is refused with HTTP 412. "
-                    + "The result has status and item of the updated advertisement; no etag is returned.",
+                    + "The result has status, item and etag of the updated advertisement; the etag is the new version for a later If-Match.",
             annotations = @McpTool.McpAnnotations(title = "Patch an advertisement", readOnlyHint = false,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
     public CallToolResult patchAdvertisement(
@@ -141,7 +141,7 @@ public class AdvertisementTools {
     @McpTool(name = "getAdvertisementHistory",
             description = "Lists the change history of one advertisement, newest first. Needs the caller's API key; "
                     + "administrators and moderators see every entry, other callers only the entries they authored. "
-                    + "Answers an error when the id is unknown. The result has items and totalCount; each item has a snapshotId "
+                    + "Answers an empty list when nothing is recorded for the id, an unknown or deleted one included. The result has items and totalCount; each item has a snapshotId "
                     + "that getAdvertisementHistorySnapshot takes.",
             annotations = @McpTool.McpAnnotations(title = "List advertisement history", readOnlyHint = true,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
@@ -166,7 +166,8 @@ public class AdvertisementTools {
             description = "Restores an advertisement to a recorded state from its history, identified by id and snapshotId. "
                     + "Only its author, an administrator or a moderator may call it, with their API key. "
                     + "etag is the version returned by getAdvertisement, sent as If-Match; a stale etag is refused with HTTP 412. "
-                    + "The result has status and item of the restored advertisement; no etag is returned.",
+                    + "The gallery returns to the recorded gallery when the snapshot has one and is left unchanged otherwise. "
+                    + "The result has status, item and etag of the restored advertisement; the etag is the new version for a later If-Match.",
             annotations = @McpTool.McpAnnotations(title = "Restore an advertisement from a snapshot", readOnlyHint = false,
                     destructiveHint = false, idempotentHint = true, openWorldHint = false))
     public CallToolResult restoreAdvertisementFromSnapshot(

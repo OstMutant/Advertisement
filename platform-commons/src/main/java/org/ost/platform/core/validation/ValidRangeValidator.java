@@ -8,10 +8,12 @@ import org.slf4j.LoggerFactory;
 import java.lang.reflect.Field;
 import java.util.concurrent.ConcurrentHashMap;
 
+/** Compares the fields named by {@link ValidRange}, caching their reflective handles; a null on either side passes. */
 public class ValidRangeValidator implements ConstraintValidator<ValidRange, Object> {
 
     private static final Logger log = LoggerFactory.getLogger(ValidRangeValidator.class);
 
+    /** Cache key for a type and its start/end field names, so reflective Field lookups are cached per pair. */
     private record FieldKey(Class<?> type, String start, String end) {}
 
     private static final ConcurrentHashMap<FieldKey, Field[]> CACHE = new ConcurrentHashMap<>();

@@ -98,7 +98,7 @@ class OrderByBuilderTest {
 
     @Test
     void buildFields_emptySortNoFieldHasDirection_returnsEmptyString() {
-        // None of FIELDS' entries declare their own direction -- matches all 4 other repos' behavior.
+        // No FIELDS entry declares a direction, so an empty Sort yields no ORDER BY.
         assertThat(OrderByBuilder.build(Sort.unsorted(), FIELDS)).isEmpty();
     }
 

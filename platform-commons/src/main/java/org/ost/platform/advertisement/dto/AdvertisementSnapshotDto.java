@@ -18,6 +18,7 @@ import static org.ost.platform.audit.api.AuditableSnapshot.enumName;
 import static org.ost.platform.audit.api.AuditableSnapshot.field;
 import static org.ost.platform.core.model.ChangeEntry.FieldChange;
 
+/** Audit snapshot of an advertisement; categoryIds are sorted on construction so diffs ignore input order. */
 @JsonTypeName("advertisement")
 @FieldNameConstants
 public record AdvertisementSnapshotDto(

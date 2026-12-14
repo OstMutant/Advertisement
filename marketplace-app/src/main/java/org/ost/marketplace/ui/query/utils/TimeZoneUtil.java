@@ -11,6 +11,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
+/** Client-timezone helpers backed by the Vaadin session; falls back to the system zone when unknown. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class TimeZoneUtil {
 

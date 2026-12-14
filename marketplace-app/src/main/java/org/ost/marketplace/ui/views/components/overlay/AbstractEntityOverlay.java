@@ -10,16 +10,16 @@ import org.ost.platform.core.StaleWriteException;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
-import java.util.function.Consumer;
 
 import static org.ost.marketplace.services.i18n.I18nKey.OVERLAY_BREADCRUMB_VIEW;
 import static org.ost.marketplace.services.i18n.I18nKey.OVERLAY_POST_SAVE_REFRESH_FAILED;
 
+/** Base for entity overlays: owns the layout, the current form handler and the breadcrumb chain. */
 @Slf4j
 @SuppressWarnings("java:S110")
 public abstract class AbstractEntityOverlay<H extends AbstractFormOverlayModeHandler<?>> extends BaseOverlay {
 
+    /** Notification keys for a save outcome; a null validFailed suppresses the validation-error toast. */
     public record SaveConfig(I18nKey success, I18nKey validFailed, I18nKey saveError, I18nKey conflict) {}
 
     protected OverlayLayout layout;
@@ -40,18 +40,14 @@ public abstract class AbstractEntityOverlay<H extends AbstractFormOverlayModeHan
         return currentFormHandler != null && currentFormHandler.hasChanges();
     }
 
-    /** Runs {@code onFresh} when present; otherwise the refetch raced a concurrent delete -- warns and runs {@code onMissing} instead of silently doing nothing. */
-    protected final <T> void applyFreshOrFallback(Optional<T> fresh, Consumer<T> onFresh, Runnable onMissing) {
-        if (fresh.isPresent()) {
-            onFresh.accept(fresh.get());
-        } else {
-            log.warn("Post-save refetch returned empty on {}", getClass().getSimpleName());
-            notification().error(OVERLAY_POST_SAVE_REFRESH_FAILED);
-            onMissing.run();
-        }
+    /** Warns and shows the refresh-failed notification, then runs {@code onMissing}, for a post-save refetch that raced a concurrent delete. */
+    protected final void onPostSaveRefetchMissing(Runnable onMissing) {
+        log.warn("Post-save refetch returned empty on {}", getClass().getSimpleName());
+        notification().error(OVERLAY_POST_SAVE_REFRESH_FAILED);
+        onMissing.run();
     }
 
-    // Overridden by overlays with a View mode; Settings keeps the false defaults.
+    // Overridden by overlays with a View mode; overlays without one keep the false defaults.
     protected boolean isEditMode()      { return false; }
     protected boolean enteredFromView() { return false; }
 

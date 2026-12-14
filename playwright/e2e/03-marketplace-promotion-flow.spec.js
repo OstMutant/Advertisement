@@ -2,8 +2,9 @@
  * Description: Role promotion, user editing and Reference Data e2e coverage. An administrator
  *   promotes freshly registered users through the Users tab (activity diff, role badge in view and
  *   grid, outer breadcrumb), a user's first login in English switches to Ukrainian and keeps it on
- *   relogin, an administrator renames a user and restores the name from activity, and Reference
- *   Data category and city management is covered end to end: create, discard in create and edit,
+ *   relogin, an administrator renames a user and restores the name from activity (a moderator sees
+ *   that history without a restore button), the actor picker's search keeps 255 characters, and
+ *   Reference Data category and city management is covered end to end: create, discard in create and edit,
  *   edit with activity diff, restore from activity, outer breadcrumb, and delete/restore with the
  *   deleted category struck through in an advertisement's view overlay and activity diff. A
  *   `PW_FULL`-gated block signs up two users with 100-character names. Every test is independent:
@@ -17,19 +18,21 @@
  *   - "user logs in for the first time in English -- ...": login (EN) -> switch to Ukrainian -> logout
  *     -> relogin shows Ukrainian tabs.
  *   - "adminEn renames a user -- ...": rename -> grid (new name) -> activity (updated, restore button)
- *     -> restore -> activity (restore entry) -> grid (original name) -> timeline check -> the user
- *     logs in with the original password.
- *   - "adminEn creates categories and cities -- ...": discard in create, discard after save, two
- *     categories and two cities in their lists.
+ *     -> a moderator opens the same account from the grid: the history lists the new name and has no
+ *     restore button -> restore -> activity (restore entry) -> grid (original name) -> timeline check
+ *     -> the actor picker's search field keeps 255 of 300 typed characters -> the user logs in with
+ *     the original password.
+ *   - "adminEn creates categories and cities -- ...": discard in create, discard after save, a second
+ *     save updates the created category without a duplicate, two categories and two cities in their lists.
  *   - "adminEn edits a category -- ...": discard in edit, save with activity v2, restore from v1,
  *     outer breadcrumb, timeline created/updated entries with all 4 fields in the diff.
  *   - "adminEn edits a city -- ...": save with activity v2, restore from v1, outer breadcrumb.
  *   - "adminEn deletes and restores a category -- ...": delete, struck-through chip in an
  *     advertisement's view and activity diff, restore, deleted and restored events in activity.
  *   - boundary (PW_FULL): "maxEn/maxUk signs up -- 100-char name accepted, ...".
- * Usage: run via the Playwright test runner -- `bash /app/playwright/run.sh 03-marketplace-
+ * Usage: run via the Playwright test runner -- `bash playwright/run.sh 03-marketplace-
  *   promotion-flow --ux` (runs alone or with any other spec), or as part of the full e2e suite
- *   (`bash /app/playwright/run.sh e2e --ux`). The boundary describe block additionally needs
+ *   (`bash playwright/run.sh e2e --ux`). The boundary describe block additionally needs
  *   `--full` (sets PW_FULL) to run.
  * Uses: @playwright/test.
  * Env: PW_FULL -- when unset/falsy, the 'Max-boundary users' describe block is skipped entirely.
@@ -50,7 +53,7 @@ const { screenshot, closeNotification } = require('./_helpers');
 const { runFillLoginFormFlow, runSubmitLoginFlow, runLogoutFlow } = require('./_flows/auth.flow');
 const { runSwitchToUkrainianLoggedInFlow } = require('./_flows/language-switch.flow');
 const { runNavigateToUsersTabFlow, runPromoteUserFlow, runOpenUserEditViaListFlow, runOpenUserEditViaViewFlow, runFillUserRoleFlow, runSaveUserEditFlow, clearUserFilter, closeUserOverlay, closeUserOverlayFromEdit, runVerifyOuterLinkClosesToListFlow } = require('./_flows/user-management.flow');
-const { openTimelineTab, openTimelineFilter, closeTimelineFilter, fillEntityType, fillActorPicker, assertTimelineHasRows, TIMELINE_BLOCK } = require('./_flows/timeline.flow');
+const { openTimelineTab, openTimelineFilter, closeTimelineFilter, fillEntityType, fillActorPicker, runVerifyActorSearchLengthLimitFlow, assertTimelineHasRows, TIMELINE_BLOCK } = require('./_flows/timeline.flow');
 const { applyFilter } = require('./_flows/filter.flow');
 const { runSignUpFlow } = require('./_flows/signup.flow');
 const { issueApiKeyViaApi, postViaApi, seedTaxonsViaApi } = require('./_flows/seed.flow');
@@ -234,7 +237,7 @@ test.describe('Promotion flow', () => {
 
   // === Section 2b: Cross-actor user edit ===
 
-  test('adminEn renames a user — activity diff, grid updated, restore reverts name, timeline check, user relogin after edit', async ({ pageAs, adminAccount, createUser, unique }) => {
+  test('adminEn renames a user — activity diff, grid updated, a moderator sees the history with no restore button, restore reverts name, timeline check, actor search keeps 255 characters, user relogin after edit', async ({ pageAs, adminAccount, moderatorAccount, createUser, unique }) => {
     test.setTimeout(LONG_TEST_TIMEOUT);
     const target = await createUser();
     const originalName = target.name;
@@ -260,7 +263,18 @@ test.describe('Promotion flow', () => {
       await expect(latestRow.locator('.entity-activity-action')).toContainText(/updated|оновлено/i);
       await expect(latestRow.locator('.entity-activity-changes')).toContainText(editedName);
       await expect(activityList.locator('.entity-activity-restore-btn').first()).toBeVisible({ timeout: 5000 });
+      await expect(activityList.getByRole('button', { name: /restore this version|відновити цю версію/i }).first()).toBeVisible();
       await screenshot(page, 'cross-actor-02-profile-activity');
+    });
+
+    await test.step('a moderator opens the same account from the Users grid — the history lists the new name and offers no restore', async () => {
+      const moderatorPage = await pageAs(moderatorAccount);
+      await runNavigateToUsersTabFlow(moderatorPage, expect);
+      await runOpenUserEditViaListFlow(moderatorPage, target.email, editedName);
+      const moderatorActivity = await openEntityActivity(moderatorPage, '.user-history-button');
+      await expect(moderatorActivity.getByText(editedName).first()).toBeVisible({ timeout: 5000 });
+      await expect(moderatorActivity.getByRole('button', { name: /restore this version|відновити цю версію/i })).toHaveCount(0);
+      await screenshot(moderatorPage, 'cross-actor-02b-moderator-activity-no-restore');
     });
 
     await test.step('restore reverts name — activity records restore entry', async () => {
@@ -285,6 +299,12 @@ test.describe('Promotion flow', () => {
     await openTimelineOf(page, adminAccount.name, 'USER');
     await assertTimelineHasRows(page, expect, { action: 'updated', entityType: 'user', titleText: target.email, screenshotName: 'timeline-cross-actor-restore' });
 
+    await test.step('the actor picker search field keeps at most 255 characters', async () => {
+      await openTimelineFilter(page);
+      await runVerifyActorSearchLengthLimitFlow(page, expect);
+      await closeTimelineFilter(page);
+    });
+
     await test.step('the user logs in with the original password — profile edit and restore did not touch the password hash', async () => {
       const userPage = await pageAs(target);
       await expect(userPage.getByRole('button', { name: /^(settings|налаштування)$/i })).toBeVisible();
@@ -293,7 +313,7 @@ test.describe('Promotion flow', () => {
 
   // === Section 3: Reference Data — Category and city management ===
 
-  test('adminEn creates categories and cities — discard in create clears form, discard after save reverts to saved values, both categories and both cities in their lists', async ({ pageAs, adminAccount, unique }) => {
+  test('adminEn creates categories and cities — discard in create clears form, discard after save reverts to saved values, a second save updates the created category without a duplicate, both categories and both cities in their lists', async ({ pageAs, adminAccount, unique }) => {
     test.setTimeout(LONG_TEST_TIMEOUT);
     const cat1 = taxonData(unique, 'Electronics', 'Електроніка', 'Electronic devices and accessories', 'Електронні пристрої та аксесуари');
     const cat2 = taxonData(unique, 'Vehicles', 'Транспорт', 'Cars, motorcycles and other vehicles', 'Автомобілі, мотоцикли та інший транспорт');
@@ -341,7 +361,14 @@ test.describe('Promotion flow', () => {
       await expect(overlay.locator('.taxon-locale-content').nth(0).getByRole('textbox', { name: /name|назва/i }))
         .toHaveValue(tempName, { timeout: 3000 });
       await expect(saveBtn).toBeDisabled({ timeout: 3000 });
+      await overlay.locator('.taxon-locale-content').nth(0).getByRole('textbox', { name: /name|назва/i }).fill(`${tempName} UPDATED`);
+      await expect(saveBtn).toBeEnabled({ timeout: 3000 });
+      await saveBtn.click();
+      await expect(page.locator('vaadin-notification-card')).toBeVisible({ timeout: 5000 });
+      await closeNotification(page);
       await closeTaxonOverlay(page);
+      await expect(taxonRow(page, `${tempName} UPDATED`)).toHaveCount(1, { timeout: 5000 });
+      await expect(taxonRow(page, tempName)).toHaveCount(0);
     });
 
     await test.step('create the first category', async () => {
@@ -515,7 +542,7 @@ test.describe('Promotion flow', () => {
     });
   });
 
-  test('adminEn deletes and restores a category — advertisement view and activity diff show the category struck through while deleted, deleted and restored events recorded in activity', async ({ pageAs, adminAccount, createUser, request, unique }) => {
+  test('adminEn deletes and restores a category — advertisement view and activity diff show the category struck through while deleted, a title with markup is shown as text in the activity diff, deleted and restored events recorded in activity', async ({ pageAs, adminAccount, createUser, request, unique }) => {
     test.setTimeout(LONG_TEST_TIMEOUT);
     const cat = taxonData(unique, 'Electronics', 'Електроніка', 'Electronic devices and accessories', 'Електронні пристрої та аксесуари');
     const categoryId = await seedTaxon(request, adminAccount, 'CATEGORY', cat);
@@ -560,6 +587,29 @@ test.describe('Promotion flow', () => {
       const catChangeRow = adActivityList.locator('.entity-activity-row').filter({ hasText: cat.nameEn }).first();
       await assertActivityDiffHasStruckThroughCategory(page, expect, catChangeRow.locator('.entity-activity-changes'), cat.nameEn, 'taxon-07-strike-ad-activity-diff-deleted');
       await closeOverlayToList(page, adOverlay);
+    });
+
+    await test.step('a title with markup is shown as text in the activity diff — no element injected, no script run', async () => {
+      const markupTitle = `${unique('Markup Title')} <img src=x onerror=window.__xssFired=true>`;
+      await postViaApi(request, ownerKey, '/api/advertisements', {
+        title: markupTitle,
+        description: 'Markup title advertisement.',
+        adKind: 'OFFER',
+        categoryIds: [categoryId],
+      });
+      await page.reload();
+      await page.getByRole('tab', { name: /Advertisements|Оголошення/i }).first().click();
+      await runOpenFilterPanelFlow(page, expect);
+      await runFillTitleFilterFlow(page, markupTitle);
+      await runApplyFilterFlow(page, expect);
+      const markupOverlay = await openCardOverlay(page, cardByTitle(page, markupTitle), 'taxon-07-markup-title-view');
+      await switchToEditMode(page, markupOverlay);
+      const markupActivityList = await openActivityTab(markupOverlay);
+      await expect(markupActivityList.getByText('<img src=x onerror=').first()).toBeVisible();
+      await expect(markupActivityList.getByRole('img')).toHaveCount(0);
+      expect(await page.evaluate(() => window.__xssFired)).toBeUndefined();
+      await screenshot(page, 'taxon-07-markup-title-activity-diff');
+      await closeOverlayToList(page, markupOverlay);
     });
 
     await test.step('restore the category — back in the list, deleted and restored events recorded in activity', async () => {

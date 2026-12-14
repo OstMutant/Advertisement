@@ -13,6 +13,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
+/** Tests UserActorNameService's deleted-actor suffixing and its empty result when the user starter is absent. */
 @ExtendWith(MockitoExtension.class)
 class UserActorNameServiceTest {
 

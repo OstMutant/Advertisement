@@ -1,10 +1,11 @@
 # .claude/nav/ — AI navigation layer
 
 This directory is additive: it complements the existing `CLAUDE.md`/`DECISIONS.md`/backlog/
-`.claude/skills` system, it never replaces or restates any of it. Three files here —
-[adr-index.md](adr-index.md), [context-loading.md](context-loading.md), [flows.md](flows.md) —
-each opens with its own purpose statement, not restated here — plus the scripts that generate and
-verify them, nested in `.claude/nav/scripts/` (own `README.md`, not restated here either).
+`.claude/skills` system, it never replaces or restates any of it. Four files here —
+[adr-index.md](adr-index.md), [context-loading.md](context-loading.md), [flows.md](flows.md),
+[rules-loading.md](rules-loading.md) — each opens with its own purpose statement, not restated
+here — plus the scripts that generate and verify them, nested in `.claude/nav/scripts/` (own
+`README.md`, not restated here either).
 
 ## Flow
 
@@ -27,18 +28,18 @@ flowchart TD
     G --> A["adr-index.md"]
     T["Task starts"] --> C["context-loading.md"]
     T --> F["flows.md"]
-    C -->|once an ADR id<br/>is known| X["md-to-decisions-json.js<br/>--extract"]
-    X --> A
+    C --> A
+    A --> X["md-to-decisions-json.js<br/>--extract, given module + ADR id"]
+    X --> M["that module's DECISIONS.md<br/>(only the requested ADR text)"]
 ```
 
 ## Explicitly not here, and why
 
-- **No `module-index.md`.** [`docs/architecture/bounded-contexts.md`](docs/architecture/bounded-contexts.md)
-  already gives a per-domain Contract + Cross-Domain-Dependencies breakdown, and module `CLAUDE.md`
-  is unconditionally `@`-imported into every session regardless of task type — a redundant index
-  cannot reduce token cost for an AI session, only for a human skimming outside one, which is a
-  different problem.
-- **No `database-ownership.md`.** [`docs/architecture/architecture-map.html`](docs/architecture/architecture-map.html)'s
+- **No `module-index.md`.** Root `CLAUDE.md`'s Module Layout, loaded into every session, already
+  gives one line per module, and a module's own `.claude/rules/<module>.md` loads as soon as a file
+  in it is read — a redundant index cannot reduce token cost for an AI session, only for a human
+  skimming outside one, which is a different problem.
+- **No `database-ownership.md`.** [`docs/architecture/architecture-map.html`](../../docs/architecture/architecture-map.html)'s
   Database ERD page already gives an exact table → module → Liquibase-changelog mapping for every
   table, live from the real changelogs, in more detail than a new file would.
 - **No manual `Tags`/`Scope` metadata on existing ADRs.** `Status`/`Module`/`Title` are already

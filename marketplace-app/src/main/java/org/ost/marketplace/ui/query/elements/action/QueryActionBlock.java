@@ -12,6 +12,7 @@ import static org.ost.marketplace.services.i18n.I18nKey.ACTIONS_APPLY_TOOLTIP;
 import static org.ost.marketplace.services.i18n.I18nKey.ACTIONS_CLEAR_TOOLTIP;
 import static org.ost.marketplace.ui.query.utils.HighlighterUtil.setDirtyOrClean;
 
+/** Apply and clear buttons whose click listeners are replaced on each addEventListener call. */
 public class QueryActionBlock extends HorizontalLayout implements QueryActionBlockHandler {
 
     private final QueryActionButton applyButton;

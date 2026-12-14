@@ -4,6 +4,7 @@ import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.ost.platform.user.dto.UserDto;
 import org.ost.platform.user.dto.UserFilterDto;
+import org.ost.platform.user.model.EmailAddress;
 import org.ost.platform.user.spi.UserPort;
 import org.ost.user.services.UserService;
 import org.springframework.data.domain.Sort;
@@ -45,7 +46,12 @@ public class UserPortImpl implements UserPort {
     }
 
     @Override
-    public Optional<UserDto> findByEmail(@NonNull String email) {
+    public Optional<UserDto> findActiveById(@NonNull Long id) {
+        return userService.findActiveById(id);
+    }
+
+    @Override
+    public Optional<UserDto> findByEmail(@NonNull EmailAddress email) {
         return userService.findDtoByEmail(email);
     }
 
@@ -62,6 +68,11 @@ public class UserPortImpl implements UserPort {
     @Override
     public Map<Long, String> findActorNames(@NonNull Collection<Long> ids) {
         return userService.findActorNames(ids);
+    }
+
+    @Override
+    public Set<Long> findIdsByName(@NonNull String name) {
+        return userService.findIdsByName(name);
     }
 
     @Override

@@ -30,15 +30,18 @@ class LocaleTranslationForm<T extends EditDto> {
 
     // Nested records are implicitly static, so they cannot reference the enclosing class's own
     // T -- each declares its own, same pattern as OverlayFormBinder.Parameters<T>.
+    /** One locale's bound widgets and accessors; the form holds two, index 0 for the EN field and index 1 for the UK field. */
     record Field<T>(UiTextField nameField, UiTextArea descriptionField,
             ValueProvider<T, String> getName, Setter<T, String> setName,
             ValueProvider<T, String> getDescription, Setter<T, String> setDescription,
             ValueProvider<TaxonSnapshotDto, String> getSnapshotName, ValueProvider<TaxonSnapshotDto, String> getSnapshotDescription) {}
 
+    /** Per-locale property accessors for a taxon DTO and its snapshot, passed to the form constructor as EN and UK pairs. */
     record Accessors<T>(ValueProvider<T, String> getName, Setter<T, String> setName,
             ValueProvider<T, String> getDescription, Setter<T, String> setDescription,
             ValueProvider<TaxonSnapshotDto, String> getSnapshotName, ValueProvider<TaxonSnapshotDto, String> getSnapshotDescription) {}
 
+    /** Translated UI strings for the EN/UK form: field captions, placeholders and validation messages. */
     record Labels(String fieldName, String fieldNamePlaceholder,
             String fieldDescription, String fieldDescriptionPlaceholder,
             String validationNameRequired, String validationNameLength,

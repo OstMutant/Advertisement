@@ -5,6 +5,7 @@ import org.ost.platform.user.model.Role;
 
 import java.time.Instant;
 
+/** Public user view with name, email, role and version; carries no password. */
 @FieldNameConstants
 public record UserDto(
         Long id,

@@ -1,6 +1,6 @@
 /* ── Header ──────────────────────────────────────────────────────────────────
- * Description: Playwright test-runner config -- a "setup" project (signs up the administrator on an
- *   empty database), then the "e2e" project (every spec isolated and fully parallel, one retry).
+ * Description: Playwright test-runner config -- a "setup" project (logs in the administrator the
+ *   application creates at its start), then the "e2e" project (every spec isolated and fully parallel, one retry).
  *   60s per-test timeout, screenshot-on-failure, trace-on-failure, HTML report. Copied alongside the
  *   spec files into pw-runner by run.sh, read from there, not from this repo checkout directly.
  * Usage: npx playwright test --config playwright.config.js (always via run.sh, never invoked

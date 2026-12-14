@@ -67,14 +67,14 @@ public class AttachmentCleanupService {
             return;
         }
 
-        List<String> allUrls = candidates.stream().map(AttachmentRepository.DeletableAttachment::url).toList();
+        List<Long> ids = candidates.stream().map(AttachmentRepository.DeletableAttachment::id).toList();
         Set<String> videoUrls = candidates.stream()
                 .filter(c -> AttachmentMediaContentType.isEmbedded(c.contentType()))
                 .map(AttachmentRepository.DeletableAttachment::url)
                 .collect(Collectors.toSet());
 
         // DB deleted+committed first (see cleanup() javadoc); only actually-removed urls reach S3 delete
-        List<String> deletedUrls = attachmentRepository.deleteByUrls(allUrls);
+        List<String> deletedUrls = attachmentRepository.deleteByIds(ids, cleanupProperties.retentionDays());
         log.info("Deleted {} attachments", deletedUrls.size());
 
         Set<String> failedUrls = new HashSet<>();
@@ -97,8 +97,7 @@ public class AttachmentCleanupService {
         log.info("Deleted {} stale attachment snapshots", deleted);
     }
 
-    // Deletes entity-folder S3 files with no matching attachment row at all -- left behind when a
-    // save's DB transaction rolls back after storageService.move() already ran.
+    // Deletes entity-folder S3 files with no attachment row, left behind when a save rolls back after the storage move.
     private void sweepOrphanedEntityFiles() {
         Instant cutoff = Instant.now().minus(1, ChronoUnit.DAYS);
         int deleted = 0;

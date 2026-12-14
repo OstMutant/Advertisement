@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
+/** Advertisement-side AuditActivityEnrichHook that delegates each call to AdvertisementAuditEnrichService. */
 @Component
 @RequiredArgsConstructor
 public class ActivityEnrichHookImpl implements AuditActivityEnrichHook<AdvertisementSnapshotDto> {

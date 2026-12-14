@@ -1,6 +1,5 @@
 package org.ost.marketplace.config.seo;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.vaadin.flow.server.ServiceInitEvent;
@@ -9,18 +8,21 @@ import com.vaadin.flow.server.VaadinServiceInitListener;
 import com.vaadin.flow.server.communication.IndexHtmlRequestListener;
 import com.vaadin.flow.server.communication.IndexHtmlResponse;
 import lombok.RequiredArgsConstructor;
-import lombok.SneakyThrows;
 import org.jsoup.nodes.DataNode;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.ost.marketplace.ui.views.utils.HtmlExcerptUtil;
 import org.ost.orchestrator.services.AdvertisementDisplayEnrichmentService;
 import org.ost.orchestrator.services.AdvertisementReadService;
+import org.ost.orchestrator.services.ProviderProfileDisplayEnrichmentService;
 import org.ost.orchestrator.services.ProviderProfileReadService;
 import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
+import org.ost.platform.attachment.model.AttachmentMediaContentType;
 import org.ost.platform.providerprofile.dto.ProviderProfileDto;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
 import java.util.LinkedHashMap;
@@ -29,18 +31,20 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+/** Injects Open Graph and JSON-LD metadata into index.html for advertisement and provider profile URLs, cached for five minutes. */
 @Component
 @RequiredArgsConstructor
 public class OgMetaRequestListener implements VaadinServiceInitListener, IndexHtmlRequestListener {
 
     private static final Pattern AD_PATH = Pattern.compile("^/ads/(\\d+)$");
-    private static final Pattern PROVIDER_PATH = Pattern.compile("^/providers/(\\d+)$");
+    private static final Pattern PROVIDER_PATH = Pattern.compile("^/providers/(\\d+)(?:-[^/]+)?$");
     private static final int EXCERPT_MAX_LENGTH = 160;
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = JsonMapper.builder().build();
 
     private final AdvertisementReadService               advertisementReadService;
     private final AdvertisementDisplayEnrichmentService  enrichmentService;
     private final ProviderProfileReadService              providerProfileReadService;
+    private final ProviderProfileDisplayEnrichmentService  providerProfileEnrichmentService;
 
     @Value("${app.public-base-url}")
     private String publicBaseUrl;
@@ -78,7 +82,7 @@ public class OgMetaRequestListener implements VaadinServiceInitListener, IndexHt
         Matcher providerMatcher = PROVIDER_PATH.matcher(path);
         if (providerMatcher.matches()) {
             Long providerId = Long.valueOf(providerMatcher.group(1));
-            providerOgCache.get(providerId, providerProfileReadService::findById)
+            providerOgCache.get(providerId, id -> providerProfileReadService.findById(id).map(providerProfileEnrichmentService::enrichWithActor))
                     .ifPresent(profile -> injectProviderProfileMeta(response.getDocument(), profile, path));
         }
     }
@@ -115,7 +119,8 @@ public class OgMetaRequestListener implements VaadinServiceInitListener, IndexHt
     }
 
     private static String versionedImageUrl(AdvertisementInfoDto ad) {
-        if (ad.getMediaUrl() == null) return null;
+        if (ad.getMediaUrl() == null || AttachmentMediaContentType.isUploadedVideo(ad.getMediaContentType())) return null;
+        if (ad.getUpdatedAt() == null) return ad.getMediaUrl();
         String separator = ad.getMediaUrl().contains("?") ? "&" : "?";
         return ad.getMediaUrl() + separator + "v=" + ad.getUpdatedAt().getEpochSecond();
     }
@@ -162,9 +167,9 @@ public class OgMetaRequestListener implements VaadinServiceInitListener, IndexHt
                 .appendChild(new DataNode(json));
     }
 
-    @SneakyThrows
+    // Every "<" is written as a JSON escape, so a closing script tag or a comment opener never appears in the script data.
     private static String toJson(Map<String, Object> value) {
-        return JSON.writeValueAsString(value);
+        return JSON.writeValueAsString(value).replace("<", "\\u003c");
     }
 
     private static String excerpt(String text) {

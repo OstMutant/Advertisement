@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Scope;
 
 import java.util.function.ToIntFunction;
 
+/** Per-view handle that registers one PaginationBar with SettingsPaginationService and unregisters it on destroy. */
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor

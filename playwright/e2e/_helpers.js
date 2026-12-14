@@ -2,37 +2,34 @@
  * Description: Shared Playwright test library -- test-user fixtures, media constants, overlay/
  *   notification wait helpers, a screenshot helper gated on PW_SCREENSHOTS, single-value field
  *   assertions for cards/overlays, field presence/absence/vertical-order assertions,
- *   computed-style/geometry assertions, and a PNG download helper. Required by every spec file
+ *   computed-style/geometry assertions, and a writer of small seeded PNG files. Required by every spec file
  *   and every _flows/*.flow.js file in this suite.
  * Usage: None -- a library only, never run directly.
- * Uses: @playwright/test (test, expect), Node's fs and https modules.
+ * Uses: @playwright/test (test, expect), Node's fs and zlib modules.
  * Env: PW_SCREENSHOTS -- when unset/falsy, screenshot() is a no-op; when set, it attaches a
  *   full-page-false PNG screenshot to the current test's report.
  * Input: None.
- * Outputs: exports test, expect, TEST_USERS, YT_URL, avatar, stubYoutubeEmbed, waitForOverlayClosed,
- *   closeOverlay, closeNotification, screenshot, downloadPng, assertCardHasText, assertOverlayHasText,
+ * Outputs: exports test, expect, TEST_USERS, YT_URL, stubYoutubeEmbed, waitForOverlayClosed,
+ *   closeOverlay, closeNotification, screenshot, writeAvatarPng, assertCardHasText, assertOverlayHasText,
  *   assertComputedColor, assertRightAligned, assertAbsent, assertVerticalOrder. TEST_USERS holds only
  *   adminEn -- admin.en@example.com, ADMIN, en, password "password" (ADMIN_EMAIL and ADMIN_PASSWORD
- *   override the e-mail and password) -- the first account on an empty database, signed up by the
- *   setup project; every other account is created by the fixtures in ./_fixtures.
+ *   override the e-mail and password) -- the administrator the application creates once on an empty
+ *   database, logged in by the setup project; every other account is created by the fixtures in ./_fixtures.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
-const fs    = require('fs');
-const https = require('https');
+const fs   = require('fs');
+const zlib = require('zlib');
 const { test, expect } = require('@playwright/test');
 
 // ── Test users ────────────────────────────────────────────────────────────────
 
 const TEST_USERS = {
-  adminEn: { name: 'Admin EN', email: process.env.ADMIN_EMAIL || 'admin.en@example.com', role: 'ADMIN', locale: 'en', password: process.env.ADMIN_PASSWORD || 'password' },
+  adminEn: { name: 'Administrator', email: process.env.ADMIN_EMAIL || 'admin.en@example.com', role: 'ADMIN', locale: 'en', password: process.env.ADMIN_PASSWORD || 'password' },
 };
 
 // ── Media constants ───────────────────────────────────────────────────────────
 
 const YT_URL = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
-
-const avatar = seed =>
-  `https://api.dicebear.com/9.x/adventurer/png?seed=${seed}&size=256&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf`;
 
 /**
  * Routes the YouTube embed URL pattern to a minimal fixture response, so lightbox/video tests
@@ -218,23 +215,38 @@ async function assertVerticalOrder(page, expect, fields, screenshotName) {
   if (screenshotName) await screenshot(page, screenshotName);
 }
 
-// ── Download helper ───────────────────────────────────────────────────────────
+// ── Image helper ──────────────────────────────────────────────────────────────
+
+function pngChunk(type, data) {
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length);
+  const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(zlib.crc32(body));
+  return Buffer.concat([length, body, crc]);
+}
 
 /**
- * Downloads a PNG from a URL to a local file path via HTTPS.
- * @param {string} url
+ * Writes a small valid PNG whose colour is derived from the seed, so different seeds give different files
+ * and no test depends on an image service being reachable.
+ * @param {string} seed any text; the same seed always gives the same file.
  * @param {string} dest local file path to write to.
- * @returns {Promise<void>} resolves when the file has been fully written.
+ * @returns {void}
  */
-function downloadPng(url, dest) {
-  return new Promise((resolve, reject) => {
-    const file = fs.createWriteStream(dest);
-    https.get(url, res => {
-      if (res.statusCode !== 200) return reject(new Error(`HTTP ${res.statusCode} for ${url}`));
-      res.pipe(file);
-      file.on('finish', () => file.close(resolve));
-    }).on('error', reject);
-  });
+function writeAvatarPng(seed, dest) {
+  const size = 64;
+  let hash = 0;
+  for (const ch of seed) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  const pixel = Buffer.from([hash & 0xff, (hash >>> 8) & 0xff, (hash >>> 16) & 0xff]);
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(size, 0);
+  header.writeUInt32BE(size, 4);
+  header[8] = 8; // bit depth
+  header[9] = 2; // colour type: RGB
+  const row = Buffer.concat([Buffer.from([0]), ...Array(size).fill(pixel)]);
+  const pixels = zlib.deflateSync(Buffer.concat(Array(size).fill(row)));
+  const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  fs.writeFileSync(dest, Buffer.concat([signature, pngChunk('IHDR', header), pngChunk('IDAT', pixels), pngChunk('IEND', Buffer.alloc(0))]));
 }
 
 /** The account overlay container; the one place its CSS class is spelled out. */
@@ -244,11 +256,11 @@ function accountOverlay(page) {
 
 module.exports = {
   test, expect,
-  TEST_USERS, YT_URL, avatar, stubYoutubeEmbed,
+  TEST_USERS, YT_URL, stubYoutubeEmbed,
   accountOverlay,
   waitForOverlayClosed, closeOverlay,
   closeNotification,
-  screenshot, downloadPng,
+  screenshot, writeAvatarPng,
   assertCardHasText, assertOverlayHasText, assertComputedColor, assertRightAligned,
   assertAbsent, assertVerticalOrder,
 };

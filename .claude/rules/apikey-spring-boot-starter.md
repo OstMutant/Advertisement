@@ -16,7 +16,7 @@ Java package root: `org.ost.apikey`
   timestamps
 - `ApiKeyHasher` (`org.ost.apikey.security`) — `generate()` (32-byte `SecureRandom`, base64url) and
   `hash()` (SHA-256) for the raw key
-- `ApiKeyService` — issue/resolve/list/revoke/`deleteAllForActor`, single-domain credential logic
+- `ApiKeyService` — `create`/`resolveActorId`/`listForActor`/`revoke`/`deleteAllForActor`, single-domain credential logic
   with no cross-domain composition; `revoke` fails with not-found for an unknown or foreign key and
   with an already-revoked error (`ApiKeyAlreadyRevokedException`) for a revoked one
 - `ApiKeyPortImpl` — implements `ApiKeyPort`; thin delegation to `ApiKeyService`

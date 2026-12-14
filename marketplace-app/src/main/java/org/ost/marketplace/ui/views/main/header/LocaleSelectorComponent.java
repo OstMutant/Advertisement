@@ -19,6 +19,7 @@ import java.util.Locale;
 import static org.ost.marketplace.services.i18n.I18nKey.LOCALE_ENGLISH;
 import static org.ost.marketplace.services.i18n.I18nKey.LOCALE_UKRAINIAN;
 
+/** UI-scoped language picker; a logged-in user's locale choice is persisted to their profile. */
 @SpringComponent
 @UIScope
 @RequiredArgsConstructor
@@ -84,6 +85,7 @@ public class LocaleSelectorComponent extends HorizontalLayout {
         getUI().ifPresent(ui -> ui.getPage().reload());
     }
 
+    /** ComboBox item pairing a display label with its Locale; the combo shows the label, not the Locale. */
     private record LocaleWrapper(String label, Locale locale) {
         @NotNull
         @Override

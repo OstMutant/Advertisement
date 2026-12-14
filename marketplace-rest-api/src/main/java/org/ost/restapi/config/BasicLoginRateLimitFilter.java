@@ -7,6 +7,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.NonNull;
 import org.ost.platform.core.FailureRateLimiter;
 import org.ost.platform.core.TooManyAttemptsException;
+import org.ost.platform.user.dto.SignUpDto;
+import org.ost.platform.user.model.EmailAddress;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -14,7 +16,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
-import java.util.Locale;
 import java.util.Optional;
 
 /** Blocks the key-issuance endpoint after {@value MAX_FAILURES} failed HTTP Basic logins within {@value WINDOW_MINUTES} minutes for the same client address and email. */
@@ -22,7 +23,6 @@ public class BasicLoginRateLimitFilter extends OncePerRequestFilter {
 
     private static final int MAX_FAILURES = 5;
     private static final int WINDOW_MINUTES = 15;
-    private static final int MAX_EMAIL_LENGTH = 254;
     private static final String BASIC_PREFIX = "Basic ";
     private static final String BLOCKED_MESSAGE = "Too many failed login attempts, try again later";
 
@@ -63,8 +63,8 @@ public class BasicLoginRateLimitFilter extends OncePerRequestFilter {
             if (colon <= 0) {
                 return Optional.empty();
             }
-            String email = decoded.substring(0, colon).trim().toLowerCase(Locale.ROOT);
-            return Optional.of(email.length() > MAX_EMAIL_LENGTH ? email.substring(0, MAX_EMAIL_LENGTH) : email);
+            String email = new EmailAddress(decoded.substring(0, colon)).value();
+            return Optional.of(email.length() > SignUpDto.EMAIL_MAX_LENGTH ? email.substring(0, SignUpDto.EMAIL_MAX_LENGTH) : email);
         } catch (IllegalArgumentException _) {
             return Optional.empty();
         }

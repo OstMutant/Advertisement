@@ -2,12 +2,9 @@
 /* ── Header ──────────────────────────────────────────────────────────────────
  * Description: Parses a module's DECISIONS.md into structured ADR data -- either for embedding
  *   into architecture-model.json (the human-facing popup), or as an on-demand raw-markdown
- *   extract of just the specific ADR(s) a task needs (Claude's own token-cost consumer). Replaces
- *   an earlier awk-based version that hit two real bugs on real content (label+list with no blank
- *   line between merging into one paragraph; multi-line list items losing their numbering) --
- *   JSON.stringify() gives correct escaping by construction and normal string/regex methods
- *   handle block parsing far more reliably than a hand-rolled awk state machine. See
- *   .claude/nav/adr-index.md.
+ *   extract of just the specific ADR(s) a task needs (Claude's own token-cost consumer).
+ *   Block parsing uses plain string/regex methods; JSON.stringify() handles escaping.
+ *   See .claude/nav/adr-index.md.
  * Usage:
  *   node .claude/nav/scripts/md-to-decisions-json.js <module> [<module> ...]
  *     -- writes <module>/DECISIONS.json
@@ -110,11 +107,7 @@ function printModule(module) {
   process.stdout.write(JSON.stringify(data));
 }
 
-// On-demand raw-markdown extraction -- Claude's own token-cost consumer, distinct from --stdout's
-// JSON (embedded into architecture-model.json for the human popup, a different consumer with a
-// different cost profile, see improvement-145). Ids are matched against the real bare `ADR-NNN`
-// heading text, not the `ADR-NNN (module)` display form .claude/nav/adr-index.md uses for
-// cross-references -- the caller passes the ADR's real home module.
+// Matches bare `ADR-NNN` heading ids, not the `ADR-NNN (module)` display form.
 function extractAdrs(module, idsArg) {
   const mdPath = path.join(repoRoot, module, "DECISIONS.md");
   if (!fs.existsSync(mdPath)) {

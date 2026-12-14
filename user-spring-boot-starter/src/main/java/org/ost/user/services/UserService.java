@@ -2,18 +2,20 @@ package org.ost.user.services;
 
 import jakarta.validation.Valid;
 import lombok.NonNull;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.ost.platform.audit.spi.AuditPort;
 import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.core.FailureRateLimiter;
+import org.ost.platform.core.LastAdministratorException;
 import org.ost.platform.user.dto.SignUpDto;
 import org.ost.platform.user.dto.UserDto;
 import org.ost.platform.user.dto.UserFilterDto;
 import org.ost.platform.user.dto.UserProfileDto;
 import org.ost.platform.user.dto.UserSettingsDto;
 import org.ost.platform.user.dto.UserSnapshotDto;
+import org.ost.platform.user.model.EmailAddress;
 import org.ost.platform.user.model.Role;
+import org.ost.user.config.RegistrationProperties;
 import org.ost.user.entity.User;
 import org.ost.query.sort.OffsetPageable;
 import org.ost.user.repository.UserPreferencesRepository;
@@ -35,18 +37,14 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/**
- * User domain business logic -- filtered queries, registration (first-user auto-admin promotion,
- * Caffeine-backed rate-limiting), profile updates, soft-delete, retention-purge candidate lookup
- * and purge, and Spring Security principal construction/refresh.
- */
+/** User domain logic: filtered queries, registration (every new account is a plain user; rate limits on failed and on successful registrations), profile update, soft-delete, retention purge and security principal refresh. */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 @Validated
 public class UserService {
 
@@ -59,6 +57,21 @@ public class UserService {
     private final PasswordEncoder           passwordEncoder;
     private final UserPreferencesService    preferencesService;
     private final ComponentFactory<AuditPort> auditPortFactory;
+    private final FailureRateLimiter        registrationLimiter;
+
+    public UserService(@NonNull UserRepository repository,
+                       @NonNull UserPreferencesRepository preferencesRepository,
+                       @NonNull PasswordEncoder passwordEncoder,
+                       @NonNull UserPreferencesService preferencesService,
+                       @NonNull ComponentFactory<AuditPort> auditPortFactory,
+                       @NonNull RegistrationProperties registrationProperties) {
+        this.repository = repository;
+        this.preferencesRepository = preferencesRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.preferencesService = preferencesService;
+        this.auditPortFactory = auditPortFactory;
+        this.registrationLimiter = new FailureRateLimiter(registrationProperties.maxPerHour(), Duration.ofHours(1));
+    }
 
     public List<UserDto> getFiltered(@Valid @NonNull UserFilterDto filter, int page, int size, @NonNull Sort sort) {
         return repository.findByFilter(filter, PageRequest.of(page, size, sort)).stream().map(User::toDto).toList();
@@ -75,9 +88,15 @@ public class UserService {
     @Transactional
     public void save(@NonNull UserProfileDto dto, @NonNull Long actingUserId) {
         log.info("User profile update: id={}", dto.id());
-        repository.findById(dto.id()).orElseThrow();
+        if (dto.role() != Role.ADMIN) {
+            repository.lockAdministrators();
+        }
+        User existing = repository.findActiveById(dto.id()).orElseThrow();
+        if (existing.getRole() == Role.ADMIN && dto.role() != Role.ADMIN) {
+            requireAnotherAdministrator(existing.getId());
+        }
         repository.updateProfile(dto);
-        repository.findById(dto.id()).ifPresent(updated ->
+        repository.findActiveById(dto.id()).ifPresent(updated ->
                 auditPortFactory.ifAvailable(p -> p.captureUpdate(updated.getId(),
                         toSnapshot(updated),
                         actingUserId)));
@@ -86,9 +105,21 @@ public class UserService {
     @Transactional
     public void delete(@NonNull Long userId, @NonNull Long actingUserId) {
         log.info("User delete: id={}", userId);
-        User before = repository.findById(userId).orElseThrow();
-        repository.softDelete(userId, actingUserId);
+        repository.lockAdministrators();
+        User before = repository.findActiveById(userId).orElseThrow();
+        if (before.getRole() == Role.ADMIN) {
+            requireAnotherAdministrator(userId);
+        }
+        if (repository.softDelete(userId, actingUserId) == 0) {
+            throw new NoSuchElementException("User " + userId + " not found");
+        }
         auditPortFactory.ifAvailable(p -> p.captureDeletion(userId, toSnapshot(before), actingUserId));
+    }
+
+    private void requireAnotherAdministrator(Long leavingAdministratorId) {
+        if (repository.countActiveAdministratorsExcluding(leavingAdministratorId) == 0) {
+            throw new LastAdministratorException("Account " + leavingAdministratorId + " is the last active administrator");
+        }
     }
 
     public Set<Long> findDeletedIds(@NonNull Set<Long> ids) {
@@ -112,12 +143,15 @@ public class UserService {
     public void register(@Valid @NonNull SignUpDto dto, @NonNull String clientIp) {
         registerLimiter.checkAllowed(clientIp, "Too many failed registration attempts, try again later");
         log.info("User register: email={}", dto.getEmail());
-        boolean isFirstUser = repository.countByFilter(UserFilterDto.empty()).equals(0L);
+        String passwordHash = passwordEncoder.encode(dto.getPassword());
+        repository.lockRegistrations();
+        registrationLimiter.checkAllowed(clientIp, "Too many registrations from this address, try again later");
+        String email = new EmailAddress(dto.getEmail()).value();
         User newUser = User.builder()
                 .name(dto.getName().trim())
-                .email(dto.getEmail().trim())
-                .passwordHash(passwordEncoder.encode(dto.getPassword().trim()))
-                .role(isFirstUser ? Role.ADMIN : Role.USER)
+                .email(email)
+                .passwordHash(passwordHash)
+                .role(Role.USER)
                 .build();
         User saved;
         try {
@@ -126,6 +160,7 @@ public class UserService {
             registerLimiter.recordFailure(clientIp);
             throw ex;
         }
+        registrationLimiter.recordAttempt(clientIp);
         preferencesRepository.insertDefault(saved.getId());
         UserSettingsDto defaults = UserSettingsDto.defaultSettings();
         auditPortFactory.ifAvailable(p -> {
@@ -136,6 +171,10 @@ public class UserService {
 
     public Optional<UserDto> findById(@NonNull Long id) {
         return repository.findById(id).map(User::toDto);
+    }
+
+    public Optional<UserDto> findActiveById(@NonNull Long id) {
+        return repository.findActiveById(id).map(User::toDto);
     }
 
     public UserPrincipal toPrincipal(@NonNull User user) {
@@ -156,11 +195,11 @@ public class UserService {
         }
     }
 
-    public Optional<User> findByEmail(@NonNull String email) {
+    public Optional<User> findByEmail(@NonNull EmailAddress email) {
         return repository.findByEmail(email);
     }
 
-    public Optional<UserDto> findDtoByEmail(@NonNull String email) {
+    public Optional<UserDto> findDtoByEmail(@NonNull EmailAddress email) {
         return repository.findByEmail(email).map(User::toDto);
     }
 
@@ -171,6 +210,10 @@ public class UserService {
     public Map<Long, String> findActorNames(@NonNull Collection<Long> ids) {
         Set<Long> idSet = ids instanceof Set<Long> s ? s : new HashSet<>(ids);
         return repository.findActorNames(idSet.toArray(new Long[0]));
+    }
+
+    public Set<Long> findIdsByName(@NonNull String name) {
+        return Set.copyOf(repository.findIdsByName(name));
     }
 
     public Map<Long, UserDto> findByIds(@NonNull Set<Long> ids) {

@@ -4,14 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * {@link SupportUtil#toLongOrNull} replaced the old {@code Double}-backed {@code toLong()}, which
- * silently truncated fractional input (e.g. "123.99" -> 123) with no error shown
- * (improvement-061). Parsing directly from the raw text avoids the truncation entirely: a
- * fractional or otherwise non-whole-number string returns null instead of a wrong value, so the
- * caller (here, {@code QueryLongField}) can flag it as invalid rather than silently filtering on
- * the wrong id.
- */
+/** Tests {@link SupportUtil#toLongOrNull}: whole numbers parse; fractional, non-numeric, blank or out-of-range input returns null. */
 class SupportUtilTest {
 
     @Test

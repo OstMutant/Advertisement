@@ -14,11 +14,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * Shared {@link TaxonPort} catalog-management lookups and privileged-only writes (category/city
- * admin), reused by every marketplace-app adapter. Distinct from {@link TaxonLookupService}, which
- * stays narrowly scoped to entity-assignment lookups.
- */
+/** Catalog-management lookups and privileged-only category/city writes over {@link TaxonPort}; distinct from {@link TaxonLookupService}. */
 @Service
 @RequiredArgsConstructor
 public class TaxonCatalogService {
@@ -56,12 +52,12 @@ public class TaxonCatalogService {
 
     public void softDelete(@NonNull Long id, Long actorId, Long version) {
         authorizationService.requireIsPrivileged(actorId);
-        taxonPortFactory.ifAvailable(p -> p.softDelete(id, actorId, version));
+        taxonPortFactory.get().softDelete(id, actorId, version);
     }
 
     public void restore(@NonNull Long id, Long actorId) {
         authorizationService.requireIsPrivileged(actorId);
-        taxonPortFactory.ifAvailable(p -> p.restore(id, actorId));
+        taxonPortFactory.get().restore(id, actorId);
     }
 
     public Optional<TaxonDto> findById(@NonNull Long taxonId, @NonNull Locale locale) {

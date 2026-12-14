@@ -7,6 +7,7 @@ import org.ost.platform.advertisement.model.AdKind;
 
 import java.util.Set;
 
+/** Create or update payload for an advertisement; the length bounds are the constants declared in this record. */
 public record AdvertisementSaveDto(
         Long id,
         @NotBlank @Size(min = 1, max = TITLE_MAX_LENGTH) String title,

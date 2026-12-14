@@ -7,7 +7,6 @@ import org.ost.marketplace.ui.query.sort.CustomSort;
 import org.ost.marketplace.ui.mappers.UserFilterMapper;
 import org.ost.marketplace.services.i18n.I18nService;
 import org.ost.marketplace.ui.query.filter.ValidationService;
-import org.ost.marketplace.services.i18n.I18nKey;
 import org.ost.marketplace.ui.query.QueryStatusBar;
 import org.ost.marketplace.ui.query.filter.FilterProcessor;
 import org.ost.marketplace.ui.query.sort.SortProcessor;
@@ -16,6 +15,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Scope;
 import org.springframework.data.domain.Sort;
 
+/** Wires the user filter, sort and status-bar beans; the default sort is most recently updated first. */
 @Configuration
 @RequiredArgsConstructor
 public class UserQueryConfig {

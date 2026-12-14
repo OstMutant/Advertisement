@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.Optional;
 
+/** Forwards the current actor id from AuthContextService to the orchestrator SPI. */
 @Component
 @RequiredArgsConstructor
 public class SessionActorHookImpl implements SessionActorHook {

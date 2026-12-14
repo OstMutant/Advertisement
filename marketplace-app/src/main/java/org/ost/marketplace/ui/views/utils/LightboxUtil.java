@@ -8,6 +8,7 @@ import org.ost.platform.attachment.dto.AttachmentItemDto;
 import org.ost.platform.attachment.model.AttachmentMediaContentType;
 import org.ost.platform.attachment.util.YoutubeUtil;
 
+/** Resolves embed URLs, thumbnails and iframe attributes for lightbox media; only YouTube URLs are rebuilt from their id. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class LightboxUtil {
 

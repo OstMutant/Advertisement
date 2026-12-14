@@ -7,11 +7,7 @@ import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.core.model.EntityRef;
 import org.springframework.stereotype.Service;
 
-/**
- * Shared {@link AttachmentPort#softDeleteAll} write, reused by every domain's delete-cascade.
- * Not to be confused with {@code attachment-spring-boot-starter}'s own {@code
- * AttachmentCleanupService}, the scheduled sweep for orphaned S3 files.
- */
+/** Shared {@link AttachmentPort#softDeleteAll} write, reused by every domain's delete cascade. */
 @Service
 @RequiredArgsConstructor
 public class AttachmentSoftDeleteService {

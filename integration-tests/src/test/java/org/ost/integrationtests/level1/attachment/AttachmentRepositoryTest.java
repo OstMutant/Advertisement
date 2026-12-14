@@ -33,35 +33,14 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Covers improvement-027 Batch 3: {@link AttachmentRepository}'s dynamic SQL — not exhaustive,
- * the highest-risk paths: soft-delete visibility, the two-step restore-to-urls flow ({@code
- * restoreUndelete} + {@code restoreMarkDeleted}), retention-based cleanup selection, and both
- * {@code loadMediaStats} overloads (the bulk one uses a {@code ROW_NUMBER() OVER (PARTITION BY
- * entity_id ...)} window function — the most complex query in this repository).
- *
- * <p>Own minimal {@code TestConfig} rather than {@code RepositoryTestSupport} — that class
- * declares its own {@code ComponentFactory<AttachmentPort>} bean (named {@code
- * attachmentPortFactory}), which collides by bean name with {@code AttachmentAutoConfiguration}'s
- * own real {@code attachmentPortFactory} bean when both are present (confirmed directly:
- * {@code BeanDefinitionOverrideException}), same shape {@code UserServiceRestoreTest}'s javadoc
- * already documents for {@code auditPortFactory}. Same {@link RepositoryTestAutoConfig} allow-list
- * as that class (see {@code .claude/nav/adr-index.md}).</p>
- *
- * <p>{@link AttachmentAutoConfiguration} unconditionally constructs a real {@link S3Client} (no
- * {@code @ConditionalOnMissingBean} guard tied to {@link StorageService}) from {@code storage.s3.*}
- * properties this module doesn't set — both are replaced with {@code @MockitoBean} (same
- * reasoning as {@code AttachmentServiceTransactionTest}), even though this test never calls
- * either; nothing here exercises storage, only the repository's own SQL. {@code
- * @ComponentScan}-picked-up {@code AttachmentService} also needs a {@link CurrentActorHook} bean
- * to construct at all, even though this test never calls it either.</p>
- */
+/** Covers {@code AttachmentRepository} dynamic SQL: soft-delete visibility, restore flow, retention cleanup selection and the loadMediaStats window query. */
 @SpringBootTest(classes = {
         AttachmentAutoConfiguration.class,
         AttachmentRepositoryTest.TestConfig.class
 })
 class AttachmentRepositoryTest extends AbstractPostgresIntegrationTest {
 
+    /** Context with empty auditor and current-actor beans, so no signed-in user is present; own config because RepositoryTestSupport's attachmentPortFactory clashes with AttachmentAutoConfiguration's. */
     @TestConfiguration
     @RepositoryTestAutoConfig
     @EnableJdbcAuditing
@@ -190,12 +169,13 @@ class AttachmentRepositoryTest extends AbstractPostgresIntegrationTest {
     }
 
     @Test
-    void deleteByUrls_removesOnlyTheGivenUrls() {
+    void deleteByIds_removesOnlyTheGivenOldRows() {
         save(1L, "keep-active.jpg");
         Attachment toRemove = save(1L, "remove.jpg");
         attachmentRepository.softDelete(toRemove.getId(), 42L);
+        backdateDeletedAt(toRemove.getId(), 100);
 
-        List<String> deleted = attachmentRepository.deleteByUrls(List.of("remove.jpg"));
+        List<String> deleted = attachmentRepository.deleteByIds(List.of(toRemove.getId()), 90);
 
         assertThat(deleted).containsExactly("remove.jpg");
         assertThat(attachmentRepository.getByEntityId(EntityType.ADVERTISEMENT, 1L))
@@ -203,17 +183,38 @@ class AttachmentRepositoryTest extends AbstractPostgresIntegrationTest {
     }
 
     @Test
-    void deleteByUrls_rowNoLongerSoftDeleted_survivesEvenIfUrlIsInTheRequestedList() {
+    void deleteByIds_rowNoLongerSoftDeleted_survivesEvenIfIdIsInTheRequestedList() {
         Attachment restored = save(1L, "restored.jpg");
         attachmentRepository.softDelete(restored.getId(), 42L);
+        backdateDeletedAt(restored.getId(), 100);
         // simulate a concurrent restore that ran between candidate-collection and this call
         attachmentRepository.restoreUndelete(EntityType.ADVERTISEMENT, 1L, new String[] {"restored.jpg"});
 
-        List<String> deleted = attachmentRepository.deleteByUrls(List.of("restored.jpg"));
+        List<String> deleted = attachmentRepository.deleteByIds(List.of(restored.getId()), 90);
 
         assertThat(deleted).isEmpty();
         assertThat(attachmentRepository.getByEntityId(EntityType.ADVERTISEMENT, 1L))
                 .extracting(Attachment::getUrl).containsExactly("restored.jpg");
+    }
+
+    @Test
+    void deleteByIds_sameUrlOnTwoEntities_removesOnlyTheOlderRow() {
+        Attachment oldRow = save(1L, "shared.mp4");
+        Attachment youngRow = save(2L, "shared.mp4");
+        attachmentRepository.softDelete(oldRow.getId(), 42L);
+        attachmentRepository.softDelete(youngRow.getId(), 42L);
+        backdateDeletedAt(oldRow.getId(), 100);
+        backdateDeletedAt(youngRow.getId(), 1);
+
+        List<Long> candidateIds = attachmentRepository.findUrlsDeletedOlderThan(90).stream()
+                .map(AttachmentRepository.DeletableAttachment::id).toList();
+        List<String> deleted = attachmentRepository.deleteByIds(candidateIds, 90);
+
+        assertThat(candidateIds).containsExactly(oldRow.getId());
+        assertThat(deleted).containsExactly("shared.mp4");
+        assertThat(jdbcClient.sql("SELECT id FROM attachment WHERE url = 'shared.mp4'")
+                .query(Long.class).list())
+                .containsExactly(youngRow.getId());
     }
 
     @Test
@@ -274,5 +275,32 @@ class AttachmentRepositoryTest extends AbstractPostgresIntegrationTest {
                 attachmentRepository.loadMediaStats(EntityType.ADVERTISEMENT, Set.of(11L));
 
         assertThat(bulkStats.get(11L).mainUrl()).isEqualTo(singleStats.mainUrl());
+    }
+
+    @Test
+    void getByEntityIdAndGetActiveUrls_orderByCreatedAtThenId_notByInsertOrder() {
+        insertTiedRow(20L, "inserted-first.jpg", Instant.parse("2026-01-03T00:00:00Z"));
+        insertTiedRow(20L, "inserted-second.jpg", Instant.parse("2026-01-02T00:00:00Z"));
+        insertTiedRow(20L, "inserted-third.jpg", Instant.parse("2026-01-01T00:00:00Z"));
+
+        assertThat(attachmentRepository.getByEntityId(EntityType.ADVERTISEMENT, 20L))
+                .extracting(Attachment::getUrl)
+                .containsExactly("inserted-third.jpg", "inserted-second.jpg", "inserted-first.jpg");
+        assertThat(attachmentRepository.getActiveUrls(EntityType.ADVERTISEMENT, 20L))
+                .containsExactly("inserted-third.jpg", "inserted-second.jpg", "inserted-first.jpg");
+    }
+
+    @Test
+    void getByEntityIdAndGetActiveUrls_tiedCreatedAt_brokenByLowerId() {
+        Instant tiedInstant = Instant.parse("2026-01-02T00:00:00Z");
+        insertTiedRow(21L, "tied-first.jpg", tiedInstant);
+        insertTiedRow(21L, "tied-second.jpg", tiedInstant);
+        insertTiedRow(21L, "older.jpg", Instant.parse("2026-01-01T00:00:00Z"));
+
+        assertThat(attachmentRepository.getByEntityId(EntityType.ADVERTISEMENT, 21L))
+                .extracting(Attachment::getUrl)
+                .containsExactly("older.jpg", "tied-first.jpg", "tied-second.jpg");
+        assertThat(attachmentRepository.getActiveUrls(EntityType.ADVERTISEMENT, 21L))
+                .containsExactly("older.jpg", "tied-first.jpg", "tied-second.jpg");
     }
 }

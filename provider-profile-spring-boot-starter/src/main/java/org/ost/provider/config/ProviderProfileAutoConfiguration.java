@@ -10,7 +10,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
-import org.springframework.context.annotation.DependsOn;
 import org.springframework.data.jdbc.repository.config.EnableJdbcRepositories;
 
 import javax.sql.DataSource;
@@ -24,7 +23,6 @@ public class ProviderProfileAutoConfiguration {
 
     @Bean("providerProfileLiquibase")
     @ConditionalOnMissingBean(name = "providerProfileLiquibase")
-    @DependsOn("userLiquibase")
     public SpringLiquibase providerProfileLiquibase(DataSource dataSource) {
         SpringLiquibase liq = new SpringLiquibase();
         liq.setDataSource(dataSource);

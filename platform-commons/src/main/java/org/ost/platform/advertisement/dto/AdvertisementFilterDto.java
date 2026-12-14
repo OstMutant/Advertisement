@@ -12,6 +12,7 @@ import org.ost.platform.core.validation.ValidRange;
 import java.time.Instant;
 import java.util.Set;
 
+/** Advertisement list filter; each created/updated window is validated so its start is never after its end. */
 @FieldNameConstants
 @Data
 @AllArgsConstructor

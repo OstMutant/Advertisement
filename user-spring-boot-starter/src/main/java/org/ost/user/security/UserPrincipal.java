@@ -2,7 +2,7 @@ package org.ost.user.security;
 
 import org.jspecify.annotations.NonNull;
 import org.ost.platform.user.dto.UserDto;
-import org.ost.platform.user.spi.AuthenticatedPrincipal;
+import org.ost.platform.user.model.AuthenticatedPrincipal;
 import org.ost.user.entity.User;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;

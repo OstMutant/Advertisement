@@ -10,6 +10,7 @@ import org.ost.platform.core.model.EntityType;
 import java.io.InputStream;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -32,7 +33,7 @@ public interface AttachmentPort {
     List<AttachmentItemDto> getByEntityAndUrls(@NonNull EntityType entityType, @NonNull Long entityId,
                                                @NonNull String[] urls);
 
-    String[] getUrlsBySnapshotId(@NonNull Long snapshotId);
+    Optional<String[]> getUrlsBySnapshotId(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull Long snapshotId);
 
     Long getLatestSnapshotId(@NonNull EntityType entityType, @NonNull Long entityId);
 
@@ -45,6 +46,11 @@ public interface AttachmentPort {
     AttachmentItemDto upload(@NonNull EntityType entityType, @NonNull Long entityId,
                              @NonNull String filename, @NonNull InputStream inputStream,
                              long contentLength, @NonNull String contentType);
+
+    /** Stores one file like {@link #upload} but records no gallery snapshot; a batch caller records one for the whole batch through {@link #captureSnapshot}. */
+    AttachmentItemDto uploadWithoutSnapshot(@NonNull EntityType entityType, @NonNull Long entityId,
+                                            @NonNull String filename, @NonNull InputStream inputStream,
+                                            long contentLength, @NonNull String contentType);
 
     TempAttachmentDto addVideoTemp(@NonNull String url);
 

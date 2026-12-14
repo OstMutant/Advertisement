@@ -10,7 +10,7 @@ import org.ost.orchestrator.services.ApiKeyManagementService;
 import org.ost.platform.apikey.dto.ApiKeySummaryDto;
 import org.ost.platform.apikey.model.ApiKeyAlreadyRevokedException;
 import org.ost.platform.user.dto.UserDto;
-import org.ost.platform.user.spi.AuthenticatedPrincipal;
+import org.ost.platform.user.model.AuthenticatedPrincipal;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 

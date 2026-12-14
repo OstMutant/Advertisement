@@ -1,6 +1,5 @@
 package org.ost.audit.repository;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,6 +19,7 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import tools.jackson.databind.ObjectMapper;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -39,11 +39,7 @@ import static org.ost.query.filter.SqlCondition.anyOf;
 import static org.ost.query.filter.SqlCondition.before;
 import static org.ost.query.filter.SqlCondition.inSet;
 
-/**
- * Persistence layer for the audit subsystem: all reads and writes go through the {@code audit_log}
- * table, with window-function queries pre-computing each row's version and previous-snapshot for
- * diff-at-read-time.
- */
+/** Persistence layer for the audit subsystem: reads and writes of {@code audit_log}, with each row's version and previous snapshot computed at read time (window functions for one entity's history, lookups on the page's rows for the timeline). */
 @Slf4j
 @Repository
 @RequiredArgsConstructor
@@ -61,15 +57,6 @@ public class AuditLogRepository {
             SqlBoundFilter.of(fromDate,    "al.created_at",  (m, v) -> after(m, v.getFromDate())),
             SqlBoundFilter.of(toDate,      "al.created_at",  (m, v) -> before(m, v.getToDate()))
     ));
-
-    private static final String NUMBERED_SELECT = """
-            SELECT id, entity_type, entity_id, action_type, actor_id, created_at,
-                   snapshot_data::text                                                       AS snapshot_data,
-                   ROW_NUMBER() OVER (PARTITION BY entity_type, entity_id ORDER BY id)       AS version,
-                   LAG(id)                  OVER (PARTITION BY entity_type, entity_id ORDER BY id) AS prev_id,
-                   LAG(snapshot_data::text) OVER (PARTITION BY entity_type, entity_id ORDER BY id) AS prev_snapshot_data
-            FROM audit_log
-            """;
 
     @Qualifier("auditObjectMapper") private final ObjectMapper objectMapper;
     private final JdbcClient                                   jdbcClient;
@@ -114,7 +101,14 @@ public class AuditLogRepository {
     // ── Read — generic rows ───────────────────────────────────────────────────
 
     public List<AuditLogProjection> findRows(@NonNull EntityType entityType, @NonNull Long entityId, Long filterActorId, int limit) {
-        String sql = "WITH numbered AS (\n" + NUMBERED_SELECT + """
+        String sql = """
+                    WITH numbered AS (
+                        SELECT id, entity_type, entity_id, action_type, actor_id, created_at,
+                               snapshot_data::text                                                       AS snapshot_data,
+                               ROW_NUMBER() OVER (PARTITION BY entity_type, entity_id ORDER BY id)       AS version,
+                               LAG(id)                  OVER (PARTITION BY entity_type, entity_id ORDER BY id) AS prev_id,
+                               LAG(snapshot_data::text) OVER (PARTITION BY entity_type, entity_id ORDER BY id) AS prev_snapshot_data
+                        FROM audit_log
                         WHERE entity_type = :entityType AND entity_id = :entityId
                     )
                     SELECT * FROM numbered
@@ -137,19 +131,33 @@ public class AuditLogRepository {
                 .addValue("limit",  size)
                 .addValue("offset", (long) page * size);
         String orderBy = OrderByBuilder.build(sort, SORT_FIELDS);
-        String sql = ("WITH numbered AS (\n" + NUMBERED_SELECT + ")\n" + """
-                        SELECT * FROM numbered al
-                        WHERE 1=1%s
+        String sql = """
+                        WITH page AS (
+                            SELECT al.* FROM audit_log al%s
+                            %s
+                            LIMIT :limit OFFSET :offset
+                        )
+                        SELECT al.id, al.entity_type, al.entity_id, al.action_type, al.actor_id, al.created_at,
+                               al.snapshot_data::text AS snapshot_data,
+                               (SELECT COUNT(*) FROM audit_log v
+                                WHERE v.entity_type = al.entity_type AND v.entity_id = al.entity_id AND v.id <= al.id) AS version,
+                               prev.id AS prev_id,
+                               prev.snapshot_data::text AS prev_snapshot_data
+                        FROM page al
+                        LEFT JOIN LATERAL (
+                            SELECT p.id, p.snapshot_data FROM audit_log p
+                            WHERE p.entity_type = al.entity_type AND p.entity_id = al.entity_id AND p.id < al.id
+                            ORDER BY p.id DESC LIMIT 1
+                        ) prev ON TRUE
                         %s
-                        LIMIT :limit OFFSET :offset
-                        """).formatted(FILTER.build(params, filter, " AND "), orderBy);
+                        """.formatted(FILTER.build(params, filter, " WHERE "), orderBy, orderBy);
         return jdbcClient.sql(sql).paramSource(params).query(projectionMapper).list();
     }
 
     public int countTimeline(@NonNull AuditTimelineFilterDto filter) {
         MapSqlParameterSource params = new MapSqlParameterSource();
-        String sql = "SELECT COUNT(*) FROM audit_log al WHERE 1=1%s"
-                .formatted(FILTER.build(params, filter, " AND "));
+        String sql = "SELECT COUNT(*) FROM audit_log al%s"
+                .formatted(FILTER.build(params, filter, " WHERE "));
         return jdbcClient.sql(sql).paramSource(params).query(Integer.class).single();
     }
 
@@ -169,7 +177,7 @@ public class AuditLogRepository {
                          .map(this::parseSnapshot);
     }
 
-    public Optional<AuditSnapshotContentDto<? extends AuditableSnapshot>> getSnapshotContent(@NonNull Long snapshotId, @NonNull EntityType entityType) {
+    public Optional<AuditSnapshotContentDto<? extends AuditableSnapshot>> getSnapshotContent(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull Long snapshotId) {
         return jdbcClient.sql("""
                         SELECT a.snapshot_data::text AS snapshot_data,
                                (SELECT COUNT(*) FROM audit_log b
@@ -177,9 +185,10 @@ public class AuditLogRepository {
                                   AND b.entity_id   = a.entity_id
                                   AND b.id <= a.id)::int AS version
                         FROM audit_log a
-                        WHERE a.id = :id AND a.entity_type = :entityType
+                        WHERE a.id = :id AND a.entity_type = :entityType AND a.entity_id = :entityId
                         """)
-                         .paramSource(new MapSqlParameterSource().addValue("id", snapshotId).addValue("entityType", entityType.name()))
+                         .paramSource(new MapSqlParameterSource().addValue("id", snapshotId).addValue("entityType", entityType.name())
+                                                              .addValue("entityId", entityId))
                          .query(snapshotContentMapper)
                          .optional();
     }

@@ -25,11 +25,13 @@ import java.util.function.Predicate;
 import static com.vaadin.flow.component.orderedlayout.FlexComponent.Alignment.CENTER;
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
+/** Builds the user grid columns and row actions; the delete button per row is shown only when canDelete accepts the user. */
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 public class UserGridConfigurator implements Configurable<UserGridConfigurator, UserGridConfigurator.Parameters>, I18nParams {
 
+    /** The grid plus the view and edit consumers the configurator wires into each row; all three are @NonNull. */
     @Value
     @lombok.Builder
     public static class Parameters {

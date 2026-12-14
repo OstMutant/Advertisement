@@ -11,9 +11,10 @@ import org.ost.platform.audit.spi.AuditPort;
 import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.core.TooManyAttemptsException;
 import org.ost.platform.user.dto.SignUpDto;
-import org.ost.platform.user.dto.UserFilterDto;
+import org.ost.platform.user.dto.UserProfileDto;
 import org.ost.platform.user.dto.UserSnapshotDto;
 import org.ost.platform.user.model.Role;
+import org.ost.user.config.RegistrationProperties;
 import org.ost.user.entity.User;
 import org.ost.user.repository.UserPreferencesRepository;
 import org.ost.user.repository.UserRepository;
@@ -24,6 +25,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -42,20 +44,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * Covers improvement-045 item 3: the registration-attempt rate-limiting counter in
- * {@link UserService#register}, keyed on {@code clientIp} alone (5 attempts / 15 min, counting
- * only {@link DuplicateKeyException} failures — see {@code user-spring-boot-starter/CLAUDE.md}).
- * Scoped to the threshold/key/reset logic that is actually ours to get wrong, not to Caffeine's
- * own time-based expiry (see {@code AuthServiceTest} in {@code marketplace-app} for the same
- * scoping rationale, and for the equivalent coverage of {@code AuthService.login()}'s counter —
- * keyed on {@code remoteAddr|email} and reset on success, unlike this one).
- *
- * <p>No Spring context, no Testcontainers — {@link UserRepository}/{@link PasswordEncoder}/
- * {@link ComponentFactory} are mocked directly. Lives in {@code integration-tests} because
- * {@link UserService} belongs to {@code user-spring-boot-starter}, a domain starter that never
- * carries its own test code (see {@code integration-tests/CLAUDE.md}).</p>
- */
+/** Verifies the registration rate limits (failed duplicates and the hourly cap of successful registrations) and that every registration, the configured administrator address and the first account included, creates a plain user in {@code UserService.register}, and that {@code delete} and {@code save} refuse a soft-deleted user without a second audit entry. */
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {
 
@@ -80,13 +69,15 @@ class UserServiceTest {
 
     private UserService userService;
 
+    private ComponentFactory<AuditPort> auditPortFactoryUnderTest;
+
     @BeforeEach
     @SuppressWarnings("unchecked")
     void setUp() {
         auditPortProvider = mock(ObjectProvider.class);
         ComponentFactory<AuditPort> auditPortFactory = new ComponentFactory<>(auditPortProvider);
-        userService = new UserService(userRepository, preferencesRepository, passwordEncoder, preferencesService, auditPortFactory);
-        lenient().when(userRepository.countByFilter(UserFilterDto.empty())).thenReturn(5L);
+        auditPortFactoryUnderTest = auditPortFactory;
+        userService = new UserService(userRepository, preferencesRepository, passwordEncoder, preferencesService, auditPortFactory, new RegistrationProperties("", "", 10));
         lenient().when(passwordEncoder.encode(org.mockito.ArgumentMatchers.anyString())).thenReturn("encoded");
     }
 
@@ -106,10 +97,7 @@ class UserServiceTest {
         return dto;
     }
 
-    // doReturn/doThrow, not when(...).thenReturn/thenThrow — these two helpers re-stub the same
-    // mock method back and forth within a single test; when(...) would invoke the mock to record
-    // the stub, which re-triggers whatever throwing behavior is already configured, before the
-    // new stub can be attached.
+    // doReturn/doThrow instead of when(...): when(...) would invoke the mock and re-trigger the previously stubbed throw.
     private void stubSaveSucceeds() {
         doReturn(User.builder().id(1L).build()).when(userRepository).save(any());
     }
@@ -119,10 +107,135 @@ class UserServiceTest {
     }
 
     @Test
+    void delete_userAlreadySoftDeleted_throwsNotFoundAndWritesNothing() {
+        when(userRepository.findActiveById(5L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> userService.delete(5L, 9L)).isInstanceOf(NoSuchElementException.class);
+
+        verify(userRepository, never()).softDelete(any(), any());
+        verify(auditPort, never()).captureDeletion(any(), any(), any());
+    }
+
+    @Test
+    void delete_rowSoftDeletedByAnotherSessionMeanwhile_throwsNotFoundAndCapturesNoDeletion() {
+        when(userRepository.findActiveById(5L)).thenReturn(Optional.of(activeUser(5L)));
+        when(userRepository.softDelete(5L, 9L)).thenReturn(0);
+
+        assertThatThrownBy(() -> userService.delete(5L, 9L)).isInstanceOf(NoSuchElementException.class);
+
+        verify(auditPort, never()).captureDeletion(any(), any(), any());
+    }
+
+    @Test
+    void save_softDeletedUser_throwsNotFoundAndUpdatesNothing() {
+        when(userRepository.findActiveById(5L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> userService.save(new UserProfileDto(5L, "New Name", Role.USER, 0L), 9L))
+                .isInstanceOf(NoSuchElementException.class);
+
+        verify(userRepository, never()).updateProfile(any());
+    }
+
+    private static User activeUser(Long id) {
+        return User.builder().id(id).name("Name").email("name@example.com").role(Role.USER).build();
+    }
+
+    @Test
     void register_success_savesUser() {
         stubSaveSucceeds();
         userService.register(signUpDto("new@example.com"), CLIENT_IP);
         verify(userRepository, times(1)).save(any());
+    }
+
+    private UserService serviceWithBootstrapAdmin(String bootstrapAdminEmail) {
+        return new UserService(userRepository, preferencesRepository, passwordEncoder, preferencesService,
+                auditPortFactoryUnderTest, new RegistrationProperties(bootstrapAdminEmail, "$2b$10$" + "a".repeat(53), 10));
+    }
+
+    private UserService serviceWithHourlyLimit(int maxPerHour) {
+        return new UserService(userRepository, preferencesRepository, passwordEncoder, preferencesService,
+                auditPortFactoryUnderTest, new RegistrationProperties("", "", maxPerHour));
+    }
+
+    @Test
+    void register_hourlyLimitReached_refusesAndSavesNothingMore() {
+        stubSaveSucceeds();
+        UserService limited = serviceWithHourlyLimit(2);
+        limited.register(signUpDto("a1@example.com"), CLIENT_IP);
+        limited.register(signUpDto("a2@example.com"), CLIENT_IP);
+
+        assertThatThrownBy(() -> limited.register(signUpDto("a3@example.com"), CLIENT_IP))
+                .isInstanceOf(TooManyAttemptsException.class);
+
+        verify(userRepository, times(2)).save(any());
+    }
+
+    @Test
+    void register_hourlyLimitReached_otherAddressIsNotRefused() {
+        stubSaveSucceeds();
+        UserService limited = serviceWithHourlyLimit(1);
+        limited.register(signUpDto("b1@example.com"), CLIENT_IP);
+
+        limited.register(signUpDto("b2@example.com"), "198.51.100.9");
+
+        verify(userRepository, times(2)).save(any());
+    }
+
+    @Test
+    void register_failedDuplicate_doesNotUseUpTheHourlyQuota() {
+        UserService limited = serviceWithHourlyLimit(1);
+        stubSaveThrowsDuplicateKey();
+        assertThatThrownBy(() -> limited.register(signUpDto("taken@example.com"), CLIENT_IP))
+                .isInstanceOf(DuplicateKeyException.class);
+        stubSaveSucceeds();
+
+        limited.register(signUpDto("fresh@example.com"), CLIENT_IP);
+
+        verify(userRepository, times(2)).save(any());
+    }
+
+    @Test
+    void register_configuredAdministratorAddress_isStillAPlainUser() {
+        stubSaveSucceeds();
+
+        serviceWithBootstrapAdmin("boss@example.com").register(signUpDto("Boss@Example.com"), CLIENT_IP);
+
+        ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(saved.capture());
+        assertThat(saved.getValue().getRole()).isEqualTo(Role.USER);
+    }
+
+    @Test
+    void register_firstAccountOnAnEmptyTable_isAPlainUser() {
+        stubSaveSucceeds();
+
+        userService.register(signUpDto("first@example.com"), CLIENT_IP);
+
+        ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(saved.capture());
+        assertThat(saved.getValue().getRole()).isEqualTo(Role.USER);
+    }
+
+    @Test
+    void register_mixedCaseEmailWithSpaces_isStoredTrimmedAndLowerCased() {
+        stubSaveSucceeds();
+
+        userService.register(signUpDto("  Mixed.Case@Example.COM "), CLIENT_IP);
+
+        ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(saved.capture());
+        assertThat(saved.getValue().getEmail()).isEqualTo("mixed.case@example.com");
+    }
+
+    @Test
+    void register_passwordWithEdgeSpaces_isHashedAsTyped() {
+        stubSaveSucceeds();
+        SignUpDto dto = signUpDto("edge@example.com");
+        dto.setPassword(" secret1 ");
+
+        userService.register(dto, CLIENT_IP);
+
+        verify(passwordEncoder).encode(" secret1 ");
     }
 
     @Test
@@ -157,9 +270,7 @@ class UserServiceTest {
         stubSaveSucceeds();
         userService.register(signUpDto("fresh@example.com"), CLIENT_IP);
 
-        // Unlike AuthService.login(), a successful registration does NOT reset the IP's counter —
-        // the 3 prior failures still count, so 2 more duplicate-key failures (total 5) must block
-        // the very next attempt.
+        // A successful registration does not reset the IP's counter, so 2 more failures (total 5) block the next attempt.
         stubSaveThrowsDuplicateKey();
         for (int i = 0; i < 2; i++) {
             assertThatThrownBy(() -> userService.register(signUpDto("taken@example.com"), CLIENT_IP))
@@ -191,7 +302,8 @@ class UserServiceTest {
         Long actorId = 10L;
         User before = User.builder().id(userId).name("Deleted User").email("gone@example.com")
                 .role(Role.USER).build();
-        when(userRepository.findById(userId)).thenReturn(Optional.of(before));
+        when(userRepository.findActiveById(userId)).thenReturn(Optional.of(before));
+        when(userRepository.softDelete(userId, actorId)).thenReturn(1);
         stubAuditPortAvailable();
 
         userService.delete(userId, actorId);
@@ -199,7 +311,7 @@ class UserServiceTest {
         verify(userRepository).softDelete(userId, actorId);
         verify(userRepository, never()).deleteById(any());
         ArgumentCaptor<AuditableSnapshot> snapshotCaptor = ArgumentCaptor.forClass(AuditableSnapshot.class);
-        verify(auditPort).captureDeletion(eq(userId), snapshotCaptor.capture(), eq(actorId));
+        verify(auditPort, times(1)).captureDeletion(eq(userId), snapshotCaptor.capture(), eq(actorId));
         assertThat(((UserSnapshotDto) snapshotCaptor.getValue()).name()).isEqualTo("Deleted User");
     }
 

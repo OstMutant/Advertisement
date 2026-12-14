@@ -22,6 +22,7 @@ import org.springframework.context.annotation.Scope;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
+/** Login dialog with required email and password fields, assembled in buildLayout() at post-construction. */
 @Slf4j
 @SpringComponent
 @Scope("prototype")

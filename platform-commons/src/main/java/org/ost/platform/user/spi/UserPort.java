@@ -3,6 +3,7 @@ package org.ost.platform.user.spi;
 import lombok.NonNull;
 import org.ost.platform.user.dto.UserDto;
 import org.ost.platform.user.dto.UserFilterDto;
+import org.ost.platform.user.model.EmailAddress;
 import org.springframework.data.domain.Sort;
 
 import java.util.Collection;
@@ -19,20 +20,22 @@ public interface UserPort {
 
     List<UserDto> getFiltered(@NonNull UserFilterDto filter, int page, int size, @NonNull Sort sort);
 
-    /**
-     * Offset-based variant of {@link #getFiltered}, for callers with a raw row offset that isn't
-     * necessarily a multiple of {@code limit} (e.g. Vaadin's {@code CallbackDataProvider} in
-     * {@code UserPickerField}).
-     */
+    /** Offset-based variant of {@link #getFiltered} for a raw row offset that need not be a multiple of limit. */
     List<UserDto> getFilteredByOffset(@NonNull UserFilterDto filter, long offset, int limit, @NonNull Sort sort);
 
     int count(@NonNull UserFilterDto filter);
 
     Optional<UserDto> findById(@NonNull Long id);
 
-    Optional<UserDto> findByEmail(@NonNull String email);
+    /** Like {@link #findById} but empty for a soft-deleted user. */
+    Optional<UserDto> findActiveById(@NonNull Long id);
+
+    Optional<UserDto> findByEmail(@NonNull EmailAddress email);
 
     Set<Long> findExistingIds(@NonNull Set<Long> ids);
+
+    /** Ids of the accounts, soft-deleted ones included, whose name contains {@code name} ignoring case. */
+    Set<Long> findIdsByName(@NonNull String name);
 
     Set<Long> findDeletedIds(@NonNull Set<Long> ids);
 

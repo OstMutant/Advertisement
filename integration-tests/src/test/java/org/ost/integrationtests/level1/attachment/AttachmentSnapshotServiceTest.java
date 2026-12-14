@@ -22,6 +22,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/** Plain unit test of AttachmentSnapshotService with mocked repositories. */
 @ExtendWith(MockitoExtension.class)
 class AttachmentSnapshotServiceTest {
 
@@ -78,7 +79,7 @@ class AttachmentSnapshotServiceTest {
     @Test
     void getMediaStateForSnapshot_resolvesRealFilename() {
         String url = "https://s3.example/advertisement/1/uuid.jpg";
-        when(attachmentSnapshotRepository.getUrlsById(1L)).thenReturn(Optional.of(List.of(url)));
+        when(attachmentSnapshotRepository.getUrlsById(EntityType.ADVERTISEMENT, 1L, 1L)).thenReturn(Optional.of(List.of(url)));
         when(attachmentRepository.findByEntityAndUrls(any(), any(), any()))
                 .thenReturn(List.of(tracked(url, "table.jpg")));
 

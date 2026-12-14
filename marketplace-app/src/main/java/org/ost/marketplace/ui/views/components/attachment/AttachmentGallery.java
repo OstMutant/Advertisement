@@ -31,9 +31,11 @@ import org.springframework.context.annotation.Scope;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+/** Attachment thumbnail strip for an entity, configured per call for view, edit or create mode. */
 @Slf4j
 @SpringComponent
 @Scope("prototype")
@@ -61,7 +63,7 @@ public class AttachmentGallery extends Div {
     private final List<AttachmentItemDto>   currentAttachments     = new ArrayList<>();
     private final List<Long>                pendingDeletions       = new ArrayList<>();
     private       boolean                   pendingSnapshotRestore  = false;
-    private       Long                      pendingRestoreSnapshotId = null;
+    private       boolean                   changedInPlace          = false;
     private String   tempSessionId;
     private transient Runnable onChanged;
 
@@ -116,6 +118,7 @@ public class AttachmentGallery extends Div {
         tempUploads.clear();
         tempFileSet.clear();
         pendingDeletions.clear();
+        changedInPlace = false;
         removeEditControlsIfPresent();
         refresh();
         uploadButton = new AttachmentUploadButton(buildUploadHandler());
@@ -131,6 +134,7 @@ public class AttachmentGallery extends Div {
         this.tempSessionId = tempSessionId;
         tempUploads.clear();
         tempFileSet.clear();
+        changedInPlace = false;
         removeEditControlsIfPresent();
         thumbnailsRow.removeAll();
         showEmpty();
@@ -142,10 +146,11 @@ public class AttachmentGallery extends Div {
 
     public void loadFromSnapshotId(Long attachmentSnapshotId) {
         if (attachmentSnapshotId == null) return;
-        String[] urls = attachmentMediaService.getUrlsBySnapshotId(attachmentSnapshotId);
+        Optional<String[]> maybeUrls = attachmentMediaService.getUrlsBySnapshotId(entityType, entityId, attachmentSnapshotId);
+        if (maybeUrls.isEmpty()) return;
+        String[] urls = maybeUrls.get();
         discardTempUploads();
         pendingSnapshotRestore = true;
-        pendingRestoreSnapshotId = attachmentSnapshotId;
         currentAttachments.clear();
         if (urls.length > 0) {
             currentAttachments.addAll(attachmentMediaService.getByEntityAndUrls(entityType, entityId, urls));
@@ -163,40 +168,48 @@ public class AttachmentGallery extends Div {
 
     public Long commitTempUploads(@NonNull EntityType entityType, @NonNull Long entityId) {
         if (pendingSnapshotRestore) {
-            Long snapshotId = pendingRestoreSnapshotId;
-            pendingRestoreSnapshotId = null;
             String[] targetUrls = currentAttachments.stream().map(AttachmentItemDto::url).toArray(String[]::new);
             attachmentMediaService.restoreToUrls(entityType, entityId, targetUrls);
-            pendingSnapshotRestore = false;
-            if (!tempUploads.isEmpty()) {
+            if (tempUploads.isEmpty()) {
+                attachmentMediaService.captureSnapshot(entityType, entityId);
+            } else {
                 attachmentMediaService.commitTempUploads(entityType, entityId, tempUploads);
-                snapshotId = attachmentMediaService.getLatestSnapshotId(entityType, entityId);
             }
-            tempUploads.clear();
-            tempFileSet.clear();
-            pendingDeletions.clear();
-            this.entityId = entityId;
-            refresh();
-            return snapshotId;
+            return attachmentMediaService.getLatestSnapshotId(entityType, entityId);
         }
         boolean isCreate = (this.entityId == null);
         if (tempUploads.isEmpty() && pendingDeletions.isEmpty()) return null;
         pendingDeletions.forEach(attachmentMediaService::delete);
-        pendingDeletions.clear();
         if (!tempUploads.isEmpty()) {
             attachmentMediaService.commitTempUploads(entityType, entityId, tempUploads);
         } else if (!isCreate) {
             attachmentMediaService.captureSnapshot(entityType, entityId);
         }
+        return attachmentMediaService.getLatestSnapshotId(entityType, entityId);
+    }
+
+    /** Forgets the pending changes once the save that committed them has succeeded, so a failed save leaves them for the next attempt. */
+    public void completeCommit(@NonNull Long entityId) {
+        boolean hadChanges = hasPendingChanges();
+        pendingSnapshotRestore = false;
+        changedInPlace = false;
         tempUploads.clear();
         tempFileSet.clear();
+        pendingDeletions.clear();
         this.entityId = entityId;
-        refresh();
-        return attachmentMediaService.getLatestSnapshotId(entityType, entityId);
+        if (hadChanges) {
+            refresh();
+        }
+    }
+
+    /** True while the gallery differs from the saved state: a loaded snapshot, a temp file, a deletion or an upload made straight into an existing entity. */
+    public boolean hasPendingChanges() {
+        return pendingSnapshotRestore || changedInPlace || !tempUploads.isEmpty() || !pendingDeletions.isEmpty();
     }
 
     public void discardTempUploads() {
         pendingSnapshotRestore = false;
+        changedInPlace = false;
         if (!tempUploads.isEmpty()) {
             attachmentMediaService.discardTempUploads(tempUploads);
             tempUploads.clear();
@@ -280,6 +293,7 @@ public class AttachmentGallery extends Div {
                                 entityType, entityId, filename, event.getInputStream(), size, contentType);
                         ui.access(() -> {
                             currentAttachments.add(saved);
+                            changedInPlace = true;
                             hideEmpty();
                             thumbnailsRow.add(buildThumbnail(saved));
                             notifyChanged();
@@ -315,6 +329,7 @@ public class AttachmentGallery extends Div {
                 } else if (entityId != null) {
                     AttachmentItemDto saved = attachmentMediaService.addVideo(entityType, entityId, val);
                     currentAttachments.add(saved);
+                    changedInPlace = true;
                     hideEmpty();
                     thumbnailsRow.add(buildThumbnail(saved));
                     notifyChanged();

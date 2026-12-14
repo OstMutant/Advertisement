@@ -11,6 +11,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
+/** Permits all URL requests; the explicit permitAll rules precede the catch-all anyRequest(). */
 @Configuration
 @EnableMethodSecurity
 @RequiredArgsConstructor

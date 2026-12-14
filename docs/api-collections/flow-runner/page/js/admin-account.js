@@ -1,9 +1,8 @@
 /* ── Header ───────────────────────────────────────────────────────────────────
- * Description: Administrator account block of the runner page: explains what happens without an
- *   administrator and offers two fields for the e-mail and password of an existing administrator.
- *   On an empty database a run registers the default administrator, which becomes the administrator only
- *   when it is the first account; when another account was registered first, the flows that need an
- *   administrator are skipped, not failed. Empty fields keep the default.
+ * Description: Administrator account block of the runner page: explains which account the flows log
+ *   in as and offers two fields for the e-mail and password of another administrator. The flows that
+ *   need an administrator are skipped, not failed, when the account used is not one. Empty fields keep
+ *   the default.
  * Usage: None -- a library module imported by main.js.
  * Uses: ./step-view.js (element).
  * Env: None.
@@ -15,7 +14,7 @@
 
 import { element } from "./step-view.js";
 
-const TEXT = "Administrator account. The flows use the default administrator. On an empty database a run registers it, and it becomes the administrator only when it is the first account of the database. When another account was registered first, the flows that need an administrator (tagged below) are skipped, not failed. To run them, enter the e-mail and password of an existing administrator; empty fields keep the default.";
+const TEXT = "Administrator account. The flows log in as the default administrator, which the application creates when it first starts. If the server has another administrator, enter that account's e-mail and password; empty fields keep the default. When the account used is not an administrator, the flows that need one (tagged below) are skipped, not failed.";
 
 /**
  * Builds the administrator account block in the container and returns a reader of the values typed into it.

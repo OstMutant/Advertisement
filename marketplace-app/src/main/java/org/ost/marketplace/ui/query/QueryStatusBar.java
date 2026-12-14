@@ -12,8 +12,10 @@ import org.springframework.data.domain.Sort.Direction;
 import java.util.List;
 import java.util.function.BiFunction;
 
+/** Status line summarising active filters and sort; a click toggles the query block's visibility. */
 public class QueryStatusBar<T> extends VerticalLayout {
 
+    /** I18n keys for each status-line fragment; defaults() maps them to the standard QUERY_STATUS_* keys. */
     public record Labels(
             I18nKey filtersNone,
             I18nKey filtersPrefix,

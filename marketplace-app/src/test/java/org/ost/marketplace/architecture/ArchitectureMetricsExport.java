@@ -1,6 +1,5 @@
 package org.ost.marketplace.architecture;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaMethod;
@@ -12,24 +11,16 @@ import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.library.metrics.ArchitectureMetrics;
 import com.tngtech.archunit.library.metrics.ComponentDependencyMetrics;
 import com.tngtech.archunit.library.metrics.MetricsComponents;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.File;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 
-/**
- * Computes real Efferent/Afferent Coupling, Instability, and Abstractness per module from the
- * actual class-level dependency graph (ArchUnit's ArchitectureMetrics.componentDependencyMetrics),
- * plus real bytecode-derived method-level SPI caller/implementor edges for every
- * platform-commons *.spi interface (replaces generate-architecture-model.sh's spi_map_json()
- * regex/Javadoc extraction -- see improvement-156), and writes both to a fixed path --
- * generate-architecture-model.sh reads this file if present, no external server required, unlike
- * the SonarQube-sourced metrics.
- */
+/** Exports per-module coupling metrics and bytecode-derived SPI caller/implementor edges to target/architecture-metrics.json. */
 @AnalyzeClasses(packages = "org.ost", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureMetricsExport {
 
@@ -49,7 +40,7 @@ class ArchitectureMetricsExport {
     }
 
     @ArchTest
-    static void export_architecture_metrics(JavaClasses classes) throws IOException {
+    static void export_architecture_metrics(JavaClasses classes) {
         List<JavaPackage> packages = MODULE_PACKAGES.values().stream()
                 .map(classes::getPackage)
                 .toList();
@@ -69,16 +60,10 @@ class ArchitectureMetricsExport {
 
         File outputFile = new File("target/architecture-metrics.json");
         outputFile.getParentFile().mkdirs();
-        new ObjectMapper().writeValue(outputFile, Map.of("modules", modulesOut, "spiEdges", spiEdges(classes)));
+        JsonMapper.builder().build().writeValue(outputFile, Map.of("modules", modulesOut, "spiEdges", spiEdges(classes)));
     }
 
-    // Real, bytecode-derived method-level caller/implementor edges for every platform-commons
-    // *.spi interface -- an implementor is any class assignable to the interface (getAllRawInterfaces(),
-    // not a text "implements" match); a caller is any class whose method actually calls one of the
-    // interface's methods (getCallsOfSelf(), not a field-declaration text match), with each real
-    // (callerMethod, interfaceMethod) call-site pair -- distinguishes a real call from a
-    // DI-wiring-only field/import reference, and from generate-architecture-model.sh (improvement-157)
-    // shows exactly which of the caller's own methods triggers which interface method.
+    // Callers are classes whose methods call an SPI method (bytecode, not a DI-wiring field reference); implementors are assignable classes.
     private static Map<String, Object> spiEdges(JavaClasses classes) {
         Map<String, Object> out = new LinkedHashMap<>();
         for (JavaClass iface : classes) {
@@ -91,10 +76,7 @@ class ArchitectureMetricsExport {
                 }
             }
 
-            // Pair key "callerMethod\u0001interfaceMethod" in a TreeSet -- dedups repeat call sites
-            // (the same caller method calling the same interface method twice) and sorts
-            // deterministically, independent of ArchUnit's own iteration order (see improvement-173's
-            // determinism fixes for why that matters here).
+            // TreeSet dedups repeated call sites and sorts pairs independently of ArchUnit's iteration order.
             Map<String, TreeSet<String>> pairsByCaller = new LinkedHashMap<>();
             Map<String, JavaClass> callerClassByName = new LinkedHashMap<>();
             for (JavaMethod method : iface.getMethods()) {

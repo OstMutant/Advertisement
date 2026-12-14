@@ -265,4 +265,69 @@ class TaxonApiControllerTest {
         mockMvc.perform(post("/api/taxons/7/history/5/restore").header("If-Match", "\"3\""))
                 .andExpect(status().isPreconditionFailed());
     }
+
+    // ── write responses: ETag and locale ─────────────────────────────────
+
+    @Test
+    void create_etagHeaderEqualsReturnedVersion() throws Exception {
+        TaxonDto created = TaxonDto.builder().id(1L).type(TaxonType.CATEGORY).name("Plumbing").description("").version(4L).build();
+        when(taxonCatalogService.create(any(), any(), eq(ACTOR_ID))).thenReturn(1L);
+        when(taxonCatalogService.findById(1L, Locale.ENGLISH)).thenReturn(Optional.of(created));
+        String body = """
+                {"type":"CATEGORY","translations":[{"locale":"en","name":"Plumbing","description":"Plumbing services"}]}""";
+
+        mockMvc.perform(post("/api/taxons").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("ETag", "\"4\""))
+                .andExpect(jsonPath("$.version").value(4));
+    }
+
+    @Test
+    void update_etagHeaderEqualsReturnedVersion() throws Exception {
+        TaxonDto updated = TaxonDto.builder().id(1L).type(TaxonType.CATEGORY).name("Plumbing").description("").version(5L).build();
+        when(taxonCatalogService.findById(1L, Locale.ENGLISH)).thenReturn(Optional.of(updated));
+        String body = """
+                {"translations":[{"locale":"en","name":"Plumbing","description":"Plumbing services"}]}""";
+
+        mockMvc.perform(put("/api/taxons/1").header("If-Match", "\"0\"")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(header().string("ETag", "\"5\""))
+                .andExpect(jsonPath("$.version").value(5));
+    }
+
+    @Test
+    void restoreTaxon_etagHeaderEqualsReturnedVersion() throws Exception {
+        TaxonDto restored = TaxonDto.builder().id(7L).type(TaxonType.CATEGORY).name("Plumbing").description("").version(6L).build();
+        when(taxonCatalogService.findById(7L, Locale.ENGLISH)).thenReturn(Optional.of(restored));
+
+        mockMvc.perform(post("/api/taxons/7/restore"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("ETag", "\"6\""))
+                .andExpect(jsonPath("$.version").value(6));
+    }
+
+    @Test
+    void restoreFromSnapshot_etagHeaderEqualsReturnedVersion() throws Exception {
+        TaxonDto restored = TaxonDto.builder().id(7L).type(TaxonType.CATEGORY).name("Plumbing").description("").version(2L).build();
+        when(taxonCatalogService.findById(7L, Locale.ENGLISH)).thenReturn(Optional.of(restored));
+
+        mockMvc.perform(post("/api/taxons/7/history/5/restore").header("If-Match", "\"3\""))
+                .andExpect(status().isOk())
+                .andExpect(header().string("ETag", "\"2\""))
+                .andExpect(jsonPath("$.version").value(2));
+    }
+
+    @Test
+    void create_localeUk_returnsUkrainianName() throws Exception {
+        TaxonDto ukrainian = TaxonDto.builder().id(1L).type(TaxonType.CATEGORY).name("Сантехніка").description("").build();
+        when(taxonCatalogService.create(any(), any(), eq(ACTOR_ID))).thenReturn(1L);
+        when(taxonCatalogService.findById(1L, Locale.forLanguageTag("uk"))).thenReturn(Optional.of(ukrainian));
+        String body = """
+                {"type":"CATEGORY","translations":[{"locale":"en","name":"Plumbing","description":"Plumbing services"},{"locale":"uk","name":"Сантехніка","description":"Сантехнічні послуги"}]}""";
+
+        mockMvc.perform(post("/api/taxons").param("locale", "uk").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Сантехніка"));
+    }
 }

@@ -5,19 +5,24 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.ost.platform.core.SelfActionNotAllowedException;
 import org.ost.platform.core.model.EntityType;
+import org.ost.platform.core.model.SqlColumn;
+import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.feedback.dto.FeedbackDto;
 import org.ost.platform.feedback.dto.FeedbackSaveDto;
 import org.ost.platform.feedback.model.FeedbackModerationStatus;
 import org.ost.platform.providerprofile.dto.ProviderProfileDto;
 
 import java.time.Instant;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -34,22 +39,43 @@ class FeedbackWriteServiceTest {
 
     @Mock private FeedbackAccessService feedbackAccessService;
     @Mock private ProviderProfileReadService providerProfileReadService;
+    @Mock private ActorLookupService actorLookupService;
 
     private FeedbackWriteService service;
 
     @BeforeEach
     void setUp() {
-        service = new FeedbackWriteService(feedbackAccessService, providerProfileReadService);
+        service = new FeedbackWriteService(feedbackAccessService, providerProfileReadService, actorLookupService);
     }
 
     @Test
-    void create_savesWithCallerAsAuthorAndNoIdOrVersion() {
+    void create_notActiveUser_throwsAndNeverSaves() {
+        doThrow(new AccessDeniedException("User 10 is not active")).when(actorLookupService).requireActive(AUTHOR_ID);
+
+        assertThatThrownBy(() -> service.create(AUTHOR_ID, PROFILE_ID, 5, "Great"))
+                .isInstanceOf(AccessDeniedException.class);
+        verify(feedbackAccessService, never()).save(any(), any());
+    }
+
+    @Test
+    void edit_notActiveUser_throwsAndNeverSaves() {
+        doThrow(new AccessDeniedException("User 10 is not active")).when(actorLookupService).requireActive(AUTHOR_ID);
+
+        assertThatThrownBy(() -> service.edit(AUTHOR_ID, FEEDBACK_ID, 4, "Edited", 1L))
+                .isInstanceOf(AccessDeniedException.class);
+        verify(feedbackAccessService, never()).save(any(), any());
+    }
+
+    @Test
+    void create_savesWithCallerAsAuthorAndGuardsTheWriteWithTheProfileExistencePredicate() {
+        SqlPredicate entityExists = new SqlPredicate("EXISTS (SELECT 1 FROM provider_profile pp WHERE pp.id = f.entity_id FOR SHARE)", Map.of());
         when(providerProfileReadService.findById(PROFILE_ID))
                 .thenReturn(Optional.of(ProviderProfileDto.builder().id(PROFILE_ID).actorId(PROFILE_OWNER_ID).build()));
+        when(providerProfileReadService.existsPredicate(new SqlColumn("f", "entity_id"))).thenReturn(entityExists);
 
         service.create(AUTHOR_ID, PROFILE_ID, 5, "Great");
 
-        verify(feedbackAccessService).save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, PROFILE_ID, AUTHOR_ID, 5, "Great", null));
+        verify(feedbackAccessService).save(new FeedbackSaveDto(null, EntityType.PROVIDER_PROFILE, PROFILE_ID, AUTHOR_ID, 5, "Great", null), entityExists);
     }
 
     @Test
@@ -58,7 +84,17 @@ class FeedbackWriteServiceTest {
 
         assertThatThrownBy(() -> service.create(AUTHOR_ID, PROFILE_ID, 5, "Great"))
                 .isInstanceOf(NoSuchElementException.class);
-        verify(feedbackAccessService, never()).save(any());
+        verify(feedbackAccessService, never()).save(any(), any());
+    }
+
+    @Test
+    void create_byProfileOwner_throwsSelfActionAndNeverSaves() {
+        when(providerProfileReadService.findById(PROFILE_ID))
+                .thenReturn(Optional.of(ProviderProfileDto.builder().id(PROFILE_ID).actorId(PROFILE_OWNER_ID).build()));
+
+        assertThatThrownBy(() -> service.create(PROFILE_OWNER_ID, PROFILE_ID, 5, "Great"))
+                .isInstanceOf(SelfActionNotAllowedException.class);
+        verify(feedbackAccessService, never()).save(any(), any());
     }
 
     @Test
@@ -67,7 +103,7 @@ class FeedbackWriteServiceTest {
 
         service.edit(AUTHOR_ID, FEEDBACK_ID, 3, "Changed", 4L);
 
-        verify(feedbackAccessService).save(new FeedbackSaveDto(FEEDBACK_ID, EntityType.PROVIDER_PROFILE, PROFILE_ID, AUTHOR_ID, 3, "Changed", 4L));
+        verify(feedbackAccessService).save(new FeedbackSaveDto(FEEDBACK_ID, EntityType.PROVIDER_PROFILE, PROFILE_ID, AUTHOR_ID, 3, "Changed", 4L), null);
     }
 
     @Test
@@ -76,7 +112,7 @@ class FeedbackWriteServiceTest {
 
         assertThatThrownBy(() -> service.edit(OTHER_USER_ID, FEEDBACK_ID, 3, "Changed", 4L))
                 .isInstanceOf(AccessDeniedException.class);
-        verify(feedbackAccessService, never()).save(any());
+        verify(feedbackAccessService, never()).save(any(), any());
     }
 
     @Test
@@ -85,7 +121,7 @@ class FeedbackWriteServiceTest {
 
         assertThatThrownBy(() -> service.edit(AUTHOR_ID, FEEDBACK_ID, 3, "Changed", 4L))
                 .isInstanceOf(NoSuchElementException.class);
-        verify(feedbackAccessService, never()).save(any());
+        verify(feedbackAccessService, never()).save(any(), any());
     }
 
     private static FeedbackDto feedback(Long authorId) {

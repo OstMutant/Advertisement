@@ -17,7 +17,7 @@ import org.springframework.validation.annotation.Validated;
 import java.util.List;
 import java.util.Optional;
 
-/** CRUD for {@code contact_info}, append-only writes and aggregate reads for {@code contact_view}. */
+/** CRUD for {@code contact_info}, append-only writes, aggregate reads and purge by age for {@code contact_view}. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -50,6 +50,14 @@ public class ContactService {
     @Transactional
     public void delete(@NonNull EntityType entityType, @NonNull Long entityId) {
         repository.deleteByEntity(entityType, entityId);
+    }
+
+    /** Deletes contact_view rows older than the retention window and logs how many were removed. */
+    @Transactional
+    public void cleanup(int retentionDays) {
+        log.info("Contact cleanup started: retentionDays={}", retentionDays);
+        int deleted = repository.deleteViewsOlderThan(retentionDays);
+        log.info("Contact cleanup finished: deletedRows={}", deleted);
     }
 
     private static ContactInfo buildEntity(ContactInfoDto dto, ContactInfo before) {

@@ -7,11 +7,12 @@ Spring Security principal construction, exposed to the rest of the reactor as na
 
 ## What it provides
 
-- User registration — first-registered user auto-promoted to `ADMIN`, later signups default to
-  `USER` — protected by a Caffeine-backed rate limit on repeated failures.
+- User registration — every signup is a `USER`, protected by a Caffeine-backed rate limit on repeated failures and a per-address hourly cap on successful registrations. The one `ADMIN` account is inserted once by the user changelog from the configured address and password hash (`marketplace.registration.bootstrap-admin-email`, `bootstrap-admin-password-hash`), when the user table is empty.
 - Profile updates, scoped by construction to a narrower set of columns than registration writes
   (see Data flow below for how).
-- Soft-delete, plus `findIdsDeletedOlderThan`/`purge` as plain, single-domain retention-purge
+- Soft-delete (`UserService.save`/`delete` read the account through `UserRepository.findActiveById`,
+  so a soft-deleted account is neither updated nor deleted again; deleting or demoting the last active administrator is refused with `LastAdministratorException` under a transaction-scoped advisory lock), plus
+  `findIdsDeletedOlderThan`/`purge` as plain, single-domain retention-purge
   primitives — the cross-domain "is this candidate still referenced elsewhere" check and the
   scheduled job that calls these two methods both live in `marketplace-orchestrator`'s
   `UserCleanupService`/`UserPurgeEligibilityService`.
@@ -19,8 +20,7 @@ Spring Security principal construction, exposed to the rest of the reactor as na
   `AuthenticationManager`, and `UserPrincipal` (the `UserDetails` implementation loaded on login).
 - Per-actor settings (page sizes) and locale, stored separately from the account row, with
   change-event dispatch via `UserSettingsChangedHook`.
-- **SPI implementations:** `UserPort`, `UserAccountPort`, `UserAuthorizationPort`,
-  `UserPreferencesPort` (called by `marketplace-orchestrator`'s `UserProfileService`),
+- **SPI implementations:** `UserPort`, `UserAccountPort`, `UserPreferencesPort` (called by `marketplace-orchestrator`'s `UserProfileService`), `UserAuthorizationPort` (called by `marketplace-orchestrator`'s `AuthorizationService`),
   plus `AuthenticatedPrincipal` (called by `marketplace-app`'s `AuthContextService` and
   `marketplace-rest-api`'s `ApiKeyController`).
 

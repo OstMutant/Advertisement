@@ -17,6 +17,7 @@ import static org.ost.marketplace.services.i18n.I18nKey.SORT_ICON_TOOLTIP;
 
 import org.ost.marketplace.services.i18n.I18nKey;
 
+/** Clickable sort indicator that cycles through neutral, ascending and descending on each click. */
 public class SortIcon extends Span {
 
     @Getter
@@ -25,6 +26,7 @@ public class SortIcon extends Span {
 
     private Direction currentDirection;
 
+    /** Fired after a click has advanced the icon; carries the new direction, not the one it cycled from. */
     @Getter
     public static class SortDirectionChangedEvent extends ComponentEvent<SortIcon> {
         private final Direction direction;
@@ -35,6 +37,7 @@ public class SortIcon extends Span {
         }
     }
 
+    /** CHANGED when the sort differs from the original, CUSTOM when it matches the original but not the default, DEFAULT when it matches the default. */
     @AllArgsConstructor
     @Getter
     public enum SortHighlightColor {
@@ -44,6 +47,7 @@ public class SortIcon extends Span {
         private final String cssClass;
     }
 
+    /** Cycles NEUTRAL, ASC, DESC; each state carries its direction, icon path and tooltip key, and a null direction maps to NEUTRAL. */
     @AllArgsConstructor
     @Getter
     public enum SortIconState {

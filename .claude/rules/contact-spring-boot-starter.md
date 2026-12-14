@@ -13,12 +13,12 @@ Java package root: `org.ost.contact`
 ## What it owns
 
 - `ContactInfo` entity (`contact_info` — phone/telegram/viber for an owning entity) +
-  `ContactView` entity (`contact_view` — append-only reveal/click log)
+  `ContactView` entity (`contact_view` — append-only reveal/click log; the monthly count reads only rows whose revealed value equals the channel's current value, and rows older than the retention are purged on a schedule)
 - `ContactRepository` — bespoke `JdbcClient` queries (`findByEntity`, `recordView`,
-  `countViewsThisMonth`, `deleteByEntity`); trivial CRUD delegates to
+  `countViewsThisMonth`, `deleteViewsOlderThan`, `deleteByEntity`); trivial CRUD delegates to
   `ContactInfoCrudRepository`/`ContactViewCrudRepository`
 - `ContactService` — `find`/`save` (upsert keyed by `(entityType, entityId)`, there is no
-  caller-known `id` to key on directly), `recordView`, `countViewsThisMonth`, `delete`
+  caller-known `id` to key on directly), `recordView`, `countViewsThisMonth`, `cleanup` (purge by age), `delete`
 - `ContactPortImpl` — implements `ContactPort`; thin delegation to `ContactService`
 
 **Autoconfiguration entry point:** `ContactAutoConfiguration`
@@ -30,7 +30,7 @@ Java package root: `org.ost.contact`
 Liquibase changelog: `db/contact-changelog/contact-changelog-master.xml`
 Tables: `contact_info` (at most one row per `(entity_type, entity_id)`, enforced by the unique
 `idx_contact_info_entity` index), `contact_view` (append-only, one row per reveal/click, read via a
-`GROUP BY channel` monthly aggregate — `idx_contact_view_entity`)
+`GROUP BY channel` monthly aggregate counting only rows whose `revealed_value` equals the channel's current value in `contact_info` — `idx_contact_view_entity`; rows older than the retention are purged on a schedule)
 
 ---
 

@@ -22,23 +22,27 @@ both restore and the audit timeline.
 
 Every command/query enters through `DefaultAttachmentPort`/`AttachmentAuditPortImpl`, the sole
 implementations of `AttachmentPort`/`AttachmentAuditPort` — both delegate every call, unchanged,
-to `AttachmentService`/`AttachmentSnapshotService`, the module's two business-logic classes.
+to `AttachmentService`/`AttachmentSnapshotService`, the module's two request-handling
+business-logic classes (`AttachmentCleanupService` only runs the scheduled sweep, see Cleanup below).
 
 - **Upload:** `AttachmentPort.upload`/`uploadTemp` → `AttachmentService` validates the declared and
   magic-byte-detected content type via `AttachmentContentTypeValidator` (rejecting anything outside
-  `AttachmentAllowedContentTypes.VALUES`), then calls `StorageService` (`S3StorageService`) to write
+  `AttachmentAllowedContentTypes.VALUES`; the object and the `Attachment` row are stored under the
+  detected type, not the declared one), then calls `StorageService` (`S3StorageService`) to write
   the object, then persists an `Attachment` row via
   `AttachmentRepository`; a temp upload skips the row and is later promoted by
-  `commitTempUploads`, which moves each non-embedded temp object into its entity's folder (an
-  embedded-video temp entry keeps its original url unmoved) and saves the rows in one batch.
+  `commitTempUploads`, which copies each non-embedded temp object into its entity's folder, saves
+  the rows in one batch, then deletes the temp objects (a failed delete is only logged); an
+  embedded-video temp entry is neither copied nor deleted.
   `addVideo`/`addVideoTemp` resolve the url through `AttachmentVideoUtil` instead of touching
   `StorageService` at all. `upload`, `addVideo`, and `commitTempUploads` each end by calling
   `AttachmentSnapshotService.capture`, which diffs the entity's new active url set against
   `AttachmentSnapshotRepository`'s last-stored one and persists the result as a new
   `attachment_snapshot` row; a plain delete/restore does not — its own row-level history is
-  already the `deleted_at`/`deleted_by_actor_id` columns.
-- **Delete/restore:** `AttachmentPort.delete`/`restoreToUrls` resolve the current actor from
-  `CurrentActorHook` before calling `AttachmentService`; `softDeleteAll` instead takes an
+  already the `deleted_at`/`deleted_by_actor_id` columns. `uploadWithoutSnapshot` stores a file
+  like `upload` but captures no snapshot, so a batch caller records one snapshot for the whole
+  batch through `captureSnapshot`.
+- **Delete/restore:** `AttachmentPort.delete`/`restoreToUrls` are delegated to `AttachmentService`, which resolves the current actor from `CurrentActorHook`; `softDeleteAll` instead takes an
   already-resolved actor id from its caller. Each updates `attachment` rows via
   `AttachmentRepository` (soft-delete sets `deleted_at`/`deleted_by_actor_id`; restore un-deletes
   the target urls and re-deletes the rest) — the S3 object itself is never touched here, only the

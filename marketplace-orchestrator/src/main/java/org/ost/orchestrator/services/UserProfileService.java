@@ -7,6 +7,7 @@ import org.ost.platform.user.dto.UserDto;
 import org.ost.platform.user.dto.UserFilterDto;
 import org.ost.platform.user.dto.UserProfileDto;
 import org.ost.platform.user.dto.UserSettingsDto;
+import org.ost.platform.user.model.EmailAddress;
 import org.ost.platform.user.model.PageSizeLimits;
 import org.ost.platform.user.spi.UserAccountPort;
 import org.ost.platform.user.spi.UserPort;
@@ -17,12 +18,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * Profile/settings read+write; {@link #save} enforces self-or-admin authorization. Mandatory
- * direct {@link UserPort}/{@link UserAccountPort}/{@link UserPreferencesPort} fields —
- * {@code user-spring-boot-starter} is a compile-scope, non-optional dependency of the final app,
- * matching {@link UserDeleteService}'s existing {@code UserAccountPort} precedent.
- */
+/** Profile and settings read and write; {@link #save} enforces self-or-admin authorization. */
 @Service
 @RequiredArgsConstructor
 public class UserProfileService {
@@ -36,8 +32,12 @@ public class UserProfileService {
         return userPort.findById(id);
     }
 
+    public Optional<UserDto> findActiveById(@NonNull Long id) {
+        return userPort.findActiveById(id);
+    }
+
     public void save(@NonNull UserProfileDto dto, @NonNull Long actingUserId) {
-        Optional<UserDto> actor = userPort.findById(actingUserId);
+        Optional<UserDto> actor = userPort.findActiveById(actingUserId);
         if (actor.isEmpty()) {
             authorizationService.requireCanEditAccount(actingUserId, dto.id());
             return;
@@ -107,7 +107,7 @@ public class UserProfileService {
         return userPort.count(filter);
     }
 
-    public Optional<UserDto> findByEmail(@NonNull String email) {
+    public Optional<UserDto> findByEmail(@NonNull EmailAddress email) {
         return userPort.findByEmail(email);
     }
 

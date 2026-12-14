@@ -10,6 +10,7 @@ import org.springframework.context.annotation.Scope;
 
 import java.util.function.BiConsumer;
 
+/** Prototype binder over an edit DTO; a restored snapshot counts as a change even when the bound fields match. */
 @Slf4j
 @SpringComponent
 @Scope("prototype")
@@ -17,6 +18,7 @@ import java.util.function.BiConsumer;
 public class OverlayFormBinder<T extends EditDto>
         implements Configurable<OverlayFormBinder<T>, OverlayFormBinder.Parameters<T>> {
 
+    /** clazz is handed to the Vaadin Binder to derive bean properties; dto is the instance save() writes into. */
     @Value
     @lombok.Builder
     public static class Parameters<T> {
@@ -24,6 +26,7 @@ public class OverlayFormBinder<T extends EditDto>
         @NonNull T        dto;
     }
 
+    /** Persistence callback that save() invokes only after the binder validates the form. */
     @FunctionalInterface
     public interface Saver<T> {
         void save(T dto);

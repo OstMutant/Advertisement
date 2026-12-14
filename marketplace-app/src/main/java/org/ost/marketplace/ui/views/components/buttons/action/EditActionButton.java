@@ -4,6 +4,7 @@ import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import lombok.NonNull;
 
+/** Pencil-icon action button; click propagation is stopped by BaseActionButton. */
 public class EditActionButton extends BaseActionButton {
 
     public EditActionButton(@NonNull String tooltip, @NonNull Runnable onClick) {

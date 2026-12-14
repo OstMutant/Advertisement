@@ -12,6 +12,7 @@ import org.ost.marketplace.ui.views.services.VaadinLocaleProvider;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
+/** Logout confirm dialog; refreshes the locale before logout invalidates the session and reloads the page after. */
 @SpringComponent
 @UIScope
 @RequiredArgsConstructor

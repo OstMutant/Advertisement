@@ -18,8 +18,8 @@ class TaxonAdminScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void nonAdminActor_creatingTaxon_getsRealForbidden() throws Exception {
-        // The first-ever registered user becomes ADMIN; this second one stays a plain USER.
-        registerUserAndIssueApiKey("Admin");
+        // The first account is an administrator; this second one is a plain USER.
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser regularUser = registerUserAndIssueApiKey("Regular");
 
         String body = """
@@ -33,7 +33,7 @@ class TaxonAdminScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void unrequestedLocale_fallsBackToRealEnglishTranslation() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         String body = """
                 {"type":"CATEGORY","translations":[{"locale":"en","name":"Plumbing","description":"Plumbing services"},{"locale":"uk","name":"Сантехніка","description":"Сантехнічні послуги"}]}""";
         String createResponse = mockMvc.perform(post("/api/taxons")

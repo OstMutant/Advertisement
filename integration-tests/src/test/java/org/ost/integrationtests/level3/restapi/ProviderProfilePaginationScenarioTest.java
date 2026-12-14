@@ -23,47 +23,22 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * Level 3 scenario: the full spectrum of {@code GET /api/provider-profiles} filter/sort/pagination
- * requests against real data -- every field {@link org.ost.marketplace.ui.views.main.tabs.providers.query.ProviderProfileFilterMeta}/
- * {@code ProviderProfileSortMeta} also exposes in the UI's own query bar. One profile per actor
- * (real unique index on {@code actor_id}), so each data point is its own registered user.
- */
+/** Level 3 scenario covering GET /api/provider-profiles filter, sort and pagination against real data, one profile per actor. */
 @Level3ScenarioTest
 class ProviderProfilePaginationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Autowired
     private JdbcClient jdbcClient;
 
-    private long createCategory(RegisteredUser admin, String name) throws Exception {
-        String body = """
-                {"type":"CATEGORY","translations":[{"locale":"en","name":"%s","description":"%s services"},{"locale":"uk","name":"%s","description":"%s послуги"}]}"""
-                .formatted(name, name, name, name);
-        String response = mockMvc.perform(post("/api/taxons")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin.rawApiKey())
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return JsonScenarioUtils.extractId(response);
-    }
-
-    private long createCity(RegisteredUser admin, String name) throws Exception {
-        String body = """
-                {"type":"CITY","translations":[{"locale":"en","name":"%s","description":"City of %s"},{"locale":"uk","name":"%s","description":"Місто %s"}]}"""
-                .formatted(name, name, name, name);
-        String response = mockMvc.perform(post("/api/taxons")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin.rawApiKey())
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return JsonScenarioUtils.extractId(response);
-    }
-
+    /** A provider profile created by a scenario: its id, the owner who created it, and the raw creation response. */
     private record CreatedProvider(long id, RegisteredUser owner, String responseJson) {
     }
 
     private CreatedProvider createProvider(String namePrefix, String kind, Long categoryId, Long cityTaxonId) throws Exception {
-        RegisteredUser owner = registerUserAndIssueApiKey(namePrefix);
+        return createProvider(registerUserAndIssueApiKey(namePrefix), namePrefix, kind, categoryId, cityTaxonId);
+    }
+
+    private CreatedProvider createProvider(RegisteredUser owner, String namePrefix, String kind, Long categoryId, Long cityTaxonId) throws Exception {
         String categoryPart = categoryId != null ? "\"categoryIds\":[%d],".formatted(categoryId) : "";
         String cityPart = cityTaxonId != null ? "\"cityTaxonId\":%d,".formatted(cityTaxonId) : "";
         String body = """
@@ -78,8 +53,8 @@ class ProviderProfilePaginationScenarioTest extends AbstractRestApiScenarioTest 
 
     @Test
     void filterByKinds_returnsOnlyMatchingKind() throws Exception {
-        // Support1 registers first -- the first-ever user in a clean DB becomes ADMIN, required for kind=SUPPORT.
-        createProvider("Support1", "SUPPORT", null, null);
+        // A SUPPORT profile can only be created by an administrator.
+        createProvider(registerAdministratorAndIssueApiKey("Support1"), "Support1", "SUPPORT", null, null);
         createProvider("Master1", "MASTER", null, null);
         createProvider("Shop1", "SHOP", null, null);
 
@@ -109,7 +84,7 @@ class ProviderProfilePaginationScenarioTest extends AbstractRestApiScenarioTest 
 
     @Test
     void filterByCategoryIdsAndCityTaxonId_returnsOnlyMatching() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long categoryId = createCategory(admin, "Plumbing");
         long otherCategoryId = createCategory(admin, "Electrical");
         long cityId = createCity(admin, "Kyiv");
@@ -128,8 +103,36 @@ class ProviderProfilePaginationScenarioTest extends AbstractRestApiScenarioTest 
     }
 
     @Test
+    void categoryAndCityTogether_returnsOnlyTheEntitiesWithBoth() throws Exception {
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
+        long categoryX = createCategory(admin, "Plumbing");
+        long categoryY = createCategory(admin, "Electrical");
+        long categoryUnused = createCategory(admin, "Roofing");
+        long cityA = createCity(admin, "Kyiv");
+        long cityB = createCity(admin, "Lviv");
+
+        CreatedProvider firstBoth = createProvider("XInAFirst", "MASTER", categoryX, cityA);
+        CreatedProvider secondBoth = createProvider("XInASecond", "MASTER", categoryX, cityA);
+        createProvider("XInB", "MASTER", categoryX, cityB);
+        createProvider("YInA", "MASTER", categoryY, cityA);
+
+        mockMvc.perform(get("/api/provider-profiles")
+                        .param("categoryIds", String.valueOf(categoryX)).param("cityTaxonId", String.valueOf(cityA)))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Total-Count", "2"))
+                .andExpect(jsonPath("$[*].id", org.hamcrest.Matchers.containsInAnyOrder(
+                        (int) firstBoth.id(), (int) secondBoth.id())));
+
+        mockMvc.perform(get("/api/provider-profiles")
+                        .param("categoryIds", String.valueOf(categoryUnused)).param("cityTaxonId", String.valueOf(cityA)))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Total-Count", "0"))
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
     void combinedFilters_applyAsAnd() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long cityId = createCity(admin, "Lviv");
 
         createProvider("MasterInLviv", "MASTER", null, cityId);
@@ -175,9 +178,9 @@ class ProviderProfilePaginationScenarioTest extends AbstractRestApiScenarioTest 
                         .contentType(MediaType.APPLICATION_JSON).content(updateBody))
                 .andExpect(status().isOk());
 
-        // Direct before/after check that the update itself bumped updated_at -- independent of the sort assertion below.
+        // Direct before/after check that the update itself rewrote updated_at -- different, not later, because the clock can step back.
         Map<Long, Instant> updatedAtById = TimestampObservations.read(jdbcClient, "provider_profile", "updated_at", ids);
-        org.assertj.core.api.Assertions.assertThat(updatedAtById.get(first.id())).isAfter(firstUpdatedAtBefore);
+        org.assertj.core.api.Assertions.assertThat(updatedAtById.get(first.id())).isNotEqualTo(firstUpdatedAtBefore);
 
         List<String> expectedUpdatedDesc = ids.stream().sorted(Comparator.comparing(updatedAtById::get).reversed())
                 .map(aboutById::get).toList();
@@ -190,7 +193,7 @@ class ProviderProfilePaginationScenarioTest extends AbstractRestApiScenarioTest 
     void realDataVolume_pagesAndSorts() throws Exception {
         // One profile per actor (unique actor_id index), so the 12 providers each need their own
         // owner -- a separate reader actor exercises the real page-size-from-settings resolution.
-        RegisteredUser reader = registerUserAndIssueApiKey("Reader");
+        RegisteredUser reader = registerAdministratorAndIssueApiKey("Reader");
         String settingsBody = """
                 {"adsPageSize":20,"usersPageSize":20,"timelinePageSize":20,"providerProfilesPageSize":5}""";
         mockMvc.perform(patch("/api/users/me/settings").header("If-Match", "\"0\"")
@@ -202,10 +205,7 @@ class ProviderProfilePaginationScenarioTest extends AbstractRestApiScenarioTest 
             createProvider("Provider%02d".formatted(i), "MASTER", null, null);
         }
 
-        // createdAt has no unique tiebreaker for ProviderProfile (no unique sortable business field exists),
-        // so rows created within the same timestamp tick can land on either side of a page boundary --
-        // assert page sizes/total deterministically, and assert the full set is covered without gaps/dupes.
-        // "size=999" in the URL must have no effect -- the real page size (5) comes from the reader's saved setting above.
+        // No unique createdAt tiebreaker: assert page sizes and full coverage, not exact order.
         java.util.List<String> collected = new java.util.ArrayList<>();
         for (int page = 0; page <= 3; page++) {
             String response = mockMvc.perform(get("/api/provider-profiles")
@@ -227,5 +227,48 @@ class ProviderProfilePaginationScenarioTest extends AbstractRestApiScenarioTest 
         java.util.List<String> expected = new java.util.ArrayList<>();
         for (int i = 1; i <= 12; i++) expected.add("About Provider%02d".formatted(i));
         org.assertj.core.api.Assertions.assertThat(collected).containsExactlyInAnyOrderElementsOf(expected);
+    }
+
+    private java.util.List<String> collectField(String url, String field, String apiKey, String sort, String extraParam, String extraValue, int pages) throws Exception {
+        java.util.List<String> collected = new java.util.ArrayList<>();
+        for (int page = 0; page < pages; page++) {
+            var request = get(url).header(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey).param("page", String.valueOf(page));
+            if (sort != null) request = request.param("sort", sort);
+            if (extraParam != null) request = request.param(extraParam, extraValue);
+            String response = mockMvc.perform(request).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            java.util.List<Object> values = com.jayway.jsonpath.JsonPath.parse(response).read("$[*]." + field);
+            values.forEach(v -> collected.add(String.valueOf(v)));
+        }
+        return collected;
+    }
+
+    private RegisteredUser readerWithPageSize5() throws Exception {
+        RegisteredUser reader = registerUserAndIssueApiKey("Reader");
+        mockMvc.perform(patch("/api/users/me/settings").header("If-Match", "\"0\"")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + reader.rawApiKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"adsPageSize":20,"usersPageSize":20,"timelinePageSize":20,"providerProfilesPageSize":5}"""))
+                .andExpect(status().isOk());
+        return reader;
+    }
+
+    @Test
+    void noSortParam_pagesInUiDefaultOrderWithoutRepeatOrGap() throws Exception {
+        RegisteredUser reader = readerWithPageSize5();
+        Map<Long, String> aboutById = new java.util.LinkedHashMap<>();
+        for (int i = 1; i <= 12; i++) {
+            CreatedProvider created = createProvider("Provider%02d".formatted(i), "MASTER", null, null);
+            aboutById.put(created.id(), "About Provider%02d".formatted(i));
+        }
+        Map<Long, Instant> updatedAtById = TimestampObservations.read(jdbcClient, "provider_profile", "updated_at", List.copyOf(aboutById.keySet()));
+        // The default order is promoted first, then updatedAt descending; none is promoted here, so the expectation follows the stored timestamps.
+        java.util.List<String> expected = aboutById.keySet().stream()
+                .sorted(Comparator.comparing(updatedAtById::get).reversed())
+                .map(aboutById::get).toList();
+
+        java.util.List<String> abouts = collectField("/api/provider-profiles", "about", reader.rawApiKey(), null, null, null, 3);
+
+        org.assertj.core.api.Assertions.assertThat(abouts).containsExactlyElementsOf(expected);
     }
 }

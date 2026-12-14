@@ -1,41 +1,36 @@
 /* ── Header ──────────────────────────────────────────────────────────────────
- * Description: Setup project that runs before every other test -- signs up adminEn, the first
- *   account on an empty database, which the app promotes to ADMIN automatically, and checks the
- *   settings, timeline and user audit activity that sign-up creates. Skips itself when the
- *   administrator already exists, so the suite also passes on a used database.
+ * Description: Setup project that runs before every other test -- waits once for the application to
+ *   render its home page (a freshly started application answers its first pages slowly), then logs
+ *   adminEn in, the administrator the application creates once on an empty database from its
+ *   configured address and password hash, and checks that the account is an ADMIN and opens the
+ *   privileged settings.
  * Usage: run by the Playwright test runner as the "setup" project, never directly -- every other
  *   project depends on it.
  * Uses: @playwright/test (test, expect) via ./_helpers.
  * Env: ADMIN_EMAIL, ADMIN_PASSWORD (through TEST_USERS.adminEn).
- * Input: ./_helpers (test, expect, TEST_USERS), ./_flows/signup.flow (runSignUpFlow),
- *   ./_flows/audit.flow (runVerifySettingsAfterSignupFlow, runVerifyUserAuditActivityFlow),
- *   ./_flows/timeline.flow, ./_flows/user-management.flow (runNavigateToUsersTabFlow).
- * Outputs: Playwright HTML report entry; creates the adminEn account.
+ * Input: ./_helpers (test, expect, screenshot, TEST_USERS), ./_flows/auth.flow
+ *   (runFillLoginFormFlow, runSubmitLoginFlow, runLogoutFlow), ./_flows/audit.flow
+ *   (runOpenSettingsFlow, runCloseSettingsFlow).
+ * Outputs: Playwright HTML report entry.
  * Returns: Playwright's own pass/fail exit code convention.
  * ──────────────────────────────────────────────────────────────────────────── */
-const { test, expect, TEST_USERS } = require('./_helpers');
-const { runSignUpFlow } = require('./_flows/signup.flow');
-const { runNavigateToUsersTabFlow } = require('./_flows/user-management.flow');
-const { runVerifySettingsAfterSignupFlow, runVerifyUserAuditActivityFlow } = require('./_flows/audit.flow');
-const { openTimelineTab, openTimelineFilter, closeTimelineFilter, assertFeedHasRow, assertActorPickerVisible } = require('./_flows/timeline.flow');
+const { test, expect, screenshot, TEST_USERS } = require('./_helpers');
+const { runFillLoginFormFlow, runSubmitLoginFlow, runLogoutFlow } = require('./_flows/auth.flow');
+const { runOpenSettingsFlow, runCloseSettingsFlow } = require('./_flows/audit.flow');
 
-test('adminEn signs up — first user auto-promoted to ADMIN, settings open, timeline and user audit created', async ({ page, request }) => {
-  const credentials = Buffer.from(`${TEST_USERS.adminEn.email}:${TEST_USERS.adminEn.password}`).toString('base64');
-  const probe = await request.post('/api/api-keys', { headers: { Authorization: `Basic ${credentials}` } });
-  test.skip(probe.status() === 201, 'administrator already exists');
+const COLD_START_TIMEOUT = 180_000;
 
+test('adminEn logs in — the home page renders after a cold start, the administrator created at start has the ADMIN role and the six privileged settings', async ({ page }) => {
+  test.setTimeout(COLD_START_TIMEOUT + 60_000);
   await page.goto('/');
-  await runSignUpFlow(page, expect, TEST_USERS.adminEn, 'ADMIN', async () => {
-    await runVerifySettingsAfterSignupFlow(page, expect, { screenshotName: 'admin-signup-settings', privileged: true });
-    await openTimelineTab(page);
-    await openTimelineFilter(page);
-    await assertActorPickerVisible(page, expect, true);
-    await closeTimelineFilter(page);
-    await assertFeedHasRow(page, expect, { action: 'created', entityType: 'user', screenshotName: 'admin-signup-timeline' });
-    await runNavigateToUsersTabFlow(page, expect);
-    await runVerifyUserAuditActivityFlow(page, expect, TEST_USERS.adminEn.email, {
-      screenshotName: 'admin-signup-user-audit',
-      rows: [{ action: /created/i, version: 'v1', changesIncludes: [TEST_USERS.adminEn.name, TEST_USERS.adminEn.email] }],
-    });
-  });
+  await expect(page.getByRole('button', { name: /log in|увійти/i }).first()).toBeVisible({ timeout: COLD_START_TIMEOUT });
+  await runFillLoginFormFlow(page, TEST_USERS.adminEn);
+  await runSubmitLoginFlow(page, expect, TEST_USERS.adminEn);
+
+  await runOpenSettingsFlow(page);
+  await expect(page.locator('.settings-overlay-content').getByRole('spinbutton')).toHaveCount(6, { timeout: 5000 });
+  await screenshot(page, 'admin-login-settings');
+  await runCloseSettingsFlow(page);
+
+  await runLogoutFlow(page, expect);
 });

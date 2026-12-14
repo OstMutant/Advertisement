@@ -31,7 +31,7 @@ class UserPaginationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void filterByName_returnsOnlySubstringMatches() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         registerNamed("Alice Plumber", "alice-plumber");
         registerNamed("Bob Electrician", "bob-electrician");
         registerNamed("Alicia Painter", "alicia-painter");
@@ -43,8 +43,20 @@ class UserPaginationScenarioTest extends AbstractRestApiScenarioTest {
     }
 
     @Test
+    void filterByBlankNameAndEmail_filtersNothing() throws Exception {
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
+        registerNamed("Alice", "alice-plain");
+        registerNamed("Bob", "bob-plain");
+
+        mockMvc.perform(get("/api/users").header(HttpHeaders.AUTHORIZATION, "Bearer " + admin.rawApiKey())
+                        .param("name", "  ").param("email", " "))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Total-Count", "3"));
+    }
+
+    @Test
     void filterByEmail_returnsOnlySubstringMatches() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         registerNamed("User One", "unique-domain-a");
         registerNamed("User Two", "unique-domain-b");
         registerNamed("User Three", "other-domain-c");
@@ -57,7 +69,7 @@ class UserPaginationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void filterByRoles_returnsOnlyMatchingRole() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         registerNamed("Regular One", "regular-one");
         registerNamed("Regular Two", "regular-two");
 
@@ -75,7 +87,7 @@ class UserPaginationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void filterByCreatedAtRange_returnsOnlyWithinBounds() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long oldId = JsonScenarioUtils.extractId(registerNamed("Old User", "old-user"));
         long boundaryId = JsonScenarioUtils.extractId(registerNamed("Boundary User", "boundary-user"));
         long newId = JsonScenarioUtils.extractId(registerNamed("New User", "new-user"));
@@ -93,7 +105,7 @@ class UserPaginationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void filterByStartIdEndId_returnsOnlyWithinRange() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long idA = JsonScenarioUtils.extractId(registerNamed("User A", "user-a"));
         long idB = JsonScenarioUtils.extractId(registerNamed("User B", "user-b"));
         registerNamed("User C", "user-c");
@@ -106,7 +118,7 @@ class UserPaginationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void combinedFilters_applyAsAnd() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         registerNamed("Alice Plumber", "alice-plumber-combo");
         registerNamed("Alice Electrician", "alice-electrician-combo");
 
@@ -118,7 +130,7 @@ class UserPaginationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void sortByEachField_bothDirections() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         long charlieId = JsonScenarioUtils.extractId(registerNamed("Charlie", "charlie-sort"));
         long alphaId = JsonScenarioUtils.extractId(registerNamed("Alpha", "alpha-sort"));
         long bravoId = JsonScenarioUtils.extractId(registerNamed("Bravo", "bravo-sort"));
@@ -166,7 +178,7 @@ class UserPaginationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void realDataVolume_pagesUsingCallersSavedPageSize() throws Exception {
-        RegisteredUser admin = registerUserAndIssueApiKey("Admin");
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
 
         String settingsBody = """
                 {"adsPageSize":20,"usersPageSize":10,"timelinePageSize":20,"providerProfilesPageSize":20}""";
@@ -201,7 +213,7 @@ class UserPaginationScenarioTest extends AbstractRestApiScenarioTest {
 
     @Test
     void nonAdminActor_listingUsers_getsRealForbidden() throws Exception {
-        registerUserAndIssueApiKey("Admin");
+        registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser regular = registerUserAndIssueApiKey("Regular");
 
         mockMvc.perform(get("/api/users").header(HttpHeaders.AUTHORIZATION, "Bearer " + regular.rawApiKey()))
@@ -216,5 +228,53 @@ class UserPaginationScenarioTest extends AbstractRestApiScenarioTest {
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
+    }
+
+    private java.util.List<String> collectField(String url, String field, String apiKey, String sort, String extraParam, String extraValue, int pages) throws Exception {
+        java.util.List<String> collected = new java.util.ArrayList<>();
+        for (int page = 0; page < pages; page++) {
+            var request = get(url).header(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey).param("page", String.valueOf(page));
+            if (sort != null) request = request.param("sort", sort);
+            if (extraParam != null) request = request.param(extraParam, extraValue);
+            String response = mockMvc.perform(request).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            java.util.List<Object> values = com.jayway.jsonpath.JsonPath.parse(response).read("$[*]." + field);
+            values.forEach(v -> collected.add(String.valueOf(v)));
+        }
+        return collected;
+    }
+
+    private RegisteredUser adminWithPageSize10() throws Exception {
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
+        mockMvc.perform(patch("/api/users/me/settings").header("If-Match", "\"0\"")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin.rawApiKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"adsPageSize":20,"usersPageSize":10,"timelinePageSize":20,"providerProfilesPageSize":20}"""))
+                .andExpect(status().isOk());
+        return admin;
+    }
+
+    @Test
+    void noSortParam_pagesWithoutRepeatOrGap() throws Exception {
+        RegisteredUser admin = adminWithPageSize10();
+        for (int i = 1; i <= 24; i++) {
+            registerNamed("Volume User %02d".formatted(i), "volume-user-" + i);
+        }
+
+        java.util.List<String> ids = collectField("/api/users", "id", admin.rawApiKey(), null, "name", "Volume", 3);
+
+        org.assertj.core.api.Assertions.assertThat(ids).hasSize(24).doesNotHaveDuplicates();
+    }
+
+    @Test
+    void sortByNonUniqueRole_pagesWithoutRepeatOrGap() throws Exception {
+        RegisteredUser admin = adminWithPageSize10();
+        for (int i = 1; i <= 24; i++) {
+            registerNamed("Volume User %02d".formatted(i), "volume-user-" + i);
+        }
+
+        java.util.List<String> ids = collectField("/api/users", "id", admin.rawApiKey(), "role,asc", "name", "Volume", 3);
+
+        org.assertj.core.api.Assertions.assertThat(ids).hasSize(24).doesNotHaveDuplicates();
     }
 }

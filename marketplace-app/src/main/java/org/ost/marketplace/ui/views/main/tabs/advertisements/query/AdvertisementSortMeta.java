@@ -7,6 +7,7 @@ import org.ost.marketplace.ui.query.sort.SortFieldMeta;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
+/** Sort field metadata for advertisements; each entry binds a typed Fields.* constant to its i18n key. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class AdvertisementSortMeta {
 

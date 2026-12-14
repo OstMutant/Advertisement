@@ -7,6 +7,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 
+/** Spring Boot entry point; the private constructor prevents instantiation. */
 @SpringBootApplication
 @EnableConfigurationProperties(CleanupProperties.class)
 @NoArgsConstructor(access = AccessLevel.PRIVATE)

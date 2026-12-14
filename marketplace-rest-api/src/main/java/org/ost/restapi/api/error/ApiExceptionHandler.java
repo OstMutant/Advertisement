@@ -3,30 +3,35 @@ package org.ost.restapi.api.error;
 import org.ost.orchestrator.services.AccessDeniedException;
 import org.ost.platform.apikey.model.ApiKeyAlreadyRevokedException;
 import org.ost.platform.core.EditWindowClosedException;
+import org.ost.platform.core.OptionalComponentUnavailableException;
+import org.ost.platform.core.LastAdministratorException;
 import org.ost.platform.core.SelfActionNotAllowedException;
 import org.ost.platform.core.StaleWriteException;
 import org.ost.platform.core.TooManyAttemptsException;
+import org.ost.platform.feedback.model.FeedbackHiddenException;
 import org.ost.platform.feedback.model.FeedbackNotFlaggableException;
 import org.ost.platform.feedback.model.FeedbackNotModeratableException;
+import org.ost.platform.taxon.model.TaxonDeletedException;
 import org.ost.platform.taxon.model.TaxonNotDeletedException;
 import org.ost.restapi.api.patch.PatchValidationException;
+import org.springframework.context.MessageSourceResolvable;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
-/**
- * Maps the exceptions the external REST API's own controllers can throw to HTTP status codes —
- * scoped to this package only, never touches Vaadin's own error handling.
- */
+/** Maps the exceptions of the external REST API's controllers to HTTP statuses; scoped to {@code org.ost.restapi.api}, so Vaadin's own error handling is untouched. */
 @RestControllerAdvice(basePackages = "org.ost.restapi.api")
 public class ApiExceptionHandler {
 
@@ -49,6 +54,12 @@ public class ApiExceptionHandler {
         return new ErrorResponse("A resource with this value already exists.");
     }
 
+    @ExceptionHandler(LastAdministratorException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse handleLastAdministrator(LastAdministratorException ex) {
+        return new ErrorResponse("The last active administrator cannot be removed or demoted.");
+    }
+
     @ExceptionHandler(ApiKeyAlreadyRevokedException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public ErrorResponse handleApiKeyAlreadyRevoked(ApiKeyAlreadyRevokedException ex) {
@@ -58,6 +69,12 @@ public class ApiExceptionHandler {
     @ExceptionHandler(TaxonNotDeletedException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public ErrorResponse handleTaxonNotDeleted(TaxonNotDeletedException ex) {
+        return new ErrorResponse(ex.getMessage());
+    }
+
+    @ExceptionHandler(TaxonDeletedException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse handleTaxonDeleted(TaxonDeletedException ex) {
         return new ErrorResponse(ex.getMessage());
     }
 
@@ -79,9 +96,22 @@ public class ApiExceptionHandler {
         return new ErrorResponse(ex.getMessage());
     }
 
+    @ExceptionHandler(FeedbackHiddenException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse handleFeedbackHidden(FeedbackHiddenException ex) {
+        return new ErrorResponse(ex.getMessage());
+    }
+
     @ExceptionHandler(SelfActionNotAllowedException.class)
     @ResponseStatus(HttpStatus.FORBIDDEN)
     public ErrorResponse handleSelfAction(SelfActionNotAllowedException ex) {
+        return new ErrorResponse(ex.getMessage());
+    }
+
+    // The feature's starter is not installed in this application, so the request cannot be served here.
+    @ExceptionHandler(OptionalComponentUnavailableException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    public ErrorResponse handleOptionalComponentUnavailable(OptionalComponentUnavailableException ex) {
         return new ErrorResponse(ex.getMessage());
     }
 
@@ -92,7 +122,7 @@ public class ApiExceptionHandler {
         return response.body(new ErrorResponse(ex.getMessage()));
     }
 
-    // Reaching here is a genuine unexpected-state bug, not a rate-limit signal -- those throw TooManyAttemptsException, handled above.
+    // An unexpected-state bug: answers 500 with the exception's message.
     @ExceptionHandler(IllegalStateException.class)
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public ErrorResponse handleIllegalState(IllegalStateException ex) {
@@ -106,6 +136,15 @@ public class ApiExceptionHandler {
                 .collect(Collectors.toMap(FieldError::getField, fe -> fe.getDefaultMessage() != null ? fe.getDefaultMessage() : "invalid", (a, b) -> a)));
     }
 
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorResponse handleMethodValidation(HandlerMethodValidationException ex) {
+        return new ErrorResponse(ex.getAllErrors().stream()
+                .map(MessageSourceResolvable::getDefaultMessage)
+                .filter(Objects::nonNull)
+                .collect(Collectors.joining("; ")));
+    }
+
     @ExceptionHandler(PatchValidationException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ValidationErrorResponse handlePatchValidation(PatchValidationException ex) {
@@ -116,6 +155,12 @@ public class ApiExceptionHandler {
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public ErrorResponse handleNotFound(NoSuchElementException ex) {
         return new ErrorResponse("Resource not found.");
+    }
+
+    @ExceptionHandler(MissingRequestHeaderException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorResponse handleMissingHeader(MissingRequestHeaderException ex) {
+        return new ErrorResponse("Required header " + ex.getHeaderName() + " is missing.");
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

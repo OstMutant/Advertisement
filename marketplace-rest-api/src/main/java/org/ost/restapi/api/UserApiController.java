@@ -31,6 +31,7 @@ import org.ost.platform.user.dto.UserFilterDto;
 import org.ost.platform.user.dto.UserProfileDto;
 import org.ost.platform.user.dto.UserSettingsDto;
 import org.ost.platform.user.dto.UserSnapshotDto;
+import org.ost.platform.user.model.EmailAddress;
 import org.ost.platform.user.model.PageSizeLimits;
 import org.ost.platform.user.model.Role;
 import org.ost.restapi.api.audit.ActivityHistorySupport;
@@ -69,12 +70,12 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class UserApiController {
 
-    // Mirrors UserSortMeta's UI-sortable set -- marketplace-rest-api can't import that class
-    // (wrong dependency direction, see .claude/rules/marketplace-rest-api.md), so both sides
-    // independently reference the same UserDto.Fields.* constants instead.
+    // Mirrors the UI sort set in UserSortMeta; this module cannot import it.
     private static final Set<String> SORTABLE_FIELDS = Set.of(
             UserDto.Fields.id, UserDto.Fields.name, UserDto.Fields.email, UserDto.Fields.role,
             UserDto.Fields.createdAt, UserDto.Fields.updatedAt);
+
+    private static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, UserDto.Fields.updatedAt, UserDto.Fields.createdAt);
 
     private final UserProfileService userProfileService;
     private final AuthorizationService authorizationService;
@@ -94,18 +95,18 @@ public class UserApiController {
     @ResponseStatus(HttpStatus.CREATED)
     public UserCreatedResponse register(@RequestBody @Valid SignUpDto dto, HttpServletRequest request) {
         userProfileService.register(dto, request.getRemoteAddr());
-        UserDto user = userProfileService.findByEmail(dto.getEmail()).orElseThrow();
+        UserDto user = userProfileService.findByEmail(new EmailAddress(dto.getEmail())).orElseThrow();
         return new UserCreatedResponse(user.id(), user.name(), user.email(), user.role());
     }
 
-    @Operation(operationId = "listUsers", summary = "List/filter/sort users", description = "Admin/moderator only. size is not caller-supplied -- it comes from the caller's saved settings (PATCH /api/users/me/settings).")
+    @Operation(operationId = "listUsers", summary = "List/filter/sort users", description = "Admin/moderator only. size is not caller-supplied -- it comes from the caller's saved settings (PATCH /api/users/me/settings). Default order when sort is omitted: most recently changed first, then most recently created, then id.")
     @GetMapping
     @SecurityRequirement(name = "bearerKey")
     public ResponseEntity<List<UserDto>> list(@AuthenticationPrincipal Long actorId, @ModelAttribute @Valid UserFilterDto filter,
             @RequestParam(defaultValue = "0") int page, @RequestParam(required = false) String sort, HttpServletRequest httpRequest) {
         authorizationService.requireIsPrivileged(actorId);
         int size = userProfileService.resolveUsersPageSize(actorId);
-        Sort sortObj = SortQueryParser.parse(sort, SORTABLE_FIELDS);
+        Sort sortObj = SortQueryParser.parse(sort, SORTABLE_FIELDS, DEFAULT_SORT);
         List<UserDto> items = userProfileService.getFiltered(filter, page, size, sortObj);
         int total = userProfileService.count(filter);
         return PagedResponseBuilder.build(httpRequest, page, size, total, items);
@@ -127,7 +128,7 @@ public class UserApiController {
         if (!id.equals(actorId)) {
             authorizationService.requireIsPrivileged(actorId);
         }
-        UserDto user = userProfileService.findById(id).orElseThrow(NoSuchElementException::new);
+        UserDto user = userProfileService.findActiveById(id).orElseThrow(NoSuchElementException::new);
         return ETagUtil.withVersion(ResponseEntity.ok(), user.version()).body(user);
     }
 
@@ -148,7 +149,7 @@ public class UserApiController {
         return activityHistorySupport.snapshot(actorId, EntityType.USER, id, snapshotId, UserSnapshotDto.class);
     }
 
-    @Operation(operationId = "updateUser", summary = "Update a user's name and role", description = "Full replace of name and role. A user may change their own name; only an administrator may change a role, and never their own. If-Match must carry the version from the last GET /api/users/{id} ETag.")
+    @Operation(operationId = "updateUser", summary = "Update a user's name and role", description = "Full replace of name and role. A user may change their own name; only an administrator may change a role, and never their own. If-Match must carry the version from the last GET /api/users/{id} ETag. 409 when it would leave no active administrator.")
     @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(examples = @ExampleObject(value = """
             {
               "name": "Max Moderator",
@@ -165,7 +166,7 @@ public class UserApiController {
     }
 
     @Operation(operationId = "restoreUserFromSnapshot", summary = "Restore a user to a recorded state",
-            description = "Returns the user's name and role to the recorded state through the normal save path (same permissions and validation as an update); nothing else is restored. If-Match carries the current version. 403 when the snapshot is not visible to the caller, 404 when unknown, 412 when the version is stale.")
+            description = "Returns the user's name and role to the recorded state through the normal save path (same permissions and validation as an update); nothing else is restored. If-Match carries the current version. 403 when the snapshot is not visible to the caller, 404 when unknown, 412 when the version is stale. 409 when it would leave no active administrator.")
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PostMapping("/{id}/history/{snapshotId}/restore")
     @SecurityRequirement(name = "bearerKey")
@@ -177,7 +178,7 @@ public class UserApiController {
         return ETagUtil.withVersion(ResponseEntity.ok(), restored.version()).body(restored);
     }
 
-    @Operation(operationId = "deleteUser", summary = "Delete a user", description = "Allowed for the account's owner or an administrator, as in the UI; an administrator cannot delete their own account (403). The user's advertisements, provider profile and API keys are removed first.")
+    @Operation(operationId = "deleteUser", summary = "Delete a user", description = "Allowed for the account's owner or an administrator, as in the UI; an administrator cannot delete their own account (403). The user's advertisements, provider profile and API keys are removed first. 409 when it would leave no active administrator.")
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -204,8 +205,7 @@ public class UserApiController {
     @GetMapping("/me/settings")
     @SecurityRequirement(name = "bearerKey")
     public ResponseEntity<UserSettingsDto> getSettings(@AuthenticationPrincipal Long actorId) {
-        UserSettingsDto settings = userProfileService.loadSettings(actorId);
-        return ETagUtil.withVersion(ResponseEntity.ok(), settings.getVersion()).body(settings);
+        return settingsResponse(actorId);
     }
 
     @Operation(operationId = "updateMySettings", summary = "Update the caller's own paginated-list page-size preferences",
@@ -215,10 +215,11 @@ public class UserApiController {
                     examples = @ExampleObject(value = "{\"adsPageSize\": 30}")),
             @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = UserSettingsWriteRequest.class),
                     examples = @ExampleObject(value = "{\"adsPageSize\": 30}"))})
+    @ApiResponse(responseCode = "200", headers = @Header(name = "ETag", description = "Version of the saved settings, to send back via If-Match on the next change"))
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PatchMapping(value = "/me/settings", consumes = {"application/merge-patch+json", MediaType.APPLICATION_JSON_VALUE})
     @SecurityRequirement(name = "bearerKey")
-    public UserSettingsDto updateSettings(@AuthenticationPrincipal Long actorId, @RequestBody JsonNode patch,
+    public ResponseEntity<UserSettingsDto> updateSettings(@AuthenticationPrincipal Long actorId, @RequestBody JsonNode patch,
             @Parameter(description = "Version from the last GET response's ETag") @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch) {
         Long version = ETagUtil.requireIfMatch(ifMatch);
         UserSettingsDto current = userProfileService.loadSettings(actorId);
@@ -233,7 +234,7 @@ public class UserApiController {
                 .version(version)
                 .build();
         userProfileService.saveSettings(actorId, actorId, dto);
-        return userProfileService.loadSettings(actorId);
+        return settingsResponse(actorId);
     }
 
     @Operation(operationId = "getMySettingsHistory", summary = "List the caller's own settings change history",
@@ -255,13 +256,19 @@ public class UserApiController {
 
     @Operation(operationId = "restoreMySettingsFromSnapshot", summary = "Restore the caller's own settings to a recorded state",
             description = "Returns the page-size preferences to the recorded state through the normal save path (same validation as PATCH /api/users/me/settings). If-Match carries the current version. 403 when the snapshot is not visible to the caller, 404 when unknown, 412 when the version is stale.")
+    @ApiResponse(responseCode = "200", headers = @Header(name = "ETag", description = "Version of the restored settings, to send back via If-Match on the next change"))
     @ApiResponse(responseCode = "429", description = "Write limit reached")
     @PostMapping("/me/settings/history/{snapshotId}/restore")
     @SecurityRequirement(name = "bearerKey")
-    public UserSettingsDto restoreMySettingsFromSnapshot(@AuthenticationPrincipal @NonNull Long actorId, @PathVariable @NonNull Long snapshotId,
+    public ResponseEntity<UserSettingsDto> restoreMySettingsFromSnapshot(@AuthenticationPrincipal @NonNull Long actorId, @PathVariable @NonNull Long snapshotId,
             @Parameter(description = "Current version from the last GET response's ETag") @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch) {
         snapshotRestoreService.restoreSettings(actorId, actorId, snapshotId, ETagUtil.requireIfMatch(ifMatch));
-        return userProfileService.loadSettings(actorId);
+        return settingsResponse(actorId);
+    }
+
+    private ResponseEntity<UserSettingsDto> settingsResponse(Long actorId) {
+        UserSettingsDto settings = userProfileService.loadSettings(actorId);
+        return ETagUtil.withVersion(ResponseEntity.ok(), settings.getVersion()).body(settings);
     }
 
     /** The newly registered user's identity, returned after a successful {@code POST /api/users}. */

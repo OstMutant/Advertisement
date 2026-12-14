@@ -12,13 +12,13 @@ import org.ost.marketplace.ui.views.components.overlay.OverlayModeHandler;
 import org.ost.marketplace.ui.views.main.tabs.referencedata.overlay.modes.AbstractTaxonFormOverlayModeHandler;
 import org.ost.marketplace.ui.views.main.tabs.referencedata.overlay.modes.CityFormOverlayModeHandler;
 import org.ost.marketplace.ui.views.main.tabs.referencedata.overlay.modes.CityViewOverlayModeHandler;
-import org.ost.orchestrator.services.TaxonCatalogService;
 import org.ost.platform.taxon.dto.TaxonDto;
 
 import java.util.List;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
+/** City variant of the taxon overlay: binds the CITY i18n keys and the city view/form handler factories. */
 @SpringComponent
 @UIScope
 @RequiredArgsConstructor
@@ -27,7 +27,6 @@ public class CityOverlay extends AbstractTaxonOverlay<CityFormOverlayModeHandler
     @Getter private final EntityOverlaySupport support;
     private final UiComponentFactory<CityViewOverlayModeHandler, CityViewOverlayModeHandler.Parameters> viewModeHandlerFactory;
     private final UiComponentFactory<CityFormOverlayModeHandler, AbstractTaxonFormOverlayModeHandler.Parameters> formModeHandlerFactory;
-    @Getter private final TaxonCatalogService taxonCatalogService;
 
     @Override protected String  getOverlayCssClass() { return "city-overlay"; }
     @Override protected I18nKey getTitleEdit()        { return CITY_OVERLAY_TITLE_EDIT; }

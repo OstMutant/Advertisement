@@ -53,12 +53,12 @@ public class ApiKeyService {
 
     @Transactional
     public void revoke(@NonNull Long actorId, @NonNull Long keyId) {
-        ApiKey key = repository.findByIdAndActorId(keyId, actorId).orElseThrow(() -> new NoSuchElementException("API key not found"));
-        if (key.getRevokedAt() != null) {
-            throw new ApiKeyAlreadyRevokedException("API key is already revoked");
+        if (repository.revoke(actorId, keyId) == 1) {
+            log.info("API key revoked: actorId={}, keyId={}", actorId, keyId);
+            return;
         }
-        repository.revoke(actorId, keyId);
-        log.info("API key revoked: actorId={}, keyId={}", actorId, keyId);
+        repository.findByIdAndActorId(keyId, actorId).orElseThrow(() -> new NoSuchElementException("API key not found"));
+        throw new ApiKeyAlreadyRevokedException("API key is already revoked");
     }
 
     @Transactional

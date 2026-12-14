@@ -8,11 +8,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Covers improvement-027 Batch 2: plain unit test for {@link TaxonSnapshotDto#diff}, by direct
- * analogy with {@code AdvertisementSnapshotDtoTest}/{@code SettingsSnapshotDtoTest} — no Spring
- * context, no DB, pure field comparison with zero side effects.
- */
+/** Plain unit test of {@code TaxonSnapshotDto.diff}, with no Spring context and no database. */
 class TaxonSnapshotDtoTest {
 
     @Test

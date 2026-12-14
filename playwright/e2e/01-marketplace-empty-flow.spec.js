@@ -10,9 +10,9 @@
  *     UI in UK with no admin controls -> language switch back -> UI in EN.
  *   - "unauthenticated user -- filter panel accessible, title filter, apply and clear": open
  *     filter -> fill a unique title -> apply -> zero results -> clear.
- * Usage: run via the Playwright test runner -- bash /app/playwright/run.sh 01-marketplace-empty-flow
+ * Usage: run via the Playwright test runner -- bash playwright/run.sh 01-marketplace-empty-flow
  *   --ux (runs alone or with any other spec), or as part of the full suite:
- *   bash /app/playwright/run.sh e2e --ux.
+ *   bash playwright/run.sh e2e --ux.
  * Uses: @playwright/test (test, expect) via ./_fixtures.
  * Env: None.
  * Input: ./_fixtures (test, expect, unique), ./_flows/language-switch.flow (runOpenDefaultLocaleFlow,

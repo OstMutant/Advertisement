@@ -3,7 +3,7 @@
 Wraps a target command and renders a live step checklist instead of raw stdout — so both the
 agent's own `Monitor` tool and a human's own second terminal pane see a compact ✅/⏳/⬜/⚠️/❌ tree
 instead of hundreds of low-signal log lines. Known, structured `AGENTIC_SUCCESS_BLOCK`/
-`AGENTIC_ERROR_BLOCK` markers (`scripts/utils/agentic-output.sh`) are recognised mechanically, for
+`AGENTIC_ERROR_BLOCK` markers ([`scripts/utils/agentic-output.sh`](../utils/agentic-output.sh)) are recognised mechanically, for
 free; anything else falls back to a single cheap-model narration call per batch, never a per-line
 call. Pass/fail is always the wrapped command's own real exit code — narration never decides it.
 
@@ -19,11 +19,11 @@ from a second terminal is for the narrower case of peeking at a run already star
 ## Usage
 
 Always through the thin top-level entry point, `scripts/activity-monitor.sh` (never `run.sh`
-directly — see `.claude/rules.md`'s "Script-group directory structure"). Any script's own flags go
+directly — see [`.claude/rules/scripts.md`](../../.claude/rules/scripts.md)'s "Script-group directory structure"). Any script's own flags go
 after the wrapped command, unchanged:
 
 ```bash
-# Run any of the 8 covered scripts wrapped — <command-basename> below is always this command's
+# Run any of the 7 covered scripts wrapped — <command-basename> below is always this command's
 # own basename (e.g. "deploy-and-run.sh"), used by --render/--watch to find its run directory.
 bash scripts/activity-monitor.sh -- bash scripts/deploy-and-run.sh [flags...]
 bash scripts/activity-monitor.sh -- bash scripts/build-and-test.sh [flags...]

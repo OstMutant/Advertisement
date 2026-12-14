@@ -21,6 +21,10 @@
         Provides SqlFilterBuilder, OrderByBuilder for repositories.
     </description>
 
+    <properties>
+        <architecture.boundedContext>library</architecture.boundedContext>
+    </properties>
+
     <dependencies>
 
         <!-- Spring Data JDBC — Sort, Pageable, NamedParameterJdbcTemplate -->

@@ -24,11 +24,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * {@link ApiKeyAuthenticationFilter} must never overwrite an authentication already established
- * by another mechanism (HTTP Basic, on the key-issuance endpoint) — same direct
- * {@code SecurityContextHolder} test pattern as {@code AuthContextServiceTest}, no mocking.
- */
+/** The key filter never overwrites an authentication another mechanism already established. */
 @ExtendWith(MockitoExtension.class)
 class ApiKeyAuthenticationFilterTest {
 

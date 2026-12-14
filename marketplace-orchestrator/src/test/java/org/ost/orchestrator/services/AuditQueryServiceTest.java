@@ -87,11 +87,11 @@ class AuditQueryServiceTest {
     void getSnapshotContent_privilegedUser_readsAnySnapshot() {
         UserSnapshotDto snapshot = new UserSnapshotDto("name", "user@example.com", "USER");
         when(authorizationService.isPrivileged(1L)).thenReturn(true);
-        when(auditPort.getSnapshotContent(5L, EntityType.USER, UserSnapshotDto.class))
+        when(auditPort.getSnapshotContent(EntityType.USER, 7L, 5L, UserSnapshotDto.class))
                 .thenReturn(Optional.of(new AuditSnapshotContentDto<>(snapshot, 1)));
 
         Optional<AuditSnapshotContentDto<UserSnapshotDto>> result =
-                service.getSnapshotContent(1L, 7L, 5L, EntityType.USER, UserSnapshotDto.class);
+                service.getSnapshotContent(1L, EntityType.USER, 7L, 5L, UserSnapshotDto.class);
 
         assertThat(result).isPresent();
         verify(auditPort, never()).getEntityActivity(any(), any(), any(), anyBoolean());
@@ -103,11 +103,11 @@ class AuditQueryServiceTest {
         when(authorizationService.isPrivileged(2L)).thenReturn(false);
         when(auditPort.getEntityActivity(EntityType.USER, 7L, 2L, false))
                 .thenReturn(List.<AuditActivityItemDto<? extends AuditableSnapshot>>of(activityItem(5L, snapshot)));
-        when(auditPort.getSnapshotContent(5L, EntityType.USER, UserSnapshotDto.class))
+        when(auditPort.getSnapshotContent(EntityType.USER, 7L, 5L, UserSnapshotDto.class))
                 .thenReturn(Optional.of(new AuditSnapshotContentDto<>(snapshot, 1)));
 
         Optional<AuditSnapshotContentDto<UserSnapshotDto>> result =
-                service.getSnapshotContent(2L, 7L, 5L, EntityType.USER, UserSnapshotDto.class);
+                service.getSnapshotContent(2L, EntityType.USER, 7L, 5L, UserSnapshotDto.class);
 
         assertThat(result).isPresent();
     }
@@ -119,9 +119,9 @@ class AuditQueryServiceTest {
         when(auditPort.getEntityActivity(EntityType.USER, 7L, 2L, false))
                 .thenReturn(List.<AuditActivityItemDto<? extends AuditableSnapshot>>of(activityItem(6L, snapshot)));
 
-        assertThatThrownBy(() -> service.getSnapshotContent(2L, 7L, 5L, EntityType.USER, UserSnapshotDto.class))
+        assertThatThrownBy(() -> service.getSnapshotContent(2L, EntityType.USER, 7L, 5L, UserSnapshotDto.class))
                 .isInstanceOf(AccessDeniedException.class);
-        verify(auditPort, never()).getSnapshotContent(any(), any(), any());
+        verify(auditPort, never()).getSnapshotContent(any(), any(), any(), any());
     }
 
     private static AuditActivityItemDto<UserSnapshotDto> activityItem(Long snapshotId, UserSnapshotDto snapshot) {

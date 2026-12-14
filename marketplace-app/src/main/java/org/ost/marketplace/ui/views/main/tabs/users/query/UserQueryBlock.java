@@ -20,6 +20,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
+/** User list query bar; each row pairs a filter field with the sort field for the same column. */
 @SpringComponent
 @UIScope
 @RequiredArgsConstructor

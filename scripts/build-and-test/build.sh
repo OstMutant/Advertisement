@@ -38,7 +38,7 @@
 #       BUILD_CONTAINER_NAME to avoid a Docker container-name collision) never collide writing into
 #       the same shared test-reports volume at once.
 #   May be exported directly in the calling shell if needed:
-#     TESTCONTAINERS_RYUK_DISABLED / INTEGRATION_TESTS_POSTGRES_FIXED_PORT -- sandbox-only
+#     TESTCONTAINERS_RYUK_DISABLED / INTEGRATION_TESTS_POSTGRES_FIXED_PORT -- set by default by build-and-test.sh for nested Testcontainers; opt-in via --sandbox in integration-tests/run.sh
 #       Testcontainers workarounds, passed through only if already set.
 # Input: tar-piped repo source at /app; the shared maven-cache Docker volume at /root/.m2; the
 #   shared test-reports Docker volume at /reports (RUN_UNIT/RUN_INTEGRATION/ARCHUNIT_METRICS=true
@@ -188,11 +188,7 @@ trap - ERR
 # against each other. They touch different target/ dirs too (query-lib/marketplace-app/
 # marketplace-orchestrator/marketplace-rest-api/marketplace-mcp vs integration-tests), so no output collision either.
 run_unit_tests() {
-  # Module list derived from root pom.xml (keep only modules with their own src/test/java content)
-  # instead of hand-maintained -- a separately hardcoded copy here silently drifted out of sync
-  # before (confirmed directly: html-sanitizer-lib's own HtmlSanitizerTest was never executed by
-  # --unit, with no error or warning, the same class of gap already fixed for
-  # TARGET_CLASSES_MODULES above -- see improvement-181).
+  # Module list derived from root pom.xml (modules with their own src/test/java), never hand-maintained: a hardcoded copy silently skipped html-sanitizer-lib's tests.
   ALL_UNIT_MODULES=$(sed -n '/<modules>/,/<\/modules>/p' "$ROOT/pom.xml" \
     | grep -oE '<module>[^<]+</module>' | sed -E 's#</?module>##g' \
     | grep -v '^integration-tests$' \
