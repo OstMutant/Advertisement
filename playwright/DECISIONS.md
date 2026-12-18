@@ -7,7 +7,7 @@
 **Changed:** 2026-12-17
 **Verified:** 2026-12-17
 
-**Applied:** 3
+**Applied:** 4
 
 **Context:** The suite ran one worker, in file order, over one shared database: each spec used the
 accounts, categories and cities the previous one left behind. A failed test could not be retried,
@@ -86,7 +86,7 @@ already uses.
 
 **Verified:** 2026-12-17
 
-**Applied:** 1
+**Applied:** 2
 
 **Context:** Vaadin's Shadow DOM makes CSS-class selectors fragile and theme-dependent.
 A CSS class is styling, not a contract: renaming one breaks tests that never cared about
@@ -143,7 +143,7 @@ text; a test id; a raw selector only where none of these fits.
 **Status:** Accepted
 **Changed:** 2026-12-16
 **Verified:** 2026-12-16
-**Applied:** 1
+**Applied:** 2
 
 **Context:** Fixed timeouts are fragile — too short causes flaky tests, too long wastes time.
 Vaadin sets DOM attributes (`[opened]`, `[opening]`) to signal animation state.

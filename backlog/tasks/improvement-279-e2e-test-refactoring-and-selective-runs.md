@@ -1,9 +1,9 @@
-# improvement-279: E2E tests: no duplicates, readable code, runs in independent parts and a scenario report
+# improvement-279: E2E tests: no duplicates, readable code, runs in independent parts, a scenario report and five tests near the time limit
 
 **Type:** improvement
 **Module:** `playwright/e2e/` (specs, `_flows/`, `_helpers.js`, `_fixtures.js`), `playwright/run.sh`, `playwright/playwright.config.js`, `scripts/` (the entry points that run the suite) and a new reporter file (the scenario report of phase 3)
 **Priority:** medium
-**When:** blocked on [improvement-277](improvement-277-e2e-test-ids-and-test-code-refactoring.md): it edits the same spec and flow files, and two refactorings of the same files cannot be verified side by side
+**When:** independent, no blockers
 
 ## Current state
 
@@ -19,7 +19,7 @@ A change is verified by the part of the suite it can affect, in a fraction of th
 
 ## Approach
 
-Three phases that depend on each other: how the tests are cut (phase 1) decides what a runnable part is (phase 2), so both are researched first, together; the scenario report (phase 3) needs the step titles of phase 1 in order, so it comes after phase 1.
+Three phases that depend on each other: how the tests are cut (phase 1) decides what a runnable part is (phase 2), so both are researched first, together; the scenario report (phase 3) needs the step titles of phase 1 in order, so it comes after phase 1. Phase 4 (five slow tests) does not depend on the others.
 
 - **Research first** through `/deep-research`: best practices from the web and this project's own practice, the options compared, a plan for people and a plan for the executor.
 - **Phase 1, the test code:** measure the duplicates in the code (not by eye), decide where the DAMP-over-DRY line of `docs/best-practices.md` falls, weigh page objects against the flow functions the suite uses now, then refactor in approved batches with the suite green after each.
@@ -32,6 +32,11 @@ Three phases that depend on each other: how the tests are cut (phase 1) decides 
    - **A custom Playwright reporter** (one JS file, `onTestEnd` and `onEnd`) that writes the scenario page from the results: test title, steps with status and duration, the screenshots as links to the original files, never copies; the page is a table, the step on the left (title, result, time) and its screenshots on the right (a dash when none, a thumbnail with its caption for each, a click enlarges it), plain HTML, CSS and a small script with an enlarge-on-click viewer, no library, light and dark theme.
    - **Wiring:** the reporter is added to `reporter` in `playwright/playwright.config.js` beside `list` and `html`; `playwright/run.sh` copies the page next to `pw-report/`; `playwright/README.md` and `.claude/rules/playwright.md` name it.
    - Checks: a run with `--ux` produces the page; a failed step is marked; a test with no screenshots still renders.
+- **Phase 4, five tests close to the 60 s limit (moved here from improvement-277; investigated 2026-12-18, not done).** Spec 05 lines 282, 327, 364 and 451 and spec 04 line 1608 take 40 to 54 s in the CI against a limit of 60 s; the limit stays, the cause is removed.
+   - **The CI is slower than a run alone** by 1.24 to 1.55 times: `e2e` and `integration` start together on 4 cores. The decision record of the CI gives the build, test and Sonar stages a low CPU weight and rejects running `e2e` after them (12 minutes longer). Open question: whether the Postgres container that the integration tests start themselves keeps the full weight; measure it with `docker stats` during one full CI run before any change.
+   - **Spec 05 line 451** creates its advertisement through the form only as setup: prepare it through the REST API (about 10 s less) after checking that the edit flow does not depend on how the advertisement was created. Line 364 keeps the form creation, its claim is about an advertisement created in the UI.
+   - **Spec 05 lines 282 and 327** hold three actors and four phases in one test (create 10 s, edit 10 to 16 s, administrator timeline 9 to 11 s, restore 8 s): split them like the delete test of spec 07; the version history and the rich-text edits must then be prepared through the REST API.
+   - **Spec 04 line 1608** is not long (31 REST calls, 11 screenshots, 30 s alone), only slower in the CI: no rewrite, it follows the CI question above.
 - The choice between the options is made from the research and the measured numbers, not before.
 
 ## Structure and status
@@ -53,7 +58,12 @@ Three phases that depend on each other: how the tests are cut (phase 1) decides 
 │   ├─ 4.2 Screenshot names read as captions   ⬜
 │   ├─ 4.3 Which step a screenshot belongs to: how the reporter reads it, investigated first   ◐ 2026-12-16 documentation read: TestStep.attachments (since 1.50) ties an attachment made by testInfo.attach to its step, TestResult.steps and TestResult.attachments carry body or path; still open for a live probe with a throwaway reporter on one spec: screenshots of nested steps, body or path inside the reporter, the categories of steps (test.step, expect, pw:api), screenshots taken outside any step
 │   └─ 4.4 The reporter: the table with the step on the left and the screenshots on the right, wiring in the config and run.sh, README and playwright.md, the decision record   ⬜
-└─ 5. Closing the task (Operational notes, full suite, move to completed, BACKLOG row, archive, counters)   ⬜
+├─ 5. Phase 4: five tests close to the 60 s limit, moved here from improvement-277   ◐ 0 of 4  investigated 2026-12-18, not done
+│   ├─ 5.1 CI slower than a run alone (1.24 to 1.55 times): measure with `docker stats` whether the Postgres of the integration tests keeps the full CPU weight; the order of the stages is not changed   ⬜
+│   ├─ 5.2 Spec 05 line 451: prepare the advertisement through the REST API after checking that the edit flow does not depend on how it was created; line 364 keeps the form creation   ⬜
+│   ├─ 5.3 Spec 05 lines 282 and 327: split into create and edit, administrator timeline, restore; the history prepared through the REST API   ⬜
+│   └─ 5.4 Spec 04 line 1608: no rewrite planned, it follows 5.1   ⬜
+└─ 6. Closing the task (Operational notes, full suite, move to completed, BACKLOG row, archive, counters)   ⬜
 ```
 
 ## Related

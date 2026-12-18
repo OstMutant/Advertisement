@@ -117,7 +117,7 @@ Elements without a role are found by an explicit test id that the application ow
 │   ├─ 3.1 Close buttons named by their action (Close in view, Cancel in a form)   ✅ 2026-12-15  one key, header id, 8 icon locators replaced by role; unit 1708, e2e 84 passed incl. spec 03 --full, lint 442→419
 │   ├─ 3.2 role="alert" shared by notification and field error   ✅ 2026-12-15  nothing left to change: toasts are found by their own id since 2.4.1, no test looks up a field error by this role, the sign-in pages have a single alert
 │   └─ 3.3 Two edge ids (card title H3, "promoted" Checkbox)   ✅ 2026-12-15  both ids removed; the heading found by role in 7 places, the checkbox was already found by label
-├─ 4. Test-code refactoring                                  ◐ 15 of 16
+├─ 4. Test-code refactoring                                  ✅ 2026-12-18 16 of 16
 │   ├─ 4.1 Two ways to create a category or city: the unused flow functions removed   ✅ 2026-12-15  the local functions of spec 03 are the only ones; spec 03 14 passed, lint 419
 │   ├─ 4.2 Timeline rows built in one place   ✅ 2026-12-15  nothing left to change: spec 07 and the other specs use timelineRows of the timeline flow, the local copy went with the earlier locator work
 │   ├─ 4.3 Long moderation test split in two, no setTimeout   ✅ 2026-12-15  panel and pager 17.4 s, moderation queue 33.1 s (was one test of 55.1 s); spec 04 17 passed, lint 419
@@ -139,11 +139,7 @@ Elements without a role are found by an explicit test id that the application ow
 │   ├─ 4.13 No DOM clicks and no swallowed waits: clickDialogButton replaced by role clicks, close waits that fail, waitForFunction replaced by locator assertions   ✅ 2026-12-16 clickDialogButton replaced by role clicks; closeOverlay waits for the very overlay it closes with no swallowed timeout (measured 21 calls, max 132 ms, none unclosed); the lightbox waits are gone with 2.19, closeNotification closes the cards one by one and waits for the count to change, with no swallowed failure; waitForVaadin stays, as no locator expresses that a request finished
 │   ├─ 4.14 closeNotification counts cards that are in their exit animation and then waits for a button that never returns: the count is taken, the card leaves the DOM, the click waits 10 s (trace of the failed attempt of the moderation queue test of spec 04, 2026-12-18)   ✅ 2026-12-18  closeNotification counts the Close buttons that exist now and retries the whole close loop with a 2 s click timeout inside toPass (15 s); the failed test passed 5 of 5 with --repeat-each 5, specs 02 (19 passed) and 03 (15 passed, 2 skipped) passed, lint 0 errors; the full CI of 2026-12-18 (98 passed, no flaky) ran with it
 │   ├─ 4.15 The delete test of spec 07 ran 42 to 59 s against the 60 s limit (177 calls, 37 screenshots, two extra logins) and timed out in two CI runs: split into two independent tests, the second prepared through the REST API, no change of any limit   ✅ 2026-12-18 the two tests take 22 to 24 s each, 9 passed twice in a row, spec 05 14 passed; full CI ran 2026-12-18: 98 passed, no flaky, 14.7 min
-│   └─ 4.16 Five tests run close to the 60 s limit (spec 05 lines 282, 327, 364 and 451, spec 04 line 1608): investigated 2026-12-18, not done   ◐ 0 of 4
-│       ├─ 4.16.1 In the CI the tests run 1.24 to 1.55 times slower than alone (spec 04 line 1608: 30 s alone, 47 s in the CI; spec 05 line 327: 43 s and 54 s). `e2e` and `integration` start together on 4 cores; the decision record of the CI already gives the build, test and Sonar stages a low CPU weight and rejects running `e2e` after them (12 minutes longer). Open question: whether the Postgres container that the integration tests start themselves keeps the full weight; measure it with `docker stats` during one full CI run before any change   ⬜
-│       ├─ 4.16.2 Spec 05 line 451 creates its advertisement through the form only as setup: prepare it through the REST API (about 10 s less) after checking that the edit flow does not depend on how the advertisement was created; line 364 keeps the form creation, its claim is about an advertisement created in the UI   ⬜
-│       ├─ 4.16.3 Spec 05 lines 282 and 327 hold three actors and four phases in one test (create 10 s, edit 10 to 16 s, administrator timeline 9 to 11 s, restore 8 s): split them like the delete test; the version history and the rich-text edits must then be prepared through the REST API   ⬜
-│       └─ 4.16.4 Spec 04 line 1608 is not long (31 REST calls, 11 screenshots, 30 s alone), only slower in the CI: no rewrite planned, it follows 4.16.1   ⬜
+│   └─ 4.16 Moved to improvement-279, phase 4 (five tests close to the 60 s limit: investigated 2026-12-18, not done)   ✅ 2026-12-18  moved, the owner keeps it open there
 ├─ 6. End   ✅ 2026-12-18  2 of 2
 │   ├─ 6.1 Lint limit lowered to the measured count          ✅ 2026-12-15  now 414
 │   └─ 6.2 Decision record for the lint limit                ✅ 2026-12-18  no change needed: the record of the test id convention already states the lint ratchet (limit in .env, fails when the count grows, only lowered, nothing hidden from it), checked against playwright/run.sh, .env and the lint run of 2026-12-18; its History line of 2026-12-15 already records that it holds both the named-function rule and the limit
@@ -166,7 +162,7 @@ Elements without a role are found by an explicit test id that the application ow
 │   ├─ 8.8 _helpers.js:311: the breadcrumb JSDoc sits above categoryChips and breadcrumb has none; same defect as 8.7   ✅ 2026-12-18  the breadcrumb JSDoc moved above breadcrumb
 │   ├─ 8.9 /deep-review of the whole uncommitted diff   ✅ 2026-12-18  130 of 130 files covered, 2 confirmed findings (8.6, 8.7) and 1 for human review (8.8), 0 rejected
 │   └─ 8.10 Timeline: the test expands the long description value in a 700 px window (a wide window fits the value, cut at 600 characters, in three lines, so the toggle never shows there) and checks that the toggle sits inside its field, the field grows and the next field is not covered   ✅ 2026-12-18  spec 05 test passed on its own (22.9 s); full CI ran 2026-12-18: the Timeline step passed first time, the one failure was the moderation queue test of spec 04, node 4.14
-└─ 9. Closing the task (Operational notes, full suite, move to completed, BACKLOG row, archive, counters)   ⬜
+└─ 9. Closing the task (Operational notes, full suite, move to completed, BACKLOG row, archive, counters)   ✅ 2026-12-18  full CI 98 passed, task moved to completed
 ```
 
 ## Related
@@ -188,19 +184,41 @@ Elements without a role are found by an explicit test id that the application ow
 - flows_situation: n/a
 - flows_chosen: n/a
 - flows_matched: n/a
-- haiku_decomposition_used: n/a
-- haiku_decomposition_dispatch_count: n/a
-- haiku_decomposition_rework_needed: n/a
-- adrs_referenced: ADR-001 (playwright), ADR-002 (playwright), ADR-005 (playwright), ADR-019 (scripts/ci)
+- haiku_decomposition_used: yes
+- haiku_decomposition_dispatch_count: 20
+- haiku_decomposition_rework_needed: 1 / 20
+- adrs_referenced: ADR-001 (playwright), ADR-002 (playwright), ADR-005 (playwright), ADR-019 (scripts/ci), ADR-017 (scripts/ci)
 
 ### Agent calls
 - deep review of the uncommitted diff | subagent_type=deep-review-orchestrator | tokens=216056 | tool_uses=112 | duration_s=1201 | mode=background | batch=solo
+- edit task 277 file | subagent_type=general-purpose (model haiku) | tokens=n/a | tool_uses=n/a | duration_s=n/a | mode=n/a | batch=n/a
+- apply review fixes | subagent_type=general-purpose (model haiku) | tokens=n/a | tool_uses=n/a | duration_s=n/a | mode=n/a | batch=n/a
+- add timeline toggle step | subagent_type=general-purpose (model haiku) | tokens=n/a | tool_uses=n/a | duration_s=n/a | mode=n/a | batch=n/a
+- add timeline toggle step | subagent_type=general-purpose (model haiku) | tokens=n/a | tool_uses=n/a | duration_s=n/a | mode=n/a | batch=n/a
+- rewrite timeline toggle step | subagent_type=general-purpose (model haiku) | tokens=n/a | tool_uses=n/a | duration_s=n/a | mode=n/a | batch=n/a
+- narrow viewport for timeline step | subagent_type=general-purpose (model haiku) | tokens=n/a | tool_uses=n/a | duration_s=n/a | mode=n/a | batch=n/a
+- update task 277 node 8 | subagent_type=general-purpose (model haiku) | tokens=n/a | tool_uses=n/a | duration_s=n/a | mode=n/a | batch=n/a
+- update task 277 node 8 | subagent_type=general-purpose (model haiku) | tokens=n/a | tool_uses=n/a | duration_s=n/a | mode=n/a | batch=n/a
+- narrow viewport for timeline step | subagent_type=general-purpose (model haiku) | tokens=n/a | tool_uses=n/a | duration_s=n/a | mode=n/a | batch=n/a
+- update task 277 node 8 | subagent_type=general-purpose (model haiku) | tokens=n/a | tool_uses=n/a | duration_s=n/a | mode=n/a | batch=n/a
+- add node 4.14 to task 277 | subagent_type=general-purpose (model haiku) | tokens=n/a | tool_uses=n/a | duration_s=n/a | mode=n/a | batch=n/a
+- fix closenotification race | subagent_type=general-purpose (model haiku) | tokens=n/a | tool_uses=n/a | duration_s=n/a | mode=n/a | batch=n/a
+- mark nodes 4.14 and 8.10 done | subagent_type=general-purpose (model haiku) | tokens=n/a | tool_uses=n/a | duration_s=n/a | mode=n/a | batch=n/a
+- move scenario report node to 279 | subagent_type=general-purpose (model haiku) | tokens=n/a | tool_uses=n/a | duration_s=n/a | mode=n/a | batch=n/a
+- mark nodes 6 and 6.2 done | subagent_type=general-purpose (model haiku) | tokens=n/a | tool_uses=n/a | duration_s=n/a | mode=n/a | batch=n/a
+- audit javadoc of marketplace-app files | subagent_type=general-purpose (model haiku) | tokens=n/a | tool_uses=n/a | duration_s=n/a | mode=n/a | batch=n/a
+- audit headers of tooling files | subagent_type=general-purpose (model haiku) | tokens=n/a | tool_uses=n/a | duration_s=n/a | mode=n/a | batch=n/a
+- audit javadoc of marketplace-app files | subagent_type=general-purpose (model haiku) | tokens=n/a | tool_uses=n/a | duration_s=n/a | mode=n/a | batch=n/a
+- audit headers of tooling files | subagent_type=general-purpose (model haiku) | tokens=n/a | tool_uses=n/a | duration_s=n/a | mode=n/a | batch=n/a
 
 ### Commands used
 - /deep-review | uses=1 | failed=0 | note=130 of 130 files covered, two earlier runs had ended early
+- /sync-docs | uses=1 | failed=0 | note=133 files in scope, 29 places corrected, the Haiku audits found the stale claims after the move to test ids
+- /screenshots | uses=2 | failed=0 | note=read the Timeline toggle screenshots to confirm the layout
 
 ### Coverage
 - review | scope=git diff HEAD | in_scope=130 | covered=130 | not_covered=0 | not_covered_list=none | confirmed=3 | rejected=0 | corrected=0 | level=default
+- sync-docs | scope=uncommitted changes | in_scope=133 files | covered=133 | not_covered=0 | not_covered_list=none | confirmed=n/a | rejected=n/a | corrected=29 | level=n/a
 
 ### Script/command runs
 - scripts/build-and-test.sh --unit --integration | duration_s=1501 | mode=background | result=pass
@@ -221,3 +239,8 @@ Elements without a role are found by an explicit test id that the application ow
 - scripts/playwright.sh e2e --full --ux | duration_s=421 | mode=background | result=fail
 - scripts/playwright.sh 07-marketplace-delete-flow --grep "owner deletes, administrator restores" --repeat-each 8 | duration_s=213 | mode=background | result=pass
 - scripts/playwright.sh e2e --full --ux | duration_s=676 | mode=background | result=pass
+- scripts/ci.sh (full CI, run of 13:03 UTC) | duration_s=1350 | mode=background | result=fail
+- scripts/ci.sh (full CI, run of 15:25 UTC) | duration_s=1297 | mode=background | result=fail
+- scripts/ci.sh (full CI, run of 16:15 UTC) | duration_s=1083 | mode=background | result=fail
+- scripts/ci.sh (full CI, run of 16:48 UTC) | duration_s=1516 | mode=background | result=fail
+- scripts/ci.sh (full CI, run of 17:28 UTC) | duration_s=1412 | mode=background | result=pass

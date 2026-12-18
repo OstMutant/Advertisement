@@ -6,7 +6,7 @@
 
 **Status:** Accepted
 
-**Applied:** 1
+**Applied:** 2
 
 **Context:** In the CI run the Playwright container shared the host network, so Chromium took the creation and the removal of Docker containers and networks by the other stages as a change of the network and aborted loads with `net::ERR_NETWORK_CHANGED`; one e2e test lost its stylesheet and failed on its click (the trace shows three aborted loads, the retry passed). Chromium has no switch for this: its network change watcher is built with an empty ignore list.
 
@@ -34,7 +34,7 @@
 
 **Status:** Accepted
 
-**Applied:** 1
+**Applied:** 2
 
 **Context:** The DAG starts `unit`, `integration`, `archunit_metrics`, `api_flows` and `e2e` together on one 4-core host. The application started in 21 s alone, 71 s beside one other stage and 128 to 143 s beside the whole set, and the first page loads of `e2e` (8 s and 10 s expectations) failed in three full runs. A warm-up in the setup test did not remove it: the setup test passed and the next tests still failed.
 
