@@ -52,8 +52,8 @@ table exists.
 ## Dependencies
 
 - `platform-commons` — `AuditPort`/`AuditDomainHook`/`AuditActivityEnrichHook` SPI contracts,
-  `AuditableSnapshot` and the `Audit*Dto` types, plus `CleanupProperties`/`CurrentActorHook`/
-  `EntityType`/`ActionType`/`EntityRef`.
+  `AuditableSnapshot` and the `Audit*Dto` types, plus `CleanupProperties`/`EntityType`/
+  `ActionType`/`EntityRef`.
 - `query-lib` — `SqlFilterBuilder`/`OrderByBuilder` for the timeline's dynamic filter/sort.
 - Spring Boot (`spring-boot-starter`, `spring-boot-starter-data-jdbc`, `spring-boot-liquibase`) and
   Jackson (`jackson-databind`) for snapshot (de)serialization.

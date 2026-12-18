@@ -499,6 +499,19 @@ with no message. Seen in the code, not reproduced.
 Why deferred: it belongs to the history restore, which the change that surfaced it does not touch; the fix
 needs a decision (keep a snapshot while a history entry refers to it, or tell the user). Priority: low. Size: medium.
 
+### 53. The URL client lookup caches refusals and unreachable addresses, which the client ID metadata document draft forbids (found during improvement-280, 2026-12-18)
+
+`CimdRegisteredClientRepository` remembers a refused document and an unreachable address for a minute
+(`refused`, `unreachable`). Section 6.2 of draft-ietf-oauth-client-id-metadata-document-03 says the
+authorization server MUST NOT cache error responses nor invalid or malformed documents, and allows rate
+limiting instead; the per-address fetch limit already exists. Removing the two caches changes the
+auth module rule that a refused document is not fetched again for a minute and the tests
+`refusedDocumentIsNotFetchedAgainWithinTheWindow`, `unreachableDocumentIsNotFetchedAgainWithinTheWindow` and
+`goneDocumentIsNotFetchedAgainWithinTheWindow`, and it lets each repeated request take a fetch permit again.
+
+Why deferred: the change that surfaced it only bounded the length of a client id before it reaches the caches;
+dropping the caches is a design decision about repeated fetches against the draft. Priority: low. Size: medium.
+
 Related: [improvement-276](improvement-276-stale-lists-after-changes-by-other-users.md) (restore of deleted entries, "already restored" messages).
 
 ## Operational notes

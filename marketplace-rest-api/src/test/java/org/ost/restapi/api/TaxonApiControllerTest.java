@@ -19,6 +19,7 @@ import org.ost.platform.core.model.EntityType;
 import org.ost.restapi.api.audit.ActivityHistorySupport;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 import java.util.List;
 import java.util.Locale;
@@ -94,6 +95,46 @@ class TaxonApiControllerTest {
         mockMvc.perform(post("/api/taxons").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Translation for locale 'uk' is missing or incomplete"));
+    }
+
+    @Test
+    void create_nameOfMaxLength_isAccepted() throws Exception {
+        String name = "x".repeat(TaxonTranslationDto.NAME_MAX_LENGTH);
+        stubCreateOf(name, "Plumbing services");
+
+        postCreate(name, "Plumbing services").andExpect(status().isCreated());
+    }
+
+    @Test
+    void create_nameBeyondMaxLength_returns400() throws Exception {
+        postCreate("x".repeat(TaxonTranslationDto.NAME_MAX_LENGTH + 1), "Plumbing services").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void create_descriptionOfMaxLength_isAccepted() throws Exception {
+        String description = "x".repeat(TaxonTranslationDto.DESCRIPTION_MAX_LENGTH);
+        stubCreateOf("Plumbing", description);
+
+        postCreate("Plumbing", description).andExpect(status().isCreated());
+    }
+
+    @Test
+    void create_descriptionBeyondMaxLength_returns400() throws Exception {
+        postCreate("Plumbing", "x".repeat(TaxonTranslationDto.DESCRIPTION_MAX_LENGTH + 1)).andExpect(status().isBadRequest());
+    }
+
+    private void stubCreateOf(String name, String description) {
+        Map<Locale, TaxonTranslationDto> translations = Map.of(Locale.ENGLISH,
+                TaxonTranslationDto.builder().locale("en").name(name).description(description).build());
+        TaxonDto created = TaxonDto.builder().id(1L).type(TaxonType.CATEGORY).name(name).description(description).build();
+        when(taxonCatalogService.create(TaxonType.CATEGORY, translations, ACTOR_ID)).thenReturn(1L);
+        when(taxonCatalogService.findById(1L, Locale.ENGLISH)).thenReturn(Optional.of(created));
+    }
+
+    private ResultActions postCreate(String name, String description) throws Exception {
+        String body = """
+                {"type":"CATEGORY","translations":[{"locale":"en","name":"%s","description":"%s"}]}""".formatted(name, description);
+        return mockMvc.perform(post("/api/taxons").contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
     @Test

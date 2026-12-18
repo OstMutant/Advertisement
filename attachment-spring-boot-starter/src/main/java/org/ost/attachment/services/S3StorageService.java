@@ -14,10 +14,13 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /** {@link StorageService} implementation backed by an S3-compatible bucket via the AWS SDK. */
 @RequiredArgsConstructor
 public class S3StorageService implements StorageService {
+
+    private static final Pattern SAFE_EXTENSION = Pattern.compile("\\.[A-Za-z0-9]{1,10}");
 
     private final S3Client s3Client;
     private final String   bucket;
@@ -74,6 +77,8 @@ public class S3StorageService implements StorageService {
     private String extractExtension(String filename) {
         if (filename == null) return "";
         int dot = filename.lastIndexOf('.');
-        return dot >= 0 ? filename.substring(dot) : "";
+        if (dot < 0) return "";
+        String extension = filename.substring(dot);
+        return SAFE_EXTENSION.matcher(extension).matches() ? extension : "";
     }
 }

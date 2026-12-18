@@ -13,7 +13,6 @@ import org.ost.platform.audit.dto.AuditSnapshotContentDto;
 import org.ost.platform.audit.dto.AuditTimelineFilterDto;
 import org.ost.platform.audit.spi.AuditDomainHook;
 import org.ost.platform.core.model.EntityType;
-import org.ost.platform.core.spi.CurrentActorHook;
 import org.ost.platform.user.dto.UserSnapshotDto;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -39,16 +38,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 })
 class AuditLogRepositoryTest extends AbstractPostgresIntegrationTest {
 
-    /** Context with the audit domain hook and current-actor hook; own config because RepositoryTestSupport's auditPortFactory clashes with AuditAutoConfiguration's. */
+    /** Context with the audit domain hook; own config because RepositoryTestSupport's auditPortFactory clashes with AuditAutoConfiguration's. */
     @TestConfiguration
     @RepositoryTestAutoConfig
     @EnableJdbcAuditing
     static class TestConfig {
-
-        @Bean
-        CurrentActorHook currentActorHook() {
-            return Optional::empty;
-        }
 
         @Bean
         AuditDomainHook auditDomainHook() {

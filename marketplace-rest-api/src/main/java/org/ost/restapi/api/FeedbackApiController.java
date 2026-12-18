@@ -69,7 +69,7 @@ public class FeedbackApiController {
     @ApiResponse(responseCode = "404", description = "The provider profile does not exist")
     @GetMapping("/provider-profiles/{id}/feedback")
     public ResponseEntity<List<FeedbackEntryResponse>> listProviderProfileFeedback(@AuthenticationPrincipal Long actorId,
-            @PathVariable @NonNull Long id, @RequestParam(defaultValue = "0") int page, HttpServletRequest httpRequest) {
+            @PathVariable @NonNull Long id, @RequestParam(defaultValue = "0") @Min(0) int page, HttpServletRequest httpRequest) {
         ProviderProfileDto profile = providerProfileReadService.findById(id).orElseThrow(NoSuchElementException::new);
         int size = userProfileService.resolveFeedbackPageSize(actorId);
         List<FeedbackDto> entries = feedbackAccessService.findForEntity(EntityType.PROVIDER_PROFILE, id, page, size);

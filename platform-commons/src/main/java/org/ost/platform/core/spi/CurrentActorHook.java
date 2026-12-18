@@ -4,7 +4,7 @@ import java.util.Optional;
 
 /**
  * Starters call this to obtain the ID of the actor performing the current request
- * (e.g. for audit log attribution). Marketplace implements it against its own auth context.
+ * (e.g. to attribute an attachment deletion or restore). Marketplace implements it against its own auth context.
  * Injected via {@code ObjectProvider} — actor ID is absent when called outside a request context.
  */
 @FunctionalInterface

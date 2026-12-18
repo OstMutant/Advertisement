@@ -41,7 +41,6 @@ public class AdvertisementRestoreService {
     private final SitemapService                      sitemapService;
 
     public void restore(@NonNull Long advertisementId, @NonNull Long snapshotId, @NonNull Long actingUserId) {
-        authorizationService.requireIsPrivileged(actingUserId);
         tx.executeWithoutResult(status -> restoreInTransaction(advertisementId, snapshotId, actingUserId));
         sitemapService.invalidate();
     }
@@ -66,6 +65,7 @@ public class AdvertisementRestoreService {
     }
 
     private void restoreInTransaction(Long advertisementId, Long snapshotId, Long actingUserId) {
+        authorizationService.requireIsPrivileged(actingUserId);
         AdvertisementSnapshotDto snapshot = auditPortFactory.get()
                 .getSnapshotContent(EntityType.ADVERTISEMENT, advertisementId, snapshotId, AdvertisementSnapshotDto.class)
                 .map(AuditSnapshotContentDto::snapshotData)

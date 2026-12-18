@@ -234,6 +234,12 @@ class AdvertisementApiControllerTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void list_negativePage_returns400() throws Exception {
+        mockMvc.perform(get("/api/advertisements").param("page", "-1"))
+                .andExpect(status().isBadRequest());
+    }
+
     // ── getById ──────────────────────────────────────────────────────────
 
     @Test

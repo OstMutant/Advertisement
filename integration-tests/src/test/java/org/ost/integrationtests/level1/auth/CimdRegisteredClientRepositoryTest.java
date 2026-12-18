@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.ost.auth.config.AuthAutoConfiguration;
 import org.ost.auth.server.cimd.CimdAddressPolicy;
 import org.ost.auth.server.cimd.CimdBusyException;
+import org.ost.auth.server.cimd.CimdClientIdUrl;
 import org.ost.auth.server.cimd.CimdClientResolver;
 import org.ost.auth.server.cimd.CimdDocumentFetcher;
 import org.ost.auth.server.cimd.CimdRegisteredClientRepository;
@@ -154,6 +155,16 @@ class CimdRegisteredClientRepositoryTest extends AbstractPostgresIntegrationTest
         assertThat(repository.findByClientId(clientId)).isNull();
         assertThat(repository.findByClientId(clientId)).isNull();
 
+        assertThat(server.requestCount(PATH)).isEqualTo(1);
+    }
+
+    @Test
+    void clientIdOverTheLengthLimitIsRefusedWithoutAFetchOrAPermit() {
+        CimdRegisteredClientRepository oneFetchOnly = limitedRepository(resolver, 1);
+        String tooLong = "https://client.example.com/" + "x".repeat(CimdClientIdUrl.MAX_LENGTH);
+
+        assertThat(oneFetchOnly.findByClientId(tooLong)).isNull();
+        assertThat(oneFetchOnly.findByClientId(clientId)).isNotNull();
         assertThat(server.requestCount(PATH)).isEqualTo(1);
     }
 
