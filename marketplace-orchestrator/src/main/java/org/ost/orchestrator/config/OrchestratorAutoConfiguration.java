@@ -2,6 +2,8 @@ package org.ost.orchestrator.config;
 
 import lombok.extern.slf4j.Slf4j;
 import org.ost.orchestrator.services.UserCleanupService;
+import org.ost.orchestrator.util.OgMetadataCache;
+import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
 import org.ost.platform.advertisement.spi.AdvertisementPort;
 import org.ost.platform.apikey.spi.ApiKeyPort;
 import org.ost.platform.auth.spi.SignInClientPort;
@@ -14,6 +16,7 @@ import org.ost.platform.core.config.CleanupProperties;
 import org.ost.platform.counter.spi.CounterPort;
 import org.ost.platform.feedback.spi.FeedbackPort;
 import org.ost.platform.promotion.spi.PromotionPlacementPort;
+import org.ost.platform.providerprofile.dto.ProviderProfileDto;
 import org.ost.platform.providerprofile.spi.ProviderProfilePort;
 import org.ost.platform.taxon.spi.TaxonPort;
 import org.ost.platform.user.spi.UserPort;
@@ -125,5 +128,15 @@ public class OrchestratorAutoConfiguration {
     @ConditionalOnMissingBean
     public ComponentFactory<UserPort> userPortFactory(ObjectProvider<UserPort> p) {
         return new ComponentFactory<>(p);
+    }
+
+    @Bean("advertisementOgCache")
+    public OgMetadataCache<AdvertisementInfoDto> advertisementOgCache() {
+        return new OgMetadataCache<>();
+    }
+
+    @Bean("providerProfileOgCache")
+    public OgMetadataCache<ProviderProfileDto> providerProfileOgCache() {
+        return new OgMetadataCache<>();
     }
 }

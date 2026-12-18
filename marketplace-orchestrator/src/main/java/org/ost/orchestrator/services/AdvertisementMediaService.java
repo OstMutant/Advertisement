@@ -2,6 +2,7 @@ package org.ost.orchestrator.services;
 
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
+import org.ost.orchestrator.util.OgMetadataCache;
 import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
 import org.ost.platform.attachment.dto.AttachmentItemDto;
 import org.ost.platform.attachment.model.AttachmentLimits;
@@ -25,6 +26,7 @@ public class AdvertisementMediaService {
     private final AuthorizationService authorizationService;
     private final TransactionTemplate tx;
     private final StorageOrphanWarning storageOrphanWarning;
+    private final OgMetadataCache<AdvertisementInfoDto> advertisementOgCache;
 
     public List<AttachmentItemDto> list(@NonNull Long adId) {
         requireExists(adId);
@@ -44,26 +46,30 @@ public class AdvertisementMediaService {
                 throw new IllegalArgumentException("A file may be at most %d MB".formatted(AttachmentLimits.MAX_FILE_SIZE / (1024 * 1024)));
             }
         });
-        return tx.execute(status -> {
+        List<AttachmentItemDto> saved = tx.execute(status -> {
             storageOrphanWarning.registerOnRollback(new EntityRef(EntityType.ADVERTISEMENT, adId));
-            List<AttachmentItemDto> saved = items.stream()
+            List<AttachmentItemDto> written = items.stream()
                     .map(item -> attachmentMediaService.uploadWithoutSnapshot(EntityType.ADVERTISEMENT, adId, item.filename(), item.content(),
                             item.contentLength(), item.contentType()))
                     .toList();
             attachmentMediaService.captureSnapshot(EntityType.ADVERTISEMENT, adId);
             advertisementSaveService.recordMediaChange(adId, actingUserId);
-            return saved;
+            return written;
         });
+        advertisementOgCache.invalidate(adId);
+        return saved;
     }
 
     public AttachmentItemDto addVideo(@NonNull Long actingUserId, @NonNull Long adId, @NonNull String url) {
         requireCanEdit(actingUserId, adId);
         requireRoomFor(adId, 1);
-        return tx.execute(status -> {
-            AttachmentItemDto saved = attachmentMediaService.addVideo(EntityType.ADVERTISEMENT, adId, url);
+        AttachmentItemDto saved = tx.execute(status -> {
+            AttachmentItemDto added = attachmentMediaService.addVideo(EntityType.ADVERTISEMENT, adId, url);
             advertisementSaveService.recordMediaChange(adId, actingUserId);
-            return saved;
+            return added;
         });
+        advertisementOgCache.invalidate(adId);
+        return saved;
     }
 
     public void delete(@NonNull Long actingUserId, @NonNull Long adId, @NonNull Long attachmentId) {
@@ -78,6 +84,7 @@ public class AdvertisementMediaService {
             attachmentMediaService.captureSnapshot(EntityType.ADVERTISEMENT, adId);
             advertisementSaveService.recordMediaChange(adId, actingUserId);
         });
+        advertisementOgCache.invalidate(adId);
     }
 
     private AdvertisementInfoDto requireExists(Long adId) {

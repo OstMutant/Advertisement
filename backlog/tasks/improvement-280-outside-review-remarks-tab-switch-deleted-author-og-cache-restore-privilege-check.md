@@ -47,20 +47,34 @@ No silent loss of typed text; a readable label for a removed author; shared link
 ├─ 1. Confirmed in the code
 │   ├─ 1.1 Unsaved changes survive a tab switch of the account overlay   ⬜
 │   ├─ 1.2 A removed author shows a label, not an empty name (panel and REST response)   ⬜
-│   ├─ 1.3 The OG caches are cleared when an advertisement or a provider profile changes   ⬜
+│   ├─ 1.3 The OG caches are cleared when an advertisement or a provider profile changes   ✅ 2026-12-18 both caches are cleared after every change that touches an advertisement or a provider profile; the decision record of node 1.3.6 is still to be updated
+│   │   ├─ 1.3.1 the generic `OgMetadataCache<T>` in the orchestrator's `util` package holding only the cache, with two named instances (`advertisementOgCache`, `providerProfileOgCache`) declared in the autoconfiguration and taken by their generic type in the consumers   ✅ 2026-12-18 `util/OgMetadataCache<T>` with no dependencies (`find(id, loader)`, `invalidate`, `invalidateAll`), two `@Bean` instances taken by their generic type; 6 unit tests, and the application context starts with both (22 start-up tests)
+│   │   ├─ 1.3.2 `OgMetaRequestListener` reads through it and the application drops its Caffeine dependency   ✅ 2026-12-18 the listener reads through both caches; the Caffeine dependency is gone from the application pom; 21 listener tests
+│   │   ├─ 1.3.3 Save, delete and restore services and the REST advertisement gallery reset the entry after the transaction   ✅ 2026-12-18 `save`, `delete`, `restore` and the three gallery methods reset the entry after the transaction; the tests verify each reset and none on refusal
+│   │   ├─ 1.3.4 The user profile save resets the provider profile entries   ✅ 2026-12-18 `UserProfileService.save` resets all provider profile entries after the account save; the test verifies it and no reset on refusal
+│   │   ├─ 1.3.5 `marketplace-orchestrator.md` describes the cache class, its two named instances and the `util` package   ✅ 2026-12-18 the rules file of the module describes the cache class, its two instances and the packages
+│   │   └─ 1.3.6 The deep-link decision record is updated through the decision command   ⬜
 │   ├─ 1.4 The privilege check of the restore runs inside the transaction   ✅ 2026-12-18 inside `tx.executeWithoutResult`; test checks the order and that nothing else is touched on refusal
 │   ├─ 1.5 The account name field of the UI takes at most the 100 characters the database and the REST request allow, message in both languages, covered by a Playwright check   ⬜
-│   └─ 1.6 The REST request of a taxon translation limits the name to 255 and the description to 2000 characters and answers 400 beyond them, covered by a REST test   ✅ 2026-12-18 `TaxonTranslationDto.NAME_MAX_LENGTH`/`DESCRIPTION_MAX_LENGTH` and `@Size` on the request; 4 REST tests (255/2000 pass, 256/2001 give 400)
+│   ├─ 1.6 The REST request of a taxon translation limits the name to 255 and the description to 2000 characters and answers 400 beyond them, covered by a REST test   ✅ 2026-12-18 `TaxonTranslationDto.NAME_MAX_LENGTH`/`DESCRIPTION_MAX_LENGTH` and `@Size` on the request; 4 REST tests (255/2000 pass, 256/2001 give 400)
+│   ├─ 1.7 The exceptions of the orchestrator services (`AccessDeniedException`, `AdvertisementOwnerDeletedException`) move from `services` to their own package `org.ost.orchestrator.exception`   ✅ 2026-12-18 `AccessDeniedException` and `AdvertisementOwnerDeletedException` live in `org.ost.orchestrator.exception`; all three sub-steps done
+│   │   ├─ 1.7.1 The two classes move with `git mv`, their package line changes, and every use is fixed: 24 files import them from `services` today (`marketplace-app` 8, `marketplace-rest-api` 11, `integration-tests` 5) and 22 files of the orchestrator use them without an import because they share the package   ✅ 2026-12-18 both classes moved with `git mv` to `org.ost.orchestrator.exception`; 24 import lines in 21 files of the other modules fixed, and 20 orchestrator files that shared the package got an import
+│   │   ├─ 1.7.2 `marketplace-orchestrator.md` names the package beside `services`, `spi` and `util`   ✅ 2026-12-18 the rules file of the module names four packages: `services`, `spi`, `util` and `exception`
+│   │   └─ 1.7.3 Compilation of the reactor and the unit tests of the orchestrator and `ArchitectureRulesTest` pass; the Spring `AccessDeniedException` is never replaced   ✅ 2026-12-18 26 test classes pass (204 orchestrator, 256 REST adapter, 58 application tests, 0 failures); the module of the integration tests compiled and its 22 start-up tests ran; the Spring `AccessDeniedException` is untouched
+│   └─ 1.8 Decide whether every in-memory cache of the application moves to the Spring cache abstraction (`@Cacheable` and `@CacheEvict` over one `CaffeineCacheManager`); study only, nothing is changed before the decision   ⬜
+│       ├─ 1.8.1 The measured sketch for the two Open Graph caches is the starting point: the cache class and its test (149 lines), 6 cache fields and 8 explicit `invalidate` calls go; 9 annotations, 2 lookup services, a cache manager, a constants class and a dependency come; the unit tests of the reset become Spring-context tests   ⬜
+│       ├─ 1.8.2 The other in-memory caches checked against it: the sitemap (15 minutes, one entry, explicit reset), the three client-document caches of the sign-in server (different lifetimes, in a starter that cannot see the orchestrator) and the in-memory counter (window taken from each limit definition)   ⬜
+│       └─ 1.8.3 Open points: the project rule "explicit over implicit" against a reset that lives in an annotation, the explicit reset of the sitemap cache as precedent, one lifetime per cache in a single manager, where each module would get the abstraction from; the outcome is a decision record or a closed note   ⬜
 ├─ 2. To verify first, change only if it holds
 │   ├─ 2.1 Inactive tabs load their data only when first shown (trace the queries at the first load of an administrator)   ⬜
 │   ├─ 2.2 The wording of the assistant limits matches the window of the limiter (rolling or calendar)   ✅ 2026-12-18 does not hold: the window is a fixed 24 hours from the first count, so "try again tomorrow" is right; Retry-After is the whole window by design (upper bound); no change
 │   ├─ 2.3 A restore after the attachment cleanup: the rule or the message   ✅ 2026-12-18 does not hold: attachment and advertisement cleanup share one cron and one retention counted from the same deletion moment, and the attachment delete re-checks the retention; a restore after the purge fails as a stale write; no change
 │   ├─ 2.4 `wait-for-app.sh`: real time budget and a match on the top-level status only; the helper is called by nothing but its own test, so decide whether the deploy pipeline uses it or it is removed   ⬜
 │   ├─ 2.5 Key of the refused client-id cache   ✅ 2026-12-18 `CimdClientIdUrl.isTooLong`; `findByClientId` refuses an id over 2048 characters with a warning before any cache, fetch permit or store lookup; integration test added; the two negative caches against the draft are entry 53 of improvement-133
-│   ├─ 2.6 The extension taken from the uploaded file name in the S3 key: whether a name with a slash or dots can reach another folder of the storage, then limit it to letters and digits   ⬜
+│   ├─ 2.6 The extension taken from the uploaded file name in the S3 key: whether a name with a slash or dots can reach another folder of the storage, then limit it to letters and digits   ✅ 2026-12-18 `extractExtension` keeps only a dot and up to 10 letters or digits, else no extension; a name with a slash or dots could not leave its folder, the defect was the unfiltered extension in the key and the public URL; unit test added
 │   ├─ 2.7 Two cards of one form overlay carry the same test id `overlay-form-card` (advertisement and provider profile forms): whether a test meets it, then one id per card   ⬜
 │   ├─ 2.8 The page parameter has `@Min(0)` only in the audit controller: the same limit in every list controller, so the schema shows it   ✅ 2026-12-18 `@Min(0)` on `page` in the 5 remaining list controllers; REST test `page=-1` gives 400; negative page was already 400 through `PageRequest`, the gain is the schema bound and one message
-│   ├─ 2.9 `DefaultAuditPort.resolveActor` falls back to the current actor although every capture method takes a non-null actor: check all capture methods, then remove the fallback   ⬜
+│   ├─ 2.9 `DefaultAuditPort.resolveActor` falls back to the current actor although every capture method takes a non-null actor: check all capture methods, then remove the fallback   ✅ 2026-12-18 the fallback and the `CurrentActorHook` dependency of `DefaultAuditPort` removed; the hook stays for the attachment starter; the audit decision record still says the starter calls it and is changed through the decision command
 │   ├─ 2.10 `FeedbackService` looks the author name up twice for one moderation queue page (list and count): check the body of the lookup, then share the result   ⬜
 │   ├─ 2.11 The date fields of the query blocks carry the same test ids (`query-created-start` and the three others) in every tab, and all tabs are in the page at once: whether an area prefix on the ids is worth it, as the tests already narrow by the query block   ⬜
 │   ├─ 2.12 The Tab trap of the overlays (`FocusTrapUtil`) does not see key presses inside a cross-origin iframe: reproduce it with an embedded YouTube video, then fix it (focus guards or a document-level focus check) and cover it with a Playwright step   ⬜
@@ -86,15 +100,39 @@ No silent loss of typed text; a readable label for a removed author; shared link
 - flows_chosen: n/a
 - flows_matched: n/a
 - haiku_decomposition_used: yes
-- haiku_decomposition_dispatch_count: 4
-- haiku_decomposition_rework_needed: 2 / 4
-- adrs_referenced: ADR-108 (marketplace-app), ADR-080 (marketplace-app)
+- haiku_decomposition_dispatch_count: 28
+- haiku_decomposition_rework_needed: 4 / 28
+- adrs_referenced: ADR-108 (marketplace-app), ADR-080 (marketplace-app), ADR-076 (marketplace-app), ADR-059 (marketplace-app)
 
 ### Agent calls
 - taxon translation length limits | subagent_type=general-purpose model=haiku | tokens=82253 | tool_uses=8 | duration_s=54 | mode=background | batch=B1
 - Min(0) on page parameters | subagent_type=general-purpose model=haiku | tokens=84461 | tool_uses=18 | duration_s=69 | mode=background | batch=B1
 - client id length guard, first attempt (stopped to ask for approval, no edit made) | subagent_type=general-purpose model=haiku | tokens=73603 | tool_uses=4 | duration_s=39 | mode=background | batch=solo
 - warning line for the over-long client id refusal | subagent_type=general-purpose model=haiku | tokens=55989 | tool_uses=3 | duration_s=42 | mode=background | batch=solo
+- node 2.5 status and notes update | subagent_type=general-purpose model=haiku | tokens=65305 | tool_uses=6 | duration_s=74 | mode=background | batch=solo
+- wording fix of node 2.5 | subagent_type=general-purpose model=haiku | tokens=59012 | tool_uses=3 | duration_s=17 | mode=background | batch=solo
+- audit actor fallback removal | subagent_type=general-purpose model=haiku | tokens=87719 | tool_uses=21 | duration_s=49 | mode=background | batch=B2
+- extension limit and its test | subagent_type=general-purpose model=haiku | tokens=67337 | tool_uses=7 | duration_s=41 | mode=background | batch=B2
+- class Javadoc of the audit port | subagent_type=general-purpose model=haiku | tokens=50691 | tool_uses=3 | duration_s=25 | mode=background | batch=solo
+- group E test-run note | subagent_type=general-purpose model=haiku | tokens=54113 | tool_uses=3 | duration_s=27 | mode=background | batch=solo
+- cache constants in the Open Graph service | subagent_type=general-purpose model=haiku | tokens=66193 | tool_uses=5 | duration_s=48 | mode=background | batch=B3
+- split two absent-entry tests | subagent_type=general-purpose model=haiku | tokens=71191 | tool_uses=4 | duration_s=52 | mode=background | batch=B3
+- real user record in the restore test | subagent_type=general-purpose model=haiku | tokens=71043 | tool_uses=7 | duration_s=68 | mode=background | batch=B3
+- abstract cache class and two components | subagent_type=general-purpose model=haiku | tokens=76344 | tool_uses=7 | duration_s=65 | mode=background | batch=B4
+- rules line and node 1.3.1 | subagent_type=general-purpose model=haiku | tokens=81099 | tool_uses=5 | duration_s=55 | mode=background | batch=B4
+- provider profile consumers of the cache | subagent_type=general-purpose model=haiku | tokens=104232 | tool_uses=21 | duration_s=212 | mode=background | batch=B4
+- advertisement consumers of the cache | subagent_type=general-purpose model=haiku | tokens=115681 | tool_uses=24 | duration_s=224 | mode=background | batch=B4
+- listener reads through the caches | subagent_type=general-purpose model=haiku | tokens=92382 | tool_uses=19 | duration_s=234 | mode=background | batch=B4
+- cache class moved to the util package, two named beans | subagent_type=general-purpose model=haiku | tokens=78599 | tool_uses=18 | duration_s=176 | mode=background | batch=B5
+- advertisement consumers take the named bean | subagent_type=general-purpose model=haiku | tokens=109857 | tool_uses=24 | duration_s=166 | mode=background | batch=B5
+- provider profile consumers take the named bean | subagent_type=general-purpose model=haiku | tokens=102165 | tool_uses=17 | duration_s=130 | mode=background | batch=B5
+- listener takes the named beans | subagent_type=general-purpose model=haiku | tokens=72353 | tool_uses=7 | duration_s=87 | mode=background | batch=B5
+- rules for three packages | subagent_type=general-purpose model=haiku | tokens=84160 | tool_uses=11 | duration_s=107 | mode=background | batch=B5
+- node 1.7 written to the task | subagent_type=general-purpose model=haiku | tokens=59142 | tool_uses=6 | duration_s=47 | mode=background | batch=solo
+- exceptions moved inside the orchestrator | subagent_type=general-purpose model=haiku | tokens=106664 | tool_uses=55 | duration_s=160 | mode=background | batch=B6
+- exception imports in the other modules | subagent_type=general-purpose model=haiku | tokens=104944 | tool_uses=47 | duration_s=155 | mode=background | batch=B6
+- qualifier removal on the cache fields | subagent_type=general-purpose model=haiku | tokens=103931 | tool_uses=23 | duration_s=122 | mode=background | batch=B7
+- rules and node text for the generic type | subagent_type=general-purpose model=haiku | tokens=61022 | tool_uses=7 | duration_s=57 | mode=background | batch=B7
 
 ### Script/command runs
 - scripts/build-and-test.sh --unit --no-integration --unit-test AdvertisementRestoreServiceTest,TaxonApiControllerTest,AdvertisementApiControllerTest | duration_s=200 | mode=background | result=pass
@@ -103,3 +141,8 @@ No silent loss of typed text; a readable label for a removed author; shared link
 - scripts/build-and-test.sh --no-unit --integration --integration-test CimdRegisteredClientRepositoryTest,CimdClientIdUrlTest | duration_s=195 | mode=background | result=pass (35 tests)
 - scripts/build-and-test.sh --no-unit --integration --integration-test CimdRegisteredClientRepositoryTest,CimdClientIdUrlTest | duration_s=1043 | mode=background | result=pass (35 tests; one mock-only test measured 1543 s and the system clock moved during the run)
 - scripts/build-and-test.sh --no-unit --integration --integration-test AuditLogRepositoryTest,ConcurrentCleanupTest,S3StorageServiceTest | duration_s=212 | mode=background | result=pass (34 tests: 16 + 7 + 11)
+- scripts/build-and-test.sh --unit --no-integration --unit-test OgMetadataServiceTest,OgMetaRequestListenerTest,AdvertisementSaveServiceTest,AdvertisementRestoreServiceTest,ProviderProfileSaveServiceTest,AdvertisementMediaServiceTest,UserProfileServiceTest,ArchitectureRulesTest | duration_s=312 | mode=background | result=pass (86 orchestrator + 50 application tests)
+- scripts/build-and-test.sh --unit --no-integration --unit-test OgMetadataCacheTest,OgMetaRequestListenerTest,AdvertisementSaveServiceTest,AdvertisementRestoreServiceTest,ProviderProfileSaveServiceTest,AdvertisementMediaServiceTest,UserProfileServiceTest,ArchitectureRulesTest | duration_s=315 | mode=background | result=pass (82 + 50 tests)
+- scripts/build-and-test.sh --unit --no-integration --unit-test (the same 8 classes, cache class in the util package, named beans) | duration_s=265 | mode=background | result=pass (82 + 50 tests)
+- scripts/build-and-test.sh --unit --no-integration --unit-test (26 classes: orchestrator, REST adapter, notification service, architecture rules; after the exception package move) | duration_s=1594 | mode=background | result=pass (204 orchestrator + 256 REST + 58 application tests)
+- scripts/build-and-test.sh --unit --integration --unit-test (the 8 classes) --integration-test OptionalStarterAbsenceTest | duration_s=268 | mode=background | result=pass (82 + 50 unit tests, 22 start-up tests)

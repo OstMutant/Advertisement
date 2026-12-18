@@ -1,6 +1,6 @@
 package org.ost.restapi.api.error;
 
-import org.ost.orchestrator.services.AccessDeniedException;
+import org.ost.orchestrator.exception.AccessDeniedException;
 import org.ost.platform.apikey.model.ApiKeyAlreadyRevokedException;
 import org.ost.platform.core.EditWindowClosedException;
 import org.ost.platform.core.OptionalComponentUnavailableException;

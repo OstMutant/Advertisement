@@ -1,4 +1,4 @@
-package org.ost.orchestrator.services;
+package org.ost.orchestrator.exception;
 
 /** Thrown by a save/delete service when the acting user is neither the resource's owner nor privileged. */
 public class AccessDeniedException extends RuntimeException {

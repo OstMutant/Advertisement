@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.Locale;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.PageRequest;
+import org.ost.orchestrator.exception.AccessDeniedException;
 import org.ost.platform.taxon.dto.TaxonFilterDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

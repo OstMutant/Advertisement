@@ -6,6 +6,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.ost.orchestrator.exception.AccessDeniedException;
+import org.ost.orchestrator.util.OgMetadataCache;
 import org.ost.platform.audit.api.AuditableSnapshot;
 import org.ost.platform.audit.spi.AuditPort;
 import org.ost.platform.contact.dto.ContactInfoDto;
@@ -51,6 +53,7 @@ class ProviderProfileSaveServiceTest {
     @Mock private PromotionRefreshService promotionRefreshService;
     @Mock private CreationChannelService creationChannelService;
     @Mock private AssistantWriteLimits assistantWriteLimits;
+    @Mock private OgMetadataCache<ProviderProfileDto> providerProfileOgCache;
 
     private ProviderProfileSaveService service;
 
@@ -58,7 +61,7 @@ class ProviderProfileSaveServiceTest {
     void setUp() {
         service = new ProviderProfileSaveService(tx, providerProfilePortFactory, auditPortFactory,
                 taxonAssignmentWriteService, contactAccessService, feedbackAccessService, displayEnrichmentService, currentLocaleService, sitemapService, authorizationService, promotionRefreshService,
-                creationChannelService, assistantWriteLimits);
+                creationChannelService, assistantWriteLimits, providerProfileOgCache);
         lenient().when(tx.execute(this.<Long>callback())).thenAnswer(inv -> {
             TransactionCallback<Long> callback = inv.getArgument(0);
             return callback.doInTransaction(mock(TransactionStatus.class));
@@ -108,6 +111,7 @@ class ProviderProfileSaveServiceTest {
         assertThat(after.about()).isEqualTo("About");
         assertThat(after.categoryIds()).containsExactly(1L, 2L);
         verify(taxonAssignmentWriteService).replace(EntityType.PROVIDER_PROFILE, 100L, Set.of(1L, 2L), 5L);
+        verify(providerProfileOgCache).invalidate(100L);
     }
 
     @Test
@@ -293,6 +297,7 @@ class ProviderProfileSaveServiceTest {
         assertThatThrownBy(() -> service.save(dto, targetUserId, ACTOR_ID))
                 .isInstanceOf(AccessDeniedException.class);
         verify(providerProfilePort, never()).save(any(), any(), any(), anyBoolean());
+        verify(providerProfileOgCache, never()).invalidate(any());
     }
 
     @Test
@@ -348,6 +353,7 @@ class ProviderProfileSaveServiceTest {
         ArgumentCaptor<AuditableSnapshot> snapshotCaptor = ArgumentCaptor.forClass(AuditableSnapshot.class);
         verify(auditPort).captureDeletion(eq(profileId), snapshotCaptor.capture(), eq(ACTOR_ID));
         assertThat(((ProviderProfileSnapshotDto) snapshotCaptor.getValue()).about()).isEqualTo("Deleted about");
+        verify(providerProfileOgCache).invalidate(profileId);
     }
 
     @Test

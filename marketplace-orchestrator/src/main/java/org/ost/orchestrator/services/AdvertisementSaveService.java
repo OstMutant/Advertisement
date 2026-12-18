@@ -3,6 +3,7 @@ package org.ost.orchestrator.services;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.ost.orchestrator.util.OgMetadataCache;
 import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
 import org.ost.platform.advertisement.dto.AdvertisementSaveDto;
 import org.ost.platform.advertisement.dto.AdvertisementSnapshotDto;
@@ -42,6 +43,7 @@ public class AdvertisementSaveService {
     private final StorageOrphanWarning                  storageOrphanWarning;
     private final AssistantWriteLimits                  assistantWriteLimits;
     private final CreationChannelService                creationChannelService;
+    private final OgMetadataCache<AdvertisementInfoDto> advertisementOgCache;
 
     @SuppressWarnings("java:S4276")
     public Long save(@NonNull AdvertisementSaveDto dto, @NonNull Long actorId,
@@ -91,6 +93,7 @@ public class AdvertisementSaveService {
             return id;
         });
         sitemapService.invalidate();
+        advertisementOgCache.invalidate(savedId);
         return savedId;
     }
 
@@ -140,6 +143,7 @@ public class AdvertisementSaveService {
             }
         });
         sitemapService.invalidate();
+        advertisementOgCache.invalidate(id);
     }
 
     // Builds the editable snapshot of the given row: its category ids, city id and latest attachment snapshot id included.

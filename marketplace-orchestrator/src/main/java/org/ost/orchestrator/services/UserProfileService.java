@@ -2,7 +2,10 @@ package org.ost.orchestrator.services;
 
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
+import org.ost.orchestrator.exception.AccessDeniedException;
 import org.ost.orchestrator.spi.CurrentUserChangeHook;
+import org.ost.orchestrator.util.OgMetadataCache;
+import org.ost.platform.providerprofile.dto.ProviderProfileDto;
 import org.ost.platform.user.dto.SignUpDto;
 import org.ost.platform.user.dto.UserDto;
 import org.ost.platform.user.dto.UserFilterDto;
@@ -29,6 +32,7 @@ public class UserProfileService {
     private final UserPreferencesPort preferencesPort;
     private final AuthorizationService authorizationService;
     private final CurrentUserChangeHook currentUserChangeHook;
+    private final OgMetadataCache<ProviderProfileDto> providerProfileOgCache;
 
     public Optional<UserDto> findById(@NonNull Long id) {
         return userPort.findById(id);
@@ -50,6 +54,7 @@ public class UserProfileService {
             authorizationService.requireCanEditRole(actor, dto.id());
         }
         accountPort.save(dto, actingUserId);
+        providerProfileOgCache.invalidateAll();
         currentUserChangeHook.onUserChanged(dto.id());
     }
 

@@ -2,7 +2,7 @@ package org.ost.integrationtests.level2.orchestrator;
 
 import org.junit.jupiter.api.Test;
 import org.ost.integrationtests.UserTestFixtures;
-import org.ost.orchestrator.services.AccessDeniedException;
+import org.ost.orchestrator.exception.AccessDeniedException;
 import org.ost.orchestrator.services.AuthorizationService;
 import org.ost.orchestrator.services.UserDeleteService;
 import org.ost.orchestrator.services.UserProfileService;

@@ -2,6 +2,7 @@ package org.ost.orchestrator.services;
 
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
+import org.ost.orchestrator.exception.AccessDeniedException;
 import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.user.dto.UserDto;
 import org.ost.platform.user.spi.UserPort;

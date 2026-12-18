@@ -7,6 +7,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.ost.orchestrator.exception.AccessDeniedException;
 import org.ost.orchestrator.spi.CredentialScopeHook;
 import org.ost.platform.user.dto.UserDto;
 import org.ost.platform.user.model.Role;

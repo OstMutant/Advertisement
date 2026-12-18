@@ -3,6 +3,8 @@ package org.ost.orchestrator.services;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.ost.orchestrator.exception.AccessDeniedException;
+import org.ost.orchestrator.util.OgMetadataCache;
 import org.ost.platform.audit.spi.AuditPort;
 import org.ost.platform.contact.dto.ContactInfoDto;
 import org.ost.platform.core.ComponentFactory;
@@ -38,6 +40,7 @@ public class ProviderProfileSaveService {
     private final PromotionRefreshService                  promotionRefreshService;
     private final CreationChannelService                   creationChannelService;
     private final AssistantWriteLimits                     assistantWriteLimits;
+    private final OgMetadataCache<ProviderProfileDto>      providerProfileOgCache;
 
     public Long save(@NonNull ProviderProfileSaveDto dto, @NonNull Long targetUserId, @NonNull Long actorId) {
         Long savedId = tx.execute(status -> {
@@ -63,6 +66,7 @@ public class ProviderProfileSaveService {
             return id;
         });
         sitemapService.invalidate();
+        providerProfileOgCache.invalidate(savedId);
         return savedId;
     }
 
@@ -141,6 +145,7 @@ public class ProviderProfileSaveService {
             }
         });
         sitemapService.invalidate();
+        providerProfileOgCache.invalidate(id);
     }
 
     private ProviderProfileDto fetchEnriched(@NonNull Long entityId) {

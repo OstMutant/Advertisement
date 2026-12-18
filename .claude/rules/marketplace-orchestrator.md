@@ -14,9 +14,9 @@ Java package root: `org.ost.orchestrator`
 
 ## What it owns
 
-Two sibling packages, mirroring `marketplace-app`'s own `services`/`spi` split: composition/
+Four sibling packages, mirroring `marketplace-app`'s own `services`/`spi` split plus `util` and `exception`: composition/
 lookup services live in one flat `org.ost.orchestrator.services` (no per-domain sub-packages);
-`*Hook` SPI implementations live in `org.ost.orchestrator.spi`, listed separately below.
+`*Hook` SPI implementations live in `org.ost.orchestrator.spi`, listed separately below; `org.ost.orchestrator.util` holds plain classes that are not services (no Spring annotation, their instances are declared in `OrchestratorAutoConfiguration`); `org.ost.orchestrator.exception` holds the exception types that the services of this module throw (plain classes, no Spring annotation).
 
 - `TaxonLookupService` / `ActorLookupService` — shared read-only lookups (`TaxonPort`/`UserPort`),
   reused by every domain's own display-enrichment step. Return raw `TaxonDto`/`UserDto` data —
@@ -151,6 +151,7 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
   `ProviderProfileSaveService` call `invalidate()` after every save/delete, since both already live
   in this same module — a same-module direct call, no cross-module event needed.
   `marketplace-rest-api`'s `SitemapController` is a thin adapter over `getSitemap()`.
+- `OgMetadataCache<T>` (in `org.ost.orchestrator.util`) — a five-minute cache of the data behind the Open Graph tags of a deep link, holding nothing but the cache; the reader passes the loader at each read (`find(id, loader)`), `marketplace-app`'s `OgMetaRequestListener` is the reader; `OrchestratorAutoConfiguration` declares one instance per entity under the bean names `advertisementOgCache` and `providerProfileOgCache`, which the consumers take by their generic type (`OgMetadataCache<AdvertisementInfoDto>`, `OgMetadataCache<ProviderProfileDto>`), like the `ComponentFactory<XPort>` beans; the services that change an advertisement or a provider profile, the REST advertisement gallery and the user profile save call `invalidate`/`invalidateAll` after their transaction.
 - `TaxonCatalogService` — wraps `ComponentFactory<TaxonPort>`'s catalog-management methods
   (`getAllByType`/`getPageByType`/`countByType`/`getUsageCounts`/`create`/`update`/`findById`/`getTranslations`)
   — distinct from `TaxonLookupService`, which stays narrowly scoped to entity-assignment lookups.

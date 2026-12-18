@@ -7,7 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.ost.marketplace.services.i18n.I18nKey;
 import org.ost.marketplace.services.i18n.I18nService;
 import org.ost.marketplace.ui.views.services.NotificationService;
-import org.ost.orchestrator.services.AccessDeniedException;
+import org.ost.orchestrator.exception.AccessDeniedException;
 import org.ost.platform.core.StaleWriteException;
 
 import java.util.ArrayList;

@@ -7,6 +7,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.ost.orchestrator.exception.AccessDeniedException;
+import org.ost.orchestrator.util.OgMetadataCache;
 import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
 import org.ost.platform.advertisement.dto.AdvertisementSaveDto;
 import org.ost.platform.advertisement.dto.AdvertisementSnapshotDto;
@@ -54,6 +56,7 @@ class AdvertisementSaveServiceTest {
     @Mock private StorageOrphanWarning storageOrphanWarning;
     @Mock private AssistantWriteLimits assistantWriteLimits;
     @Mock private CreationChannelService creationChannelService;
+    @Mock private OgMetadataCache<AdvertisementInfoDto> advertisementOgCache;
 
     private AdvertisementSaveService service;
 
@@ -62,7 +65,7 @@ class AdvertisementSaveServiceTest {
         service = new AdvertisementSaveService(tx, advertisementPortFactory, auditPortFactory,
                 taxonLookupService, taxonAssignmentWriteService, attachmentSnapshotReaderService, attachmentSoftDeleteService,
                 sitemapService, authorizationService, actorLookupService, storageOrphanWarning, assistantWriteLimits,
-                creationChannelService);
+                creationChannelService, advertisementOgCache);
         lenient().when(tx.execute(this.<Long>callback())).thenAnswer(inv -> {
             TransactionCallback<Long> callback = inv.getArgument(0);
             return callback.doInTransaction(mock(TransactionStatus.class));
@@ -107,6 +110,7 @@ class AdvertisementSaveServiceTest {
         AdvertisementSnapshotDto after = (AdvertisementSnapshotDto) afterCaptor.getValue();
         assertThat(after.title()).isEqualTo("Title");
         assertThat(after.categoryIds()).containsExactly(1L, 2L);
+        verify(advertisementOgCache).invalidate(100L);
     }
 
     @Test
@@ -177,6 +181,7 @@ class AdvertisementSaveServiceTest {
         assertThatThrownBy(() -> service.save(dto, ACTOR_ID, ref -> null))
                 .isInstanceOf(AccessDeniedException.class);
         verify(advertisementPort, never()).save(any());
+        verify(advertisementOgCache, never()).invalidate(any());
     }
 
     @Test
@@ -267,6 +272,7 @@ class AdvertisementSaveServiceTest {
         ArgumentCaptor<AuditableSnapshot> snapshotCaptor = ArgumentCaptor.forClass(AuditableSnapshot.class);
         verify(auditPort).captureDeletion(eq(adId), snapshotCaptor.capture(), eq(ACTOR_ID));
         assertThat(((AdvertisementSnapshotDto) snapshotCaptor.getValue()).title()).isEqualTo("Deleted Title");
+        verify(advertisementOgCache).invalidate(adId);
     }
 
     @Test

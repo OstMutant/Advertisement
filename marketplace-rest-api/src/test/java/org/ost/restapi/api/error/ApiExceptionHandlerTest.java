@@ -1,7 +1,7 @@
 package org.ost.restapi.api.error;
 
 import org.junit.jupiter.api.Test;
-import org.ost.orchestrator.services.AccessDeniedException;
+import org.ost.orchestrator.exception.AccessDeniedException;
 import org.ost.platform.core.EditWindowClosedException;
 import org.ost.platform.core.LastAdministratorException;
 import org.ost.platform.core.OptionalComponentUnavailableException;

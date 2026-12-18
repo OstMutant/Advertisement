@@ -6,31 +6,41 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.ost.orchestrator.exception.AccessDeniedException;
+import org.ost.orchestrator.util.OgMetadataCache;
+import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
 import org.ost.platform.advertisement.dto.AdvertisementSnapshotDto;
+import org.ost.platform.advertisement.dto.DeletedAdvertisementDto;
 import org.ost.platform.advertisement.spi.AdvertisementPort;
 import org.ost.platform.audit.api.AuditableSnapshot;
+import org.ost.platform.audit.dto.AuditSnapshotContentDto;
 import org.ost.platform.audit.dto.AuditTimelineItemDto;
 import org.ost.platform.audit.spi.AuditPort;
 import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.core.model.ActionType;
 import org.ost.platform.core.model.EntityRef;
 import org.ost.platform.core.model.EntityType;
+import org.ost.platform.user.dto.UserDto;
+import org.ost.platform.user.model.Role;
 import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -52,6 +62,8 @@ class AdvertisementRestoreServiceTest {
     @Mock private TaxonAssignmentWriteService taxonAssignmentWriteService;
     @Mock private SitemapService sitemapService;
     @Mock private AuditPort auditPort;
+    @Mock private AdvertisementPort advertisementPort;
+    @Mock private OgMetadataCache<AdvertisementInfoDto> advertisementOgCache;
 
     private AdvertisementRestoreService service;
 
@@ -59,8 +71,33 @@ class AdvertisementRestoreServiceTest {
     void setUp() {
         service = new AdvertisementRestoreService(tx, advertisementPortFactory, auditPortFactory, authorizationService,
                 actorLookupService, attachmentSoftDeleteService, attachmentMediaService, taxonAssignmentWriteService,
-                sitemapService);
+                sitemapService, advertisementOgCache);
         lenient().when(auditPortFactory.get()).thenReturn(auditPort);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void restore_byPrivilegedActor_restoresTheRowAndResetsOgMetadata() {
+        Long actingUserId = 7L;
+        Long ownerId = 8L;
+        Instant deletedAt = Instant.parse("2026-01-01T00:00:00Z");
+        doAnswer(inv -> {
+            ((Consumer<TransactionStatus>) inv.getArgument(0)).accept(null);
+            return null;
+        }).when(tx).executeWithoutResult(any());
+        when(advertisementPortFactory.get()).thenReturn(advertisementPort);
+        when(auditPort.getSnapshotContent(EntityType.ADVERTISEMENT, ADVERTISEMENT_ID, NEWEST_ENTRY_ID, AdvertisementSnapshotDto.class))
+                .thenReturn(Optional.of(new AuditSnapshotContentDto<>(
+                        new AdvertisementSnapshotDto("Title", null, null, List.of(), null, null, AdvertisementSnapshotDto.SCHEMA_VERSION), 1)));
+        when(auditPort.getLastSnapshotIds(EntityType.ADVERTISEMENT, Set.of(ADVERTISEMENT_ID)))
+                .thenReturn(Map.of(ADVERTISEMENT_ID, NEWEST_ENTRY_ID));
+        when(advertisementPort.restore(ADVERTISEMENT_ID)).thenReturn(Optional.of(new DeletedAdvertisementDto(ownerId, deletedAt)));
+        when(actorLookupService.findActiveById(ownerId)).thenReturn(Optional.of(new UserDto(ownerId, "Name", "email@example.com", Role.USER, null, null, 1L)));
+
+        service.restore(ADVERTISEMENT_ID, NEWEST_ENTRY_ID, actingUserId);
+
+        verify(auditPort).captureRestore(eq(ADVERTISEMENT_ID), any(AdvertisementSnapshotDto.class), eq(actingUserId));
+        verify(advertisementOgCache).invalidate(ADVERTISEMENT_ID);
     }
 
     @Test
@@ -79,7 +116,7 @@ class AdvertisementRestoreServiceTest {
         InOrder order = inOrder(tx, authorizationService);
         order.verify(tx).executeWithoutResult(any());
         order.verify(authorizationService).requireIsPrivileged(actingUserId);
-        verifyNoInteractions(advertisementPortFactory, auditPort, sitemapService);
+        verifyNoInteractions(advertisementPortFactory, auditPort, sitemapService, advertisementOgCache);
     }
 
     @Test
