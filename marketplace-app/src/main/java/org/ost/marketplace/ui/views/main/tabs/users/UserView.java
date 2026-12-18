@@ -59,6 +59,7 @@ public class UserView extends VerticalLayout {
     @PostConstruct
     protected void init() {
         addClassName("user-list-layout");
+        setTestId("user-list");
         setWidthFull();
 
         grid = new Grid<>(UserDto.class, false);

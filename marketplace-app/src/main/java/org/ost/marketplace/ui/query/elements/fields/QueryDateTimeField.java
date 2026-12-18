@@ -5,6 +5,7 @@ import com.vaadin.flow.component.datepicker.DatePicker;
 import com.vaadin.flow.component.orderedlayout.FlexComponent.Alignment;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.timepicker.TimePicker;
+import lombok.NonNull;
 import org.ost.marketplace.ui.query.utils.TimeZoneUtil;
 
 import java.time.LocalDate;
@@ -25,7 +26,7 @@ public class QueryDateTimeField extends CustomField<LocalDateTime> {
     private final DatePicker datePicker = new DatePicker();
     private final TimePicker timePicker = new TimePicker();
 
-    public QueryDateTimeField(String datePlaceholder, String timePlaceholder, boolean isEnd) {
+    public QueryDateTimeField(@NonNull String datePlaceholder, @NonNull String timePlaceholder, boolean isEnd, @NonNull String testId) {
         this.isEnd = isEnd;
 
         datePicker.setClearButtonVisible(true);
@@ -34,6 +35,7 @@ public class QueryDateTimeField extends CustomField<LocalDateTime> {
         timePicker.setPlaceholder(timePlaceholder);
 
         datePicker.addClassName("query-datetime-date");
+        datePicker.setTestId(testId);
         timePicker.addClassName("query-datetime-time");
 
         setDefaultBorder(datePicker);

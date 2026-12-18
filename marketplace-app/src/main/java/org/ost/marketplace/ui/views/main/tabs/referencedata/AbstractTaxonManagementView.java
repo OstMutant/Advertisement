@@ -11,8 +11,11 @@ import org.ost.marketplace.ui.query.QueryStatusBar;
 import org.ost.marketplace.ui.query.QueryBlock;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.annotation.PreDestroy;
+import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.ListItem;
 import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.html.UnorderedList;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import jakarta.annotation.PostConstruct;
@@ -22,6 +25,7 @@ import org.ost.marketplace.services.i18n.LocaleProvider;
 import org.ost.marketplace.services.security.AccessEvaluator;
 import org.ost.marketplace.ui.views.components.buttons.UiIconButton;
 import org.ost.marketplace.ui.views.components.buttons.UiPrimaryButton;
+import org.ost.marketplace.ui.views.components.buttons.UiTertiaryButton;
 import org.ost.marketplace.ui.views.components.dialogs.ConfirmActionDialog;
 import org.ost.marketplace.ui.views.components.overlay.EntityOverlaySupport;
 import org.ost.marketplace.ui.views.main.tabs.referencedata.overlay.TaxonManagementOverlay;
@@ -49,7 +53,8 @@ public abstract class AbstractTaxonManagementView extends Div {
             I18nKey empty, I18nKey deletedLabel,
             I18nKey tooltipRestore, I18nKey tooltipEdit, I18nKey tooltipDelete,
             I18nKey confirmDeleteTitle, I18nKey confirmDeleteText, I18nKey confirmDeleteButton, I18nKey confirmCancelButton,
-            I18nKey notificationDeleteError, I18nKey notificationDeleted, I18nKey notificationRestored) {}
+            I18nKey notificationDeleteError, I18nKey notificationDeleted, I18nKey notificationRestored,
+            I18nKey listLabel) {}
 
     protected abstract TaxonCatalogService  getTaxonCatalogService();
     protected abstract EntityOverlaySupport getSupport();
@@ -63,16 +68,20 @@ public abstract class AbstractTaxonManagementView extends Div {
     protected abstract SettingsPaginationBinding      getSettingsPaginationBinding();
     protected abstract LocaleProvider                 getLocaleProvider();
 
-    private Div          listContainer;
+    private UnorderedList listContainer;
     private UiIconButton refreshButton;
     private int          lastKnownTotal = 0;
 
     @PostConstruct
     protected void init() {
         addClassName(getCssPrefix() + "-management-view");
+        setTestId(getCssPrefix() + "-management-view");
 
-        listContainer = new Div();
+        listContainer = new UnorderedList();
         listContainer.addClassName("taxon-list-container");
+        // list-style: none drops the list role in Safari/VoiceOver, so the role is stated explicitly
+        listContainer.getElement().setAttribute("role", "list");
+        listContainer.getElement().setAttribute("aria-label", getSupport().getI18n().get(getLabels().listLabel()));
         getPaginationBar().addClassName("taxon-pagination");
 
         UiPrimaryButton addButton = new UiPrimaryButton(getSupport().getI18n().get(REFERENCE_DATA_BUTTON_ADD), VaadinIcon.PLUS.create());
@@ -86,6 +95,7 @@ public abstract class AbstractTaxonManagementView extends Div {
         actionsBar.setAlignItems(HorizontalLayout.Alignment.CENTER);
 
         QueryBlock<TaxonFilterDto> queryBlock = getQueryStatusBar().getQueryBlock();
+        queryBlock.setTestId(getCssPrefix() + "-query-block");
         add(getQueryStatusBar(), queryBlock, actionsBar, listContainer, getPaginationBar(), getOverlay());
 
         getPaginationBar().setPageChangeListener(_ -> refresh());
@@ -140,7 +150,7 @@ public abstract class AbstractTaxonManagementView extends Div {
             lastKnownTotal = total;
             if (total == 0) {
                 I18nKey message = filter.equals(TaxonFilterDto.empty()) ? getLabels().empty() : REFERENCE_DATA_NOTHING_FOUND;
-                Span empty = new Span(getSupport().getI18n().get(message));
+                ListItem empty = new ListItem(getSupport().getI18n().get(message));
                 empty.addClassName("taxon-empty-state");
                 listContainer.add(empty);
                 return;
@@ -165,10 +175,8 @@ public abstract class AbstractTaxonManagementView extends Div {
         }
     }
 
-    private Div buildRow(TaxonDto entity, long usageCount, boolean isDeleted) {
-        Span nameSpan = new Span(entity.getName());
-        nameSpan.addClassName("taxon-row-name");
-        if (isDeleted) nameSpan.addClassName("taxon-row-deleted");
+    private ListItem buildRow(TaxonDto entity, long usageCount, boolean isDeleted) {
+        Component name = buildName(entity, isDeleted);
 
         Span deletedBadge = new Span(getSupport().getI18n().get(getLabels().deletedLabel()));
         deletedBadge.addClassName("taxon-deleted-badge");
@@ -179,19 +187,27 @@ public abstract class AbstractTaxonManagementView extends Div {
 
         Div actions = buildRowActions(entity, isDeleted);
 
-        HorizontalLayout row = new HorizontalLayout(nameSpan, deletedBadge, countSpan, actions);
+        HorizontalLayout row = new HorizontalLayout(name, deletedBadge, countSpan, actions);
         row.addClassName("taxon-row");
         row.setAlignItems(HorizontalLayout.Alignment.CENTER);
 
-        if (!isDeleted) {
-            nameSpan.addClickListener(_ -> getOverlay().openForView(entity, this::updateRowInPlace, this::checkForChanges));
-        }
-
-        Div wrapper = new Div(row);
+        ListItem wrapper = new ListItem(row);
         wrapper.addClassName("taxon-row-wrapper");
         wrapper.getElement().setAttribute("data-taxon-id", String.valueOf(entity.getId()));
 
         return wrapper;
+    }
+
+    private Component buildName(TaxonDto entity, boolean isDeleted) {
+        if (isDeleted) {
+            Span deletedName = new Span(entity.getName());
+            deletedName.addClassNames("taxon-row-name", "taxon-row-deleted");
+            return deletedName;
+        }
+        UiTertiaryButton openButton = new UiTertiaryButton(entity.getName(), true);
+        openButton.addClassName("taxon-row-name");
+        openButton.addClickListener(_ -> getOverlay().openForView(entity, this::updateRowInPlace, this::checkForChanges));
+        return openButton;
     }
 
     private void updateRowInPlace(TaxonDto fresh) {
@@ -200,11 +216,11 @@ public abstract class AbstractTaxonManagementView extends Div {
                 .filter(c -> id.equals(c.getElement().getAttribute("data-taxon-id")))
                 .findFirst()
                 .ifPresent(old -> {
-                    int index = listContainer.indexOf(old);
+                    int index = listContainer.getElement().indexOfChild(old.getElement());
                     long usageCount = getTaxonCatalogService().getUsageCounts(Set.of(fresh.getId())).getOrDefault(fresh.getId(), 0L);
-                    Div updated = buildRow(fresh, usageCount, fresh.isDeleted());
+                    ListItem updated = buildRow(fresh, usageCount, fresh.isDeleted());
                     listContainer.remove(old);
-                    listContainer.addComponentAtIndex(index, updated);
+                    listContainer.getElement().insertChild(index, updated.getElement());
                 });
     }
 

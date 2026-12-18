@@ -68,6 +68,7 @@ public class ProvidersView extends VerticalLayout {
         contentWrapper.setFlexGrow(1, providerProfileContainer);
 
         addClassName("providers-view");
+        setTestId("providers-view");
         setSizeFull();
         setFlexGrow(1, contentWrapper);
 

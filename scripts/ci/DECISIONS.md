@@ -2,6 +2,20 @@
 
 ---
 
+## ADR-019: The e2e browser runs in a network namespace of its own, with the application and storage addresses forwarded to it
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Context:** In the CI run the Playwright container shared the host network, so Chromium took the creation and the removal of Docker containers and networks by the other stages as a change of the network and aborted loads with `net::ERR_NETWORK_CHANGED`; one e2e test lost its stylesheet and failed on its click (the trace shows three aborted loads, the retry passed). Chromium has no switch for this: its network change watcher is built with an empty ignore list.
+
+**Decision:** The `e2e` step uses a runner container of its own, `ci-e2e-pw-runner`, created in the default network with IPv6 switched off, which joins the network of the e2e stack before the run and leaves it at the end of the step; `playwright/tcp-forward.js` forwards `localhost:18081` to the application and `localhost:19000` to the storage, so every address the application hands out and every test stay as they were. `ci-pw-runner` stays on the host network for the lint stage and a local run keeps the host network. The runner is created with IPv6 switched off, so that joining the network raises no address event in its own namespace.
+
+**Rejected alternatives:** Running `e2e` after the other stages (deterministic, about 12 minutes longer, rejected in ADR-017); reloading the page when a load fails (hides the cause); a Chromium launch option (none exists); an `LD_PRELOAD` shim that refuses netlink sockets (needs a compiler and a binary in the repository); a sysctl on the Docker host (outside the repository).
+
+---
+
 ## ADR-018: The CI run is sized to fit the Docker machine beside the other local stacks
 
 **Status:** Accepted

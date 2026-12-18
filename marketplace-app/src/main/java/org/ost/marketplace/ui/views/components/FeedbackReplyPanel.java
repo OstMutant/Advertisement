@@ -72,6 +72,7 @@ public class FeedbackReplyPanel extends Div
     @PostConstruct
     public FeedbackReplyPanel init() {
         addClassName("feedback-reply-panel");
+        setTestId("feedback-reply");
         return this;
     }
 

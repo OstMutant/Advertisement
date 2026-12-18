@@ -104,8 +104,18 @@
     gap: 4px;
 }
 
-.star-rating-field-star {
+.star-rating-field-radio {
+    display: inline-flex;
+    border-radius: 4px;
     cursor: pointer;
+}
+
+.star-rating-field-radio:focus-visible {
+    outline: 2px solid var(--app-accent-primary);
+    outline-offset: 2px;
+}
+
+.star-rating-field-star {
     width: 1.4rem;
     height: 1.4rem;
     color: var(--app-status-warning-accent);
@@ -227,8 +237,12 @@
 
 .moderation-profile-link {
     color: var(--app-text-primary);
-    text-decoration: underline;
     cursor: pointer;
+    font: inherit;
+}
+
+.moderation-profile-link::part(label) {
+    text-decoration: underline;
 }
 
 .moderation-actions {

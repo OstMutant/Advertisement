@@ -138,6 +138,7 @@ function exampleValue(schema) {
   }
 }
 
+/** Builds the pretty-printed JSON arguments of a tool from its input schema: every required property with an example value, optional ones only when the schema or its description gives a value. */
 export function exampleArguments(inputSchema) {
   const properties = (inputSchema && inputSchema.properties) || {};
   const required = (inputSchema && inputSchema.required) || [];
@@ -161,6 +162,7 @@ export function exampleArguments(inputSchema) {
   return JSON.stringify(template, null, 2);
 }
 
+/** The "Optional: name (type), ..." hint naming the optional properties that exampleArguments leaves out, or an empty string when there are none. */
 export function optionalHint(inputSchema) {
   const properties = (inputSchema && inputSchema.properties) || {};
   const required = (inputSchema && inputSchema.required) || [];
@@ -240,6 +242,7 @@ function showError(output, message) {
   output.replaceChildren(el("p", message, "tool-error"));
 }
 
+/** Fills the container with the tool catalog of the MCP endpoint (API key field, tool list, argument editors and results) and resolves to {fill({apiKey, ids})}. */
 export async function createCatalog(container, { endpoint }) {
   const client = createMcpClient({ endpoint });
   let apiKey = "";
@@ -290,6 +293,7 @@ export async function createCatalog(container, { endpoint }) {
   const list = el("div", undefined, "tool-list");
   const detail = el("section", undefined, "tool-detail");
   detail.hidden = true;
+  detail.dataset.testid = "tool-detail";
   container.append(list, detail);
   const cards = new Map();
   const bodies = new Map();
@@ -310,6 +314,7 @@ export async function createCatalog(container, { endpoint }) {
   for (const tool of tools) {
     const card = el("div", undefined, "flow-card tool-card");
     card.dataset.tool = tool.name;
+    card.dataset.testid = "tool-card";
     const open = el("button", undefined, "open");
     open.type = "button";
     open.setAttribute("aria-pressed", "false");

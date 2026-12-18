@@ -7,7 +7,7 @@
  * Env: None.
  * Input: required by _fixtures.js and the specs that seed data over REST.
  * Outputs: exports issueApiKeyViaApi, postViaApi, createProviderProfileViaApi, seedUsersViaApi,
- *   seedTaxonsViaApi, seedAdvertisementsViaApi.
+ *   seedTaxonsViaApi, createTaxon, seedAdvertisementsViaApi.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
 
@@ -99,6 +99,14 @@ async function seedTaxonsViaApi(request, apiKey, type, taxons) {
   return ids;
 }
 
+/** Creates one category or city through the REST API; names carry the run id, a city name ends in a word so typing it into the city combo box matches only itself. */
+async function createTaxon(request, adminKey, unique, type, labelEn, labelUk = labelEn) {
+  const suffix = type === 'CITY' ? ' city' : '';
+  const taxon = { nameEn: `${unique(labelEn)}${suffix}`, descriptionEn: `${labelEn} description`, nameUk: `${unique(labelUk)}${suffix}`, descriptionUk: `${labelUk} опис` };
+  const [id] = await seedTaxonsViaApi(request, adminKey, type, [taxon]);
+  return { id, name: taxon.nameEn, ...taxon };
+}
+
 /**
  * Creates many advertisements sequentially via POST /api/advertisements -- sequential (not
  * parallel) so each ad's created_at strictly increases in input order, matching the old
@@ -121,5 +129,5 @@ async function seedAdvertisementsViaApi(request, apiKey, ads) {
 }
 
 module.exports = {
-  issueApiKeyViaApi, postViaApi, createProviderProfileViaApi, seedUsersViaApi, seedTaxonsViaApi, seedAdvertisementsViaApi,
+  issueApiKeyViaApi, postViaApi, createProviderProfileViaApi, seedUsersViaApi, seedTaxonsViaApi, createTaxon, seedAdvertisementsViaApi,
 };

@@ -6,21 +6,23 @@
  *   removal and chip-count reads), and the length limit of the actor picker's search field;
  *   openTimelineOfActor opens the Timeline narrowed to one actor (and optionally one entity type) and waits for a matching row.
  * Usage: None -- a library only, required by spec files (see Input).
- * Uses: ./_helpers (screenshot, assertRightAligned), ./filter.flow (openQueryPanel, applyFilter, clearFilter, waitForVaadin).
+ * Uses: @playwright/test (expect), ./_helpers (screenshot, assertRightAligned), ./filter.flow (openQueryPanel, applyFilter, clearFilter, waitForVaadin).
  * Env: None.
  * Input: required by 03-marketplace-promotion-flow.spec.js, 05-marketplace-advertisement-flow.spec.js,
  *   06-seed-filter-sort-pagination.spec.js, 07-marketplace-delete-flow.spec.js.
- * Outputs: exports timelineRows, openTimelineTab, openTimelineFilter, closeTimelineFilter, assertFeedHasRow,
+ * Outputs: exports timelineRows, openTimelineTab, openTimelineFilter, closeTimelineFilter,
  *   assertTimelineHasRows, assertAllRowsHaveType, assertAllRowsHaveAction, assertActorPickerVisible,
  *   fillEntityType, fillActionType, fillActorPicker, runVerifyActorSearchLengthLimitFlow, removeActorChip,
- *   actorChipCount, openTimelineOfActor, TIMELINE_BLOCK, feedList, feedChanges, feedChangesItem, feedEditor,
- *   feedTime, feedRightGroup, feedAction, feedType.
+ *   actorChipCount, openTimelineOfActor, TIMELINE_BLOCK, feedChanges, feedChangesItem.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
 const { screenshot, assertRightAligned } = require('../_helpers');
-const { openQueryPanel, applyFilter, clearFilter, waitForVaadin } = require('./filter.flow');
+const { openQueryPanel, applyFilter, clearFilter, waitForVaadin, queryStatusBar, queryBlock, getRow } = require('./filter.flow');
+const { expect } = require('@playwright/test');
 
-const TIMELINE_BLOCK = '.timeline-query-block';
+const TIMELINE_BLOCK = 'timeline-query-block';
+
+const actorSearchField = page => page.getByRole('textbox').and(page.getByPlaceholder(/actor|виконавець/i));
 
 /**
  * Opens the Timeline tab and waits for the activity feed to render its first row.
@@ -51,16 +53,11 @@ async function openTimelineFilter(page) {
  * Returns: Promise<void>.
  */
 async function closeTimelineFilter(page) {
-  await page.locator('.query-status-bar:visible').click();
-  await page.locator(TIMELINE_BLOCK).waitFor({ state: 'hidden', timeout: 5000 });
+  await queryStatusBar(page).click();
+  await queryBlock(page, TIMELINE_BLOCK).waitFor({ state: 'hidden', timeout: 5000 });
 }
 
-/**
- * Asserts at least one feed row matches the given criteria (action/entityType/editor text).
- * Arguments: page, expect, { action, entityType, editor, screenshotName }.
- * Outputs: optional screenshot if screenshotName is given.
- * Returns: Promise<void>.
- */
+/** Asserts at least one feed row matches the given action, entity type and editor text. */
 async function assertFeedHasRow(page, expect, { action, entityType, editor, screenshotName } = {}) {
   await feedList(page).waitFor({ timeout: 8000 });
   const row = timelineRows(page, { action, entityType, text: editor });
@@ -85,11 +82,11 @@ async function assertTimelineHasRows(page, expect, { action, entityType, minCoun
   if (titleText) {
     await expect(
       rows.filter({ has: feedChanges(page).filter({ hasText: titleText }) }).first()
-    ).toBeVisible({ timeout: 5000 });
+    ).toBeVisible();
   }
   if (allFieldsText) {
     const row = rows.filter({ has: feedChanges(page).filter({ hasText: allFieldsText[0] }) }).first();
-    await expect(row).toBeVisible({ timeout: 5000 });
+    await expect(row).toBeVisible();
     const changes = feedChanges(row);
     for (const text of allFieldsText) {
       await expect(changes, `expected the full field dump to contain "${text}"`).toContainText(text);
@@ -97,9 +94,8 @@ async function assertTimelineHasRows(page, expect, { action, entityType, minCoun
   }
   if (actorText) {
     const row = rows.filter({ has: feedEditor(page).filter({ hasText: actorText }) }).first();
-    await expect(row).toBeVisible({ timeout: 5000 });
-    // Editor badge + timestamp are wrapped together and pushed flush right as one group.
-    // 12px tolerance covers .activity-feed-row's own 10px right padding.
+    await expect(row).toBeVisible();
+    // Badge and timestamp sit flush right as one group; 12px tolerance covers the row's 10px right padding.
     await assertRightAligned(expect, feedRightGroup(row), row, 12);
     const editorBox = await feedEditor(row).boundingBox();
     const timeBox = await feedTime(row).boundingBox();
@@ -109,7 +105,7 @@ async function assertTimelineHasRows(page, expect, { action, entityType, minCoun
   if (changesText) {
     await expect(
       rows.filter({ has: feedChanges(page).filter({ hasText: changesText }) }).first()
-    ).toBeVisible({ timeout: 5000 });
+    ).toBeVisible();
   }
   if (screenshotName) await screenshot(page, screenshotName);
 }
@@ -158,13 +154,24 @@ async function assertAllRowsHaveAction(page, expect, action, screenshotName) {
  * Returns: Promise<void>.
  */
 async function assertActorPickerVisible(page, expect, visible) {
-  const actorRow = page.locator(`${TIMELINE_BLOCK} .query-inline-row`)
-    .filter({ has: page.locator('.query-inline-label-sort', { hasText: /actor|виконавець/i }) });
+  const actorRow = getRow(page, TIMELINE_BLOCK, /actor|виконавець/i);
   if (visible) {
-    await expect(actorRow).toBeVisible({ timeout: 5000 });
+    await expect(actorRow).toBeVisible();
   } else {
-    await expect(actorRow).not.toBeVisible({ timeout: 5000 });
+    await expect(actorRow).toBeHidden();
   }
+}
+
+/** Selects one value from a multi-select combo of the Timeline filter, found by its test id. */
+async function pickTimelineComboValue(page, testId, value) {
+  const combo = queryBlock(page, TIMELINE_BLOCK).getByTestId(testId);
+  await combo.getByRole('combobox').click();
+  await expect(page.getByRole('listbox')).toBeVisible({ timeout: 8000 });
+  // Do NOT type to filter — typing empties the Vaadin overlay. Click the item by text directly.
+  await page.getByRole('option', { name: value }).first().waitFor({ timeout: 5000 });
+  await page.getByRole('option', { name: value }).first().click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('listbox')).toBeHidden();
 }
 
 /**
@@ -174,15 +181,7 @@ async function assertActorPickerVisible(page, expect, visible) {
  * Returns: Promise<void>.
  */
 async function fillEntityType(page, value) {
-  const combo = page.locator(`${TIMELINE_BLOCK} vaadin-multi-select-combo-box`).nth(0);
-  await combo.getByRole('combobox').click();
-  const overlay = page.locator('vaadin-multi-select-combo-box-overlay[opened]');
-  await overlay.waitFor({ state: 'visible', timeout: 8000 });
-  // Do NOT type to filter — typing empties the Vaadin overlay. Click the item by text directly.
-  await page.getByRole('option', { name: value }).first().waitFor({ timeout: 5000 });
-  await page.getByRole('option', { name: value }).first().click();
-  await page.keyboard.press('Escape');
-  await overlay.waitFor({ state: 'hidden', timeout: 5000 });
+  await pickTimelineComboValue(page, 'timeline-filter-entity-type', value);
 }
 
 /**
@@ -192,24 +191,12 @@ async function fillEntityType(page, value) {
  * Returns: Promise<void>.
  */
 async function fillActionType(page, value) {
-  const combo = page.locator(`${TIMELINE_BLOCK} vaadin-multi-select-combo-box`).nth(1);
-  await combo.getByRole('combobox').click();
-  const overlay = page.locator('vaadin-multi-select-combo-box-overlay[opened]');
-  await overlay.waitFor({ state: 'visible', timeout: 8000 });
-  await page.getByRole('option', { name: value }).first().waitFor({ timeout: 5000 });
-  await page.getByRole('option', { name: value }).first().click();
-  await page.keyboard.press('Escape');
-  await overlay.waitFor({ state: 'hidden', timeout: 5000 });
+  await pickTimelineComboValue(page, 'timeline-filter-action-type', value);
 }
 
-/**
- * Types text into the open actor picker dialog's search field and waits for the filtered grid.
- * Arguments: page, text.
- * Outputs: none.
- * Returns: Promise<void>.
- */
+/** Types text into the open actor picker dialog's search field and waits for the filtered grid. */
 async function searchActorPicker(page, text) {
-  await page.getByPlaceholder(/actor|виконавець/i).locator('input').fill(text);
+  await actorSearchField(page).fill(text);
   await page.getByRole('button', { name: /^(search|пошук)$/i }).click();
   await waitForVaadin(page);
 }
@@ -224,36 +211,17 @@ async function searchActorPicker(page, text) {
  */
 async function fillActorPicker(page, userName, { useSearch = false, narrowTo } = {}) {
   await page.getByRole('button', { name: /search user|знайти користувача/i }).click();
-  const dialog = page.locator('vaadin-dialog-overlay[opened]');
-  await dialog.waitFor({ state: 'visible', timeout: 5000 });
-  const cell = page.getByRole('gridcell', { name: new RegExp(`^${userName}$`) });
+  await expect(actorSearchField(page)).toBeVisible();
+  const cell =page.getByRole('gridcell', { name: new RegExp(`^${userName}$`) });
 
   if (narrowTo) await searchActorPicker(page, narrowTo);
 
   if (useSearch) {
-    // Server-side filter via the dialog's own search field narrows the grid to a handful of
-    // rows, all rendered without scrolling — needed when the target name isn't guaranteed to be
-    // alone in the virtualized grid (e.g. two boundary-test users sharing an identical 100-char
-    // name), where a row that's only partially scrolled into view can still report as "visible"
-    // to Playwright's actionability check while clipped by the grid's own overflow, silently
-    // missing the click. Selected globally rather than scoped through `dialog` — same reasoning
-    // as the grid below: Vaadin renders dialog content outside the overlay element's own subtree,
-    // so a `dialog.locator(...)`-scoped search times out even though the field is on screen.
-    // Only one `vaadin-text-field` exists on screen while the picker dialog is open (the rest of
-    // the query panel behind it uses combo-boxes/date fields, not a plain text field).
-    // The search is a server-side filter round-trip, so the helper waits for the re-render before the lookup below.
+    // Narrow the picker grid with its search field so the target row renders without scrolling; found globally because Vaadin renders dialog content outside the overlay's subtree.
     await searchActorPicker(page, userName);
   } else {
-    // The grid virtualizes rows and lazy-loads beyond its first data-provider page (Vaadin's
-    // default page size is 50) — a target further down the name-sorted list won't be in the DOM
-    // yet. Scroll the grid's virtual scroller in increasing steps until the row appears or a
-    // reasonable number of attempts is exhausted. Each scroll step waits on the grid's own
-    // rendering completion (a frame + microtask flush) rather than a fixed timer.
-    // Only one grid exists on screen while the picker dialog is open — select it directly rather
-    // than scoping through `vaadin-dialog-overlay[opened]`: the grid is not a CSS descendant of
-    // the overlay element itself (Vaadin renders dialog content outside that direct subtree),
-    // confirmed by a scoped-vs-global locator count check.
-    const grid = page.locator('vaadin-grid');
+    // The grid virtualizes rows, so scroll its virtual scroller until the target row appears; found globally for the same dialog-subtree reason.
+    const grid = page.getByTestId('user-picker-grid');
     for (let index = 10; index <= 200 && (await cell.count()) === 0; index += 10) {
       await grid.evaluate((el, idx) => {
         el.scrollToIndex(idx);
@@ -265,7 +233,7 @@ async function fillActorPicker(page, userName, { useSearch = false, narrowTo } =
   await cell.first().waitFor({ timeout: 8000 });
   await cell.first().scrollIntoViewIfNeeded();
   await cell.first().click();
-  await dialog.waitFor({ state: 'hidden', timeout: 5000 });
+  await expect(actorSearchField(page)).toBeHidden();
 }
 
 /**
@@ -276,16 +244,15 @@ async function fillActorPicker(page, userName, { useSearch = false, narrowTo } =
  */
 async function runVerifyActorSearchLengthLimitFlow(page, expect) {
   await page.getByRole('button', { name: /search user|знайти користувача/i }).click();
-  const dialog = page.locator('vaadin-dialog-overlay[opened]');
-  await dialog.waitFor({ state: 'visible', timeout: 5000 });
-  const searchField = page.getByPlaceholder(/actor|виконавець/i).locator('input');
+  await expect(actorSearchField(page)).toBeVisible();
+  const searchField = actorSearchField(page);
   await searchField.fill('a'.repeat(300));
   await expect(searchField).toHaveValue('a'.repeat(255));
   // The first Escape clears the field (its clear button is on), the second closes the dialog.
   await page.keyboard.press('Escape');
   await expect(searchField).toHaveValue('');
   await page.keyboard.press('Escape');
-  await dialog.waitFor({ state: 'hidden', timeout: 5000 });
+  await expect(searchField).toBeHidden();
 }
 
 /**
@@ -295,11 +262,9 @@ async function runVerifyActorSearchLengthLimitFlow(page, expect) {
  * Returns: Promise<void>.
  */
 async function removeActorChip(page, userName) {
-  const chip = page.locator('.user-picker-chip').filter({ hasText: userName });
+  const chip = page.getByTestId('user-picker-chip').filter({ hasText: userName });
   await chip.getByRole('button', { name: /^(remove|видалити)$/i }).click();
-  // Removal is a server round-trip (CustomField.setModelValue -> re-render), same as any other
-  // Vaadin button click -- without this the immediately-following chip-count read can observe
-  // stale DOM, unlike fillActorPicker's selection which already waits on the dialog closing.
+  // Removal is a server round-trip, so the chip count is read only after it settles.
   await waitForVaadin(page);
 }
 
@@ -310,7 +275,7 @@ async function removeActorChip(page, userName) {
  * Returns: Promise<number>.
  */
 function actorChipCount(page) {
-  return page.locator('.user-picker-chip').count();
+  return page.getByTestId('user-picker-chip').count();
 }
 
 /**
@@ -422,7 +387,7 @@ function feedAction(scope, type) {
 }
 
 /**
- * The entity-type labels of the given type (lower case, underscores as hyphens), inside the given scope.
+ * The entity-type labels of the given type (underscores as hyphens), inside the given scope.
  * Globals: none.
  * Arguments: see the @param lines below.
  * Outputs: none; builds a locator without querying the page.
@@ -455,18 +420,11 @@ function timelineRows(page, { action, entityType, text } = {}) {
 
 module.exports = {
   timelineRows,
-  feedList,
   feedChanges,
   feedChangesItem,
-  feedEditor,
-  feedTime,
-  feedRightGroup,
-  feedAction,
-  feedType,
   openTimelineTab,
   openTimelineFilter,
   closeTimelineFilter,
-  assertFeedHasRow,
   assertTimelineHasRows,
   assertAllRowsHaveType,
   assertAllRowsHaveAction,

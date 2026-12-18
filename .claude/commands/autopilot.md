@@ -164,8 +164,8 @@ Steps:
    Any autonomous decision made while fixing a finding or failure in any of 4a/4b/4d gets recorded
    in the task file, not just the final report.
 
-5. **Task lifecycle.** If the task closes a backlog task, move it to `backlog/completed/tasks/`,
-   drop its `BACKLOG.md` row, and add the one-line archive entry.
+5. **Task lifecycle.** If the task closes a backlog task, close it as
+   `.claude/rules/backlog-tasks.md` "Task Lifecycle" defines.
 
 6. **One final report, comprehensive but human — no file-by-file diff table.** When the whole
    chain above is done (or genuinely blocked on something outside the plan), report once: what was

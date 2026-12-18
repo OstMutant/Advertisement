@@ -63,7 +63,8 @@
 .card-lightbox__thumb {
     width: 64px;
     height: 64px;
-    object-fit: cover;
+    padding: 0;
+    background: none;
     border-radius: var(--lumo-border-radius-s);
     cursor: pointer;
     opacity: 0.6;
@@ -71,11 +72,23 @@
     transition: opacity 0.15s, border-color 0.15s;
 }
 
+.card-lightbox__thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: inherit;
+}
+
+.card-lightbox__thumb:focus-visible {
+    outline: 2px solid white;
+    outline-offset: 2px;
+}
+
 .card-lightbox__thumb:hover {
     opacity: 1;
 }
 
-.card-lightbox__thumb--active {
+.card-lightbox__thumb[aria-current="true"] {
     opacity: 1;
     border-color: white;
 }

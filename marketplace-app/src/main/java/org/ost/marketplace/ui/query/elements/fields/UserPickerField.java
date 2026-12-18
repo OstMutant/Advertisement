@@ -127,6 +127,7 @@ public class UserPickerField extends CustomField<Set<UserDto>>
 
         Div chip = new Div(nameSpan, removeButton);
         chip.addClassName("user-picker-chip");
+        chip.setTestId("user-picker-chip");
         return chip;
     }
 
@@ -142,6 +143,7 @@ public class UserPickerField extends CustomField<Set<UserDto>>
         searchField.setWidthFull();
 
         Grid<UserDto> grid = new Grid<>();
+        grid.setTestId("user-picker-grid");
 
         grid.addColumn(UserDto::name).setHeader(i18nService.get(TIMELINE_SORT_ACTOR));
         grid.setWidthFull();

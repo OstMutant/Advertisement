@@ -26,7 +26,7 @@
 #   --workers <n>         forwarded to Playwright's own --workers, overrides the config's worker count
 #   --repeat-each <n>     forwarded to Playwright's own --repeat-each, runs every selected test n times
 # Uses: bash, docker, curl, npx playwright (inside pw-runner), npx eslint (inside pw-runner, --lint
-#   only), playwright/shot.js (inside pw-runner, --shot only), scripts/deploy-and-run/reset.sh (DB reset, only when the DB actually has data),
+#   only), playwright/shot.js (inside pw-runner, --shot only), playwright/tcp-forward.js (inside pw-runner, only when PW_FORWARD is set), scripts/deploy-and-run/reset.sh (DB reset, only when the DB actually has data),
 #   scripts/utils/agentic-output.sh (emit_agentic_success_block/emit_agentic_error_block), scripts/utils/project-label.sh,
 #   scripts/utils/env-file.sh (read_env_value),
 #   scripts/utils/session-id.sh (write_session_info), scripts/utils/docker-pull-retry.sh (docker_pull_missing_retry),
@@ -34,6 +34,9 @@
 # Env: APP_URL (default http://localhost:8081), APP_CONTAINER (marketplace-app), PW_CONTAINER
 #   (pw-runner), DB_PORT (5432), DB_USER (experiments_user), DB_NAME (experiments) -- all
 #   overridable, used by the CI runner's e2e step for its isolated e2e stack.
+#   PW_NETWORK (default host) -- host keeps pw-runner on the network of the host; any other network gives it a network namespace of its own
+#   with IPv6 switched off, joined to that network; PW_FORWARD (default empty) -- listen:host:port pairs that tcp-forward.js forwards
+#   inside pw-runner for a PW_NETWORK other than host.
 #   TEST_REPORTS_VOLUME (default test-reports) -- the Docker volume mounted at /reports of pw-runner.
 #   ADMIN_EMAIL, ADMIN_PASSWORD (default: the repo-root .env values) -- forwarded into the
 #   pw-runner container for the adminEn test user.
@@ -58,6 +61,7 @@
 #   path, so never subject to the docker-desktop-bind-mounts issue documented in
 #   .claude/nav/adr-index.md) -- then copied out via `docker cp`; the same volume can also be inspected
 #   directly at any time, e.g. `docker exec pw-runner cat /reports/playwright-log/orchestrator.log`.
+#   The marketplace-app container's log of the run (docker logs --since the start of the run) at scripts/logs/playwright/app.log.
 #   Restarts marketplace-app if the DB needed a reset. --lint produces no HTML report/run.log --
 #   ESLint output goes straight to stdout; it installs the package.json devDependencies and leaves
 #   the scratch directories /lint (e2e lint) and /lint-page (page lint, the joined page script) in pw-runner. --shot produces no HTML report/run.log either -- only
@@ -123,18 +127,29 @@ DB_NAME="${DB_NAME:-experiments}"
 PLAYWRIGHT_VERSION="1.66.0"
 PLAYWRIGHT_IMAGE="mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-jammy"
 
+PW_NETWORK="${PW_NETWORK:-host}"
+PW_HOST_MODE=$([ "$PW_NETWORK" = host ] && echo true || echo false)
+PW_NETWORK_ARG="--sysctl net.ipv6.conf.all.disable_ipv6=1 --sysctl net.ipv6.conf.default.disable_ipv6=1"
+$PW_HOST_MODE && PW_NETWORK_ARG="--network host"
+if docker inspect "$PW_CONTAINER" &>/dev/null && [ "$(docker inspect -f '{{eq .HostConfig.NetworkMode "host"}}' "$PW_CONTAINER")" != "$PW_HOST_MODE" ]; then
+  docker rm -f "$PW_CONTAINER"
+fi
+
 # ── Reuse pw-runner if running, else start it, before the app/DB checks so log_orchestrator can write from the first message ──
 docker_pull_missing_retry "$PLAYWRIGHT_IMAGE"
 if ! docker inspect "$PW_CONTAINER" &>/dev/null; then
-  docker run -d --name "$PW_CONTAINER" --label "$PROJECT_LABEL" --network host -v "${TEST_REPORTS_VOLUME:-test-reports}:/reports" "$PLAYWRIGHT_IMAGE" sleep 86400
+  docker run -d --name "$PW_CONTAINER" --label "$PROJECT_LABEL" $PW_NETWORK_ARG -v "${TEST_REPORTS_VOLUME:-test-reports}:/reports" "$PLAYWRIGHT_IMAGE" sleep 86400
 else
   PW_STATUS=$(docker inspect -f '{{.State.Status}}' "$PW_CONTAINER" 2>/dev/null)
   if [ "$PW_STATUS" != "running" ]; then
     docker rm -f "$PW_CONTAINER"
-    docker run -d --name "$PW_CONTAINER" --label "$PROJECT_LABEL" --network host -v "${TEST_REPORTS_VOLUME:-test-reports}:/reports" "$PLAYWRIGHT_IMAGE" sleep 86400
+    docker run -d --name "$PW_CONTAINER" --label "$PROJECT_LABEL" $PW_NETWORK_ARG -v "${TEST_REPORTS_VOLUME:-test-reports}:/reports" "$PLAYWRIGHT_IMAGE" sleep 86400
   fi
 fi
 docker exec "$PW_CONTAINER" sh -c "mkdir -p /reports/playwright-log" >/dev/null 2>&1 || true
+
+# A runner outside the host network joins the network of the stack; joining an attached network again is harmless.
+if ! $PW_HOST_MODE; then docker network connect "$PW_NETWORK" "$PW_CONTAINER" 2>/dev/null || true; fi
 
 #######################################
 # Appends one progress message to orchestrator.log in the test-reports volume, so it outlives the terminal.
@@ -311,12 +326,28 @@ docker exec "$PW_CONTAINER" bash -c "rm -rf /tmp/e2e /tmp/playwright.config.js /
 sync_e2e_files /tmp
 docker cp "$ROOT/playwright/playwright.config.js" "$PW_CONTAINER":/tmp/
 
+# ── Forward the application and storage addresses into a pw-runner that has a network namespace of its own ──
+if [ -n "${PW_FORWARD:-}" ]; then
+  docker cp "$ROOT/playwright/tcp-forward.js" "$PW_CONTAINER":/tmp/
+  docker exec "$PW_CONTAINER" bash -c 'pkill -f tcp-forward.js || true'
+  docker exec -d "$PW_CONTAINER" node /tmp/tcp-forward.js $PW_FORWARD
+  for FORWARD_SPEC in $PW_FORWARD; do
+    FORWARD_PORT="${FORWARD_SPEC%%:*}"
+    for _ in $(seq 1 20); do
+      docker exec "$PW_CONTAINER" bash -c "exec 3<>/dev/tcp/127.0.0.1/$FORWARD_PORT" 2>/dev/null && break
+      sleep 1
+    done
+  done
+fi
+
 # ── Build run command (APP_URL is forwarded explicitly because playwright.config.js reads the container's env, not this shell's) ──
 ADMIN_PASSWORD="${ADMIN_PASSWORD:-$(read_env_value ADMIN_PASSWORD)}"
 PW_WORKERS="${PW_WORKERS:-$(read_env_value PW_WORKERS)}"
 PW_ENV="PLAYWRIGHT_BROWSERS_PATH=/ms-playwright APP_URL=$(printf '%q' "$APP_URL") ADMIN_EMAIL=$(printf '%q' "$ADMIN_EMAIL") ADMIN_PASSWORD=$(printf '%q' "$ADMIN_PASSWORD") PW_WORKERS=$(printf '%q' "$PW_WORKERS")"
 [ -n "$UX" ]   && PW_ENV="$PW_ENV PW_SCREENSHOTS=1"
 [ -n "$FULL" ] && PW_ENV="$PW_ENV PW_FULL=1"
+
+RUN_STARTED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
 # run.log is written to /reports/playwright-log, not /reports/playwright, whose folder the HTML reporter clears on finalize.
 RUN_LOG="$ROOT/scripts/logs/playwright/run.log"
@@ -355,6 +386,7 @@ EXIT_CODE=$?
 docker cp "$PW_CONTAINER":/reports/playwright/. "$ROOT/playwright/pw-report/" 2>/dev/null && \
   echo "HTML report: $ROOT/playwright/pw-report/index.html"
 docker cp "$PW_CONTAINER":/reports/playwright-log/. "$ROOT/scripts/logs/playwright/" 2>/dev/null
+docker logs --since "$RUN_STARTED" "$APP_CONTAINER" > "$ROOT/scripts/logs/playwright/app.log" 2>&1 || true
 write_session_info "$ROOT/scripts/logs/playwright" playwright
 
 if [ "$EXIT_CODE" -ne 0 ]; then

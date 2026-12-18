@@ -135,7 +135,7 @@ public class AuditChangeFormatter {
         for (int i = 0; i < items.size(); i++) {
             if (i > 0) valueSpan.getElement().appendChild(Element.createText(LIST_SEPARATOR));
             ChangeEntry.ListChange.Item item = items.get(i);
-            valueSpan.getElement().appendChild(item.deleted() ? new Element("s").setText(item.text()) : Element.createText(item.text()));
+            valueSpan.getElement().appendChild(item.deleted() ? new Element("del").setText(item.text()) : Element.createText(item.text()));
         }
         parent.add(valueSpan);
     }

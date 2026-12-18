@@ -14,11 +14,13 @@
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
 const { expect } = require('@playwright/test');
-const { visibleOverlay } = require('../_helpers');
+const { visibleOverlay, breadcrumbBack, closeButton } = require('../_helpers');
+
+const ACTIVITY_BUTTON_NAME = /^(Activity|Активність)$/;
 
 /**
- * Opens the shared nested history overlay (EntityActivityOverlay) via a domain-specific icon
- * button selector (e.g. '.advertisement-history-button'). Returns the history list
+ * Opens the shared nested history overlay (EntityActivityOverlay) with the Activity button of the
+ * overlay on screen -- every domain names that button the same. Returns the history list
  * locator scoped inside the nested overlay -- always the same DOM location regardless of domain,
  * since the overlay is a single global singleton, not nested inside the domain's own overlay.
  * Globals: none.
@@ -26,11 +28,10 @@ const { visibleOverlay } = require('../_helpers');
  * Outputs: none; clicks the open button and waits for the overlay to become visible.
  * Returns: the Locator of the entity-activity list inside the overlay.
  * @param {import('@playwright/test').Page} page
- * @param {string} openButtonSelector CSS selector for the domain-specific history icon button.
  * @returns {Promise<import('@playwright/test').Locator>} the history list locator.
  */
-async function openEntityActivity(page, openButtonSelector) {
-  await page.locator(openButtonSelector).click();
+async function openEntityActivity(page) {
+  await visibleOverlay(page).getByRole('button', { name: ACTIVITY_BUTTON_NAME }).click();
   await activityOverlay(page).waitFor({ timeout: 8000 });
   return activityListIn(page);
 }
@@ -53,12 +54,12 @@ async function openEntityActivity(page, openButtonSelector) {
 async function closeEntityActivity(page, via = 'parent') {
   const overlay = activityOverlay(page);
   if (!(await overlay.isVisible().catch(() => false))) return;
-  const selector = {
-    x: '.entity-activity-close-button',
-    parent: '.entity-activity-breadcrumb-parent',
-    outer: '.entity-activity-breadcrumb-step:first-child',
+  const control = {
+    x: closeButton(overlay),
+    parent: breadcrumbBack(overlay).last(),
+    outer: breadcrumbBack(overlay).first(),
   }[via];
-  await page.locator(selector).click();
+  await control.click();
   await overlay.waitFor({ state: 'hidden', timeout: 8000 });
   if (via === 'outer') {
     await visibleOverlay(page).waitFor({ state: 'hidden', timeout: 8000 });
@@ -179,12 +180,12 @@ function activityValueToggle(scope) {
  * Globals: none.
  * Arguments: see the @param lines below.
  * Outputs: none; builds a locator without querying the page.
- * Returns: the Locator of the '.entity-activity-overlay.overlay--visible' elements inside the scope.
+ * Returns: the Locator of the visible entity activity overlay elements inside the scope.
  * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
  * @returns {import('@playwright/test').Locator}
  */
 function activityOverlay(scope) {
-  return scope.locator('.entity-activity-overlay.overlay--visible');
+  return scope.getByTestId('entity-activity-overlay').filter({ visible: true });
 }
 
 /**

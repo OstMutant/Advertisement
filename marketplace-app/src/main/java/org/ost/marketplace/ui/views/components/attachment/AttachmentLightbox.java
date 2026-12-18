@@ -7,12 +7,12 @@ import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.IFrame;
 import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.icon.VaadinIcon;
-import com.vaadin.flow.dom.Element;
 import com.vaadin.flow.spring.annotation.SpringComponent;
 import lombok.RequiredArgsConstructor;
 import org.ost.marketplace.services.i18n.I18nService;
 import org.ost.marketplace.ui.core.Configurable;
 import org.ost.marketplace.ui.views.components.buttons.UiIconButton;
+import org.ost.marketplace.ui.views.utils.FocusTrapUtil;
 import org.ost.marketplace.ui.views.utils.LightboxUtil;
 import org.ost.platform.attachment.dto.AttachmentItemDto;
 import org.ost.platform.attachment.model.AttachmentMediaContentType;
@@ -41,6 +41,9 @@ public class AttachmentLightbox extends Div implements Configurable<AttachmentLi
     @Override
     public AttachmentLightbox configure(Parameters p) {
         addClassName("attachment-lightbox");
+        getElement().setAttribute("role", "dialog");
+        getElement().setAttribute("aria-modal", "true");
+        getElement().setAttribute("aria-label", i18nService.get(ATTACHMENT_LIGHTBOX_TITLE));
         AttachmentItemDto attachment = p.attachment();
 
         UiIconButton closeBtn = new UiIconButton(i18nService.get(ATTACHMENT_LIGHTBOX_CLOSE_TOOLTIP), VaadinIcon.CLOSE.create());
@@ -54,11 +57,11 @@ public class AttachmentLightbox extends Div implements Configurable<AttachmentLi
             addClickListener(_ -> close());
             add(closeBtn, iframe);
         } else if (AttachmentMediaContentType.isUploadedVideo(ct)) {
-            Element videoEl = buildVideoElement(attachment);
+            LightboxVideo video = buildVideo(attachment);
             Div videoWrapper = new Div();
-            videoWrapper.getElement().appendChild(videoEl);
+            videoWrapper.add(video);
             videoWrapper.getElement().addEventListener(CLICK_EVENT, _ -> {}).addEventData(STOP_PROPAGATION);
-            closeAction = () -> { videoEl.executeJs("this.pause(); this.src='';"); removeFromParent(); };
+            closeAction = () -> { video.getElement().executeJs("this.pause(); this.src='';"); removeFromParent(); };
             addClickListener(_ -> close());
             add(closeBtn, videoWrapper);
         } else {
@@ -75,11 +78,13 @@ public class AttachmentLightbox extends Div implements Configurable<AttachmentLi
             escShortcut = Shortcuts.addShortcutListener(ui, this::close, Key.ESCAPE);
             getElement().executeJs(
                     "window.__lightboxTrigger = document.activeElement; $0.focus();", closeBtn.getElement());
+            FocusTrapUtil.install(this);
         }));
         return this;
     }
 
     private void close() {
+        FocusTrapUtil.remove(this);
         if (escShortcut != null) {
             escShortcut.remove();
             escShortcut = null;
@@ -91,17 +96,19 @@ public class AttachmentLightbox extends Div implements Configurable<AttachmentLi
 
     private static IFrame buildIFrame(AttachmentItemDto attachment) {
         IFrame iframe = new IFrame(LightboxUtil.resolveEmbedUrl(attachment));
+        iframe.setTestId("lightbox-iframe");
         iframe.addClassName("attachment-lightbox__iframe");
         LightboxUtil.applyEmbedIframeAttributes(iframe, LightboxUtil.isYoutube(attachment));
         iframe.getElement().addEventListener(CLICK_EVENT, _ -> {}).addEventData(STOP_PROPAGATION);
         return iframe;
     }
 
-    private static Element buildVideoElement(AttachmentItemDto attachment) {
-        Element videoEl = new Element("video");
-        videoEl.setAttribute("controls", "");
-        videoEl.setAttribute("src", attachment.url());
-        videoEl.getClassList().add("attachment-lightbox__video");
-        return videoEl;
+    private static LightboxVideo buildVideo(AttachmentItemDto attachment) {
+        LightboxVideo video = new LightboxVideo();
+        video.setTestId("lightbox-video");
+        video.getElement().setAttribute("controls", "");
+        video.getElement().setAttribute("src", attachment.url());
+        video.getElement().getClassList().add("attachment-lightbox__video");
+        return video;
     }
 }

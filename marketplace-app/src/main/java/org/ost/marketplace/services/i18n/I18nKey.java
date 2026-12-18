@@ -295,6 +295,7 @@ public enum I18nKey {
     ADVERTISEMENT_CARD_BUTTON_EDIT("advertisement.card.button.edit"),
     ADVERTISEMENT_CARD_BUTTON_DELETE("advertisement.card.button.delete"),
     ADVERTISEMENT_CARD_BUTTON_SHARE("advertisement.card.button.share"),
+    ADVERTISEMENT_CARD_THUMBNAIL_OPEN("advertisement.card.thumbnail.open"),
     ADVERTISEMENT_CARD_NOTIFICATION_MEDIA_UNAVAILABLE("advertisement.card.notification.media.unavailable"),
     ADVERTISEMENT_CARD_NOTIFICATION_LINK_COPIED("advertisement.card.notification.link.copied"),
 
@@ -313,6 +314,8 @@ public enum I18nKey {
     ATTACHMENT_LIGHTBOX_CLOSE_TOOLTIP("attachment.lightbox.close.tooltip"),
     ATTACHMENT_LIGHTBOX_PREV_TOOLTIP("attachment.lightbox.prev.tooltip"),
     ATTACHMENT_LIGHTBOX_NEXT_TOOLTIP("attachment.lightbox.next.tooltip"),
+    ATTACHMENT_LIGHTBOX_TITLE("attachment.lightbox.title"),
+    ATTACHMENT_LIGHTBOX_STRIP_LABEL("attachment.lightbox.strip.label"),
     ATTACHMENT_VIDEO_ADD_TOOLTIP("attachment.video.add.tooltip"),
     ATTACHMENT_GALLERY_REMOVE_TOOLTIP("attachment.gallery.remove.tooltip"),
 
@@ -404,6 +407,7 @@ public enum I18nKey {
 
     LOCALE_ENGLISH("locale.english"),
     LOCALE_UKRAINIAN("locale.ukrainian"),
+    LOCALE_SELECTOR_LABEL("locale.selector.label"),
 
     // === Overlay Dirty Guard ===
     OVERLAY_UNSAVED_TITLE("overlay.unsaved.title"),
@@ -413,6 +417,10 @@ public enum I18nKey {
 
     // === Overlay Breadcrumb ===
     OVERLAY_BREADCRUMB_VIEW("overlay.breadcrumb.view"),
+    OVERLAY_BREADCRUMB_LABEL("overlay.breadcrumb.label"),
+
+    // === Overlay Header Buttons ===
+    OVERLAY_BUTTON_CLOSE("overlay.button.close"),
 
     // === Overlay Post-Save Refetch ===
     OVERLAY_POST_SAVE_REFRESH_FAILED("overlay.postSave.refreshFailed"),
@@ -590,6 +598,7 @@ public enum I18nKey {
     FEEDBACK_FORM_BUTTON_DISCARD("feedback.form.button.discard"),
     FEEDBACK_FORM_BUTTON_CLOSE("feedback.form.button.close"),
     FEEDBACK_FORM_FIELD_RATING("feedback.form.field.rating"),
+    FEEDBACK_FORM_RATING_STAR("feedback.form.rating.star"),
     FEEDBACK_FORM_FIELD_TEXT("feedback.form.field.text"),
     FEEDBACK_NOTIFICATION_SAVED("feedback.notification.saved"),
     FEEDBACK_COMMENT_FIELD_TEXT("feedback.comment.field.text"),

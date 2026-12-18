@@ -29,7 +29,7 @@ public class CardMediaLightbox {
         int[] idx = {startIndex};
 
         CardLightboxViewer viewer = viewerFactory.get();
-        CardLightboxStrip  strip  = new CardLightboxStrip(attachments);
+        CardLightboxStrip  strip  = new CardLightboxStrip(attachments, i18nService.get(ATTACHMENT_LIGHTBOX_STRIP_LABEL));
         strip.onSelect(fi -> { idx[0] = fi; navigate(viewer, strip, attachments, fi); });
 
         viewer.onPrev(() -> { idx[0] = (idx[0] - 1 + attachments.size()) % attachments.size(); navigate(viewer, strip, attachments, idx[0]); });
@@ -41,7 +41,7 @@ public class CardMediaLightbox {
         content.setPadding(false);
         content.setAlignItems(FlexComponent.Alignment.CENTER);
 
-        CardLightboxDialog dialog = new CardLightboxDialog();
+        CardLightboxDialog dialog = new CardLightboxDialog(i18nService.get(ATTACHMENT_LIGHTBOX_TITLE));
         UiIconButton closeBtn = new UiIconButton(i18nService.get(ATTACHMENT_LIGHTBOX_CLOSE_TOOLTIP), VaadinIcon.CLOSE.create());
         closeBtn.addClickListener(_ -> dialog.close());
         closeBtn.addClassName("card-lightbox__close");

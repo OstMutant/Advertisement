@@ -42,11 +42,13 @@ public class UserQueryBlock extends QueryBlock<UserFilterDto> {
     private void initLayout() {
         queryActionBlock = new QueryActionBlock(i18nService);
         addClassName("user-query-block");
+        setTestId("user-query-block");
         setVisible(false);
 
         // Id row
         QueryLongField idMinField = new QueryLongField(
                 i18nService.get(USER_FILTER_ID_MIN), i18nService.get(USER_FILTER_ID_INVALID_NUMBER));
+        idMinField.setTestId("user-filter-id-min");
         QueryLongField idMaxField = new QueryLongField(
                 i18nService.get(USER_FILTER_ID_MAX), i18nService.get(USER_FILTER_ID_INVALID_NUMBER));
         filterRow(i18nService, i18nService.get(USER_SORT_ID), idMinField, idMaxField,
@@ -63,21 +65,22 @@ public class UserQueryBlock extends QueryBlock<UserFilterDto> {
         // Role row
         QueryMultiSelectComboField<Role> roleField =
                 new QueryMultiSelectComboField<>(i18nService.get(USER_FILTER_ROLE_ANY), Role.values());
+        roleField.setTestId("user-filter-role");
         filterRow(i18nService, i18nService.get(USER_SORT_ROLE), roleField, UserSortMeta.ROLE, UserFilterMeta.ROLES);
 
         // Created date row
         QueryDateTimeField createdStart = new QueryDateTimeField(
-                i18nService.get(USER_FILTER_DATE_CREATED_START), i18nService.get(USER_FILTER_TIME_CREATED_START), false);
+                i18nService.get(USER_FILTER_DATE_CREATED_START), i18nService.get(USER_FILTER_TIME_CREATED_START), false, "query-created-start");
         QueryDateTimeField createdEnd = new QueryDateTimeField(
-                i18nService.get(USER_FILTER_DATE_CREATED_END), i18nService.get(USER_FILTER_TIME_CREATED_END), true);
+                i18nService.get(USER_FILTER_DATE_CREATED_END), i18nService.get(USER_FILTER_TIME_CREATED_END), true, "query-created-end");
         filterRow(i18nService, i18nService.get(USER_SORT_CREATED), createdStart, createdEnd,
                 UserSortMeta.CREATED_AT, UserFilterMeta.CREATED_AT_START, UserFilterMeta.CREATED_AT_END);
 
         // Updated date row
         QueryDateTimeField updatedStart = new QueryDateTimeField(
-                i18nService.get(USER_FILTER_DATE_UPDATED_START), i18nService.get(USER_FILTER_TIME_UPDATED_START), false);
+                i18nService.get(USER_FILTER_DATE_UPDATED_START), i18nService.get(USER_FILTER_TIME_UPDATED_START), false, "query-updated-start");
         QueryDateTimeField updatedEnd = new QueryDateTimeField(
-                i18nService.get(USER_FILTER_DATE_UPDATED_END), i18nService.get(USER_FILTER_TIME_UPDATED_END), true);
+                i18nService.get(USER_FILTER_DATE_UPDATED_END), i18nService.get(USER_FILTER_TIME_UPDATED_END), true, "query-updated-end");
         filterRow(i18nService, i18nService.get(USER_SORT_UPDATED), updatedStart, updatedEnd,
                 UserSortMeta.UPDATED_AT, UserFilterMeta.UPDATED_AT_START, UserFilterMeta.UPDATED_AT_END);
 

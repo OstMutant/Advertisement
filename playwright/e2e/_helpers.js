@@ -2,16 +2,17 @@
  * Description: Shared Playwright test library -- test-user fixtures, media constants, overlay/
  *   notification wait helpers, a screenshot helper gated on PW_SCREENSHOTS, single-value field
  *   assertions for cards/overlays, field presence/absence/vertical-order assertions,
- *   computed-style/geometry assertions, and a writer of small seeded PNG files. Required by most spec files
+ *   computed-style/geometry assertions, and a writer and a buffer builder of small seeded PNG images. Required by most spec files
  *   and flow files of this suite.
  * Usage: None -- a library only, never run directly.
  * Uses: @playwright/test (test, expect), Node's fs and zlib modules.
  * Env: PW_SCREENSHOTS -- when unset/falsy, screenshot() is a no-op; when set, it attaches a
- *   full-page-false PNG screenshot to the current test's report.
+ *   full-page-false PNG screenshot to the current test's report. ADMIN_EMAIL, ADMIN_PASSWORD -- override
+ *   the e-mail and password of TEST_USERS.adminEn.
  * Input: None.
  * Outputs: exports test, expect, TEST_USERS, YT_URL, stubYoutubeEmbed, accountOverlay, waitForOverlayClosed,
- *   closeOverlay, visibleOverlay, notification, notificationContainer, paginationCount, closeNotification, clickDialogButton, screenshot, writeAvatarPng, assertCardHasText, assertOverlayHasText,
- *   assertComputedColor, assertRightAligned, assertAbsent, assertVerticalOrder, isBehindIngress. TEST_USERS holds only
+ *   closeOverlay, visibleOverlay, breadcrumb, breadcrumbBack, closeButton, cancelButton, notification, paginationCount, closeNotification, dismissNotification, assertInSitemap, screenshot, writeAvatarPng, avatarPngBuffer, assertCardHasText, assertOverlayHasText,
+ *   assertComputedColor, assertRightAligned, assertAbsent, assertVerticalOrder, isBehindIngress, overlayCardHeader, categoryChips, cityChips. TEST_USERS holds only
  *   adminEn -- admin.en@example.com, ADMIN, en, password "password" (ADMIN_EMAIL and ADMIN_PASSWORD
  *   override the e-mail and password) -- the administrator the application creates once on an empty
  *   database, logged in by the setup project; every other account is created by the fixtures in ./_fixtures.
@@ -61,31 +62,23 @@ async function waitForOverlayClosed(page, timeout = 10000) {
  * @returns {Promise<void>}
  */
 async function closeOverlay(page) {
-  // Scoped to the currently-visible overlay -- more than one *Overlay component (e.g. a
-  // header-level overlay plus a nested one) can be initialized in the DOM at once, though only
-  // one is ever ".overlay--visible" at a time.
-  await page.locator('.base-overlay.overlay--visible .overlay__breadcrumb-back').click();
-  await waitForOverlayClosed(page).catch(() => {});
+  // Closes the overlay on screen and waits for that very overlay to hide, so the base overlay under a nested one may stay open.
+  const overlay = visibleOverlay(page);
+  const overlayId = await overlay.getAttribute('data-testid');
+  await breadcrumbBack(overlay).click();
+  await expect(page.getByTestId(overlayId)).toBeHidden();
 }
 
 // ── Notification helpers ──────────────────────────────────────────────────────
 
 /**
- * The Vaadin notification cards inside the scope; not getByRole('alert'), which also matches field error messages.
+ * The notifications shown by the application, one per toast, found by the test id of their content; not
+ * getByRole('alert'), which Vaadin sets on every toast card and which also matches field error messages.
  * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
  * @returns {import('@playwright/test').Locator}
  */
 function notification(scope) {
-  return scope.locator('vaadin-notification-card');
-}
-
-/**
- * The Vaadin notification container inside the scope; its text is the text of every stacked card.
- * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
- * @returns {import('@playwright/test').Locator}
- */
-function notificationContainer(scope) {
-  return scope.locator('vaadin-notification-container');
+  return scope.getByTestId(/^notification-(success|error)$/);
 }
 
 // ── Pagination helpers ────────────────────────────────────────────────────────
@@ -105,30 +98,44 @@ function paginationCount(scope) {
  * @returns {Promise<void>}
  */
 async function closeNotification(page) {
-  // Loop to handle multiple stacked notifications (e.g. restore + auto-save triggers 2 cards).
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const card = notification(page).first();
-    if (!await card.isVisible().catch(() => false)) return;
-    await card.getByRole('button').click().catch(() => {});
-    // Wait until no notification cards remain in DOM (covers the case where a new card
-    // replaces the closed one — .first() would otherwise shift to the new card and loop endlessly).
-    const cleared = await page.waitForFunction(
-      () => !document.querySelector('vaadin-notification-card'),
-      { timeout: 8000 }
-    ).then(() => true).catch(() => false);
-    if (cleared) return;
-  }
+  const cards = notification(page);
+  const closeButtons = cards.getByRole('button', { name: /^(Close|Закрити)$/ });
+  // a card in its exit animation is still counted but has no button, so a short click timeout lets the block retry instead of hanging
+  await expect(async () => {
+    while (await closeButtons.count() > 0) {
+      const remaining = await cards.count();
+      await closeButtons.first().click({ timeout: 2000 });
+      await expect(cards).not.toHaveCount(remaining, { timeout: 2000 });
+    }
+    await expect(cards).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
 }
 
-// Clicks the button of the open dialog whose label matches the pattern.
-async function clickDialogButton(page, labelPattern) {
-  await page.evaluate(({ source, flags }) => {
-    const pattern = new RegExp(source, flags);
-    const dialog = document.querySelector('vaadin-dialog[opened]');
-    [...dialog.querySelectorAll('vaadin-button')]
-      .find(b => pattern.test(b.textContent?.trim()))
-      ?.click();
-  }, { source: labelPattern.source, flags: labelPattern.flags });
+/**
+ * Waits for a notification (the first one containing the text, when given) and dismisses every notification on screen.
+ * @param {import('@playwright/test').Page} page
+ * @param {string | RegExp} [text] text the notification must contain.
+ * @returns {Promise<void>}
+ */
+async function dismissNotification(page, text) {
+  const toasts = text ? notification(page).filter({ hasText: text }) : notification(page);
+  await expect(toasts.first()).toBeVisible();
+  await closeNotification(page);
+}
+
+/**
+ * Asserts the application's sitemap.xml is valid XML and lists the given path.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} path the path of the entity, e.g. /ads/12.
+ * @returns {Promise<void>}
+ */
+async function assertInSitemap(page, path) {
+  const response = await page.request.get('/sitemap.xml');
+  expect(response.ok()).toBeTruthy();
+  expect(response.headers()['content-type']).toContain('xml');
+  const body = await response.text();
+  expect(body).toContain('<urlset');
+  expect(body).toContain(`${path}</loc>`);
 }
 
 // ── Screenshot helper ─────────────────────────────────────────────────────────
@@ -141,7 +148,7 @@ async function clickDialogButton(page, labelPattern) {
  */
 async function screenshot(page, name) {
   if (!process.env.PW_SCREENSHOTS) return;
-  const buffer = await page.screenshot({ fullPage: false });
+  const buffer = await page.screenshot({ fullPage: false, animations: 'disabled' });
   await test.info().attach(name, { body: buffer, contentType: 'image/png' });
 }
 
@@ -158,9 +165,9 @@ async function screenshot(page, name) {
  * @returns {Promise<void>}
  */
 async function assertCardHasText(page, expect, el, expectedText, screenshotName, exact = false) {
-  await expect(el).toBeVisible({ timeout: 5000 });
-  if (exact) await expect(el).toHaveText(expectedText, { timeout: 5000 });
-  else await expect(el).toContainText(expectedText, { timeout: 5000 });
+  await expect(el).toBeVisible();
+  if (exact) await expect(el).toHaveText(expectedText);
+  else await expect(el).toContainText(expectedText);
   if (screenshotName) await screenshot(page, screenshotName);
 }
 
@@ -176,8 +183,8 @@ async function assertCardHasText(page, expect, el, expectedText, screenshotName,
  */
 async function assertOverlayHasText(page, expect, target, expectedText, screenshotName, exact = false) {
   const el = exact ? target : target.filter({ hasText: expectedText });
-  if (exact) await expect(el).toHaveText(expectedText, { timeout: 5000 });
-  else await expect(el).toBeVisible({ timeout: 5000 });
+  if (exact) await expect(el).toHaveText(expectedText);
+  else await expect(el).toBeVisible();
   if (screenshotName) await screenshot(page, screenshotName);
 }
 
@@ -245,7 +252,7 @@ async function assertVerticalOrder(page, expect, fields, screenshotName) {
     const loc = field.first();
     const name = String(field);
     if ((await loc.count()) === 0) continue;
-    await expect(loc, `${name} is visible`).toBeVisible({ timeout: 5000 });
+    await expect(loc, `${name} is visible`).toBeVisible();
     const box = await loc.boundingBox();
     expect(box, `${name} has a bounding box`).not.toBeNull();
     expect(box.y, `${name} renders below ${prevName}`).toBeGreaterThanOrEqual(prevTop - 1);
@@ -267,13 +274,12 @@ function pngChunk(type, data) {
 }
 
 /**
- * Writes a small valid PNG whose colour is derived from the seed, so different seeds give different files
+ * A small valid PNG whose colour is derived from the seed, so different seeds give different images
  * and no test depends on an image service being reachable.
- * @param {string} seed any text; the same seed always gives the same file.
- * @param {string} dest local file path to write to.
- * @returns {void}
+ * @param {string} seed any text; the same seed always gives the same image.
+ * @returns {Buffer}
  */
-function writeAvatarPng(seed, dest) {
+function avatarPngBuffer(seed) {
   const size = 64;
   let hash = 0;
   for (const ch of seed) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
@@ -286,12 +292,22 @@ function writeAvatarPng(seed, dest) {
   const row = Buffer.concat([Buffer.from([0]), ...Array(size).fill(pixel)]);
   const pixels = zlib.deflateSync(Buffer.concat(Array(size).fill(row)));
   const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-  fs.writeFileSync(dest, Buffer.concat([signature, pngChunk('IHDR', header), pngChunk('IDAT', pixels), pngChunk('IEND', Buffer.alloc(0))]));
+  return Buffer.concat([signature, pngChunk('IHDR', header), pngChunk('IDAT', pixels), pngChunk('IEND', Buffer.alloc(0))]);
 }
 
-/** The account overlay container; the one place its CSS class is spelled out. */
+/**
+ * Writes the PNG of avatarPngBuffer to a local file.
+ * @param {string} seed any text; the same seed always gives the same file.
+ * @param {string} dest local file path to write to.
+ * @returns {void}
+ */
+function writeAvatarPng(seed, dest) {
+  fs.writeFileSync(dest, avatarPngBuffer(seed));
+}
+
+/** The account overlay container; the one place its test id is spelled out. */
 function accountOverlay(page) {
-  return page.locator('.account-overlay');
+  return page.getByTestId('account-overlay');
 }
 
 // The cluster's ingress marks its answers with this cookie and replaces the forwarded headers a client sends.
@@ -300,12 +316,76 @@ function isBehindIngress(response) {
 }
 
 /**
- * The base overlay that is currently visible, inside the given scope.
+ * The overlay that is currently visible, inside the given scope; the test id of every overlay ends with -overlay.
  * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
  * @returns {import('@playwright/test').Locator}
  */
 function visibleOverlay(scope) {
-  return scope.locator('.base-overlay.overlay--visible');
+  return scope.getByTestId(/-overlay$/).filter({ visible: true });
+}
+
+/**
+ * The category chip list, inside the given scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function categoryChips(scope) {
+  return scope.getByRole('list', { name: 'Categories' });
+}
+
+/**
+ * The city chip list, inside the given scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function cityChips(scope) {
+  return scope.getByRole('list', { name: 'City' });
+}
+
+/**
+ * The level-3 heading of an overlay card with the given name, inside the given scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @param {string | RegExp} name accessible name of the heading.
+ * @returns {import('@playwright/test').Locator}
+ */
+function overlayCardHeader(scope, name) {
+  return scope.getByRole('heading', { level: 3, name });
+}
+
+/**
+ * The breadcrumb navigation of an overlay, inside the given scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function breadcrumb(scope) {
+  return scope.getByRole('navigation', { name: /^(Breadcrumb|Навігаційний ланцюжок)$/ });
+}
+
+/**
+ * The clickable breadcrumb segments of an overlay (not the current page), inside the given scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function breadcrumbBack(scope) {
+  return breadcrumb(scope).getByRole('button');
+}
+
+/**
+ * The header button that closes an overlay in view mode, inside the given scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function closeButton(scope) {
+  return scope.getByTestId('overlay-header-actions').getByRole('button', { name: /^(Close|Закрити)$/ });
+}
+
+/**
+ * The header button that cancels editing in an overlay form, inside the given scope.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @returns {import('@playwright/test').Locator}
+ */
+function cancelButton(scope) {
+  return scope.getByTestId('overlay-header-actions').getByRole('button', { name: /^(Cancel|Скасувати)$/ });
 }
 
 module.exports = {
@@ -313,11 +393,12 @@ module.exports = {
   TEST_USERS, YT_URL, stubYoutubeEmbed,
   accountOverlay,
   waitForOverlayClosed, closeOverlay,
-  notification, notificationContainer, paginationCount,
-  closeNotification, clickDialogButton,
-  screenshot, writeAvatarPng,
+  closeButton, cancelButton,
+  notification, paginationCount,
+  closeNotification, dismissNotification, assertInSitemap,
+  screenshot, writeAvatarPng, avatarPngBuffer,
   assertCardHasText, assertOverlayHasText, assertComputedColor, assertRightAligned,
   assertAbsent, assertVerticalOrder,
   isBehindIngress,
-  visibleOverlay,
+  visibleOverlay, breadcrumb, breadcrumbBack, overlayCardHeader, categoryChips, cityChips,
 };

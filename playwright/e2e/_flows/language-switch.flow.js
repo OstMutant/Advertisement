@@ -12,12 +12,12 @@
  * ──────────────────────────────────────────────────────────────────────────── */
 const { screenshot } = require('../_helpers');
 
-// Default locale resolution (no auth):
-//   VaadinLocaleProvider → Vaadin session locale → browser Accept-Language
-//   Headless Chromium sends Accept-Language: en-US → default = English
+const LOCALE_SELECTOR_NAME = /^(Language|Мова)$/;
+
+// Default locale: the Vaadin session locale, then the browser Accept-Language (headless Chromium sends en-US, so English).
 
 async function switchLocale(page, expect, localeText, expectedTab) {
-  await page.locator('.locale-combobox').getByRole('combobox').click();
+  await page.getByRole('combobox', { name: LOCALE_SELECTOR_NAME }).click();
   await page.getByRole('option', { name: localeText }).first().click();
   await expect(page.getByRole('tab', { name: expectedTab }).first()).toBeVisible({ timeout: 8000 });
 }
@@ -30,7 +30,7 @@ async function switchLocale(page, expect, localeText, expectedTab) {
  */
 async function runOpenDefaultLocaleFlow(page, expect) {
   await page.goto('/');
-  await expect(page.locator('.locale-combobox')).toBeVisible({ timeout: 8000 });
+  await expect(page.getByRole('combobox', { name: LOCALE_SELECTOR_NAME })).toBeVisible({ timeout: 8000 });
   await expect(page.getByRole('tab', { name: 'Advertisements' }).first()).toBeVisible({ timeout: 8000 });
   await expect(page.getByRole('button', { name: 'Log In' }).first()).toBeVisible();
   await screenshot(page, 'lang-01-default-english');

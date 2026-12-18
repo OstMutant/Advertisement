@@ -36,23 +36,24 @@
  * Input: ./_fixtures (test, expect, unique, adminKey, createUser, userAccount, adminAccount, pageAs),
  *   ./_helpers (screenshot, closeOverlay, closeNotification, notification, paginationCount, visibleOverlay), ./_flows/seed.flow,
  *   ./_flows/filter.flow, ./_flows/settings.flow, ./_flows/timeline.flow,
- *   ./_flows/entity-activity.flow (activityListIn, activityRow, activityChangesItem, activityOverlay).
+ *   ./_flows/entity-activity.flow (activityListIn, activityRow, activityChangesItem, activityOverlay),
+ *   ./_flows/user-management.flow (userGridRows).
  * Outputs: Playwright HTML report entries (one per test), PNG screenshots attached to the report
  *   when PW_SCREENSHOTS is set. Creates only its own uniquely named data.
  * Returns: exit code from the Playwright test runner -- 0 when every test in this file passes,
  *   non-zero otherwise.
  * ──────────────────────────────────────────────────────────────────────────── */
 const { test, expect } = require('./_fixtures');
-const { screenshot, closeOverlay, closeNotification, notification, paginationCount, visibleOverlay } = require('./_helpers');
+const { screenshot, closeOverlay, closeNotification, notification, paginationCount, visibleOverlay, accountOverlay, breadcrumb, breadcrumbBack, closeButton } = require('./_helpers');
 
 async function openSettings(page) {
   await page.getByRole('button', { name: /^(settings|налаштування)$/i }).click();
   await visibleOverlay(page).waitFor({ timeout: 10000 });
 }
 
-async function switchToTab(page, tabName, itemSelector) {
+async function switchToTab(page, tabName, items) {
   await page.getByRole('tab', { name: tabName }).first().click();
-  await page.locator(itemSelector).first().waitFor({ timeout: 8000 });
+  await items.first().waitFor({ timeout: 8000 });
 }
 
 async function screenshotThenClose(page, name) {
@@ -75,11 +76,15 @@ const { changePageSizes, saveAdsPageSizeAgain, openHistory, closeHistory, restor
 const { openTimelineTab, openTimelineFilter, assertActorPickerVisible, assertAllRowsHaveType, assertAllRowsHaveAction, fillEntityType, fillActionType, fillActorPicker, removeActorChip, actorChipCount, TIMELINE_BLOCK } = require('./_flows/timeline.flow');
 const { goToNextPage } = require('./_flows/filter.flow');
 const { activityListIn, activityRow, activityChangesItem, activityOverlay } = require('./_flows/entity-activity.flow');
+const { userGridRows } = require('./_flows/user-management.flow');
 
-const ADV_BLOCK  = '.advertisement-query-block';
-const USER_BLOCK = '.user-query-block';
-const ADV_ITEM   = '.advertisement-card';
-const USER_ITEM  = '.user-grid-name';
+const ADV_BLOCK  = 'advertisement-query-block';
+const USER_BLOCK = 'user-query-block';
+const adCards = page => page.getByTestId('advertisement-card');
+const adTitles = page => adCards(page).getByRole('heading');
+const userNames = page => page.getByTestId('user-grid-name');
+const userEmails = page => page.getByTestId('user-grid-email');
+const userRoles = page => page.getByTestId('user-grid-role');
 
 const SEED_COUNT = 60;
 // One row more than the default page size, so every grid page in the page-size test is full.
@@ -162,7 +167,7 @@ test.describe('Seed data and query validation', () => {
 
     const page = await pageAs(adminAccount);
     await page.getByRole('tab', { name: /Advertisements|Оголошення/i }).click();
-    await page.locator(ADV_ITEM).first().waitFor({ timeout: 8000 });
+    await adCards(page).first().waitFor({ timeout: 8000 });
 
     await assertSortStatusLine(page, '↕️ Sort: Updated At (Descending), Created At (Descending)');
     await openQueryPanel(page, ADV_BLOCK);
@@ -171,7 +176,7 @@ test.describe('Seed data and query validation', () => {
     // ── title exact match ─────────────────────────────────────────────────────
     await fillText(page, ADV_BLOCK, 'Title', `${titlePrefix} 01`);
     await applyFilter(page, ADV_BLOCK);
-    await expect(page.locator(ADV_ITEM)).toHaveCount(1, { timeout: 8000 });
+    await expect(adCards(page)).toHaveCount(1, { timeout: 8000 });
     await screenshot(page, 'adv-filter-title-exact');
     await clearFilter(page, ADV_BLOCK);
 
@@ -209,21 +214,21 @@ test.describe('Seed data and query validation', () => {
 
     // ── sorts ─────────────────────────────────────────────────────────────────
     await verifySortColumn(page, {
-      block: ADV_BLOCK, sortCol: 'Title', itemSelector: ADV_ITEM,
-      assertSelector: `${ADV_ITEM} .advertisement-title`,
+      block: ADV_BLOCK, sortCol: 'Title', items: adCards(page),
+      values: adTitles(page),
       setup: { reset: 'all', filter: { field: 'Title', value: titlePrefix } },
       firstAsc: `${titlePrefix} 01`, firstDesc: `${titlePrefix} ${SEED_COUNT}`, prefix: 'adv',
     });
     // Host clock isn't guaranteed monotonic between near-simultaneous inserts, so these check the sort control works, not which specific ad ends up first.
     await verifySortColumnChanges(page, {
-      block: ADV_BLOCK, sortCol: 'Created At', itemSelector: ADV_ITEM,
-      assertSelector: `${ADV_ITEM} .advertisement-title`,
+      block: ADV_BLOCK, sortCol: 'Created At', items: adCards(page),
+      values: adTitles(page),
       setup: { reset: 'Updated At', filter: { field: 'Title', value: titlePrefix } },
       prefix: 'adv',
     });
     await verifySortColumnChanges(page, {
-      block: ADV_BLOCK, sortCol: 'Updated At', itemSelector: ADV_ITEM,
-      assertSelector: `${ADV_ITEM} .advertisement-title`,
+      block: ADV_BLOCK, sortCol: 'Updated At', items: adCards(page),
+      values: adTitles(page),
       setup: { reset: 'Created At', filter: { field: 'Title', value: titlePrefix } },
       prefix: 'adv',
     });
@@ -248,7 +253,7 @@ test.describe('Seed data and query validation', () => {
 
     const page = await pageAs(adminAccount);
     await page.getByRole('tab', { name: /Users|Користувачі/i }).click();
-    await page.locator(USER_ITEM).first().waitFor({ timeout: 8000 });
+    await userGridRows(page).first().waitFor({ timeout: 8000 });
 
     await assertSortStatusLine(page, '↕️ Sort: Updated At (Descending), Created At (Descending)');
     await openQueryPanel(page, USER_BLOCK);
@@ -284,7 +289,7 @@ test.describe('Seed data and query validation', () => {
 
     // ── role filter (USER) within own names ──────────────────────────────────
     await fillText(page, USER_BLOCK, 'Name', label);
-    await fillRole(page, USER_BLOCK, 'USER');
+    await fillRole(page, USER_BLOCK, 'USER', 'user-filter-role');
     await applyFilter(page, USER_BLOCK);
     await expectTotal(page, SEED_COUNT);
     await screenshot(page, 'user-filter-role-user');
@@ -292,7 +297,7 @@ test.describe('Seed data and query validation', () => {
 
     // ── role filter (ADMIN) within own names ─────────────────────────────────
     await fillText(page, USER_BLOCK, 'Name', label);
-    await fillRole(page, USER_BLOCK, 'ADMIN');
+    await fillRole(page, USER_BLOCK, 'ADMIN', 'user-filter-role');
     await applyFilter(page, USER_BLOCK);
     await expectTotal(page, 1);
     await screenshot(page, 'user-filter-role-admin');
@@ -307,13 +312,13 @@ test.describe('Seed data and query validation', () => {
     await clearFilter(page, USER_BLOCK);
 
     // ── ID filter fractional input — flagged invalid, not silently truncated ──
-    const idMinInput = getRow(page, USER_BLOCK, 'ID').locator('.query-number input').first();
-    const idMinField = getRow(page, USER_BLOCK, 'ID').locator('.query-number').first();
+    const idMinInput = getRow(page, USER_BLOCK, 'ID').getByRole('textbox').first();
+    const idMinField = page.getByTestId(USER_BLOCK).getByTestId('user-filter-id-min');
     await idMinInput.fill('1.5');
-    await expect(idMinField).toHaveAttribute('invalid', '', { timeout: 5000 });
+    await expect(idMinField).toHaveAttribute('invalid', '');
     await screenshot(page, 'user-filter-id-fractional-invalid');
     await idMinInput.fill('1');
-    await expect(idMinField).not.toHaveAttribute('invalid', '', { timeout: 5000 });
+    await expect(idMinField).not.toHaveAttribute('invalid', '');
     await clearFilter(page, USER_BLOCK);
 
     // ── date range filters within own e-mails (today + boundary cases) ───────
@@ -322,40 +327,40 @@ test.describe('Seed data and query validation', () => {
     // ── sorts ─────────────────────────────────────────────────────────────────
     const ownUsers = { field: 'Email', value: emailPrefix };
     await verifySortColumn(page, {
-      block: USER_BLOCK, sortCol: 'Name', itemSelector: USER_ITEM,
-      assertSelector: USER_ITEM,
+      block: USER_BLOCK, sortCol: 'Name', items: userGridRows(page),
+      values: userNames(page),
       setup: { reset: 'all', filter: ownUsers },
       firstAsc: `${label} User 01`, firstDesc: `${label} User ${SEED_COUNT}`, prefix: 'user',
     });
     await verifySortColumn(page, {
-      block: USER_BLOCK, sortCol: 'Email', itemSelector: USER_ITEM,
-      assertSelector: '.user-grid-email',
+      block: USER_BLOCK, sortCol: 'Email', items: userGridRows(page),
+      values: userEmails(page),
       setup: { reset: 'clearAll', filter: ownUsers },
       firstAsc: `${emailPrefix}01@example.com`, firstDesc: `${emailPrefix}${SEED_COUNT}@example.com`, prefix: 'user',
     });
     await verifySortColumn(page, {
-      block: USER_BLOCK, sortCol: 'ID', itemSelector: USER_ITEM,
-      assertSelector: USER_ITEM,
+      block: USER_BLOCK, sortCol: 'ID', items: userGridRows(page),
+      values: userNames(page),
       setup: { reset: 'clearAll', filter: ownUsers },
       firstAsc: `${label} User 01`, firstDesc: `${label} User ${SEED_COUNT}`, prefix: 'user',
     });
     // ADMIN < USER alphabetically: ASC → own administrator first; DESC → own seeded users first.
     await verifySortColumn(page, {
-      block: USER_BLOCK, sortCol: 'Role', itemSelector: USER_ITEM,
-      assertSelector: '.user-role-badge',
+      block: USER_BLOCK, sortCol: 'Role', items: userGridRows(page),
+      values: userRoles(page),
       setup: { reset: 'clearAll', filter: { field: 'Name', value: label } },
       firstAsc: 'ADMIN', firstDesc: 'USER', prefix: 'user',
     });
     // Host clock isn't guaranteed monotonic between near-simultaneous inserts, so this checks the sort control works, not which specific user ends up first.
     await verifySortColumnChanges(page, {
-      block: USER_BLOCK, sortCol: 'Created At', itemSelector: USER_ITEM,
-      assertSelector: USER_ITEM,
+      block: USER_BLOCK, sortCol: 'Created At', items: userGridRows(page),
+      values: userNames(page),
       setup: { reset: 'Updated At', filter: ownUsers },
       prefix: 'user',
     });
     await verifySortColumnChanges(page, {
-      block: USER_BLOCK, sortCol: 'Updated At', itemSelector: USER_ITEM,
-      assertSelector: USER_ITEM,
+      block: USER_BLOCK, sortCol: 'Updated At', items: userGridRows(page),
+      values: userNames(page),
       setup: { reset: 'Created At', filter: ownUsers },
       prefix: 'user',
     });
@@ -391,21 +396,19 @@ test.describe('Seed data and query validation', () => {
     // ── cross-session bleed check: the worker user's own session must stay unaffected ──
     const userPage = await pageAs(userAccount);
     await userPage.getByRole('tab', { name: /Advertisements|Оголошення/i }).click();
-    await userPage.locator(ADV_ITEM).first().waitFor({ timeout: 8000 });
+    await adCards(userPage).first().waitFor({ timeout: 8000 });
     await expect(paginationCount(userPage))
-      .toContainText('1–20 of', { timeout: 5000 });
+      .toContainText('1–20 of');
     await screenshot(userPage, 'settings-bleed-check-user-unaffected');
 
     // ── history is a nested overlay now, not a tab: breadcrumb chain Home / Settings / Activity ─
     await openHistory(page);
-    await expect(page.locator('.entity-activity-breadcrumb-step')).toBeVisible();
-    await expect(page.locator('.entity-activity-breadcrumb-parent')).toBeVisible();
-    await expect(page.locator('.entity-activity-close-button')).toBeVisible();
+    await expect(breadcrumbBack(activityOverlay(page))).toHaveCount(2);
+    await expect(closeButton(activityOverlay(page))).toBeVisible();
     // exactly one separator between each of the 3 segments -- catches a doubled-up "›" regression
-    await expect(page.locator('.entity-activity-overlay .overlay__breadcrumb-sep')).toHaveCount(2);
-    await expect(page.locator('.entity-activity-overlay .overlay__breadcrumb')).not.toContainText('››');
+    await expect(breadcrumb(activityOverlay(page))).toHaveText(/^[^›]+›[^›]+›[^›]+$/);
     await expect(activityRow(activityListIn(page)).first())
-      .toBeVisible({ timeout: 5000 });
+      .toBeVisible();
     const firstActivityRow = activityRow(activityListIn(page)).first();
     await expect(activityChangesItem(firstActivityRow).filter({ hasText: /Ads per page|Оголошень/i }).first()).toBeVisible();
     await expect(activityChangesItem(firstActivityRow).filter({ hasText: /Users per page|Користувач/i }).first()).toBeVisible();
@@ -413,39 +416,35 @@ test.describe('Seed data and query validation', () => {
     await screenshot(page, 'settings-activity-after-change');
     // X goes back to Settings (the screen history was opened from), same as the "Settings" link
     await closeHistory(page, 'x');
-    await expect(page.locator('.settings-overlay-content')).toBeVisible();
+    await expect(page.getByTestId('settings-overlay-content')).toBeVisible();
     // the breadcrumb's "Home" link is the one path that exits all the way out
     await openHistory(page);
     await closeHistory(page, 'home');
     await expect(visibleOverlay(page)).toBeHidden();
 
     // ── verify new page sizes are applied in both views ───────────────────────
-    await switchToTab(page, 'Advertisements', ADV_ITEM);
+    await switchToTab(page, 'Advertisements', adCards(page));
     await expect(paginationCount(page))
-      .toContainText('1–5 of', { timeout: 5000 });
+      .toContainText('1–5 of');
     await screenshot(page, 'settings-ads-page-size-5');
 
-    await switchToTab(page, 'Users', USER_ITEM);
+    await switchToTab(page, 'Users', userGridRows(page));
     await expect(paginationCount(page))
-      .toContainText('1–7 of', { timeout: 5000 });
+      .toContainText('1–7 of');
     await screenshot(page, 'settings-users-page-size-7');
 
-    // Provider Profiles has too few real rows in this suite's seeded data (well under
-    // PageSizeLimits.MIN_PAGE_SIZE) for a page-boundary/truncation check to mean anything here --
-    // that real-data-volume proof already lives in ProviderProfilePaginationScenarioTest
-    // (Level 3, real Postgres). This asserts the field itself round-trips through save -> reload.
+    // Provider Profiles has too few seeded rows for a page-boundary check (covered by ProviderProfilePaginationScenarioTest); this asserts the field round-trips through save and reload.
     const { providerProfilesPageSize: providersChanged } = await getPageSizes(page);
     expect(providersChanged).toBe(6);
 
     // ── restore defaults via activity, verify restore entry recorded ──────────
     await openSettings(page);
     // single-link breadcrumb case (Settings itself) -- same regression risk, one separator only
-    await expect(page.locator('.account-overlay .overlay__breadcrumb-sep')).toHaveCount(1);
-    await expect(page.locator('.account-overlay .overlay__breadcrumb')).not.toContainText('››');
+    await expect(breadcrumb(accountOverlay(page))).toHaveText(/^[^›]+›[^›]+$/);
     await openHistory(page);
     await restoreLatestFromActivity(page);
     await expect(activityOverlay(page)).toBeHidden();
-    await expect(page.locator('.settings-overlay-content')).toBeVisible();
+    await expect(page.getByTestId('settings-overlay-content')).toBeVisible();
     await screenshotThenClose(page, 'settings-restored');
 
     await openHistory(page);
@@ -457,30 +456,28 @@ test.describe('Seed data and query validation', () => {
     await closeOverlay(page);
 
     // ── verify default page sizes (20) are restored in both views ─────────────
-    await switchToTab(page, 'Advertisements', ADV_ITEM);
+    await switchToTab(page, 'Advertisements', adCards(page));
     await expect(paginationCount(page))
-      .toContainText('1–20 of', { timeout: 5000 });
+      .toContainText('1–20 of');
     await screenshot(page, 'settings-ads-restored-20');
 
-    await switchToTab(page, 'Users', USER_ITEM);
+    await switchToTab(page, 'Users', userGridRows(page));
     await expect(paginationCount(page))
-      .toContainText('1–20 of', { timeout: 5000 });
+      .toContainText('1–20 of');
     await screenshot(page, 'settings-users-restored-20');
 
     // ── verify the field itself round-trips through save -> restore -> reload ─
     const { providerProfilesPageSize: providersRestored } = await getPageSizes(page);
     expect(providersRestored).toBe(20);
 
-    // ── verify an unsaved field edit survives a trip into history and back ────
-    // History now covers the whole Settings form (a separate overlay, not a tab), so an
-    // in-progress edit must still be there, untouched, once history is closed again.
+    // ── an unsaved Settings edit survives opening the history overlay and closing it ──
     await openSettings(page);
     const tabSizeInput = pageSizeField(page, 'ads');
     await tabSizeInput.click({ clickCount: 3 });
     await tabSizeInput.fill('15');
     await openHistory(page);
     await closeHistory(page);
-    await expect(page.locator('.overlay__form-fields-card').first()).toBeVisible({ timeout: 5000 });
+    await expect(page.getByTestId('overlay-form-card').first()).toBeVisible();
     await expect(tabSizeInput).toHaveValue('15');
     await visibleOverlay(page).getByRole('button', { name: /зберегти|save/i }).click();
     await notification(page).first().waitFor({ timeout: 8000 });

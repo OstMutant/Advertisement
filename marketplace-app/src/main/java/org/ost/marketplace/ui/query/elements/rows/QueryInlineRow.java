@@ -10,6 +10,8 @@ public class QueryInlineRow extends HorizontalLayout {
 
     public QueryInlineRow(String label, SortIcon sortIcon, Component... filterFields) {
         addClassName("query-inline-row");
+        getElement().setAttribute("role", "group");
+        getElement().setAttribute("aria-label", label);
 
         Span labelSpan = new Span(label);
         HorizontalLayout labelAndSort = sortIcon != null

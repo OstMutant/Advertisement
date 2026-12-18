@@ -132,15 +132,13 @@ corrective action that merely fixes a mistake inside an already-approved step; a
 states its own plain-language + technical layer and waits for its own confirmation, same as any
 other action.
 
-Before doing anything, present the plan in two layers, in this order:
+Before doing anything, present the plan in two layers and a checks table, in this order:
 
 1. **Plain-language layer (first):** why this is being done and what the outcome will be, in
    words a non-technical reader could follow — no file paths, no method signatures yet.
 2. **Technical layer (after):** stated as this literal template, every field labeled exactly as
    shown:
-   - **Summary:** the exact instruction you would give yourself to execute the action — full file
-     paths, exact changes (method signatures, SQL, config values, field names), any side-effects
-     or follow-up steps.
+   - **Topic:** one line saying what is done and where: the file or place named in plain words, with its full path.
    - **Agent:** yes/no — whether this action is dispatched to an `Agent` call at all.
    - **Model:** the model name (e.g. `haiku`, `sonnet`) if Agent is yes; `—` if Agent is no.
      Default to `Agent: yes` with `Model: haiku` whenever the standing Haiku-dispatch rule below
@@ -149,10 +147,23 @@ Before doing anything, present the plan in two layers, in this order:
      that same rule's own exception applies — the step still requires judgment calls, ambiguity
      resolution, or the exact diff can't be stated up front — never merely because the change
      feels small or because the content happens to already be in context.
-   - **Input:** the file(s)/current state the action reads or starts from.
-   - **Result:** what the file(s) will contain/look like afterward.
+   - **Input:** what the action starts from, in words a non-technical person can follow: what the file or place is for and what it holds now, with its full path.
+   - **As it was:** how things are now, described in words a non-technical person can follow, so the owner sees the before; the exact current text is added only where it helps; any side-effect or follow-up step is named here too.
+   - **Result:** what will be there afterward, in words a non-technical person can follow, with the exact new text, value, method signature or SQL shown.
 
-Present both layers, then **STOP and wait for explicit confirmation** before executing.
+3. **Checks (one short table, before the question):** before a plan, patch or proposal is put up
+   for approval, check it against the module rules and `.claude/rules.md`, the decision records
+   (through the ADR index), the project's own best practices and — where the topic has
+   established external guidance — external best practices from named sources; fix the plan
+   wherever a check fails. Investigate every point marked unknown until it is answered before the
+   plan is put up; a plan that still has an open unknown names it and says why only the owner can
+   answer it. Show one row per source actually checked: `Checked | Result`, one
+   line each (OK, or what was found and what changed). List a source only if it was read or
+   searched in this work, never from memory; leave out one that does not apply; state a check
+   that could not be done as not done. Applying an already approved and checked patch carries no
+   new table.
+
+Present the layers and the checks table, then **STOP and wait for explicit confirmation** before executing.
 
 Approval must be obtained by literally asking a direct question and receiving a direct answer to
 it — never inferred from the tone, detail, or instructiveness of the user's messages. A message
@@ -169,13 +180,12 @@ Example format:
 > **Plain-language:** The activity tab shows the wrong reviewer, so admins can't tell who actually
 > approved a change. Fixing it so the correct reviewer's name always shows.
 >
-> **Summary:** Edit `/full/path/File.java`: replace method `getMediaActivity(Long userId)` with
-> `merge(Long userId, List<ActivityItemDto> baseItems)`.
+> **Topic:** In `/full/path/File.java`, the method that loads the media activity gets a new name and one more input.
 > **Agent:** yes
 > **Model:** haiku
-> **Input:** current `getMediaActivity(Long userId)` method body in `/full/path/File.java`.
-> **Result:** method renamed to `merge(Long userId, List<ActivityItemDto> baseItems)` with the new
-> parameter folded in — do it?
+> **Input:** the class that builds the activity tab, `/full/path/File.java`; it loads the activity items of one user.
+> **As it was:** the method that loads the media activity of one user is called `getMediaActivity` and takes only the user's id.
+> **Result:** `merge(Long userId, List<ActivityItemDto> baseItems)`: the same method, renamed, with the base items passed in — do it?
 
 Wait for explicit confirmation before making any change.
 
@@ -201,9 +211,9 @@ permission; ask separately.
 
 Before presenting a plan for a multi-step change, first write the complete, current plan into the
 relevant `backlog/tasks/<n>.md` file — never present a plan only in chat. Update the task file
-again every time the plan changes (new finding, scope correction) or a plan item is actually
-implemented (mark that item done in place, with date), then present a short summary from that file
-for approval — never re-paraphrase the whole task back at length.
+again every time the plan changes (new finding, scope correction), then present a short summary
+from that file for approval — never re-paraphrase the whole task back at length. Marking work done
+follows `.claude/rules/backlog-tasks.md` "Task structure tree".
 
 ## Module Import Rules
 
@@ -275,8 +285,7 @@ A feature or fix is not complete until all of the following hold:
 - `DECISIONS.md` (the relevant module's) is updated if the change is architectural — a new
   decision, or an in-place change of an existing one with its `History` line — via `/record-decision`, not a
   hand-written entry.
-- The task file is moved from `backlog/tasks/` to `backlog/completed/tasks/`, its `BACKLOG.md`
-  row removed, and a `✅ Done` entry added to `BACKLOG-ARCHIVE.md` — see "Task Lifecycle" above.
+- The task is closed as defined in `.claude/rules/backlog-tasks.md` "Task Lifecycle".
 
 ## After Interruption
 After any [Request interrupted by user] — full stop. No further tool calls, no continuation, no fixes.

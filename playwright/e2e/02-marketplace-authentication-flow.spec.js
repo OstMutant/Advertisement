@@ -24,14 +24,14 @@
  *   passes, non-zero otherwise.
  * ──────────────────────────────────────────────────────────────────────────── */
 const { test, expect } = require('./_fixtures');
-const { screenshot, closeNotification, accountOverlay, closeOverlay, isBehindIngress } = require('./_helpers');
-const { runFillLoginFormFlow, runSubmitLoginFlow, runCancelLogoutFlow, runLogoutFlow } = require('./_flows/auth.flow');
+const { screenshot, closeNotification, accountOverlay, closeOverlay, cancelButton, isBehindIngress, breadcrumbBack } = require('./_helpers');
+const { runLoginFlow, runFillLoginFormFlow, runSubmitLoginFlow, runCancelLogoutFlow, runLogoutFlow } = require('./_flows/auth.flow');
 const { runSignUpFlow } = require('./_flows/signup.flow');
 const { runSwitchToUkrainianFlow, runSwitchToUkrainianLoggedInFlow, runSwitchToEnglishLoggedInFlow } = require('./_flows/language-switch.flow');
 const { runVerifySettingsAfterSignupFlow } = require('./_flows/audit.flow');
 const { issueApiKeyViaApi } = require('./_flows/seed.flow');
 const { runFillUserRoleFlow, runSaveUserEditFlow, closeUserOverlay } = require('./_flows/user-management.flow');
-const { openEntityActivity, closeEntityActivity } = require('./_flows/entity-activity.flow');
+const { openEntityActivity, closeEntityActivity, activityOverlay } = require('./_flows/entity-activity.flow');
 
 const SETTINGS_BUTTON = /^(settings|налаштування)$/i;
 const INVALID_CREDENTIALS = /Invalid email or password|Невірна пошта або пароль/i;
@@ -124,23 +124,20 @@ test.describe('Authentication flow', () => {
     const user = await createUser();
 
     await test.step('login, switch to Ukrainian, logout', async () => {
-      await runFillLoginFormFlow(page, user);
-      await runSubmitLoginFlow(page, expect, user);
+      await runLoginFlow(page, expect, user);
       await runSwitchToUkrainianLoggedInFlow(page, expect);
       await runLogoutFlow(page, expect);
     });
 
     await test.step('re-login keeps Ukrainian, switch to English, logout', async () => {
-      await runFillLoginFormFlow(page, user);
-      await runSubmitLoginFlow(page, expect, { ...user, locale: 'uk' });
+      await runLoginFlow(page, expect, { ...user, locale: 'uk' });
       await screenshot(page, 'auth-locale-persist-uk-after-relogin');
       await runSwitchToEnglishLoggedInFlow(page, expect);
       await runLogoutFlow(page, expect);
     });
 
     await test.step('re-login keeps English, logout', async () => {
-      await runFillLoginFormFlow(page, user);
-      await runSubmitLoginFlow(page, expect, user);
+      await runLoginFlow(page, expect, user);
       await screenshot(page, 'auth-locale-persist-en-after-relogin');
       await runLogoutFlow(page, expect);
     });
@@ -240,8 +237,7 @@ test.describe('Authentication flow', () => {
     expect(entry.searchParams.get('continue')).toBe('/?probe=1');
     await screenshot(page, 'site-oidc-server-login-page');
 
-    await runFillLoginFormFlow(page, user);
-    await runSubmitLoginFlow(page, expect, user);
+    await runLoginFlow(page, expect, user);
     await expect(page).toHaveURL(`${issuer}/?probe=1`);
     await screenshot(page, 'site-oidc-returned-probe');
 
@@ -271,8 +267,7 @@ test.describe('Authentication flow', () => {
     await expect(page.getByRole('button', { name: 'Увійти' })).toBeVisible();
     await screenshot(page, 'site-oidc-login-page-ukrainian');
 
-    await runFillLoginFormFlow(page, user);
-    await runSubmitLoginFlow(page, expect, user, 'uk');
+    await runLoginFlow(page, expect, user, 'uk');
     await screenshot(page, 'site-oidc-returned-chosen-ukrainian');
   });
 
@@ -280,8 +275,7 @@ test.describe('Authentication flow', () => {
     const user = await createUser({ locale: 'uk' });
 
     await page.goto('/');
-    await runFillLoginFormFlow(page, user);
-    await runSubmitLoginFlow(page, expect, user);
+    await runLoginFlow(page, expect, user);
     await expect(page.getByRole('button', { name: /^налаштування$/i })).toBeVisible({ timeout: 15000 });
     await screenshot(page, 'site-oidc-returned-ukrainian');
   });
@@ -290,8 +284,7 @@ test.describe('Authentication flow', () => {
     const user = await createUser();
     const issuer = new URL(baseURL).origin;
 
-    await runFillLoginFormFlow(page, user);
-    await runSubmitLoginFlow(page, expect, user);
+    await runLoginFlow(page, expect, user);
 
     const problems = recordProblems(page);
     await runLogoutFlow(page, expect);
@@ -316,8 +309,7 @@ test.describe('Authentication flow', () => {
     const hops = recordNavigations(page);
     await page.goto(`${LOGIN_ENTRY}?continue=https://evil.example/`);
     await expect(page).toHaveURL(`${origin}/login`);
-    await runFillLoginFormFlow(page, user);
-    await runSubmitLoginFlow(page, expect, user);
+    await runLoginFlow(page, expect, user);
 
     expect(page.url()).toBe(`${origin}/`);
     expect(hops.filter(hop => new URL(hop).hostname === 'evil.example')).toEqual([]);
@@ -328,8 +320,7 @@ test.describe('Authentication flow', () => {
     const user = await createUser();
     const origin = new URL(baseURL).origin;
 
-    await runFillLoginFormFlow(page, user);
-    await runSubmitLoginFlow(page, expect, user);
+    await runLoginFlow(page, expect, user);
 
     const hops = recordNavigations(page);
     await page.goto(LOGIN_ENTRY);
@@ -353,7 +344,7 @@ test.describe('Authentication flow', () => {
 
     await test.step('empty state before any key is issued', async () => {
       await page.getByRole('button', { name: SETTINGS_BUTTON }).click();
-      await expect(page.getByRole('tab', { name: 'API keys' })).toBeVisible({ timeout: 5000 });
+      await expect(page.getByRole('tab', { name: 'API keys' })).toBeVisible();
       await page.getByRole('tab', { name: 'API keys' }).click();
       await expect(page.getByText('No API keys to show.')).toBeVisible();
     });
@@ -383,7 +374,7 @@ test.describe('Authentication flow', () => {
     await test.step('confirm revokes the key and hides it from the default list', async () => {
       await page.getByRole('button', { name: 'Revoke key ' + labelA }).click();
       await dialog.getByRole('button', { name: 'Revoke key', exact: true }).click();
-      await expect(page.getByText('API key revoked')).toBeVisible({ timeout: 5000 });
+      await expect(page.getByText('API key revoked')).toBeVisible();
       await closeNotification(page);
       await expect(grid.getByRole('gridcell', { name: labelA, exact: true })).toHaveCount(0);
       await expect(grid.getByRole('gridcell', { name: labelB, exact: true })).toBeVisible();
@@ -410,14 +401,12 @@ test.describe('Authentication flow', () => {
       await runFillUserRoleFlow(page, { name: newName });
       await runSaveUserEditFlow(page, expect, 'self-rename');
 
-      await openEntityActivity(page, '.user-history-button');
-      await expect(page.locator('.entity-activity-breadcrumb-parent')).toContainText(newName);
+      await openEntityActivity(page);
+      await expect(breadcrumbBack(activityOverlay(page)).last()).toContainText(newName);
       await closeEntityActivity(page);
 
-      await accountOverlay(page).locator('vaadin-button')
-        .filter({ has: page.locator('vaadin-icon[icon="vaadin:close"]') })
-        .first().click();
-      await expect(accountOverlay(page).locator('.user-view-name')).toHaveText(newName, { timeout: 5000 });
+      await cancelButton(accountOverlay(page)).click();
+      await expect(accountOverlay(page).getByRole('heading', { name: newName, exact: true })).toBeVisible();
       await screenshot(page, 'self-rename-overlay-view');
 
       await closeUserOverlay(page);
@@ -433,7 +422,7 @@ test.describe('Authentication flow', () => {
       expect(response.status()).toBe(400);
       await expect(page.getByRole('heading', { name: 'Sign-in refused' })).toBeVisible();
       await expect(page.getByRole('alert')).toContainText('The application sent a sign-in request that cannot be accepted.');
-      await expect(page.locator('body')).not.toContainText('Whitelabel');
+      await expect(page.getByText('Whitelabel')).toHaveCount(0);
       await screenshot(page, 'auth-refused-en');
     });
 
@@ -445,7 +434,7 @@ test.describe('Authentication flow', () => {
         expect(response.status()).toBe(400);
         await expect(ukPage.getByRole('heading', { name: 'Вхід відхилено' })).toBeVisible();
         await expect(ukPage.getByRole('alert')).toContainText('Застосунок надіслав запит на вхід');
-        await expect(ukPage.locator('body')).not.toContainText('Whitelabel');
+        await expect(ukPage.getByText('Whitelabel')).toHaveCount(0);
         await screenshot(ukPage, 'auth-refused-uk');
       } finally {
         await context.close();
@@ -499,10 +488,10 @@ test.describe('Authentication flow', () => {
 
     await expect(page.getByRole('heading', { name: 'Allow access' })).toBeVisible();
     await expect(page.getByText(clientName, { exact: true })).toBeVisible();
-    await expect(page.locator('.destination .target')).toContainText('localhost');
-    const ownData = page.locator('label', { hasText: 'Act on your own data: read it and make changes in your name' });
+    await expect(page.getByRole('strong').filter({ hasText: 'localhost' })).toBeVisible();
+    const ownData = page.getByRole('checkbox', { name: 'Act on your own data: read it and make changes in your name' });
     await expect(ownData).toBeVisible();
-    await expect(ownData.getByRole('checkbox')).toBeChecked();
+    await expect(ownData).toBeChecked();
     await screenshot(page, 'auth-consent-native-client');
 
     const callbackRequest = page.waitForRequest(sent => sent.url().startsWith(redirect), { timeout: 15000 });

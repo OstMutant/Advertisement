@@ -8,6 +8,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.ost.marketplace.services.i18n.I18nService;
+import org.ost.marketplace.ui.views.services.NotificationService;
 import org.ost.marketplace.ui.core.UiComponentFactory;
 import org.ost.orchestrator.services.AttachmentMediaService;
 import org.ost.platform.attachment.dto.AttachmentItemDto;
@@ -42,6 +43,7 @@ class AttachmentGalleryTest {
     @Mock(answer = Answers.RETURNS_SMART_NULLS) private I18nService i18n;
     @Mock private ComponentFactory<AttachmentThumbnail> thumbnailFactory;
     @Mock private UiComponentFactory<AttachmentLightbox, AttachmentLightbox.Parameters> lightboxFactory;
+    @Mock private NotificationService notificationService;
 
     private AttachmentGallery gallery;
 
@@ -49,7 +51,7 @@ class AttachmentGalleryTest {
     void setUp() throws Exception {
         var constructor = AttachmentGallery.class.getDeclaredConstructors()[0];
         constructor.setAccessible(true);
-        gallery = (AttachmentGallery) constructor.newInstance(attachmentMediaService, i18n, thumbnailFactory, lightboxFactory);
+        gallery = (AttachmentGallery) constructor.newInstance(attachmentMediaService, i18n, thumbnailFactory, lightboxFactory, notificationService);
         ReflectionTestUtils.invokeMethod(gallery, "init");
         ReflectionTestUtils.setField(gallery, "entityType", EntityType.ADVERTISEMENT);
         ReflectionTestUtils.setField(gallery, "entityId", AD_ID);

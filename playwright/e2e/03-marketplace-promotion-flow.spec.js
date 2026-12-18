@@ -28,8 +28,9 @@
  *     outer breadcrumb, timeline created/updated entries with all 4 fields in the diff.
  *   - "adminEn edits a city -- ...": save with activity v2, restore from v1, outer breadcrumb.
  *   - "adminEn deletes and restores a category -- ...": delete, struck-through chip in an
- *     advertisement's view and activity diff, restore, deleted and restored events in activity, a title
- *     with markup shown as text in the activity diff.
+ *     advertisement's view and activity diff, restore, deleted and restored events in activity.
+ *   - "adminEn opens an advertisement with a markup title -- ...": the title is shown as text in the
+ *     activity diff, no element is injected and no script runs.
  *   - "adminEn browses cities -- ...": 21 cities in two pages sorted by name, delete the only entry of page
  *     two, state filter, a Ukrainian name, created period, name sort reversed, a refresh offer after another
  *     entry was added, and the own page size of 5.
@@ -59,10 +60,10 @@
  *   non-zero otherwise.
  * ──────────────────────────────────────────────────────────────────────────── */
 const { test, expect } = require('./_fixtures');
-const { screenshot, closeNotification, notification, visibleOverlay } = require('./_helpers');
-const { runFillLoginFormFlow, runSubmitLoginFlow, runLogoutFlow } = require('./_flows/auth.flow');
+const { screenshot, closeNotification, notification, visibleOverlay, accountOverlay, breadcrumbBack, dismissNotification } = require('./_helpers');
+const { runLoginFlow, runLogoutFlow } = require('./_flows/auth.flow');
 const { runSwitchToUkrainianLoggedInFlow } = require('./_flows/language-switch.flow');
-const { runNavigateToUsersTabFlow, runPromoteUserFlow, runOpenUserEditViaListFlow, runOpenUserEditViaViewFlow, runFillUserRoleFlow, runSaveUserEditFlow, clearUserFilter, closeUserOverlay, closeUserOverlayFromEdit, runVerifyOuterLinkClosesToListFlow, userGridName } = require('./_flows/user-management.flow');
+const { runNavigateToUsersTabFlow, runPromoteUserFlow, runOpenUserEditViaListFlow, runOpenUserEditViaViewFlow, runFillUserRoleFlow, runSaveUserEditFlow, clearUserFilter, closeUserOverlay, closeUserOverlayFromEdit, runVerifyOuterLinkClosesToListFlow, userGridRow } = require('./_flows/user-management.flow');
 const { openTimelineTab, openTimelineFilter, closeTimelineFilter, fillEntityType, fillActorPicker, runVerifyActorSearchLengthLimitFlow, assertTimelineHasRows, timelineRows, feedChanges, TIMELINE_BLOCK } = require('./_flows/timeline.flow');
 const { applyFilter, clickSort, goToNextPage, setDateRange } = require('./_flows/filter.flow');
 const { setPageSize } = require('./_flows/settings.flow');
@@ -70,7 +71,7 @@ const { runSignUpFlow } = require('./_flows/signup.flow');
 const { issueApiKeyViaApi, postViaApi, seedTaxonsViaApi } = require('./_flows/seed.flow');
 const { cardByTitle, openCardOverlay, switchToEditMode, openActivityTab, closeOverlayToList } = require('./_flows/advertisement.flow');
 const { runOpenFilterPanelFlow, runFillTitleFilterFlow, runApplyFilterFlow } = require('./_flows/advertisement-filter.flow');
-const { openReferenceDataTab, findTaxons, clearTaxonFilter, assertViewOverlayHasDeletedCategory, assertActivityDiffHasStruckThroughCategory, taxonLocaleContent, taxonRowName, categoryOverlay, categoryManagementView } = require('./_flows/category.flow');
+const { openReferenceDataTab, findTaxons, clearTaxonFilter, assertViewOverlayHasDeletedCategory, assertActivityDiffHasStruckThroughCategory, taxonLocaleContent, categoryOverlay, categoryManagementView } = require('./_flows/category.flow');
 const { openCitiesSubTab, cityOverlay, cityManagementView } = require('./_flows/city.flow');
 const { openEntityActivity, closeEntityActivity, activityListIn, activityRow, activityVersion, activityChanges, activityAction, activityOverlay, activityRestoreButton } = require('./_flows/entity-activity.flow');
 const { confirmDeleteDialog } = require('./_flows/delete.flow');
@@ -107,13 +108,13 @@ async function seedTaxon(request, admin, type, { nameEn, descEn, nameUk, descUk 
 
 // Section 3 helpers — taxon management
 async function waitForTaxonOverlay(page) {
-  await page.locator('.category-overlay.overlay--visible').waitFor({ timeout: 8000 });
+  await categoryOverlay(page).waitFor({ timeout: 8000 });
 }
 
 async function closeTaxonOverlay(page) {
   await closeEntityActivity(page);
   await categoryOverlay(page).getByRole('button', { name: /cancel|скасувати/i }).click();
-  await page.locator('.category-overlay.overlay--visible').waitFor({ state: 'hidden', timeout: 8000 });
+  await categoryOverlay(page).waitFor({ state: 'hidden', timeout: 8000 });
 }
 
 async function fillTaxonLocale(page, locale, name, desc) {
@@ -130,31 +131,44 @@ async function createCategory(page, { nameEn, descEn, nameUk, descUk }) {
   await fillTaxonLocale(page, 'EN', nameEn, descEn);
   await fillTaxonLocale(page, 'UK', nameUk, descUk);
   await categoryOverlay(page).getByRole('button', { name: /зберегти|save/i }).click();
-  await expect(notification(page)).toBeVisible({ timeout: 5000 });
-  await closeNotification(page);
+  await dismissNotification(page);
   await closeTaxonOverlay(page);
 }
 
+/** The rows of the category or city list that is on screen; the list is named by its sub-tab. */
+function taxonRows(scope) {
+  return scope.getByRole('list', { name: /^(Categories|Категорії|Cities|Міста)$/ }).getByRole('listitem');
+}
+
 function taxonRow(page, name) {
-  return page.locator('.taxon-row-wrapper')
-    .filter({ has: taxonRowName(page, { hasText: exactText(name) }) });
+  return taxonRows(page).filter({ has: page.getByText(name, { exact: true }) });
+}
+
+/** The button that opens the view of an active row, found by the exact name of the entry. */
+function taxonRowName(page, name) {
+  return taxonRow(page, name).getByRole('button', { name: exactText(name) });
+}
+
+/** The visible deleted badge of the rows inside the scope. */
+function taxonDeletedBadge(scope) {
+  return scope.getByText(/^\((deleted|видалено)\)$/).filter({ visible: true });
 }
 
 async function openTaxonEdit(page, name) {
   await taxonRow(page, name).getByRole('button', { name: /^(edit|редагувати)$/i }).click();
   await waitForTaxonOverlay(page);
-  await expect(page.locator('.category-overlay .overlay__breadcrumb-back')).toHaveCount(1, { timeout: 3000 });
+  await expect(breadcrumbBack(categoryOverlay(page))).toHaveCount(1, { timeout: 3000 });
 }
 
 // Section 3 helpers — city management (mirrors taxon helpers above, scoped to the Cities sub-tab)
 async function waitForCityOverlay(page) {
-  await page.locator('.city-overlay.overlay--visible').waitFor({ timeout: 8000 });
+  await cityOverlay(page).waitFor({ timeout: 8000 });
 }
 
 async function closeCityOverlay(page) {
   await closeEntityActivity(page);
   await cityOverlay(page).getByRole('button', { name: /cancel|скасувати/i }).click();
-  await page.locator('.city-overlay.overlay--visible').waitFor({ state: 'hidden', timeout: 8000 });
+  await cityOverlay(page).waitFor({ state: 'hidden', timeout: 8000 });
 }
 
 async function fillCityLocale(page, locale, name, desc) {
@@ -167,8 +181,7 @@ async function fillCityLocale(page, locale, name, desc) {
 
 async function saveCityForm(page) {
   await cityOverlay(page).getByRole('button', { name: /зберегти|save/i }).click();
-  await expect(notification(page)).toBeVisible({ timeout: 5000 });
-  await closeNotification(page);
+  await dismissNotification(page);
 }
 
 async function createCity(page, { nameEn, descEn, nameUk, descUk }) {
@@ -180,17 +193,10 @@ async function createCity(page, { nameEn, descEn, nameUk, descUk }) {
   await closeCityOverlay(page);
 }
 
-function cityRowName(page, name) {
-  return page.locator('.city-management-view .taxon-row-name', { hasText: exactText(name) });
-}
-
 async function openCityEdit(page, name) {
-  await page.locator('.city-management-view .taxon-row-wrapper')
-    .filter({ has: taxonRowName(page, { hasText: exactText(name) }) })
-    .getByRole('button', { name: /^(edit|редагувати)$/i })
-    .click();
+  await taxonRow(page, name).getByRole('button', { name: /^(edit|редагувати)$/i }).click();
   await waitForCityOverlay(page);
-  await expect(page.locator('.city-overlay .overlay__breadcrumb-back')).toHaveCount(1, { timeout: 3000 });
+  await expect(breadcrumbBack(cityOverlay(page))).toHaveCount(1, { timeout: 3000 });
 }
 
 test.describe('Promotion flow', () => {
@@ -198,7 +204,6 @@ test.describe('Promotion flow', () => {
   // === Section 1: Role promotion ===
 
   test('adminEn promotes a user to MODERATOR — activity shows updated role, role badge in view and grid, outer breadcrumb link closes directly to list, timeline check', async ({ pageAs, adminAccount, createUser }) => {
-    test.setTimeout(LONG_TEST_TIMEOUT);
     const target = await createUser();
     const page = await pageAs(adminAccount);
 
@@ -210,7 +215,6 @@ test.describe('Promotion flow', () => {
   });
 
   test('adminEn promotes a second user to MODERATOR — activity shows updated role, role badge in view and grid, timeline check', async ({ pageAs, adminAccount, createUser }) => {
-    test.setTimeout(LONG_TEST_TIMEOUT);
     const target = await createUser();
     const page = await pageAs(adminAccount);
 
@@ -221,7 +225,6 @@ test.describe('Promotion flow', () => {
   });
 
   test('adminEn promotes a user to ADMIN — activity shows updated role, role badge in view and grid, timeline check', async ({ pageAs, adminAccount, createUser }) => {
-    test.setTimeout(LONG_TEST_TIMEOUT);
     const target = await createUser();
     const page = await pageAs(adminAccount);
 
@@ -238,15 +241,13 @@ test.describe('Promotion flow', () => {
     await page.goto('/');
 
     await test.step('first login in English, switch to Ukrainian, logout', async () => {
-      await runFillLoginFormFlow(page, user);
-      await runSubmitLoginFlow(page, expect, user);
+      await runLoginFlow(page, expect, user);
       await runSwitchToUkrainianLoggedInFlow(page, expect);
       await runLogoutFlow(page, expect);
     });
 
     await test.step('relogin shows the Ukrainian locale', async () => {
-      await runFillLoginFormFlow(page, user);
-      await runSubmitLoginFlow(page, expect, { ...user, locale: 'uk' });
+      await runLoginFlow(page, expect, { ...user, locale: 'uk' });
       await runLogoutFlow(page, expect);
     });
   });
@@ -267,18 +268,18 @@ test.describe('Promotion flow', () => {
       await runFillUserRoleFlow(page, { name: editedName });
       await runSaveUserEditFlow(page, expect, 'cross-actor');
       await closeUserOverlay(page);
-      await expect(userGridName(page).filter({ hasText: editedName })).toHaveCount(1, { timeout: 5000 });
+      await expect(userGridRow(page, editedName)).toHaveCount(1);
       await screenshot(page, 'cross-actor-01-user-renamed');
       await clearUserFilter(page);
     });
 
     await test.step('cross-actor edit visible in the user profile activity', async () => {
       await runOpenUserEditViaViewFlow(page, target.email, editedName);
-      const activityList = await openEntityActivity(page, '.user-history-button');
+      const activityList = await openEntityActivity(page);
       const latestRow = activityRow(activityList).nth(0);
       await expect(activityAction(latestRow)).toContainText(/updated|оновлено/i);
       await expect(activityChanges(latestRow)).toContainText(editedName);
-      await expect(activityRestoreButton(activityList).first()).toBeVisible({ timeout: 5000 });
+      await expect(activityRestoreButton(activityList).first()).toBeVisible();
       await expect(activityList.getByRole('button', { name: /restore this version|відновити цю версію/i }).first()).toBeVisible();
       await screenshot(page, 'cross-actor-02-profile-activity');
     });
@@ -287,8 +288,8 @@ test.describe('Promotion flow', () => {
       const moderatorPage = await pageAs(moderatorAccount);
       await runNavigateToUsersTabFlow(moderatorPage, expect);
       await runOpenUserEditViaListFlow(moderatorPage, target.email, editedName);
-      const moderatorActivity = await openEntityActivity(moderatorPage, '.user-history-button');
-      await expect(moderatorActivity.getByText(editedName).first()).toBeVisible({ timeout: 5000 });
+      const moderatorActivity = await openEntityActivity(moderatorPage);
+      await expect(moderatorActivity.getByText(editedName).first()).toBeVisible();
       await expect(moderatorActivity.getByRole('button', { name: /restore this version|відновити цю версію/i })).toHaveCount(0);
       await screenshot(moderatorPage, 'cross-actor-02b-moderator-activity-no-restore');
     });
@@ -297,7 +298,7 @@ test.describe('Promotion flow', () => {
       await activityRestoreButton(activityListIn(page)).first().click();
       await activityOverlay(page).waitFor({ state: 'hidden', timeout: 8000 });
       await runSaveUserEditFlow(page, expect, 'cross-actor-restore');
-      const activityList = await openEntityActivity(page, '.user-history-button');
+      const activityList = await openEntityActivity(page);
       const rowCount = await activityRow(activityList).count();
       expect(rowCount).toBeGreaterThanOrEqual(2);
       await expect(activityChanges(activityRow(activityList).nth(0))).toContainText(originalName);
@@ -306,8 +307,8 @@ test.describe('Promotion flow', () => {
     });
 
     await test.step('grid shows original name after restore', async () => {
-      await expect(userGridName(page).filter({ hasText: editedName })).toHaveCount(0, { timeout: 5000 });
-      await expect(userGridName(page).filter({ hasText: originalName })).toHaveCount(1, { timeout: 5000 });
+      await expect(userGridRow(page, editedName)).toHaveCount(0);
+      await expect(userGridRow(page, originalName)).toHaveCount(1);
       await screenshot(page, 'cross-actor-04-name-reverted');
       await clearUserFilter(page);
     });
@@ -330,7 +331,6 @@ test.describe('Promotion flow', () => {
   // === Section 3: Reference Data — Category and city management ===
 
   test('adminEn creates categories and cities — discard in create clears form, discard after save reverts to saved values, a second save updates the created category without a duplicate, both categories and both cities in their lists', async ({ pageAs, adminAccount, unique, runId }) => {
-    test.setTimeout(LONG_TEST_TIMEOUT);
     const cat1 = taxonData(unique, 'Electronics', 'Електроніка', 'Electronic devices and accessories', 'Електронні пристрої та аксесуари');
     const cat2 = taxonData(unique, 'Vehicles', 'Транспорт', 'Cars, motorcycles and other vehicles', 'Автомобілі, мотоцикли та інший транспорт');
     const city1 = taxonData(unique, 'Lviv', 'Львів', 'Western Ukraine cultural hub', 'Культурний центр Західної України');
@@ -348,7 +348,7 @@ test.describe('Promotion flow', () => {
       const overlay    = categoryOverlay(page);
       const saveBtn    = overlay.getByRole('button', { name: /зберегти|save/i });
       const discardBtn = overlay.getByRole('button', { name: /скинути зміни|discard changes/i });
-      await expect(saveBtn).toBeEnabled({ timeout: 5000 });
+      await expect(saveBtn).toBeEnabled();
       await expect(discardBtn).toBeEnabled();
       await screenshot(page, 'taxon-01-create-discard-filled');
       await discardBtn.click();
@@ -367,8 +367,7 @@ test.describe('Promotion flow', () => {
       const saveBtn    = overlay.getByRole('button', { name: /зберегти|save/i });
       const discardBtn = overlay.getByRole('button', { name: /скинути зміни|discard changes/i });
       await saveBtn.click();
-      await expect(notification(page)).toBeVisible({ timeout: 5000 });
-      await closeNotification(page);
+      await dismissNotification(page);
       await expect(saveBtn).toBeDisabled({ timeout: 3000 });
       // modify after save — then discard must revert to saved values, not empty
       await taxonLocaleContent(overlay).nth(0).getByRole('textbox', { name: /name|назва/i }).fill(`${tempName} MODIFIED`);
@@ -380,29 +379,28 @@ test.describe('Promotion flow', () => {
       await taxonLocaleContent(overlay).nth(0).getByRole('textbox', { name: /name|назва/i }).fill(`${tempName} UPDATED`);
       await expect(saveBtn).toBeEnabled({ timeout: 3000 });
       await saveBtn.click();
-      await expect(notification(page)).toBeVisible({ timeout: 5000 });
-      await closeNotification(page);
+      await dismissNotification(page);
       await closeTaxonOverlay(page);
       await findTaxons(page, 'category', tempName);
-      await expect(taxonRow(page, `${tempName} UPDATED`)).toHaveCount(1, { timeout: 5000 });
+      await expect(taxonRow(page, `${tempName} UPDATED`)).toHaveCount(1);
       await expect(taxonRow(page, tempName)).toHaveCount(0);
     });
 
     await test.step('create the first category', async () => {
       await createCategory(page, cat1);
       await findTaxons(page, 'category', cat1.nameEn);
-      await expect(taxonRowName(page, { hasText: exactText(cat1.nameEn) })).toBeVisible({ timeout: 5000 });
+      await expect(taxonRowName(page, cat1.nameEn)).toBeVisible();
     });
 
     await test.step('create the second category', async () => {
       await createCategory(page, cat2);
       await findTaxons(page, 'category', cat2.nameEn);
-      await expect(taxonRowName(page, { hasText: exactText(cat2.nameEn) })).toBeVisible({ timeout: 5000 });
+      await expect(taxonRowName(page, cat2.nameEn)).toBeVisible();
     });
 
     await findTaxons(page, 'category', runId);
-    await expect(taxonRowName(page, { hasText: exactText(cat1.nameEn) })).toBeVisible();
-    await expect(taxonRowName(page, { hasText: exactText(cat2.nameEn) })).toBeVisible();
+    await expect(taxonRowName(page, cat1.nameEn)).toBeVisible();
+    await expect(taxonRowName(page, cat2.nameEn)).toBeVisible();
     await screenshot(page, 'taxon-02-two-categories-in-list');
 
     await test.step('create two cities — both in Cities sub-tab list', async () => {
@@ -410,14 +408,13 @@ test.describe('Promotion flow', () => {
       await createCity(page, city1);
       await createCity(page, city2);
       await findTaxons(page, 'city', runId);
-      await expect(cityRowName(page, city1.nameEn)).toBeVisible({ timeout: 5000 });
-      await expect(cityRowName(page, city2.nameEn)).toBeVisible({ timeout: 5000 });
+      await expect(taxonRowName(page, city1.nameEn)).toBeVisible();
+      await expect(taxonRowName(page, city2.nameEn)).toBeVisible();
       await screenshot(page, 'city-01-two-cities-in-list');
     });
   });
 
   test('adminEn edits a category — edit discard reverts, save records activity, restore reverts name, outer breadcrumb link closes directly to list, timeline shows created and updated entries with all fields in the diff', async ({ pageAs, adminAccount, request, unique }) => {
-    test.setTimeout(LONG_TEST_TIMEOUT);
     const cat = taxonData(unique, 'Electronics', 'Електроніка', 'Electronic devices and accessories', 'Електронні пристрої та аксесуари');
     await seedTaxon(request, adminAccount, 'CATEGORY', cat);
     const page = await pageAs(adminAccount);
@@ -428,14 +425,14 @@ test.describe('Promotion flow', () => {
     await test.step('discard in EDIT mode — modified name reverts to original', async () => {
       await openTaxonEdit(page, cat.nameEn);
       const overlay = categoryOverlay(page);
-      await expect(taxonLocaleContent(overlay).nth(0).getByRole('textbox', { name: /name|назва/i })).toHaveValue(cat.nameEn, { timeout: 5000 });
+      await expect(taxonLocaleContent(overlay).nth(0).getByRole('textbox', { name: /name|назва/i })).toHaveValue(cat.nameEn);
       await taxonLocaleContent(overlay).nth(0).getByRole('textbox', { name: /name|назва/i }).fill(`${cat.nameEn} MODIFIED`);
       const saveBtn    = overlay.getByRole('button', { name: /зберегти|save/i });
       const discardBtn = overlay.getByRole('button', { name: /скинути зміни|discard changes/i });
-      await expect(saveBtn).toBeEnabled({ timeout: 5000 });
+      await expect(saveBtn).toBeEnabled();
       await screenshot(page, 'taxon-03-edit-discard-modified');
       await discardBtn.click();
-      await expect(taxonLocaleContent(overlay).nth(0).getByRole('textbox', { name: /name|назва/i })).toHaveValue(cat.nameEn, { timeout: 5000 });
+      await expect(taxonLocaleContent(overlay).nth(0).getByRole('textbox', { name: /name|назва/i })).toHaveValue(cat.nameEn);
       await expect(saveBtn).toBeDisabled({ timeout: 3000 });
       await screenshot(page, 'taxon-03-edit-discard-reverted');
       await closeTaxonOverlay(page);
@@ -446,13 +443,12 @@ test.describe('Promotion flow', () => {
       const overlay = categoryOverlay(page);
       await taxonLocaleContent(overlay).nth(0).getByRole('textbox', { name: /name|назва/i }).fill(`${cat.nameEn} v2`);
       const saveBtn = overlay.getByRole('button', { name: /зберегти|save/i });
-      await expect(saveBtn).toBeEnabled({ timeout: 5000 });
+      await expect(saveBtn).toBeEnabled();
       await saveBtn.click();
-      await expect(notification(page)).toBeVisible({ timeout: 5000 });
-      await closeNotification(page);
+      await dismissNotification(page);
       await screenshot(page, 'taxon-04-edit-saved');
 
-      const activityList = await openEntityActivity(page, '.category-history-button');
+      const activityList = await openEntityActivity(page);
       await expect(activityRow(activityList)).toHaveCount(2, { timeout: 8000 });
       await expect(activityAction(activityRow(activityList).nth(0))).toContainText(/updated|оновлено/i);
       await expect(activityVersion(activityRow(activityList).nth(0))).toContainText('v2');
@@ -466,31 +462,29 @@ test.describe('Promotion flow', () => {
       const v1Row        = activityRow(activityList).nth(1);
       await activityRestoreButton(v1Row).click();
       await activityOverlay(page).waitFor({ state: 'hidden', timeout: 8000 });
-      await expect(notification(page)).toBeVisible({ timeout: 5000 });
-      await closeNotification(page);
+      await dismissNotification(page);
       // history overlay closes itself, revealing the edit form with the original name
-      await expect(taxonLocaleContent(overlay).nth(0).getByRole('textbox', { name: /name|назва/i })).toHaveValue(cat.nameEn, { timeout: 5000 });
+      await expect(taxonLocaleContent(overlay).nth(0).getByRole('textbox', { name: /name|назва/i })).toHaveValue(cat.nameEn);
       await screenshot(page, 'taxon-05-restored-form');
       const saveBtn = overlay.getByRole('button', { name: /зберегти|save/i });
       await expect(saveBtn).toBeEnabled();
       await saveBtn.click();
-      await expect(notification(page)).toBeVisible({ timeout: 5000 });
-      await closeNotification(page);
+      await dismissNotification(page);
       await closeTaxonOverlay(page);
-      await expect(taxonRowName(page, { hasText: exactText(cat.nameEn) })).toBeVisible({ timeout: 5000 });
+      await expect(taxonRowName(page, cat.nameEn)).toBeVisible();
       await screenshot(page, 'taxon-05-restored-in-list');
     });
 
     await test.step('outer breadcrumb link in nested history closes directly to list, even after View→Edit', async () => {
-      await taxonRowName(page, { hasText: exactText(cat.nameEn) }).click();
+      await taxonRowName(page, cat.nameEn).click();
       await waitForTaxonOverlay(page);
       await categoryOverlay(page).getByRole('button', { name: /edit|редагувати/i }).first().click();
-      await page.locator('.category-overlay .taxon-locale-content').nth(0).getByRole('textbox', { name: /name|назва/i }).waitFor({ timeout: 5000 });
-      await expect(page.locator('.category-overlay .overlay__breadcrumb-back')).toHaveCount(2, { timeout: 3000 });
-      await openEntityActivity(page, '.category-history-button');
+      await taxonLocaleContent(categoryOverlay(page)).nth(0).getByRole('textbox', { name: /name|назва/i }).waitFor({ timeout: 5000 });
+      await expect(breadcrumbBack(categoryOverlay(page))).toHaveCount(2, { timeout: 3000 });
+      await openEntityActivity(page);
       await closeEntityActivity(page, 'outer');
-      await expect(visibleOverlay(page)).toHaveCount(0, { timeout: 5000 });
-      await expect(categoryManagementView(page)).toBeVisible({ timeout: 5000 });
+      await expect(visibleOverlay(page)).toHaveCount(0);
+      await expect(categoryManagementView(page)).toBeVisible();
       await screenshot(page, 'taxon-05b-outer-link-to-list');
     });
 
@@ -504,7 +498,7 @@ test.describe('Promotion flow', () => {
         .filter({ has: feedChanges(page).filter({ hasText: `${cat.nameEn} v2` }) })
         .first();
       const changesDiv = feedChanges(taxonUpdateRow);
-      await expect(changesDiv).toContainText('Name (EN)', { timeout: 5000 });
+      await expect(changesDiv).toContainText('Name (EN)');
       await expect(changesDiv).toContainText('Description (EN)');
       await expect(changesDiv).toContainText('Name (UK)');
       await expect(changesDiv).toContainText('Description (UK)');
@@ -513,7 +507,6 @@ test.describe('Promotion flow', () => {
   });
 
   test('adminEn edits a city — save records activity v2, restore from v1 reverts name, outer breadcrumb link closes directly to list', async ({ pageAs, adminAccount, request, unique }) => {
-    test.setTimeout(LONG_TEST_TIMEOUT);
     const city = taxonData(unique, 'Lviv', 'Львів', 'Western Ukraine cultural hub', 'Культурний центр Західної України');
     await seedTaxon(request, adminAccount, 'CITY', city);
     const page = await pageAs(adminAccount);
@@ -525,13 +518,12 @@ test.describe('Promotion flow', () => {
       const overlay = cityOverlay(page);
       await taxonLocaleContent(overlay).nth(0).getByRole('textbox', { name: /name|назва/i }).fill(`${city.nameEn} v2`);
       const saveBtn = overlay.getByRole('button', { name: /зберегти|save/i });
-      await expect(saveBtn).toBeEnabled({ timeout: 5000 });
+      await expect(saveBtn).toBeEnabled();
       await saveBtn.click();
-      await expect(notification(page)).toBeVisible({ timeout: 5000 });
-      await closeNotification(page);
+      await dismissNotification(page);
       await screenshot(page, 'city-02-edit-saved');
 
-      const activityList = await openEntityActivity(page, '.city-history-button');
+      const activityList = await openEntityActivity(page);
       await expect(activityRow(activityList)).toHaveCount(2, { timeout: 8000 });
       await expect(activityVersion(activityRow(activityList).nth(0))).toContainText('v2');
       await screenshot(page, 'city-02-activity-two-rows');
@@ -539,33 +531,30 @@ test.describe('Promotion flow', () => {
       const v1Row = activityRow(activityList).nth(1);
       await activityRestoreButton(v1Row).click();
       await activityOverlay(page).waitFor({ state: 'hidden', timeout: 8000 });
-      await expect(notification(page)).toBeVisible({ timeout: 5000 });
-      await closeNotification(page);
-      await expect(taxonLocaleContent(overlay).nth(0).getByRole('textbox', { name: /name|назва/i })).toHaveValue(city.nameEn, { timeout: 5000 });
+      await dismissNotification(page);
+      await expect(taxonLocaleContent(overlay).nth(0).getByRole('textbox', { name: /name|назва/i })).toHaveValue(city.nameEn);
       await saveBtn.click();
-      await expect(notification(page)).toBeVisible({ timeout: 5000 });
-      await closeNotification(page);
+      await dismissNotification(page);
       await closeCityOverlay(page);
-      await expect(cityRowName(page, city.nameEn)).toBeVisible({ timeout: 5000 });
+      await expect(taxonRowName(page, city.nameEn)).toBeVisible();
       await screenshot(page, 'city-02-restored-in-list');
     });
 
     await test.step('outer breadcrumb link in nested history closes directly to list, even after View→Edit', async () => {
-      await cityRowName(page, city.nameEn).click();
+      await taxonRowName(page, city.nameEn).click();
       await waitForCityOverlay(page);
       await cityOverlay(page).getByRole('button', { name: /edit|редагувати/i }).first().click();
-      await page.locator('.city-overlay .taxon-locale-content').nth(0).getByRole('textbox', { name: /name|назва/i }).waitFor({ timeout: 5000 });
-      await expect(page.locator('.city-overlay .overlay__breadcrumb-back')).toHaveCount(2, { timeout: 3000 });
-      await openEntityActivity(page, '.city-history-button');
+      await taxonLocaleContent(cityOverlay(page)).nth(0).getByRole('textbox', { name: /name|назва/i }).waitFor({ timeout: 5000 });
+      await expect(breadcrumbBack(cityOverlay(page))).toHaveCount(2, { timeout: 3000 });
+      await openEntityActivity(page);
       await closeEntityActivity(page, 'outer');
-      await expect(visibleOverlay(page)).toHaveCount(0, { timeout: 5000 });
-      await expect(cityManagementView(page)).toBeVisible({ timeout: 5000 });
+      await expect(visibleOverlay(page)).toHaveCount(0);
+      await expect(cityManagementView(page)).toBeVisible();
       await screenshot(page, 'city-02b-outer-link-to-list');
     });
   });
 
-  test('adminEn deletes and restores a category — advertisement view and activity diff show the category struck through while deleted, a title with markup is shown as text in the activity diff, deleted and restored events recorded in activity', async ({ pageAs, adminAccount, createUser, request, unique }) => {
-    test.setTimeout(LONG_TEST_TIMEOUT);
+  test('adminEn deletes and restores a category — advertisement view and activity diff show the category struck through while deleted, deleted and restored events recorded in activity', async ({ pageAs, adminAccount, createUser, request, unique }) => {
     const cat = taxonData(unique, 'Electronics', 'Електроніка', 'Electronic devices and accessories', 'Електронні пристрої та аксесуари');
     const categoryId = await seedTaxon(request, adminAccount, 'CATEGORY', cat);
     const owner = await createUser();
@@ -582,14 +571,13 @@ test.describe('Promotion flow', () => {
     await findTaxons(page, 'category', cat.nameEn);
 
     await test.step('delete the category — gone from the active list, shown with the deleted badge under the Deleted state', async () => {
-      const activeRow = taxonRow(page, cat.nameEn).filter({ hasNot: page.locator('.taxon-deleted-badge:visible') });
+      const activeRow = taxonRow(page, cat.nameEn).filter({ hasNot: taxonDeletedBadge(page) });
       await activeRow.getByRole('button', { name: /^(delete|видалити)$/i }).click();
       await confirmDeleteDialog(page);
-      await expect(notification(page)).toBeVisible({ timeout: 5000 });
-      await closeNotification(page);
-      await expect(page.getByText('Nothing found', { exact: true })).toBeVisible({ timeout: 5000 });
+      await dismissNotification(page);
+      await expect(page.getByText('Nothing found', { exact: true })).toBeVisible();
       await findTaxons(page, 'category', cat.nameEn, 'Deleted');
-      await expect(taxonRow(page, cat.nameEn).filter({ has: page.locator('.taxon-deleted-badge') })).toBeVisible({ timeout: 5000 });
+      await expect(taxonRow(page, cat.nameEn).filter({ has: taxonDeletedBadge(page) })).toBeVisible();
       await screenshot(page, 'taxon-07-electronics-deleted');
     });
 
@@ -606,6 +594,42 @@ test.describe('Promotion flow', () => {
       await assertActivityDiffHasStruckThroughCategory(page, expect, activityChanges(catChangeRow), cat.nameEn, 'taxon-07-strike-ad-activity-diff-deleted');
       await closeOverlayToList(page, adOverlay);
     });
+
+    await test.step('restore the category — back in the list, deleted and restored events recorded in activity', async () => {
+      await openReferenceDataTab(page);
+      await findTaxons(page, 'category', cat.nameEn, 'Deleted');
+      await taxonRow(page, cat.nameEn).getByRole('button', { name: /^(restore|відновити)$/i }).click();
+      await dismissNotification(page);
+      await expect(taxonRow(page, cat.nameEn)).toHaveCount(0);
+      await clearTaxonFilter(page, 'category');
+      await findTaxons(page, 'category', cat.nameEn);
+      await expect(taxonRow(page, cat.nameEn)).toBeVisible();
+      await expect(taxonDeletedBadge(taxonRow(page, cat.nameEn))).toHaveCount(0);
+      await screenshot(page, 'taxon-07-electronics-restored');
+
+      await openTaxonEdit(page, cat.nameEn);
+      const activityList = await openEntityActivity(page);
+      await expect(
+        activityRow(activityList)
+          .filter({ has: activityAction(page, 'deleted') })
+          .first()
+      ).toBeVisible();
+      await expect(
+        activityRow(activityList)
+          .filter({ has: activityAction(page, 'restored') })
+          .first()
+      ).toBeVisible();
+      await screenshot(page, 'taxon-07-activity-shows-deleted-and-restored');
+      await closeTaxonOverlay(page);
+    });
+  });
+
+  test('adminEn opens an advertisement with a markup title — shown as text in the activity diff, no element injected, no script run', async ({ pageAs, adminAccount, createUser, request, unique }) => {
+    const cat = taxonData(unique, 'Electronics', 'Електроніка', 'Electronic devices and accessories', 'Електронні пристрої та аксесуари');
+    const categoryId = await seedTaxon(request, adminAccount, 'CATEGORY', cat);
+    const owner = await createUser();
+    const ownerKey = await issueApiKeyViaApi(request, owner);
+    const page = await pageAs(adminAccount);
 
     await test.step('a title with markup is shown as text in the activity diff — no element injected, no script run', async () => {
       const markupTitle = `${unique('Markup Title')} <img src=x onerror=window.__xssFired=true>`;
@@ -629,39 +653,9 @@ test.describe('Promotion flow', () => {
       await screenshot(page, 'taxon-07-markup-title-activity-diff');
       await closeOverlayToList(page, markupOverlay);
     });
-
-    await test.step('restore the category — back in the list, deleted and restored events recorded in activity', async () => {
-      await openReferenceDataTab(page);
-      await findTaxons(page, 'category', cat.nameEn, 'Deleted');
-      await taxonRow(page, cat.nameEn).getByRole('button', { name: /^(restore|відновити)$/i }).click();
-      await expect(notification(page)).toBeVisible({ timeout: 5000 });
-      await closeNotification(page);
-      await expect(taxonRow(page, cat.nameEn)).toHaveCount(0, { timeout: 5000 });
-      await clearTaxonFilter(page, 'category');
-      await findTaxons(page, 'category', cat.nameEn);
-      await expect(taxonRow(page, cat.nameEn)).toBeVisible({ timeout: 5000 });
-      await expect(taxonRow(page, cat.nameEn).locator('.taxon-deleted-badge:visible')).toHaveCount(0, { timeout: 5000 });
-      await screenshot(page, 'taxon-07-electronics-restored');
-
-      await openTaxonEdit(page, cat.nameEn);
-      const activityList = await openEntityActivity(page, '.category-history-button');
-      await expect(
-        activityRow(activityList)
-          .filter({ has: activityAction(page, 'deleted') })
-          .first()
-      ).toBeVisible({ timeout: 5000 });
-      await expect(
-        activityRow(activityList)
-          .filter({ has: activityAction(page, 'restored') })
-          .first()
-      ).toBeVisible({ timeout: 5000 });
-      await screenshot(page, 'taxon-07-activity-shows-deleted-and-restored');
-      await closeTaxonOverlay(page);
-    });
   });
 
   test('adminEn browses cities — pages, name filter in either language, state filter, name sort, filter kept and an emptied page left after a delete, own page size', async ({ pageAs, createUser, request, unique }) => {
-    test.setTimeout(LONG_TEST_TIMEOUT);
     const admin = await createUser({ role: 'ADMIN' });
     const prefix = unique('Paged');
     const ukPrefix = unique('Сторінка');
@@ -679,7 +673,7 @@ test.describe('Promotion flow', () => {
       await expect(view.getByText('1–20 of 21 records')).toBeVisible({ timeout: 8000 });
       await expect(rowName('21')).toHaveCount(0);
       await goToNextPage(page);
-      await expect(view.getByText('21–21 of 21 records')).toBeVisible({ timeout: 5000 });
+      await expect(view.getByText('21–21 of 21 records')).toBeVisible();
       await expect(rowName('21')).toBeVisible();
       await screenshot(page, 'city-03-second-page');
     });
@@ -694,34 +688,34 @@ test.describe('Promotion flow', () => {
 
     await test.step('state filter — Deleted shows only the deleted entry, All shows every entry', async () => {
       await findTaxons(page, 'city', prefix, 'Deleted');
-      await expect(view.getByText('1–1 of 1 records')).toBeVisible({ timeout: 5000 });
+      await expect(view.getByText('1–1 of 1 records')).toBeVisible();
       await expect(rowName('21')).toBeVisible();
       await findTaxons(page, 'city', prefix, 'All');
-      await expect(view.getByText('1–20 of 21 records')).toBeVisible({ timeout: 5000 });
+      await expect(view.getByText('1–20 of 21 records')).toBeVisible();
       await screenshot(page, 'city-03-state-all');
     });
 
     await test.step('Ukrainian name finds the entry, a name nothing has says nothing was found', async () => {
       await clearTaxonFilter(page, 'city');
       await findTaxons(page, 'city', `${ukPrefix} 07`);
-      await expect(view.getByText('1–1 of 1 records')).toBeVisible({ timeout: 5000 });
+      await expect(view.getByText('1–1 of 1 records')).toBeVisible();
       await expect(rowName('07')).toBeVisible();
       await findTaxons(page, 'city', `${prefix} missing`);
-      await expect(view.getByText('Nothing found', { exact: true })).toBeVisible({ timeout: 5000 });
+      await expect(view.getByText('Nothing found', { exact: true })).toBeVisible();
       await screenshot(page, 'city-03-nothing-found');
     });
 
     await test.step('created period — a past period finds none, a period around today finds the entries, a start after the end is not applied', async () => {
       await findTaxons(page, 'city', prefix);
-      const block = '.city-management-view .taxon-query-block';
+      const block = 'city-query-block';
       const day = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
-      await setDateRange(page, block, 0, day(-30), day(-20));
+      await setDateRange(page, block, 'created', day(-30), day(-20));
       await applyFilter(page, block);
-      await expect(view.getByText('Nothing found', { exact: true })).toBeVisible({ timeout: 5000 });
-      await setDateRange(page, block, 0, day(-1), day(1));
+      await expect(view.getByText('Nothing found', { exact: true })).toBeVisible();
+      await setDateRange(page, block, 'created', day(-1), day(1));
       await applyFilter(page, block);
-      await expect(view.getByText('1–20 of 20 records')).toBeVisible({ timeout: 5000 });
-      await setDateRange(page, block, 0, day(1), day(-5));
+      await expect(view.getByText('1–20 of 20 records')).toBeVisible();
+      await setDateRange(page, block, 'created', day(1), day(-5));
       await applyFilter(page, block);
       await expect(view.getByText('1–20 of 20 records')).toBeVisible();
       await screenshot(page, 'city-03-invalid-period');
@@ -730,8 +724,8 @@ test.describe('Promotion flow', () => {
 
     await test.step('name sort reversed — the last name comes first', async () => {
       await findTaxons(page, 'city', prefix);
-      await clickSort(page, '.city-management-view .taxon-query-block', 'Name');
-      await expect(view.getByText(new RegExp(`^${prefix} \\d\\d$`)).first()).toHaveText(`${prefix} 20`, { timeout: 5000 });
+      await clickSort(page, 'city-query-block', 'Name');
+      await expect(view.getByRole('button', { name: new RegExp(`^${prefix} \\d\\d$`) }).first()).toHaveText(`${prefix} 20`);
     });
 
     await test.step('another entry added while a form was open — closing it offers a refresh that returns to the first page', async () => {
@@ -741,10 +735,10 @@ test.describe('Promotion flow', () => {
       await seedTaxonsViaApi(request, key, 'CITY', [{ nameEn: `${prefix} 22`, descriptionEn: 'Added meanwhile', nameUk: `${ukPrefix} 22`, descriptionUk: 'Додане тим часом' }]);
       await closeCityOverlay(page);
       const refresh = view.getByRole('button', { name: /new changes available/i });
-      await expect(refresh).toBeVisible({ timeout: 5000 });
+      await expect(refresh).toBeVisible();
       await expect(view.getByText('1–20 of 20 records')).toBeVisible();
       await refresh.click();
-      await expect(view.getByText('1–20 of 21 records')).toBeVisible({ timeout: 5000 });
+      await expect(view.getByText('1–20 of 21 records')).toBeVisible();
       await expect(refresh).toBeHidden();
       await screenshot(page, 'city-03-refreshed');
     });
@@ -773,21 +767,21 @@ test.describe('Promotion flow', () => {
     const page = await pageAs(admin);
     await openReferenceDataTab(page);
     const view = await findTaxons(page, 'category', ukToken);
-    const names = taxonRowName(view);
+    const names = taxonRows(view);
 
     await test.step('names in Ukrainian in the order of the Ukrainian alphabet', async () => {
-      await expect(names).toHaveText(ukrainianOrder, { timeout: 8000 });
+      await expect(names).toContainText(ukrainianOrder, { timeout: 8000 });
       await screenshot(page, 'taxon-uk-01-alphabet-order');
     });
 
     await test.step('name sort reversed — the reverse order', async () => {
-      await clickSort(page, '.category-management-view .taxon-query-block', /Name|Назва/);
-      await expect(names).toHaveText([...ukrainianOrder].reverse(), { timeout: 8000 });
+      await clickSort(page, 'category-query-block', /Name|Назва/);
+      await expect(names).toContainText([...ukrainianOrder].reverse(), { timeout: 8000 });
     });
 
     await test.step('name filter by an English part finds the entry shown in Ukrainian', async () => {
       await findTaxons(page, 'category', `${enToken} Auto`);
-      await expect(names).toHaveText([`${ukToken} Авто`], { timeout: 8000 });
+      await expect(names).toContainText([`${ukToken} Авто`], { timeout: 8000 });
     });
 
     await test.step('the API list of categories shows the same order', async () => {
@@ -810,7 +804,7 @@ test.describe('Promotion flow', () => {
     await test.step('create — the row shows the Ukrainian name', async () => {
       await createCity(page, { nameEn, descEn: 'Created in Ukrainian', nameUk, descUk: 'Створено українською' });
       await findTaxons(page, 'city', nameUk);
-      await expect(cityRowName(page, nameUk)).toBeVisible({ timeout: 8000 });
+      await expect(taxonRowName(page, nameUk)).toBeVisible({ timeout: 8000 });
     });
 
     await test.step('two saves in one edit form — the second save succeeds and the row shows the last name', async () => {
@@ -821,8 +815,8 @@ test.describe('Promotion flow', () => {
       await saveCityForm(page);
       await closeCityOverlay(page);
       await findTaxons(page, 'city', nameUk);
-      await expect(cityRowName(page, editedAgainUk)).toBeVisible({ timeout: 8000 });
-      await expect(cityRowName(page, nameUk)).toHaveCount(0);
+      await expect(taxonRowName(page, editedAgainUk)).toBeVisible({ timeout: 8000 });
+      await expect(taxonRowName(page, nameUk)).toHaveCount(0);
       await screenshot(page, 'city-uk-01-edited');
     });
   });
@@ -842,22 +836,22 @@ test.describe('Promotion flow', () => {
     await test.step('English interface — the English names in the English order', async () => {
       await openReferenceDataTab(page);
       const view = await findTaxons(page, 'category', enToken);
-      await expect(taxonRowName(view)).toHaveText([`${enToken} Apple`, `${enToken} Mango`, `${enToken} Zebra`], { timeout: 8000 });
+      await expect(taxonRows(view)).toContainText([`${enToken} Apple`, `${enToken} Mango`, `${enToken} Zebra`], { timeout: 8000 });
     });
 
     await test.step('after the switch to Ukrainian — the Ukrainian names in the Ukrainian order', async () => {
       await runSwitchToUkrainianLoggedInFlow(page, expect);
       await openReferenceDataTab(page);
       const view = await findTaxons(page, 'category', ukToken);
-      await expect(taxonRowName(view)).toHaveText([`${ukToken} Авто`, `${ukToken} Гараж`, `${ukToken} Яблуко`], { timeout: 8000 });
+      await expect(taxonRows(view)).toContainText([`${ukToken} Авто`, `${ukToken} Гараж`, `${ukToken} Яблуко`], { timeout: 8000 });
       await screenshot(page, 'taxon-uk-02-after-switch');
     });
 
     await test.step('after the switch the filter by an English part finds the same entries, shown in Ukrainian', async () => {
       const all = await findTaxons(page, 'category', enToken);
-      await expect(taxonRowName(all)).toHaveText([`${ukToken} Авто`, `${ukToken} Гараж`, `${ukToken} Яблуко`], { timeout: 8000 });
+      await expect(taxonRows(all)).toContainText([`${ukToken} Авто`, `${ukToken} Гараж`, `${ukToken} Яблуко`], { timeout: 8000 });
       const one = await findTaxons(page, 'category', `${enToken} Zebra`);
-      await expect(taxonRowName(one)).toHaveText([`${ukToken} Авто`], { timeout: 8000 });
+      await expect(taxonRows(one)).toContainText([`${ukToken} Авто`], { timeout: 8000 });
     });
   });
 });
@@ -877,7 +871,6 @@ test.describe('Max-boundary users', () => {
 
   for (const [kind, prefix, label] of [['en', 'max-01', 'maxEn'], ['uk', 'max-03', 'maxUk']]) {
     test(`${label} signs up — 100-char name accepted, admin verifies user created with a created activity entry`, async ({ page, pageAs, adminAccount, unique }) => {
-      test.setTimeout(LONG_TEST_TIMEOUT);
       const user = maxBoundaryUser(unique, kind);
       expect(user.name).toHaveLength(100);
       await page.goto('/');
@@ -886,11 +879,11 @@ test.describe('Max-boundary users', () => {
       const adminPage = await pageAs(adminAccount);
       await runNavigateToUsersTabFlow(adminPage, expect);
       await runOpenUserEditViaListFlow(adminPage, user.email, user.name);
-      const nameInput = adminPage.locator('.account-overlay').getByRole('textbox').first();
-      await expect(nameInput).toHaveValue(user.name, { timeout: 5000 });
+      const nameInput = accountOverlay(adminPage).getByRole('textbox').first();
+      await expect(nameInput).toHaveValue(user.name);
       await screenshot(adminPage, `${prefix}-${kind}-user-name-100`);
-      const activityList = await openEntityActivity(adminPage, '.user-history-button');
-      await expect(activityAction(activityList, 'created').first()).toBeVisible({ timeout: 5000 });
+      const activityList = await openEntityActivity(adminPage);
+      await expect(activityAction(activityList, 'created').first()).toBeVisible();
       await screenshot(adminPage, `${prefix}-${kind}-user-activity-created`);
       await closeUserOverlay(adminPage);
       await clearUserFilter(adminPage);

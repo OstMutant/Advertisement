@@ -8,7 +8,7 @@
  * Env: None.
  * Input: required by 02-marketplace-authentication-flow.spec.js,
  *   03-marketplace-promotion-flow.spec.js, _fixtures.js, global.setup.js and _flows/signup.flow.js.
- * Outputs: exports runFillLoginFormFlow, runSubmitLoginFlow, runCancelLogoutFlow, runLogoutFlow.
+ * Outputs: exports runFillLoginFormFlow, runSubmitLoginFlow, runLoginFlow, runCancelLogoutFlow, runLogoutFlow.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
 const { screenshot } = require('../_helpers');
@@ -76,6 +76,19 @@ async function runSubmitLoginFlow(page, expect, user, locale = user.locale) {
 }
 
 /**
+ * Fills the sign-in form and submits it; the account and the locale of the page it lands on are checked as in runSubmitLoginFlow.
+ * @param {import('@playwright/test').Page} page
+ * @param {import('@playwright/test').Expect} expect
+ * @param {{email: string, password: string, role?: string, locale?: string}} user
+ * @param {string} [locale] locale of the page the sign-in lands on; defaults to the user's.
+ * @returns {Promise<void>}
+ */
+async function runLoginFlow(page, expect, user, locale = user.locale) {
+  await runFillLoginFormFlow(page, user);
+  await runSubmitLoginFlow(page, expect, user, locale);
+}
+
+/**
  * Opens the logout confirmation dialog and cancels it, asserting the user stays logged in.
  * Globals: none.
  * Arguments: see the @param lines below.
@@ -87,11 +100,12 @@ async function runSubmitLoginFlow(page, expect, user, locale = user.locale) {
  */
 async function runCancelLogoutFlow(page, expect) {
   await page.getByRole('button', { name: LOGOUT_BUTTON }).click();
-  await page.locator('vaadin-confirm-dialog-overlay[opened]:not([opening])').waitFor({ state: 'attached', timeout: 8000 });
+  const cancel = page.getByRole('alertdialog').getByRole('button', { name: /cancel|скасувати/i });
+  await expect(cancel).toBeVisible();
   await screenshot(page, 'auth-logout-cancel-dialog');
 
-  await page.getByRole('button', { name: /cancel|скасувати/i }).click();
-  await page.locator('vaadin-confirm-dialog-overlay').waitFor({ state: 'hidden', timeout: 5000 });
+  await cancel.click();
+  await expect(cancel).toBeHidden();
   await expect(page.getByRole('button', { name: SETTINGS_BUTTON })).toBeVisible();
   await screenshot(page, 'auth-logout-cancel-stays-logged-in');
 }
@@ -108,14 +122,15 @@ async function runCancelLogoutFlow(page, expect) {
  */
 async function runLogoutFlow(page, expect) {
   await page.getByRole('button', { name: LOGOUT_BUTTON }).click();
-  await page.locator('vaadin-confirm-dialog-overlay[opened]:not([opening])').waitFor({ state: 'attached', timeout: 8000 });
+  const confirm = page.getByRole('alertdialog').getByRole('button', { name: LOGOUT_BUTTON });
+  await expect(confirm).toBeVisible();
   await screenshot(page, 'auth-logout-confirm-dialog');
 
-  await page.getByRole('button', { name: LOGOUT_BUTTON }).last().click();
+  await confirm.click();
 
   await expect(page.getByRole('button', { name: SETTINGS_BUTTON })).not.toBeVisible({ timeout: 8000 });
-  await expect(page.getByRole('button', { name: /log in|увійти/i }).first()).toBeVisible({ timeout: 5000 });
+  await expect(page.getByRole('button', { name: /log in|увійти/i }).first()).toBeVisible();
   await screenshot(page, 'auth-logout-logged-out');
 }
 
-module.exports = { runFillLoginFormFlow, runSubmitLoginFlow, runCancelLogoutFlow, runLogoutFlow };
+module.exports = { runFillLoginFormFlow, runSubmitLoginFlow, runLoginFlow, runCancelLogoutFlow, runLogoutFlow };

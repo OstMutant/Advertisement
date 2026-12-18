@@ -1,5 +1,16 @@
+/* ── Header ─────────────────────────────────────────────────────────────
+ * Description: The quill-editor custom element, a Quill 2 rich-text field with a label, a character counter and an optional maxlength, whose value is semantic HTML.
+ * Usage: None -- a browser module, loaded by the QuillEditor Java component through @JsModule.
+ * Uses: quill (Quill and its snow theme CSS), the DOM custom-elements API.
+ * Env: None.
+ * Input: the label and maxlength attributes, and the value property set by the Java side.
+ * Outputs: renders the editor into the element; dispatches a value-changed event with detail.value on every content change.
+ * Returns: N/A
+ * ───────────────────────────────────────────────────────────────────────── */
 import Quill from 'quill';
 import 'quill/dist/quill.snow.css';
+
+let labelSequence = 0;
 
 class QuillEditorElement extends HTMLElement {
   constructor() {
@@ -41,6 +52,7 @@ class QuillEditorElement extends HTMLElement {
 
     this.__labelEl = document.createElement('label');
     this.__labelEl.className = 'quill-editor-label';
+    this.__labelEl.id = `quill-editor-label-${++labelSequence}`;
     this.__labelEl.textContent = this.getAttribute('label') || '';
     this.appendChild(this.__labelEl);
 
@@ -61,6 +73,10 @@ class QuillEditorElement extends HTMLElement {
       },
     });
 
+    this.__quill.root.setAttribute('role', 'textbox');
+    this.__quill.root.setAttribute('aria-multiline', 'true');
+    this.__quill.root.setAttribute('aria-labelledby', this.__labelEl.id);
+
     if (this.__value) {
       const delta = this.__quill.clipboard.convert({ html: this.__value });
       this.__quill.setContents(delta, 'silent');
@@ -72,11 +88,7 @@ class QuillEditorElement extends HTMLElement {
     this.__maxLength = this.hasAttribute('maxlength') ? parseInt(this.getAttribute('maxlength'), 10) : null;
     this.__updateCounter();
 
-    // Our own hydration writes use source 'silent' (see above / set value()), which never
-    // reaches this listener at all — so anything that does arrive here is a genuine change
-    // (real typing, toolbar clicks, or an external API call), not an echo. No source filter
-    // needed: filtering to 'user' only would incorrectly ignore legitimate 'api'-sourced
-    // content changes (e.g. Quill.setContents(delta) called without an explicit source).
+    // Hydration writes use source 'silent' and never reach this listener, so every event here is a genuine change; no source filter, so API-sourced changes count too.
     this.__quill.on('text-change', () => {
       const html = this.__quill.getSemanticHTML();
       this.__value = html === '<p><br></p>' ? '' : html;

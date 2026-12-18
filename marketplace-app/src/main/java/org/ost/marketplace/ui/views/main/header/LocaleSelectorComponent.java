@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Locale;
 
 import static org.ost.marketplace.services.i18n.I18nKey.LOCALE_ENGLISH;
+import static org.ost.marketplace.services.i18n.I18nKey.LOCALE_SELECTOR_LABEL;
 import static org.ost.marketplace.services.i18n.I18nKey.LOCALE_UKRAINIAN;
 
 /** UI-scoped language picker; a logged-in user's locale choice is persisted to their profile. */
@@ -39,6 +40,7 @@ public class LocaleSelectorComponent extends HorizontalLayout {
     private ComboBox<LocaleWrapper> initLocaleSelect() {
         ComboBox<LocaleWrapper> localeSelect = new ComboBox<>();
         localeSelect.addClassName("locale-combobox");
+        localeSelect.setAriaLabel(i18n.get(LOCALE_SELECTOR_LABEL));
 
         List<LocaleWrapper> locales = getAvailableLocales();
         localeSelect.setItems(locales);

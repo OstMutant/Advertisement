@@ -42,6 +42,7 @@ public class ModerationQueryBlock extends QueryBlock<ModerationQueueFilterDto> {
     private void initLayout() {
         queryActionBlock = new QueryActionBlock(i18nService);
         addClassName("moderation-query-block");
+        setTestId("moderation-query-block");
         setVisible(false);
 
         // Type row
@@ -55,10 +56,10 @@ public class ModerationQueryBlock extends QueryBlock<ModerationQueueFilterDto> {
         // Created date row
         QueryDateTimeField createdStart = new QueryDateTimeField(
                 i18nService.get(MODERATION_FILTER_DATE_CREATED_START),
-                i18nService.get(MODERATION_FILTER_TIME_CREATED_START), false);
+                i18nService.get(MODERATION_FILTER_TIME_CREATED_START), false, "query-created-start");
         QueryDateTimeField createdEnd = new QueryDateTimeField(
                 i18nService.get(MODERATION_FILTER_DATE_CREATED_END),
-                i18nService.get(MODERATION_FILTER_TIME_CREATED_END), true);
+                i18nService.get(MODERATION_FILTER_TIME_CREATED_END), true, "query-created-end");
         filterRow(i18nService, i18nService.get(MODERATION_SORT_CREATED_AT), createdStart, createdEnd,
                 ModerationQueueSortMeta.CREATED_AT,
                 ModerationQueueFilterMeta.CREATED_AT_START, ModerationQueueFilterMeta.CREATED_AT_END);

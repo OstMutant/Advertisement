@@ -31,13 +31,16 @@ export function methodLabel(method) {
  * Creates a status-code badge styled by its class, showing "no response" for null.
  * Arguments: code -- HTTP status code number, or null when there is no response.
  * Outputs: None.
- * Returns: A span element with aria-label and title set from codeLabel.
+ * Returns: A span element with data-testid status-code and, for a code, aria-label and title set from codeLabel.
  */
 export function codeBadge(code) {
   if (code === null) {
-    return element("span", "code code-none", "no response");
+    const none = element("span", "code code-none", "no response");
+    none.dataset.testid = "status-code";
+    return none;
   }
   const badge = element("span", `code ${codeClass(code)}`, String(code));
+  badge.dataset.testid = "status-code";
   badge.setAttribute("aria-label", codeLabel(code));
   badge.title = codeLabel(code);
   return badge;
@@ -118,6 +121,7 @@ function responseView(step) {
   const view = element("div", "view");
   const body = step.response.body;
   const head = element("div", "response-head");
+  head.dataset.testid = "response-head";
   head.append(element("h4", "", "Response"), codeBadge(step.response.code), element("span", "time", `${step.durationMs} ms`));
   view.append(head);
   view.append(section(`Headers (${step.response.headers.length})`, headerTable(step.response.headers, false)));

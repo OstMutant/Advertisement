@@ -5,24 +5,24 @@
  *   (edit + save + activity-list verification of the v1/v2 diff + role-badge color check in VIEW
  *   mode + grid badge check). Also verifies the outer breadcrumb link closes all the way to the list.
  * Usage: None -- a library only, required by spec files (see Input).
- * Uses: @playwright/test (expect), ../_helpers (screenshot, assertComputedColor, assertRightAligned,
- *   closeNotification, accountOverlay, notificationContainer, visibleOverlay), ./entity-activity.flow (openEntityActivity,
+ * Uses: @playwright/test (expect), ./filter.flow (queryStatusBar), ../_helpers (screenshot, assertComputedColor, assertRightAligned,
+ *   closeNotification, accountOverlay, notification, visibleOverlay), ./entity-activity.flow (openEntityActivity,
  *   closeEntityActivity, activityRow, activityMeta, activityVersion, activityUser, activityTime, activityChanges,
  *   activityChangesItemUnchanged, activityAction).
  * Env: None.
  * Input: required by 02-marketplace-authentication-flow.spec.js, 03-marketplace-promotion-flow.spec.js,
- *   04-provider-profile-flow.spec.js, 07-marketplace-delete-flow.spec.js, and by
- *   ./_flows/audit.flow.js (runOpenUserEditViaListFlow, runOpenUserViewDialogFlow,
- *   closeUserOverlay, clearUserFilter).
+ *   04-provider-profile-flow.spec.js, 06-seed-filter-sort-pagination.spec.js (userGridRows),
+ *   07-marketplace-delete-flow.spec.js.
  * Outputs: exports closeUserOverlay, closeUserOverlayFromEdit, clearUserFilter,
  *   runNavigateToUsersTabFlow, runFilterUserByEmailFlow, runOpenUserViewDialogFlow,
  *   runOpenUserEditViaViewFlow, runOpenUserEditViaListFlow, runFillUserRoleFlow,
- *   runSaveUserEditFlow, runPromoteUserFlow, runVerifyOuterLinkClosesToListFlow, and the locator userGridName.
+ *   runSaveUserEditFlow, runPromoteUserFlow, runVerifyOuterLinkClosesToListFlow, and the locators userGridRows, userGridRow and userGridButton.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
 const { expect } = require('@playwright/test');
-const { screenshot, assertComputedColor, assertRightAligned, accountOverlay, notificationContainer } = require('../_helpers');
-const { closeNotification, visibleOverlay } = require('../_helpers');
+const { screenshot, assertComputedColor, assertRightAligned, accountOverlay, notification, breadcrumbBack, closeButton, cancelButton } = require('../_helpers');
+const { closeNotification, visibleOverlay, overlayCardHeader } = require('../_helpers');
+const { queryStatusBar } = require('./filter.flow');
 const { openEntityActivity, closeEntityActivity, activityRow, activityMeta, activityVersion, activityUser, activityTime, activityChanges, activityChangesItemUnchanged, activityAction } = require('./entity-activity.flow');
 
 // Expected computed colors per role -- must match user-grid.css's role badge colors exactly.
@@ -39,11 +39,8 @@ const ROLE_COLOR = {
  */
 async function closeUserOverlay(page) {
   await closeEntityActivity(page);
-  await page.locator('.account-overlay vaadin-button')
-    .filter({ has: page.locator('vaadin-icon[icon="vaadin:close"]') })
-    .first()
-    .click();
-  await page.locator('.account-overlay.overlay--visible').waitFor({ state: 'hidden', timeout: 5000 });
+  await closeButton(accountOverlay(page)).or(cancelButton(accountOverlay(page))).click();
+  await accountOverlay(page).waitFor({ state: 'hidden', timeout: 5000 });
 }
 
 /**
@@ -52,9 +49,9 @@ async function closeUserOverlay(page) {
  * @returns {Promise<void>}
  */
 async function clearUserFilter(page) {
-  await page.locator('.user-query-block').getByRole('button', { name: /clear changes|очистити зміни/i }).first().click();
-  await page.locator('.user-list-layout .query-status-bar').click();
-  await page.locator('.user-query-block').waitFor({ state: 'hidden', timeout: 3000 });
+  await page.getByTestId('user-query-block').getByRole('button', { name: /clear changes|очистити зміни/i }).first().click();
+  await queryStatusBar(page).click();
+  await page.getByTestId('user-query-block').waitFor({ state: 'hidden', timeout: 3000 });
 }
 
 /**
@@ -65,7 +62,7 @@ async function clearUserFilter(page) {
  */
 async function runNavigateToUsersTabFlow(page, expect) {
   await page.getByRole('tab', { name: /Users|Користувачі/i }).first().click();
-  await page.locator('.user-list-layout').waitFor({ timeout: 5000 });
+  await expect(page.getByTestId('user-list')).toBeVisible();
   await screenshot(page, 'user-management-users-tab');
 }
 
@@ -76,15 +73,15 @@ async function runNavigateToUsersTabFlow(page, expect) {
  * @returns {Promise<void>}
  */
 async function runFilterUserByEmailFlow(page, email) {
-  await page.locator('.user-list-layout .query-status-bar').click();
-  await page.locator('.user-query-block').waitFor({ timeout: 5000 });
-  await page.locator('.user-query-block').getByPlaceholder('Email', { exact: true }).locator('input').fill(email);
-  await page.locator('.user-query-block').getByRole('button', { name: /apply changes|застосувати зміни/i }).first().click();
-  await expect(page.locator('.user-list-layout .query-status-bar')).toContainText(email, { timeout: 5000 });
+  await queryStatusBar(page).click();
+  await page.getByTestId('user-query-block').waitFor({ timeout: 5000 });
+  await page.getByTestId('user-query-block').getByRole('textbox').and(page.getByTestId('user-query-block').getByPlaceholder('Email', { exact: true })).fill(email);
+  await page.getByTestId('user-query-block').getByRole('button', { name: /apply changes|застосувати зміни/i }).first().click();
+  await expect(queryStatusBar(page)).toContainText(email);
 }
 
 /**
- * Filters the grid by email, then clicks the matching row's name to open the user in VIEW mode.
+ * Filters the grid by email, then clicks the grid cell named by the email to open the user in VIEW mode.
  * @param {import('@playwright/test').Page} page
  * @param {string} email
  * @param {string} [name] when set, waits until the filtered grid shows exactly this one user.
@@ -93,8 +90,8 @@ async function runFilterUserByEmailFlow(page, email) {
 async function runOpenUserViewDialogFlow(page, email, name) {
   await runFilterUserByEmailFlow(page, email);
   await waitForFilteredUser(page, name);
-  await userGridName(page).first().click();
-  await page.locator('.account-overlay.overlay--visible').waitFor({ timeout: 5000 });
+  await userGridRows(page).first().getByRole('gridcell', { name: email }).click();
+  await accountOverlay(page).waitFor({ timeout: 5000 });
   await screenshot(page, 'user-management-view-dialog-opened');
 }
 
@@ -106,11 +103,11 @@ async function runOpenUserViewDialogFlow(page, email, name) {
  */
 async function waitForFilteredUser(page, name) {
   if (name == null) {
-    await userGridName(page).first().waitFor({ timeout: 5000 });
+    await userGridRows(page).first().waitFor({ timeout: 5000 });
     return;
   }
-  await expect(userGridName(page)).toHaveCount(1, { timeout: 5000 });
-  await expect(userGridName(page).filter({ hasText: name })).toHaveCount(1, { timeout: 5000 });
+  await expect(userGridRows(page)).toHaveCount(1);
+  await expect(userGridRow(page, name)).toHaveCount(1);
 }
 
 /**
@@ -124,7 +121,7 @@ async function runOpenUserEditViaViewFlow(page, email, name) {
   await runOpenUserViewDialogFlow(page, email, name);
   await accountOverlay(page).getByRole('button', { name: /Edit|Редагувати/ }).click();
   await accountOverlay(page).getByTestId('user-dialog-field-role-label').waitFor({ timeout: 5000 });
-  await expect(page.locator('.account-overlay .overlay__breadcrumb-back')).toHaveCount(2, { timeout: 3000 });
+  await expect(breadcrumbBack(accountOverlay(page))).toHaveCount(2, { timeout: 3000 });
   await screenshot(page, 'user-management-promote-dialog-opened');
 }
 
@@ -139,11 +136,11 @@ async function runOpenUserEditViaViewFlow(page, email, name) {
 async function runOpenUserEditViaListFlow(page, email, name) {
   await runFilterUserByEmailFlow(page, email);
   await waitForFilteredUser(page, name);
-  const editButton = page.locator('.user-grid-actions').getByRole('button', { name: /^(Edit|Редагувати)$/ }).first();
+  const editButton = userGridButton(page, /^(Edit|Редагувати)$/).first();
   await editButton.waitFor({ timeout: 5000 });
   await editButton.click();
-  await page.locator('.account-overlay.overlay--visible').waitFor({ timeout: 5000 });
-  await expect(page.locator('.account-overlay .overlay__breadcrumb-back')).toHaveCount(1, { timeout: 3000 });
+  await accountOverlay(page).waitFor({ timeout: 5000 });
+  await expect(breadcrumbBack(accountOverlay(page))).toHaveCount(1, { timeout: 3000 });
   await accountOverlay(page).getByTestId('user-dialog-field-role-label').waitFor({ timeout: 5000 });
   await screenshot(page, 'user-management-promote-dialog-opened');
 }
@@ -179,12 +176,10 @@ async function runFillUserRoleFlow(page, { role, name }) {
  */
 async function runSaveUserEditFlow(page, expect, role) {
   const saveButton = accountOverlay(page).getByRole('button', { name: /Save|Зберегти/i });
-  await expect(saveButton).toBeEnabled({ timeout: 5000 });
+  await expect(saveButton).toBeEnabled();
   await saveButton.click();
-  await expect(notificationContainer(page)).toContainText(
-    /User updated successfully|Користувача успішно оновлено/i,
-    { timeout: 5000 }
-  );
+  await expect(notification(page).filter({ hasText: /User updated successfully|Користувача успішно оновлено/i }).first())
+    .toBeVisible();
   await screenshot(page, `user-management-promoted-${role.toLowerCase()}`);
   await closeNotification(page);
 }
@@ -196,9 +191,7 @@ async function runSaveUserEditFlow(page, expect, role) {
  */
 async function closeUserOverlayFromEdit(page) {
   await closeEntityActivity(page);
-  await page.locator('.account-overlay vaadin-button')
-    .filter({ has: page.locator('vaadin-icon[icon="vaadin:close"]') })
-    .first().click();
+  await cancelButton(accountOverlay(page)).click();
   await accountOverlay(page).getByRole('button', { name: /Edit|Редагувати/ }).waitFor({ state: 'visible', timeout: 5000 });
   await closeUserOverlay(page);
 }
@@ -220,8 +213,8 @@ async function runPromoteUserFlow(page, expect, user, { role = null, name = null
   await runSaveUserEditFlow(page, expect, role);
 
   // Check activity in EDIT overlay — v2 updated + v1 created
-  const activityList = await openEntityActivity(page, '.user-history-button');
-  await expect(activityRow(activityList)).toHaveCount(2, { timeout: 5000 });
+  const activityList = await openEntityActivity(page);
+  await expect(activityRow(activityList)).toHaveCount(2);
 
   const row0 = activityRow(activityList).nth(0);
   await expect(activityAction(row0)).toContainText(/updated/i);
@@ -253,27 +246,25 @@ async function runPromoteUserFlow(page, expect, user, { role = null, name = null
 
   // EDIT → VIEW
   await closeEntityActivity(page);
-  await page.locator('.account-overlay vaadin-button')
-    .filter({ has: page.locator('vaadin-icon[icon="vaadin:close"]') })
-    .first().click();
+  await cancelButton(accountOverlay(page)).click();
   await accountOverlay(page).getByRole('button', { name: /Edit|Редагувати/ }).waitFor({ state: 'visible', timeout: 5000 });
 
   // Check role in VIEW mode
-  await expect(page.locator('.account-overlay .user-role-badge')).toContainText(role);
+  await expect(accountOverlay(page).getByTestId('user-view-role')).toContainText(role);
   // The view-card's accent border must match the role badge color -- header text stays static.
   const roleClass = role.toLowerCase();
   const expectedColor = ROLE_COLOR[roleClass];
-  const viewCard = page.locator(`.account-overlay .user-view-card.user-view-card--${roleClass}`);
-  await expect(viewCard).toHaveCount(1);
+  const viewCard = accountOverlay(page).getByTestId('user-view-card');
+  await expect(viewCard).toHaveClass(new RegExp(`user-view-card--${roleClass}`));
   await assertComputedColor(expect, viewCard, 'borderTopColor', expectedColor);
-  await expect(page.locator(`.account-overlay .overlay__view-card-header.overlay__view-card-header--${roleClass}`)).toHaveCount(1);
+  await expect(overlayCardHeader(accountOverlay(page), /^(Profile|Профіль)$/)).toHaveCount(1);
   await screenshot(page, `user-management-promoted-${roleClass}-view`);
 
   // VIEW → close
   await closeUserOverlay(page);
 
   // Check role in grid (filter still active)
-  await expect(page.locator('.user-list-layout .user-role-badge:visible').first()).toContainText(role);
+  await expect(page.getByTestId('user-list').getByTestId('user-grid-role').first()).toContainText(role);
   await screenshot(page, `user-management-promoted-${role.toLowerCase()}-grid`);
 
   await clearUserFilter(page);
@@ -290,25 +281,53 @@ async function runPromoteUserFlow(page, expect, user, { role = null, name = null
  */
 async function runVerifyOuterLinkClosesToListFlow(page, expect, email, name) {
   await runOpenUserEditViaViewFlow(page, email, name);
-  await openEntityActivity(page, '.user-history-button');
+  await openEntityActivity(page);
   await closeEntityActivity(page, 'outer');
-  await expect(visibleOverlay(page)).toHaveCount(0, { timeout: 5000 });
-  await expect(page.locator('.user-list-layout')).toBeVisible({ timeout: 5000 });
+  await expect(visibleOverlay(page)).toHaveCount(0);
+  await expect(page.getByTestId('user-list')).toBeVisible();
   await screenshot(page, 'user-management-outer-link-to-list');
   await clearUserFilter(page);
 }
 
 /**
- * The visible name cells of the user grid, inside the given scope.
+ * The data rows of the user grid, inside the given scope; the header row holds no grid cell.
  * Globals: none.
  * Arguments: see the @param lines below.
  * Outputs: none; builds a locator without querying the page.
- * Returns: the Locator of the '.user-grid-name:visible' elements inside the scope.
+ * Returns: the Locator of the visible data rows.
  * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
  * @returns {import('@playwright/test').Locator}
  */
-function userGridName(scope) {
-  return scope.locator('.user-grid-name:visible');
+function userGridRows(scope) {
+  return scope.getByRole('row').filter({ has: scope.getByRole('gridcell') });
+}
+
+/**
+ * The data row of the user grid that shows the given text (a name or an e-mail), inside the given scope.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the row found through its grid cell, whose accessible name is its content.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @param {string} text
+ * @returns {import('@playwright/test').Locator}
+ */
+function userGridRow(scope, text) {
+  return userGridRows(scope).filter({ has: scope.getByRole('gridcell', { name: text }) });
+}
+
+/**
+ * The buttons of the user grid with the given name, inside the given scope.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the buttons in the actions cell; the cell content sits in the light DOM of the grid, outside the row, so the cell carries an id.
+ * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
+ * @param {string | RegExp} name
+ * @returns {import('@playwright/test').Locator}
+ */
+function userGridButton(scope, name) {
+  return scope.getByTestId('user-grid-actions').getByRole('button', { name });
 }
 
 module.exports = {
@@ -324,5 +343,5 @@ module.exports = {
   runSaveUserEditFlow,
   runPromoteUserFlow,
   runVerifyOuterLinkClosesToListFlow,
-  userGridName,
+  userGridRows, userGridRow, userGridButton,
 };

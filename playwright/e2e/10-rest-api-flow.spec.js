@@ -9,7 +9,7 @@
  *   (`bash playwright/run.sh e2e --ux`).
  * Uses: @playwright/test (via ./_fixtures and ./_helpers).
  * Env: ADMIN_EMAIL, ADMIN_PASSWORD -- optional overrides for the administrator account (read by ./_helpers).
- * Input: ./_fixtures (test, expect, adminKey, createUser, unique, runId), ./_helpers (YT_URL,
+ * Input: ./_fixtures (test, expect, adminKey, createUser, unique), ./_helpers (YT_URL,
  *   TEST_USERS), ./_flows/seed.flow (issueApiKeyViaApi, seedTaxonsViaApi).
  * Outputs: Playwright HTML report entries (one per test). Creates only uniquely named users, API
  *   keys, taxons, provider profiles, an advertisement with media, reviews, replies and flags; the

@@ -15,6 +15,7 @@ import org.ost.marketplace.services.i18n.LocaleProvider;
 import org.ost.marketplace.services.security.AccessEvaluator;
 import org.ost.marketplace.ui.core.Configurable;
 import org.ost.marketplace.ui.core.UiComponentFactory;
+import org.ost.marketplace.ui.views.components.overlay.OverlayCardHeader;
 import org.ost.marketplace.ui.views.components.EntityMetaPanel;
 import org.ost.marketplace.ui.views.components.audit.EntityActivityOverlay;
 import org.ost.marketplace.ui.views.components.buttons.UiIconButton;
@@ -93,8 +94,7 @@ public class ProviderProfileViewModeHandler extends AbstractViewOverlayModeHandl
     protected Div buildPrimaryContent() {
         profile = providerProfileReadService.findByActorId(params.getTargetUserId()).orElse(null);
 
-        Div cardHeader = new Div(VaadinIcon.BRIEFCASE.create(), new Span(getValue(PROVIDER_PROFILE_OVERLAY_SECTION_LABEL)));
-        cardHeader.addClassName("overlay__view-card-header");
+        OverlayCardHeader cardHeader = OverlayCardHeader.view(VaadinIcon.BRIEFCASE.create(), getValue(PROVIDER_PROFILE_OVERLAY_SECTION_LABEL));
 
         Div card = profile == null ? buildEmptyCard(cardHeader) : buildProfileCard(cardHeader, profile);
         card.addClassName("overlay__view-card");
@@ -109,19 +109,20 @@ public class ProviderProfileViewModeHandler extends AbstractViewOverlayModeHandl
         return body;
     }
 
-    private Div buildEmptyCard(Div cardHeader) {
+    private Div buildEmptyCard(OverlayCardHeader cardHeader) {
         Span emptyText = new Span(getValue(PROVIDER_PROFILE_VIEW_EMPTY_TEXT));
         emptyText.addClassName("provider-profile-view-empty-text");
         return new Div(cardHeader, emptyText);
     }
 
-    private Div buildProfileCard(Div cardHeader, ProviderProfileDto profile) {
+    private Div buildProfileCard(OverlayCardHeader cardHeader, ProviderProfileDto profile) {
         Span kindBadge = new Span(getValue(forProviderKind(profile.getKind())));
         kindBadge.addClassName("provider-profile-kind-badge");
         kindBadge.addClassName("provider-profile-kind-badge--" + profile.getKind().name().toLowerCase());
 
         Div about = new Div();
         about.addClassName("overlay__view-description");
+        about.setTestId("overlay-view-description");
         about.getElement().setProperty("innerHTML", profile.getAbout() != null ? profile.getAbout() : "");
 
         Div card = new Div(cardHeader, about);
@@ -143,9 +144,8 @@ public class ProviderProfileViewModeHandler extends AbstractViewOverlayModeHandl
 
         Div block = new Div();
         block.addClassName("provider-profile-contact-views");
-        Div header = new Div(VaadinIcon.PHONE.create(), new Span(getValue(CONTACT_SECTION_LABEL)));
-        header.addClassName("overlay__view-card-header");
-        block.add(header);
+        block.setTestId("provider-profile-contact-views");
+        block.add(OverlayCardHeader.view(VaadinIcon.PHONE.create(), getValue(CONTACT_SECTION_LABEL)));
         Span label = new Span(getValue(PROVIDER_PROFILE_VIEW_CONTACT_VIEWS_LABEL));
         label.addClassName("provider-profile-contact-views-label");
         block.add(label);
@@ -179,7 +179,7 @@ public class ProviderProfileViewModeHandler extends AbstractViewOverlayModeHandl
         editButton.addClickListener(_ -> params.getOnEdit().run());
         editButton.setVisible(canEdit);
 
-        UiIconButton closeButton = new UiIconButton(getValue(HEADER_HOME), VaadinIcon.CLOSE.create());
+        UiIconButton closeButton = new UiIconButton(getValue(OVERLAY_BUTTON_CLOSE), VaadinIcon.CLOSE.create());
         closeButton.addClickListener(_ -> params.getOnClose().run());
 
         Div actions = new Div(editButton);

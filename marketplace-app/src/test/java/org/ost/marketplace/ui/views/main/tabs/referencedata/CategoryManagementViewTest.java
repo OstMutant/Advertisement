@@ -1,8 +1,8 @@
 package org.ost.marketplace.ui.views.main.tabs.referencedata;
 
 import com.vaadin.flow.component.Component;
-import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.html.ListItem;
+import com.vaadin.flow.component.html.UnorderedList;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Answers;
@@ -56,7 +56,7 @@ class CategoryManagementViewTest {
 
     @Mock private UiIconButton refreshButton;
 
-    private final Div listContainer = new Div(new Div());
+    private final UnorderedList listContainer = new UnorderedList(new ListItem());
 
     private CategoryManagementView view() {
         CategoryManagementView view = new CategoryManagementView(taxonCatalogService, support, access, overlay,
@@ -95,7 +95,7 @@ class CategoryManagementViewTest {
 
         refreshWith(TaxonFilterDto.empty());
 
-        assertThat(listContainer.getChildren()).singleElement().isInstanceOf(Span.class);
+        assertThat(listContainer.getChildren()).singleElement().isInstanceOf(ListItem.class);
         assertThat(shownText()).isEqualTo("empty");
         verify(taxonCatalogService, never()).getPageByType(any(), any(), any(), any());
     }

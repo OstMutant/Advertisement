@@ -5,6 +5,7 @@ import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H3;
 import com.vaadin.flow.component.html.Image;
+import com.vaadin.flow.component.html.NativeButton;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.Icon;
 import com.vaadin.flow.component.icon.VaadinIcon;
@@ -47,16 +48,13 @@ import java.util.function.Consumer;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
-/** Advertisement list card: a click opens the ad overlay, and nested action buttons stop click propagation. */
+/** Advertisement list card: the title is a button stretched over the whole card to open the ad overlay; the thumbnail and the action buttons are separate buttons above it. */
 @Slf4j
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 public class AdvertisementCardView extends HorizontalLayout
         implements Configurable<AdvertisementCardView, AdvertisementCardView.Parameters>, I18nParams, Initialization<AdvertisementCardView> {
-
-    private static final String CLICK_EVENT      = "click";
-    private static final String STOP_PROPAGATION = "event.stopPropagation()";
 
     /** Every field is @NonNull: the card cannot be built without its advertisement or the callbacks it fires on update and list change. */
     @Value @lombok.Builder
@@ -82,6 +80,7 @@ public class AdvertisementCardView extends HorizontalLayout
     @PostConstruct
     public AdvertisementCardView init() {
         addClassName("advertisement-card");
+        setTestId("advertisement-card");
         return this;
     }
 
@@ -92,26 +91,23 @@ public class AdvertisementCardView extends HorizontalLayout
         Runnable                       onListChanged = p.getOnListChanged();
         Runnable                       onClosed      = p.getOnClosed();
 
-        getElement().addEventListener(CLICK_EVENT, _ -> overlay.openForView(ad, onUpdated, onClosed));
         getElement().setAttribute("data-ad-id", String.valueOf(ad.getId()));
-        getElement().setAttribute("tabindex", "0");
-        getElement().addEventListener("keydown", _ -> overlay.openForView(ad, onUpdated, onClosed))
-                .setFilter("event.key === 'Enter' || event.key === ' '");
         addClassName("advertisement-card--" + ad.getAdKind().name().toLowerCase());
 
-        Div thumbnail = createThumbnail(ad);
+        NativeButton thumbnail = createThumbnail(ad);
         if (thumbnail != null) add(thumbnail);
         add(createContent(ad, onUpdated, onListChanged, onClosed));
 
         return this;
     }
 
-    private Div createThumbnail(AdvertisementInfoDto ad) {
+    private NativeButton createThumbnail(AdvertisementInfoDto ad) {
         if (ad.getMediaUrl() == null) {
             return null;
         }
-        Div wrapper = new Div();
+        NativeButton wrapper = new NativeButton();
         wrapper.addClassName("advertisement-thumbnail-wrapper");
+        wrapper.getElement().setAttribute("aria-label", getValue(ADVERTISEMENT_CARD_THUMBNAIL_OPEN));
 
         if (AttachmentMediaContentType.isUploadedVideo(ad.getMediaContentType())) {
             com.vaadin.flow.dom.Element video = new com.vaadin.flow.dom.Element("video");
@@ -134,13 +130,13 @@ public class AdvertisementCardView extends HorizontalLayout
             badge.addClassName("advertisement-thumbnail-badge");
             wrapper.add(badge);
         }
-        wrapper.getElement().addEventListener(CLICK_EVENT, _ -> {
+        wrapper.addClickListener(_ -> {
             if (attachmentMediaService.isAvailable()) {
                 galleryServiceFactory.get().openMediaLightbox(new EntityRef(EntityType.ADVERTISEMENT, ad.getId()));
             } else {
                 notificationService.error(ADVERTISEMENT_CARD_NOTIFICATION_MEDIA_UNAVAILABLE);
             }
-        }).addEventData(STOP_PROPAGATION);
+        });
         return wrapper;
     }
 
@@ -156,7 +152,7 @@ public class AdvertisementCardView extends HorizontalLayout
         bottom.setAlignItems(Alignment.END);
         bottom.setJustifyContentMode(JustifyContentMode.BETWEEN);
 
-        VerticalLayout content = new VerticalLayout(createTitle(ad), createDescription(ad), spacer);
+        VerticalLayout content = new VerticalLayout(createTitle(ad, onUpdated, onClosed), createDescription(ad), spacer);
         content.addClassName("advertisement-content");
         content.setPadding(false);
         content.setSpacing(false);
@@ -190,8 +186,10 @@ public class AdvertisementCardView extends HorizontalLayout
         return badge;
     }
 
-    private H3 createTitle(AdvertisementInfoDto ad) {
-        H3 title = new H3(ad.getTitle());
+    private H3 createTitle(AdvertisementInfoDto ad, Consumer<AdvertisementInfoDto> onUpdated, Runnable onClosed) {
+        NativeButton open = new NativeButton(ad.getTitle(), _ -> overlay.openForView(ad, onUpdated, onClosed));
+        open.addClassName("advertisement-title-button");
+        H3 title = new H3(open);
         title.addClassName("advertisement-title");
         return title;
     }
@@ -203,6 +201,7 @@ public class AdvertisementCardView extends HorizontalLayout
         Div description = new Div();
         description.addClassName("advertisement-description");
         description.addClassName("advertisement-description--truncated");
+        description.setTestId("advertisement-card-description");
         description.setText(text);
 
         Div wrapper = new Div(description);

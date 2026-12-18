@@ -4,25 +4,31 @@ paths: ["backlog/tasks/**", "backlog/completed/tasks/**", "backlog/BACKLOG.md", 
 
 ## Task Lifecycle
 
+### Filing a new task
+
 Before filing a new ADR (`/record-decision`) or a new backlog task (`/new-task`), consult
 `.claude/nav/adr-index.md` (if present) for an already-decided overlapping ADR — mandatory, not
 best-effort. See `.claude/nav/README.md` for what the file is and how it stays current.
 
 When filing a **new** task in `backlog/tasks/`:
-- Always assign a `**Priority:**` line in the task file itself — never leave it blank/TBD.
+- Always assign a `**Priority:**` and a `**When:**` line in the task file itself — never leave either blank/TBD.
 - Always add it to `backlog/BACKLOG.md`'s Priority order table at a ranked position in the same
-  operation — a new task is never left unranked pending future triage. See `backlog/BACKLOG.md`'s
-  "Maintenance rules".
+  operation, the tier following the legend at the top of that file — a new task is never left
+  unranked pending future triage.
+
+### Closing a task
 
 When a task in `backlog/tasks/` is resolved (fix is implemented and committed):
-- Move the file to `backlog/completed/tasks/` — **immediately, in the same operation as the fix**
+- Move the file to `backlog/completed/tasks/` — **immediately, in the same operation as the fix**;
+  never leave a resolved task in `backlog/tasks/`.
+- Remove its row from `backlog/BACKLOG.md` and add a one-line `✅ Done (date): ...` entry to
+  `backlog/completed/BACKLOG-ARCHIVE.md` under the relevant wave, in the same operation.
 - Add 1 to `**Applied:**` in every ADR listed in its `adrs_referenced` that the task did not itself
-  create (see "Final reports record real operational data"), then regenerate `.claude/nav/adr-index.md`
-- Add each count of the task's `### Commands used` to the Uses and Failed cells of that command in `.claude/commands/README.md` (see `.claude/rules/backlog-tasks.md`)
-- Do not leave resolved tasks in `backlog/tasks/`
-- Remove its row from `backlog/BACKLOG.md` and add a one-line `✅ Done` entry to
-  `backlog/completed/BACKLOG-ARCHIVE.md` under the relevant wave — same operation, see
-  `backlog/BACKLOG.md`'s "Maintenance rules"
+  create, one count per task however many times the ADR is cited (adding `**Applied:** 1` right
+  after `**Status:**` where the line is absent), then regenerate `.claude/nav/adr-index.md`.
+- Add each count of the task's `### Commands used` to the Uses and Failed cells of that command in
+  [`.claude/commands/README.md`](../commands/README.md), and merge a note that teaches something new into its Good for /
+  Not so good for cells. The counts are real observations of this task's work, not estimates.
 
 ## Task structure tree
 
@@ -90,10 +96,6 @@ aggregate is computed from; omit the whole subsection, not empty, if no /code-re
 (one line per review or documentation-sync run on this task's work, copied from that run's own agent report, never reconstructed; omit the whole subsection, not empty, if none)
 ```
 
-Show this same block in the chat final report too, not only in the task file — writing it to the
-file alone is invisible to the user unless they go open that file themselves. Include it verbatim
-(or immediately adjacent to) the rest of the completion report, every time, not just when a number
-happens to look interesting.
 Token totals are never a full accounting — the main thread's own token usage is not collected into
 this block, state that as context if asked, not inside the block itself (keep the block just the key: value lines, nothing
 else, so parsing stays trivial). See `.claude/commands/sync-docs.md`'s Full Audit Mode for where
@@ -120,17 +122,14 @@ because it was caught and fixed quickly.
 
 **`adrs_referenced`** exists to answer, over time, which ADRs are actually load-bearing — applied
 in real work — versus ones nobody has used since they were written. `/record-decision` appends the
-ADR it creates to the current task's line itself and writes `**Applied:** 1` into that new ADR. When
-a task is closed, whoever closes it adds 1 to the `**Applied:** N` line of every ADR in the task's
-`adrs_referenced` (adding `**Applied:** 1` right after `**Status:**` where the line is absent),
-except an ADR this very task created, already counted at creation — one count per task, however
-many times it is cited. `.claude/nav/scripts/generate-adr-index.sh` only
+ADR it creates to the current task's line itself and writes `**Applied:** 1` into that new ADR;
+closing a task adds the other counts, see "Closing a task". `.claude/nav/scripts/generate-adr-index.sh` only
 collects that line into an `Applied` column on the generated index (blank when absent, never 0); a consistently-zero count across many tasks is a
 signal that ADR is a candidate for lower-priority upkeep (not automatic deletion — some decisions
 are rarely touched specifically because they're settled), while a high count marks one worth
 keeping especially precise and current.
 
-**`Commands used`** feeds the **Uses** column of the command tables in [`.claude/commands/README.md`](../commands/README.md): when a task is closed, whoever closes it adds each count of the task's `### Commands used` to the Uses cell of that command, the same way `Applied` is added for ADRs. The counts are real observations of this task's work, not estimates. `failed` is added to the **Failed** cell the same way, and a note that teaches something new about a command is merged into its Good for / Not so good for cells. The fixed key=value form keeps the lines aggregable by the audit step of `/sync-docs`.
+**`Commands used`** feeds the **Uses** column of the command tables in [`.claude/commands/README.md`](../commands/README.md); the counts are added when a task is closed, see "Closing a task". The fixed key=value form keeps the lines aggregable by the audit step of `/sync-docs`.
 
 **Agent calls vs. Script/command runs — different metrics, don't conflate them.** Every Agent-tool
 task-notification carries real `<usage>` data (`subagent_tokens`/`tool_uses`/`duration_ms`) — use

@@ -10,7 +10,7 @@
 #   --reset, no re-run needed -- dev-only, a real deployed database needs a proper migration, not a
 #   wipe. See .claude/nav/adr-index.md for the reuse-jar rationale.
 # Usage: bash scripts/deploy-and-run.sh [--reset] [--restart-infra] [--file] [--no-cache]
-#   [--reset-only-db] [--with-tests] [--from-scratch] [--prune-all] [--dev-tools] [--reuse-jar]
+#   [--reset-only-db] [--with-tests] [--from-scratch] [--prune-all] [--dev-tools] [--security-debug] [--reuse-jar]
 #   (no flags)       reuse scripts/build-and-test.sh's shared jar -- no Docker image built, no
 #                    tests run, no data wipe -- start all services on port 8081
 #   --reset          wipe DB/SeaweedFS volumes, then rebuild
@@ -27,6 +27,8 @@
 #                    running local container
 #   --dev-tools      start the app with MARKETPLACE_DEV_TOOLS_ENABLED=true so the developer-only API flow
 #                    runner pages (REST and MCP) are served at /dev-tools/api-flows/ (off by default, never set in compose)
+#   --security-debug start the app with LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_SECURITY=DEBUG so every sign-in leaves a
+#                    server trace (test stacks only, off by default, never set in compose)
 #   --reuse-jar      skip the internal build and start from the marketplace-app.jar a build in the same
 #                    pipeline already put into the Maven cache volume (for the CI's e2e stage);
 #                    incompatible with --from-scratch and --with-tests
@@ -133,6 +135,7 @@ PRUNE_ALL=false
 WITH_TESTS=false
 FROM_SCRATCH=false
 DEV_TOOLS=false
+SECURITY_DEBUG=false
 REUSE_JAR=false
 for arg in "$@"; do
   case "$arg" in
@@ -145,6 +148,7 @@ for arg in "$@"; do
     --with-tests)    WITH_TESTS=true ;;
     --from-scratch)  FROM_SCRATCH=true ;;
     --dev-tools)     DEV_TOOLS=true ;;
+    --security-debug) SECURITY_DEBUG=true ;;
     --reuse-jar)     REUSE_JAR=true ;;
   esac
 done
@@ -380,6 +384,10 @@ start_app_container() {
     -e JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=50.0 -XX:+UseG1GC")
   if $DEV_TOOLS; then
     RUN_FLAGS+=(-e MARKETPLACE_DEV_TOOLS_ENABLED=true)
+  fi
+
+  if $SECURITY_DEBUG; then
+    RUN_FLAGS+=(-e LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_SECURITY=DEBUG)
   fi
 
   if $FROM_SCRATCH; then

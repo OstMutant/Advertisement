@@ -47,7 +47,9 @@
     flex-direction: row;
     flex-wrap: wrap;
     gap: var(--lumo-space-s);
-    padding-bottom: var(--lumo-space-xs);
+    margin: 0;
+    padding: 0 0 var(--lumo-space-xs);
+    list-style: none;
 }
 
 .attachment-gallery__empty {
@@ -80,6 +82,21 @@
     object-fit: cover;
     cursor: pointer;
     display: block;
+}
+
+.attachment-gallery__open {
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+}
+
+.attachment-gallery__open:focus-visible {
+    outline: 2px solid var(--lumo-primary-color);
+    outline-offset: -2px;
 }
 
 .attachment-gallery__delete-btn {

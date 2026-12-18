@@ -19,6 +19,8 @@ Priority: **Top** is taken next, **Before public launch** before any public traf
 
 | Priority | Tier | Task |
 |---|---|---|
+| Top | 🟡 | [improvement-280](tasks/improvement-280-outside-review-remarks-tab-switch-deleted-author-og-cache-restore-privilege-check.md) — Outside review remarks: unsaved changes on a tab switch, deleted author label, OG cache, privilege check in restore, name length of the account form, length limits of the taxon translation request |
+| Top | 🔵 | [improvement-279](tasks/improvement-279-e2e-test-refactoring-and-selective-runs.md) — E2E tests: no duplicates, readable code, runs in independent parts and a scenario report |
 | Top | 🔵 | [improvement-277](tasks/improvement-277-e2e-test-ids-and-test-code-refactoring.md) — E2E tests: test ids for elements without a role (`getByTestId` instead of raw CSS) and a refactoring of the test code |
 | Top | 🟡 | [improvement-278](tasks/improvement-278-no-restore-button-on-a-deleted-advertisement-whose-owner-is-deleted.md) — No restore button on a deleted advertisement whose owner is deleted (the server always refuses it) |
 | Idea | — | [improvement-273](tasks/improvement-273-ai-workflow-ideas-acceptance-by-plan-criteria-measurement-json-handoff-progress-check.md) — AI workflow ideas: acceptance by plan criteria, measurement, JSON handoff, `progress.md` check |
@@ -72,6 +74,5 @@ The Testcontainers test layer is a hard gate before any payment code.
 
 ## Maintenance rules
 
-- New task → a `**Priority:**` and a `**When:**` line in the task file AND a ranked row in "Priority order", in the same change; the tier follows the legend above. See `.claude/rules/backlog-tasks.md` "Task Lifecycle".
-- Task resolved → move the file to `completed/tasks/`, remove its row here and add a one-line `✅ Done (date): ...` entry to [BACKLOG-ARCHIVE.md](completed/BACKLOG-ARCHIVE.md), all in the same change.
+- Filing and closing a task, including its row here and its archive entry: `.claude/rules/backlog-tasks.md` "Task Lifecycle".
 - A research for a task being planned lives in `research/<topic>/` (kept in git so a new session can resume it) and is removed with `research/tools/scripts/remove-topic.sh` once the task made from it is filed, or after the user's explicit approval to delete it when no task is filed. See [research/tools/README.md](research/tools/README.md).

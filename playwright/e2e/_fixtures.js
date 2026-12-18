@@ -4,7 +4,7 @@
  *   worker and account, and a pageAs() helper that opens a logged-in page from a saved session.
  * Usage: None -- a library only, required by spec files that run in the parallel project.
  * Uses: ./_helpers (test, expect, TEST_USERS), ./_flows/seed.flow (issueApiKeyViaApi, postViaApi),
- *   ./_flows/auth.flow (runFillLoginFormFlow, runSubmitLoginFlow), Node's fs and path modules.
+ *   ./_flows/auth.flow (runLoginFlow), Node's fs and path modules.
  * Env: None.
  * Input: required by every spec file converted to the parallel project.
  * Outputs: exports test (extended with the fixtures below) and expect. Fixtures:
@@ -20,7 +20,7 @@ const fs = require('fs');
 const path = require('path');
 const { test: base, expect, TEST_USERS } = require('./_helpers');
 const { issueApiKeyViaApi, postViaApi } = require('./_flows/seed.flow');
-const { runFillLoginFormFlow, runSubmitLoginFlow } = require('./_flows/auth.flow');
+const { runLoginFlow } = require('./_flows/auth.flow');
 
 const PASSWORD = 'password';
 const SETTINGS_BUTTON = /^(settings|налаштування)$/i;
@@ -121,8 +121,7 @@ const test = base.extend({
       try {
         const page = await context.newPage();
         await page.goto('/');
-        await runFillLoginFormFlow(page, account);
-        await runSubmitLoginFlow(page, expect, account);
+        await runLoginFlow(page, expect, account);
         await context.storageState({ path: file });
       } finally {
         await context.close();

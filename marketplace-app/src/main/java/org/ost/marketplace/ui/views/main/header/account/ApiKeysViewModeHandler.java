@@ -17,6 +17,7 @@ import org.ost.marketplace.services.i18n.I18nService;
 import org.ost.marketplace.services.security.AccessEvaluator;
 import org.ost.marketplace.ui.core.Configurable;
 import org.ost.marketplace.ui.query.utils.TimeZoneUtil;
+import org.ost.marketplace.ui.views.components.overlay.OverlayCardHeader;
 import org.ost.marketplace.ui.views.components.buttons.UiIconButton;
 import org.ost.marketplace.ui.views.components.buttons.action.DeleteActionButton;
 import org.ost.marketplace.ui.views.components.dialogs.ConfirmActionDialog;
@@ -70,8 +71,7 @@ public class ApiKeysViewModeHandler extends AbstractViewOverlayModeHandler
 
     @Override
     protected Div buildPrimaryContent() {
-        Div cardHeader = new Div(VaadinIcon.KEY.create(), new Span(getValue(ACCOUNT_OVERLAY_TAB_API_KEYS)));
-        cardHeader.addClassName("overlay__view-card-header");
+        OverlayCardHeader cardHeader = OverlayCardHeader.view(VaadinIcon.KEY.create(), getValue(ACCOUNT_OVERLAY_TAB_API_KEYS));
 
         Span hint = new Span(getValue(API_KEYS_VIEW_HINT));
         hint.addClassName("api-keys-hint");
@@ -176,7 +176,7 @@ public class ApiKeysViewModeHandler extends AbstractViewOverlayModeHandler
 
     @Override
     protected Div buildHeaderActions() {
-        UiIconButton closeButton = new UiIconButton(getValue(HEADER_HOME), VaadinIcon.CLOSE.create());
+        UiIconButton closeButton = new UiIconButton(getValue(OVERLAY_BUTTON_CLOSE), VaadinIcon.CLOSE.create());
         closeButton.addClickListener(_ -> params.getOnClose().run());
         return new Div(closeButton);
     }

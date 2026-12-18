@@ -29,7 +29,8 @@ public class CardLightboxViewer extends HorizontalLayout {
 
     private final Image   mainImg  = new Image();
     private final IFrame  iframe   = new IFrame();
-    private final Element videoEl  = new Element("video");
+    private final LightboxVideo video  = new LightboxVideo();
+    private final Element videoEl  = video.getElement();
     private final Div     mainVideo = new Div();
     private UiIconButton  prevBtn;
     private UiIconButton  nextBtn;
@@ -47,13 +48,16 @@ public class CardLightboxViewer extends HorizontalLayout {
         iframe.addClassName("card-lightbox__iframe");
         iframe.getElement().setAttribute("id", iframeId);
         LightboxUtil.applyEmbedIframeAttributes(iframe, false);
+        iframe.setTestId("lightbox-iframe");
         iframe.setVisible(false);
 
         videoEl.setAttribute("id", videoElId);
         videoEl.setAttribute("controls", "");
         videoEl.getClassList().add("card-lightbox__main-video");
         mainVideo.addClassName("card-lightbox__main-video-wrapper");
-        mainVideo.getElement().appendChild(videoEl);
+        video.setTestId("lightbox-video");
+        mainVideo.add(video);
+        mainVideo.setTestId("card-lightbox-video-wrapper");
         mainVideo.setVisible(false);
 
         prevBtn = new UiIconButton(i18nService.get(ATTACHMENT_LIGHTBOX_PREV_TOOLTIP), VaadinIcon.ANGLE_LEFT.create());

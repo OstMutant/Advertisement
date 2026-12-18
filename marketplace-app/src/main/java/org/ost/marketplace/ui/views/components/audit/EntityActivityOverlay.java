@@ -51,6 +51,7 @@ public class EntityActivityOverlay extends BaseOverlay {
     @Override
     protected void buildContent() {
         addClassName("entity-activity-overlay");
+        setTestId("entity-activity-overlay");
     }
 
     @Override
@@ -78,7 +79,7 @@ public class EntityActivityOverlay extends BaseOverlay {
         layout = support.createLayout(links);
         layout.getBreadcrumbCurrent().setText(i18n.get(p.getCurrentLabelKey()));
 
-        UiIconButton closeBtn = new UiIconButton(p.getParentFormLabel(), VaadinIcon.CLOSE.create());
+        UiIconButton closeBtn = new UiIconButton(i18n.get(I18nKey.OVERLAY_BUTTON_CLOSE), VaadinIcon.CLOSE.create());
         closeBtn.addClassName("entity-activity-close-button");
         closeBtn.addClickListener(_ -> closeToParent());
         layout.setHeaderActions(new Div(closeBtn));

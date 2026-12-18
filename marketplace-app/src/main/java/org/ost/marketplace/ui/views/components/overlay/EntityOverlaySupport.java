@@ -33,7 +33,7 @@ public class EntityOverlaySupport {
 
     // For a breadcrumb chain of arbitrary depth, e.g. "Home > Settings > Activity".
     public OverlayLayout createLayout(List<Component> breadcrumbLinks) {
-        OverlayLayout layout = new OverlayLayout();
+        OverlayLayout layout = new OverlayLayout(i18n.get(OVERLAY_BREADCRUMB_LABEL));
         layout.setBreadcrumbLinks(breadcrumbLinks);
         return layout;
     }

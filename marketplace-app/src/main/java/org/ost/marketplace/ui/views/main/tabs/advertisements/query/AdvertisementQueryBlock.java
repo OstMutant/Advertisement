@@ -48,20 +48,22 @@ public class AdvertisementQueryBlock extends QueryBlock<AdvertisementFilterDto> 
     private void initLayout() {
         queryActionBlock = new QueryActionBlock(i18nService);
         addClassName("advertisement-query-block");
+        setTestId("advertisement-query-block");
         setVisible(false);
 
         // Title row
         QueryTextField titleField = new QueryTextField(i18nService.get(ADVERTISEMENT_FILTER_TITLE_PLACEHOLDER));
+        titleField.setTestId("advertisement-filter-title");
         filterRow(i18nService, i18nService.get(ADVERTISEMENT_SORT_TITLE), titleField,
                 AdvertisementSortMeta.TITLE, AdvertisementFilterMeta.TITLE);
 
         // Created date row
         QueryDateTimeField createdStart = new QueryDateTimeField(
                 i18nService.get(ADVERTISEMENT_FILTER_DATE_CREATED_START),
-                i18nService.get(ADVERTISEMENT_FILTER_TIME_CREATED_START), false);
+                i18nService.get(ADVERTISEMENT_FILTER_TIME_CREATED_START), false, "query-created-start");
         QueryDateTimeField createdEnd = new QueryDateTimeField(
                 i18nService.get(ADVERTISEMENT_FILTER_DATE_CREATED_END),
-                i18nService.get(ADVERTISEMENT_FILTER_TIME_CREATED_END), true);
+                i18nService.get(ADVERTISEMENT_FILTER_TIME_CREATED_END), true, "query-created-end");
         filterRow(i18nService, i18nService.get(ADVERTISEMENT_SORT_CREATED_AT), createdStart, createdEnd,
                 AdvertisementSortMeta.CREATED_AT,
                 AdvertisementFilterMeta.CREATED_AT_START, AdvertisementFilterMeta.CREATED_AT_END);
@@ -69,10 +71,10 @@ public class AdvertisementQueryBlock extends QueryBlock<AdvertisementFilterDto> 
         // Updated date row
         QueryDateTimeField updatedStart = new QueryDateTimeField(
                 i18nService.get(ADVERTISEMENT_FILTER_DATE_UPDATED_START),
-                i18nService.get(ADVERTISEMENT_FILTER_TIME_UPDATED_START), false);
+                i18nService.get(ADVERTISEMENT_FILTER_TIME_UPDATED_START), false, "query-updated-start");
         QueryDateTimeField updatedEnd = new QueryDateTimeField(
                 i18nService.get(ADVERTISEMENT_FILTER_DATE_UPDATED_END),
-                i18nService.get(ADVERTISEMENT_FILTER_TIME_UPDATED_END), true);
+                i18nService.get(ADVERTISEMENT_FILTER_TIME_UPDATED_END), true, "query-updated-end");
         filterRow(i18nService, i18nService.get(ADVERTISEMENT_SORT_UPDATED_AT), updatedStart, updatedEnd,
                 AdvertisementSortMeta.UPDATED_AT,
                 AdvertisementFilterMeta.UPDATED_AT_START, AdvertisementFilterMeta.UPDATED_AT_END);
@@ -91,6 +93,7 @@ public class AdvertisementQueryBlock extends QueryBlock<AdvertisementFilterDto> 
             cityField.setPlaceholder(i18nService.get(ADVERTISEMENT_FILTER_CITY));
             cityField.setItemLabelGenerator(TaxonDto::getName);
             cityField.setClearButtonVisible(true);
+            cityField.setTestId("advertisement-filter-city");
             cityField.setItems(taxonCatalogService.getAllByType(TaxonType.CITY, localeProvider.getCurrentLocale()));
             filterRow(i18nService.get(ADVERTISEMENT_FILTER_CITY), cityField, AdvertisementFilterMeta.CITY_TAXON_ID);
         }

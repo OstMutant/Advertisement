@@ -28,6 +28,7 @@ import org.ost.platform.advertisement.dto.AdvertisementSaveDto;
 import org.ost.platform.advertisement.dto.AdvertisementSnapshotDto;
 import org.ost.platform.advertisement.model.AdKind;
 import org.ost.marketplace.services.security.AccessEvaluator;
+import org.ost.marketplace.ui.views.components.overlay.OverlayCardHeader;
 import org.ost.marketplace.ui.views.components.audit.EntityActivityOverlay;
 import org.ost.marketplace.services.i18n.I18nService;
 import org.ost.marketplace.services.i18n.LocaleProvider;
@@ -196,8 +197,7 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
     }
 
     private Div buildContent(boolean isCreate) {
-        Div cardHeader = new Div(VaadinIcon.FORM.create(), new Span(getValue(ADVERTISEMENT_OVERLAY_SECTION_BASIC)));
-        cardHeader.addClassName("overlay__form-card-header");
+        OverlayCardHeader cardHeader = OverlayCardHeader.form(VaadinIcon.FORM.create(), getValue(ADVERTISEMENT_OVERLAY_SECTION_BASIC));
 
         Div fieldsCard = new Div(cardHeader, titleField, descriptionField);
         if (categoryComboBox != null) {
@@ -209,13 +209,13 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
         fieldsCard.add(adKindField);
         Div contactPreview = isCreate ? buildContactPreviewBlockForCurrentActor() : buildContactPreviewBlock(params.getAd().getId());
         fieldsCard.addClassName("overlay__form-fields-card");
+        fieldsCard.setTestId("overlay-form-card");
 
         Div content = new Div(fieldsCard);
         if (contactPreview != null) {
-            Div contactsHeader = new Div(VaadinIcon.PHONE.create(), new Span(getValue(CONTACT_SECTION_LABEL)));
-            contactsHeader.addClassName("overlay__form-card-header");
-            Div contactsCard = new Div(contactsHeader, contactPreview);
+            Div contactsCard = new Div(OverlayCardHeader.form(VaadinIcon.PHONE.create(), getValue(CONTACT_SECTION_LABEL)), contactPreview);
             contactsCard.addClassName("overlay__form-fields-card");
+            contactsCard.setTestId("overlay-form-card");
             content.add(contactsCard);
         }
         if (attachmentMediaService.isAvailable()) {
@@ -273,6 +273,7 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
 
         Div block = new Div();
         block.addClassName("advertisement-contact-preview");
+        block.setTestId("advertisement-contact-preview");
         String hint = getValue(ADVERTISEMENT_OVERLAY_CONTACT_PREVIEW_HINT);
         for (var entry : contact.presentChannels()) {
             String value = entry.getValue();

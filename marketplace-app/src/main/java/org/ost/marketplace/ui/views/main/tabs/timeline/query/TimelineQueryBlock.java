@@ -54,24 +54,27 @@ public class TimelineQueryBlock extends QueryBlock<AuditTimelineFilterDto> {
     private void initLayout() {
         queryActionBlock = new QueryActionBlock(i18nService);
         addClassName("timeline-query-block");
+        setTestId("timeline-query-block");
         setVisible(false);
 
         // Entity type row
         QueryMultiSelectComboField<EntityType> entityTypeField =
                 new QueryMultiSelectComboField<>(i18nService.get(TIMELINE_FILTER_ENTITY_TYPE), EntityType.values());
+        entityTypeField.setTestId("timeline-filter-entity-type");
         entityTypeField.setItemLabelGenerator(t -> i18nService.get(forEntityType(t)));
         filterRow(i18nService.get(TIMELINE_FILTER_ENTITY_TYPE), entityTypeField, TimelineFilterMeta.ENTITY_TYPES);
 
         // Action type row
         QueryMultiSelectComboField<ActionType> actionTypeField =
                 new QueryMultiSelectComboField<>(i18nService.get(TIMELINE_FILTER_ACTION_TYPE), ActionType.values());
+        actionTypeField.setTestId("timeline-filter-action-type");
         filterRow(i18nService.get(TIMELINE_FILTER_ACTION_TYPE), actionTypeField, TimelineFilterMeta.ACTION_TYPES);
 
         // Date row
         QueryDateTimeField fromDateField = new QueryDateTimeField(
-                i18nService.get(TIMELINE_FILTER_DATE_START), i18nService.get(TIMELINE_FILTER_TIME_START), false);
+                i18nService.get(TIMELINE_FILTER_DATE_START), i18nService.get(TIMELINE_FILTER_TIME_START), false, "query-date-start");
         QueryDateTimeField toDateField = new QueryDateTimeField(
-                i18nService.get(TIMELINE_FILTER_DATE_END), i18nService.get(TIMELINE_FILTER_TIME_END), true);
+                i18nService.get(TIMELINE_FILTER_DATE_END), i18nService.get(TIMELINE_FILTER_TIME_END), true, "query-date-end");
         filterRow(i18nService, i18nService.get(TIMELINE_SORT_CREATED_AT), fromDateField, toDateField,
                 TimelineSortMeta.CREATED_AT, TimelineFilterMeta.FROM_DATE, TimelineFilterMeta.TO_DATE);
 

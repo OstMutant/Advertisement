@@ -2,7 +2,6 @@ package org.ost.marketplace.ui.views.main.header.settings;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.textfield.IntegerField;
 import com.vaadin.flow.data.binder.Setter;
@@ -21,6 +20,7 @@ import org.ost.orchestrator.services.UserProfileService;
 import org.ost.platform.user.dto.SettingsSnapshotDto;
 import org.ost.platform.user.dto.UserSettingsDto;
 import org.ost.marketplace.ui.dto.SettingsEditDto;
+import org.ost.marketplace.ui.views.components.overlay.OverlayCardHeader;
 import org.ost.marketplace.ui.views.components.buttons.UiIconButton;
 import org.ost.marketplace.ui.views.components.buttons.UiPrimaryButton;
 import org.ost.marketplace.ui.views.components.buttons.UiTertiaryButton;
@@ -98,7 +98,7 @@ public class SettingsFormModeHandler extends AbstractFormOverlayModeHandler<Sett
         saveButton.setVisible(canEdit);
         discardButton = new UiTertiaryButton(getValue(FORM_DISCARD_CHANGES));
         discardButton.setVisible(canEdit);
-        UiIconButton closeBtn = new UiIconButton(getValue(HEADER_HOME), VaadinIcon.CLOSE.create());
+        UiIconButton closeBtn = new UiIconButton(getValue(OVERLAY_BUTTON_CLOSE), VaadinIcon.CLOSE.create());
 
         wireSaveGuard(saveButton, params.getOnSave());
         discardButton.addClickListener(_ -> discardChanges());
@@ -123,16 +123,17 @@ public class SettingsFormModeHandler extends AbstractFormOverlayModeHandler<Sett
             taxonPageSizeField.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
         }
 
-        Div cardHeader = new Div(VaadinIcon.COG.create(), new Span(getValue(SETTINGS_SECTION_TITLE)));
-        cardHeader.addClassName("overlay__form-card-header");
+        OverlayCardHeader cardHeader = OverlayCardHeader.form(VaadinIcon.COG.create(), getValue(SETTINGS_SECTION_TITLE));
 
         Div fieldsCard = privileged
                 ? new Div(cardHeader, adsPageSizeField, providerProfilesPageSizeField, feedbackPageSizeField, usersPageSizeField, timelinePageSizeField, moderationPageSizeField, taxonPageSizeField)
                 : new Div(cardHeader, adsPageSizeField, providerProfilesPageSizeField, feedbackPageSizeField);
         fieldsCard.addClassName("overlay__form-fields-card");
+        fieldsCard.setTestId("overlay-form-card");
 
         Div settingsContent = new Div(params.getTabBar(), fieldsCard);
         settingsContent.addClassName("settings-overlay-content");
+        settingsContent.setTestId("settings-overlay-content");
         layout.setContent(settingsContent);
 
         Div headerActions = new Div(saveButton, discardButton);
@@ -224,6 +225,7 @@ public class SettingsFormModeHandler extends AbstractFormOverlayModeHandler<Sett
                         .build());
 
         adsPageSizeField               = newPageSizeField(getValue(SETTINGS_ADS_PAGE_SIZE_LABEL));
+        adsPageSizeField.setTestId("settings-ads-page-size-field");
         usersPageSizeField             = newPageSizeField(getValue(SETTINGS_USERS_PAGE_SIZE_LABEL));
         timelinePageSizeField          = newPageSizeField(getValue(SETTINGS_TIMELINE_PAGE_SIZE_LABEL));
         providerProfilesPageSizeField  = newPageSizeField(getValue(SETTINGS_PROVIDER_PROFILES_PAGE_SIZE_LABEL));

@@ -4,7 +4,6 @@ import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.combobox.MultiSelectComboBox;
 import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.radiobutton.RadioButtonGroup;
 import com.vaadin.flow.spring.annotation.SpringComponent;
@@ -27,6 +26,7 @@ import org.ost.marketplace.services.i18n.I18nService;
 import org.ost.marketplace.services.i18n.LocaleProvider;
 import org.ost.marketplace.ui.dto.ProviderProfileEditDto;
 import org.ost.marketplace.ui.mappers.ProviderProfileMapper;
+import org.ost.marketplace.ui.views.components.overlay.OverlayCardHeader;
 import org.ost.marketplace.ui.views.components.audit.EntityActivityOverlay;
 import org.ost.marketplace.ui.views.components.buttons.UiIconButton;
 import org.ost.marketplace.ui.views.components.buttons.UiPrimaryButton;
@@ -167,8 +167,7 @@ public class ProviderProfileFormOverlayModeHandler extends AbstractFormOverlayMo
         telegramField.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
         viberField.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
 
-        Div cardHeader = new Div(VaadinIcon.BRIEFCASE.create(), new Span(getValue(PROVIDER_PROFILE_OVERLAY_SECTION_LABEL)));
-        cardHeader.addClassName("overlay__form-card-header");
+        OverlayCardHeader cardHeader = OverlayCardHeader.form(VaadinIcon.BRIEFCASE.create(), getValue(PROVIDER_PROFILE_OVERLAY_SECTION_LABEL));
 
         Div fieldsCard = new Div(cardHeader, kindField, aboutField);
         if (categoryComboBox != null) {
@@ -178,11 +177,11 @@ public class ProviderProfileFormOverlayModeHandler extends AbstractFormOverlayMo
             fieldsCard.add(cityComboBox);
         }
         fieldsCard.addClassName("overlay__form-fields-card");
+        fieldsCard.setTestId("overlay-form-card");
 
-        Div contactsHeader = new Div(VaadinIcon.PHONE.create(), new Span(getValue(CONTACT_SECTION_LABEL)));
-        contactsHeader.addClassName("overlay__form-card-header");
-        Div contactsCard = new Div(contactsHeader, phoneField, telegramField, viberField);
+        Div contactsCard = new Div(OverlayCardHeader.form(VaadinIcon.PHONE.create(), getValue(CONTACT_SECTION_LABEL)), phoneField, telegramField, viberField);
         contactsCard.addClassName("overlay__form-fields-card");
+        contactsCard.setTestId("overlay-form-card");
 
         layout.setContent(new Div(params.getTabBar(), fieldsCard, contactsCard));
 
@@ -210,6 +209,7 @@ public class ProviderProfileFormOverlayModeHandler extends AbstractFormOverlayMo
         comboBox.setLabel(getValue(PROVIDER_PROFILE_OVERLAY_FIELD_CATEGORIES));
         comboBox.setItemLabelGenerator(TaxonDto::getName);
         comboBox.setItems(availableCategories);
+        comboBox.setTestId("provider-profile-categories-field");
         return comboBox;
     }
 

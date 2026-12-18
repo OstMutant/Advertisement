@@ -3,9 +3,8 @@ import org.ost.marketplace.services.i18n.I18nKey;
 
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.html.UnorderedList;
 import com.vaadin.flow.component.icon.VaadinIcon;
-import com.vaadin.flow.component.notification.Notification;
-import com.vaadin.flow.component.notification.NotificationVariant;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.component.upload.Upload;
@@ -25,6 +24,7 @@ import org.ost.platform.attachment.dto.AttachmentItemDto;
 import org.ost.platform.attachment.dto.TempAttachmentDto;
 import org.ost.platform.attachment.model.AttachmentLimits;
 import org.ost.marketplace.services.i18n.I18nService;
+import org.ost.marketplace.ui.views.services.NotificationService;
 import org.ost.platform.core.model.EntityType;
 import org.springframework.context.annotation.Scope;
 
@@ -48,8 +48,9 @@ public class AttachmentGallery extends Div {
     private final transient I18nService                               i18n;
     private final transient ComponentFactory<AttachmentThumbnail>   thumbnailFactory;
     private final transient UiComponentFactory<AttachmentLightbox, AttachmentLightbox.Parameters>    lightboxFactory;
+    private final transient NotificationService                       notificationService;
 
-    private Div              thumbnailsRow;
+    private UnorderedList    thumbnailsRow;
     private Span             emptyState;
     private Upload           uploadButton;
     private HorizontalLayout videoInput;
@@ -89,12 +90,17 @@ public class AttachmentGallery extends Div {
     @PostConstruct
     private void init() {
         addClassName("attachment-gallery");
+        setTestId("attachment-gallery");
 
-        Span title = new Span(i18n.get(I18nKey.ATTACHMENT_GALLERY_TITLE));
+        String galleryTitle = i18n.get(I18nKey.ATTACHMENT_GALLERY_TITLE);
+        Span title = new Span(galleryTitle);
         title.addClassName("attachment-gallery__title");
 
-        thumbnailsRow = new Div();
+        thumbnailsRow = new UnorderedList();
         thumbnailsRow.addClassName("attachment-gallery__thumbnails");
+        // list-style: none drops the list role in Safari/VoiceOver, so the role is stated explicitly
+        thumbnailsRow.getElement().setAttribute("role", "list");
+        thumbnailsRow.getElement().setAttribute("aria-label", galleryTitle);
 
         emptyState = new Span(i18n.get(I18nKey.ATTACHMENT_GALLERY_EMPTY));
         emptyState.addClassName("attachment-gallery__empty");
@@ -242,7 +248,7 @@ public class AttachmentGallery extends Div {
             return thumbnailFactory.get().configureForEdit(a, () -> {
                 pendingDeletions.add(a.id());
                 currentAttachments.remove(a);
-                if (thumbnailsRow.getComponentCount() == 0) showEmpty();
+                if (thumbnailsRow.getElement().getChildCount() == 0) showEmpty();
                 notifyChanged();
             });
         }
@@ -261,7 +267,7 @@ public class AttachmentGallery extends Div {
             attachmentMediaService.discardTempUploads(List.of(temp));
             tempUploads.remove(temp);
             tempFileSet.remove(temp);
-            if (thumbnailsRow.getComponentCount() == 0) showEmpty();
+            if (thumbnailsRow.getElement().getChildCount() == 0) showEmpty();
             notifyChanged();
         });
     }
@@ -311,7 +317,7 @@ public class AttachmentGallery extends Div {
                         uploadButton.getElement().executeJs(
                                 "const input = this.querySelector('input[type=\"file\"]') || this.shadowRoot.querySelector('input[type=\"file\"]');"
                                         + " if (input) input.value = '';");
-                        showError(i18n.get(I18nKey.ATTACHMENT_GALLERY_UPLOAD_ERROR));
+                        notificationService.failure(I18nKey.ATTACHMENT_GALLERY_UPLOAD_ERROR, e);
                     });
                 }
             }
@@ -320,7 +326,9 @@ public class AttachmentGallery extends Div {
 
     private HorizontalLayout buildVideoInput() {
         TextField urlField = new TextField();
-        urlField.setPlaceholder(i18n.get(I18nKey.ATTACHMENT_VIDEO_PLACEHOLDER));
+        String videoUrlLabel = i18n.get(I18nKey.ATTACHMENT_VIDEO_PLACEHOLDER);
+        urlField.setPlaceholder(videoUrlLabel);
+        urlField.setAriaLabel(videoUrlLabel);
         urlField.setWidthFull();
 
         UiIconButton addBtn = new UiIconButton(i18n.get(I18nKey.ATTACHMENT_VIDEO_ADD_TOOLTIP), VaadinIcon.PLUS.create());
@@ -328,7 +336,7 @@ public class AttachmentGallery extends Div {
             try {
                 String val = urlField.getValue();
                 if (totalItemCount() >= MAX_GALLERY_ITEMS) {
-                    showError(i18n.get(I18nKey.ATTACHMENT_GALLERY_MAX_ITEMS));
+                    notificationService.error(I18nKey.ATTACHMENT_GALLERY_MAX_ITEMS);
                     return;
                 }
                 if (tempSessionId != null) {
@@ -347,10 +355,10 @@ public class AttachmentGallery extends Div {
                 }
                 urlField.clear();
             } catch (IllegalArgumentException _) {
-                showError(i18n.get(I18nKey.ATTACHMENT_VIDEO_INVALID));
+                notificationService.error(I18nKey.ATTACHMENT_VIDEO_INVALID);
             } catch (Exception e) {
                 log.error("Failed to add a video", e);
-                showError(i18n.get(I18nKey.ATTACHMENT_GALLERY_VIDEO_ERROR));
+                notificationService.failure(I18nKey.ATTACHMENT_GALLERY_VIDEO_ERROR, e);
             }
         });
 
@@ -372,9 +380,4 @@ public class AttachmentGallery extends Div {
     }
 
     private void hideEmpty() { emptyState.setVisible(false); }
-
-    private static void showError(String message) {
-        Notification n = Notification.show(message, 5000, Notification.Position.TOP_END);
-        n.addThemeVariants(NotificationVariant.LUMO_ERROR);
-    }
 }

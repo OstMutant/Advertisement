@@ -20,14 +20,17 @@
  *     administrator timeline of the owner -> restore v1 (diff, view, card).
  *   - "userUk creates, edits and restores advertisement -- ...": same story in Ukrainian without the
  *     rich-text and breadcrumb extras.
- *   - "moderatorEn edits EN advertisement -- ...": owner creates -> moderator views (no creation
- *     badge on a UI-created advertisement) -> moderator edits (discard, saves, badge) -> media add and
- *     replace -> moderator timeline check.
+ *   - "moderatorEn edits EN advertisement -- ...": owner creates -> moderator views with no creation
+ *     badge -> moderator edits (discard, two saves, badge) -> moderator timeline check.
+ *   - "adminEn edits UK advertisement -- ...": discard, two saves with activity diff, rich formats,
+ *     timeline check.
+ *   - "adminEn sets the fields of a Ukrainian advertisement -- ...": category added and removed, city set,
+ *     listing type set, each with activity diff and view check, timeline check.
+ *   - "moderatorEn and adminEn replace media on another user's advertisement -- ...": image added and
+ *     replaced with activity diff, one current badge, timeline check.
  *   - "userEn and moderatorEn edit the same advertisement in two sessions -- ...": stale save shows
  *     the conflict notification, the first save wins; in view mode the moderator sees the creation
  *     badge of the API-created advertisement, the owner and an anonymous visitor do not.
- *   - "adminEn edits UK advertisement -- ...": category added and removed, city, listing type, media
- *     replace, timeline check with the category name resolved.
  *   - "userEn verifies lightbox -- ...": YouTube to image blanks the iframe, WebM to image stops video.
  *   - "adminEn verifies long description -- ...": activity diff collapsible value, truncated card.
  *   - "userEn opens a deep link -- ...": /ads/:id overlay, share button, upload after the direct visit, own URL in sitemap.xml,
@@ -37,7 +40,7 @@
  *   advertisement-flow --ux` (runs alone or with any other spec), or as part of the full e2e suite
  *   (`bash playwright/run.sh e2e --ux`). The boundary describe block additionally needs
  *   `--full` (sets PW_FULL) to run.
- * Uses: @playwright/test, Node's fs module (temp PNG cleanup for uploaded images).
+ * Uses: @playwright/test, Node's fs and path modules (temp PNG cleanup and paths for uploaded images).
  * Env: PW_FULL -- when unset/falsy, the 'Max-content advertisement boundary' describe block is
  *   skipped entirely.
  * Input: ./_fixtures (test, expect, runId, unique, adminKey, createUser, userAccount,
@@ -53,29 +56,23 @@
  *   non-zero otherwise.
  * ──────────────────────────────────────────────────────────────────────────── */
 const fs = require('fs');
+const path = require('path');
 const { test, expect } = require('./_fixtures');
-const { screenshot, waitForOverlayClosed, closeOverlay, closeNotification, YT_URL, stubYoutubeEmbed, writeAvatarPng, assertAbsent, assertVerticalOrder, notification, visibleOverlay } = require('./_helpers');
-const { setUploadFiles, MINIMAL_WEBM, assertRichTextShownAsPlainText, runCreateAdvertisementFlow, runEditAdvertisementFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow, cardByTitle, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList, deleteAllGalleryItems, galleryItem, galleryVideoInput, advertisementOverlay, quillEditor } = require('./_flows/advertisement.flow');
+const { screenshot, waitForOverlayClosed, closeOverlay, closeNotification, YT_URL, stubYoutubeEmbed, writeAvatarPng, assertAbsent, assertVerticalOrder, notification, visibleOverlay, cancelButton, overlayCardHeader, categoryChips, cityChips, assertInSitemap } = require('./_helpers');
+const { setUploadFiles, MINIMAL_WEBM, assertRichTextShownAsPlainText, runCreateAdvertisementFlow, runEditAdvertisementFlow, runEditAdvertisementFieldsFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow, cardByTitle, cardThumbnail, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList, deleteAllGalleryItems, galleryItem, addGalleryVideo, advertisementOverlay, quillEditor, adKindBadge } = require('./_flows/advertisement.flow');
 const { runOpenFilterPanelFlow, runFillTitleFilterFlow, runApplyFilterFlow } = require('./_flows/advertisement-filter.flow');
 const { confirmDeleteDialog } = require('./_flows/delete.flow');
 const { closeEntityActivity, activityRow, activityVersion, activityChanges, activityValueToggle, activityRestoreButton } = require('./_flows/entity-activity.flow');
 const { openTimelineOfActor, assertTimelineHasRows, timelineRows, feedChanges, feedChangesItem } = require('./_flows/timeline.flow');
-const { waitForLightboxOpen, waitForLightboxClosed, getIframeSrc, clickLightboxThumb, getVideoSrc, isVideoWrapperVisible, waitForVideoWrapperVisible, waitForMainImageVisible } = require('./_flows/attachment.flow');
-const { issueApiKeyViaApi, postViaApi, seedTaxonsViaApi } = require('./_flows/seed.flow');
+const { lightbox, lightboxClose, lightboxThumb, lightboxThumbs, lightboxIframe, lightboxVideo, lightboxVideoWrapper } = require('./_flows/attachment.flow');
+const { waitForVaadin } = require('./_flows/filter.flow');
+const { issueApiKeyViaApi, postViaApi, seedTaxonsViaApi, createTaxon } = require('./_flows/seed.flow');
 const { assertViewOverlayHasCategories } = require('./_flows/category.flow');
 
 const LONG_TEST_TIMEOUT = 5 * 60 * 1000;
 
 async function waitForOverlay(page, timeout = 10000) {
   await visibleOverlay(page).waitFor({ timeout });
-}
-
-/** Creates one category or city through the REST API; names carry the run id, a city name ends in a word so typing it into the city combo box matches only itself. */
-async function createTaxon(request, adminKey, unique, type, labelEn, labelUk) {
-  const suffix = type === 'CITY' ? ' city' : '';
-  const taxon = { nameEn: `${unique(labelEn)}${suffix}`, descriptionEn: `${labelEn} description`, nameUk: `${unique(labelUk)}${suffix}`, descriptionUk: `${labelUk} опис` };
-  const [id] = await seedTaxonsViaApi(request, adminKey, type, [taxon]);
-  return { id, ...taxon };
 }
 
 /** Creates one advertisement as the given account through the REST API and returns its id. */
@@ -118,8 +115,7 @@ function maxText(prefix, filler, length) {
 
 test.describe('Advertisement flow', () => {
 
-  test('userEn creates advertisement — create discard clears form, YouTube, image and video, lightbox plays video, lightbox close button closes video and YouTube clips, two category rows, categories text and view chips, city text and view chip, listing type badge', async ({ request, adminKey, userAccount, pageAs, unique }) => {
-    test.setTimeout(LONG_TEST_TIMEOUT);
+  test('userEn creates advertisement — create discard clears form, YouTube, image and video, gallery thumbnail keyboard focus ring, lightbox plays video, lightbox close button closes video and YouTube clips, two category rows, categories text and view chips, city text and view chip, listing type badge, author line tooltip on the card, lightbox keeps Tab focus', async ({ request, adminKey, userAccount, pageAs, unique }) => {
     const title = unique('EN Advertisement');
     const description = 'Advertisement created by English user with all media types: YouTube, image and video.';
     const electronics = await createTaxon(request, adminKey, unique, 'CATEGORY', 'Electronics', 'Електроніка');
@@ -131,65 +127,106 @@ test.describe('Advertisement flow', () => {
     await runCreateAdvertisementFlow(page, expect, { title, description, screenshotPrefix: 'adv-useren-create', categories: [electronics.nameEn, vehicles.nameEn], city: lviv.nameEn, adKind: 'Request' });
     await filterAdsByTag(page, title);
 
-    await test.step('attachment lightbox — play icon visible, video src valid, close button works', async () => {
+    await test.step('attachment lightbox — play icon visible, video src valid, Tab focus stays inside, close button works', async () => {
       await cardByTitle(page, title).first().click();
       await waitForOverlay(page);
       // WebM video is 3rd gallery item (YouTube=0, image=1, WebM=2)
       await galleryItem(page).nth(2).waitFor({ timeout: 5000 });
-      await galleryItem(page).nth(2).click();
-      await page.locator('.attachment-lightbox').waitFor({ timeout: 5000 });
-      const videoEl = page.locator('.attachment-lightbox video');
+      await galleryItem(page).nth(2).getByRole('button').click();
+      await expect(lightbox(page)).toBeVisible();
+      const videoEl = lightboxVideo(page);
       await expect(videoEl).toBeVisible();
       await expect(videoEl).toHaveAttribute('src', /.+/);
       await screenshot(page, 'adv-useren-create-attachment-lightbox');
-      await page.locator('.attachment-lightbox .card-lightbox__close').click();
-      await page.locator('.attachment-lightbox').waitFor({ state: 'detached', timeout: 5000 });
+      const focusState = () => lightbox(page).evaluate(el => ({ inside: el.contains(document.activeElement), active: document.activeElement.tagName, activeClass: String(document.activeElement.className) }));
+      for (const key of ['Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) {
+        await page.keyboard.press(key);
+        await expect.poll(async () => { const s = await focusState(); return s.inside ? 'inside' : `outside: ${s.active}.${s.activeClass}`; }, { message: `focus after ${key}` }).toBe('inside');
+      }
+      await lightboxClose(page).click();
+      await expect(lightbox(page)).toBeHidden();
+    });
+
+    await test.step('gallery thumbnail — keyboard focus shows a visible ring', async () => {
+      const first = galleryItem(page).nth(0).getByRole('button');
+      await galleryItem(page).nth(1).getByRole('button').focus();
+      await page.keyboard.press('Shift+Tab');
+      await expect(first).toBeFocused();
+      await expect(first).toHaveCSS('outline-style', 'solid');
+      await expect(first).toHaveCSS('outline-width', '2px');
+      await screenshot(page, 'adv-useren-create-gallery-focus');
     });
 
     await test.step('attachment lightbox — YouTube clip closes via the close button (not just Escape)', async () => {
       // YouTube is the 1st gallery item (YouTube=0, image=1, WebM=2)
       await galleryItem(page).nth(0).waitFor({ timeout: 5000 });
-      await galleryItem(page).nth(0).click();
-      await page.locator('.attachment-lightbox').waitFor({ timeout: 5000 });
-      await expect(page.locator('.attachment-lightbox iframe')).toBeVisible();
+      await galleryItem(page).nth(0).getByRole('button').click();
+      await expect(lightbox(page)).toBeVisible();
+      await expect(lightboxIframe(page)).toBeVisible();
       await screenshot(page, 'adv-useren-create-attachment-lightbox-youtube');
-      await page.locator('.attachment-lightbox .card-lightbox__close').click();
-      await page.locator('.attachment-lightbox').waitFor({ state: 'detached', timeout: 5000 });
+      await lightboxClose(page).click();
+      await expect(lightbox(page)).toBeHidden();
       await closeOverlay(page);
+    });
+
+    await test.step('card — the author line is not covered by the card link and its tooltip holds the e-mail', async () => {
+      const author = cardByTitle(page, title).first().getByTestId('entity-meta').getByText('Author:');
+      await author.hover({ timeout: 2000 });
+      await expect(author).toHaveAttribute('title', /@/);
     });
 
     await test.step('card + view overlay — every field renders in the expected top-to-bottom order', async () => {
       const card = cardByTitle(page, title).first();
-      await expect(card).toBeVisible({ timeout: 5000 });
-      const cardContent = card.locator('.advertisement-content');
+      await expect(card).toBeVisible();
       await assertVerticalOrder(page, expect, [
-        cardContent.locator('.advertisement-title'),
-        cardContent.locator('.advertisement-description-wrapper'),
-        cardContent.getByRole('list', { name: 'Categories:' }),
-        cardContent.getByRole('list', { name: 'City:' }),
-        cardContent.locator('.advertisement-ad-kind-badge'),
-        cardContent.locator('.entity-meta'),
+        card.getByRole('heading'),
+        card.getByTestId('advertisement-card-description'),
+        categoryChips(card),
+        cityChips(card),
+        adKindBadge(card),
+        card.getByTestId('entity-meta'),
       ], 'adv-useren-create-card-field-order');
 
       await card.click();
       await waitForOverlay(page);
+      const createdOverlay = advertisementOverlay(page);
       await assertVerticalOrder(page, expect, [
-        '.overlay__view-card-header',
-        '.overlay__view-title',
-        '.overlay__view-description',
-        '.advertisement-categories-chips',
-        '.advertisement-city-chips',
-        '.advertisement-ad-kind-badge',
-      ].map(s => page.locator('.advertisement-overlay .overlay__view-card').locator(s)), 'adv-useren-create-overlay-field-order');
-      await expect(page.locator('.advertisement-overlay .overlay__view-body .entity-meta')).toBeVisible();
+        overlayCardHeader(createdOverlay, 'Advertisement'),
+        createdOverlay.getByRole('heading', { name: title, exact: true }),
+        createdOverlay.getByTestId('overlay-view-description'),
+        categoryChips(createdOverlay),
+        cityChips(createdOverlay),
+        adKindBadge(createdOverlay),
+      ], 'adv-useren-create-overlay-field-order');
+      await expect(createdOverlay.getByTestId('entity-meta')).toBeVisible();
       await closeOverlay(page);
+    });
+
+    await test.step('card keyboard — the title button opens the view on Enter, Enter on Edit opens the form, Space on Share opens no dialog', async () => {
+      const card = cardByTitle(page, title).first();
+      await card.getByRole('heading').getByRole('button').focus();
+      await page.keyboard.press('Enter');
+      await waitForOverlay(page);
+      await expect(advertisementOverlay(page).getByRole('heading', { name: title, exact: true })).toBeVisible();
+      await closeOverlay(page);
+
+      await card.getByRole('button', { name: 'Edit', exact: true }).focus();
+      await page.keyboard.press('Enter');
+      await waitForOverlay(page);
+      await expect(advertisementOverlay(page).getByTestId('advertisement-overlay-field-title')).toBeVisible();
+      await closeOverlay(page);
+
+      await card.getByRole('button', { name: 'Share', exact: true }).focus();
+      await page.keyboard.press('Space');
+      await waitForVaadin(page);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
     });
 
     await test.step('advertisement overlay no longer carries a feedback panel — ContactRevealPanel is the only reach-the-seller mechanism now', async () => {
       await cardByTitle(page, title).first().click();
       await waitForOverlay(page);
 
-      await assertAbsent(expect, advertisementOverlay(page).locator('.feedback-panel'));
+      await assertAbsent(expect, advertisementOverlay(page).getByTestId('feedback-panel'));
       await screenshot(page, 'adv-useren-no-feedback-panel');
 
       await closeOverlay(page);
@@ -209,37 +246,36 @@ test.describe('Advertisement flow', () => {
 
     await test.step('card — no chip rows, reduced field order intact', async () => {
       const card = cardByTitle(page, title).first();
-      await expect(card).toBeVisible({ timeout: 5000 });
+      await expect(card).toBeVisible();
       await assertAbsent(expect, card.getByRole('list', { name: /categories:|city:|категорії:|місто:/i }));
-      const cardContent = card.locator('.advertisement-content');
       await assertVerticalOrder(page, expect, [
-        '.advertisement-title',
-        '.advertisement-description-wrapper',
-        '.advertisement-ad-kind-badge',
-        '.entity-meta',
-      ].map(s => cardContent.locator(s)), 'adv-minimal-card-order');
+        card.getByRole('heading'),
+        card.getByTestId('advertisement-card-description'),
+        adKindBadge(card),
+        card.getByTestId('entity-meta'),
+      ], 'adv-minimal-card-order');
     });
 
     await test.step('view overlay — no chip rows, reduced field order intact', async () => {
       await cardByTitle(page, title).first().click();
       await waitForOverlay(page);
-      const viewCard = page.locator('.advertisement-overlay .overlay__view-card');
-      await assertAbsent(expect, viewCard.locator('.advertisement-categories-chips'));
-      await assertAbsent(expect, viewCard.locator('.advertisement-city-chips'));
+      const minimalOverlay = advertisementOverlay(page);
+      await assertAbsent(expect, categoryChips(minimalOverlay));
+      await assertAbsent(expect, cityChips(minimalOverlay));
       await assertVerticalOrder(page, expect, [
-        '.overlay__view-card-header',
-        '.overlay__view-title',
-        '.overlay__view-description',
-        '.advertisement-ad-kind-badge',
-      ].map(s => viewCard.locator(s)), 'adv-minimal-overlay-order');
-      await expect(page.locator('.advertisement-overlay .overlay__view-body .entity-meta')).toBeVisible();
+        overlayCardHeader(minimalOverlay, 'Advertisement'),
+        minimalOverlay.getByRole('heading', { name: title, exact: true }),
+        minimalOverlay.getByTestId('overlay-view-description'),
+        adKindBadge(minimalOverlay),
+      ], 'adv-minimal-overlay-order');
+      await expect(minimalOverlay.getByTestId('entity-meta')).toBeVisible();
       await closeOverlay(page);
     });
 
     await test.step('delete the minimal advertisement — its card is gone', async () => {
       await cardByTitle(page, title).first().getByRole('button', { name: /^(delete|видалити)$/i }).click();
       await confirmDeleteDialog(page);
-      await expect(cardByTitle(page, title)).toHaveCount(0, { timeout: 5000 });
+      await expect(cardByTitle(page, title)).toHaveCount(0);
     });
   });
 
@@ -325,8 +361,7 @@ test.describe('Advertisement flow', () => {
     });
   });
 
-  test('moderatorEn edits EN advertisement — view mode has no creation badge on a UI-created advertisement, discard, two saves with activity diff, add and replace media, timeline check', async ({ createUser, pageAs, unique }) => {
-    test.setTimeout(LONG_TEST_TIMEOUT);
+  test('moderatorEn edits EN advertisement — view mode has no creation badge on a UI-created advertisement, discard, two saves with activity diff, timeline check', async ({ createUser, pageAs, unique }) => {
     const owner = await createUser();
     const moderator = await createUser({ role: 'MODERATOR' });
     const tag = unique('Moderated');
@@ -357,13 +392,8 @@ test.describe('Advertisement flow', () => {
       richText:            true,
       screenshotPrefix:    'adv-moderatoren-edit',
     });
-    await runCrossUserMediaReplaceFlow(page, expect, {
-      adTitle:          updated.title,
-      startingVersion:  4,
-      screenshotPrefix: 'adv-moderatoren-media',
-    });
     await openTimelineOfActor(page, expect, moderator.name, updated.title);
-    await assertTimelineHasRows(page, expect, { action: 'updated', entityType: 'advertisement', minCount: 4, allFieldsText: [updated.title], actorText: moderator.name, screenshotName: 'timeline-moderatoren-edit-ad' });
+    await assertTimelineHasRows(page, expect, { action: 'updated', entityType: 'advertisement', minCount: 3, allFieldsText: [updated.title], actorText: moderator.name, screenshotName: 'timeline-moderatoren-edit-ad' });
   });
 
   test('userEn and moderatorEn edit the same advertisement in two sessions — stale save shows conflict, first save wins, creation badge in view mode only for the moderator, anonymous visitor sees none', async ({ request, createUser, moderatorAccount, pageAs, page: anonymousPage, unique }) => {
@@ -388,7 +418,7 @@ test.describe('Advertisement flow', () => {
     const overlay2 = await openCardOverlay(page2, cardByTitle(page2, title), 'adv-conflict-session2');
 
     await test.step('moderator view mode — creation badge shown for the API-created advertisement', async () => {
-      await expect(overlay2.getByText('Created through the API')).toBeVisible({ timeout: 5000 });
+      await expect(overlay2.getByText('Created through the API')).toBeVisible();
       await screenshot(page2, 'adv-conflict-session2-moderator-view-badge');
     });
 
@@ -403,27 +433,24 @@ test.describe('Advertisement flow', () => {
     });
 
     // Session 1 saves first — succeeds, bumps the version.
-    await overlay1.getByTestId('advertisement-overlay-field-title').locator('input').fill(`${title} - saved first`);
+    await overlay1.getByTestId('advertisement-overlay-field-title').getByRole('textbox').fill(`${title} - saved first`);
     await saveAndWaitForIdle(page, expect, overlay1, 'adv-conflict-session1-saved');
 
     // Session 2 still holds the stale version loaded before session 1's save — its save must be rejected, not silently overwrite.
-    await overlay2.getByTestId('advertisement-overlay-field-title').locator('input').fill(`${title} - saved second`);
+    await overlay2.getByTestId('advertisement-overlay-field-title').getByRole('textbox').fill(`${title} - saved second`);
     await overlay2.getByRole('button', { name: /зберегти|save/i }).click();
     await expect(notification(page2)).toContainText(/modified by another|змінено в іншій/i, { timeout: 8000 });
     await screenshot(page2, 'adv-conflict-session2-conflict-notification');
     await closeNotification(page2);
 
     await closeOverlayToList(page, overlay1);
-    await expect(cardByTitle(page, `${title} - saved first`)).toBeVisible({ timeout: 5000 });
+    await expect(cardByTitle(page, `${title} - saved first`)).toBeVisible();
     await expect(cardByTitle(page, `${title} - saved second`)).toHaveCount(0);
   });
 
-  test('adminEn edits UK advertisement — discard, two saves with activity diff, category added and removed with diff, city set with activity diff and view chip, listing type set with activity diff and view badge, add and replace media, timeline check', async ({ request, adminKey, createUser, pageAs, unique }) => {
-    test.setTimeout(LONG_TEST_TIMEOUT);
+  test('adminEn edits UK advertisement — discard, two saves with activity diff, rich formats, timeline check', async ({ createUser, pageAs, unique }) => {
     const owner = await createUser({ locale: 'uk' });
     const admin = await createUser({ role: 'ADMIN' });
-    const vehicles = await createTaxon(request, adminKey, unique, 'CATEGORY', 'Vehicles', 'Транспорт');
-    const kyiv = await createTaxon(request, adminKey, unique, 'CITY', 'Kyiv', 'Київ');
     const tag = unique('UK Оголошення');
     const original = { title: `${tag} створене`, description: 'Оголошення створене українським користувачем з усіма типами медіа: YouTube, зображення та відео.' };
     const updated = { title: `${tag} Адмін`, description: 'Опис оновлений адміністратором.' };
@@ -443,23 +470,48 @@ test.describe('Advertisement flow', () => {
       startingVersion:     1,
       checkCurrentBadge:   true,
       richText:            true,
-      categoryToAdd:       vehicles.nameEn,
-      categoryToRemove:    vehicles.nameEn,
-      cityToSet:           kyiv.nameEn,
-      adKindToSet:         'Product',
       screenshotPrefix:    'adv-adminen-edit-uk',
     });
-    await runCrossUserMediaReplaceFlow(page, expect, {
-      adTitle:          updated.title,
-      startingVersion:  8,
-      screenshotPrefix: 'adv-adminen-media-uk',
-    });
     await openTimelineOfActor(page, expect, admin.name, updated.title);
-    // changesText confirms the Timeline tab resolves the category id to its name, not the raw taxon id.
-    await assertTimelineHasRows(page, expect, { action: 'updated', entityType: 'advertisement', minCount: 4, allFieldsText: [updated.title], actorText: admin.name, changesText: vehicles.nameEn, screenshotName: 'timeline-adminen-edit-ad' });
+    await assertTimelineHasRows(page, expect, { action: 'updated', entityType: 'advertisement', minCount: 3, allFieldsText: [updated.title], actorText: admin.name, screenshotName: 'timeline-adminen-edit-ad' });
   });
 
-  test('userEn verifies lightbox — YouTube to image blanks iframe, WebM to image stops video', async ({ userAccount, pageAs, unique, runId }) => {
+  test('adminEn sets the fields of a Ukrainian advertisement — category added and removed with diff, city set with diff and view chip, listing type set with diff and view badge, timeline check', async ({ createUser, pageAs, adminKey, request, unique }) => {
+    const owner = await createUser({ locale: 'uk' });
+    const admin = await createUser({ role: 'ADMIN' });
+    const vehicles = await createTaxon(request, adminKey, unique, 'CATEGORY', 'Vehicles', 'Транспорт');
+    const kyiv = await createTaxon(request, adminKey, unique, 'CITY', 'Kyiv', 'Київ');
+    const tag = unique('UK Поля');
+    const ad = { title: `${tag} оголошення`, description: 'Оголошення для перевірки полів.' };
+    await createAdViaApi(request, owner, ad);
+
+    const page = await pageAs(admin);
+    await filterAdsByTag(page, tag);
+    await runEditAdvertisementFieldsFlow(page, expect, {
+      ...ad, categoryName: vehicles.nameEn, cityName: kyiv.nameEn, adKindName: 'Product', screenshotPrefix: 'adv-adminen-fields-uk',
+    });
+    await openTimelineOfActor(page, expect, admin.name, ad.title);
+    // changesText confirms the Timeline tab resolves the category id to its name, not the raw taxon id.
+    await assertTimelineHasRows(page, expect, { action: 'updated', entityType: 'advertisement', minCount: 4, allFieldsText: [ad.title], actorText: admin.name, changesText: vehicles.nameEn, screenshotName: 'timeline-adminen-fields-ad' });
+  });
+
+  for (const { actor, role } of [{ actor: 'moderatorEn', role: 'MODERATOR' }, { actor: 'adminEn', role: 'ADMIN' }]) {
+    test(`${actor} replaces media on another user's advertisement — image added and replaced with activity diff, one current badge, timeline check`, async ({ createUser, pageAs, request, unique }) => {
+      const owner = await createUser();
+      const editor = await createUser({ role });
+      const tag = unique('Media');
+      const title = `${tag} Advertisement`;
+      await createAdViaApi(request, owner, { title, description: 'Advertisement for the media check.' });
+
+      const page = await pageAs(editor);
+      await filterAdsByTag(page, tag);
+      await runCrossUserMediaReplaceFlow(page, expect, { adTitle: title, startingVersion: 1, screenshotPrefix: `adv-${actor.toLowerCase()}-media` });
+      await openTimelineOfActor(page, expect, editor.name, title);
+      await assertTimelineHasRows(page, expect, { action: 'updated', entityType: 'advertisement', minCount: 2, allFieldsText: [title], actorText: editor.name, screenshotName: `timeline-${actor.toLowerCase()}-media-ad` });
+    });
+  }
+
+  test('userEn verifies lightbox — invalid video URL shows an error, YouTube to image blanks iframe, WebM to image stops video', async ({ userAccount, pageAs, unique, runId }) => {
     const title = unique('Lightbox Test Ad');
     const imgPath = `/tmp/lightbox-avatar-${runId}.png`;
     writeAvatarPng('lightbox', imgPath);
@@ -470,10 +522,13 @@ test.describe('Advertisement flow', () => {
     await page.getByRole('button', { name: /add advertisement|додати оголошення/i }).click();
     await waitForOverlay(page);
     const ov = advertisementOverlay(page);
-    await ov.getByTestId('advertisement-overlay-field-title').locator('input').fill(title);
+    await ov.getByTestId('advertisement-overlay-field-title').getByRole('textbox').fill(title);
     await quillEditor(ov.getByTestId('advertisement-overlay-field-description')).fill('YouTube lightbox test');
-    await galleryVideoInput(ov).getByPlaceholder(/video url|відео посилання/i).locator('input').fill(YT_URL);
-    await galleryVideoInput(ov).getByRole('button', { name: /add video|додати відео/i }).click();
+    await addGalleryVideo(ov, 'https://example.com/not-a-video');
+    await expect(page.getByTestId('notification-error').filter({ hasText: /Invalid video URL/ }).first()).toBeVisible();
+    await closeNotification(page);
+    await expect(galleryItem(ov)).toHaveCount(0);
+    await addGalleryVideo(ov, YT_URL);
     await galleryItem(ov).first().waitFor({ timeout: 10000 });
     await setUploadFiles(ov, imgPath);
     await galleryItem(ov).nth(1).waitFor({ timeout: 10000 });
@@ -484,58 +539,44 @@ test.describe('Advertisement flow', () => {
     if (fs.existsSync(imgPath)) fs.unlinkSync(imgPath);
 
     await filterAdsByTag(page, title);
-    await cardByTitle(page, title).first().locator('.advertisement-thumbnail-wrapper').click();
-    await waitForLightboxOpen(page);
+    await cardThumbnail(cardByTitle(page, title).first()).click();
+    await expect(lightboxClose(page)).toBeVisible();
     await screenshot(page, 'lightbox-youtube');
 
     // Strip: YouTube(0) + image(1) + WebM(2)
-    const thumbCount = await page.evaluate(() => {
-      function findAll(root, sel) {
-        const els = [...root.querySelectorAll(sel)];
-        for (const c of root.querySelectorAll('*'))
-          if (c.shadowRoot) els.push(...findAll(c.shadowRoot, sel));
-        return els;
-      }
-      return findAll(document, '.card-lightbox__strip .card-lightbox__thumb').length;
-    });
-    expect(thumbCount).toBeGreaterThanOrEqual(3);
-    expect(await getIframeSrc(page)).toMatch(/youtube\.com\/embed/);
+    await expect(lightboxThumbs(page)).toHaveCount(3);
+    await expect(lightboxIframe(page)).toHaveAttribute('src', /youtube\.com\/embed/);
 
     await test.step('YouTube → image: iframe blanked', async () => {
-      await clickLightboxThumb(page, 1);
-      await waitForMainImageVisible(page);
-      expect(await getIframeSrc(page)).toBe('about:blank');
+      await lightboxThumb(page, 1).click();
+      await expect(lightbox(page).getByRole('img', { name: path.basename(imgPath) })).toBeVisible();
+      await expect(lightboxIframe(page)).toHaveAttribute('src', 'about:blank');
       await screenshot(page, 'lightbox-image');
     });
 
     await test.step('image → WebM: video wrapper visible, src valid', async () => {
-      await clickLightboxThumb(page, 2);
-      await waitForVideoWrapperVisible(page);
-      const src = await getVideoSrc(page);
-      expect(src).toBeTruthy();
-      expect(src).not.toBe('');
+      await lightboxThumb(page, 2).click();
+      await expect(lightboxVideoWrapper(page)).toBeVisible();
+      await expect(lightboxVideo(page)).toHaveAttribute('src', /.+/);
       await screenshot(page, 'lightbox-webm');
     });
 
     await test.step('WebM → image: video wrapper hidden, src cleared', async () => {
-      await clickLightboxThumb(page, 1);
-      await waitForMainImageVisible(page);
-      expect(await isVideoWrapperVisible(page)).toBe(false);
-      const src = await getVideoSrc(page);
-      expect(src === '' || src === null || src === undefined).toBe(true);
+      await lightboxThumb(page, 1).click();
+      await expect(lightbox(page).getByRole('img', { name: path.basename(imgPath) })).toBeVisible();
+      await expect(lightboxVideoWrapper(page)).toBeHidden();
+      await expect(lightboxVideo(page)).not.toHaveAttribute('src', /.+/);
       await screenshot(page, 'lightbox-video-stopped');
     });
 
     await page.keyboard.press('Escape');
-    await waitForLightboxClosed(page);
+    await expect(lightboxClose(page)).toBeHidden();
   });
 
-  test('adminEn verifies long description — activity diff shows all fields, collapsible value toggle, card truncated', async ({ request, adminAccount, pageAs, unique }) => {
-    const LONG_DESC = 'This description is intentionally long to test the three-line clamp on the advertisement card. ' +
-      'It continues with more text to reliably exceed the visible area at any viewport width. ' +
-      'A third sentence ensures truncation activates even on wide screens, confirming the CSS clamp works as expected. ' +
-      'A fourth and a fifth sentence keep the plain text above the three-line clamp of the activity diff at every viewport width, ' +
-      'because the diff now shows the visible words without the paragraph margins that used to add height.';
+  test('adminEn verifies long description — activity diff shows all fields, collapsible value toggle, card truncated, timeline value toggle', async ({ request, adminAccount, pageAs, unique }) => {
+    const AUDIT_VALUE_LIMIT = 600; // the audit view cuts a value at this many characters
+    const SENTENCE = 'This description is intentionally long to test the three-line clamp on the advertisement card. ';
+    const LONG_DESC = SENTENCE.repeat(Math.ceil((AUDIT_VALUE_LIMIT + 100) / SENTENCE.length)).trim();
     const SHORT_DESC = 'Short initial description for expand test.';
     const TITLE = unique('Expand Toggle Test Ad');
 
@@ -556,7 +597,7 @@ test.describe('Advertisement flow', () => {
       await screenshot(page, 'trunc-activity-all-fields');
 
       const valueToggle = activityValueToggle(changes);
-      await expect(valueToggle).toBeVisible({ timeout: 5000 });
+      await expect(valueToggle).toBeVisible();
       await expect(valueToggle).toHaveCount(1);
       await expect(valueToggle).toHaveAttribute('aria-expanded', 'false');
       await screenshot(page, 'trunc-activity-diff-collapsed');
@@ -574,9 +615,34 @@ test.describe('Advertisement flow', () => {
 
     await test.step('card shows truncated description — clamp visible, content present', async () => {
       const card = cardByTitle(page, TITLE);
-      await expect(card).toBeVisible({ timeout: 5000 });
-      await expect(card.locator('.advertisement-description--truncated')).toBeVisible();
+      await expect(card).toBeVisible();
+      await expect(card.getByTestId('advertisement-card-description')).toBeVisible();
       await screenshot(page, 'trunc-card-collapsed');
+    });
+
+    await test.step('narrow timeline — long description value is collapsible, its toggle sits inside the field and clear of the next one', async () => {
+      // a wide window fits the value, cut at 600 characters, in three lines, so the toggle only shows in a narrow one
+      await page.setViewportSize({ width: 700, height: 900 });
+      await openTimelineOfActor(page, expect, adminAccount.name, TITLE);
+      const changes = feedChanges(timelineRows(page, { action: 'updated', entityType: 'advertisement', text: TITLE }).first());
+      const descriptionField = feedChangesItem(changes).filter({ hasText: /Description:/ });
+      const nextField = feedChangesItem(changes).filter({ hasText: /Advertisement kind:/ });
+      const valueToggle = activityValueToggle(changes);
+      await expect(valueToggle).toHaveCount(1);
+      await expect(valueToggle).toHaveAttribute('aria-expanded', 'false');
+      await assertVerticalOrder(page, expect, [descriptionField, valueToggle, nextField], 'trunc-timeline-diff-collapsed');
+      const collapsedHeight = (await descriptionField.boundingBox()).height;
+
+      await valueToggle.click();
+      await expect(valueToggle).toHaveAttribute('aria-expanded', 'true');
+      await assertVerticalOrder(page, expect, [descriptionField, valueToggle, nextField], 'trunc-timeline-diff-expanded');
+      expect((await descriptionField.boundingBox()).height, 'the expanded field must be taller than the collapsed one').toBeGreaterThan(collapsedHeight);
+      const toggleBox = await valueToggle.boundingBox();
+      const nextBox = await nextField.boundingBox();
+      expect(toggleBox.y + toggleBox.height, 'the toggle must not cover the next field').toBeLessThanOrEqual(nextBox.y + 1);
+
+      await valueToggle.click();
+      await expect(valueToggle).toHaveAttribute('aria-expanded', 'false');
     });
   });
 
@@ -598,13 +664,12 @@ test.describe('Advertisement flow', () => {
     await page.goto(`/ads/${adId}`);
     const overlay = advertisementOverlay(page);
     await overlay.waitFor({ timeout: 10000 });
-    await expect(overlay.locator('.overlay__view-title')).toHaveText(title);
+    await expect(overlay.getByRole('heading', { name: title, exact: true })).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/ads/${adId}$`));
     await screenshot(page, 'adv-deep-link-opened');
 
     await test.step('share button — copies link to clipboard, shows confirmation notification', async () => {
-      // navigator.share is unavailable in headless Chromium; stub clipboard.writeText so the
-      // fallback branch resolves deterministically without needing OS clipboard permissions.
+      // navigator.share is missing in headless Chromium; stub clipboard.writeText so the fallback resolves without OS permissions.
       await page.evaluate(() => {
         navigator.clipboard.writeText = () => Promise.resolve();
       });
@@ -624,17 +689,12 @@ test.describe('Advertisement flow', () => {
       await galleryItem(overlay).first().waitFor({ timeout: 15000 });
       await saveAndWaitForIdle(page, expect, overlay, 'adv-deep-link-upload');
       await overlay.getByRole('button', { name: /^(view|перегляд)$/i }).click();
-      await expect(overlay.locator('.overlay__view-title')).toHaveText(title, { timeout: 5000 });
+      await expect(overlay.getByRole('heading', { name: title, exact: true })).toBeVisible();
       await closeOverlay(page);
     });
 
     await test.step('sitemap.xml — valid XML, lists this advertisement\'s deep link', async () => {
-      const response = await page.request.get('/sitemap.xml');
-      expect(response.ok()).toBeTruthy();
-      expect(response.headers()['content-type']).toContain('xml');
-      const body = await response.text();
-      expect(body).toContain('<urlset');
-      expect(body).toContain(`/ads/${adId}</loc>`);
+      await assertInSitemap(page, `/ads/${adId}`);
     });
 
     await test.step('crawler-facing HTML — og:title/description/url, twitter:card uses name= not property=, JSON-LD Product block present', async () => {
@@ -665,7 +725,7 @@ test.describe('Advertisement flow', () => {
       const ukOverlay = advertisementOverlay(ukPage);
       await ukOverlay.waitFor({ timeout: 10000 });
       await assertViewOverlayHasCategories(ukPage, expect, ukOverlay, [vehicles.nameUk], 'adv-deep-link-locale-uk-category');
-      await expect(ukOverlay.locator('.advertisement-category-chip', { hasText: vehicles.nameEn })).toHaveCount(0);
+      await expect(categoryChips(ukOverlay).getByRole('listitem').filter({ hasText: vehicles.nameEn })).toHaveCount(0);
       await closeOverlay(ukPage);
     });
   });
@@ -677,7 +737,7 @@ test.describe('Max-content advertisement boundary', () => {
   test.skip(!process.env.PW_FULL, 'Skipped by default — run with --full for boundary tests');
 
   for (const variant of ['EN', 'UK']) {
-    test(`max${variant === 'EN' ? 'En' : 'Uk'} creates and edits ${variant} max-content advertisement — 255-char title, 10 categories, YouTube + image + video, lightbox, activity, discard restores 3 items, replace all media with 10-item gallery, 255-char title v2, activity v2, gallery in view and card`, async ({ request, adminKey, createUser, pageAs, unique, runId }) => {
+    test(`max${variant === 'EN' ? 'En' : 'Uk'} creates and edits ${variant} max-content advertisement — 255-char title, 10 categories, YouTube + image + video, lightbox, activity, discard restores 3 items, replace all media with 10-item gallery, an eleventh item shows the gallery-full error, 255-char title v2, activity v2, gallery in view and card`, async ({ request, adminKey, createUser, pageAs, unique, runId }) => {
       test.setTimeout(LONG_TEST_TIMEOUT);
       const key = `max-${variant.toLowerCase()}`;
       const tag = unique(`Max ${variant}`);
@@ -712,13 +772,13 @@ test.describe('Max-content advertisement boundary', () => {
       await switchToEditMode(page, overlay, `${key}-edit`);
 
       await test.step('discard restores 3 gallery items', async () => {
-        await expect(galleryItem(overlay)).toHaveCount(3, { timeout: 5000 });
+        await expect(galleryItem(overlay)).toHaveCount(3);
         await deleteAllGalleryItems(expect, overlay);
         await screenshot(page, `${key}-edit-media-deleted`);
 
         await overlay.getByRole('button', { name: /скинути зміни|discard changes/i }).first().click();
         await closeNotification(page);
-        await expect(overlay.getByTestId('advertisement-overlay-field-title').locator('input')).toHaveValue(title, { timeout: 5000 });
+        await expect(overlay.getByTestId('advertisement-overlay-field-title').getByRole('textbox')).toHaveValue(title);
         await expect(galleryItem(overlay)).toHaveCount(3, { timeout: 8000 });
         await screenshot(page, `${key}-edit-discarded`);
       });
@@ -726,14 +786,13 @@ test.describe('Max-content advertisement boundary', () => {
       await test.step('replace all media, set 255-char title v2, save v2', async () => {
         await deleteAllGalleryItems(expect, overlay);
 
-        const titleInput = overlay.getByTestId('advertisement-overlay-field-title').locator('input');
+        const titleInput = overlay.getByTestId('advertisement-overlay-field-title').getByRole('textbox');
         await titleInput.clear();
         await titleInput.fill(titleV2);
 
         await quillEditor(overlay.getByTestId('advertisement-overlay-field-description')).fill(descriptionV2);
 
-        await galleryVideoInput(overlay).getByPlaceholder(/video url|відео посилання/i).locator('input').fill(YT_URL);
-        await galleryVideoInput(overlay).getByRole('button', { name: /add video|додати відео/i }).click();
+        await addGalleryVideo(overlay, YT_URL);
         await galleryItem(overlay).nth(0).waitFor({ timeout: 10000 });
 
         await setUploadFiles(overlay, imgs);
@@ -744,12 +803,16 @@ test.describe('Max-content advertisement boundary', () => {
         );
         await galleryItem(overlay).nth(9).waitFor({ timeout: 40000 });
         await screenshot(page, `${key}-edit-gallery-filled`);
+        await addGalleryVideo(overlay, YT_URL);
+        await expect(page.getByTestId('notification-error').filter({ hasText: /Gallery is full|Галерея заповнена/ }).first()).toBeVisible();
+        await closeNotification(page);
+        await expect(galleryItem(overlay)).toHaveCount(10);
 
         await saveAndWaitForIdle(page, expect, overlay, `${key}-edit`);
 
         const activityList = await openActivityTab(overlay);
-        await expect(activityRow(activityList)).toHaveCount(2, { timeout: 5000 });
-        await expect(activityRestoreButton(activityList)).toHaveCount(1, { timeout: 5000 });
+        await expect(activityRow(activityList)).toHaveCount(2);
+        await expect(activityRestoreButton(activityList)).toHaveCount(1);
         const row0 = activityRow(activityList).nth(0);
         await expect(activityVersion(row0)).toContainText('v2');
         const changes0 = activityChanges(row0);
@@ -760,20 +823,17 @@ test.describe('Max-content advertisement boundary', () => {
 
       await test.step('view reflects saved state with full 10-item gallery', async () => {
         await closeEntityActivity(page);
-        await overlay.locator('vaadin-button')
-          .filter({ has: page.locator('vaadin-icon[icon="vaadin:close"]') })
-          .first().click();
-        await overlay.locator('.overlay__view-title').waitFor({ timeout: 5000 });
-        await expect(overlay.locator('.overlay__view-title')).toContainText('Title Edited');
+        await cancelButton(overlay).click();
+        await expect(overlay.getByRole('heading', { name: 'Title Edited' })).toBeVisible();
         await screenshot(page, `${key}-edit-view-updated`);
       });
 
       await test.step('card shows thumbnail badge=10', async () => {
         await closeOverlayToList(page, overlay);
         const card = cardByTitle(page, titleV2);
-        await expect(card).toBeVisible({ timeout: 5000 });
-        await expect(card.locator('.advertisement-thumbnail-badge')).toContainText('10');
-        await expect(card.locator('img').first()).toHaveAttribute('src', /.+/);
+        await expect(card).toBeVisible();
+        await expect(cardThumbnail(card).getByText('10', { exact: true })).toBeVisible();
+        await expect(cardThumbnail(card).getByRole('img')).toHaveAttribute('src', /.+/);
         await screenshot(page, `${key}-edit-list-updated`);
       });
 

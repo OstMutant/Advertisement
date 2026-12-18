@@ -2,8 +2,9 @@ package org.ost.marketplace.ui.views.components.attachment;
 
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
-import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Image;
+import com.vaadin.flow.component.html.ListItem;
+import com.vaadin.flow.component.html.NativeButton;
 import com.vaadin.flow.component.icon.Icon;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.spring.annotation.SpringComponent;
@@ -19,11 +20,11 @@ import org.springframework.context.annotation.Scope;
 
 import static org.ost.marketplace.services.i18n.I18nKey.*;
 
-/** Thumbnail tile whose delete button removes it from its parent before running the callback. */
+/** Thumbnail list item with an open button (view) or a delete button that removes it from its parent (edit). */
 @SpringComponent
 @Scope("prototype")
 @RequiredArgsConstructor
-public class AttachmentThumbnail extends Div {
+public class AttachmentThumbnail extends ListItem {
 
     private final transient I18nService i18nService;
 
@@ -33,14 +34,13 @@ public class AttachmentThumbnail extends Div {
     }
 
     AttachmentThumbnail configureForView(AttachmentItemDto a, Runnable onClick) {
-        Image img = buildImage(a.contentType(), a.url(), a.filename());
-        img.addClickListener(_ -> onClick.run());
-        add(img);
-        if (AttachmentMediaContentType.isVideo(a.contentType())) {
-            Icon play = playIcon();
-            play.addClickListener(_ -> onClick.run());
-            add(play);
-        }
+        NativeButton open = new NativeButton();
+        open.addClassName("attachment-gallery__open");
+        open.getElement().setAttribute("aria-label", a.filename());
+        open.add(buildImage(a.contentType(), a.url(), ""));
+        if (AttachmentMediaContentType.isVideo(a.contentType())) open.add(playIcon());
+        open.addClickListener(_ -> onClick.run());
+        add(open);
         return this;
     }
 

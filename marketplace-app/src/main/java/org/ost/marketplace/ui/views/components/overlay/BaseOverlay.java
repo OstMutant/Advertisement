@@ -4,6 +4,7 @@ import com.vaadin.flow.component.Key;
 import com.vaadin.flow.component.ShortcutRegistration;
 import com.vaadin.flow.component.Shortcuts;
 import com.vaadin.flow.component.html.Div;
+import org.ost.marketplace.ui.views.utils.FocusTrapUtil;
 
 /** Overlay base that locks body scroll, traps Tab focus while open and closes on Esc. */
 public abstract class BaseOverlay extends Div {
@@ -22,8 +23,6 @@ public abstract class BaseOverlay extends Div {
         buildContent();
     }
 
-    private static final String FOCUSABLE_SELECTOR =
-            "input, textarea, select, button, [tabindex]:not([tabindex='-1']), a[href]";
     private static final String VISIBLE_CLASS = "overlay--visible";
 
     protected void open() {
@@ -34,23 +33,16 @@ public abstract class BaseOverlay extends Div {
                         "document.body.style.position = 'fixed';" +
                         "document.body.style.top      = '-' + y + 'px';" +
                         "document.body.style.width    = '100%';" +
-                        "el.__prevFocus = document.activeElement;" +
-                        "el.__trapHandler = function(e) {" +
-                        "  if (e.key !== 'Tab') return;" +
-                        "  var f = Array.from(el.querySelectorAll($1)).filter(x => x.offsetParent !== null);" +
-                        "  if (!f.length) return;" +
-                        "  var first = f[0], last = f[f.length - 1];" +
-                        "  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }" +
-                        "  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }" +
-                        "};" +
-                        "el.addEventListener('keydown', el.__trapHandler);",
-                getElement(), FOCUSABLE_SELECTOR
+                        "el.__prevFocus = document.activeElement;",
+                getElement()
         ));
+        FocusTrapUtil.install(this);
         addClassName(VISIBLE_CLASS);
         getUI().ifPresent(ui -> escShortcut = Shortcuts.addShortcutListener(ui, this::onEsc, Key.ESCAPE));
     }
 
     protected void closeToList() {
+        FocusTrapUtil.remove(this);
         removeClassName(VISIBLE_CLASS);
         unregisterEsc();
         getUI().ifPresent(ui -> ui.getPage().executeJs(
@@ -59,7 +51,6 @@ public abstract class BaseOverlay extends Div {
                         "document.body.style.top      = '';" +
                         "document.body.style.width    = '';" +
                         "window.scrollTo(0, y);" +
-                        "if ($0.__trapHandler) { $0.removeEventListener('keydown', $0.__trapHandler); $0.__trapHandler = null; }" +
                         "if ($0.__prevFocus) { $0.__prevFocus.focus(); $0.__prevFocus = null; }",
                 getElement()
         ));

@@ -302,22 +302,6 @@ WebKit-based diagnostic script (not part of the main spec suite), or direct user
 (screen recording, or exact OS/browser/input-device details) of whether the applied
 `overscroll-behavior-y` fix actually resolved what they were seeing.
 
-### 27. One Playwright test extended via `test.setTimeout()` instead of being split into smaller tests (found during improvement-203, 2026-10-09)
-
-A new scroll/pagination scenario in `04-provider-profile-flow.spec.js` legitimately needs 7+ full
-login/logout cycles (4 reviewers leaving feedback, the owner replying to all 4, a reporter flagging
-7 items, a moderator reviewing the queue) in one `test(...)` block, pushing it over the default 60s
-per-test budget under normal environment load. Fixed by raising that one test's own budget via
-`test.setTimeout(3 * 60 * 1000)`, matching an existing precedent already used elsewhere in the
-suite (`06-seed-filter-sort-pagination.spec.js`) for similarly long scenarios — not a violation of
-this project's "no `waitForTimeout()`" rule (that rule targets fixed in-test sleeps, a different
-mechanism from a test's own overall time budget). Left unexplored: whether splitting this scenario
-into several smaller, independent tests (e.g. one for the feedback/reply setup, one for the
-flagging, one for the moderation-queue view) would be the more maintainable fix instead of
-accommodating a long test with a longer clock — each smaller test would stay within the default
-budget on its own and isolate failures to a narrower step, at the cost of re-doing the login setup
-per test instead of sharing it across one continuous scenario.
-
 ### 28. `feedback-spring-boot-starter`'s `01-feedback-schema` changeset mutated in place across 3 commits instead of adding new changesets (found during improvement-203 CI verification, 2026-10-10)
 
 `feedback-spring-boot-starter/src/main/resources/db/feedback-changelog/changes/01-feedback-schema.xml`
@@ -504,13 +488,6 @@ its settings and inside one function, against the one-line rule; each carries a 
 its canonical home before the block is shortened.
 
 Why deferred: the change that surfaced it touched only the file-order list. Priority: lowest. Size: small.
-
-### 51. A browser-test flow that nothing calls (found during a documentation sync, 2026-11-29)
-
-`runCreateCityFlow` in `playwright/e2e/_flows/city.flow.js` is exported and used nowhere else; remove it or
-give it a caller.
-
-Why deferred: test code outside the change that surfaced it. Priority: lowest. Size: small.
 
 ### 52. A history restore of an advertisement can silently keep the current photos (found while planning the restore of deleted advertisements, 2026-12-11)
 

@@ -28,13 +28,13 @@ const { test, expect } = require('./_fixtures');
 const { paginationCount } = require('./_helpers');
 const { runOpenDefaultLocaleFlow, runSwitchToUkrainianFlow, runSwitchToEnglishFlow } = require('./_flows/language-switch.flow');
 const { runOpenFilterPanelFlow, runFillTitleFilterFlow, runApplyFilterFlow, runVerifyFilterStatusFlow, runClearFilterFlow, runCloseFilterPanelFlow } = require('./_flows/advertisement-filter.flow');
-const { setDateRange } = require('./_flows/filter.flow');
+const { setDateRange, queryStatusBar } = require('./_flows/filter.flow');
 
 test.describe('Language switch (no auth)', () => {
   test('app loads — English locale, no admin controls visible', async ({ page }) => {
     await runOpenDefaultLocaleFlow(page, expect);
-    const bodyFont = await page.locator('body').evaluate(el => getComputedStyle(el).fontFamily);
-    expect(bodyFont).toContain('Inter');
+    const appFont = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
+    expect(appFont).toContain('Inter');
     await expect(page.getByRole('button', { name: /add advertisement|додати оголошення/i })).toBeHidden();
     await expect(page.getByRole('button', { name: /^(Edit|Редагувати)$/ }).first()).toBeHidden();
     await expect(page.getByRole('button', { name: /^(Delete|Видалити)$/ }).first()).toBeHidden();
@@ -65,13 +65,25 @@ test.describe('Language switch (no auth)', () => {
     const title = unique('no-match');
     await runOpenDefaultLocaleFlow(page, expect);
     await runOpenFilterPanelFlow(page, expect);
-    const queryBlockBorder = await page.locator('.advertisement-query-block').evaluate(el => getComputedStyle(el).borderTopColor);
+
+    await test.step('the status bar is a keyboard-operable button: Enter closes the panel, Space opens it again', async () => {
+      const statusBar = queryStatusBar(page).first();
+      await statusBar.focus();
+      await page.keyboard.press('Enter');
+      await expect(statusBar).toHaveAttribute('aria-expanded', 'false');
+      await expect(page.getByTestId('advertisement-query-block')).toBeHidden();
+      await page.keyboard.press('Space');
+      await expect(statusBar).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.getByTestId('advertisement-query-block')).toBeVisible();
+    });
+
+    const queryBlockBorder = await page.getByTestId('advertisement-query-block').evaluate(el => getComputedStyle(el).borderTopColor);
     expect(queryBlockBorder).toBe('rgb(59, 130, 246)');
     await runFillTitleFilterFlow(page, title);
-    const titleField = page.locator('.advertisement-query-block .query-text').first();
+    const titleField = page.getByTestId('advertisement-filter-title');
     await expect(titleField).toHaveClass(/highlight-dirty/);
-    await setDateRange(page, '.advertisement-query-block', 0, new Date().toISOString().slice(0, 10), undefined);
-    const dateSubField = page.locator('.advertisement-query-block .query-datetime-date').first();
+    await setDateRange(page, 'advertisement-query-block', 'created', new Date().toISOString().slice(0, 10), undefined);
+    const dateSubField = page.getByTestId('advertisement-query-block').getByTestId('query-created-start');
     const dateOutline = await dateSubField.evaluate(el => getComputedStyle(el).outlineStyle);
     expect(dateOutline).toBe('none');
     await runApplyFilterFlow(page, expect, false);

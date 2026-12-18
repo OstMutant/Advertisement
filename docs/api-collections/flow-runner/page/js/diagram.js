@@ -8,14 +8,15 @@
  * Input: A container element and an onOpen callback passed to createDiagram; the collection passed to
  *   build(); step updates passed to update(index, step).
  * Outputs: Appends flow rows and step buttons to the container; sets class names, text, aria-label and
- *   title on the step buttons; calls onOpen(index) when a step button is clicked. No storage
- *   access.
+ *   title on the step buttons; names each flow row after its title; calls onOpen(index) when a step
+ *   button is clicked. No storage access.
  * Returns: N/A
  * ────────────────────────────────────────────────────────────────────────── */
 
 import { codeBadge } from "./step-view.js";
 import { codeLabel } from "./status.js";
 
+/** Creates the flow diagram in the container; build(collection) draws one numbered button per step, update(index, step) paints its status, clear() resets it, and a click calls onOpen(index). */
 export function createDiagram(container, { onOpen }) {
   const nodes = [];
   const labels = [];
@@ -31,7 +32,9 @@ export function createDiagram(container, { onOpen }) {
         if (item.flow !== "") {
           const title = document.createElement("h3");
           title.className = "flow-title";
+          title.id = `flow-title-${index}`;
           title.textContent = item.flow;
+          row.setAttribute("aria-labelledby", title.id);
           row.append(title);
         }
         list = document.createElement("ol");

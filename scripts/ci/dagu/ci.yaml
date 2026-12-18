@@ -156,6 +156,7 @@ steps:
         docker logs ci-marketplace-app 2>&1 | docker run --rm -i -v "$TEST_REPORTS_VOLUME:/reports" alpine sh -c 'mkdir -p /reports/playwright-log && cat > /reports/playwright-log/app.log' || true
         [ "${params.teardown_e2e_after}" = "false" ] && return
         docker rm -f ci-marketplace-app ci-advertisement-db ci-advertisement-seaweedfs 2>/dev/null || true
+        docker network disconnect ci-advertisement ci-e2e-pw-runner 2>/dev/null || true
         docker network rm ci-advertisement 2>/dev/null || true
         docker volume rm ci_advertisement_postgres_data ci_advertisement_seaweedfs_data ci-marketplace-app-jar 2>/dev/null || true
       }
@@ -167,8 +168,10 @@ steps:
         DB_PORT=15432 SEAWEEDFS_PORT=19000 SEAWEEDFS_CONSOLE_PORT=19333 APP_PORT=18081 \
         DB_VOLUME=ci_advertisement_postgres_data SEAWEEDFS_VOLUME=ci_advertisement_seaweedfs_data \
         bash scripts/deploy-and-run.sh "$RESET_FLAG" --dev-tools --reuse-jar
+      # The browser runs in a network namespace of its own, joined to the network of the e2e stack, so the network changes of the other stages do not reach it.
       APP_URL=http://localhost:18081 APP_CONTAINER=ci-marketplace-app \
-        PW_CONTAINER=ci-pw-runner DB_PORT=15432 \
+        PW_CONTAINER=ci-e2e-pw-runner DB_PORT=15432 \
+        PW_NETWORK=ci-advertisement PW_FORWARD="18081:ci-marketplace-app:8080 19000:ci-advertisement-seaweedfs:9000" \
         bash playwright/run.sh ${params.e2e_args}
     continue_on:
       failure: true

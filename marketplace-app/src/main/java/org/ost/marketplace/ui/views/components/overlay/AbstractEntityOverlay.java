@@ -63,7 +63,7 @@ public abstract class AbstractEntityOverlay<H extends AbstractFormOverlayModeHan
         return steps;
     }
 
-    // Reuses an already-computed steps list, avoiding a duplicate buildBreadcrumbSteps() call.
+    // Maps the given steps to breadcrumb buttons.
     protected List<Component> buildBreadcrumbLinks(List<BreadcrumbStep> steps) {
         return steps.stream()
                 .<Component>map(step -> getSupport().createBreadcrumbButton(step.label(), step.onClick()))
@@ -107,6 +107,7 @@ public abstract class AbstractEntityOverlay<H extends AbstractFormOverlayModeHan
     @Override
     protected void buildContent() {
         addClassName(getOverlayCssClass());
+        setTestId(getOverlayCssClass());
     }
 
     @Override

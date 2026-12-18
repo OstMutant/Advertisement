@@ -3,8 +3,8 @@
  *   dialog, verifies the redirect to the sign-in server's /login page,
  *   then signs the new user in there (verifying their registered role) and logs back out.
  * Usage: None -- a library only, required by spec files (see Input).
- * Uses: ../_helpers (screenshot, closeNotification), ./auth.flow (runFillLoginFormFlow,
- *   runSubmitLoginFlow, runLogoutFlow).
+ * Uses: ../_helpers (screenshot, closeNotification), ./auth.flow (runLoginFlow,
+ *   runLogoutFlow).
  * Env: None.
  * Input: required by 02-marketplace-authentication-flow.spec.js, 03-marketplace-promotion-flow.spec.js.
  * Outputs: exports runSignUpFlow.
@@ -12,7 +12,7 @@
  * ──────────────────────────────────────────────────────────────────────────── */
 const { screenshot } = require('../_helpers');
 const { closeNotification } = require('../_helpers');
-const { runFillLoginFormFlow, runSubmitLoginFlow, runLogoutFlow } = require('./auth.flow');
+const { runLoginFlow, runLogoutFlow } = require('./auth.flow');
 
 /**
  * Runs the full sign-up scenario: fills and submits the sign-up dialog, verifies the success
@@ -38,15 +38,14 @@ async function runSignUpFlow(page, expect, user, registeredRole = 'USER', afterL
 
   await page.getByTestId('signup-name-label').getByRole('textbox').fill(user.name);
   await page.getByTestId('signup-email-label').getByRole('textbox').fill(user.email);
-  await page.getByTestId('signup-password-label').locator('input').fill(user.password);
+  await page.getByLabel(/^(Password|Пароль)$/i).fill(user.password);
   await screenshot(page, 'signup-form-filled');
 
   await page.getByRole('button', { name: /sign up|зареєструватися/i }).last().click();
   await page.waitForURL(url => url.pathname === '/login', { timeout: 15000 });
   await screenshot(page, 'signup-success');
 
-  await runFillLoginFormFlow(page, user);
-  await runSubmitLoginFlow(page, expect, { ...user, role: registeredRole }, sessionLocale);
+  await runLoginFlow(page, expect, { ...user, role: registeredRole }, sessionLocale);
   await closeNotification(page);
   if (afterLoginHook) await afterLoginHook();
   await runLogoutFlow(page, expect);

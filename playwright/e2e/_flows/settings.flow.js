@@ -9,11 +9,11 @@
  * Input: required directly by 03-marketplace-promotion-flow.spec.js, 04-provider-profile-flow.spec.js
  *   and 06-seed-filter-sort-pagination.spec.js, and indirectly by every spec that goes through ./audit.flow.
  * Outputs: exports setPageSize, changePageSizes, saveAdsPageSizeAgain, openHistory, closeHistory,
- *   restoreLatestFromActivity, getPageSizes, pageSizeField, PAGE_SIZE_LABELS.
+ *   restoreLatestFromActivity, getPageSizes, pageSizeField.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
 const { expect } = require('@playwright/test');
-const { closeNotification, visibleOverlay } = require('../_helpers');
+const { closeNotification, visibleOverlay, breadcrumbBack } = require('../_helpers');
 const { openEntityActivity, closeEntityActivity, restoreFromEntityActivity } = require('./entity-activity.flow');
 
 const PAGE_SIZE_LABELS = {
@@ -34,7 +34,7 @@ const PAGE_SIZE_LABELS = {
  * @returns {import('@playwright/test').Locator} the field's number input.
  */
 function pageSizeField(page, key) {
-  return page.locator('.settings-overlay-content').getByRole('spinbutton', { name: PAGE_SIZE_LABELS[key] });
+  return page.getByTestId('settings-overlay-content').getByRole('spinbutton', { name: PAGE_SIZE_LABELS[key] });
 }
 
 /**
@@ -83,7 +83,7 @@ async function setPageSize(page, key, size) {
   await field.fill(String(size));
   await settings.getByRole('button', { name: /зберегти|save/i }).click();
   await closeNotification(page);
-  await settings.locator('.overlay__breadcrumb-back').click();
+  await breadcrumbBack(settings).click();
   await settings.waitFor({ state: 'hidden', timeout: 5000 });
   return previous;
 }
@@ -100,9 +100,9 @@ async function saveAdsPageSizeAgain(page, adsSize) {
   await adsInput.click({ clickCount: 3 });
   await adsInput.fill(String(adsSize));
   const saveButton = visibleOverlay(page).getByRole('button', { name: /зберегти|save/i });
-  await expect(saveButton).toBeEnabled({ timeout: 5000 });
+  await expect(saveButton).toBeEnabled();
   await saveButton.click();
-  await expect(saveButton).toBeDisabled({ timeout: 5000 });
+  await expect(saveButton).toBeDisabled();
 }
 
 /**
@@ -112,7 +112,7 @@ async function saveAdsPageSizeAgain(page, adsSize) {
  * @returns {Promise<import('@playwright/test').Locator>} the entity-activity-list locator.
  */
 async function openHistory(page) {
-  return openEntityActivity(page, '.settings-history-button');
+  return openEntityActivity(page);
 }
 
 /**
@@ -137,7 +137,7 @@ async function closeHistory(page, via = 'settings') {
 async function restoreLatestFromActivity(page) {
   await restoreFromEntityActivity(page);
   const saveButton = visibleOverlay(page).getByRole('button', { name: /зберегти|save/i });
-  await expect(saveButton).toBeEnabled({ timeout: 5000 });
+  await expect(saveButton).toBeEnabled();
   await saveButton.click();
 }
 
@@ -149,14 +149,14 @@ async function restoreLatestFromActivity(page) {
 async function getPageSizes(page) {
   await page.getByRole('button', { name: /^(settings|налаштування)$/i }).click();
   await visibleOverlay(page).waitFor({ timeout: 5000 });
-  const sizeOf = key => pageSizeField(page, key).inputValue();
+  const sizeOf = key => { const field = pageSizeField(page, key); return field.inputValue(); };
   const adsPageSize             = parseInt(await sizeOf('ads'), 10);
   const providerProfilesPageSize = parseInt(await sizeOf('providerProfiles'), 10);
   const usersPageSize            = parseInt(await sizeOf('users'), 10);
   const moderationPageSize       = parseInt(await sizeOf('moderation'), 10);
-  await page.locator('.base-overlay.overlay--visible .overlay__breadcrumb-back').click();
+  await breadcrumbBack(visibleOverlay(page)).click();
   await visibleOverlay(page).waitFor({ state: 'hidden', timeout: 5000 });
   return { adsPageSize, providerProfilesPageSize, usersPageSize, moderationPageSize };
 }
 
-module.exports = { setPageSize, changePageSizes, saveAdsPageSizeAgain, openHistory, closeHistory, restoreLatestFromActivity, getPageSizes, pageSizeField, PAGE_SIZE_LABELS };
+module.exports = { setPageSize, changePageSizes, saveAdsPageSizeAgain, openHistory, closeHistory, restoreLatestFromActivity, getPageSizes, pageSizeField };

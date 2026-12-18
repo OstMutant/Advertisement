@@ -5,8 +5,9 @@ import com.vaadin.flow.component.dialog.Dialog;
 /** Dialog that pauses any playing video and blanks the embed iframe when it closes. */
 class CardLightboxDialog extends Dialog {
 
-    CardLightboxDialog() {
+    CardLightboxDialog(String accessibleName) {
         addClassName("card-lightbox");
+        setAriaLabel(accessibleName);
         setDraggable(false);
         setResizable(false);
         addDialogCloseActionListener(_ -> close());

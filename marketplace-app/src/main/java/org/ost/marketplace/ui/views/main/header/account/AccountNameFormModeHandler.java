@@ -2,7 +2,6 @@ package org.ost.marketplace.ui.views.main.header.account;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.data.validator.StringLengthValidator;
 import com.vaadin.flow.data.value.ValueChangeMode;
@@ -18,6 +17,7 @@ import org.ost.platform.user.dto.UserDto;
 import org.ost.platform.user.dto.UserSnapshotDto;
 import org.ost.platform.user.model.Role;
 import org.ost.marketplace.services.security.AccessEvaluator;
+import org.ost.marketplace.ui.views.components.overlay.OverlayCardHeader;
 import org.ost.marketplace.ui.views.components.audit.EntityActivityOverlay;
 import org.ost.marketplace.services.i18n.I18nService;
 import org.ost.marketplace.ui.dto.UserEditDto;
@@ -121,11 +121,11 @@ public class AccountNameFormModeHandler extends AbstractFormOverlayModeHandler<U
         nameField.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
         roleComboBox.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
 
-        Div cardHeader = new Div(VaadinIcon.USER.create(), new Span(getValue(USER_DIALOG_SECTION_LABEL)));
-        cardHeader.addClassName("overlay__form-card-header");
+        OverlayCardHeader cardHeader = OverlayCardHeader.form(VaadinIcon.USER.create(), getValue(USER_DIALOG_SECTION_LABEL));
 
         Div fieldsCard = new Div(cardHeader, nameField, roleComboBox);
         fieldsCard.addClassName("overlay__form-fields-card");
+        fieldsCard.setTestId("overlay-form-card");
 
         Div editContent = new Div(params.getTabBar(), fieldsCard);
         layout.setContent(editContent);

@@ -2,12 +2,15 @@ package org.ost.marketplace.ui.views.components.overlay;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.Nav;
 import com.vaadin.flow.component.html.Span;
 import lombok.Getter;
+import lombok.NonNull;
 
 import java.util.List;
+import java.util.UUID;
 
-/** Overlay frame with a breadcrumb row, header actions and a content body; links are separated by a chevron. */
+/** Overlay frame, a modal dialog named by its current-page title, with a breadcrumb row, header actions and a body. */
 public class OverlayLayout extends Div {
 
     @Getter
@@ -17,19 +20,26 @@ public class OverlayLayout extends Div {
     private final Div headerActions  = new Div();
     private final Div body           = new Div();
 
-    public OverlayLayout() {
+    public OverlayLayout(@NonNull String breadcrumbLabel) {
         addClassName("overlay__inner");
+
+        String titleId = "overlay-title-" + UUID.randomUUID();
+        breadcrumbCurrent.setId(titleId);
+        breadcrumbCurrent.getElement().setAttribute("aria-current", "page");
+        getElement().setAttribute("role", "dialog");
+        getElement().setAttribute("aria-modal", "true");
+        getElement().setAttribute("aria-labelledby", titleId);
 
         breadcrumbSlot.addClassName("overlay__breadcrumb-back-slot");
         headerActions.addClassName("overlay__header-actions");
+        headerActions.setTestId("overlay-header-actions");
         breadcrumbCurrent.addClassName("overlay__breadcrumb-current");
         body.addClassName("overlay__content");
+        body.setTestId("overlay-content");
 
-        Span breadcrumbSep = new Span("›");
-        breadcrumbSep.addClassName("overlay__breadcrumb-sep");
-
-        Div breadcrumb = new Div(breadcrumbSlot, breadcrumbSep, breadcrumbCurrent);
+        Nav breadcrumb = new Nav(breadcrumbSlot, createSeparator(), breadcrumbCurrent);
         breadcrumb.addClassName("overlay__breadcrumb");
+        breadcrumb.getElement().setAttribute("aria-label", breadcrumbLabel);
 
         Div header = new Div(breadcrumb, headerActions);
         header.addClassName("overlay__header");
@@ -43,9 +53,7 @@ public class OverlayLayout extends Div {
         for (int i = 0; i < links.size(); i++) {
             breadcrumbSlot.add(links.get(i));
             if (i < links.size() - 1) {
-                Span sep = new Span("›");
-                sep.addClassName("overlay__breadcrumb-sep");
-                breadcrumbSlot.add(sep);
+                breadcrumbSlot.add(createSeparator());
             }
         }
     }
@@ -58,5 +66,12 @@ public class OverlayLayout extends Div {
     public void setContent(Div content) {
         body.removeAll();
         body.add(content);
+    }
+
+    private static Span createSeparator() {
+        Span separator = new Span("›");
+        separator.addClassName("overlay__breadcrumb-sep");
+        separator.getElement().setAttribute("aria-hidden", "true");
+        return separator;
     }
 }

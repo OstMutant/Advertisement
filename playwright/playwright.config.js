@@ -1,6 +1,6 @@
 /* ── Header ──────────────────────────────────────────────────────────────────
  * Description: Playwright test-runner config -- a "setup" project (logs in the administrator the
- *   application creates at its start), then the "e2e" project (every spec isolated and fully parallel, one retry).
+ *   application creates at its start, never retried), then the "e2e" project (every spec isolated and fully parallel, one retry).
  *   60s per-test timeout, screenshot-on-failure, trace-on-failure, HTML report. Copied alongside the
  *   spec files into pw-runner by run.sh, read from there, not from this repo checkout directly.
  * Usage: npx playwright test --config playwright.config.js (always via run.sh, never invoked
@@ -25,6 +25,8 @@ module.exports = defineConfig({
   workers: Number(process.env.PW_WORKERS) || 2,
 
   retries: 1,
+  // A test that passes only on the retry fails the run; the retry only tells a flaky test from a failing one.
+  failOnFlakyTests: true,
 
   // Vaadin hydration can be slow — give each action 10 s, each test 60 s.
   use: {
@@ -34,12 +36,15 @@ module.exports = defineConfig({
     actionTimeout: 10_000,
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
+    // The service worker of the PWA precaches on the first visit and its requests can replace a fresh sign-in session cookie.
+    serviceWorkers: 'block',
   },
 
   timeout: 60_000,
 
   projects: [
-    { name: 'setup', testMatch: /global\.setup\.js/ },
+    // A failing first start of the application has to show, so the setup is not retried.
+    { name: 'setup', testMatch: /global\.setup\.js/, retries: 0 },
     {
       name: 'e2e',
       testMatch: '**/*.spec.js',

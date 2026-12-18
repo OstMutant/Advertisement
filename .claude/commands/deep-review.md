@@ -33,7 +33,7 @@ commands that dispatch it directly.
    An empty `$ARGUMENTS` reviews the uncommitted changes.
 2. **Read the result in full and check it.** If the result is "nothing to review", print that and
    stop. If the call failed, or the result has no `## Report` with its five sections, print the
-   error or the result as received and stop.
+   error or the result as received and stop. Then read the Report's "Coverage" line: when "covered" is lower than "in_scope", or "not_covered_list" names a reason other than a binary file, a generated file of a diff scope, a file the diff deletes or a lens call that failed after its retry, print that line, say the review is incomplete, and stop without calling "ReportFindings".
 3. **Show** the Report section in full, and the "Overlaps", "Doc/code mismatches" and "Needs human
    review" lists when they are not `none`.
 4. **File findings.** If the result has a `ReportFindings` JSON block, call `ReportFindings` with

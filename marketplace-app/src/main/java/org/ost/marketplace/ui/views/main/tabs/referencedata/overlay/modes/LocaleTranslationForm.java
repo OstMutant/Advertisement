@@ -2,8 +2,9 @@ package org.ost.marketplace.ui.views.main.tabs.referencedata.overlay.modes;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.component.html.H4;
-import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.html.FieldSet;
+import org.ost.marketplace.ui.views.components.overlay.OverlayCardHeader;
+import org.ost.marketplace.ui.views.utils.TaxonLocaleGroupUtil;
 import com.vaadin.flow.data.binder.Setter;
 import com.vaadin.flow.data.validator.StringLengthValidator;
 import com.vaadin.flow.data.value.ValueChangeMode;
@@ -125,21 +126,14 @@ class LocaleTranslationForm<T extends EditDto> {
     }
 
     Div buildFieldsCard(Component sectionIcon, String sectionLabel) {
-        Div cardHeader = new Div(sectionIcon, new Span(sectionLabel));
-        cardHeader.addClassName("overlay__form-card-header");
+        OverlayCardHeader cardHeader = OverlayCardHeader.form(sectionIcon, sectionLabel);
 
-        H4 enLabel = new H4(labels.localeTabEn());
-        enLabel.addClassName("taxon-locale-label");
-        Div enContent = new Div(fields.get(0).nameField(), fields.get(0).descriptionField());
-        enContent.addClassName("taxon-locale-content");
+        FieldSet enContent = TaxonLocaleGroupUtil.of(labels.localeTabEn(), fields.get(0).nameField(), fields.get(0).descriptionField());
+        FieldSet ukContent = TaxonLocaleGroupUtil.of(labels.localeTabUk(), fields.get(1).nameField(), fields.get(1).descriptionField());
 
-        H4 ukLabel = new H4(labels.localeTabUk());
-        ukLabel.addClassName("taxon-locale-label");
-        Div ukContent = new Div(fields.get(1).nameField(), fields.get(1).descriptionField());
-        ukContent.addClassName("taxon-locale-content");
-
-        Div fieldsCard = new Div(cardHeader, enLabel, enContent, ukLabel, ukContent);
+        Div fieldsCard = new Div(cardHeader, enContent, ukContent);
         fieldsCard.addClassName("overlay__form-fields-card");
+        fieldsCard.setTestId("overlay-form-card");
         return fieldsCard;
     }
 }
