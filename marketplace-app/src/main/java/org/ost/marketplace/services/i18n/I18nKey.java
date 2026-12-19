@@ -592,6 +592,7 @@ public enum I18nKey {
     FEEDBACK_AGGREGATE_COUNT("feedback.aggregate.count"),
     FEEDBACK_AGGREGATE_COUNT_TITLE("feedback.aggregate.count.title"),
     FEEDBACK_EMPTY("feedback.empty"),
+    FEEDBACK_AUTHOR_UNKNOWN("feedback.author.unknown"),
     FEEDBACK_FORM_BUTTON_SUBMIT("feedback.form.button.submit"),
     FEEDBACK_FORM_BUTTON_ADD("feedback.form.button.add"),
     FEEDBACK_FORM_BUTTON_EDIT("feedback.form.button.edit"),

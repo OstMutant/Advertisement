@@ -37,7 +37,7 @@
  *     removed from the moderation queue with it.
  *   - "moderator reports and moderates a review and a reply": report popup, merged queue, profile
  *     link, approve restores both, a link to a deleted profile; the catalog overlay shows the creation badge.
- *   - "moderator pages through a provider's feedback": the scrollable feedback panel with the owner's replies, the
+ *   - "moderator pages through a provider's feedback": the scrollable feedback panel with the owner's replies and author names, the
  *     pager counting hidden entries over two pages.
  *   - "moderator works a 7-item moderation queue": filters, pagination, confirm violation and the
  *     status filter.
@@ -176,7 +176,7 @@ async function approveViaApi(request, key, feedbackId) {
   if (!response.ok()) throw new Error(`approve of feedback ${feedbackId} failed: ${response.status()} ${await response.text()}`);
 }
 
-// A MASTER profile with 4 reviews by distinct reviewers, the owner's reply to each, and a reporter's flags on reviews 1, 2 and 4.
+// A MASTER profile with 4 reviews by distinct reviewers (returned too), the owner's reply to each, and a reporter's flags on reviews 1, 2 and 4.
 async function seedFlaggedReviews(request, adminKey, createUser, unique) {
   const category = await seedCategory(request, adminKey, unique, 'Vehicles');
   const city = await seedCity(request, adminKey, unique, 'Kyiv');
@@ -186,8 +186,10 @@ async function seedFlaggedReviews(request, adminKey, createUser, unique) {
   const tag = unique('Queue');
   const feedbackTexts = [1, 2, 3, 4].map(n => `Scroll test feedback ${n}.`);
   const feedbackIds = [];
+  const reviewers = [];
   for (let i = 0; i < feedbackTexts.length; i++) {
     const reviewer = await createUser();
+    reviewers.push(reviewer);
     const { feedbackId } = await reviewViaApi(request, reviewer, master.profileId, (i % 5) + 1, feedbackTexts[i]);
     await replyViaApi(request, master.key, feedbackId, `Scroll test reply ${i + 1}.`);
     feedbackIds.push(feedbackId);
@@ -196,7 +198,7 @@ async function seedFlaggedReviews(request, adminKey, createUser, unique) {
   for (const i of [0, 1, 3]) {
     await flagViaApi(request, reporterKey, `/api/feedback/${feedbackIds[i]}/flags`, `${tag}: flagged feedback ${i + 1}`);
   }
-  return { master, tag, feedbackTexts, feedbackIds, reporterKey };
+  return { master, tag, feedbackTexts, feedbackIds, reporterKey, reviewers };
 }
 
 // Four profiles in two own categories and cities; the master is edited again so its update time is the latest.
@@ -1538,8 +1540,8 @@ test.describe('Provider Profile flow', () => {
     });
   });
 
-  test('moderator pages through a provider\'s feedback — 4 reviews with the owner\'s replies in a scrollable panel, 2 more reviews make 6 entries of which 3 flagged ones are hidden, the pager counts all 6 over two pages with next, previous, first and last', async ({ pageAs, createUser, adminKey, request, unique }) => {
-    const { master, feedbackIds } = await seedFlaggedReviews(request, adminKey, createUser, unique);
+  test('moderator pages through a provider\'s feedback — 4 reviews with the owner\'s replies and author names in a scrollable panel, 2 more reviews make 6 entries of which 3 flagged ones are hidden, the pager counts all 6 over two pages with next, previous, first and last', async ({ pageAs, createUser, adminKey, request, unique }) => {
+    const { master, feedbackIds, reviewers } = await seedFlaggedReviews(request, adminKey, createUser, unique);
     const moderator = await createUser({ role: 'MODERATOR' });
     const moderatorKey = await issueApiKeyViaApi(request, moderator);
     const page = await pageAs(moderator);
@@ -1548,6 +1550,13 @@ test.describe('Provider Profile flow', () => {
     const ownerOverlay = catalogOverlay(page);
     await ownerOverlay.waitFor({ timeout: 10000 });
     await expect(feedbackEntries(feedbackPanelIn(ownerOverlay))).toHaveCount(4);
+
+    await test.step('each review shows its author name', async () => {
+      for (const reviewer of reviewers) {
+        await expect(feedbackPanelIn(ownerOverlay).getByText(reviewer.name, { exact: true })).toHaveCount(1);
+      }
+    });
+
     await ownerOverlay.getByTestId('overlay-content').evaluate(el => el.scrollTo(0, el.scrollHeight));
     await screenshot(page, 'provider-catalog-feedback-panel-scrolled-many-items');
     await closeOverlay(page);

@@ -3,6 +3,7 @@ package org.ost.restapi.api;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.servlet.http.HttpServletRequest;
@@ -226,7 +227,7 @@ public class FeedbackApiController {
     private static FeedbackEntryResponse toEntry(FeedbackDto entry, Long actorId, Map<Long, String> authorNames, ReplyResponse reply) {
         boolean hidden = entry.moderationStatus().isHidden();
         boolean editable = actorId != null && entry.authorId().equals(actorId) && entry.isEditable();
-        return new FeedbackEntryResponse(entry.id(), entry.authorId(), authorNames.getOrDefault(entry.authorId(), ""),
+        return new FeedbackEntryResponse(entry.id(), entry.authorId(), authorNames.get(entry.authorId()),
                 hidden ? null : entry.rating(), hidden ? null : entry.feedbackText(), hidden,
                 entry.createdAt(), entry.updatedAt(), entry.version(), editable, reply);
     }
@@ -238,8 +239,10 @@ public class FeedbackApiController {
                 comment.createdAt(), comment.updatedAt(), comment.version(), editable);
     }
 
-    /** A review as the public sees it; a hidden review has a null rating and text. */
-    public record FeedbackEntryResponse(Long id, Long authorId, String authorName, Integer rating, String text, boolean hidden,
+    /** A review as the public sees it; a hidden review has a null rating and text, and a null author name when unresolved. */
+    public record FeedbackEntryResponse(Long id, Long authorId,
+                                        @Schema(nullable = true, description = "Null when the author's name is not available (the account was removed or the user module is absent)") String authorName,
+                                        Integer rating, String text, boolean hidden,
                                         Instant createdAt, Instant updatedAt, Long version, boolean editable,
                                         ReplyResponse reply) {
     }

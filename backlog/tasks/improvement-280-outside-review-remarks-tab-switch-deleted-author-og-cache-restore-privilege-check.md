@@ -46,7 +46,7 @@ No silent loss of typed text; a readable label for a removed author; shared link
 280 Outside review remarks
 ├─ 1. Confirmed in the code
 │   ├─ 1.1 Unsaved changes survive a tab switch of the account overlay   ⬜
-│   ├─ 1.2 A removed author shows a label, not an empty name (panel and REST response)   ⬜
+│   ├─ 1.2 A removed author shows a label, not an empty name (panel and REST response)   ✅ 2026-12-19 an author without a resolved name (account purged, or no user module) has a null authorName in the moderation queue and the REST response; the panel and the moderation view show "Unknown user"; the label itself is covered by the moderation view unit test only, since e2e cannot produce a purged account
 │   ├─ 1.3 The OG caches are cleared when an advertisement or a provider profile changes   ✅ 2026-12-18 both caches are cleared after every change that touches an advertisement or a provider profile; the decision record of node 1.3.6 is still to be updated
 │   │   ├─ 1.3.1 the generic `OgMetadataCache<T>` in the orchestrator's `util` package holding only the cache, with two named instances (`advertisementOgCache`, `providerProfileOgCache`) declared in the autoconfiguration and taken by their generic type in the consumers   ✅ 2026-12-18 `util/OgMetadataCache<T>` with no dependencies (`find(id, loader)`, `invalidate`, `invalidateAll`), two `@Bean` instances taken by their generic type; 6 unit tests, and the application context starts with both (22 start-up tests)
 │   │   ├─ 1.3.2 `OgMetaRequestListener` reads through it and the application drops its Caffeine dependency   ✅ 2026-12-18 the listener reads through both caches; the Caffeine dependency is gone from the application pom; 21 listener tests
@@ -75,7 +75,7 @@ No silent loss of typed text; a readable label for a removed author; shared link
 │   ├─ 2.7 Two cards of one form overlay carry the same test id `overlay-form-card` (advertisement and provider profile forms): whether a test meets it, then one id per card   ⬜
 │   ├─ 2.8 The page parameter has `@Min(0)` only in the audit controller: the same limit in every list controller, so the schema shows it   ✅ 2026-12-18 `@Min(0)` on `page` in the 5 remaining list controllers; REST test `page=-1` gives 400; negative page was already 400 through `PageRequest`, the gain is the schema bound and one message
 │   ├─ 2.9 `DefaultAuditPort.resolveActor` falls back to the current actor although every capture method takes a non-null actor: check all capture methods, then remove the fallback   ✅ 2026-12-18 the fallback and the `CurrentActorHook` dependency of `DefaultAuditPort` removed; the hook stays for the attachment starter; the audit decision record still says the starter calls it and is changed through the decision command
-│   ├─ 2.10 `FeedbackService` looks the author name up twice for one moderation queue page (list and count): check the body of the lookup, then share the result   ⬜
+│   ├─ 2.10 `FeedbackService` looks the author name up twice for one moderation queue page (list and count): check the body of the lookup, then share the result   ✅ 2026-12-18 holds as measured, no change: the lookup is one query on the account table, run once for the list and once for the count and only when the author name filter is set; the list-and-count pair mirrors the advertisement port by a recorded decision of the module, so sharing the result would mean one port method for both, against that convention
 │   ├─ 2.11 The date fields of the query blocks carry the same test ids (`query-created-start` and the three others) in every tab, and all tabs are in the page at once: whether an area prefix on the ids is worth it, as the tests already narrow by the query block   ⬜
 │   ├─ 2.12 The Tab trap of the overlays (`FocusTrapUtil`) does not see key presses inside a cross-origin iframe: reproduce it with an embedded YouTube video, then fix it (focus guards or a document-level focus check) and cover it with a Playwright step   ⬜
 │   └─ 2.13 The name and description fields of `LocaleTranslationForm` take their limits from `TaxonTranslationDto.NAME_MAX_LENGTH` and `DESCRIPTION_MAX_LENGTH` (added by 1.6) instead of the numbers 255 and 2000; group A, no behaviour change   ⬜
@@ -100,9 +100,9 @@ No silent loss of typed text; a readable label for a removed author; shared link
 - flows_chosen: n/a
 - flows_matched: n/a
 - haiku_decomposition_used: yes
-- haiku_decomposition_dispatch_count: 28
-- haiku_decomposition_rework_needed: 4 / 28
-- adrs_referenced: ADR-108 (marketplace-app), ADR-080 (marketplace-app), ADR-076 (marketplace-app), ADR-059 (marketplace-app)
+- haiku_decomposition_dispatch_count: 36
+- haiku_decomposition_rework_needed: 6 / 36
+- adrs_referenced: ADR-108 (marketplace-app), ADR-080 (marketplace-app), ADR-076 (marketplace-app), ADR-059 (marketplace-app), ADR-011 (marketplace-orchestrator)
 
 ### Agent calls
 - taxon translation length limits | subagent_type=general-purpose model=haiku | tokens=82253 | tool_uses=8 | duration_s=54 | mode=background | batch=B1
@@ -133,6 +133,14 @@ No silent loss of typed text; a readable label for a removed author; shared link
 - exception imports in the other modules | subagent_type=general-purpose model=haiku | tokens=104944 | tool_uses=47 | duration_s=155 | mode=background | batch=B6
 - qualifier removal on the cache fields | subagent_type=general-purpose model=haiku | tokens=103931 | tool_uses=23 | duration_s=122 | mode=background | batch=B7
 - rules and node text for the generic type | subagent_type=general-purpose model=haiku | tokens=61022 | tool_uses=7 | duration_s=57 | mode=background | batch=B7
+- orchestrator label and names (stopped and reverted, the owner rejected the design) | subagent_type=general-purpose model=haiku | tokens=n/a | tool_uses=n/a | duration_s=n/a | mode=unrecorded | batch=unrecorded
+- app label, i18n, test hooks, REST test (stopped and reverted, the owner rejected the design) | subagent_type=general-purpose model=haiku | tokens=n/a | tool_uses=n/a | duration_s=n/a | mode=unrecorded | batch=unrecorded
+- close node 2.10 (done, reverted with them) | subagent_type=general-purpose model=haiku | tokens=62157 | tool_uses=3 | duration_s=28 | mode=unrecorded | batch=unrecorded
+- orchestrator queue name stays null (done) | subagent_type=general-purpose model=haiku | tokens=87229 | tool_uses=13 | duration_s=97 | mode=unrecorded | batch=unrecorded
+- REST authorName nullable (done) | subagent_type=general-purpose model=haiku | tokens=78855 | tool_uses=10 | duration_s=68 | mode=unrecorded | batch=unrecorded
+- app unknown-user label (done) | subagent_type=general-purpose model=haiku | tokens=80099 | tool_uses=17 | duration_s=107 | mode=unrecorded | batch=unrecorded
+- close node 2.10 again (refused to edit, the main thread edited) | subagent_type=general-purpose model=haiku | tokens=54493 | tool_uses=7 | duration_s=56 | mode=unrecorded | batch=unrecorded
+- Playwright author-names step (done, then failed lint on two missing blank lines) | subagent_type=general-purpose model=haiku | tokens=63116 | tool_uses=11 | duration_s=49 | mode=unrecorded | batch=unrecorded
 
 ### Script/command runs
 - scripts/build-and-test.sh --unit --no-integration --unit-test AdvertisementRestoreServiceTest,TaxonApiControllerTest,AdvertisementApiControllerTest | duration_s=200 | mode=background | result=pass
@@ -146,3 +154,9 @@ No silent loss of typed text; a readable label for a removed author; shared link
 - scripts/build-and-test.sh --unit --no-integration --unit-test (the same 8 classes, cache class in the util package, named beans) | duration_s=265 | mode=background | result=pass (82 + 50 tests)
 - scripts/build-and-test.sh --unit --no-integration --unit-test (26 classes: orchestrator, REST adapter, notification service, architecture rules; after the exception package move) | duration_s=1594 | mode=background | result=pass (204 orchestrator + 256 REST + 58 application tests)
 - scripts/build-and-test.sh --unit --integration --unit-test (the 8 classes) --integration-test OptionalStarterAbsenceTest | duration_s=268 | mode=background | result=pass (82 + 50 unit tests, 22 start-up tests)
+- scripts/build-and-test.sh --unit --no-integration --unit-test FeedbackAccessServiceTest,FeedbackApiControllerTest,ModerationViewTest,I18nKeyTest,ArchitectureRulesTest | duration_s=211 | mode=unrecorded | result=pass (7 + 30 + 7 + 7 + 28 + 1 tests)
+- scripts/deploy-and-run.sh | duration_s=157 | mode=unrecorded | result=pass
+- scripts/playwright.sh spec 04-provider-profile-flow.spec.js, first run | duration_s=n/a | mode=unrecorded | result=fail (stopped on the owner's word with 9 of 19 done; two tests failed on the first attempt and passed on retry)
+- scripts/playwright.sh spec 04-provider-profile-flow.spec.js, second run | duration_s=221 | mode=unrecorded | result=pass (19 of 19)
+- scripts/ci.sh (run ci-20261219T110957Z-200008-1896315384) | duration_s=1408 | mode=unrecorded | result=fail (partially succeeded, only lint failed; build, unit, integration, e2e, api_flows, sonar, archunit_metrics, shellcheck, manifests, docs passed)
+- scripts/playwright.sh lint after the fix | duration_s=12 | mode=unrecorded | result=pass

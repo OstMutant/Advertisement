@@ -39,6 +39,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_AUTHOR_UNKNOWN;
 import static org.ost.marketplace.services.i18n.I18nKey.MODERATION_BUTTON_APPROVE;
 import static org.ost.marketplace.services.i18n.I18nKey.MODERATION_FIELD_AUTHOR;
 import static org.ost.marketplace.services.i18n.I18nKey.MODERATION_FIELD_CONTENT;
@@ -213,7 +214,8 @@ public class ModerationView extends VerticalLayout {
     private Component buildAuthorValue(ModerationQueueItemDto item, Map<Long, ProviderProfileDto> authorProfiles) {
         return Optional.ofNullable(authorProfiles.get(item.getAuthorId()))
                 .<Component>map(profile -> buildProfileLink(profile.getId(), item.getAuthorName()))
-                .orElseGet(() -> new Span(item.getAuthorName()));
+                .orElseGet(() -> new Span(Optional.ofNullable(item.getAuthorName())
+                        .orElseGet(() -> i18n.get(FEEDBACK_AUTHOR_UNKNOWN))));
     }
 
     private UiTertiaryButton buildProfileLink(Long providerProfileId, String label) {

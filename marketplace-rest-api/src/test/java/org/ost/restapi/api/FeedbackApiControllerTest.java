@@ -129,6 +129,22 @@ class FeedbackApiControllerTest {
     }
 
     @Test
+    void list_authorWithoutResolvedName_returnsNullAuthorName() throws Exception {
+        authenticateAs(AUTHOR_ID);
+        stubProfile();
+        when(userProfileService.resolveFeedbackPageSize(AUTHOR_ID)).thenReturn(20);
+        when(feedbackAccessService.findForEntity(EntityType.PROVIDER_PROFILE, PROFILE_ID, 0, 20)).thenReturn(List.of(feedback(FeedbackModerationStatus.NEW)));
+        when(feedbackAccessService.resolveAuthorNames(Set.of(AUTHOR_ID))).thenReturn(Map.of());
+        when(feedbackAccessService.findCommentsByFeedbackIds(List.of(FEEDBACK_ID))).thenReturn(Map.of(FEEDBACK_ID, reply(FeedbackModerationStatus.NEW)));
+        when(feedbackAccessService.count(EntityType.PROVIDER_PROFILE, PROFILE_ID)).thenReturn(1);
+
+        mockMvc.perform(get("/api/provider-profiles/7/feedback"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].authorName").value(nullValue()))
+                .andExpect(jsonPath("$[0].text").value("Great"));
+    }
+
+    @Test
     void list_visitor_usesDefaultPageSize() throws Exception {
         stubProfile();
         when(userProfileService.resolveFeedbackPageSize(null)).thenReturn(20);

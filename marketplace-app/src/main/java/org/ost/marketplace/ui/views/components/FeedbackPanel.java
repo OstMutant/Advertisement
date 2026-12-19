@@ -38,11 +38,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_AGGREGATE_COUNT;
 import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_AGGREGATE_COUNT_TITLE;
+import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_AUTHOR_UNKNOWN;
 import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_BUTTON_REPORT;
 import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_CENSORED_TEXT;
 import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_CONFIRM_REPORT_BUTTON;
@@ -261,7 +263,8 @@ public class FeedbackPanel extends Div
 
         Div header = new Div();
         header.addClassName("feedback-entry-header");
-        Span author = new Span(authorNamesById.getOrDefault(entry.authorId(), ""));
+        Span author = new Span(Optional.ofNullable(authorNamesById.get(entry.authorId()))
+                .orElseGet(() -> getValue(FEEDBACK_AUTHOR_UNKNOWN)));
         author.addClassName("feedback-entry-author");
         header.add(author);
 

@@ -154,7 +154,7 @@ public class FeedbackAccessService {
         Set<Long> authorIds = items.stream().map(ModerationQueueItemDto::getAuthorId).collect(Collectors.toSet());
         Map<Long, String> names = authorIds.isEmpty() ? Map.of() : resolveAuthorNames(authorIds);
         List<ModerationQueueItemDto> enriched = items.stream()
-                .map(item -> item.toBuilder().authorName(names.getOrDefault(item.getAuthorId(), String.valueOf(item.getAuthorId()))).build())
+                .map(item -> item.toBuilder().authorName(names.get(item.getAuthorId())).build())
                 .toList();
         int total = feedbackPortFactory.findIfAvailable().map(port -> port.countModerationQueue(filter)).orElse(0);
         return new ModerationQueuePage(enriched, total);
