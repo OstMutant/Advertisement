@@ -1,7 +1,7 @@
 /* ── Header ──────────────────────────────────────────────────────────────────
  * Description: Authentication e2e coverage -- account sign-up through the UI, login and logout,
  *   locale persistence, wrong-password and rate-limit rejections (one limit for the sign-in page and the
- *   API key endpoint), sign-in through the site header,
+ *   API key endpoint), sign-in through the site header with the unsaved-name tab switch check,
  *   the sign-in server's OAuth authorization (refused clients, native clients, deleted accounts) and
  *   API key self-service. Tests are independent and each creates the accounts it uses; the
  *   unknown-client test uses none.
@@ -221,7 +221,7 @@ test.describe('Authentication flow', () => {
     expect(answers.map(answer => answer.status()).sort()).toEqual([409, 409, 409, 409, 409, 429, 429, 429]);
   });
 
-  test('user signs in through the header button — entry URL carries language and route, round trip back to the original route, signed-in e-mail in the header, account name in the account overlay', async ({ page, createUser, baseURL }) => {
+  test('user signs in through the header button — entry URL carries language and route, round trip back to the original route, signed-in e-mail in the header, account name in the account overlay, a tab switch with unsaved name asks first', async ({ page, createUser, baseURL }) => {
     const user = await createUser();
     const issuer = new URL(baseURL).origin;
 
@@ -249,6 +249,33 @@ test.describe('Authentication flow', () => {
     await page.getByRole('button', { name: SETTINGS_BUTTON }).click();
     await accountOverlay(page).getByRole('tab', { name: 'Name', exact: true }).click();
     await expect(accountOverlay(page).getByText(user.name, { exact: true }).first()).toBeVisible({ timeout: 10000 });
+
+    await test.step('a tab switch with unsaved name asks first, name field limited to 100 characters, blank name refused', async () => {
+      const unsavedDialog = page.getByRole('dialog', { name: 'Unsaved Changes' });
+      const nameField = accountOverlay(page).getByTestId('user-dialog-field-name-label').getByRole('textbox');
+
+      await accountOverlay(page).getByRole('button', { name: 'Edit' }).click();
+      await expect(nameField).toHaveAttribute('maxlength', '100');
+      await nameField.fill('   ');
+      await expect(accountOverlay(page).getByText('Name is required')).toBeVisible();
+      await expect(nameField).toBeVisible();
+      await nameField.fill('Unsaved name');
+      await accountOverlay(page).getByRole('tab', { name: 'Settings', exact: true }).click();
+      await expect(unsavedDialog.getByRole('heading', { name: 'Unsaved Changes' })).toBeVisible();
+      await unsavedDialog.getByRole('button', { name: 'Keep editing' }).click();
+      await expect(unsavedDialog).toBeHidden();
+      await expect(nameField).toHaveValue('Unsaved name');
+      await expect(accountOverlay(page).getByRole('tab', { name: 'Name', exact: true })).toHaveAttribute('aria-selected', 'true');
+
+      await accountOverlay(page).getByRole('tab', { name: 'Settings', exact: true }).click();
+      await expect(unsavedDialog.getByRole('heading', { name: 'Unsaved Changes' })).toBeVisible();
+      await unsavedDialog.getByRole('button', { name: 'Discard', exact: true }).click();
+      await expect(accountOverlay(page).getByRole('tab', { name: 'Settings', exact: true })).toHaveAttribute('aria-selected', 'true');
+
+      await accountOverlay(page).getByRole('tab', { name: 'Name', exact: true }).click();
+      await expect(accountOverlay(page).getByText(user.name, { exact: true }).first()).toBeVisible();
+    });
+
     await screenshot(page, 'site-oidc-account-overlay');
     await closeOverlay(page);
   });

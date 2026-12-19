@@ -385,10 +385,9 @@ test.describe('Provider Profile flow', () => {
     const viberField = page.getByTestId('provider-profile-viber-field').getByRole('textbox');
 
     await test.step('contact fields — own headed Contacts card below the main card, invalid phone/telegram/viber format rejected on save, valid E.164 phone/viber and Telegram username accepted', async () => {
-      const formCards = accountOverlay(page).getByTestId('overlay-form-card');
-      await expect(formCards).toHaveCount(2);
-      const contactsCard = formCards.filter({ has: page.getByTestId('provider-profile-phone-field') });
-      await expect(overlayCardHeader(contactsCard)).toHaveText(/contacts/i);
+      await expect(accountOverlay(page).getByRole('group', { name: /provider profile/i })).toBeVisible();
+      const contactsCard = accountOverlay(page).getByRole('group', { name: /contacts/i });
+      await expect(contactsCard).toBeVisible();
       await expect(contactsCard.getByTestId('provider-profile-telegram-field')).toBeVisible();
       await expect(contactsCard.getByTestId('provider-profile-viber-field')).toBeVisible();
 
@@ -592,8 +591,7 @@ test.describe('Provider Profile flow', () => {
 
       const preview = contactPreview(overlay);
       await expect(preview).toBeVisible();
-      const contactsCard = overlay.getByTestId('overlay-form-card').filter({ has: contactPreview(page) });
-      await expect(overlayCardHeader(contactsCard)).toHaveText(/contacts/i);
+      await expect(overlay.getByRole('group', { name: /contacts/i })).toBeVisible();
       await expect(preview.getByTitle(/profile/i).filter({ hasText: '+380507654321' })).toBeVisible();
       await expect(preview.getByTitle(/profile/i).filter({ hasText: 'electro_master' })).toBeVisible();
       await expect(preview.getByTitle(/profile/i).filter({ hasText: '+380509876543' })).toBeVisible();
@@ -629,9 +627,7 @@ test.describe('Provider Profile flow', () => {
       await screenshot(page, 'provider-profile-contacts-owner-view');
 
       await accountOverlay(page).getByRole('button', { name: 'Edit', exact: true }).click();
-      const contactsCard = accountOverlay(page).getByTestId('overlay-form-card')
-        .filter({ has: page.getByTestId('provider-profile-phone-field') });
-      await expect(overlayCardHeader(contactsCard)).toHaveText(contactsHeader);
+      await expect(accountOverlay(page).getByRole('group', { name: contactsHeader })).toBeVisible();
       await expect(page.getByTestId('provider-profile-phone-field').getByRole('textbox')).toHaveValue('+380507654321');
       await expect(page.getByTestId('provider-profile-telegram-field').getByRole('textbox')).toHaveValue('electro_master');
       await expect(page.getByTestId('provider-profile-viber-field').getByRole('textbox')).toHaveValue('+380509876543');

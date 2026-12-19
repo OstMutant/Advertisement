@@ -14,3 +14,4 @@ organizational.
 | [`sonar/sonar-analyst`](sonar/sonar-analyst.md) | self-contained — see [`sonar/README.md`](sonar/README.md) for the full dispatch flow |
 | [`dagu/dagu-analyst`](dagu/dagu-analyst.md) | self-contained — see [`dagu/README.md`](dagu/README.md) for the full dispatch flow |
 | [`research/deep-researcher`](research/deep-researcher.md) | self-contained — see [`research/README.md`](research/README.md) for the full dispatch flow |
+| [`review/plan-approval-reviewer`](review/plan-approval-reviewer.md) | self-contained — started on the owner's request, see [`review/README.md`](review/README.md) |

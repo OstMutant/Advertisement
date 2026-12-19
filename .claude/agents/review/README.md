@@ -31,3 +31,6 @@ flowchart LR
     O --> P[precedent-reviewer]
     O -.-> R[code-reduction-reviewer]
 ```
+
+[`plan-approval-reviewer`](plan-approval-reviewer.md) is not dispatched by `deep-review-orchestrator`: the main thread
+dispatches it on the owner's request, so it stays outside the diagram above.

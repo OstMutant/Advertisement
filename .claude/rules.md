@@ -151,7 +151,8 @@ Before doing anything, present the plan in two layers and a checks table, in thi
    - **As it was:** how things are now, described in words a non-technical person can follow, so the owner sees the before; the exact current text is added only where it helps; any side-effect or follow-up step is named here too.
    - **Result:** what will be there afterward, in words a non-technical person can follow, with the exact new text, value, method signature or SQL shown.
 
-3. **Checks (one short table, before the question):** before a plan, patch or proposal is put up
+3. **Checks (one short table, before the question):** the author's own check; findings of a review
+   the owner asked for are added to the same table. Before a plan, patch or proposal is put up
    for approval, check it against the module rules and `.claude/rules.md`, the decision records
    (through the ADR index), the project's own best practices and — where the topic has
    established external guidance — external best practices from named sources; fix the plan
@@ -162,6 +163,16 @@ Before doing anything, present the plan in two layers and a checks table, in thi
    searched in this work, never from memory; leave out one that does not apply; state a check
    that could not be done as not done. Applying an already approved and checked patch carries no
    new table.
+
+**Plan review on request.** A plan is shown with the question whether the owner approves it; a
+literal "yes" approves it as it stands. When the owner asks for a review ("do the review",
+`/review-plan`), the `plan-approval-reviewer` agent gets the request and the plan, not the author's
+conclusions; the owner's request is the approval of that dispatch. The agent's report carries a work table with its
+evidence (a quoted line or file line, or the web query and URLs); the author spot-checks the quoted
+lines and shows the table. The author fixes the plan by its findings and shows
+the findings in the checks table (a rejected finding with its reason) with the corrected plan and
+one question: whether the owner approves it. A materially changed plan is reviewed again only when
+the owner asks.
 
 Present the layers and the checks table, then **STOP and wait for explicit confirmation** before executing.
 

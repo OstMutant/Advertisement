@@ -477,7 +477,7 @@ test.describe('Seed data and query validation', () => {
     await tabSizeInput.fill('15');
     await openHistory(page);
     await closeHistory(page);
-    await expect(page.getByTestId('overlay-form-card').first()).toBeVisible();
+    await expect(page.getByRole('group', { name: /preferences|налаштування/i })).toBeVisible();
     await expect(tabSizeInput).toHaveValue('15');
     await visibleOverlay(page).getByRole('button', { name: /зберегти|save/i }).click();
     await notification(page).first().waitFor({ timeout: 8000 });

@@ -244,7 +244,7 @@ public class AccountOverlay extends AbstractEntityOverlay<AbstractFormOverlayMod
         };
     }
 
-    /** Rebuilds the section Tabs on every switchTo(); selecting another tab discards unsaved changes without prompting. */
+    /** Rebuilds the section Tabs on every switchTo(); selecting another tab with unsaved changes asks first. */
     private Tabs buildTabs() {
         Tab nameTab = new Tab(i18n().get(ACCOUNT_OVERLAY_TAB_NAME));
         Tab settingsTab = new Tab(i18n().get(ACCOUNT_OVERLAY_TAB_SETTINGS));
@@ -272,11 +272,17 @@ public class AccountOverlay extends AbstractEntityOverlay<AbstractFormOverlayMod
             else if (e.getSelectedTab() == apiKeysTab) newSection = Section.API_KEYS;
             else return;
             if (newSection == session.section()) return;
-            if (currentFormHandler != null) currentFormHandler.discardChanges();
-            session = session.withSection(newSection);
-            switchTo();
+            // The revert fires this listener again and ends at the equal-section check above.
+            if (hasUnsavedChanges()) tabs.setSelectedTab(e.getPreviousTab());
+            getSupport().handleCancel(hasUnsavedChanges(), () -> openSection(newSection));
         });
         return tabs;
+    }
+
+    private void openSection(Section section) {
+        if (currentFormHandler != null) currentFormHandler.discardChanges();
+        session = session.withSection(section);
+        switchTo();
     }
 
     private boolean showApiKeysTab() {

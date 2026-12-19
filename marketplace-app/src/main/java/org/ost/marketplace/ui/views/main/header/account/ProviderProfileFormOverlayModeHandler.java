@@ -26,7 +26,7 @@ import org.ost.marketplace.services.i18n.I18nService;
 import org.ost.marketplace.services.i18n.LocaleProvider;
 import org.ost.marketplace.ui.dto.ProviderProfileEditDto;
 import org.ost.marketplace.ui.mappers.ProviderProfileMapper;
-import org.ost.marketplace.ui.views.components.overlay.OverlayCardHeader;
+import org.ost.marketplace.ui.views.components.overlay.OverlayFormCard;
 import org.ost.marketplace.ui.views.components.audit.EntityActivityOverlay;
 import org.ost.marketplace.ui.views.components.buttons.UiIconButton;
 import org.ost.marketplace.ui.views.components.buttons.UiPrimaryButton;
@@ -167,21 +167,15 @@ public class ProviderProfileFormOverlayModeHandler extends AbstractFormOverlayMo
         telegramField.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
         viberField.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
 
-        OverlayCardHeader cardHeader = OverlayCardHeader.form(VaadinIcon.BRIEFCASE.create(), getValue(PROVIDER_PROFILE_OVERLAY_SECTION_LABEL));
-
-        Div fieldsCard = new Div(cardHeader, kindField, aboutField);
+        Div fieldsCard = new OverlayFormCard(VaadinIcon.BRIEFCASE.create(), getValue(PROVIDER_PROFILE_OVERLAY_SECTION_LABEL), kindField, aboutField);
         if (categoryComboBox != null) {
             fieldsCard.add(categoryComboBox);
         }
         if (cityComboBox != null) {
             fieldsCard.add(cityComboBox);
         }
-        fieldsCard.addClassName("overlay__form-fields-card");
-        fieldsCard.setTestId("overlay-form-card");
 
-        Div contactsCard = new Div(OverlayCardHeader.form(VaadinIcon.PHONE.create(), getValue(CONTACT_SECTION_LABEL)), phoneField, telegramField, viberField);
-        contactsCard.addClassName("overlay__form-fields-card");
-        contactsCard.setTestId("overlay-form-card");
+        Div contactsCard = new OverlayFormCard(VaadinIcon.PHONE.create(), getValue(CONTACT_SECTION_LABEL), phoneField, telegramField, viberField);
 
         layout.setContent(new Div(params.getTabBar(), fieldsCard, contactsCard));
 

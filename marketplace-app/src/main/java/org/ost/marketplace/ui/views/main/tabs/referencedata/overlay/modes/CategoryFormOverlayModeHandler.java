@@ -15,6 +15,7 @@ import org.ost.marketplace.ui.views.services.NotificationService;
 import org.ost.orchestrator.services.AuditQueryService;
 import org.ost.orchestrator.services.TaxonCatalogService;
 import org.ost.platform.taxon.dto.TaxonSnapshotDto;
+import org.ost.platform.taxon.dto.TaxonTranslationDto;
 import org.ost.platform.taxon.model.TaxonType;
 import org.springframework.context.annotation.Scope;
 
@@ -60,8 +61,8 @@ public class CategoryFormOverlayModeHandler extends AbstractTaxonFormOverlayMode
                 new LocaleTranslationForm.Labels(
                         getValue(CATEGORY_OVERLAY_FIELD_NAME), getValue(CATEGORY_OVERLAY_FIELD_NAME_PLACEHOLDER),
                         getValue(CATEGORY_OVERLAY_FIELD_DESCRIPTION), getValue(CATEGORY_OVERLAY_FIELD_DESCRIPTION_PLACEHOLDER),
-                        getValue(CATEGORY_OVERLAY_VALIDATION_NAME_REQUIRED), getValue(CATEGORY_OVERLAY_VALIDATION_NAME_LENGTH),
-                        getValue(CATEGORY_OVERLAY_VALIDATION_DESCRIPTION_REQUIRED), getValue(CATEGORY_OVERLAY_VALIDATION_DESCRIPTION_LENGTH),
+                        getValue(CATEGORY_OVERLAY_VALIDATION_NAME_REQUIRED), getValue(CATEGORY_OVERLAY_VALIDATION_NAME_LENGTH, TaxonTranslationDto.NAME_MAX_LENGTH),
+                        getValue(CATEGORY_OVERLAY_VALIDATION_DESCRIPTION_REQUIRED), getValue(CATEGORY_OVERLAY_VALIDATION_DESCRIPTION_LENGTH, TaxonTranslationDto.DESCRIPTION_MAX_LENGTH),
                         getValue(CATEGORY_OVERLAY_LOCALE_TAB_EN), getValue(CATEGORY_OVERLAY_LOCALE_TAB_UK)),
                 new LocaleTranslationForm.Accessors<CategoryEditDto>(
                         CategoryEditDto::getNameEn, CategoryEditDto::setNameEn,

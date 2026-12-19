@@ -28,7 +28,7 @@ import org.ost.platform.advertisement.dto.AdvertisementSaveDto;
 import org.ost.platform.advertisement.dto.AdvertisementSnapshotDto;
 import org.ost.platform.advertisement.model.AdKind;
 import org.ost.marketplace.services.security.AccessEvaluator;
-import org.ost.marketplace.ui.views.components.overlay.OverlayCardHeader;
+import org.ost.marketplace.ui.views.components.overlay.OverlayFormCard;
 import org.ost.marketplace.ui.views.components.audit.EntityActivityOverlay;
 import org.ost.marketplace.services.i18n.I18nService;
 import org.ost.marketplace.services.i18n.LocaleProvider;
@@ -197,9 +197,7 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
     }
 
     private Div buildContent(boolean isCreate) {
-        OverlayCardHeader cardHeader = OverlayCardHeader.form(VaadinIcon.FORM.create(), getValue(ADVERTISEMENT_OVERLAY_SECTION_BASIC));
-
-        Div fieldsCard = new Div(cardHeader, titleField, descriptionField);
+        Div fieldsCard = new OverlayFormCard(VaadinIcon.FORM.create(), getValue(ADVERTISEMENT_OVERLAY_SECTION_BASIC), titleField, descriptionField);
         if (categoryComboBox != null) {
             fieldsCard.add(categoryComboBox);
         }
@@ -208,14 +206,10 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
         }
         fieldsCard.add(adKindField);
         Div contactPreview = isCreate ? buildContactPreviewBlockForCurrentActor() : buildContactPreviewBlock(params.getAd().getId());
-        fieldsCard.addClassName("overlay__form-fields-card");
-        fieldsCard.setTestId("overlay-form-card");
 
         Div content = new Div(fieldsCard);
         if (contactPreview != null) {
-            Div contactsCard = new Div(OverlayCardHeader.form(VaadinIcon.PHONE.create(), getValue(CONTACT_SECTION_LABEL)), contactPreview);
-            contactsCard.addClassName("overlay__form-fields-card");
-            contactsCard.setTestId("overlay-form-card");
+            Div contactsCard = new OverlayFormCard(VaadinIcon.PHONE.create(), getValue(CONTACT_SECTION_LABEL), contactPreview);
             content.add(contactsCard);
         }
         if (attachmentMediaService.isAvailable()) {

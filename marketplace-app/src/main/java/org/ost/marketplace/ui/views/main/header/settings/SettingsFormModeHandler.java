@@ -20,7 +20,7 @@ import org.ost.orchestrator.services.UserProfileService;
 import org.ost.platform.user.dto.SettingsSnapshotDto;
 import org.ost.platform.user.dto.UserSettingsDto;
 import org.ost.marketplace.ui.dto.SettingsEditDto;
-import org.ost.marketplace.ui.views.components.overlay.OverlayCardHeader;
+import org.ost.marketplace.ui.views.components.overlay.OverlayFormCard;
 import org.ost.marketplace.ui.views.components.buttons.UiIconButton;
 import org.ost.marketplace.ui.views.components.buttons.UiPrimaryButton;
 import org.ost.marketplace.ui.views.components.buttons.UiTertiaryButton;
@@ -123,13 +123,9 @@ public class SettingsFormModeHandler extends AbstractFormOverlayModeHandler<Sett
             taxonPageSizeField.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
         }
 
-        OverlayCardHeader cardHeader = OverlayCardHeader.form(VaadinIcon.COG.create(), getValue(SETTINGS_SECTION_TITLE));
-
         Div fieldsCard = privileged
-                ? new Div(cardHeader, adsPageSizeField, providerProfilesPageSizeField, feedbackPageSizeField, usersPageSizeField, timelinePageSizeField, moderationPageSizeField, taxonPageSizeField)
-                : new Div(cardHeader, adsPageSizeField, providerProfilesPageSizeField, feedbackPageSizeField);
-        fieldsCard.addClassName("overlay__form-fields-card");
-        fieldsCard.setTestId("overlay-form-card");
+                ? new OverlayFormCard(VaadinIcon.COG.create(), getValue(SETTINGS_SECTION_TITLE), adsPageSizeField, providerProfilesPageSizeField, feedbackPageSizeField, usersPageSizeField, timelinePageSizeField, moderationPageSizeField, taxonPageSizeField)
+                : new OverlayFormCard(VaadinIcon.COG.create(), getValue(SETTINGS_SECTION_TITLE), adsPageSizeField, providerProfilesPageSizeField, feedbackPageSizeField);
 
         Div settingsContent = new Div(params.getTabBar(), fieldsCard);
         settingsContent.addClassName("settings-overlay-content");

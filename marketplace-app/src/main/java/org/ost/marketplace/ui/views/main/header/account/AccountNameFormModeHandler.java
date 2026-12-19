@@ -13,11 +13,12 @@ import lombok.Value;
 import org.ost.orchestrator.services.AuditQueryService;
 import org.ost.orchestrator.services.UserProfileService;
 import org.ost.platform.audit.dto.AuditSnapshotContentDto;
+import org.ost.platform.user.dto.SignUpDto;
 import org.ost.platform.user.dto.UserDto;
 import org.ost.platform.user.dto.UserSnapshotDto;
 import org.ost.platform.user.model.Role;
 import org.ost.marketplace.services.security.AccessEvaluator;
-import org.ost.marketplace.ui.views.components.overlay.OverlayCardHeader;
+import org.ost.marketplace.ui.views.components.overlay.OverlayFormCard;
 import org.ost.marketplace.ui.views.components.audit.EntityActivityOverlay;
 import org.ost.marketplace.services.i18n.I18nService;
 import org.ost.marketplace.ui.dto.UserEditDto;
@@ -98,7 +99,7 @@ public class AccountNameFormModeHandler extends AbstractFormOverlayModeHandler<U
         boolean canEditRole = access.canEditRole(params.getTargetUserId());
 
         nameField = new UiTextField(getValue(USER_DIALOG_FIELD_NAME_LABEL), getValue(USER_DIALOG_FIELD_NAME_PLACEHOLDER),
-                255, true, USER_DIALOG_FIELD_NAME_LABEL.toTestId());
+                SignUpDto.NAME_MAX_LENGTH, true, USER_DIALOG_FIELD_NAME_LABEL.toTestId());
         nameField.setReadOnly(!canEdit);
 
         roleComboBox = new UiComboBox<>(getValue(USER_DIALOG_FIELD_ROLE_LABEL), Arrays.asList(Role.values()),
@@ -121,11 +122,7 @@ public class AccountNameFormModeHandler extends AbstractFormOverlayModeHandler<U
         nameField.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
         roleComboBox.addValueChangeListener(_ -> updateButtons(binder.hasChanges()));
 
-        OverlayCardHeader cardHeader = OverlayCardHeader.form(VaadinIcon.USER.create(), getValue(USER_DIALOG_SECTION_LABEL));
-
-        Div fieldsCard = new Div(cardHeader, nameField, roleComboBox);
-        fieldsCard.addClassName("overlay__form-fields-card");
-        fieldsCard.setTestId("overlay-form-card");
+        Div fieldsCard = new OverlayFormCard(VaadinIcon.USER.create(), getValue(USER_DIALOG_SECTION_LABEL), nameField, roleComboBox);
 
         Div editContent = new Div(params.getTabBar(), fieldsCard);
         layout.setContent(editContent);
@@ -214,8 +211,9 @@ public class AccountNameFormModeHandler extends AbstractFormOverlayModeHandler<U
         );
         binder.getBinder().forField(nameField)
                 .asRequired(getValue(USER_DIALOG_VALIDATION_NAME_REQUIRED))
+                .withValidator(value -> !value.isBlank(), getValue(USER_DIALOG_VALIDATION_NAME_REQUIRED))
                 .withValidator(new StringLengthValidator(
-                        getValue(USER_DIALOG_VALIDATION_NAME_LENGTH), 1, 255))
+                        getValue(USER_DIALOG_VALIDATION_NAME_LENGTH, SignUpDto.NAME_MAX_LENGTH), 1, SignUpDto.NAME_MAX_LENGTH))
                 .bind(UserEditDto::getName, UserEditDto::setName);
         binder.getBinder().forField(roleComboBox)
                 .asRequired(getValue(USER_DIALOG_VALIDATION_ROLE_REQUIRED))
