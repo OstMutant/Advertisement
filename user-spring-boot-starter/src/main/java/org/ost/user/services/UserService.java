@@ -174,7 +174,7 @@ public class UserService {
             return false;
         }
         User newUser = User.builder()
-                .name(dto.getName().trim())
+                .name(dto.getName())
                 .email(email.value())
                 .passwordHash(passwordHash)
                 .role(Role.USER)

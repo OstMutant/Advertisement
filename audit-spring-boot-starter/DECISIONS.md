@@ -5,6 +5,8 @@
 ## ADR-001: Module structure — single starter, write + read side combined
 **Status:** Accepted
 
+**Changed:** 2026-12-19
+
 **Context:** Write (`DefaultAuditPort`, `AuditLogRepository`) and read (`AuditHistoryService`,
 `AuditQueryService`, `ActivityService`) sides were initially separate modules (`audit-core` +
 `audit-read`). No concrete scenario requires the write side without the read side.
@@ -15,7 +17,10 @@ All Vaadin UI lives in `marketplace-app`.
 
 **Consequences:**
 - `AuditableSnapshot` marker interface carries `entityType()` — eliminates stringly-typed strings.
-- `CurrentActorHook` SPI (`core.spi`) — the starter calls it without knowing about Spring Security.
+- Every capture method of the audit port takes the actor id from its caller, so the starter never resolves the current actor itself. `CurrentActorHook` SPI (`core.spi`) stays in the shared kernel for the starters that do resolve the actor, such as the attachment starter.
+
+**History:**
+- 2026-12-19: was `CurrentActorHook` called by the audit starter to resolve a missing actor id; now every capture method takes the actor id from its caller and the audit starter has no `CurrentActorHook` dependency; reason: the fallback was unreachable, since every capture method already takes a non-null actor
 
 ---
 

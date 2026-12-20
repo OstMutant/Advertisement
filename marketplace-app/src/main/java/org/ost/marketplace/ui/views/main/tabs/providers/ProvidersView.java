@@ -82,7 +82,6 @@ public class ProvidersView extends VerticalLayout {
         paginationBar.setPageChangeListener(_ -> refresh());
 
         settingsPaginationBinding.register(paginationBar, UserSettingsDto::getProviderProfilesPageSize, this::refresh);
-        refresh();
     }
 
     // Reloads the list from the current filter, sort and page.

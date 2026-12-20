@@ -130,7 +130,7 @@ doesn't match the real 4-arg method — stale doc snippet, not a code issue.
   `DateTimeFormatter` calls at lines 38, 49) is called directly by 11 other files, bypassing the
   documented abstraction entirely
 - **Empty states**: `EmptyStateView` used exactly once (`AdvertisementsView`); 3 other classes
-  hand-roll their own `Span`-based empty state: `AttachmentGallery.java:100`,
+  hand-roll their own `Span`-based empty state: `AttachmentGallery.java:100` (the gallery one is taken into [improvement-281](improvement-281-replace-the-custom-attachment-gallery-and-lightbox-with-a-maintained-component-or-drop-the-embedded-iframe.md)),
   `AuditActivityPanel.java:75`, `TaxonManagementView.java:79-80`
 - **Loading/spinner indicators**: zero hits anywhere — no convention exists at all
 - **Badges/chips**: no shared component; 6 independent inline implementations, two using the

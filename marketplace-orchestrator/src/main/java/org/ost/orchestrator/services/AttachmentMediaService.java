@@ -2,6 +2,7 @@ package org.ost.orchestrator.services;
 
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
+import org.ost.orchestrator.util.TextNormalizationUtil;
 import org.ost.platform.attachment.dto.AttachmentItemDto;
 import org.ost.platform.attachment.dto.TempAttachmentDto;
 import org.ost.platform.attachment.spi.AttachmentAuditPort;
@@ -69,11 +70,11 @@ public class AttachmentMediaService {
     }
 
     public TempAttachmentDto addVideoTemp(@NonNull String url) {
-        return attachmentPortFactory.get().addVideoTemp(url);
+        return attachmentPortFactory.get().addVideoTemp(TextNormalizationUtil.stripEdges(url));
     }
 
     public AttachmentItemDto addVideo(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull String url) {
-        return attachmentPortFactory.get().addVideo(entityType, entityId, url);
+        return attachmentPortFactory.get().addVideo(entityType, entityId, TextNormalizationUtil.stripEdges(url));
     }
 
     // ── gallery commit/discard ────────────────────────────────────────────────

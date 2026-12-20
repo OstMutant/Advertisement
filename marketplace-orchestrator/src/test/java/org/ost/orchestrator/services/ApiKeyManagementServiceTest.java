@@ -3,6 +3,7 @@ package org.ost.orchestrator.services;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.ost.platform.core.ComponentFactory;
@@ -14,6 +15,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -43,6 +45,23 @@ class ApiKeyManagementServiceTest {
         String rawKey = service.create(USER_ID, "label");
 
         assertThat(rawKey).isEqualTo("raw-key");
+    }
+
+    @Test
+    void create_labelWithSpacesAtTheEnds_passesAStrippedLabelToThePort() {
+        ArgumentCaptor<String> label = ArgumentCaptor.forClass(String.class);
+
+        service.create(USER_ID, "  work  ");
+
+        verify(apiKeyPort).create(eq(USER_ID), label.capture());
+        assertThat(label.getValue()).isEqualTo("work");
+    }
+
+    @Test
+    void create_absentLabel_staysAbsent() {
+        service.create(USER_ID, null);
+
+        verify(apiKeyPort).create(USER_ID, null);
     }
 
     @Test

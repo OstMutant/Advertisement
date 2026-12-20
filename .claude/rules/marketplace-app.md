@@ -146,9 +146,11 @@ protected void init() {
     // 4. add(contentWrapper, overlay)
     // 5. Subscriptions (queryBar, pagination, shortcuts)
     // 6. settingsPaginationBinding.register(...)
-    // 7. refresh()
+    // 7. refresh() — only in the view shown at start
 }
 ```
+
+A view behind a tab loads nothing in init(): the owner of the tabs calls its `refreshOnTabSelect()` on each selection of the tab.
 
 Do not split init() into small `initXxx()` methods if each does 1–2 lines.
 Extract into a separate method only when logic is complex (e.g. Grid column configuration

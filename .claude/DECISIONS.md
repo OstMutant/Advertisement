@@ -1,5 +1,25 @@
 # `.claude/` — Architectural Decisions
 
+## ADR-007: A plan review runs only on the owner's request, with a work table of evidence that the author spot-checks
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Context:** A plan is shown to the owner with one question before anything is executed. The owner wants an independent check of a plan against the project rules, the decision records and best practices, run when the owner asks and not on every plan. The first version of the reviewing agent did not read the decision index or the best-practices file and searched no web source, yet reported a clean review, and a "not found" finding once rested on a truncated search. A first design also let the dispatch of the agent through the approval gate with a hook that matched text over the whole tool input, so any call containing that text passed.
+
+**Decision:**
+1. The author shows the plan and asks whether the owner approves it. A review runs only when the owner asks for it, in words or with `/review-plan`, as often as the owner asks. The owner's request is the approval of the dispatch; no hook exempts it from the approval gate.
+2. The reviewing agent gets the request and the plan only, never the author's conclusions, and edits nothing. It runs six mandatory checks: rules, decision precedent (the decision index), best practices (the project file and at least one fetched web source), completeness, side effects and claims.
+3. Its report opens with a work table with evidence for each check. A check without evidence is reported as not done and counts as not covered. A claim that something is not found counts only after a search that was not truncated.
+4. The author spot-checks the quoted lines, shows the table, and sends the agent back for any mandatory check that is not done or whose evidence does not hold. Then the author shows the findings in the checks table, the corrected plan and one question. A changed plan is reviewed again only when the owner asks.
+
+**Consequences:** Each requested review costs one agent run, plus a second run when the agent is sent back. The harness may ask for permission once per dispatch, because a request for a review does not set the approval marker.
+
+**Rejected alternatives:** A review of every plan without being asked (cost on plans nobody doubts). A hook exception that lets the dispatch through without a prompt (not needed once the owner's request is the approval; the text match over the tool input let any call carrying the phrase through; and a hook change is only proved in a new session). Accepting the agent's summary without its evidence (the first version reported clean reviews with checks skipped).
+
+---
+
 ## ADR-006: Decision records are edited in place with a dated History; one rules file holds the policy
 
 **Status:** Accepted

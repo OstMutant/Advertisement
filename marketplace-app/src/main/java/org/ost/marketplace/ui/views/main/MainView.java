@@ -80,6 +80,7 @@ public class MainView extends VerticalLayout {
 
         Map<Tab, Component> tabsToPages = new HashMap<>();
         Map<Tab, Supplier<Boolean>> pendingDeepLinkCheckers = new HashMap<>();
+        Map<Tab, Runnable> onSelect = new HashMap<>();
 
         Tab advertisementTab = new Tab(i18n.get(MAIN_TAB_ADVERTISEMENTS));
         Tabs tabs = buildTabs(advertisementTab);
@@ -95,6 +96,7 @@ public class MainView extends VerticalLayout {
             pages.add(providersView);
             tabsToPages.put(providersTab, providersView);
             pendingDeepLinkCheckers.put(providersTab, providersView::openPendingDeepLinkIfAny);
+            onSelect.put(providersTab, providersView::refreshOnTabSelect);
             providersView.setVisible(false);
         }
         final Tab providersTabForModeration = providersTab;
@@ -104,12 +106,14 @@ public class MainView extends VerticalLayout {
             tabs.add(usersTab);
             pages.add(usersView);
             tabsToPages.put(usersTab, usersView);
+            onSelect.put(usersTab, usersView::refreshOnTabSelect);
             usersView.setVisible(false);
 
             Tab timelineTab = new Tab(i18n.get(MAIN_TAB_TIMELINE));
             tabs.add(timelineTab);
             pages.add(timelineView);
             tabsToPages.put(timelineTab, timelineView);
+            onSelect.put(timelineTab, timelineView::refreshOnTabSelect);
             timelineView.setVisible(false);
 
             if (feedbackAccessService.isAvailable()) {
@@ -117,6 +121,7 @@ public class MainView extends VerticalLayout {
                 tabs.add(moderationTab);
                 pages.add(moderationView);
                 tabsToPages.put(moderationTab, moderationView);
+                onSelect.put(moderationTab, moderationView::refreshOnTabSelect);
                 moderationView.setVisible(false);
 
                 if (providersTabForModeration != null) {
@@ -137,6 +142,7 @@ public class MainView extends VerticalLayout {
                 tabs.add(refDataTab);
                 pages.add(referenceDataView);
                 tabsToPages.put(refDataTab, referenceDataView);
+                onSelect.put(refDataTab, referenceDataView::refreshOnTabSelect);
                 referenceDataView.setVisible(false);
             }
         }
@@ -145,8 +151,7 @@ public class MainView extends VerticalLayout {
             tabsToPages.values().forEach(page -> page.setVisible(false));
             Component selected = tabsToPages.get(tabs.getSelectedTab());
             selected.setVisible(true);
-            if (selected == providersView) providersView.refreshOnTabSelect();
-            if (selected == moderationView) moderationView.refreshOnTabSelect();
+            onSelect.getOrDefault(tabs.getSelectedTab(), () -> {}).run();
         });
 
         // Settings is a modal overlay, not a tab -- closing it never fires tabs' own selection-change event.

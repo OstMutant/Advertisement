@@ -113,6 +113,15 @@ function maxText(prefix, filler, length) {
   return `${prefix} ${filler.repeat(Math.ceil(length / filler.length))}`.substring(0, length).replace(/\s$/, 'x');
 }
 
+/** Presses Tab and Shift+Tab through the open lightbox and expects the focus to stay inside it. */
+async function expectTabFocusStaysInLightbox(page) {
+  const focusState = () => lightbox(page).evaluate(el => ({ inside: el.contains(document.activeElement), active: document.activeElement.tagName, activeClass: String(document.activeElement.className) }));
+  for (const key of ['Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) {
+    await page.keyboard.press(key);
+    await expect.poll(async () => { const s = await focusState(); return s.inside ? 'inside' : `outside: ${s.active}.${s.activeClass}`; }, { message: `focus after ${key}` }).toBe('inside');
+  }
+}
+
 test.describe('Advertisement flow', () => {
 
   test('userEn creates advertisement — create discard clears form, YouTube, image and video, gallery thumbnail keyboard focus ring, lightbox plays video, lightbox close button closes video and YouTube clips, two category rows, categories text and view chips, city text and view chip, listing type badge, author line tooltip on the card, lightbox keeps Tab focus', async ({ request, adminKey, userAccount, pageAs, unique }) => {
@@ -138,11 +147,7 @@ test.describe('Advertisement flow', () => {
       await expect(videoEl).toBeVisible();
       await expect(videoEl).toHaveAttribute('src', /.+/);
       await screenshot(page, 'adv-useren-create-attachment-lightbox');
-      const focusState = () => lightbox(page).evaluate(el => ({ inside: el.contains(document.activeElement), active: document.activeElement.tagName, activeClass: String(document.activeElement.className) }));
-      for (const key of ['Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) {
-        await page.keyboard.press(key);
-        await expect.poll(async () => { const s = await focusState(); return s.inside ? 'inside' : `outside: ${s.active}.${s.activeClass}`; }, { message: `focus after ${key}` }).toBe('inside');
-      }
+      await expectTabFocusStaysInLightbox(page);
       await lightboxClose(page).click();
       await expect(lightbox(page)).toBeHidden();
     });

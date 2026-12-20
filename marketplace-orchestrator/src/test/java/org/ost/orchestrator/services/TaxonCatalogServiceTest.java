@@ -7,9 +7,11 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.PageRequest;
 import org.ost.orchestrator.exception.AccessDeniedException;
 import org.ost.platform.taxon.dto.TaxonFilterDto;
+import org.ost.platform.taxon.dto.TaxonTranslationDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -23,6 +25,7 @@ import java.util.function.Consumer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
@@ -79,6 +82,25 @@ class TaxonCatalogServiceTest {
     }
 
     @Test
+    void create_nameWithSpacesAtTheEnds_passesAStrippedNameAndAnUnchangedDescriptionToThePort() {
+        Map<Locale, TaxonTranslationDto> translations = Map.of(
+                Locale.ENGLISH, TaxonTranslationDto.builder().locale("en")
+                        .name("  Name EN  ").description("  Description EN  ").build(),
+                Locale.forLanguageTag("uk"), TaxonTranslationDto.builder().locale("uk")
+                        .name("  Назва UK  ").description("  Опис UK  ").build());
+        ArgumentCaptor<Map<Locale, TaxonTranslationDto>> captor = ArgumentCaptor.forClass(Map.class);
+
+        service.create(TaxonType.CATEGORY, translations, ACTOR_ID);
+
+        verify(taxonPort).create(eq(TaxonType.CATEGORY), captor.capture(), eq(ACTOR_ID));
+        Map<Locale, TaxonTranslationDto> sent = captor.getValue();
+        assertThat(sent.get(Locale.ENGLISH).getName()).isEqualTo("Name EN");
+        assertThat(sent.get(Locale.forLanguageTag("uk")).getName()).isEqualTo("Назва UK");
+        assertThat(sent.get(Locale.ENGLISH).getDescription()).isEqualTo("  Description EN  ");
+        assertThat(sent.get(Locale.forLanguageTag("uk")).getDescription()).isEqualTo("  Опис UK  ");
+    }
+
+    @Test
     void update_checksAuthorizationBeforeUpdating() {
         service.update(1L, Map.of(), ACTOR_ID, 5L);
 
@@ -94,6 +116,25 @@ class TaxonCatalogServiceTest {
         assertThatThrownBy(() -> service.update(1L, Map.of(), ACTOR_ID, 5L))
                 .isInstanceOf(AccessDeniedException.class);
         verify(taxonPort, never()).update(any(), any(), any(), any());
+    }
+
+    @Test
+    void update_nameWithSpacesAtTheEnds_passesAStrippedNameAndAnUnchangedDescriptionToThePort() {
+        Map<Locale, TaxonTranslationDto> translations = Map.of(
+                Locale.ENGLISH, TaxonTranslationDto.builder().locale("en")
+                        .name("  Name EN  ").description("  Description EN  ").build(),
+                Locale.forLanguageTag("uk"), TaxonTranslationDto.builder().locale("uk")
+                        .name("  Назва UK  ").description("  Опис UK  ").build());
+        ArgumentCaptor<Map<Locale, TaxonTranslationDto>> captor = ArgumentCaptor.forClass(Map.class);
+
+        service.update(1L, translations, ACTOR_ID, 5L);
+
+        verify(taxonPort).update(eq(1L), captor.capture(), eq(ACTOR_ID), eq(5L));
+        Map<Locale, TaxonTranslationDto> sent = captor.getValue();
+        assertThat(sent.get(Locale.ENGLISH).getName()).isEqualTo("Name EN");
+        assertThat(sent.get(Locale.forLanguageTag("uk")).getName()).isEqualTo("Назва UK");
+        assertThat(sent.get(Locale.ENGLISH).getDescription()).isEqualTo("  Description EN  ");
+        assertThat(sent.get(Locale.forLanguageTag("uk")).getDescription()).isEqualTo("  Опис UK  ");
     }
 
     @Test

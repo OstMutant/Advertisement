@@ -79,10 +79,12 @@ class LocaleTranslationForm<T extends EditDto> {
         for (Field<T> f : fields) {
             binder.getBinder().forField(f.nameField())
                     .asRequired(labels.validationNameRequired())
+                    .withValidator(value -> !value.isBlank(), labels.validationNameRequired())
                     .withValidator(new StringLengthValidator(labels.validationNameLength(), 1, TaxonTranslationDto.NAME_MAX_LENGTH))
                     .bind(f.getName(), f.setName());
             binder.getBinder().forField(f.descriptionField())
                     .asRequired(labels.validationDescriptionRequired())
+                    .withValidator(value -> !value.isBlank(), labels.validationDescriptionRequired())
                     .withValidator(new StringLengthValidator(labels.validationDescriptionLength(), 1, TaxonTranslationDto.DESCRIPTION_MAX_LENGTH))
                     .bind(f.getDescription(), f.setDescription());
         }

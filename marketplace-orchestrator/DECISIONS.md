@@ -152,10 +152,10 @@ event reporting, not cross-domain composition.
   `ArchitectureRulesTest`'s ≤2-port and no-persistence-access rules pass unmodified, full test suite
   green.
 
-## ADR-007: Service-boundary authorization lives in `marketplace-orchestrator`, not per-starter or UI-only
+## ADR-007: Service-boundary rules (authorization, text normalization) live in `marketplace-orchestrator`, not per-starter or UI-only
 
 **Status:** Accepted
-**Changed:** 2026-11-19
+**Changed:** 2026-12-20
 **Verified:** 2026-10-19
 **Applied:** 2
 
@@ -165,57 +165,16 @@ check — authorization lived only in `marketplace-app`'s `AccessEvaluator` (UI 
 first non-UI caller (a future REST endpoint) would inherit zero authorization at the port. Two
 shapes were considered; a first implementation draft actually started down the "checks inside each
 starter" shape (a new `UserAuthorizationPort.canOperate(Long,Long)` SPI method +
-`ComponentFactory<UserAuthorizationPort>` wiring into 4 starters) before being reversed the same day.
+`ComponentFactory<UserAuthorizationPort>` wiring into 4 starters) before being reversed the same day. Only the registration of an account stripped a name; the profile save, the taxon save, the title of an advertisement, the label of an API key and a pasted video address were stored with the whitespace at their ends.
 
-**Decision:** Place the checks in `marketplace-orchestrator` instead. Grep-verified every mutating
-Port method is called only from this module today — never directly from `marketplace-app` (already
-ArchUnit-enforced) and never from a sibling starter for a human-actor-authorized mutation — making
-this module the real, already-enforced choke point every mutation passes through, without touching
-`platform-commons` SPI signatures or any starter's own code. New `AuthorizationService` methods:
-`canOperate`/`canEditAccount`/`canEditRole`/`isPrivileged`, both `UserDto`-taking (the actual rule
-composition — single source of truth) and `Long`-id-taking (resolve an active, not soft-deleted, actor via `ActorLookupService`, then
-delegate) overloads, plus throwing `require*` variants raising a new `AccessDeniedException`. Wired
-into `AdvertisementSaveService`, `ProviderProfileSaveService`, `UserProfileService`,
-`UserDeleteService`, `TaxonCatalogService`. `AccessEvaluator` (`marketplace-app`) now delegates its
-own rule composition to the same `UserDto`-taking overloads instead of independently
-re-implementing `isAdmin || isModerator || isOwner`-shaped logic — **supersedes ADR-003's
-"AccessEvaluator keeps a direct `UserAuthorizationPort` field" framing** (it still resolves the
-current `UserDto` for free via session, avoiding the id-based overloads' extra lookup, but no
-longer owns rule composition itself). Also closed a related bug found during implementation:
-`UserProfileService.save()` is the one write path for both name and role, but only the UI disabled
-the role field for unauthorized editors — server-side, nothing stopped a crafted request from
-self-escalating role. Fixed by requiring the stricter `canEditRole` check whenever `dto.role()`
-differs from the stored value. The read side follows the same rule: `AuditQueryService` and
-`ContactAccessService` take the acting user id and enforce the read rules through
-`AuthorizationService`, reusing `canOperate`/`isPrivileged` (no new predicates). A privileged user
-(administrator or moderator) sees every history entry and anyone else only the entries they
-authored, with the level derived from the role and never passed in by the caller; the global
-timeline requires a privileged user; a snapshot is readable by a privileged user, or by anyone else
-only when it appears in their own visible activity of that entity (snapshots carry no owner, so
-visibility of the entry stands in for ownership); contact view counts require the entity's owner,
-an administrator or a moderator. Revealing a contact and recording a view stay open to visitors who
-are not signed in. `AccessEvaluator` keeps deciding which controls to show.
-Restoring an entity to a recorded snapshot follows the same rule: `SnapshotRestoreService` reads the
-snapshot through `AuditQueryService` (so the read visibility applies) and saves the snapshot's
-values through the domain's normal save path, so validation, authorization and audit capture are
-those of an ordinary update and no separate restore permission exists. A restore requires the
-caller's current version (`If-Match`), and the audit entry is an ordinary update. The user restore
-changes name and role only; an advertisement's restore also returns its gallery to the snapshot's items when the snapshot recorded one.
-The feedback domain follows the same rule on its write side: `FeedbackWriteService` makes the caller
-the author of a review and allows an edit only of the caller's own review, and the starter refuses
-to flag a review or reply that is not NEW, so a moderator's confirmed verdict stays final; hidden
-entries are returned without text and rating to everyone, as the panel shows them; "not found" is a
-`NoSuchElementException`. The REST surface covers provider profiles only, because only they carry
-feedback in the UI.
-Moderation follows the same rule: reading the moderation queue and the hidden and confirmed-violation
-lists requires a privileged user, approving acts only on a flagged or confirmed-hidden entry and
-confirming a violation only on a flagged one, so the UI's buttons and the REST calls have the same
-limits. Permanent deletion of a flagged entry (reject) exists in the service but is not exposed: the
-UI has no such action.
-Gallery changes follow it as well: `AdvertisementMediaService` applies the edit-form rules to REST (the
-caller must be able to edit the advertisement, the attachment must belong to that advertisement, at
-most 10 items and 50 MB per file) and records every change as one entry on the advertisement's history,
-in one database transaction per request, exactly as a form save does.
+**Decision:** The rules of the service boundary live in `marketplace-orchestrator`. Grep-verified: every mutating Port method is called only from this module (never from `marketplace-app`, which ArchUnit enforces, and never from a sibling starter for a human-actor-authorized mutation), so this module is the real, already-enforced choke point every mutation passes through, without touching a `platform-commons` SPI signature or any starter's own code.
+- **Rights.** One service, `AuthorizationService`, holds the predicates (operate, edit account, edit role, privileged), each in a form that takes a `UserDto` (the rule composition, the single source of truth) and a form that takes a user id (it resolves an active, not soft-deleted, actor, then delegates), plus throwing variants that raise `AccessDeniedException`. Every save and delete of an advertisement, a provider profile, a user and a taxon passes through it. `AccessEvaluator` (`marketplace-app`) delegates its rule composition to the `UserDto` forms (it resolves the current `UserDto` for free from the session, avoiding the extra lookup of the id forms) and only decides which controls to show; this supersedes ADR-003's "AccessEvaluator keeps a direct `UserAuthorizationPort` field" framing. The profile save writes both name and role, so a changed role needs the stricter edit-role check (before, only the UI disabled the role field, and a crafted request could self-escalate).
+- **Reads.** The history and contact reads take the acting user id and apply the same predicates, with no new ones. A privileged user (administrator or moderator) sees every history entry and anyone else only the entries they authored, the level derived from the role and never passed in by the caller. The global timeline requires a privileged user. A snapshot is readable by a privileged user, or by anyone else only when it appears in their own visible activity of that entity (a snapshot carries no owner, so the visibility of the entry stands in for ownership). Contact view counts require the entity's owner, an administrator or a moderator; revealing a contact and recording a view stay open to visitors who are not signed in.
+- **Restore.** A restore reads the snapshot through the history read (so the read visibility applies) and saves its values through the domain's normal save path, so validation, authorization and audit capture are those of an ordinary update; no separate restore permission exists. A restore requires the caller's current version (`If-Match`) and records an ordinary update. The user restore changes name and role only; an advertisement restore also returns the gallery to the snapshot's items when the snapshot recorded one.
+- **Feedback.** The caller is the author of a review and may edit only the caller's own review; the starter refuses to flag a review or reply that is not NEW, so a moderator's confirmed verdict stays final; hidden entries are returned without text and rating to everyone, as the panel shows them; "not found" is a `NoSuchElementException`. The REST surface covers provider profiles only, because only they carry feedback in the UI.
+- **Moderation.** Reading the moderation queue and the hidden and confirmed-violation lists requires a privileged user; approving acts only on a flagged or confirmed-hidden entry and confirming a violation only on a flagged one, so the buttons of the UI and the REST calls have the same limits. Permanent deletion of a flagged entry (reject) exists in the service and is not exposed, because the UI has no such action.
+- **Gallery.** The REST gallery applies the edit-form rules: the caller must be able to edit the advertisement, the attachment must belong to that advertisement, at most 10 items and 50 MB per file; every change is one entry on the advertisement's history, in one database transaction per request, exactly as a form save does.
+- **Text.** A name, a title, a label and a pasted video address are stripped of the whitespace at their ends by `TextNormalizationUtil` before the port is called (a required text with `stripEdges`, an optional one with `stripEdgesOrNull`, both `String.strip()`); registration no longer strips in the user starter. A password stays as typed, and so do descriptions, the `about` text, comments and other multi-line text; a field with a strict pattern keeps refusing a padded value by its pattern. The e-mail address, the HTML sanitizer and its module are not part of this rule.
 
 **Rejected alternatives:**
 1. Checks inside each of the 4 starters — reversed once grep confirmed the orchestrator is already
@@ -229,6 +188,10 @@ in one database transaction per request, exactly as a form save does.
    drift, and a controller bug exposes data.
 4. A dedicated server-side restore permission or audit type — the restore is an update to earlier
    values, so it needs the same rights as an update and records the same entry.
+5. For the stripping of text: the domain starters, with a value type or a utility in the shared kernel
+   (five starters and `platform-commons` change, and the rules of the application are already placed in
+   this module by this record); a bare `strip()` in each service (the rule is spread and its uses are not
+   found by a name); a converter in the forms (the REST adapter and the MCP server do not pass a form).
 
 **Consequences:** No `AdvertisementPort`/`ProviderProfilePort`/`UserAccountPort`/`TaxonPort`
 signature changes — `ProviderProfileSaveService.save()` dropped its untrusted
@@ -242,13 +205,14 @@ app's `I18nKey` enum, a deliberate exception to the per-view key-naming conventi
 `AuditQueryService`'s `getEntityActivity`, `getSnapshotContent`, `getTimelinePage` and
 `countTimeline`, and `ContactAccessService.countViewsThisMonth`, gained an acting-user parameter,
 and `getEntityActivity` lost its `showAll` flag; a non-privileged user's history of a settings
-record shows only their own entries.
+record shows only their own entries. The stripping of text has the same residual gap: a caller that reaches a port without passing this module stores the text as it gets it.
 
 **Trigger to revisit:** If a non-orchestrator-mediated mutation caller is ever added, the residual
 authorization gap above becomes real and needs its own fix.
 
 **History:**
 - 2026-11-19: was an id-based check resolving the acting user through any stored account row; now it resolves an active, not soft-deleted, account, so a deleted account holds no rights; reason: a deleted administrator kept its role until the row was purged.
+- 2026-12-20: was the rules of the service boundary (authorization, reads, restore, feedback, moderation, gallery) as running prose; now the same rules as a list, plus the stripping of single-line text at the entry of the services; reason: not stated in the record, the code or a commit
 
 ---
 

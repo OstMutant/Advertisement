@@ -95,12 +95,15 @@ public class UserView extends VerticalLayout {
         );
 
         settingsPaginationBinding.register(paginationBar, UserSettingsDto::getUsersPageSize, this::refresh);
-        refresh();
     }
 
     @PreDestroy
     public void destroy() {
         settingsPaginationBinding.unregister();
+    }
+
+    public void refreshOnTabSelect() {
+        refresh();
     }
 
     private void refresh() {

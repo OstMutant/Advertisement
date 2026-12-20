@@ -104,12 +104,15 @@ public abstract class AbstractTaxonManagementView extends Div {
             refresh();
         });
         getSettingsPaginationBinding().register(getPaginationBar(), UserSettingsDto::getTaxonPageSize, this::refresh);
-        refresh();
     }
 
     @PreDestroy
     public void destroy() {
         getSettingsPaginationBinding().unregister();
+    }
+
+    public void refreshOnTabSelect() {
+        refresh();
     }
 
     private UiIconButton buildRefreshButton() {

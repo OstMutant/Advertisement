@@ -106,8 +106,6 @@ public class ModerationView extends VerticalLayout {
 
         paginationBar.setPageChangeListener(_ -> refresh());
         settingsPaginationBinding.register(paginationBar, UserSettingsDto::getModerationPageSize, this::refresh);
-
-        refresh();
     }
 
     @PreDestroy

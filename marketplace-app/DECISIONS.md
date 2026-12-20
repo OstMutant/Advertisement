@@ -1386,7 +1386,9 @@ literals (field names are stable). `UserMapper` maps `UserDto → UserEditDto`.
 ---
 
 ## ADR-018: Top-level Timeline tab
-**Status:** Accepted (done 2026-06-23)
+**Status:** Accepted
+
+**Changed:** 2026-12-20
 
 **Context:** Per-overlay timeline queried by `actor_id` only. A top-level tab with proper filters
 gives full audit context without navigating into individual overlays.
@@ -1398,9 +1400,10 @@ Components: `TimelineView` (`@UIScope`), `TimelineQueryBlock`, `AuditTimelineLis
 `AuditTimelineRowRenderer`, `PaginationBar`. Visibility gated by `access.canView()`.
 USER role: only own activity (actor filter forced server-side by `AccessEvaluator`).
 
-**Consequences:** Key lesson: `TimelineView` must override `setVisible(boolean)` to call
-`refreshFeed()` — tab switching uses `setVisible()`, not component detach/attach, so
-`@PostConstruct` alone produces stale data after mutations.
+**Consequences:** Tab switching uses `setVisible()`, not detach and attach, so a view built once would show stale data after mutations: the owner of the tabs calls `TimelineView.refreshOnTabSelect()` on each selection, and `init()` loads nothing.
+
+**History:**
+- 2026-12-20: was `TimelineView` overriding `setVisible(boolean)` to reload; now the main view calls `refreshOnTabSelect()` on each selection and `init()` loads nothing; reason: a view behind a tab loaded its data when the page was built
 
 ---
 
@@ -2827,7 +2830,7 @@ types implement `Configurable`, contradicting the `UiComponentFactory` vs `Compo
 
 **Status:** Accepted
 
-**Changed:** 2026-11-20
+**Changed:** 2026-12-19
 
 **Verified:** 2026-11-16
 **Applied:** 2
@@ -2858,9 +2861,11 @@ overlay's open/closed state.
    Spring-Vaadin auto-detects `VaadinServiceInitListener` beans, no manual wiring) and
    `IndexHtmlRequestListener` (the standard, Vaadin-documented way to inject server-side `<head>`
    content per request path, since crawlers only ever read the initial HTML). Matches
-   `^/ads/(\d+)$` against `VaadinRequest.getPathInfo()`, looks up the ad via
-   `ComponentFactory<AdvertisementPort>` (Caffeine-cached 5 min, matching the existing
-   `AuthService` rate-limiter's cache style), and appends `og:title`/`og:description`/`og:url`/
+   `^/ads/(\d+)$` against `VaadinRequest.getPathInfo()`, looks up the ad through
+   `OgMetadataCache<T>` (`marketplace-orchestrator`, package `util`: one generic class holding a
+   Caffeine cache of 5 minutes and 500 entries keyed by id, with two named instances,
+   `advertisementOgCache` and `providerProfileOgCache`, declared in the orchestrator's
+   autoconfiguration), and appends `og:title`/`og:description`/`og:url`/
    `og:type`/`twitter:card`/`og:image` (when present) directly onto the Jsoup `Document` Vaadin
    already builds for the index page. `twitter:card` uses `attr("name", ...)` via a dedicated
    `addTwitterMeta()` helper, distinct from `addMeta()`'s `attr("property", ...)` used for `og:*`
@@ -2880,6 +2885,9 @@ overlay's open/closed state.
    `writeValueAsString(Map<String,Object>)` and written as a raw `org.jsoup.nodes.DataNode` (not
    `.text(...)`, since Jsoup only skips HTML-entity-escaping for `<script>`/`<style>` content via
    `DataNode` — plain `.text()` would corrupt the JSON by escaping its quotes).
+   The entry of one id is reset after every change of that advertisement or provider profile
+   (save, delete, restore, and the media operations of an advertisement), and every provider
+   profile entry is reset after a user profile save.
 3. `HtmlExcerptUtil.plainText(String html)` (`ui/views/utils/`) extracted from
    `AdvertisementCardView.createDescription()`'s inline Jsoup call — a second real consumer (the
    OG listener needs the same HTML→plain-text excerpt for `og:description`), following this
@@ -2949,6 +2957,7 @@ predicted would be needed.
 **History:**
 - 2026-11-15: was history sync through `UI.getCurrent().getPage().getHistory().pushState(...)` and `SitemapController` in `marketplace-app`; now `BrowserHistoryUtil.pushStateWithBaseSync(...)` and `SitemapController` in `marketplace-rest-api` over `SitemapService` in `marketplace-orchestrator`
 - 2026-11-20: was app.public-base-url defaulting to http://localhost:8080 in every profile, so a production start without APP_PUBLIC_URL ran with localhost links; now the prod profile has no default and refuses to start without it; reason: links, Open Graph tags and the sitemap must never carry localhost in production.
+- 2026-12-19: was the Open Graph lookup Caffeine-cached for 5 minutes inside the application; now `OgMetadataCache<T>` in `marketplace-orchestrator` with two named instances, reset after every change of the entry
 
 ## ADR-063: List stability after edit — splice-in-place instead of full refresh (Advertisement, User, Taxon)
 

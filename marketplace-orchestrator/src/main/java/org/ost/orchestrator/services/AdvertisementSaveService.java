@@ -4,6 +4,7 @@ import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.ost.orchestrator.util.OgMetadataCache;
+import org.ost.orchestrator.util.TextNormalizationUtil;
 import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
 import org.ost.platform.advertisement.dto.AdvertisementSaveDto;
 import org.ost.platform.advertisement.dto.AdvertisementSnapshotDto;
@@ -48,6 +49,7 @@ public class AdvertisementSaveService {
     @SuppressWarnings("java:S4276")
     public Long save(@NonNull AdvertisementSaveDto dto, @NonNull Long actorId,
                      @NonNull Function<EntityRef, Long> commitGallery) {
+        AdvertisementSaveDto clean = new AdvertisementSaveDto(dto.id(), TextNormalizationUtil.stripEdges(dto.title()), dto.description(), dto.adKind(), dto.categoryIds(), dto.cityTaxonId(), dto.version());
         if (dto.id() == null) {
             actorLookupService.requireActive(actorId);
         }
@@ -63,7 +65,7 @@ public class AdvertisementSaveService {
             }
             AdvertisementSnapshotDto before = isNew ? null : buildCurrentSnapshot(existing);
 
-            Long id = advertisementPortFactory.get().save(dto);
+            Long id = advertisementPortFactory.get().save(clean);
             // Before the gallery commit, so a refusal never leaves moved files behind.
             if (isNew) {
                 assistantWriteLimits.countCreation(actorId);

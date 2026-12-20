@@ -19,6 +19,7 @@ Priority: **Top** is taken next, **Before public launch** before any public traf
 
 | Priority | Tier | Task |
 |---|---|---|
+| Top | 🔵 | [improvement-281](tasks/improvement-281-replace-the-custom-attachment-gallery-and-lightbox-with-a-maintained-component-or-drop-the-embedded-iframe.md) — Replace the custom attachment gallery and lightbox with a maintained component, or drop the embedded iframe |
 | Top | 🟡 | [improvement-280](tasks/improvement-280-outside-review-remarks-tab-switch-deleted-author-og-cache-restore-privilege-check.md) — Outside review remarks: unsaved changes on a tab switch, deleted author label, OG cache, privilege check in restore, name length of the account form, length limits of the taxon translation request |
 | Top | 🔵 | [improvement-279](tasks/improvement-279-e2e-test-refactoring-and-selective-runs.md) — E2E tests: no duplicates, readable code, runs in independent parts and a scenario report |
 | Top | 🟡 | [improvement-278](tasks/improvement-278-no-restore-button-on-a-deleted-advertisement-whose-owner-is-deleted.md) — No restore button on a deleted advertisement whose owner is deleted (the server always refuses it) |
@@ -30,6 +31,7 @@ Priority: **Top** is taken next, **Before public launch** before any public traf
 | Top | 🟡 | [improvement-260](tasks/improvement-260-rest-api-describes-itself-completely-and-writes-its-catalog-file-at-build.md) — The REST API describes itself completely and writes its catalog file at build |
 | Top | 🟡 | [improvement-248](tasks/improvement-248-ai-instructions-tighten-and-doc-sync-remaining.md) — Rest of the AI-instruction refactor: tighten, comments, documentation sync, `/tighten-ai` |
 | Top | 🔵 | [improvement-275](tasks/improvement-275-one-way-to-write-dates-annotations-and-one-clock.md) — One way to write dates: auditing annotations driven by one `Clock`, no `DEFAULT NOW()` and no `NOW()` in SQL (the counters stay on the database clock) |
+| Later | 🔵 | [improvement-282](tasks/improvement-282-one-place-for-text-normalization-sanitizer-and-e-mail-in-the-orchestrator-and-the-sanitizer-module-removed.md) — One place for text normalization: the HTML sanitizer and the e-mail rule in the orchestrator, and the sanitizer module removed |
 | Later | 🔵 | [improvement-276](tasks/improvement-276-stale-lists-after-changes-by-other-users.md) — Stale lists after changes by other users: "already deleted" and "already restored" messages, pagination under concurrent changes, refresh on tab show (design first) |
 | Nice to have | — | [improvement-133](tasks/improvement-133-deferred-oversized-review-findings.md) — Collection of valid but oversized review findings |
 | Idea | — | [improvement-223](tasks/improvement-223-improvement-ideas-collection.md) — Collection of improvement ideas, an entry is taken only by the owner |

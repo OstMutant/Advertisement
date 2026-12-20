@@ -127,6 +127,28 @@ class AdvertisementSaveServiceTest {
     }
 
     @Test
+    void save_titleWithSpacesAtTheEnds_passesAStrippedTitleToThePort() {
+        AdvertisementSaveDto dto = new AdvertisementSaveDto(null, "  Padded Title  ", "Desc", AdKind.OFFER, Set.of(1L, 2L), null, null);
+        when(advertisementPort.save(any())).thenReturn(100L);
+        when(advertisementPort.findById(100L)).thenReturn(Optional.of(
+                AdvertisementInfoDto.builder().id(100L).title("Padded Title").description("Desc").build()));
+        stubAvailable(auditPortFactory, auditPort);
+
+        service.save(dto, ACTOR_ID, ref -> null);
+
+        ArgumentCaptor<AdvertisementSaveDto> saveCaptor = ArgumentCaptor.forClass(AdvertisementSaveDto.class);
+        verify(advertisementPort).save(saveCaptor.capture());
+        AdvertisementSaveDto saved = saveCaptor.getValue();
+        assertThat(saved.title()).isEqualTo("Padded Title");
+        assertThat(saved.id()).isEqualTo(dto.id());
+        assertThat(saved.description()).isEqualTo(dto.description());
+        assertThat(saved.adKind()).isEqualTo(dto.adKind());
+        assertThat(saved.categoryIds()).isEqualTo(dto.categoryIds());
+        assertThat(saved.cityTaxonId()).isEqualTo(dto.cityTaxonId());
+        assertThat(saved.version()).isEqualTo(dto.version());
+    }
+
+    @Test
     void save_existingAdvertisement_neverRecordsCreationChannel() {
         Long adId = 42L;
         AdvertisementSaveDto dto = new AdvertisementSaveDto(adId, "New Title", "New Desc", AdKind.OFFER, Set.of(), null, null);

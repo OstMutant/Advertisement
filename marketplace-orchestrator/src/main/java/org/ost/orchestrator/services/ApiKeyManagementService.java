@@ -2,6 +2,7 @@ package org.ost.orchestrator.services;
 
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
+import org.ost.orchestrator.util.TextNormalizationUtil;
 import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.apikey.dto.ApiKeySummaryDto;
 import org.ost.platform.apikey.spi.ApiKeyPort;
@@ -18,7 +19,7 @@ public class ApiKeyManagementService {
     private final ComponentFactory<ApiKeyPort> apiKeyPortFactory;
 
     public String create(@NonNull Long userId, String label) {
-        return apiKeyPortFactory.get().create(userId, label);
+        return apiKeyPortFactory.get().create(userId, TextNormalizationUtil.stripEdgesOrNull(label));
     }
 
     public Optional<Long> resolveActorId(@NonNull String rawKey) {

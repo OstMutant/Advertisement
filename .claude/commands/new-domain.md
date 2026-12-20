@@ -33,7 +33,7 @@ ui/views/main/tabs/$ARGUMENTS_LOWER/
 
 **$NAMEView:**
 - `extends VerticalLayout`, `@SpringComponent @UIScope @RequiredArgsConstructor @Slf4j`
-- `init()` — `protected`, order: CSS → component → wrapper → add() → subscriptions → register → refresh()
+- `init()` — `protected`, order and loading: the "View Pattern" section of `.claude/rules/marketplace-app.md`
 - `refresh()` — `private`, always with try/catch/finally { queryStatusBar.update() }
 - `@PreDestroy destroy()` — only if settingsPaginationBinding is present
 

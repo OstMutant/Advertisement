@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.ost.orchestrator.exception.AccessDeniedException;
 import org.ost.orchestrator.spi.CurrentUserChangeHook;
 import org.ost.orchestrator.util.OgMetadataCache;
+import org.ost.orchestrator.util.TextNormalizationUtil;
 import org.ost.platform.providerprofile.dto.ProviderProfileDto;
 import org.ost.platform.user.dto.SignUpDto;
 import org.ost.platform.user.dto.UserDto;
@@ -53,7 +54,7 @@ public class UserProfileService {
         if (roleChanged) {
             authorizationService.requireCanEditRole(actor, dto.id());
         }
-        accountPort.save(dto, actingUserId);
+        accountPort.save(new UserProfileDto(dto.id(), TextNormalizationUtil.stripEdges(dto.name()), dto.role(), dto.version()), actingUserId);
         providerProfileOgCache.invalidateAll();
         currentUserChangeHook.onUserChanged(dto.id());
     }
@@ -117,6 +118,7 @@ public class UserProfileService {
     }
 
     public void register(@NonNull SignUpDto dto, @NonNull String clientIp) {
+        dto.setName(TextNormalizationUtil.stripEdges(dto.getName()));
         accountPort.register(dto, clientIp);
     }
 

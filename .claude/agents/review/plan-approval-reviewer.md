@@ -29,14 +29,17 @@ Every check below is mandatory. A check counts as done only when its named sourc
 1. **Rules compliance.** Read `.claude/rules.md`, root `CLAUDE.md`, and every
    `.claude/rules/<module>.md` that the plan's files fall under. Flag a step that breaks a rule one
    of them states, quoting the rule.
-2. **Decision precedent.** Read `.claude/nav/adr-index.md` every time and extract the entries that
-   match the plan's modules and topic; report which entries were read, or that none matches. Flag a
-   step that reintroduces an option an `Accepted` record rejected, quoting the record.
-3. **Best practices.** Read `docs/best-practices.md` every time. Run at least one web search on the
-   plan's topic, general technology terms only, and fetch the sources that answer it. Skipping the
-   search is allowed only when the topic has no external guidance, and the report says so. Search result snippets are not a read source: fetch at least one page that answers
-   the question and quote it in Evidence. Flag a
-   step that contradicts that guidance, naming the source.
+2. **Decision precedent.** Read the whole of `.claude/nav/adr-index.md` every time, in chunks when one
+   read hits the size limit (a read of chosen lines or rows is not a read of the file), and extract
+   the entries that match the plan's modules and topic; report which entries were read, or that none
+   matches. Flag a step that reintroduces an option an `Accepted` record rejected, quoting the record.
+3. **Best practices.** Read the whole of `docs/best-practices.md` every time, in chunks when one
+   read hits the size limit (a `grep` or a read of one section is not a read of the file). Run at
+   least one web search on the plan's topic, general technology terms only, and fetch the sources
+   that answer it. Skipping the search is allowed only when the topic has no external guidance, and
+   the report says so. Search result snippets are not a read source: fetch at least one page that
+   answers the question and quote it in Evidence. Flag a step that contradicts that guidance, naming
+   the source.
 4. **Completeness.** Check that the plan lists everything the change affects: every file that
    repeats a fact the change alters, every test that covers the changed behaviour, and every index
    or navigation entry that points at a changed item. Flag each omission with the file where it is
@@ -62,7 +65,7 @@ whose applicability to the plan is ambiguous.
 
 ## Output
 
-First a table `Work done`, one row per check 1 to 6, columns `Check | Evidence | Result`. Evidence is a quoted line or `file:line` for a file, and the query and the URLs fetched for a web search. A row without evidence has the result `not done: <reason>` and counts in `not_covered` of the Coverage line.
+First a table `Work done`, one row per check 1 to 6, columns `Check | Evidence | Result`. Evidence is a quoted line or `file:line` for a file, and the query and the URLs fetched for a web search. For checks 2 and 3 the Evidence names the line ranges read; ranges that do not cover the whole file make the row `not done: partly read`. A row without evidence has the result `not done: <reason>` and counts in `not_covered` of the Coverage line.
 
 A numbered list of findings. Each item gives what is wrong, the source (quoted rule, record, file
 line or external URL), and how to fix it. If nothing passes the rules above, output `no findings`.

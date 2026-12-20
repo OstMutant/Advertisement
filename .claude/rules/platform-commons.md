@@ -126,7 +126,7 @@ Convention: 1-3 sentences on what the interface actually does. No `Port: <caller
 ## Hook and Port Implementation Rules
 
 <!-- #arch-embed:spi-implementation-rules -->
-**Port Implementation (`*PortImpl`, `Default*Port`):** same module as the port interface. Example: `org.ost.audit.services.DefaultAuditPort` delegates to `AuditLogRepository` and `AuditReadService` and adds only port-level concerns (transaction boundary, actor resolution, a hook cast).
+**Port Implementation (`*PortImpl`, `Default*Port`):** same module as the port interface. Example: `org.ost.audit.services.DefaultAuditPort` delegates to `AuditLogRepository` and `AuditReadService` and adds only port-level concerns (transaction boundary, a hook cast).
 
 **Hook Implementation (`*HookImpl`):** service module that implements the hook — `marketplace-orchestrator/spi` for Hooks needing only domain-port access, the adapter that owns the resource for the forwarder SPIs (table in `.claude/rules/marketplace-orchestrator.md`), in the package of the class that owns it, not necessarily `spi/`. Example: `org.ost.orchestrator.spi.CurrentActorHookImpl` calls `SessionActorHook.getCurrentActorId()`, implemented by `org.ost.marketplace.spi.SessionActorHookImpl` against `AuthContextService`.
 <!-- /#arch-embed -->

@@ -52,7 +52,7 @@ class TimelineViewTest {
         when(access.canView()).thenReturn(false);
         lenient().when(access.getCurrentUserId()).thenReturn(7L);
 
-        view.setVisible(true);
+        view.refreshOnTabSelect();
 
         verify(auditQueryService, never()).getTimelinePage(any(), any(), any(), anyInt(), anyInt());
         verify(auditQueryService, never()).countTimeline(any(), any());

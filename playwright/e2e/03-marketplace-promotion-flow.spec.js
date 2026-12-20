@@ -23,7 +23,7 @@
  *     -> the actor picker's search field keeps 255 of 300 typed characters -> the user logs in with
  *     the original password.
  *   - "adminEn creates categories and cities -- ...": discard in create, discard after save, a second
- *     save updates the created category without a duplicate, two categories and two cities in their lists.
+ *     save updates the created category without a duplicate, two categories and two cities in their lists, blank name and description refused under the field.
  *   - "adminEn edits a category -- ...": discard in edit, save with activity v2, restore from v1,
  *     outer breadcrumb, timeline created/updated entries with all 4 fields in the diff.
  *   - "adminEn edits a city -- ...": save with activity v2, restore from v1, outer breadcrumb.
@@ -104,6 +104,14 @@ async function seedTaxon(request, admin, type, { nameEn, descEn, nameUk, descUk 
   const key = await issueApiKeyViaApi(request, admin);
   const [id] = await seedTaxonsViaApi(request, key, type, [{ nameEn, descriptionEn: descEn, nameUk, descriptionUk: descUk }]);
   return id;
+}
+
+/** Fills the name and the description of a locale block with spaces and expects the required message under each field. */
+async function expectBlankTranslationRefused(content) {
+  await content.getByRole('textbox', { name: /name|назва/i }).fill('   ');
+  await expect(content.getByText('Name is required')).toBeVisible();
+  await content.getByRole('textbox', { name: /description|опис/i }).fill('   ');
+  await expect(content.getByText('Description is required')).toBeVisible();
 }
 
 // Section 3 helpers — taxon management
@@ -330,7 +338,7 @@ test.describe('Promotion flow', () => {
 
   // === Section 3: Reference Data — Category and city management ===
 
-  test('adminEn creates categories and cities — discard in create clears form, discard after save reverts to saved values, a second save updates the created category without a duplicate, both categories and both cities in their lists', async ({ pageAs, adminAccount, unique, runId }) => {
+  test('adminEn creates categories and cities — discard in create clears form, discard after save reverts to saved values, a second save updates the created category without a duplicate, both categories and both cities in their lists, blank name and description refused under the field', async ({ pageAs, adminAccount, unique, runId }) => {
     const cat1 = taxonData(unique, 'Electronics', 'Електроніка', 'Electronic devices and accessories', 'Електронні пристрої та аксесуари');
     const cat2 = taxonData(unique, 'Vehicles', 'Транспорт', 'Cars, motorcycles and other vehicles', 'Автомобілі, мотоцикли та інший транспорт');
     const city1 = taxonData(unique, 'Lviv', 'Львів', 'Western Ukraine cultural hub', 'Культурний центр Західної України');
@@ -355,6 +363,15 @@ test.describe('Promotion flow', () => {
       await expect(saveBtn).toBeDisabled({ timeout: 3000 });
       await expect(taxonLocaleContent(overlay).nth(0).getByRole('textbox', { name: /name|назва/i })).toHaveValue('', { timeout: 3000 });
       await screenshot(page, 'taxon-01-create-discard-cleared');
+      await closeTaxonOverlay(page);
+    });
+
+    await test.step('blank category name and description are refused under the field', async () => {
+      await categoryManagementView(page).getByRole('button', { name: /add new|додати/i }).click();
+      await waitForTaxonOverlay(page);
+      const overlay = categoryOverlay(page);
+      await expectBlankTranslationRefused(taxonLocaleContent(overlay).nth(0));
+      await overlay.getByRole('button', { name: /скинути зміни|discard changes/i }).click();
       await closeTaxonOverlay(page);
     });
 
@@ -411,6 +428,15 @@ test.describe('Promotion flow', () => {
       await expect(taxonRowName(page, city1.nameEn)).toBeVisible();
       await expect(taxonRowName(page, city2.nameEn)).toBeVisible();
       await screenshot(page, 'city-01-two-cities-in-list');
+    });
+
+    await test.step('blank city name and description are refused under the field', async () => {
+      await cityManagementView(page).getByRole('button', { name: /add new|додати/i }).click();
+      await waitForCityOverlay(page);
+      const overlay = cityOverlay(page);
+      await expectBlankTranslationRefused(taxonLocaleContent(overlay).nth(0));
+      await overlay.getByRole('button', { name: /скинути зміни|discard changes/i }).click();
+      await closeCityOverlay(page);
     });
   });
 

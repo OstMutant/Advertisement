@@ -78,7 +78,6 @@ public class TimelineView extends VerticalLayout {
         });
 
         settingsPaginationBinding.register(paginationBar, UserSettingsDto::getTimelinePageSize, this::refresh);
-        refresh();
     }
 
     @PreDestroy
@@ -86,10 +85,8 @@ public class TimelineView extends VerticalLayout {
         settingsPaginationBinding.unregister();
     }
 
-    @Override
-    public void setVisible(boolean visible) {
-        super.setVisible(visible);
-        if (visible) refresh();
+    public void refreshOnTabSelect() {
+        refresh();
     }
 
     private void refresh() {
