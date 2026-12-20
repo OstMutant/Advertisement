@@ -3,7 +3,7 @@ package org.ost.orchestrator.services;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.ost.orchestrator.util.OgMetadataCache;
+import org.ost.orchestrator.cache.PublicContentCacheInvalidator;
 import org.ost.orchestrator.util.TextNormalizationUtil;
 import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
 import org.ost.platform.advertisement.dto.AdvertisementSaveDto;
@@ -38,13 +38,12 @@ public class AdvertisementSaveService {
     private final TaxonAssignmentWriteService            taxonAssignmentWriteService;
     private final AttachmentSnapshotReaderService        attachmentSnapshotReaderService;
     private final AttachmentSoftDeleteService            attachmentSoftDeleteService;
-    private final SitemapService                        sitemapService;
     private final AuthorizationService                  authorizationService;
     private final ActorLookupService                    actorLookupService;
     private final StorageOrphanWarning                  storageOrphanWarning;
     private final AssistantWriteLimits                  assistantWriteLimits;
     private final CreationChannelService                creationChannelService;
-    private final OgMetadataCache<AdvertisementInfoDto> advertisementOgCache;
+    private final PublicContentCacheInvalidator publicContentCacheInvalidator;
 
     @SuppressWarnings("java:S4276")
     public Long save(@NonNull AdvertisementSaveDto dto, @NonNull Long actorId,
@@ -94,8 +93,7 @@ public class AdvertisementSaveService {
                     id, isNew, catIds.size());
             return id;
         });
-        sitemapService.invalidate();
-        advertisementOgCache.invalidate(savedId);
+        publicContentCacheInvalidator.changed(new EntityRef(EntityType.ADVERTISEMENT, savedId));
         return savedId;
     }
 
@@ -144,8 +142,7 @@ public class AdvertisementSaveService {
                 auditPortFactory.ifAvailable(p -> p.captureDeletion(id, snapshot, actorId));
             }
         });
-        sitemapService.invalidate();
-        advertisementOgCache.invalidate(id);
+        publicContentCacheInvalidator.changed(new EntityRef(EntityType.ADVERTISEMENT, id));
     }
 
     // Builds the editable snapshot of the given row: its category ids, city id and latest attachment snapshot id included.

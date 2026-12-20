@@ -39,7 +39,6 @@ No silent loss of typed text; a readable label for a removed author; shared link
   - **D. OG cache:** 1.3; `marketplace-app` unit tests; no Playwright.
   - **E. Starters:** 2.6, 2.9; unit and integration tests of `attachment-spring-boot-starter` and `audit-spring-boot-starter`.
   - **F. Script and trace:** 2.4 with the test of the script; 2.1 is a query trace only, no tests.
-- **Resume point (2026-12-19):** nothing committed, all changes staged. Next: node 5.2 and 5.3; group A: 2.11 (close without change, needs approval), 2.12 (reproduce first), 1.9 (needs approval); then `/deploy-and-run`, the affected Playwright specs and `/ci`.
 - **Group A plan (studied 2026-12-19, 1.1, 1.5, 2.7, 2.13 approved and written):**
   - 1.1: the tab listener of `AccountOverlay` asks with the existing unsaved-changes dialog when the form is dirty: it puts the selection back to the previous tab, then `EntityOverlaySupport.handleCancel(true, ...)` discards and switches. Keeping typed values per tab is rejected: it adds retained form state that closing the overlay does not have. Playwright step in the name-edit flow.
   - 1.5: the name field and its validator in `AccountNameFormModeHandler` use `SignUpDto.NAME_MAX_LENGTH` (the REST request already does); the length message takes the number as `{0}` in both languages. The field limit makes the message unreachable by typing, so Playwright checks the `maxlength` attribute.
@@ -68,24 +67,34 @@ No silent loss of typed text; a readable label for a removed author; shared link
 │   │   ├─ 1.7.1 The two classes move with `git mv`, their package line changes, and every use is fixed: 24 files import them from `services` today (`marketplace-app` 8, `marketplace-rest-api` 11, `integration-tests` 5) and 22 files of the orchestrator use them without an import because they share the package   ✅ 2026-12-18 both classes moved with `git mv` to `org.ost.orchestrator.exception`; 24 import lines in 21 files of the other modules fixed, and 20 orchestrator files that shared the package got an import
 │   │   ├─ 1.7.2 `marketplace-orchestrator.md` names the package beside `services`, `spi` and `util`   ✅ 2026-12-18 the rules file of the module names four packages: `services`, `spi`, `util` and `exception`
 │   │   └─ 1.7.3 Compilation of the reactor and the unit tests of the orchestrator and `ArchitectureRulesTest` pass; the Spring `AccessDeniedException` is never replaced   ✅ 2026-12-18 26 test classes pass (204 orchestrator, 256 REST adapter, 58 application tests, 0 failures); the module of the integration tests compiled and its 22 start-up tests ran; the Spring `AccessDeniedException` is untouched
-│   ├─ 1.8 Decide whether every in-memory cache of the application moves to the Spring cache abstraction (`@Cacheable` and `@CacheEvict` over one `CaffeineCacheManager`); study only, nothing is changed before the decision   ⬜
-│   │   ├─ 1.8.1 The measured sketch for the two Open Graph caches is the starting point: the cache class and its test (149 lines), 6 cache fields and 8 explicit `invalidate` calls go; 9 annotations, 2 lookup services, a cache manager, a constants class and a dependency come; the unit tests of the reset become Spring-context tests   ⬜
-│   │   ├─ 1.8.2 The other in-memory caches checked against it: the sitemap (15 minutes, one entry, explicit reset), the three client-document caches of the sign-in server (different lifetimes, in a starter that cannot see the orchestrator) and the in-memory counter (window taken from each limit definition)   ⬜
-│   │   └─ 1.8.3 Open points: the project rule "explicit over implicit" against a reset that lives in an annotation, the explicit reset of the sitemap cache as precedent, one lifetime per cache in a single manager, where each module would get the abstraction from; the outcome is a decision record or a closed note   ⬜
+│   ├─ 1.8 Decide whether every in-memory cache of the application moves to the Spring cache abstraction (`@Cacheable` and `@CacheEvict` over one `CaffeineCacheManager`); study only, nothing is changed before the decision   ✅ 2026-12-20 6 of 6
+│   │   ├─ 1.8.1 The measured sketch for the two Open Graph caches is the starting point: the cache class and its test (149 lines), 6 cache fields and 8 explicit `invalidate` calls go; 9 annotations, 2 lookup services, a cache manager, a constants class and a dependency come; the unit tests of the reset become Spring-context tests   ✅ 2026-12-20 answered: the annotations were shown as a draft and not taken
+│   │   ├─ 1.8.2 The other in-memory caches checked against it: the sitemap (15 minutes, one entry, explicit reset), the three client-document caches of the sign-in server (different lifetimes, in a starter that cannot see the orchestrator) and the in-memory counter (window taken from each limit definition)   ✅ 2026-12-20 checked: the sign-in caches and the counter stay as they are, the sitemap moves to the shared class
+│   │   ├─ 1.8.3 Open points: the project rule "explicit over implicit" against a reset that lives in an annotation, the explicit reset of the sitemap cache as precedent, one lifetime per cache in a single manager, where each module would get the abstraction from; the outcome is a decision record or a closed note   ✅ 2026-12-20 decided by the owner: no Spring cache annotations; recorded in the decision record of the Open Graph lookup
+│   │   ├─ 1.8.4 The public content caches in the orchestrator package `cache`: `PublicContentCache`, `PublicContentCacheConfig` and `PublicContentCacheInvalidator`, with their tests; a photo change now also rebuilds the sitemap   ✅ 2026-12-20 unit and integration tests and the full Playwright run (92, 6 skipped) passed
+│   │   ├─ 1.8.5 After the plan review: the caches are told after the commit, the sitemap entry is dropped by its key; the dependency comment of the orchestrator brought up to date   ✅ 2026-12-20 unit, integration and the full Playwright run pass
+│   │   └─ 1.8.6 The two decision records and the orchestrator rule file describe the new caches; an older gap stays: a profile preview loading while its user is saved can keep the old name for up to 5 minutes   ✅ 2026-12-20
 │   ├─ 1.9 The name edit form of the account refuses a name made only of spaces, as sign-up and the REST request do (@NotBlank); found while checking 1.5; group A, covered by a Playwright check   ✅ 2026-12-19 reproduced first (the step of spec 02 failed on a name of spaces), then an `isBlank` validator after `asRequired`; the step passes
 │   ├─ 1.10 The message `user.dialog.validation.name.length` takes its limit as `{0,number,#}` in both languages, as the category and city messages do (code review finding)   ✅ 2026-12-19 `{0,number,#}` in both files; spec 02 passes
 │   ├─ 1.11 The tab listener of `AccountOverlay` carries a one-line comment naming why the revert of the tab ends at the equal-section check (code review finding)   ✅ 2026-12-19 one comment line above the revert; no flag added; spec 02 passes
 │   ├─ 1.12 The category and city forms refuse a name or a description made only of spaces under the field, as the account name does (`LocaleTranslationForm.bindValidation`: required and length only today; the server already refuses a blank one after Save); group A, covered by a Playwright check   ✅ 2026-12-20 `isBlank` validators for the name and the description, the messages are the existing required ones; two steps of spec 03 (category and city form) pass, 15 passed; the gap was not reproduced on the old code first, as it was for 1.9
-│   └─ 1.13 A single-line text (a name, a title, a label, a pasted address) is stored with the whitespace at its ends stripped, through one utility in `marketplace-orchestrator` called at the entry of its services, as the checks of rights are placed there (improvement-111); a password, a description and any multi-line text stay as typed (a password is hashed as typed by an earlier decision); a field with a strict pattern keeps refusing a padded value   ✅ 2026-12-20 9 of 9
-│       ├─ 1.13.1 The utility `TextNormalizationUtil` in `org.ost.orchestrator.util`: `stripEdges` for a required text and `stripEdgesOrNull` for an optional one, both with `strip()`; its unit test beside `OgMetadataCacheTest`   ✅ 2026-12-20 `TextNormalizationUtil` in `org.ost.orchestrator.util`, 6 unit tests pass
-│       ├─ 1.13.2 User: `UserProfileService.save` and `register` strip the name; the `trim()` of `UserService.register` in the starter goes, so one place holds the rule; unit tests, the registration tests of the starter checked   ✅ 2026-12-20 the name is stripped in `UserProfileService.save` and `register`; the `trim()` of the user starter is gone; 2 unit tests; the 1720 integration tests pass
-│       ├─ 1.13.3 Taxon: `TaxonCatalogService.create` and `update` strip the name of every locale, the description stays as typed; unit tests   ✅ 2026-12-20 the name of every locale is stripped in `TaxonCatalogService.create` and `update`, the description stays as typed; 2 unit tests
-│       ├─ 1.13.4 Advertisement: `AdvertisementSaveService.save` strips the title; unit test   ✅ 2026-12-20 the title is stripped in `AdvertisementSaveService.save`; unit test
-│       ├─ 1.13.5 API key: `ApiKeyManagementService.create` strips the label through the optional method; unit test   ✅ 2026-12-20 the label is stripped through the optional method; unit test
-│       ├─ 1.13.6 Attachment: `AttachmentMediaService.addVideo` and `addVideoTemp` strip the address (a pasted address with a space at the end is refused today); unit test   ✅ 2026-12-20 the address is stripped in `AttachmentMediaService.addVideo` and `addVideoTemp`; 2 unit tests (the class had none)
-│       ├─ 1.13.7 Not changed, checked: a password (as typed), descriptions, the `about` text, a comment, the contact fields of the provider profile and the contact (phone, Telegram, Viber) which keep refusing a padded value by their patterns   ✅ 2026-12-20 checked: a password is hashed as typed (covered by its own test), the phone, Telegram and Viber fields have anchored patterns, the other texts are left as typed
-│       ├─ 1.13.8 In `.claude/rules/marketplace-orchestrator.md` the sentence about the `util` package says the instances, if any, are declared in the autoconfiguration, and a new item names `TextNormalizationUtil` and the services that call it; no line in the class-patterns rules, the rule has one home   ✅ 2026-12-20
-│       └─ 1.13.9 The decision recorded by changing the orchestrator's record on the rules of the service boundary, not by a new record: its title names text normalization, its Decision is a list without the enumerations of services, a new `Text` item, a Context sentence, a rejected alternative, a History line; the architecture files and the index regenerated   ✅ 2026-12-20
+│   ├─ 1.13 A single-line text (a name, a title, a label, a pasted address) is stored with the whitespace at its ends stripped, through one utility in `marketplace-orchestrator` called at the entry of its services, as the checks of rights are placed there (improvement-111); a password, a description and any multi-line text stay as typed (a password is hashed as typed by an earlier decision); a field with a strict pattern keeps refusing a padded value   ✅ 2026-12-20 10 of 10
+│   │   ├─ 1.13.1 The utility `TextNormalizationUtil` in `org.ost.orchestrator.util`: `stripEdges` for a required text and `stripEdgesOrNull` for an optional one, both with `strip()`; its unit test beside `OgMetadataCacheTest`   ✅ 2026-12-20 `TextNormalizationUtil` in `org.ost.orchestrator.util`, 6 unit tests pass
+│   │   ├─ 1.13.2 User: `UserProfileService.save` and `register` strip the name; the `trim()` of `UserService.register` in the starter goes, so one place holds the rule; unit tests, the registration tests of the starter checked   ✅ 2026-12-20 the name is stripped in `UserProfileService.save` and `register`; the `trim()` of the user starter is gone; 2 unit tests; the 1720 integration tests pass
+│   │   ├─ 1.13.3 Taxon: `TaxonCatalogService.create` and `update` strip the name of every locale, the description stays as typed; unit tests   ✅ 2026-12-20 the name of every locale is stripped in `TaxonCatalogService.create` and `update`, the description stays as typed; 2 unit tests
+│   │   ├─ 1.13.4 Advertisement: `AdvertisementSaveService.save` strips the title; unit test   ✅ 2026-12-20 the title is stripped in `AdvertisementSaveService.save`; unit test
+│   │   ├─ 1.13.5 API key: `ApiKeyManagementService.create` strips the label through the optional method; unit test   ✅ 2026-12-20 the label is stripped through the optional method; unit test
+│   │   ├─ 1.13.6 Attachment: `AttachmentMediaService.addVideo` and `addVideoTemp` strip the address (a pasted address with a space at the end is refused today); unit test   ✅ 2026-12-20 the address is stripped in `AttachmentMediaService.addVideo` and `addVideoTemp`; 2 unit tests (the class had none)
+│   │   ├─ 1.13.7 Not changed, checked: a password (as typed), descriptions, the `about` text, a comment, the contact fields of the provider profile and the contact (phone, Telegram, Viber) which keep refusing a padded value by their patterns   ✅ 2026-12-20 checked: a password is hashed as typed (covered by its own test), the phone, Telegram and Viber fields have anchored patterns, the other texts are left as typed
+│   │   ├─ 1.13.8 In `.claude/rules/marketplace-orchestrator.md` the sentence about the `util` package says the instances, if any, are declared in the autoconfiguration, and a new item names `TextNormalizationUtil` and the services that call it; no line in the class-patterns rules, the rule has one home   ✅ 2026-12-20
+│   │   ├─ 1.13.9 The decision recorded by changing the orchestrator's record on the rules of the service boundary, not by a new record: its title names text normalization, its Decision is a list without the enumerations of services, a new `Text` item, a Context sentence, a rejected alternative, a History line; the architecture files and the index regenerated   ✅ 2026-12-20
+│   │   └─ 1.13.10 The advertisement title field shows the required-title message under the field for a title of only spaces; today the save is refused by the port's validation and shown as a notification. One validator as on the profile name field, and a Playwright step. Nothing else changes: `@NotBlank` already refuses every text that `strip` would empty (checked in the validator's code), so the code review finding about wide whitespace does not hold. Approved by the owner   ✅ 2026-12-20 full Playwright passed
+│   └─ 1.14 A list request with a wrong filter is answered with the errors per field again (code review finding: the limit on the page number sends these errors to another handler, which joins them into one message). Approved by the owner   ✅ 2026-12-20 5 of 5
+│       ├─ 1.14.1 `ApiExceptionHandler.handleMethodValidation`: when the failed parameters include an object with field errors, answer `ValidationErrorResponse` (a failed plain parameter under its name), otherwise the joined message as now; the field map is built by one private method shared with `handleValidation`; both answer types named for the 400 in the API description   ✅ 2026-12-20 unit, integration and Playwright tests passed
+│       ├─ 1.14.2 Tests: the handler unit test, one integration request with a title filter of 256 characters on the advertisement list, the same request as a Playwright test in `09-rest-api-swagger.spec.js`   ✅ 2026-12-20 all three pass
+│       ├─ 1.14.3 The decision record of the list filters names both validation exceptions, through `/record-decision`   ✅ 2026-12-20
+│       ├─ 1.14.4 Not changed, checked: an author without a name cannot have a provider profile (a user who owns a profile is never removed), a name over 100 characters was never storable, the raised meta line of a card keeps the e-mail hint of the author   ✅ 2026-12-20
+│       └─ 1.14.5 Documentation sync of the uncommitted changes: the invalidator class comment, the `cache` package in the orchestrator README, the headers of the two changed Playwright files; with it the import order of `ApiExceptionHandler`. Approved by the owner   ✅ 2026-12-20 approved by the owner and applied
 ├─ 2. To verify first, change only if it holds
 │   ├─ 2.1 Inactive tabs load their data only when first shown (trace the queries at the first load of an administrator)   ✅ 2026-12-20 3 of 3
 │   │   ├─ 2.1.1 Measure: the statement log of the database is turned on for one run of the setup test (administrator sign-in and first page), then turned off   ✅ 2026-12-20 measured with the setup test; the statement log is off again
@@ -101,13 +110,13 @@ No silent loss of typed text; a readable label for a removed author; shared link
 │   ├─ 2.9 `DefaultAuditPort.resolveActor` falls back to the current actor although every capture method takes a non-null actor: check all capture methods, then remove the fallback   ✅ 2026-12-18 the fallback and the `CurrentActorHook` dependency of `DefaultAuditPort` removed; the hook stays for the attachment starter; the audit decision record and the two rules lines that named actor resolution are corrected (2026-12-19)
 │   ├─ 2.10 `FeedbackService` looks the author name up twice for one moderation queue page (list and count): check the body of the lookup, then share the result   ✅ 2026-12-18 holds as measured, no change: the lookup is one query on the account table, run once for the list and once for the count and only when the author name filter is set; the list-and-count pair mirrors the advertisement port by a recorded decision of the module, so sharing the result would mean one port method for both, against that convention
 │   ├─ 2.11 The date fields of the query blocks carry the same test ids (`query-created-start` and the three others) in every tab, and all tabs are in the page at once: whether an area prefix on the ids is worth it, as the tests already narrow by the query block   ✅ 2026-12-19 no change: every use of the ids goes through `setDateRange`, which narrows by the query block; duplicate test ids are allowed by the recorded convention and chaining comes before a new id
-│   ├─ 2.12 The Tab trap of the overlays (`FocusTrapUtil`) does not see key presses inside a cross-origin iframe: reproduce it with an embedded YouTube video, then fix it (focus guards or a document-level focus check) and cover it with a Playwright step   ✅ 2026-12-20 moved to [improvement-281](improvement-281-replace-the-custom-attachment-gallery-and-lightbox-with-a-maintained-component-or-drop-the-embedded-iframe.md) (node 3.7) with the other gallery work; the reproduction is kept there
+│   ├─ 2.12 The Tab trap of the overlays (`FocusTrapUtil`) does not see key presses inside a cross-origin iframe: reproduce it with an embedded YouTube video, then fix it (focus guards or a document-level focus check) and cover it with a Playwright step   ✅ 2026-12-20 moved to [improvement-281](../../tasks/improvement-281-replace-the-custom-attachment-gallery-and-lightbox-with-a-maintained-component-or-drop-the-embedded-iframe.md) (node 3.7) with the other gallery work; the reproduction is kept there
 │   │   ├─ 2.12.1 Reproduce: the Tab and Shift+Tab loop that spec 05 runs on the video lightbox (one local helper, shared) runs on the YouTube lightbox too; expected to fail with the focus outside the lightbox, the measured element is recorded   ✅ 2026-12-19 reproduced: with focus on a button inside the cross-origin embed (an empty embed page has nothing to focus, so the test serves one button), the next Tab leaves the lightbox, `document.activeElement` is the `BODY` (`focus after Tab`, expected inside, received `outside: BODY`); fails on both attempts; the video lightbox step with the extracted helper passes; the red step was taken out of spec 05 afterwards so that the suite stays green, its code and result are in improvement-281
 │   │   ├─ 2.12.2 Fix by the measurement, after the options are put to the owner (focus guards, a document-level focus check, an inert background, the iframe taken out of the tab order)   ✅ 2026-12-20 moved to improvement-281 (node 3.7)
 │   │   └─ 2.12.3 The same step passes after the fix; spec 05 and the other specs that open a lightbox pass   ✅ 2026-12-20 moved to improvement-281 (node 3.3)
 │   └─ 2.13 The name and description fields of `LocaleTranslationForm` take their limits from `TaxonTranslationDto.NAME_MAX_LENGTH` and `DESCRIPTION_MAX_LENGTH` (added by 1.6) instead of the numbers 255 and 2000; group A, no behaviour change   ✅ 2026-12-19 the fields and the four messages take the limits of the DTO constants; the full Playwright run passes (90 passed, spec 03 included in the green rerun)
 ├─ 3. Not taken: the duplicated pass decoder (deliberate, covered by the parity test), the factory boilerplate (accepted cost), `updated_at` without a default in the advertisement and provider profile tables (the recently-changed index sorts nulls last, so the column is nullable on purpose)
-├─ 4. Closing the task (Operational notes, full suite, move to completed, BACKLOG row, archive, counters)   ⬜
+├─ 4. Closing the task (Operational notes, full suite, move to completed, BACKLOG row, archive, counters)   ✅ 2026-12-20 unit, integration and full Playwright runs pass; the two leftovers are in the deferred list
 └─ 5 Plan review on the owner's request ✅ 2026-12-19 5 of 5
     ├─ 5.1 Rule "Plan review on request", `plan-approval-reviewer` agent (reading by Haiku helpers), `/review-plan` command, index rows, regenerated architecture map   ✅ 2026-12-19 written, the plan is shown with one question and the review runs only when the owner asks
     ├─ 5.2 Verify in a new session that the hook lets the `plan-approval-reviewer` dispatch through without a prompt and still asks for any other   ✅ 2026-12-19 dropped: the hook exception is removed, the owner's request for the review is the approval of the dispatch
@@ -118,14 +127,14 @@ No silent loss of typed text; a readable label for a removed author; shared link
 
 ## Related
 
-- [improvement-279](improvement-279-e2e-test-refactoring-and-selective-runs.md): the tests this task adds or changes follow it.
+- [improvement-279](../../tasks/improvement-279-e2e-test-refactoring-and-selective-runs.md): the tests this task adds or changes follow it.
 - The decision records of the marketplace-app module (find them through `.claude/nav/adr-index.md`): the account overlay and the cache of the sitemap.
 
 ## Operational notes
-- token_cost_review: 162967
+- token_cost_review: 2819261
 - token_cost_research: n/a
-- token_cost_verification: 69079
-- review_signal_ratio: n/a
+- token_cost_verification: 381286
+- review_signal_ratio: 3 / 6
 - context_loading_task_type: n/a
 - context_loading_consulted: n/a
 - context_loading_matched: n/a
@@ -133,8 +142,8 @@ No silent loss of typed text; a readable label for a removed author; shared link
 - flows_chosen: n/a
 - flows_matched: n/a
 - haiku_decomposition_used: yes
-- haiku_decomposition_dispatch_count: 45
-- haiku_decomposition_rework_needed: 6 / 45
+- haiku_decomposition_dispatch_count: 74
+- haiku_decomposition_rework_needed: 7 / 74
 - adrs_referenced: ADR-108 (marketplace-app), ADR-080 (marketplace-app), ADR-076 (marketplace-app), ADR-059 (marketplace-app), ADR-011 (marketplace-orchestrator), ADR-007 (.claude), ADR-001 (audit-spring-boot-starter), ADR-007 (marketplace-orchestrator), ADR-018 (marketplace-app)
 
 ### Agent calls
@@ -187,6 +196,50 @@ No silent loss of typed text; a readable label for a removed author; shared link
 - README rows for the review agent and command | subagent_type=general-purpose model=haiku | tokens=68361 | tool_uses=7 | duration_s=61 | mode=background | batch=B8
 - flows rows for the review agent and command | subagent_type=general-purpose model=haiku | tokens=67353 | tool_uses=4 | duration_s=74 | mode=background | batch=B8
 - verification of the rename | subagent_type=general-purpose model=haiku | tokens=69079 | tool_uses=6 | duration_s=35 | mode=background | batch=solo
+- Review the fix plan | subagent_type=plan-approval-reviewer | tokens=52998 | tool_uses=12 | duration_s=58 | mode=foreground | batch=solo
+- Fix name length message format | subagent_type=general-purpose model=haiku | tokens=67035 | tool_uses=5 | duration_s=27 | mode=background | batch=solo
+- Add tab revert comment | subagent_type=general-purpose model=haiku | tokens=69059 | tool_uses=3 | duration_s=26 | mode=background | batch=solo
+- Reword the review dispatch approval | subagent_type=general-purpose model=haiku | tokens=80883 | tool_uses=8 | duration_s=32 | mode=background | batch=solo
+- Review the ADR record plan | subagent_type=plan-approval-reviewer | tokens=57855 | tool_uses=17 | duration_s=69 | mode=foreground | batch=solo
+- Write the plan review decision record | subagent_type=general-purpose model=haiku | tokens=83740 | tool_uses=6 | duration_s=43 | mode=background | batch=solo
+- Review the ADR-059 change plan | subagent_type=plan-approval-reviewer | tokens=78613 | tool_uses=17 | duration_s=94 | mode=foreground | batch=solo
+- Apply the ADR-059 change and mark node 1.3.6 | subagent_type=general-purpose model=haiku | tokens=98255 | tool_uses=11 | duration_s=66 | mode=background | batch=solo
+- Review the audit ADR-001 change plan | subagent_type=plan-approval-reviewer | tokens=46559 | tool_uses=13 | duration_s=71 | mode=foreground | batch=solo
+- Apply the audit ADR-001 change and rule lines | subagent_type=general-purpose model=haiku | tokens=96492 | tool_uses=12 | duration_s=72 | mode=background | batch=solo
+- Tighten the reviewer's mandatory reads | subagent_type=general-purpose model=haiku | tokens=67936 | tool_uses=5 | duration_s=49 | mode=background | batch=solo
+- Review the lightbox reproduction plan | subagent_type=plan-approval-reviewer | tokens=90719 | tool_uses=16 | duration_s=86 | mode=foreground | batch=solo
+- Add the YouTube lightbox focus step | subagent_type=general-purpose model=haiku | tokens=89624 | tool_uses=6 | duration_s=41 | mode=background | batch=solo
+- Review the focus trap fix options | subagent_type=plan-approval-reviewer | tokens=102771 | tool_uses=17 | duration_s=100 | mode=foreground | batch=solo
+- Remove the red YouTube focus step from spec 05 | subagent_type=general-purpose model=haiku | tokens=86061 | tool_uses=6 | duration_s=30 | mode=background | batch=solo
+- Review the 1.12 blank translation plan | subagent_type=plan-approval-reviewer | tokens=131831 | tool_uses=25 | duration_s=92 | mode=foreground | batch=solo
+- Add blank validators to the taxon locale form | subagent_type=general-purpose model=haiku | tokens=73081 | tool_uses=4 | duration_s=32 | mode=background | batch=solo
+- Add blank translation checks to spec 03 | subagent_type=general-purpose model=haiku | tokens=89285 | tool_uses=7 | duration_s=32 | mode=background | batch=solo
+- Review the 1.13 trim plan | subagent_type=plan-approval-reviewer | tokens=117942 | tool_uses=25 | duration_s=93 | mode=foreground | batch=solo
+- Review the 1.13 orchestrator plan | subagent_type=plan-approval-reviewer | tokens=112796 | tool_uses=26 | duration_s=128 | mode=foreground | batch=solo
+- Add InputTextUtil and its test | subagent_type=general-purpose model=haiku | tokens=76587 | tool_uses=4 | duration_s=38 | mode=background | batch=solo
+- Add API key label stripping tests | subagent_type=general-purpose model=haiku | tokens=74952 | tool_uses=4 | duration_s=32 | mode=background | batch=solo
+- Add advertisement title stripping test | subagent_type=general-purpose model=haiku | tokens=83720 | tool_uses=2 | duration_s=37 | mode=background | batch=solo
+- Add attachment media service tests | subagent_type=general-purpose model=haiku | tokens=81106 | tool_uses=6 | duration_s=53 | mode=background | batch=solo
+- Add user profile stripping tests | subagent_type=general-purpose model=haiku | tokens=88759 | tool_uses=8 | duration_s=67 | mode=background | batch=solo
+- Add taxon stripping tests | subagent_type=general-purpose model=haiku | tokens=87853 | tool_uses=8 | duration_s=65 | mode=background | batch=solo
+- Rename the utility and add its calls in the orchestrator | subagent_type=general-purpose model=haiku | tokens=112192 | tool_uses=31 | duration_s=240 | mode=background | batch=solo
+- Review the ADR-007 amendment plan | subagent_type=plan-approval-reviewer | tokens=103188 | tool_uses=17 | duration_s=83 | mode=foreground | batch=solo
+- Apply the ADR-007 change and regenerate the index | subagent_type=general-purpose model=haiku | tokens=105658 | tool_uses=28 | duration_s=544 | mode=background | batch=solo
+- Name the normalization utility in orchestrator rules | subagent_type=general-purpose model=haiku | tokens=84181 | tool_uses=6 | duration_s=36 | mode=foreground | batch=solo
+- Review the lazy tab loading plan | subagent_type=plan-approval-reviewer | tokens=160750 | tool_uses=31 | duration_s=134 | mode=foreground | batch=solo
+- Update view pattern docs and ADR-018 | subagent_type=general-purpose model=haiku | tokens=71757 | tool_uses=11 | duration_s=105 | mode=background | batch=solo
+- Adjust the view unit tests | subagent_type=general-purpose model=haiku | tokens=86768 | tool_uses=12 | duration_s=146 | mode=background | batch=solo
+- Load tab lists when the tab is selected | subagent_type=general-purpose model=haiku | tokens=105616 | tool_uses=27 | duration_s=183 | mode=background | batch=solo
+- Remove the loaded flag from the tab views | subagent_type=general-purpose model=haiku | tokens=92366 | tool_uses=23 | duration_s=183 | mode=foreground | batch=solo
+- Review the ADR-059 change | subagent_type=plan-approval-reviewer | tokens=185802 | tool_uses=37 | duration_s=218 | mode=background | batch=solo
+- Code review | subagent_type=deep-review-orchestrator | tokens=92519 | tool_uses=13 | duration_s=405 | mode=background | batch=solo
+- Review the blank names plan | subagent_type=plan-approval-reviewer | tokens=192652 | tool_uses=41 | duration_s=3208 | mode=background | batch=solo
+- Add blank title check and test | subagent_type=claude model=haiku | tokens=66915 | tool_uses=6 | duration_s=46 | mode=foreground | batch=solo
+- Return field errors for list filters | subagent_type=claude model=haiku | tokens=85181 | tool_uses=13 | duration_s=63 | mode=foreground | batch=solo
+- Check orchestrator javadoc and pom | subagent_type=claude model=haiku | tokens=149778 | tool_uses=23 | duration_s=90 | mode=background | batch=solo
+- Check app, REST and test javadoc | subagent_type=claude model=haiku | tokens=82443 | tool_uses=10 | duration_s=1316 | mode=background | batch=solo
+- Apply five comment and import fixes | subagent_type=claude model=haiku | tokens=88937 | tool_uses=14 | duration_s=57 | mode=foreground | batch=solo
+- deep review lenses and verification (dispatched by deep-review-orchestrator, seven calls) | subagent_type=mixed | tokens=1209285 | tool_uses=151 | duration_s=522 | mode=foreground | batch=1,2,solo
 
 ### Script/command runs
 - build-and-test.sh --no-unit --no-integration | duration_s=110 | mode=foreground | result=pass
@@ -212,6 +265,26 @@ No silent loss of typed text; a readable label for a removed author; shared link
 - scripts/playwright.sh lint after the fix | duration_s=12 | mode=unrecorded | result=pass
 - docs/architecture/scripts/generate-architecture-model.sh | duration_s=n/a (over 300, moved to the background) | mode=background | result=pass
 - docs/architecture/scripts/check-architecture-model-freshness.sh | duration_s=n/a | mode=foreground | result=pass
+- scripts/build-and-test.sh --unit --integration --sandbox (final run) | duration_s=716 | mode=background | result=pass (1420 unit, 1721 integration)
+- scripts/deploy-and-run.sh (final run) | duration_s=137 | mode=background | result=pass
+- scripts/playwright.sh e2e --full --ux (final run) | duration_s=709 | mode=background | result=pass (93 passed, 6 skipped)
 
 ### Commands used
 - /check-architecture-map | uses=1 | failed=0 | note=confirmed the regenerated map matches the generator
+- /deep-review | uses=2 | failed=0 | note=found the unmarked task nodes; no code defect in the cache work
+- /code-review | uses=2 | failed=0 | note=found real defects, one claim about blank names did not hold
+- /review-plan | uses=13 | failed=0 | note=disproved the premise of the blank-name plan; one run took 53 minutes
+- /record-decision | uses=8 | failed=0 | note=n/a
+- /sync-docs | uses=2 | failed=0 | note=found four stale comments and descriptions
+- /new-task | uses=1 | failed=0 | note=n/a
+
+### Coverage
+- review | scope=blank wide-whitespace title and sign-up name | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=5 | rejected=0 | corrected=0 | level=n/a
+- review | scope=ADR-059 update for the public content cache | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=7 | rejected=0 | corrected=0 | level=n/a
+- review | scope=uncommitted changes (git diff HEAD) | in_scope=23 | covered=23 | not_covered=0 | not_covered_list=none | confirmed=1 | rejected=0 | corrected=0 | level=n/a
+- sync-docs | scope=uncommitted changes | in_scope=28 | covered=27 | not_covered=1 | not_covered_list=per-function headers of the other functions of advertisement.flow.js (outside the change) | confirmed=n/a | rejected=n/a | corrected=4 | level=n/a
+
+### Review angle yield
+- dry-kiss-yagni | survived=0 | total_candidates=0 | tokens=348075
+- solid | survived=0 | total_candidates=0 | tokens=344817
+- precedent | survived=1 | total_candidates=1 | tokens=436407

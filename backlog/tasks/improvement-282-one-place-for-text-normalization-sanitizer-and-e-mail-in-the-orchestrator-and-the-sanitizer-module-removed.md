@@ -44,7 +44,7 @@ Research and a decision with the owner first; each part is a separate step.
 
 ## Related
 
-- [improvement-280](improvement-280-outside-review-remarks-tab-switch-deleted-author-og-cache-restore-privilege-check.md) node 1.13: the utility for single-line text in the orchestrator, the place chosen there.
+- [improvement-280](../completed/tasks/improvement-280-outside-review-remarks-tab-switch-deleted-author-og-cache-restore-privilege-check.md) node 1.13: the utility for single-line text in the orchestrator, the place chosen there.
 - [improvement-111](../completed/tasks/improvement-111-authorization-enforced-in-ui-only-not-at-service-boundary.md): why the checks of rights sit in the orchestrator, the choke point every write passes through, and the residual gap that was accepted.
 - [improvement-175](../completed/tasks/improvement-175-shared-sanitizer-stale-id-delete-race.md): why the sanitizer is one shared module.
 - Decision records: how user e-mails are stored (lower case, the schema check, the type in the port), and where the checks of rights live.

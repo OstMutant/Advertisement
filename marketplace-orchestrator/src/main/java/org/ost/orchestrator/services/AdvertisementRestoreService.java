@@ -3,9 +3,8 @@ package org.ost.orchestrator.services;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.ost.orchestrator.cache.PublicContentCacheInvalidator;
 import org.ost.orchestrator.exception.AdvertisementOwnerDeletedException;
-import org.ost.orchestrator.util.OgMetadataCache;
-import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
 import org.ost.platform.advertisement.dto.AdvertisementSnapshotDto;
 import org.ost.platform.advertisement.dto.DeletedAdvertisementDto;
 import org.ost.platform.advertisement.spi.AdvertisementPort;
@@ -41,13 +40,11 @@ public class AdvertisementRestoreService {
     private final AttachmentSoftDeleteService         attachmentSoftDeleteService;
     private final AttachmentMediaService              attachmentMediaService;
     private final TaxonAssignmentWriteService         taxonAssignmentWriteService;
-    private final SitemapService                      sitemapService;
-    private final OgMetadataCache<AdvertisementInfoDto> advertisementOgCache;
+    private final PublicContentCacheInvalidator publicContentCacheInvalidator;
 
     public void restore(@NonNull Long advertisementId, @NonNull Long snapshotId, @NonNull Long actingUserId) {
         tx.executeWithoutResult(status -> restoreInTransaction(advertisementId, snapshotId, actingUserId));
-        sitemapService.invalidate();
-        advertisementOgCache.invalidate(advertisementId);
+        publicContentCacheInvalidator.changed(new EntityRef(EntityType.ADVERTISEMENT, advertisementId));
     }
 
     public boolean isAvailable() {

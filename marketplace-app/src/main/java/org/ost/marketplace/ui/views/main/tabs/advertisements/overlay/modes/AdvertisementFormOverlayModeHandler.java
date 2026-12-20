@@ -400,6 +400,7 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
         );
         binder.getBinder().forField(titleField)
                 .asRequired(getValue(ADVERTISEMENT_OVERLAY_VALIDATION_TITLE_REQUIRED))
+                .withValidator(value -> !value.isBlank(), getValue(ADVERTISEMENT_OVERLAY_VALIDATION_TITLE_REQUIRED))
                 .withValidator(new StringLengthValidator(
                         getValue(ADVERTISEMENT_OVERLAY_VALIDATION_TITLE_LENGTH), 1, 255))
                 .bind(AdvertisementEditDto::getTitle, AdvertisementEditDto::setTitle);

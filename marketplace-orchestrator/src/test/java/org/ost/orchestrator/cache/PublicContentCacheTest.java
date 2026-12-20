@@ -1,5 +1,6 @@
-package org.ost.orchestrator.util;
+package org.ost.orchestrator.cache;
 
+import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
@@ -7,17 +8,23 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
+import org.ost.platform.core.model.EntityRef;
+import org.ost.platform.core.model.EntityType;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class OgMetadataCacheTest {
+class PublicContentCacheTest {
 
     private static final Long ID = 1L;
     private static final Long OTHER_ID = 2L;
 
+    private static PublicContentCache<Long, Optional<String>> cache() {
+        return new PublicContentCache<>(Duration.ofMinutes(5), 500, (cache, ref) -> cache.invalidate(ref.entityId()));
+    }
+
     @Test
     void find_secondRead_comesFromTheCache() {
-        OgMetadataCache<String> cache = new OgMetadataCache<>();
+        PublicContentCache<Long, Optional<String>> cache = cache();
         AtomicInteger loads = new AtomicInteger();
         Function<Long, Optional<String>> loader = id -> {
             loads.incrementAndGet();
@@ -33,7 +40,7 @@ class OgMetadataCacheTest {
 
     @Test
     void find_afterInvalidate_loadsAgain() {
-        OgMetadataCache<String> cache = new OgMetadataCache<>();
+        PublicContentCache<Long, Optional<String>> cache = cache();
         AtomicInteger loads = new AtomicInteger();
         Function<Long, Optional<String>> loader = id -> {
             loads.incrementAndGet();
@@ -49,7 +56,7 @@ class OgMetadataCacheTest {
 
     @Test
     void find_absentEntry_isCachedOnTheSecondRead() {
-        OgMetadataCache<String> cache = new OgMetadataCache<>();
+        PublicContentCache<Long, Optional<String>> cache = cache();
         AtomicInteger loads = new AtomicInteger();
         Function<Long, Optional<String>> loader = id -> {
             loads.incrementAndGet();
@@ -66,7 +73,7 @@ class OgMetadataCacheTest {
 
     @Test
     void find_afterInvalidate_absentEntryIsLoadedAgain() {
-        OgMetadataCache<String> cache = new OgMetadataCache<>();
+        PublicContentCache<Long, Optional<String>> cache = cache();
         cache.find(ID, id -> Optional.empty());
         cache.invalidate(ID);
 
@@ -77,7 +84,7 @@ class OgMetadataCacheTest {
 
     @Test
     void invalidate_ofOneId_keepsTheOtherId() {
-        OgMetadataCache<String> cache = new OgMetadataCache<>();
+        PublicContentCache<Long, Optional<String>> cache = cache();
         Map<Long, Integer> calls = new HashMap<>();
         Function<Long, Optional<String>> loader = id -> {
             calls.merge(id, 1, Integer::sum);
@@ -95,7 +102,7 @@ class OgMetadataCacheTest {
 
     @Test
     void invalidateAll_loadsEveryIdAgain() {
-        OgMetadataCache<String> cache = new OgMetadataCache<>();
+        PublicContentCache<Long, Optional<String>> cache = cache();
         Map<Long, Integer> calls = new HashMap<>();
         Function<Long, Optional<String>> loader = id -> {
             calls.merge(id, 1, Integer::sum);
@@ -109,5 +116,15 @@ class OgMetadataCacheTest {
         cache.find(OTHER_ID, loader);
 
         assertThat(calls).containsEntry(ID, 2).containsEntry(OTHER_ID, 2);
+    }
+
+    @Test
+    void changed_appliesTheRuleOfTheCache() {
+        PublicContentCache<Long, Optional<String>> cache = cache();
+        cache.find(ID, id -> Optional.of("old"));
+
+        cache.changed(new EntityRef(EntityType.ADVERTISEMENT, ID));
+
+        assertThat(cache.find(ID, id -> Optional.of("new"))).contains("new");
     }
 }

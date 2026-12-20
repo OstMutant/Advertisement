@@ -1,5 +1,8 @@
 package org.ost.restapi.api.error;
 
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import org.ost.orchestrator.exception.AccessDeniedException;
 import org.ost.platform.apikey.model.ApiKeyAlreadyRevokedException;
 import org.ost.platform.core.EditWindowClosedException;
@@ -20,6 +23,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
+import org.springframework.validation.method.ParameterErrors;
+import org.springframework.validation.method.ParameterValidationResult;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -27,9 +32,12 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 
+import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** Maps the exceptions of the external REST API's controllers to HTTP statuses; scoped to {@code org.ost.restapi.api}, so Vaadin's own error handling is untouched. */
 @RestControllerAdvice(basePackages = "org.ost.restapi.api")
@@ -132,17 +140,21 @@ public class ApiExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ValidationErrorResponse handleValidation(MethodArgumentNotValidException ex) {
-        return new ValidationErrorResponse(ex.getBindingResult().getFieldErrors().stream()
-                .collect(Collectors.toMap(FieldError::getField, fe -> fe.getDefaultMessage() != null ? fe.getDefaultMessage() : "invalid", (a, b) -> a)));
+        return new ValidationErrorResponse(toFieldMessages(ex.getBindingResult().getFieldErrors().stream()));
     }
 
     @ExceptionHandler(HandlerMethodValidationException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public ErrorResponse handleMethodValidation(HandlerMethodValidationException ex) {
-        return new ErrorResponse(ex.getAllErrors().stream()
-                .map(MessageSourceResolvable::getDefaultMessage)
-                .filter(Objects::nonNull)
-                .collect(Collectors.joining("; ")));
+    @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(oneOf = {ValidationErrorResponse.class, ErrorResponse.class})))
+    public Object handleMethodValidation(HandlerMethodValidationException ex) {
+        List<ParameterValidationResult> results = ex.getParameterValidationResults();
+        if (results.stream().noneMatch(ParameterErrors.class::isInstance)) {
+            return new ErrorResponse(ex.getAllErrors().stream()
+                    .map(MessageSourceResolvable::getDefaultMessage)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.joining("; ")));
+        }
+        return new ValidationErrorResponse(toFieldMessages(results.stream().flatMap(ApiExceptionHandler::toFieldErrors)));
     }
 
     @ExceptionHandler(PatchValidationException.class)
@@ -167,5 +179,18 @@ public class ApiExceptionHandler {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ErrorResponse handleIllegalArgument(IllegalArgumentException ex) {
         return new ErrorResponse(ex.getMessage());
+    }
+
+    private static Stream<FieldError> toFieldErrors(ParameterValidationResult result) {
+        if (result instanceof ParameterErrors errors) {
+            return errors.getFieldErrors().stream();
+        }
+        String name = result.getMethodParameter().getParameterName();
+        return result.getResolvableErrors().stream()
+                .map(error -> new FieldError(name, name, Objects.requireNonNullElse(error.getDefaultMessage(), "invalid")));
+    }
+
+    private static Map<String, String> toFieldMessages(Stream<FieldError> errors) {
+        return errors.collect(Collectors.toMap(FieldError::getField, fe -> fe.getDefaultMessage() != null ? fe.getDefaultMessage() : "invalid", (a, b) -> a));
     }
 }

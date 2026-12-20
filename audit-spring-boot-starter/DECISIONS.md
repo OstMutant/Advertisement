@@ -5,6 +5,8 @@
 ## ADR-001: Module structure — single starter, write + read side combined
 **Status:** Accepted
 
+**Applied:** 1
+
 **Changed:** 2026-12-19
 
 **Context:** Write (`DefaultAuditPort`, `AuditLogRepository`) and read (`AuditHistoryService`,

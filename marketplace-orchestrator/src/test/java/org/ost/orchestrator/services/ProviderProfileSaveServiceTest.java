@@ -6,8 +6,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.ost.orchestrator.cache.PublicContentCacheInvalidator;
 import org.ost.orchestrator.exception.AccessDeniedException;
-import org.ost.orchestrator.util.OgMetadataCache;
 import org.ost.platform.audit.api.AuditableSnapshot;
 import org.ost.platform.audit.spi.AuditPort;
 import org.ost.platform.contact.dto.ContactInfoDto;
@@ -27,6 +27,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
+import org.ost.platform.core.model.EntityRef;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -48,20 +49,19 @@ class ProviderProfileSaveServiceTest {
     @Mock private FeedbackAccessService feedbackAccessService;
     @Mock private ProviderProfileDisplayEnrichmentService displayEnrichmentService;
     @Mock private CurrentLocaleService currentLocaleService;
-    @Mock private SitemapService sitemapService;
     @Mock private AuthorizationService authorizationService;
     @Mock private PromotionRefreshService promotionRefreshService;
     @Mock private CreationChannelService creationChannelService;
     @Mock private AssistantWriteLimits assistantWriteLimits;
-    @Mock private OgMetadataCache<ProviderProfileDto> providerProfileOgCache;
+    @Mock private PublicContentCacheInvalidator publicContentCacheInvalidator;
 
     private ProviderProfileSaveService service;
 
     @BeforeEach
     void setUp() {
         service = new ProviderProfileSaveService(tx, providerProfilePortFactory, auditPortFactory,
-                taxonAssignmentWriteService, contactAccessService, feedbackAccessService, displayEnrichmentService, currentLocaleService, sitemapService, authorizationService, promotionRefreshService,
-                creationChannelService, assistantWriteLimits, providerProfileOgCache);
+                taxonAssignmentWriteService, contactAccessService, feedbackAccessService, displayEnrichmentService, currentLocaleService, authorizationService, promotionRefreshService,
+                creationChannelService, assistantWriteLimits, publicContentCacheInvalidator);
         lenient().when(tx.execute(this.<Long>callback())).thenAnswer(inv -> {
             TransactionCallback<Long> callback = inv.getArgument(0);
             return callback.doInTransaction(mock(TransactionStatus.class));
@@ -111,7 +111,7 @@ class ProviderProfileSaveServiceTest {
         assertThat(after.about()).isEqualTo("About");
         assertThat(after.categoryIds()).containsExactly(1L, 2L);
         verify(taxonAssignmentWriteService).replace(EntityType.PROVIDER_PROFILE, 100L, Set.of(1L, 2L), 5L);
-        verify(providerProfileOgCache).invalidate(100L);
+        verify(publicContentCacheInvalidator).changed(new EntityRef(EntityType.PROVIDER_PROFILE, 100L));
     }
 
     @Test
@@ -297,7 +297,7 @@ class ProviderProfileSaveServiceTest {
         assertThatThrownBy(() -> service.save(dto, targetUserId, ACTOR_ID))
                 .isInstanceOf(AccessDeniedException.class);
         verify(providerProfilePort, never()).save(any(), any(), any(), anyBoolean());
-        verify(providerProfileOgCache, never()).invalidate(any());
+        verify(publicContentCacheInvalidator, never()).changed(any());
     }
 
     @Test
@@ -353,7 +353,7 @@ class ProviderProfileSaveServiceTest {
         ArgumentCaptor<AuditableSnapshot> snapshotCaptor = ArgumentCaptor.forClass(AuditableSnapshot.class);
         verify(auditPort).captureDeletion(eq(profileId), snapshotCaptor.capture(), eq(ACTOR_ID));
         assertThat(((ProviderProfileSnapshotDto) snapshotCaptor.getValue()).about()).isEqualTo("Deleted about");
-        verify(providerProfileOgCache).invalidate(profileId);
+        verify(publicContentCacheInvalidator).changed(new EntityRef(EntityType.PROVIDER_PROFILE, profileId));
     }
 
     @Test

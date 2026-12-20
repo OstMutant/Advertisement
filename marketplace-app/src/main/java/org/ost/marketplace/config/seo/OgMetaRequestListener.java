@@ -10,11 +10,11 @@ import org.jsoup.nodes.DataNode;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.ost.marketplace.ui.views.utils.HtmlExcerptUtil;
+import org.ost.orchestrator.cache.PublicContentCache;
 import org.ost.orchestrator.services.AdvertisementDisplayEnrichmentService;
 import org.ost.orchestrator.services.AdvertisementReadService;
 import org.ost.orchestrator.services.ProviderProfileDisplayEnrichmentService;
 import org.ost.orchestrator.services.ProviderProfileReadService;
-import org.ost.orchestrator.util.OgMetadataCache;
 import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
 import org.ost.platform.attachment.model.AttachmentMediaContentType;
 import org.ost.platform.providerprofile.dto.ProviderProfileDto;
@@ -25,6 +25,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -42,8 +43,8 @@ public class OgMetaRequestListener implements VaadinServiceInitListener, IndexHt
     private final AdvertisementDisplayEnrichmentService  enrichmentService;
     private final ProviderProfileReadService              providerProfileReadService;
     private final ProviderProfileDisplayEnrichmentService  providerProfileEnrichmentService;
-    private final OgMetadataCache<AdvertisementInfoDto> advertisementOgCache;
-    private final OgMetadataCache<ProviderProfileDto> providerProfileOgCache;
+    private final PublicContentCache<Long, Optional<AdvertisementInfoDto>> advertisementOgCache;
+    private final PublicContentCache<Long, Optional<ProviderProfileDto>> providerProfileOgCache;
 
     @Value("${app.public-base-url}")
     private String publicBaseUrl;

@@ -6,9 +6,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.ost.orchestrator.cache.PublicContentCacheInvalidator;
 import org.ost.orchestrator.exception.AccessDeniedException;
-import org.ost.orchestrator.util.OgMetadataCache;
-import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
 import org.ost.platform.advertisement.dto.AdvertisementSnapshotDto;
 import org.ost.platform.advertisement.dto.DeletedAdvertisementDto;
 import org.ost.platform.advertisement.spi.AdvertisementPort;
@@ -60,10 +59,9 @@ class AdvertisementRestoreServiceTest {
     @Mock private AttachmentSoftDeleteService attachmentSoftDeleteService;
     @Mock private AttachmentMediaService attachmentMediaService;
     @Mock private TaxonAssignmentWriteService taxonAssignmentWriteService;
-    @Mock private SitemapService sitemapService;
     @Mock private AuditPort auditPort;
     @Mock private AdvertisementPort advertisementPort;
-    @Mock private OgMetadataCache<AdvertisementInfoDto> advertisementOgCache;
+    @Mock private PublicContentCacheInvalidator publicContentCacheInvalidator;
 
     private AdvertisementRestoreService service;
 
@@ -71,13 +69,13 @@ class AdvertisementRestoreServiceTest {
     void setUp() {
         service = new AdvertisementRestoreService(tx, advertisementPortFactory, auditPortFactory, authorizationService,
                 actorLookupService, attachmentSoftDeleteService, attachmentMediaService, taxonAssignmentWriteService,
-                sitemapService, advertisementOgCache);
+                publicContentCacheInvalidator);
         lenient().when(auditPortFactory.get()).thenReturn(auditPort);
     }
 
     @Test
     @SuppressWarnings("unchecked")
-    void restore_byPrivilegedActor_restoresTheRowAndResetsOgMetadata() {
+    void restore_byPrivilegedActor_restoresTheRowAndReportsTheChange() {
         Long actingUserId = 7L;
         Long ownerId = 8L;
         Instant deletedAt = Instant.parse("2026-01-01T00:00:00Z");
@@ -97,7 +95,7 @@ class AdvertisementRestoreServiceTest {
         service.restore(ADVERTISEMENT_ID, NEWEST_ENTRY_ID, actingUserId);
 
         verify(auditPort).captureRestore(eq(ADVERTISEMENT_ID), any(AdvertisementSnapshotDto.class), eq(actingUserId));
-        verify(advertisementOgCache).invalidate(ADVERTISEMENT_ID);
+        verify(publicContentCacheInvalidator).changed(new EntityRef(EntityType.ADVERTISEMENT, ADVERTISEMENT_ID));
     }
 
     @Test
@@ -116,7 +114,7 @@ class AdvertisementRestoreServiceTest {
         InOrder order = inOrder(tx, authorizationService);
         order.verify(tx).executeWithoutResult(any());
         order.verify(authorizationService).requireIsPrivileged(actingUserId);
-        verifyNoInteractions(advertisementPortFactory, auditPort, sitemapService, advertisementOgCache);
+        verifyNoInteractions(advertisementPortFactory, auditPort, publicContentCacheInvalidator);
     }
 
     @Test

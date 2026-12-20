@@ -1,8 +1,8 @@
 package org.ost.orchestrator.services;
 
-import com.github.benmanes.caffeine.cache.Cache;
-import com.github.benmanes.caffeine.cache.Caffeine;
 import lombok.RequiredArgsConstructor;
+import org.ost.orchestrator.cache.PublicContentCache;
+import org.ost.orchestrator.cache.PublicContentCacheConfig;
 import org.ost.platform.advertisement.dto.AdvertisementFilterDto;
 import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
 import org.ost.platform.providerprofile.dto.ProviderProfileDto;
@@ -11,12 +11,11 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
-import java.time.Duration;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.stream.Stream;
 
-/** Builds and caches {@code /sitemap.xml}'s XML body; {@link #invalidate()} is called by the save-side services whenever an advertisement or provider profile changes, so the 15-minute cache never serves a snapshot older than the last real write. */
+/** Builds the XML body of {@code /sitemap.xml} and serves it from its page cache. */
 @Service
 @RequiredArgsConstructor
 public class SitemapService {
@@ -27,21 +26,13 @@ public class SitemapService {
 
     private final AdvertisementReadService   advertisementReadService;
     private final ProviderProfileReadService providerProfileReadService;
+    private final PublicContentCache<String, String>  sitemapCache;
 
     @Value("${app.public-base-url}")
     private String publicBaseUrl;
 
-    private final Cache<String, String> sitemapCache = Caffeine.newBuilder()
-            .expireAfterWrite(Duration.ofMinutes(15))
-            .maximumSize(1)
-            .build();
-
     public String getSitemap() {
-        return sitemapCache.get("sitemap", _ -> buildSitemap());
-    }
-
-    public void invalidate() {
-        sitemapCache.invalidateAll();
+        return sitemapCache.find(PublicContentCacheConfig.SITEMAP_KEY, _ -> buildSitemap());
     }
 
     private String buildSitemap() {

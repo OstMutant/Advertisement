@@ -5,6 +5,8 @@
 ## ADR-011: Moderation queue implemented with SQL-level filter, sort, and pagination
 
 **Status:** Accepted
+
+**Applied:** 1
 **Verified:** 2026-11-15
 
 **Context:** `FeedbackAccessService.findModerationQueue` merges/filters/sorts/pages entirely in
@@ -157,7 +159,7 @@ event reporting, not cross-domain composition.
 **Status:** Accepted
 **Changed:** 2026-12-20
 **Verified:** 2026-10-19
-**Applied:** 2
+**Applied:** 3
 
 **Context:** Mutating service/port methods across 4 domains (`AdvertisementPort`,
 `ProviderProfilePort`, `UserAccountPort`, `TaxonPort`) trusted `actingUserId` with no ownership/role

@@ -514,6 +514,20 @@ dropping the caches is a design decision about repeated fetches against the draf
 
 Related: [improvement-276](improvement-276-stale-lists-after-changes-by-other-users.md) (restore of deleted entries, "already restored" messages).
 
+### 54. A name made only of non-breaking spaces is accepted everywhere (found during improvement-280, 2026-12-20)
+
+`@NotBlank`, `isBlank()` and `strip()` all use Java's meaning of whitespace, which leaves out U+00A0,
+U+2007 and U+202F, so a name or title made only of them is stored and shown as empty.
+
+Why deferred: whether any invisible text counts as blank is a product decision. Priority: low. Size: small.
+
+### 55. A provider profile preview loading while its user is saved can keep the old name (found during improvement-280, 2026-12-20)
+
+`PublicContentCacheConfig` drops the whole `providerProfileOgCache` on a user change, which does not
+cover an entry that is still loading; the old name can then be served until the entry expires (5 minutes).
+
+Why deferred: an older behaviour with a short life; not verified by a test. Priority: low. Size: small.
+
 ## Operational notes
 - token_cost_review: n/a
 - token_cost_research: n/a

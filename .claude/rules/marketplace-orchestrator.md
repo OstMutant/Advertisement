@@ -14,9 +14,9 @@ Java package root: `org.ost.orchestrator`
 
 ## What it owns
 
-Four sibling packages, mirroring `marketplace-app`'s own `services`/`spi` split plus `util` and `exception`: composition/
+Sibling packages, mirroring `marketplace-app`'s own `services`/`spi` split plus `cache`, `config`, `util` and `exception`: composition/
 lookup services live in one flat `org.ost.orchestrator.services` (no per-domain sub-packages);
-`*Hook` SPI implementations live in `org.ost.orchestrator.spi`, listed separately below; `org.ost.orchestrator.util` holds plain classes that are not services (no Spring annotation, their instances, if any, are declared in `OrchestratorAutoConfiguration`); `org.ost.orchestrator.exception` holds the exception types that the services of this module throw (plain classes, no Spring annotation).
+`*Hook` SPI implementations live in `org.ost.orchestrator.spi`, listed separately below; `org.ost.orchestrator.cache` holds everything about caching public content; `org.ost.orchestrator.config` holds the autoconfiguration and the settings it binds; `org.ost.orchestrator.util` holds plain classes that are not services (no Spring annotation, their instances, if any, are declared in `OrchestratorAutoConfiguration`); `org.ost.orchestrator.exception` holds the exception types that the services of this module throw (plain classes, no Spring annotation).
 
 - `TaxonLookupService` / `ActorLookupService` — shared read-only lookups (`TaxonPort`/`UserPort`),
   reused by every domain's own display-enrichment step. Return raw `TaxonDto`/`UserDto` data —
@@ -146,12 +146,10 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
   for the public Providers catalog listing, distinct from `ProviderProfileSaveService`'s
   write/single-lookup methods. `getFiltered`/`count` ask `PromotionCatalogService` for the scope, so a
   promoted filter or sort works the same through every door; `getFilteredWithoutPromotion` is the same page without promotion marks, for callers that never show them (the sitemap).
-- `SitemapService` — builds and caches `/sitemap.xml`'s XML body (advertisements + provider
-  profiles, one Caffeine cache entry, 15-minute TTL). `AdvertisementSaveService`/
-  `ProviderProfileSaveService` call `invalidate()` after every save/delete, since both already live
-  in this same module — a same-module direct call, no cross-module event needed.
-  `marketplace-rest-api`'s `SitemapController` is a thin adapter over `getSitemap()`.
-- `OgMetadataCache<T>` (in `org.ost.orchestrator.util`) — a five-minute cache of the data behind the Open Graph tags of a deep link, holding nothing but the cache; the reader passes the loader at each read (`find(id, loader)`), `marketplace-app`'s `OgMetaRequestListener` is the reader; `OrchestratorAutoConfiguration` declares one instance per entity under the bean names `advertisementOgCache` and `providerProfileOgCache`, which the consumers take by their generic type (`OgMetadataCache<AdvertisementInfoDto>`, `OgMetadataCache<ProviderProfileDto>`), like the `ComponentFactory<XPort>` beans; the services that change an advertisement or a provider profile, the REST advertisement gallery and the user profile save call `invalidate`/`invalidateAll` after their transaction.
+- `SitemapService` — builds `/sitemap.xml`'s XML body (advertisements + provider profiles) and serves it from the
+  `sitemapCache` public content cache. `marketplace-rest-api`'s `SitemapController` is a thin adapter over `getSitemap()`.
+- `PublicContentCache<K, V>` (in `org.ost.orchestrator.cache`) — a short-lived cache of what visitors and crawlers are served, holding nothing but the cache; the reader passes the loader at each read (`find(key, loader)`), and the rule given at creation says what a changed entity makes it drop. `PublicContentCacheConfig` declares every instance with its lifetime, size and rule: `advertisementOgCache` and `providerProfileOgCache` (the data behind the Open Graph tags, read by `marketplace-app`'s `OgMetaRequestListener`) and `sitemapCache`; consumers take each by its generic type, like the `ComponentFactory<XPort>` beans.
+- `PublicContentCacheInvalidator` (same package) — `changed(EntityRef)` tells every `PublicContentCache` which entity changed, after the commit of the surrounding transaction when there is one; a service that changes an advertisement, its gallery or a provider profile, and the user profile save, call it and know no cache.
 - `TextNormalizationUtil` (in `org.ost.orchestrator.util`) — a static class with `stripEdges` (a required text) and `stripEdgesOrNull` (an optional one), both `String.strip()`; the services call it before the port: `UserProfileService` (the name), `TaxonCatalogService` (the name of every locale, not the description), `AdvertisementSaveService` (the title), `ApiKeyManagementService` (the label), `AttachmentMediaService` (a pasted video address). A password, descriptions and multi-line text stay as typed.
 - `TaxonCatalogService` — wraps `ComponentFactory<TaxonPort>`'s catalog-management methods
   (`getAllByType`/`getPageByType`/`countByType`/`getUsageCounts`/`create`/`update`/`findById`/`getTranslations`)

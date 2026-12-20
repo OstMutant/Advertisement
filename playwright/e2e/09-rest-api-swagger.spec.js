@@ -3,7 +3,8 @@
  *   behind an HTTPS proxy (skipped behind the cluster's ingress), the health endpoint, the sign-in server's OIDC metadata, and the OpenAPI/Swagger surface (springdoc). The Swagger checks confirm the
  *   generated spec actually describes this API's real dual-auth model (bearer key + HTTP basic,
  *   both declared in OpenApiConfig) rather than just that springdoc itself boots, and that
- *   Swagger UI is reachable past the security filter chain. No browser needed for any check --
+ *   Swagger UI is reachable past the security filter chain. A list request with a wrong filter is
+ *   answered with the error under the field name. No browser needed for any check --
  *   all are plain HTTP requests.
  * Usage: run via the Playwright test runner -- `bash playwright/run.sh 09-rest-api-swagger
  *   --ux` (runs alone or with any other spec), or as part of the full e2e suite
@@ -43,6 +44,12 @@ test.describe('REST API infrastructure', () => {
     const response = await request.get('/health');
     expect(response.ok()).toBeTruthy();
     expect(await response.text()).toBe('ok');
+  });
+
+  test('a list request with a wrong filter is answered with the error under the field name', async ({ request }) => {
+    const response = await request.get('/api/advertisements', { params: { title: 'a'.repeat(256) } });
+    expect(response.status()).toBe(400);
+    expect((await response.json()).fieldErrors.title).toBe('Name must not exceed 255 characters');
   });
 
   test('OpenAPI spec describes both real auth schemes — bearerKey and basicAuth', async ({ request }) => {

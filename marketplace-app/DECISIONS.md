@@ -8,7 +8,7 @@
 
 **Changed:** 2026-12-12
 
-**Applied:** 1
+**Applied:** 2
 
 **Also affects:** marketplace-orchestrator, advertisement-spring-boot-starter, attachment-spring-boot-starter, platform-commons
 
@@ -873,9 +873,9 @@ management screen.
 
 **Status:** Accepted (Taxon-specific portion reversed by ADR-081; Advertisement/ProviderProfile portions remain Accepted)
 
-**Verified:** 2026-11-15
+**Verified:** 2026-12-20
 
-**Applied:** 2
+**Applied:** 3
 
 **Also affects:** marketplace-rest-api, taxon-spring-boot-starter, marketplace-mcp
 
@@ -904,7 +904,8 @@ precedent and industry practice (researched directly, not assumed):
    Binder validates (`@Size`, `@ValidRange` — real Jakarta Bean Validation constraints in
    `platform-commons`, not duplicated logic). Binding REST query parameters directly onto these DTOs
    via `@ModelAttribute @Valid` makes the identical constraints apply to REST for free, through the
-   already-existing `ApiExceptionHandler`'s `MethodArgumentNotValidException` → 400 mapping.
+   `ApiExceptionHandler`'s per-field 400 answer, whether Spring raises `MethodArgumentNotValidException`
+   or, for a handler method that also constrains a plain parameter, `HandlerMethodValidationException`.
 3. **How should pagination expose "next page" navigation?** Compared three real options: a
    hand-rolled `PageResponse<T>` envelope (breaks the existing plain-array response shape), Spring
    HATEOAS (`PagedModel`/`PagedResourcesAssembler` — a new dependency, more framework machinery than
@@ -1387,6 +1388,8 @@ literals (field names are stable). `UserMapper` maps `UserDto → UserEditDto`.
 
 ## ADR-018: Top-level Timeline tab
 **Status:** Accepted
+
+**Applied:** 1
 
 **Changed:** 2026-12-20
 
@@ -2830,10 +2833,10 @@ types implement `Configurable`, contradicting the `UiComponentFactory` vs `Compo
 
 **Status:** Accepted
 
-**Changed:** 2026-12-19
+**Changed:** 2026-12-20
 
 **Verified:** 2026-11-16
-**Applied:** 2
+**Applied:** 3
 
 **Context:** The app was a pure single-route Vaadin SPA (`MainView` at `@Route("")`); opening an
 advertisement was entirely session-state-driven
@@ -2853,7 +2856,7 @@ overlay's open/closed state.
    `AdvertisementDeepLinkView` itself is never actually rendered). `MainView.init()` runs its
    `pendingDeepLinkCheckers` map after building tabs (the advertisement tab's entry is
    `AdvertisementsView.openPendingDeepLinkIfAny()`), which reads and clears the
-   session attribute and opens the overlay via the existing `AdvertisementPort.findById()` +
+   session attribute and opens the overlay via the existing `AdvertisementReadService.findById()` +
    `AdvertisementOverlay.openForView()` path — no new opening mechanism, reuses what card-click
    already does.
 2. **Crawler preview:** `OgMetaRequestListener` (`config/seo/`) implements both
@@ -2862,10 +2865,10 @@ overlay's open/closed state.
    `IndexHtmlRequestListener` (the standard, Vaadin-documented way to inject server-side `<head>`
    content per request path, since crawlers only ever read the initial HTML). Matches
    `^/ads/(\d+)$` against `VaadinRequest.getPathInfo()`, looks up the ad through
-   `OgMetadataCache<T>` (`marketplace-orchestrator`, package `util`: one generic class holding a
-   Caffeine cache of 5 minutes and 500 entries keyed by id, with two named instances,
-   `advertisementOgCache` and `providerProfileOgCache`, declared in the orchestrator's
-   autoconfiguration), and appends `og:title`/`og:description`/`og:url`/
+   `PublicContentCache<K, V>` (`marketplace-orchestrator`,
+   package `cache`: a Caffeine cache whose lifetime, size and reset rule are given at creation;
+   `PublicContentCacheConfig` declares `advertisementOgCache` and `providerProfileOgCache`, 5 minutes
+   and 500 entries each), and appends `og:title`/`og:description`/`og:url`/
    `og:type`/`twitter:card`/`og:image` (when present) directly onto the Jsoup `Document` Vaadin
    already builds for the index page. `twitter:card` uses `attr("name", ...)` via a dedicated
    `addTwitterMeta()` helper, distinct from `addMeta()`'s `attr("property", ...)` used for `og:*`
@@ -2885,9 +2888,10 @@ overlay's open/closed state.
    `writeValueAsString(Map<String,Object>)` and written as a raw `org.jsoup.nodes.DataNode` (not
    `.text(...)`, since Jsoup only skips HTML-entity-escaping for `<script>`/`<style>` content via
    `DataNode` — plain `.text()` would corrupt the JSON by escaping its quotes).
-   The entry of one id is reset after every change of that advertisement or provider profile
-   (save, delete, restore, and the media operations of an advertisement), and every provider
-   profile entry is reset after a user profile save.
+   A service that changes an advertisement, its gallery or a provider profile, and the user profile
+   save, call `PublicContentCacheInvalidator.changed(EntityRef)`; the caches are told after the commit,
+   and each applies its own rule: a preview drops the entry of a changed id of its own type, and every
+   provider profile preview is dropped after a user profile save.
 3. `HtmlExcerptUtil.plainText(String html)` (`ui/views/utils/`) extracted from
    `AdvertisementCardView.createDescription()`'s inline Jsoup call — a second real consumer (the
    OG listener needs the same HTML→plain-text excerpt for `og:description`), following this
@@ -2913,11 +2917,12 @@ overlay's open/closed state.
    `ShareUtil.share()`.
 6. **`sitemap.xml`:** `SitemapController` (`marketplace-rest-api`) — `@GetMapping("/sitemap.xml")`, `produces =
    MediaType.APPLICATION_XML_VALUE`, delegating to `SitemapService` (`marketplace-orchestrator`), which builds the standard sitemaps.org `<urlset>` XML by paging
-   through the existing `AdvertisementPort.getFiltered()` (empty filter, `Sort.by(Fields.id)` —
+   advertisements and provider profiles through the read services, each page from `getFiltered()` (empty filter, `Sort.by(Fields.id)` —
    registered as a valid sort alias at the repository level even though not exposed in the UI's
    `AdvertisementSortMeta`, giving a stable, gap-free pagination key) until an empty page is
-   returned — no new `AdvertisementPort` method needed. Result cached whole (Caffeine, 15 min,
-   single entry). `SecurityConfig` gained `requestMatchers("/sitemap.xml").permitAll()` ahead of
+   returned — no new `AdvertisementPort` method needed. Result cached whole in `sitemapCache` (15 minutes, one
+   entry), dropped by its key after a change of an advertisement, its gallery included, or of a provider
+   profile. `SecurityConfig` gained `requestMatchers("/sitemap.xml").permitAll()` ahead of
    the catch-all, per the `HealthController` precedent — this is a genuine new REST endpoint,
    unlike `OgMetaRequestListener` (a listener decorating an existing Vaadin-served response, which
    needed no `SecurityConfig` change — `/ads/**` is already covered by the existing
@@ -2953,11 +2958,19 @@ predicted would be needed.
 - Sharing a real `/ads/:id` link into an actual Facebook post or Telegram chat is the one item
   that was never automatable — it needs a public URL this sandbox doesn't have, and remains a
   manual check for whoever deploys this.
+- The caches live in the memory of one instance: a change resets only the instance that made it, the
+  others catch up when the entries expire (5 minutes for a preview, 15 minutes for the sitemap).
+- A save made while the sitemap is being built waits for that build before it returns.
+
+**Rejected alternatives:**
+- Spring cache annotations (`@Cacheable`, `@CacheEvict`): a reset works only on a call that goes
+  through the proxy and is not visible in the method body.
 
 **History:**
 - 2026-11-15: was history sync through `UI.getCurrent().getPage().getHistory().pushState(...)` and `SitemapController` in `marketplace-app`; now `BrowserHistoryUtil.pushStateWithBaseSync(...)` and `SitemapController` in `marketplace-rest-api` over `SitemapService` in `marketplace-orchestrator`
 - 2026-11-20: was app.public-base-url defaulting to http://localhost:8080 in every profile, so a production start without APP_PUBLIC_URL ran with localhost links; now the prod profile has no default and refuses to start without it; reason: links, Open Graph tags and the sitemap must never carry localhost in production.
 - 2026-12-19: was the Open Graph lookup Caffeine-cached for 5 minutes inside the application; now `OgMetadataCache<T>` in `marketplace-orchestrator` with two named instances, reset after every change of the entry
+- 2026-12-20: was `OgMetadataCache<T>` and a separate Caffeine field in `SitemapService`, each reset by name from the changing services; now `PublicContentCache` instances and one `PublicContentCacheInvalidator` that tells them after the commit; reason: one place for caching public content, a changing service knows no cache, and nothing is read back before the change is written
 
 ## ADR-063: List stability after edit — splice-in-place instead of full refresh (Advertisement, User, Taxon)
 
@@ -3767,6 +3780,10 @@ current shape.
 
 **Status:** Accepted
 
+**Applied:** 1
+
+**Changed:** 2026-12-20
+
 **Verified:** 2026-11-15
 
 **Context:** Verifying the Providers catalog against real running code (not just
@@ -3793,21 +3810,18 @@ for Advertisement being copied as-is for a second domain:
   directly — this is the shared per-UI history dispatcher ADR-059 said the next domain would need,
   now built rather than deferred again for a third domain.
 - `SitemapController` (`marketplace-rest-api`) is now a thin adapter over a new
-  `marketplace-orchestrator` service, `SitemapService` — the cache, the `buildSitemap()` page-walk
-  over both `AdvertisementReadService`/`ProviderProfileReadService`, and a new `invalidate()` method
-  all moved there. `AdvertisementSaveService`/`ProviderProfileSaveService` (already living in the
-  same module) call `sitemapService.invalidate()` after every save/delete — a same-module direct
-  call, no cross-module event needed, since both save services and the sitemap builder were already
-  colocated in `marketplace-orchestrator`. This both fixes the stale-cache/test-order bug and moves
-  the sitemap-building logic to the module that already owns cross-domain read composition, rather
-  than leaving it as a `marketplace-app` REST controller doing orchestration work directly.
+  `marketplace-orchestrator` service, `SitemapService`, which builds the XML over
+  `AdvertisementReadService` and `ProviderProfileReadService`, in the module that already owns
+  cross-domain read composition. Its cache and its reset are described in ADR-059.
 
-**Consequences:** No behavior change for a real user — the sitemap still updates within at most one
-save's `invalidate()` call, just deterministically now instead of only after the 15-minute TTL
-expired. Any future domain adding its own deep-linkable overlay registers into
+**Consequences:** Any future domain adding its own deep-linkable overlay registers into
 `OverlayNavigationRegistry` instead of calling `setHistoryStateChangeHandler` directly; any future
-domain needing sitemap entries adds its own page-walk method to `SitemapService` and an
-`invalidate()` call from its own save service, following this same shape.
+domain needing sitemap entries adds its own page-walk method to `SitemapService`, adds its entity
+type to the rule of the sitemap cache in `PublicContentCacheConfig` and calls `changed(EntityRef)`
+from its save service.
+
+**History:**
+- 2026-12-20: was `SitemapService` holding its own cache with an `invalidate()` called by the save services; now a `PublicContentCache` reset through `PublicContentCacheInvalidator`; reason: one place for caching public content
 
 ---
 

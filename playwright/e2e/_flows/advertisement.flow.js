@@ -2,7 +2,8 @@
  * Description: The main advertisement CRUD/lifecycle flow library -- card and overlay lookups,
  *   ad-kind selection and its badge/border-color assertions, gallery/lightbox helpers, rich-text
  *   (Quill) formatting helpers, and the five top-level flows this suite runs against an
- *   advertisement: create (with discard, media upload, category/city/ad-kind, history check),
+ *   advertisement: create (with discard, a title of only spaces refused under the field, media
+ *   upload, category/city/ad-kind, history check),
  *   edit (discard, text and media edits with activity-diff assertions, rich-text formatting),
  *   field edit (category, city and ad-kind, each with its activity diff), restore from a past
  *   version, and a cross-user media replace scenario.
@@ -368,7 +369,8 @@ async function typeAllFormats(page, overlay) {
 // ── flows ─────────────────────────────────────────────────────────────────────
 
 /**
- * Creates an advertisement end-to-end: verifies create-form discard clears the form, fills
+ * Creates an advertisement end-to-end: verifies create-form discard clears the form and a title of
+ * only spaces is reported as required under the field, fills
  * title/description/categories/city/ad-kind, adds YouTube/image/WebM media, saves, then verifies
  * the resulting card (description, media count, categories, city, ad-kind badge), the lightbox
  * navigation across all three media items, and a single "created" history entry with no restore
@@ -403,6 +405,13 @@ async function runCreateAdvertisementFlow(page, expect, { title, description, sc
     await expect(overlay.getByTestId('advertisement-overlay-field-title').getByRole('textbox')).toHaveValue('');
     await expect(quillEditor(overlay.getByTestId('advertisement-overlay-field-description'))).toHaveText(/^\s*$/);
     await screenshot(page, `${screenshotPrefix}-discarded`);
+  });
+
+  await test.step('a title of only spaces is reported as required under the field', async () => {
+    const titleField = overlay.getByTestId('advertisement-overlay-field-title');
+    await titleField.getByRole('textbox').fill('   ');
+    await titleField.getByRole('textbox').press('Tab');
+    await expect(titleField).toContainText(/title is required|заголовок є обов/i);
   });
 
   await overlay.getByTestId('advertisement-overlay-field-title').getByRole('textbox').fill(title);

@@ -15,14 +15,18 @@ import org.ost.platform.taxon.model.TaxonNotDeletedException;
 import org.ost.platform.feedback.spi.FeedbackPort;
 import org.ost.restapi.api.patch.PatchValidationException;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
+import org.springframework.context.support.DefaultMessageSourceResolvable;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
+import org.springframework.validation.method.ParameterErrors;
+import org.springframework.validation.method.ParameterValidationResult;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 
 import java.time.Duration;
 import java.util.List;
@@ -30,6 +34,7 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -86,6 +91,34 @@ class ApiExceptionHandlerTest {
         ValidationErrorResponse response = handler.handleValidation(ex);
 
         assertThat(response.fieldErrors()).containsEntry("title", "must not be blank");
+    }
+
+    @Test
+    void handleMethodValidation_withAFilterError_answersPerField() {
+        ParameterErrors filterErrors = mock(ParameterErrors.class);
+        when(filterErrors.getFieldErrors()).thenReturn(List.of(new FieldError("filter", "title", "too long")));
+        ParameterValidationResult pageError = mock(ParameterValidationResult.class);
+        MethodParameter page = mock(MethodParameter.class);
+        when(page.getParameterName()).thenReturn("page");
+        when(pageError.getMethodParameter()).thenReturn(page);
+        doReturn(List.of(new DefaultMessageSourceResolvable(null, null, "must not be negative"))).when(pageError).getResolvableErrors();
+        HandlerMethodValidationException ex = mock(HandlerMethodValidationException.class);
+        when(ex.getParameterValidationResults()).thenReturn(List.of(filterErrors, pageError));
+
+        Object response = handler.handleMethodValidation(ex);
+
+        assertThat(response).isEqualTo(new ValidationErrorResponse(Map.of("title", "too long", "page", "must not be negative")));
+    }
+
+    @Test
+    void handleMethodValidation_withOnlyPlainParameterErrors_answersOneMessage() {
+        HandlerMethodValidationException ex = mock(HandlerMethodValidationException.class);
+        when(ex.getParameterValidationResults()).thenReturn(List.of());
+        doReturn(List.of(new DefaultMessageSourceResolvable(null, null, "must not be negative"))).when(ex).getAllErrors();
+
+        Object response = handler.handleMethodValidation(ex);
+
+        assertThat(response).isEqualTo(new ErrorResponse("must not be negative"));
     }
 
     @Test

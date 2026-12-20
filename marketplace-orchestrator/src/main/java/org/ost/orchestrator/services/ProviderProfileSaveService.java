@@ -3,12 +3,13 @@ package org.ost.orchestrator.services;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.ost.orchestrator.cache.PublicContentCacheInvalidator;
 import org.ost.orchestrator.exception.AccessDeniedException;
-import org.ost.orchestrator.util.OgMetadataCache;
 import org.ost.platform.audit.spi.AuditPort;
 import org.ost.platform.contact.dto.ContactInfoDto;
 import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.core.StaleWriteException;
+import org.ost.platform.core.model.EntityRef;
 import org.ost.platform.core.model.EntityType;
 import org.ost.platform.providerprofile.dto.ProviderProfileDto;
 import org.ost.platform.providerprofile.dto.ProviderProfileSaveDto;
@@ -35,12 +36,11 @@ public class ProviderProfileSaveService {
     private final FeedbackAccessService                    feedbackAccessService;
     private final ProviderProfileDisplayEnrichmentService  displayEnrichmentService;
     private final CurrentLocaleService                     currentLocaleService;
-    private final SitemapService                           sitemapService;
     private final AuthorizationService                     authorizationService;
     private final PromotionRefreshService                  promotionRefreshService;
     private final CreationChannelService                   creationChannelService;
     private final AssistantWriteLimits                     assistantWriteLimits;
-    private final OgMetadataCache<ProviderProfileDto>      providerProfileOgCache;
+    private final PublicContentCacheInvalidator            publicContentCacheInvalidator;
 
     public Long save(@NonNull ProviderProfileSaveDto dto, @NonNull Long targetUserId, @NonNull Long actorId) {
         Long savedId = tx.execute(status -> {
@@ -65,8 +65,7 @@ public class ProviderProfileSaveService {
                     id, isNew, catIds.size());
             return id;
         });
-        sitemapService.invalidate();
-        providerProfileOgCache.invalidate(savedId);
+        publicContentCacheInvalidator.changed(new EntityRef(EntityType.PROVIDER_PROFILE, savedId));
         return savedId;
     }
 
@@ -144,8 +143,7 @@ public class ProviderProfileSaveService {
                 auditPortFactory.ifAvailable(p -> p.captureDeletion(id, snapshot, actorId));
             }
         });
-        sitemapService.invalidate();
-        providerProfileOgCache.invalidate(id);
+        publicContentCacheInvalidator.changed(new EntityRef(EntityType.PROVIDER_PROFILE, id));
     }
 
     private ProviderProfileDto fetchEnriched(@NonNull Long entityId) {

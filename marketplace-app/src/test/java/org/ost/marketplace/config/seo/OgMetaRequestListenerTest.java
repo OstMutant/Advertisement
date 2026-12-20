@@ -13,11 +13,11 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.ost.orchestrator.cache.PublicContentCache;
 import org.ost.orchestrator.services.AdvertisementDisplayEnrichmentService;
 import org.ost.orchestrator.services.AdvertisementReadService;
 import org.ost.orchestrator.services.ProviderProfileDisplayEnrichmentService;
 import org.ost.orchestrator.services.ProviderProfileReadService;
-import org.ost.orchestrator.util.OgMetadataCache;
 import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
 import org.ost.platform.providerprofile.dto.ProviderProfileDto;
 import org.ost.platform.providerprofile.model.ProviderKind;
@@ -49,8 +49,8 @@ class OgMetaRequestListenerTest {
     @Mock private AdvertisementDisplayEnrichmentService enrichmentService;
     @Mock private ProviderProfileReadService providerProfileReadService;
     @Mock private ProviderProfileDisplayEnrichmentService providerProfileEnrichmentService;
-    @Mock private OgMetadataCache<AdvertisementInfoDto> advertisementOgCache;
-    @Mock private OgMetadataCache<ProviderProfileDto> providerProfileOgCache;
+    @Mock private PublicContentCache<Long, Optional<AdvertisementInfoDto>> advertisementOgCache;
+    @Mock private PublicContentCache<Long, Optional<ProviderProfileDto>> providerProfileOgCache;
     @Mock private IndexHtmlResponse response;
     @Mock private VaadinRequest request;
 

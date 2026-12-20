@@ -20,7 +20,6 @@ Priority: **Top** is taken next, **Before public launch** before any public traf
 | Priority | Tier | Task |
 |---|---|---|
 | Top | 🔵 | [improvement-281](tasks/improvement-281-replace-the-custom-attachment-gallery-and-lightbox-with-a-maintained-component-or-drop-the-embedded-iframe.md) — Replace the custom attachment gallery and lightbox with a maintained component, or drop the embedded iframe |
-| Top | 🟡 | [improvement-280](tasks/improvement-280-outside-review-remarks-tab-switch-deleted-author-og-cache-restore-privilege-check.md) — Outside review remarks: unsaved changes on a tab switch, deleted author label, OG cache, privilege check in restore, name length of the account form, length limits of the taxon translation request |
 | Top | 🔵 | [improvement-279](tasks/improvement-279-e2e-test-refactoring-and-selective-runs.md) — E2E tests: no duplicates, readable code, runs in independent parts and a scenario report |
 | Top | 🟡 | [improvement-278](tasks/improvement-278-no-restore-button-on-a-deleted-advertisement-whose-owner-is-deleted.md) — No restore button on a deleted advertisement whose owner is deleted (the server always refuses it) |
 | Idea | — | [improvement-273](tasks/improvement-273-ai-workflow-ideas-acceptance-by-plan-criteria-measurement-json-handoff-progress-check.md) — AI workflow ideas: acceptance by plan criteria, measurement, JSON handoff, `progress.md` check |

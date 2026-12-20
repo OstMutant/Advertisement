@@ -2,7 +2,7 @@ package org.ost.orchestrator.services;
 
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
-import org.ost.orchestrator.util.OgMetadataCache;
+import org.ost.orchestrator.cache.PublicContentCacheInvalidator;
 import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
 import org.ost.platform.attachment.dto.AttachmentItemDto;
 import org.ost.platform.attachment.model.AttachmentLimits;
@@ -26,7 +26,7 @@ public class AdvertisementMediaService {
     private final AuthorizationService authorizationService;
     private final TransactionTemplate tx;
     private final StorageOrphanWarning storageOrphanWarning;
-    private final OgMetadataCache<AdvertisementInfoDto> advertisementOgCache;
+    private final PublicContentCacheInvalidator publicContentCacheInvalidator;
 
     public List<AttachmentItemDto> list(@NonNull Long adId) {
         requireExists(adId);
@@ -56,7 +56,7 @@ public class AdvertisementMediaService {
             advertisementSaveService.recordMediaChange(adId, actingUserId);
             return written;
         });
-        advertisementOgCache.invalidate(adId);
+        publicContentCacheInvalidator.changed(new EntityRef(EntityType.ADVERTISEMENT, adId));
         return saved;
     }
 
@@ -68,7 +68,7 @@ public class AdvertisementMediaService {
             advertisementSaveService.recordMediaChange(adId, actingUserId);
             return added;
         });
-        advertisementOgCache.invalidate(adId);
+        publicContentCacheInvalidator.changed(new EntityRef(EntityType.ADVERTISEMENT, adId));
         return saved;
     }
 
@@ -84,7 +84,7 @@ public class AdvertisementMediaService {
             attachmentMediaService.captureSnapshot(EntityType.ADVERTISEMENT, adId);
             advertisementSaveService.recordMediaChange(adId, actingUserId);
         });
-        advertisementOgCache.invalidate(adId);
+        publicContentCacheInvalidator.changed(new EntityRef(EntityType.ADVERTISEMENT, adId));
     }
 
     private AdvertisementInfoDto requireExists(Long adId) {

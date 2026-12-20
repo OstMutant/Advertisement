@@ -7,10 +7,9 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.ost.orchestrator.cache.PublicContentCacheInvalidator;
 import org.ost.orchestrator.exception.AccessDeniedException;
 import org.ost.orchestrator.spi.CurrentUserChangeHook;
-import org.ost.orchestrator.util.OgMetadataCache;
-import org.ost.platform.providerprofile.dto.ProviderProfileDto;
 import org.ost.platform.user.dto.SignUpDto;
 import org.ost.platform.user.dto.UserDto;
 import org.ost.platform.user.dto.UserProfileDto;
@@ -22,6 +21,8 @@ import org.ost.platform.user.spi.UserPort;
 import org.ost.platform.user.spi.UserPreferencesPort;
 
 import java.util.Optional;
+import org.ost.platform.core.model.EntityRef;
+import org.ost.platform.core.model.EntityType;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -46,14 +47,14 @@ class UserProfileServiceTest {
     @Mock private UserPreferencesPort preferencesPort;
     @Mock private AuthorizationService authorizationService;
     @Mock private CurrentUserChangeHook currentUserChangeHook;
-    @Mock private OgMetadataCache<ProviderProfileDto> providerProfileOgCache;
+    @Mock private PublicContentCacheInvalidator publicContentCacheInvalidator;
 
     private UserProfileService service;
 
     @BeforeEach
     void setUp() {
         service = new UserProfileService(userPort, accountPort, preferencesPort, authorizationService, currentUserChangeHook,
-                providerProfileOgCache);
+                publicContentCacheInvalidator);
     }
 
     private static UserDto user(Long id, Role role) {
@@ -87,7 +88,7 @@ class UserProfileServiceTest {
         verify(authorizationService).requireCanEditRole(self, ACTOR_ID);
         verify(userPort).findActiveById(ACTOR_ID);
         verify(accountPort).save(dto, ACTOR_ID);
-        verify(providerProfileOgCache).invalidateAll();
+        verify(publicContentCacheInvalidator).changed(new EntityRef(EntityType.USER, ACTOR_ID));
     }
 
     @Test
@@ -157,7 +158,7 @@ class UserProfileServiceTest {
                 .isInstanceOf(AccessDeniedException.class);
         verify(accountPort, never()).save(any(), any());
         verify(userPort, never()).findById(TARGET_ID);
-        verifyNoInteractions(providerProfileOgCache);
+        verifyNoInteractions(publicContentCacheInvalidator);
     }
 
     @Test

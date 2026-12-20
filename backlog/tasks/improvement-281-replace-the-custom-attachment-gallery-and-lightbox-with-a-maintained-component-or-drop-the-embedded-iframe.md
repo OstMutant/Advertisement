@@ -64,7 +64,7 @@ Measured result: `focus after Tab`, expected `inside`, received `outside: BODY`,
 
 ## Related
 
-- [improvement-280](improvement-280-outside-review-remarks-tab-switch-deleted-author-og-cache-restore-privilege-check.md) node 2.12: the focus gap of the YouTube lightbox, reproduced there, moved here.
+- [improvement-280](../completed/tasks/improvement-280-outside-review-remarks-tab-switch-deleted-author-og-cache-restore-privilege-check.md) node 2.12: the focus gap of the YouTube lightbox, reproduced there, moved here.
 - [improvement-055](improvement-055-ui-vaadin-template-consistency-audit.md): the source of the empty-state and lightbox template items taken in (3.6). Two other gallery items of its July findings no longer hold: the direct notification call is gone and no Facebook text was found in the video input hint.
 - [improvement-096](improvement-096-responsive-mobile-adaptation-pass.md): phase 2 covers the gallery grid wrap and the lightbox fit to the viewport; the gallery styles change here, so the two are to be agreed.
 - [improvement-129](improvement-129-marketplace-feed-modernization.md): the in-card image carousel is an idea of the feed modernization.

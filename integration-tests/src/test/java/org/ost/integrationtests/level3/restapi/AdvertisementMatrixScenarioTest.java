@@ -69,6 +69,13 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void list_tooLongTitleFilter_answersPerField() throws Exception {
+        mockMvc.perform(get(ADS).param("title", "a".repeat(256)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.title").exists());
+    }
+
     // ── create ───────────────────────────────────────────────────────────
 
     @Test
