@@ -17,7 +17,9 @@ bash /app/playwright/run.sh --ux             # all tests (always pass --ux)
 bash /app/playwright/run.sh e2e --ux         # e2e suite, skips the --full blocks (spec 06 seeding, boundary tests)
 bash /app/playwright/run.sh e2e --full --ux  # e2e suite including spec 06 (seeds 60 users + 60 ads)
 bash /app/playwright/run.sh 01-marketplace-empty-flow --ux  # single spec file, with screenshots
+bash /app/playwright/run.sh 04-provider-profile-flow 10-rest-api-flow --ux  # several specs in one run
 bash /app/playwright/run.sh 05-marketplace-advertisement-flow --workers 4 --repeat-each 2 --ux  # one spec, 4 workers, every test twice
+bash /app/playwright/run.sh e2e --full --reset-db-schema --ux  # start from an empty database
 ```
 
 **`--full` flag:** spec `06-seed-filter-sort-pagination` is skipped by default (it takes ~2 min to seed 120 entities — `SEED_COUNT = 60`). Pass `--full` to include it. Spec 07 (delete flow) works correctly in both modes — it creates its own ad to delete.
@@ -27,7 +29,7 @@ bash /app/playwright/run.sh 05-marketplace-advertisement-flow --workers 4 --repe
 
 **Every spec runs alone, and the whole suite runs in parallel.** Each test creates the data it needs with unique names (`unique(...)`, `createUser(...)`, REST seeding through `_flows/seed.flow.js`) and checks only its own data, so a single spec, a single test (`--grep`) and the parallel full suite all work against any database state. The `setup` project logs in the administrator the application created at its start and checks its privileged settings. The worker count is `PW_WORKERS` in the repo-root `.env` (a run with `--workers` overrides it); more than 2 workers did not shorten the run on a 4-core machine. `--repeat-each 2` on one spec proves it does not depend on a clean database.
 
-**A clean database is not required.** Every spec creates its own data, so a spec, a test or the full suite runs against any database state (see above). `bash scripts/run-all-tests.sh` still clears data before each run (`--reset-only-db` by default, `--reset` when passed), so full verification runs start from the same state; run `bash scripts/deploy-and-run.sh --reset-only-db` first when comparing timings or when a failure might depend on leftover rows.
+**A clean database is not required.** Every spec creates its own data, so a spec, a test or the full suite runs against any database state (see above). `playwright/run.sh` resets nothing unless `--reset-db-schema` is passed (see its header). `bash scripts/run-all-tests.sh` still clears data before each run (`--reset-only-db` by default, `--reset` when passed), so full verification runs start from the same state; run `bash scripts/deploy-and-run.sh --reset-only-db` first when comparing timings or when a failure might depend on leftover rows.
 
 ### Workflow for UI changes
 1. Make code changes

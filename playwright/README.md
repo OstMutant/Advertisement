@@ -11,8 +11,9 @@ Automated E2E tests using `@playwright/test` (headless Chromium). See
   (`bash` [`scripts/deploy-and-run.sh`](../scripts/deploy-and-run.sh) once)
 - DB + SeaweedFS containers running (started automatically by `deploy-and-run.sh`)
 
-The `marketplace-app` container is started automatically if stopped. The database is reset
-automatically before each run — see "Database reset" below.
+The `marketplace-app` container is started automatically if stopped. The database is not reset
+by default; `--reset-db-schema` recreates its schema before the run (see
+[`run.sh`](run.sh)'s own header).
 
 ## Running
 
@@ -23,6 +24,8 @@ bash playwright/run.sh e2e --full                       # e2e suite including sp
 bash playwright/run.sh --ux                              # all tests with screenshots
 bash playwright/run.sh e2e --full --ux                   # full e2e suite with screenshots
 bash playwright/run.sh 01-marketplace-empty-flow --ux    # single spec file, with screenshots
+bash playwright/run.sh 04-provider-profile-flow 10-rest-api-flow --ux  # several specs in one run
+bash playwright/run.sh e2e --full --reset-db-schema --ux  # start from an empty database
 bash playwright/run.sh e2e --grep "adminEn signs up"     # run only tests matching name
 ```
 
@@ -30,7 +33,7 @@ After run:
 - HTML report (with screenshots on failure): `playwright/pw-report/index.html`
 - Attached screenshots (`--ux` only) are embedded in the HTML report — use the `/screenshots` skill to extract named ones
 
-See [`run.sh`](run.sh)'s own header for what it does automatically (app readiness, DB reset,
+See [`run.sh`](run.sh)'s own header for what it does automatically (app readiness,
 `pw-runner` container reuse).
 
 ## Screenshot of any page

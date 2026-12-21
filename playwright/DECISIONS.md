@@ -4,7 +4,7 @@
 
 ## ADR-005: Isolated parallel e2e suite — setup project, own data per test, per-worker accounts with saved sessions
 **Status:** Accepted
-**Changed:** 2026-12-17
+**Changed:** 2026-12-21
 **Verified:** 2026-12-17
 
 **Applied:** 4
@@ -30,7 +30,7 @@ config comment blamed Vaadin; the real causes were shared database rows and shar
 **Consequences:**
 - Any spec, any single test and the whole suite run in any order and in parallel; a spec passes when
   run twice in a row on the same database (`--repeat-each 2`). The full run takes about 10.4 minutes.
-- The database is still reset before a run (`run.sh`), but no test depends on it.
+- `run.sh` resets the database only on request (`--reset-db-schema`); no test depends on it. A run without it skips the reset and the application restart, and data accumulates, so tests get slower (sum of test times 1223, 1317, 1362 s over three runs in a row).
 - Some checks became narrower: "exactly 4 profiles in the whole catalog" is "the test's own 4".
 - Heavy tests set their own timeout.
 
@@ -49,6 +49,7 @@ config comment blamed Vaadin; the real causes were shared database rows and shar
 - 2026-12-15: was a setup project retried once like every other test; now it is never retried; reason: a first attempt that failed at application start passed on the retry and the run stayed green, so the failure stayed unseen.
 - 2026-12-15: was a bullet restating the locator order and the lint limit; now removed, ADR-001 holds them; reason: a rule lives in one record.
 - 2026-12-17: was one retry of every test, with a pass on the retry counted as a green run; now a pass only on the retry fails the run; reason: the sign-in failures of two flaky tests were caused by a stale session id and stayed hidden behind green runs, and every flaky case now leaves a trace and a server log.
+- 2026-12-21: was a database reset before every run that held data; now a reset only on request; reason: no test depends on the database state (three full runs passed, two of them on accumulated data), and skipping the reset and the restart shortens a short run.
 
 ---
 

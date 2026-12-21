@@ -314,7 +314,7 @@ yet — not zero.
 | ADR-030 (platform-commons) | provider-profile-spring-boot-starter | Accepted | 2026-11-16 |  | `ProviderProfilePort.save()` gains `targetUserId`; category-assignment write and audit capture move to `marketplace-orchestrator` |
 | ADR-030 (platform-commons) | marketplace-orchestrator | Accepted | 2026-11-16 |  | `ProviderProfilePort.save()` gains `targetUserId`; category-assignment write and audit capture move to `marketplace-orchestrator` |
 | ADR-030 (platform-commons) | marketplace-app | Accepted | 2026-11-16 |  | `ProviderProfilePort.save()` gains `targetUserId`; category-assignment write and audit capture move to `marketplace-orchestrator` |
-| ADR-005 (playwright) | playwright | Accepted **Changed:** 2026-12-17 **Verified:** 2026-12-17 |  | 4 | Isolated parallel e2e suite — setup project, own data per test, per-worker accounts with saved sessions |
+| ADR-005 (playwright) | playwright | Accepted **Changed:** 2026-12-21 **Verified:** 2026-12-17 |  | 4 | Isolated parallel e2e suite — setup project, own data per test, per-worker accounts with saved sessions |
 | ADR-004 (playwright) | playwright | Accepted |  | 2 | ESLint via eslint-plugin-playwright, delegated to pw-runner not ci-runner |
 | ADR-001 (playwright) | playwright | Accepted | 2026-12-17 | 2 | data-testid convention for elements the tests find without a role |
 | ADR-002 (playwright) | playwright | Accepted **Changed:** 2026-12-16 **Verified:** 2026-12-16 **Applied:** 2 |  |  | No waitForTimeout — wait on a visible control or a Vaadin state attribute |

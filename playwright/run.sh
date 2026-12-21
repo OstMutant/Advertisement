@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 # ── Header ──────────────────────────────────────────────────────────────────
 # Description: Runs Playwright tests inside the reused `pw-runner` Docker container -- ensures
-#   marketplace-app is running (starts it and waits if stopped), resets/reseeds the DB only when it
-#   actually has data (stops the app around the reset, restarts it after), syncs spec/flow/helper
+#   marketplace-app is running (starts it and waits if stopped), resets the DB schema only with
+#   --reset-db-schema (stops the app around the reset, restarts it after), syncs spec/flow/helper
 #   files and playwright.config.js into the container via `docker cp` (volume mounts don't work when
 #   the caller is itself a container), runs the tests, then copies the HTML report back out.
 #   Reuses `pw-runner` across calls (recreated from the pinned image when it is not running) -- the `playwright`/`@playwright/test` npm packages are only
 #   installed once (skipped on later runs if already present), and the pinned npm package version
 #   must match the container's own pre-baked Playwright browser version (both hardcoded here as
 #   PLAYWRIGHT_VERSION -- bump both together, never independently).
-# Usage: bash playwright/run.sh [scenario] [--ux] [--full] [--lint] [--grep <pattern>] [--workers <n>] [--repeat-each <n>]
+# Usage: bash playwright/run.sh [scenario ...] [--ux] [--full] [--lint] [--grep <pattern>] [--workers <n>] [--repeat-each <n>] [--reset-db-schema]
 #   (no scenario)         run every *.spec.js file
 #   e2e                   run all e2e specs (skips the --full blocks by default)
 #   e2e --full            run e2e specs including the --full blocks
-#   <spec-name>           run a single spec file by name (with or without .spec.js)
+#   <spec-name> ...       run one or several spec files by name (with or without .spec.js) in one run; e2e cannot be combined with other names
 #   --ux                  also take screenshots (embedded in the HTML report)
 #   --lint                run ESLint over e2e/ and the architecture-map page script instead of running any tests -- skips the
 #                         app and the database entirely; ignores scenario/--ux/--full/--grep (see Input, Outputs, Returns)
@@ -25,8 +25,9 @@
 #   --grep <pattern>      forwarded to Playwright's own --grep, run only matching tests
 #   --workers <n>         forwarded to Playwright's own --workers, overrides the config's worker count
 #   --repeat-each <n>     forwarded to Playwright's own --repeat-each, runs every selected test n times
+#   --reset-db-schema     recreate the database schema before the run (default: no reset); --lint and --shot ignore it
 # Uses: bash, docker, curl, npx playwright (inside pw-runner), npx eslint (inside pw-runner, --lint
-#   only), playwright/shot.js (inside pw-runner, --shot only), playwright/tcp-forward.js (inside pw-runner, only when PW_FORWARD is set), scripts/deploy-and-run/reset.sh (DB reset, only when the DB actually has data),
+#   only), playwright/shot.js (inside pw-runner, --shot only), playwright/tcp-forward.js (inside pw-runner, only when PW_FORWARD is set), scripts/deploy-and-run/reset.sh (DB reset, only with --reset-db-schema),
 #   scripts/utils/agentic-output.sh (emit_agentic_success_block/emit_agentic_error_block), scripts/utils/project-label.sh,
 #   scripts/utils/env-file.sh (read_env_value),
 #   scripts/utils/session-id.sh (write_session_info), scripts/utils/docker-pull-retry.sh (docker_pull_missing_retry),
@@ -62,7 +63,7 @@
 #   .claude/nav/adr-index.md) -- then copied out via `docker cp`; the same volume can also be inspected
 #   directly at any time, e.g. `docker exec pw-runner cat /reports/playwright-log/orchestrator.log`.
 #   The marketplace-app container's log of the run (docker logs --since the start of the run) at scripts/logs/playwright/app.log.
-#   Restarts marketplace-app if the DB needed a reset. --lint produces no HTML report/run.log --
+#   Restarts marketplace-app after a --reset-db-schema reset. --lint produces no HTML report/run.log --
 #   ESLint output goes straight to stdout; it installs the package.json devDependencies and leaves
 #   the scratch directories /lint (e2e lint) and /lint-page (page lint, the joined page script) in pw-runner. --shot produces no HTML report/run.log either -- only
 #   scripts/logs/playwright/shots/<name>.png, a look-at-a-page image, not a test result.
@@ -70,7 +71,7 @@
 #   /tmp/playwright.config.js, /tmp/test-results, /tmp/*.spec.js and /reports/playwright there, so the
 #   previous HTML report is gone before the new one is written.
 # Returns: 0 if the Playwright run passes; non-zero if the app container isn't found/doesn't start,
-#   the DB reset fails, or any test fails. Also prints a single-line AGENTIC_SUCCESS_BLOCK JSON
+#   the DB reset fails, --reset-db-schema finds no Postgres container on DB_PORT, or any test fails. Also prints a single-line AGENTIC_SUCCESS_BLOCK JSON
 #   marker on a clean finish, or an AGENTIC_ERROR_BLOCK JSON marker
 #   (errorCategory/isRetryable/currentStep/description/durationSeconds) on any failure path, for
 #   an AI agent reading raw script output to parse machine-readable status instead of scraping
@@ -96,7 +97,8 @@ SHOT_URL=""
 SHOT_NAME=""
 SHOT_CLICK=""
 SHOT_REQUESTED=""
-SCENARIO=""
+RESET_DB_SCHEMA=""
+SCENARIOS=()
 GREP=""
 WORKERS=""
 REPEAT_EACH=""
@@ -105,6 +107,7 @@ for arg in "$@"; do
   if [ -n "$NEXT_VAR" ]; then printf -v "$NEXT_VAR" '%s' "$arg"; NEXT_VAR=""; continue; fi
   if [ "$arg" = "--ux" ]; then UX=1;
   elif [ "$arg" = "--full" ]; then FULL=1;
+  elif [ "$arg" = "--reset-db-schema" ]; then RESET_DB_SCHEMA=1;
   elif [ "$arg" = "--lint" ]; then LINT=1;
   elif [ "$arg" = "--shot" ]; then SHOT_REQUESTED=true; NEXT_VAR=SHOT_URL;
   elif [ "$arg" = "--shot-name" ]; then NEXT_VAR=SHOT_NAME;
@@ -112,8 +115,37 @@ for arg in "$@"; do
   elif [ "$arg" = "--grep" ]; then NEXT_VAR=GREP;
   elif [ "$arg" = "--workers" ]; then NEXT_VAR=WORKERS;
   elif [ "$arg" = "--repeat-each" ]; then NEXT_VAR=REPEAT_EACH;
-  else SCENARIO="$arg"; fi
+  else SCENARIOS+=("$arg"); fi
 done
+
+# Resolves each named spec to its file under playwright/ before any docker command runs.
+SPEC_RELS=()
+if [ -z "$LINT" ] && [ -z "$SHOT_REQUESTED" ] && [ "${#SCENARIOS[@]}" -gt 0 ]; then
+  if [[ " ${SCENARIOS[*]} " == *" e2e "* ]]; then
+    if [ "${#SCENARIOS[@]}" -gt 1 ]; then
+      echo "Error: e2e cannot be combined with other scenarios"
+      emit_agentic_error_block "validation" "false" "arg-parsing" "e2e cannot be combined with other scenarios -- pass e2e alone or a list of specs."
+      exit 1
+    fi
+  else
+    for SCENARIO in "${SCENARIOS[@]}"; do
+      SPEC_NAME="${SCENARIO%.js}"; SPEC_NAME="${SPEC_NAME%.spec}"
+      if [[ "$SPEC_NAME" == */* ]]; then
+        SPEC_FILE="$ROOT/playwright/$SPEC_NAME.spec.js"
+      else
+        SPEC_FILE=$(find "$ROOT/playwright" -name "$SPEC_NAME.spec.js" -not -path "*/node_modules/*" | head -1)
+      fi
+      if [ ! -f "$SPEC_FILE" ]; then
+        echo "Error: spec not found: $SCENARIO"
+        echo "Available:"
+        find "$ROOT/playwright" -name "*.spec.js" -not -path "*/node_modules/*" | sort | sed "s|$ROOT/playwright/||"
+        emit_agentic_error_block "validation" "false" "arg-parsing" "Spec not found: $SCENARIO -- fix the scenario name and retry."
+        exit 1
+      fi
+      SPEC_RELS+=("${SPEC_FILE#"$ROOT"/playwright/}")
+    done
+  fi
+fi
 
 # ── Ensure marketplace-app is running (names and ports are env-overridable so an isolated second stack can run beside the dev stack) ──
 APP_URL="${APP_URL:-http://localhost:8081}"
@@ -278,43 +310,37 @@ fi
 
 ADMIN_EMAIL="${ADMIN_EMAIL:-$(read_env_value ADMIN_EMAIL)}"
 
-# ── Reset database: the schema is recreated only while the app is stopped and only when the DB holds more than the configured administrator ──
-DB_CONTAINER=$(docker ps --filter "publish=$DB_PORT" --format "{{.Names}}" | head -1)
-if [ -n "$DB_CONTAINER" ]; then
-  ROW_COUNT=$(docker exec "$DB_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" \
-    -tAc "SELECT count(*) FROM user_information" 2>/dev/null | tr -d '[:space:]')
-  ADMIN_ROW_COUNT=$(docker exec "$DB_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" \
-    -tAc "SELECT count(*) FROM user_information WHERE email = '${ADMIN_EMAIL,,}'" 2>/dev/null | tr -d '[:space:]')
-  if [ "$ROW_COUNT" = "1" ] && [ "$ADMIN_ROW_COUNT" = "1" ]; then
-    echo "Database already clean — skipping reset."
-    log_orchestrator "Database already clean — skipping reset."
-  else
-    echo "Database has data — stopping app, resetting, restarting..."
-    log_orchestrator "Database has data — stopping app, resetting, restarting..."
-    docker stop "$APP_CONTAINER" >/dev/null
-    if ! DB_NAME="$DB_NAME" DB_USER="$DB_USER" bash "$ROOT/scripts/deploy-and-run/reset.sh" --container "$DB_CONTAINER"; then
-      echo "ERROR: database reset failed"
-      log_orchestrator "ERROR: database reset failed"
-      docker start "$APP_CONTAINER" >/dev/null
-      emit_agentic_error_block "transient" "true" "reset-db" "The database reset failed; $APP_CONTAINER was started again without waiting, the database may be partly reset."
-      exit 1
-    fi
-    docker start "$APP_CONTAINER" >/dev/null
-    echo "Waiting for application to restart..."
-    if wait_for_app_ready "$APP_URL"; then
-      echo "App ready."
-      log_orchestrator "App ready."
-    else
-      echo "ERROR: restart timed out"
-      log_orchestrator "ERROR: restart timed out"
-      docker logs --tail=40 "$APP_CONTAINER"
-      emit_agentic_error_block "transient" "true" "restart-app" "$APP_CONTAINER did not report readiness UP within the restart timeout after the DB reset."
-      exit 1
-    fi
+# ── Reset database (--reset-db-schema only): the schema is recreated while the app is stopped ──
+if [ -n "$RESET_DB_SCHEMA" ]; then
+  DB_CONTAINER=$(docker ps --filter "publish=$DB_PORT" --format "{{.Names}}" | head -1)
+  if [ -z "$DB_CONTAINER" ]; then
+    echo "ERROR: No Postgres container publishes port $DB_PORT -- --reset-db-schema cannot reset the database."
+    log_orchestrator "ERROR: No Postgres container publishes port $DB_PORT -- --reset-db-schema cannot reset the database."
+    emit_agentic_error_block "validation" "false" "reset-db" "No Postgres container publishes port $DB_PORT -- --reset-db-schema cannot reset the database."
+    exit 1
   fi
-else
-  echo "WARNING: No postgres container found on port $DB_PORT — test accounts may not exist."
-  log_orchestrator "WARNING: No postgres container found on port $DB_PORT — test accounts may not exist."
+  echo "Resetting database schema — stopping app, resetting, restarting..."
+  log_orchestrator "Resetting database schema — stopping app, resetting, restarting..."
+  docker stop "$APP_CONTAINER" >/dev/null
+  if ! DB_NAME="$DB_NAME" DB_USER="$DB_USER" bash "$ROOT/scripts/deploy-and-run/reset.sh" --container "$DB_CONTAINER"; then
+    echo "ERROR: database reset failed"
+    log_orchestrator "ERROR: database reset failed"
+    docker start "$APP_CONTAINER" >/dev/null
+    emit_agentic_error_block "transient" "true" "reset-db" "The database reset failed; $APP_CONTAINER was started again without waiting, the database may be partly reset."
+    exit 1
+  fi
+  docker start "$APP_CONTAINER" >/dev/null
+  echo "Waiting for application to restart..."
+  if wait_for_app_ready "$APP_URL"; then
+    echo "App ready."
+    log_orchestrator "App ready."
+  else
+    echo "ERROR: restart timed out"
+    log_orchestrator "ERROR: restart timed out"
+    docker logs --tail=40 "$APP_CONTAINER"
+    emit_agentic_error_block "transient" "true" "restart-app" "$APP_CONTAINER did not report readiness UP within the restart timeout after the DB reset."
+    exit 1
+  fi
 fi
 
 INSTALL_CMD="if [ ! -d /tmp/node_modules ]; then cd /tmp && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install playwright@${PLAYWRIGHT_VERSION} @playwright/test@${PLAYWRIGHT_VERSION} -q 2>&1 | grep -v '^npm notice'; fi"
@@ -357,29 +383,10 @@ EXTRA_ARGS="${WORKERS:+--workers $WORKERS} ${REPEAT_EACH:+--repeat-each $REPEAT_
 # printf %q keeps a pattern with spaces or shell characters one argument inside the bash -c string below.
 GREP_ARG=""
 [ -n "$GREP" ] && GREP_ARG="--grep $(printf '%q' "$GREP")"
-if [ -n "$SCENARIO" ]; then
-  if [ "$SCENARIO" = "e2e" ]; then
-    docker exec "$PW_CONTAINER" bash -c "$INSTALL_CMD && mkdir -p /reports/playwright /reports/playwright-log && cd /tmp && ($PW_ENV npx playwright test $SCENARIO/ $GREP_ARG $EXTRA_ARGS --config playwright.config.js 2>&1 | tee /reports/playwright-log/run.log; exit \${PIPESTATUS[0]})"
-  else
-    if [[ "$SCENARIO" == */* ]]; then
-      SPEC_FILE="$ROOT/playwright/${SCENARIO%.spec}.spec.js"
-    else
-      SPEC_FILE=$(find "$ROOT/playwright" -name "${SCENARIO%.spec}.spec.js" -not -path "*/node_modules/*" | head -1)
-    fi
-    if [ ! -f "$SPEC_FILE" ]; then
-      echo "Error: spec not found: $SCENARIO"
-      echo "Available:"
-      find "$ROOT/playwright" -name "*.spec.js" -not -path "*/node_modules/*" | sort | sed "s|$ROOT/playwright/||"
-      emit_agentic_error_block "validation" "false" "arg-parsing" "Spec not found: $SCENARIO -- fix the scenario name and retry."
-      exit 1
-    fi
-    SPEC_REL="${SPEC_FILE#$ROOT/playwright/}"
-    docker exec "$PW_CONTAINER" bash -c "$INSTALL_CMD && mkdir -p /reports/playwright /reports/playwright-log && cd /tmp && ($PW_ENV npx playwright test $SPEC_REL $GREP_ARG $EXTRA_ARGS --config playwright.config.js 2>&1 | tee /reports/playwright-log/run.log; exit \${PIPESTATUS[0]})"
-  fi
-else
-  docker exec "$PW_CONTAINER" bash -c "$INSTALL_CMD && mkdir -p /reports/playwright /reports/playwright-log && cd /tmp && ($PW_ENV npx playwright test $GREP_ARG $EXTRA_ARGS --config playwright.config.js 2>&1 | tee /reports/playwright-log/run.log; exit \${PIPESTATUS[0]})"
-fi
-
+if [ "${#SPEC_RELS[@]}" -gt 0 ]; then TARGET="$(printf '%q ' "${SPEC_RELS[@]}")"
+elif [ "${#SCENARIOS[@]}" -gt 0 ]; then TARGET="e2e/"
+else TARGET=""; fi
+docker exec "$PW_CONTAINER" bash -c "$INSTALL_CMD && mkdir -p /reports/playwright /reports/playwright-log && cd /tmp && ($PW_ENV npx playwright test $TARGET $GREP_ARG $EXTRA_ARGS --config playwright.config.js 2>&1 | tee /reports/playwright-log/run.log; exit \${PIPESTATUS[0]})"
 EXIT_CODE=$?
 
 # ── Copy HTML report and run log back from the test-reports volume to playwright/pw-report/ and scripts/logs/playwright/ ──

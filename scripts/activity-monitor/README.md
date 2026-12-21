@@ -27,7 +27,7 @@ after the wrapped command, unchanged:
 # own basename (e.g. "deploy-and-run.sh"), used by --render/--watch to find its run directory.
 bash scripts/activity-monitor.sh -- bash scripts/deploy-and-run.sh [flags...]
 bash scripts/activity-monitor.sh -- bash scripts/build-and-test.sh [flags...]
-bash scripts/activity-monitor.sh -- bash scripts/playwright.sh [scenario] [flags...]
+bash scripts/activity-monitor.sh -- bash scripts/playwright.sh [scenario ...] [flags...]
 bash scripts/activity-monitor.sh -- bash scripts/sonar.sh [flags...]
 bash scripts/activity-monitor.sh -- bash scripts/run-all-tests.sh [flags...]
 bash scripts/activity-monitor.sh -- bash scripts/reset.sh [flags...]

@@ -1,6 +1,6 @@
 Run Playwright UI tests for the marketplace app.
 
-Usage: /playwright [scenario] [--full]
+Usage: /playwright [scenario ...] [--full]
 Examples: /playwright   /playwright smoke   /playwright 06-seed-filter-sort-pagination --full
 
 Flags:

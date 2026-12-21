@@ -8,7 +8,7 @@ paths: ["scripts/**"]
 Always use project scripts — never raw docker/mvn commands:
 - `bash scripts/build-and-test.sh` — build the reactor (+ optional unit/integration tests), no local Java needed
 - `bash scripts/deploy-and-run.sh` — full rebuild (~7-10 min)
-- `bash scripts/playwright.sh [scenario]` — Playwright tests
+- `bash scripts/playwright.sh [scenario ...]` — Playwright tests
 - `bash scripts/k8s.sh` — build and deploy the application with PostgreSQL, SeaweedFS and an HTTPS ingress into the local `kind` cluster (optional layer)
 
 **Script-group directory structure:** when a script's own logic needs supporting files (a
@@ -304,7 +304,7 @@ simpler, single-level case.
 **How to run playwright.sh:** per the "Scripts" section of this file, step 0. `playwright/run.sh`
 already kills any stale Playwright process left inside `pw-runner` itself, so no manual step is
 needed here.
-1. Background `bash scripts/activity-monitor.sh -- scripts/playwright.sh [scenario]`, then attach
+1. Background `bash scripts/activity-monitor.sh -- scripts/playwright.sh [scenario ...]`, then attach
    `Monitor` against `/tmp/activity-monitor/playwright.sh/tree.txt`.
 2. Stay quiet on routine step transitions; surface a real error (with its named pointer's detail)
    or a stall.
