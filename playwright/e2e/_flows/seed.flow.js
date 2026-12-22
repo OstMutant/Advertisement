@@ -99,7 +99,16 @@ async function seedTaxonsViaApi(request, apiKey, type, taxons) {
   return ids;
 }
 
-/** Creates one category or city through the REST API; names carry the run id, a city name ends in a word so typing it into the city combo box matches only itself. */
+/**
+ * Creates one category or city through the REST API; names carry the run id, a city name ends in a word so typing it into the city combo box matches only itself.
+ * @param {import('@playwright/test').APIRequestContext} request
+ * @param {string} adminKey a privileged (admin/moderator) account's key.
+ * @param {(prefix: string) => string} unique the unique-name fixture that appends the run id to a label.
+ * @param {'CATEGORY'|'CITY'} type
+ * @param {string} labelEn English label, before the run id is added.
+ * @param {string} [labelUk] Ukrainian label; defaults to labelEn.
+ * @returns {Promise<{id: number, name: string, nameEn: string, descriptionEn: string, nameUk: string, descriptionUk: string}>} the created taxon id and the names sent
+ */
 async function createTaxon(request, adminKey, unique, type, labelEn, labelUk = labelEn) {
   const suffix = type === 'CITY' ? ' city' : '';
   const taxon = { nameEn: `${unique(labelEn)}${suffix}`, descriptionEn: `${labelEn} description`, nameUk: `${unique(labelUk)}${suffix}`, descriptionUk: `${labelUk} опис` };

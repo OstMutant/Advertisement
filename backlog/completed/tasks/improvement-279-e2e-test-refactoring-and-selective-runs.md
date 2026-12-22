@@ -197,7 +197,7 @@ In `playwright/DECISIONS.md`, in the decision on the isolated parallel suite, th
 - The decision records of the playwright module (find them through `.claude/nav/adr-index.md`): the isolated parallel suite and the lint ratchet.
 
 ## Operational notes
-- token_cost_review: 1312277
+- token_cost_review: 1438688
 - token_cost_research: 441204
 - token_cost_verification: n/a
 - review_signal_ratio: n/a
@@ -233,6 +233,9 @@ In `playwright/DECISIONS.md`, in the decision on the isolated parallel suite, th
 - review of the plan of the tabs, the native-report link and the map card | subagent_type=plan-approval-reviewer | tokens=108571 | tool_uses=20 | duration_s=98 | mode=foreground | batch=solo
 - review of the plan of the step naming rule | subagent_type=plan-approval-reviewer | tokens=94114 | tool_uses=19 | duration_s=77 | mode=foreground | batch=solo
 - review of the draft of the decision record of the scenario reporter | subagent_type=plan-approval-reviewer | tokens=118152 | tool_uses=18 | duration_s=96 | mode=foreground | batch=solo
+- header audit of the changed playwright files for the documentation sync | subagent_type=general-purpose (model haiku) | tokens=195294 | tool_uses=27 | duration_s=n/a | mode=background | batch=solo
+- review of the correction plan of the documentation sync | subagent_type=plan-approval-reviewer | tokens=126411 | tool_uses=28 | duration_s=112 | mode=foreground | batch=solo
+- JSDoc of the exported flow functions for the documentation sync | subagent_type=general-purpose (model sonnet) | tokens=95768 | tool_uses=15 | duration_s=129 | mode=background | batch=solo
 - tabs, native-report link, map card and docs of the scenario page | subagent_type=general-purpose (model sonnet) | tokens=84549 | tool_uses=12 | duration_s=413 | mode=foreground | batch=solo
 
 ### Script/command runs
@@ -265,7 +268,8 @@ In `playwright/DECISIONS.md`, in the decision on the isolated parallel suite, th
 ### Commands used
 - /deep-research | uses=2 | failed=1 | note=the first run was stopped by an API rate limit and resumed from its saved files
 - /record-decision | uses=2 | failed=0 | note=changed the isolated-suite record; wrote the record of the scenario reporter
-- /review-plan | uses=11 | failed=0 | note=each run found real gaps: lost claims in a merge plan, gaps in the selective-run plans, unquoted paths and missed docs in 3.2, a missed k8s README and verification that could pass with the old code in 3.5, a missing trade-off in the decision record of 3.8
+- /sync-docs | uses=1 | failed=0 | note=ran after the task was closed; found stale test names, a stale serial-mode claim, seven stale spec and flow headers and a stale command file, all corrected
+- /review-plan | uses=12 | failed=0 | note=each run found real gaps: lost claims in a merge plan, gaps in the selective-run plans, unquoted paths and missed docs in 3.2, a missed k8s README and verification that could pass with the old code in 3.5, a missing trade-off in the decision record of 3.8
 
 ### Coverage
 - review | scope=e2e spec 03 steps 1 and 2 (test removals and merges, logic-loss comparison) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=4 | rejected=0 | corrected=0 | level=n/a
@@ -277,3 +281,4 @@ In `playwright/DECISIONS.md`, in the decision on the isolated parallel suite, th
 - review | scope=scenarios page tabs, per-test native-report link, architecture-map card, docs | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=4 | rejected=0 | corrected=4 | level=n/a
 - review | scope=step naming pattern in playwright rules file | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=2 | rejected=0 | corrected=2 | level=n/a
 - review | scope=decision record of the scenario reporter | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=4 | rejected=0 | corrected=4 | level=n/a
+- sync-docs | scope=task improvement-279 (four commits, 50 files) | in_scope=50 | covered=47 | not_covered=3 | not_covered_list=body of playwright/run.sh beyond its header (the lint and shot paths not traced); step and count claims in the headers of specs 03 to 06 (checked by test title only); @returns of the locator functions | confirmed=n/a | rejected=n/a | corrected=15 | level=n/a

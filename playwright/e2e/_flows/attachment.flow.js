@@ -16,28 +16,61 @@
 const LIGHTBOX_NAME = /^(Media viewer|Перегляд медіа)$/;
 const LIGHTBOX_STRIP_NAME = /^(Attachments|Вкладення)$/;
 
-/** The open lightbox dialog. */
+/**
+ * The open lightbox dialog.
+ * @param {import('@playwright/test').Page} page
+ * @returns {import('@playwright/test').Locator}
+ */
 const lightbox = (page) => page.getByRole('dialog', { name: LIGHTBOX_NAME });
 
-/** The close button of the lightbox. */
+/**
+ * The close button of the lightbox.
+ * @param {import('@playwright/test').Page} page
+ * @returns {import('@playwright/test').Locator}
+ */
 const lightboxClose = (page) => lightbox(page).getByRole('button', { name: /^(Close|Закрити)$/ });
 
-/** The next-item button of the lightbox. */
+/**
+ * The next-item button of the lightbox.
+ * @param {import('@playwright/test').Page} page
+ * @returns {import('@playwright/test').Locator}
+ */
 const lightboxNext = (page) => lightbox(page).getByRole('button', { name: /^(Next|Наступний)$/ });
 
-/** The thumbnail buttons of the lightbox strip. */
+/**
+ * The thumbnail buttons of the lightbox strip.
+ * @param {import('@playwright/test').Page} page
+ * @returns {import('@playwright/test').Locator}
+ */
 const lightboxThumbs = (page) => lightbox(page).getByRole('group', { name: LIGHTBOX_STRIP_NAME }).getByRole('button');
 
-/** The thumbnail button at the given index of the strip. */
+/**
+ * The thumbnail button at the given index of the strip.
+ * @param {import('@playwright/test').Page} page
+ * @param {number} index zero-based position in the strip.
+ * @returns {import('@playwright/test').Locator}
+ */
 const lightboxThumb = (page, index) => lightboxThumbs(page).nth(index);
 
-/** The embed iframe of the lightbox. */
+/**
+ * The embed iframe of the lightbox.
+ * @param {import('@playwright/test').Page} page
+ * @returns {import('@playwright/test').Locator}
+ */
 const lightboxIframe = (page) => lightbox(page).getByTestId('lightbox-iframe');
 
-/** The video element of the lightbox. */
+/**
+ * The video element of the lightbox.
+ * @param {import('@playwright/test').Page} page
+ * @returns {import('@playwright/test').Locator}
+ */
 const lightboxVideo = (page) => lightbox(page).getByTestId('lightbox-video');
 
-/** The wrapper of the video element, visible only while an uploaded video is shown. */
+/**
+ * The wrapper of the video element, visible only while an uploaded video is shown.
+ * @param {import('@playwright/test').Page} page
+ * @returns {import('@playwright/test').Locator}
+ */
 const lightboxVideoWrapper = (page) => lightbox(page).getByTestId('card-lightbox-video-wrapper');
 
 module.exports = {

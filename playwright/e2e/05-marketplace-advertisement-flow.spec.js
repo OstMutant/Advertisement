@@ -22,15 +22,15 @@
  *     rich-text and breadcrumb extras.
  *   - "moderator edits an English advertisement -- ...": owner creates -> moderator views with no creation
  *     badge -> moderator edits (discard, two saves, badge) -> moderator timeline check.
+ *   - "owner and moderator edit the same advertisement in two sessions -- ...": stale save shows
+ *     the conflict notification, the first save wins; in view mode the moderator sees the creation
+ *     badge of the API-created advertisement, the owner and an anonymous visitor do not.
  *   - "administrator edits a Ukrainian advertisement -- ...": discard, two saves with activity diff, rich formats,
  *     timeline check.
  *   - "administrator sets the fields of a Ukrainian advertisement -- ...": category added and removed, city set,
  *     listing type set, each with activity diff and view check, timeline check.
  *   - "moderator / administrator replaces media on another user's advertisement -- ...": image added and
  *     replaced with activity diff, one current badge, timeline check.
- *   - "owner and moderator edit the same advertisement in two sessions -- ...": stale save shows
- *     the conflict notification, the first save wins; in view mode the moderator sees the creation
- *     badge of the API-created advertisement, the owner and an anonymous visitor do not.
  *   - "English user checks the large media view -- ...": YouTube to image blanks the iframe, WebM to image stops video.
  *   - "administrator checks a long description -- ...": activity diff collapsible value, truncated card.
  *   - "English user opens a deep link -- ...": /ads/:id overlay, share button, upload after the direct visit, own URL in sitemap.xml,

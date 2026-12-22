@@ -975,6 +975,7 @@ function galleryItem(scope) {
  * Returns: nothing.
  * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
  * @param {string} url
+ * @returns {Promise<void>}
  */
 async function addGalleryVideo(scope, url) {
   await scope.getByRole('textbox', { name: /video url|відео посилання/i }).fill(url);

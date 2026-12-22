@@ -35,7 +35,7 @@
  * Uses: @playwright/test (via ./_fixtures and ./_helpers), ./_flows/seed.flow (issueApiKeyViaApi).
  * Env: None.
  * Input: ./_fixtures (test, expect), ./_helpers (screenshot); the pages at /dev-tools/api-flows/ and /dev-tools/api-flows/mcp.html and the
- *   administrator the setup project signs up, whom the collection's default credentials point at.
+ *   administrator the application creates at its start and the setup project logs in, whom the collection's default credentials point at.
  * Outputs: Playwright HTML report entries (one per test). The passing run creates only its own
  *   uniquely named test data in the app (users, API keys, taxons, provider profiles, advertisements,
  *   feedback), most of it removed again by the collection's delete steps.

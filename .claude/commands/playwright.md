@@ -1,10 +1,10 @@
 Run Playwright UI tests for the marketplace app.
 
 Usage: /playwright [scenario ...] [--full]
-Examples: /playwright   /playwright smoke   /playwright 06-seed-filter-sort-pagination --full
+Examples: /playwright   /playwright 12-actuator   /playwright 06-seed-filter-sort-pagination --full
 
 Flags:
-- --full  — include spec 05 seed data (skipped by default, takes ~2 min extra)
+- --full  — include spec 06 seed data (skipped by default, takes ~2 min extra)
 - --ux is always appended automatically
 
 Steps:

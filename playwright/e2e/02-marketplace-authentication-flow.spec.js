@@ -1,7 +1,7 @@
 /* ── Header ──────────────────────────────────────────────────────────────────
  * Description: Authentication e2e coverage -- account sign-up through the UI, login and logout,
  *   locale persistence, wrong-password and rate-limit rejections (one limit for the sign-in page and the
- *   API key endpoint), sign-in through the site header with the unsaved-name tab switch check,
+ *   API key endpoint), sign-in through the site header with the unsaved-name tab switch check, a foreign continue address kept on the site origin and the sign-in entry opened again while signed in,
  *   the sign-in server's OAuth authorization (refused clients, native clients, deleted accounts) and
  *   API key self-service. Tests are independent and each creates the accounts it uses; the
  *   unknown-client test uses none.
@@ -11,7 +11,7 @@
  * Uses: @playwright/test.
  * Env: None.
  * Input: ./_fixtures (test, expect, createUser, pageAs, unique), ./_helpers (screenshot,
- *   closeNotification, accountOverlay, closeOverlay, isBehindIngress), ./_flows/auth.flow (runFillLoginFormFlow, runSubmitLoginFlow,
+ *   closeNotification, accountOverlay, closeOverlay, cancelButton, isBehindIngress, breadcrumbBack), ./_flows/auth.flow (runFillLoginFormFlow, runSubmitLoginFlow,
  *   runCancelLogoutFlow, runLogoutFlow), ./_flows/signup.flow (runSignUpFlow),
  *   ./_flows/language-switch.flow (runSwitchToUkrainianFlow, runSwitchToUkrainianLoggedInFlow,
  *   runSwitchToEnglishLoggedInFlow), ./_flows/audit.flow (runVerifySettingsAfterSignupFlow), ./_flows/seed.flow (issueApiKeyViaApi),

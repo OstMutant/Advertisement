@@ -148,7 +148,9 @@ async function runOpenUserEditViaListFlow(page, email, name) {
 /**
  * Fills the user edit form's name field and/or role combo-box, leaving either untouched if null.
  * @param {import('@playwright/test').Page} page
- * @param {{role?: string, name?: string}} fields
+ * @param {{role?: string, name?: string}} options
+ * @param {string} [options.role] role label to pick in the role combo-box; left untouched when null.
+ * @param {string} [options.name] new value of the name field; left untouched when null.
  * @returns {Promise<void>}
  */
 async function runFillUserRoleFlow(page, { role, name }) {
@@ -206,6 +208,8 @@ async function closeUserOverlayFromEdit(page) {
  * @param {import('@playwright/test').Expect} expect
  * @param {{name: string, email: string}} user
  * @param {{role?: string|null, name?: string|null}} [options]
+ * @param {string} [options.role] role to choose; also drives the expected badge and its color, so it must be set.
+ * @param {string} [options.name] new name to type into the edit form; left untouched when null.
  * @returns {Promise<void>}
  */
 async function runPromoteUserFlow(page, expect, user, { role = null, name = null } = {}) {

@@ -19,7 +19,11 @@ const LOG_IN_BUTTON = /log in|увійти/i;
 const EMAIL_LABEL = /^(email|електронна пошта)$/i;
 const PASSWORD_LABEL = /^(password|пароль)$/i;
 
-// The account's role as the lower-case word used in report step titles.
+/**
+ * The account's role as the lower-case word used in report step titles ('user' when the account has no role).
+ * @param {{role?: string}} user
+ * @returns {string}
+ */
 const roleLabel = user => user.role?.toLowerCase() ?? 'user';
 
 /**

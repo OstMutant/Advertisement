@@ -12,6 +12,7 @@
  *   03-marketplace-promotion-flow.spec.js (applyFilter, clickSort, goToNextPage, setDateRange),
  *   04-provider-profile-flow.spec.js (verifyDateRangeFilters, openQueryPanel, applyFilter, clearFilter,
  *   fillText, fillRole, goToNextPage, goToPrevPage, goToFirstPage, goToLastPage, assertSortStatusLine),
+ *   05-marketplace-advertisement-flow.spec.js (waitForVaadin),
  *   06-seed-filter-sort-pagination.spec.js (the query-panel, filter-field, sort and pagination helpers), category.flow.js
  *   (applyFilter, clearFilter, waitForVaadin, queryStatusBar), timeline.flow.js (openQueryPanel, applyFilter,
  *   clearFilter, waitForVaadin, queryStatusBar, queryBlock, getRow), advertisement-filter.flow.js and

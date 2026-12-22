@@ -26,7 +26,7 @@ bash playwright/run.sh e2e --full --ux                   # full e2e suite with s
 bash playwright/run.sh 01-marketplace-empty-flow --ux    # single spec file, with screenshots
 bash playwright/run.sh 04-provider-profile-flow 10-rest-api-flow --ux  # several specs in one run
 bash playwright/run.sh e2e --full --reset-db-schema --ux  # start from an empty database
-bash playwright/run.sh e2e --grep "adminEn signs up"     # run only tests matching name
+bash playwright/run.sh e2e --grep "administrator signs in after a cold start"  # run only tests matching name
 ```
 
 After run:
@@ -70,8 +70,8 @@ accounts used by later specs via the normal sign-up flow (see
 
 ## Scenarios (`e2e/`)
 
-All spec files live in [`e2e/`](e2e/) as `01`–`11-*.spec.js`, run in order against a single
-shared browser page per spec file (`test.describe.configure({ mode: 'serial' })`). Shared
+All spec files live in [`e2e/`](e2e/) as `01`–`12-*.spec.js`; each spec runs alone or in parallel with the
+others, and each test creates its own data. Shared
 helpers live in [`e2e/_helpers.js`](e2e/_helpers.js) and `e2e/_flows/*.flow.js`. Each spec file's
 own header states what it covers — see [`e2e/README.md`](e2e/README.md) for the suite's
 test-naming convention.

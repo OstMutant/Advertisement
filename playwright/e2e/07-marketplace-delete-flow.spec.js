@@ -1,19 +1,23 @@
 /* ── Header ──────────────────────────────────────────────────────────────────
- * Description: Delete-flow e2e coverage for the two delete actions the UI exposes: an advertisement
- *   card's delete button and the user grid's delete action. Each is checked for cancel (nothing
- *   removed) and confirm (removed); the administrator's own row and own account are checked for
- *   refusal. The deleted user owns no advertisements of its own; the user delete cascades to any
- *   advertisements it owns. The advertisement deleted by the user carries a category, a city and
- *   YouTube, image and WebM media; a regular user does not see the Timeline tab. A second test
- *   has the owner create an advertisement with a category, a city and three media and delete it
- *   through the REST API; an administrator cancels the restore dialog, then restores it from the
- *   Timeline tab, and the administrator's own Restored row and the owner's card with its category,
- *   city and media are checked. A third test has the owner create an advertisement through the REST
- *   API and delete it, the administrator restore that first deletion from the Timeline, the owner edit and delete it again, a
- *   Ukrainian-language moderator restore the newest deletion (Ukrainian dialog, success message and a
- *   Restored row in the moderator's own timeline), the advertisement be public again, and the owner
- *   delete it a third time without an edit; it checks that only the newest Deleted row of the Timeline
- *   carries the restore button, with two and with three Deleted rows.
+ * Description: Delete-flow e2e coverage for the two delete actions the UI exposes -- an advertisement
+ *   card's delete button and the user grid's delete action -- and for restoring a deleted advertisement
+ *   from the Timeline tab. Every test creates its own accounts and data.
+ *   Per test:
+ *   - "user creates and deletes an advertisement with category, city and media -- ...": discard and
+ *     blank-title checks while creating, cancel keeps the card, confirm removes it and the filtered
+ *     list goes empty; a regular user sees no Timeline tab.
+ *   - "administrator restores a deleted advertisement from the timeline of its owner -- ...": the owner
+ *     deletes an API-created advertisement with a category, a city and three media; the administrator
+ *     cancels the restore dialog, then restores it; the administrator's own Restored row and the
+ *     owner's card with its category, city and media are checked.
+ *   - "administrator and a Ukrainian-speaking moderator restore a twice deleted advertisement -- ...":
+ *     the administrator restores the first deletion, the owner edits and deletes it again, the
+ *     Ukrainian-language moderator restores the newest deletion (Ukrainian dialog, success message,
+ *     Restored row in the moderator's own timeline), the advertisement is public again with its edited
+ *     title; after a third deletion only the newest Deleted row carries the restore button.
+ *   - "administrator deletes a user -- ...": the administrator's own row has no delete button and the
+ *     own account delete is refused; cancel keeps the row, confirm removes it, the deleted user becomes
+ *     a visitor and is absent after the filter is cleared.
  * Usage: run via the Playwright test runner -- `bash playwright/run.sh 07-marketplace-
  *   delete-flow --ux` (runs alone or with any other spec), or as part of the full e2e suite
  *   (`bash playwright/run.sh e2e --ux`).

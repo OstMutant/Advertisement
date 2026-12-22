@@ -5,7 +5,8 @@
  * Uses: @playwright/test (expect), ../_helpers (visibleOverlay).
  * Env: None.
  * Input: required directly by 02-marketplace-authentication-flow.spec.js, 03-marketplace-promotion-flow.spec.js,
- *   04-provider-profile-flow.spec.js, and 05-marketplace-advertisement-flow.spec.js, and
+ *   04-provider-profile-flow.spec.js, 05-marketplace-advertisement-flow.spec.js, and
+ *   06-seed-filter-sort-pagination.spec.js, and
  *   indirectly by every other spec that goes through ./audit.flow, ./advertisement.flow,
  *   ./settings.flow, or ./user-management.flow, which each require this file internally.
  * Outputs: exports openEntityActivity, closeEntityActivity, restoreFromEntityActivity, and the locators activityListIn,

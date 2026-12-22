@@ -26,9 +26,8 @@ const actorSearchField = page => page.getByRole('textbox').and(page.getByPlaceho
 
 /**
  * Opens the Timeline tab and waits for the activity feed to render its first row.
- * Arguments: page.
- * Outputs: none (waits only).
- * Returns: Promise<void>.
+ * @param {import('@playwright/test').Page} page
+ * @returns {Promise<void>}
  */
 async function openTimelineTab(page) {
   await page.getByRole('tab', { name: /timeline|таймлайн/i }).click();
@@ -38,9 +37,8 @@ async function openTimelineTab(page) {
 
 /**
  * Opens the Timeline tab's own filter panel.
- * Arguments: page.
- * Outputs: none.
- * Returns: Promise<void>.
+ * @param {import('@playwright/test').Page} page
+ * @returns {Promise<void>}
  */
 async function openTimelineFilter(page) {
   await openQueryPanel(page, TIMELINE_BLOCK);
@@ -48,9 +46,8 @@ async function openTimelineFilter(page) {
 
 /**
  * Closes the Timeline filter panel by clicking the visible query-status-bar.
- * Arguments: page.
- * Outputs: none.
- * Returns: Promise<void>.
+ * @param {import('@playwright/test').Page} page
+ * @returns {Promise<void>}
  */
 async function closeTimelineFilter(page) {
   await queryStatusBar(page).click();
@@ -68,10 +65,18 @@ async function assertFeedHasRow(page, expect, { action, entityType, editor, scre
 /**
  * Asserts at least minCount feed rows match the given criteria (titleText/allFieldsText check the
  * row body; actorText also verifies the editor-badge/timestamp layout is right-aligned).
- * Arguments: page, expect, { action, entityType, minCount, titleText, allFieldsText, actorText,
- *   changesText, screenshotName }.
- * Outputs: optional screenshot if screenshotName is given.
- * Returns: Promise<void>.
+ * @param {import('@playwright/test').Page} page
+ * @param {import('@playwright/test').Expect} expect
+ * @param {object} [options]
+ * @param {string} [options.action] action type the rows must have.
+ * @param {string} [options.entityType] entity type the rows must have.
+ * @param {number} [options.minCount=1] minimum number of matching rows.
+ * @param {string|RegExp} [options.titleText] text a row's changes block must contain.
+ * @param {string[]} [options.allFieldsText] texts that one row's changes block must all contain.
+ * @param {string} [options.actorText] editor badge text of a row, which is also checked for right alignment next to the timestamp.
+ * @param {string|RegExp} [options.changesText] text a row's changes block must contain.
+ * @param {string} [options.screenshotName] when set, takes a screenshot after the assertions.
+ * @returns {Promise<void>}
  */
 async function assertTimelineHasRows(page, expect, { action, entityType, minCount = 1, titleText, allFieldsText, actorText, changesText, screenshotName } = {}) {
   await feedList(page).waitFor({ timeout: 8000 });
@@ -112,9 +117,11 @@ async function assertTimelineHasRows(page, expect, { action, entityType, minCoun
 
 /**
  * Asserts all visible feed rows have the given entity type.
- * Arguments: page, expect, entityType, screenshotName.
- * Outputs: optional screenshot if screenshotName is given.
- * Returns: Promise<void>.
+ * @param {import('@playwright/test').Page} page
+ * @param {import('@playwright/test').Expect} expect
+ * @param {string} entityType
+ * @param {string} [screenshotName] when set, takes a screenshot after the assertions.
+ * @returns {Promise<void>}
  */
 async function assertAllRowsHaveType(page, expect, entityType, screenshotName) {
   const rows = timelineRows(page);
@@ -130,9 +137,11 @@ async function assertAllRowsHaveType(page, expect, entityType, screenshotName) {
 
 /**
  * Asserts all visible feed rows have the given action.
- * Arguments: page, expect, action, screenshotName.
- * Outputs: optional screenshot if screenshotName is given.
- * Returns: Promise<void>.
+ * @param {import('@playwright/test').Page} page
+ * @param {import('@playwright/test').Expect} expect
+ * @param {string} action created, updated, restored or deleted.
+ * @param {string} [screenshotName] when set, takes a screenshot after the assertions.
+ * @returns {Promise<void>}
  */
 async function assertAllRowsHaveAction(page, expect, action, screenshotName) {
   const rows = timelineRows(page);
@@ -149,9 +158,10 @@ async function assertAllRowsHaveAction(page, expect, action, screenshotName) {
 /**
  * Asserts the actor-picker row's visibility in the filter panel. Requires the filter panel to
  * already be open (call openTimelineFilter first).
- * Arguments: page, expect, visible.
- * Outputs: none.
- * Returns: Promise<void>.
+ * @param {import('@playwright/test').Page} page
+ * @param {import('@playwright/test').Expect} expect
+ * @param {boolean} visible whether the row is expected to be shown or hidden.
+ * @returns {Promise<void>}
  */
 async function assertActorPickerVisible(page, expect, visible) {
   const actorRow = getRow(page, TIMELINE_BLOCK, /actor|виконавець/i);
@@ -176,9 +186,9 @@ async function pickTimelineComboValue(page, testId, value) {
 
 /**
  * Selects one value from the Timeline filter's entity-type multi-select combo.
- * Arguments: page, value.
- * Outputs: none.
- * Returns: Promise<void>.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} value option label to select.
+ * @returns {Promise<void>}
  */
 async function fillEntityType(page, value) {
   await pickTimelineComboValue(page, 'timeline-filter-entity-type', value);
@@ -186,9 +196,9 @@ async function fillEntityType(page, value) {
 
 /**
  * Selects one value from the Timeline filter's action-type multi-select combo.
- * Arguments: page, value.
- * Outputs: none.
- * Returns: Promise<void>.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} value option label to select.
+ * @returns {Promise<void>}
  */
 async function fillActionType(page, value) {
   await pickTimelineComboValue(page, 'timeline-filter-action-type', value);
@@ -205,9 +215,12 @@ async function searchActorPicker(page, text) {
  * Opens the actor picker dialog and selects the given user by name, either by scrolling the
  * virtualized grid to find the row (default) or via the dialog's own server-side search field.
  * `narrowTo` first searches that text and then scrolls the narrowed grid to the row.
- * Arguments: page, userName, { useSearch, narrowTo }.
- * Outputs: none.
- * Returns: Promise<void>.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} userName exact name of the user to select.
+ * @param {object} [options]
+ * @param {boolean} [options.useSearch=false] find the row through the dialog's search field instead of scrolling.
+ * @param {string} [options.narrowTo] text to search first, before the row is scrolled to.
+ * @returns {Promise<void>}
  */
 async function fillActorPicker(page, userName, { useSearch = false, narrowTo } = {}) {
   await page.getByRole('button', { name: /search user|знайти користувача/i }).click();
@@ -238,9 +251,9 @@ async function fillActorPicker(page, userName, { useSearch = false, narrowTo } =
 
 /**
  * Opens the actor picker dialog, fills its search field with 300 characters, checks the field keeps only the 255 a name filter allows, then closes the dialog.
- * Arguments: page, expect.
- * Outputs: none.
- * Returns: Promise<void>.
+ * @param {import('@playwright/test').Page} page
+ * @param {import('@playwright/test').Expect} expect
+ * @returns {Promise<void>}
  */
 async function runVerifyActorSearchLengthLimitFlow(page, expect) {
   await page.getByRole('button', { name: /search user|знайти користувача/i }).click();
@@ -258,9 +271,9 @@ async function runVerifyActorSearchLengthLimitFlow(page, expect) {
 
 /**
  * Removes one selected-actor chip by user name and waits for the server round-trip to settle.
- * Arguments: page, userName.
- * Outputs: none.
- * Returns: Promise<void>.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} userName name shown on the chip to remove.
+ * @returns {Promise<void>}
  */
 async function removeActorChip(page, userName) {
   const chip = page.getByTestId('user-picker-chip').filter({ hasText: userName });
@@ -271,9 +284,8 @@ async function removeActorChip(page, userName) {
 
 /**
  * Returns the current count of selected-actor chips.
- * Arguments: page.
- * Outputs: none.
- * Returns: Promise<number>.
+ * @param {import('@playwright/test').Page} page
+ * @returns {Promise<number>}
  */
 function actorChipCount(page) {
   return page.getByTestId('user-picker-chip').count();
@@ -281,9 +293,13 @@ function actorChipCount(page) {
 
 /**
  * Opens the Timeline tab narrowed to one actor and to one entity type (default 'ADVERTISEMENT'; null skips it), then waits for a row with the given title.
- * Arguments: page, expect, actorName, title, { entityType }.
- * Outputs: none.
- * Returns: Promise<void>.
+ * @param {import('@playwright/test').Page} page
+ * @param {import('@playwright/test').Expect} expect
+ * @param {string} actorName exact name of the actor to filter by.
+ * @param {string} title text a visible feed row must contain.
+ * @param {object} [options]
+ * @param {string|null} [options.entityType='ADVERTISEMENT'] entity type to filter by; null skips the entity-type filter.
+ * @returns {Promise<void>}
  */
 async function openTimelineOfActor(page, expect, actorName, title, { entityType = 'ADVERTISEMENT' } = {}) {
   await openTimelineTab(page);
@@ -409,6 +425,9 @@ function feedType(scope, entityType) {
  * Returns: the Locator of the feed rows that match.
  * @param {import('@playwright/test').Page} page
  * @param {{action?: string, entityType?: string, text?: string|RegExp}} [filters]
+ * @param {string} [filters.action] keeps only rows with this action type.
+ * @param {string} [filters.entityType] keeps only rows of this entity type.
+ * @param {string|RegExp} [filters.text] keeps only rows containing this text.
  * @returns {import('@playwright/test').Locator}
  */
 function timelineRows(page, { action, entityType, text } = {}) {

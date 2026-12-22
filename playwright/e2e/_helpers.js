@@ -309,12 +309,20 @@ function writeAvatarPng(seed, dest) {
   fs.writeFileSync(dest, avatarPngBuffer(seed));
 }
 
-/** The account overlay container; the one place its test id is spelled out. */
+/**
+ * The account overlay container; the one place its test id is spelled out.
+ * @param {import('@playwright/test').Page} page
+ * @returns {import('@playwright/test').Locator}
+ */
 function accountOverlay(page) {
   return page.getByTestId('account-overlay');
 }
 
-// The cluster's ingress marks its answers with this cookie and replaces the forwarded headers a client sends.
+/**
+ * Whether a response came through the cluster's ingress, which marks its answers with the advertisement-instance cookie and replaces the forwarded headers a client sends.
+ * @param {import('@playwright/test').APIResponse} response
+ * @returns {boolean}
+ */
 function isBehindIngress(response) {
   return response.headersArray().some(header => header.value.startsWith('advertisement-instance='));
 }
