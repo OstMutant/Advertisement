@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Advertisement gallery: now and next</title>
+<style>
+:root{--p:#1676f3;--pbg:#e8f1fe;--ink:#1d2733;--mut:#5f6b7a;--line:#dfe4ea;--bg:#f3f5f8;--r:8px;--ok:#1b7f4b;--okbg:#e2f4ea;--err:#e5484d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:28px 16px 40px}
+h1{font-size:1.7rem;margin:0 0 4px}
+h2{font-size:1.2rem;margin:36px 0 12px}
+.legend{color:var(--mut);margin:0}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+.col{display:flex;flex-direction:column;gap:10px;min-width:0}
+.panel{background:#fff;border-radius:var(--r);box-shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.05);padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.panel.sub{box-shadow:none;border:1px solid var(--line)}
+.tag{align-self:flex-start;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:2px 10px;border-radius:12px}
+.tag.now{background:#e6e9ed;color:#4b5563}
+.tag.next{background:var(--okbg);color:var(--ok)}
+.cap{margin:0;color:var(--mut);font-size:.9rem}
+.lbl{font-size:.78rem;color:var(--mut);font-weight:600}
+svg{display:block}
+.ph{width:100%;height:100%;object-fit:cover}
+/* list cards */
+.card{display:flex;gap:14px;border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff}
+.cover{position:relative;width:200px;height:150px;flex:none;border-radius:var(--r);overflow:hidden;background:#dde3ea}
+.cover.r43{aspect-ratio:4/3;height:auto}
+.cover svg{width:100%;height:100%}
+.badge{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.6);color:#fff;border-radius:20px;padding:3px 9px;font-size:.72rem;font-weight:600;display:flex;gap:4px;align-items:center}
+.play{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}
+.card h4{margin:0 0 4px;font-size:1.05rem}
+.card p{margin:0;color:var(--mut);font-size:.88rem}
+.card.mini{width:100%;max-width:240px;flex-direction:column}
+.card.mini .cover{width:100%}
+.skel{background:linear-gradient(90deg,#e8ebef 25%,#f4f6f8 50%,#e8ebef 75%);background-size:200% 100%;animation:sh 1.4s linear infinite;border-radius:6px}
+@keyframes sh{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.skel{animation:none}}
+.line{height:10px;margin-top:8px}
+/* viewers */
+.vwr{position:relative;border-radius:var(--r);overflow:hidden;background:#101820;color:#fff}
+.vwr.dlg{background:#fff;border:1px solid var(--line);color:var(--ink);padding:10px}
+.stage{position:relative;height:150px;border-radius:6px;overflow:hidden}
+.stage svg{width:100%;height:100%}
+.arr{position:absolute;top:50%;width:30px;height:30px;margin-top:-15px;border-radius:50%;background:rgba(255,255,255,.9);color:#222;display:flex;align-items:center;justify-content:center;font-size:1rem;border:0}
+.arr.l{left:6px}.arr.r{right:6px}
+.strip{display:flex;gap:6px;margin-top:8px}
+.th{width:44px;height:33px;border-radius:4px;overflow:hidden;flex:none;border:2px solid transparent;padding:0;background:none;cursor:pointer}
+.th svg{width:100%;height:100%}
+.th.on{border-color:#fff}
+.dlg .th.on{border-color:var(--p)}
+.xbtn{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.92);color:#222;border:0;font-size:.95rem;line-height:1;z-index:2}
+.big{height:360px;max-width:560px;width:100%;background:radial-gradient(circle at 30% 20%,#233140,#0b1118)}
+.big .bar{position:absolute;top:0;left:0;right:0;height:40px;display:flex;align-items:center;justify-content:space-between;padding:0 10px 0 14px;font-size:.85rem;background:linear-gradient(rgba(0,0,0,.5),transparent);z-index:2}
+.big .xbtn{position:static;background:rgba(255,255,255,.18);color:#fff;cursor:pointer}
+.big .main{position:absolute;left:56px;right:56px;top:46px;bottom:64px;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.big .main svg{width:100%;height:100%}
+.big .arr{background:rgba(255,255,255,.18);color:#fff;cursor:pointer;width:38px;height:38px;margin-top:-30px}
+.big .arr:hover,.big .xbtn:hover{background:rgba(255,255,255,.32)}
+.big .strip{position:absolute;left:0;right:0;bottom:10px;justify-content:center;margin:0}
+.big .th{opacity:.7}.big .th.on{opacity:1}
+.ytplay{position:absolute;left:50%;top:50%;width:68px;height:68px;margin:-34px 0 0 -34px;border-radius:50%;border:0;background:rgba(255,0,0,.9);color:#fff;font-size:1.6rem;cursor:pointer;z-index:1}
+.ytlink{position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:.8rem;z-index:1}
+.ytlink a{color:#fff;background:rgba(0,0,0,.55);padding:2px 10px;border-radius:12px}
+.running{position:absolute;inset:0;background:#000;display:flex;align-items:center;justify-content:center;font-size:.95rem;color:#cbd5e1;z-index:3}
+[hidden]{display:none!important}
+/* tiles */
+.tiles{display:flex;flex-wrap:wrap;gap:10px}
+.tile{position:relative;width:160px;height:160px;border-radius:var(--r);overflow:hidden;background:#dde3ea;flex:none}
+.tile svg{width:100%;height:100%}
+.tile.sm{width:calc(50% - 5px);height:auto;aspect-ratio:1}
+.tile.add{background:#fff;border:2px dashed #aab4c2;display:flex;align-items:center;justify-content:center;flex-direction:column;color:var(--p);font-weight:600;font-size:.82rem;text-align:center;padding:8px;gap:2px}
+.tile.add b{font-size:1.6rem;line-height:1}
+.rm{position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(255,255,255,.95);color:var(--err);font-size:.85rem;line-height:1;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.rm.sq{border-radius:4px;background:var(--err);color:#fff;width:22px;height:22px}
+.phone{width:300px;max-width:100%;border:6px solid #2a3340;border-radius:22px;padding:10px;background:#fff}
+.zone{border:2px dashed var(--p);border-radius:var(--r);padding:14px;background:var(--pbg);position:relative}
+.zone .zl{position:absolute;top:-11px;left:12px;background:var(--p);color:#fff;font-size:.75rem;font-weight:600;border-radius:12px;padding:1px 10px}
+.btn{border:1px solid var(--p);color:var(--p);background:#fff;border-radius:var(--r);padding:6px 14px;font-weight:600;font-size:.85rem}
+.btn.fill{background:var(--p);color:#fff}
+.field{display:flex;gap:8px;align-items:center}
+.input{flex:1;min-width:0;border:1px solid #b9c2cd;border-radius:var(--r);padding:7px 10px;color:#8b95a3;font-size:.85rem;background:#fff}
+.hint{font-size:.78rem;color:var(--mut);margin-top:4px}
+.prog{display:flex;align-items:center;gap:10px;font-size:.82rem}
+.bar2{flex:1;height:6px;background:#e3e8ee;border-radius:3px;overflow:hidden}
+.bar2 i{display:block;width:60%;height:100%;background:var(--p)}
+.empty{text-align:center;padding:22px 12px;color:var(--mut)}
+.empty strong{display:block;color:var(--ink);margin-top:6px}
+.title{font-weight:700;font-size:1rem}
+footer{margin-top:40px;color:var(--mut);font-size:.85rem;text-align:center}
+@media (max-width:760px){.row{grid-template-columns:1fr}.card{flex-direction:column}.cover{width:100%}.big{height:320px}.big .main{left:44px;right:44px}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<g id="land"><rect width="100" height="75" fill="#8ec9f5"/><circle cx="76" cy="18" r="9" fill="#ffe38a"/><path d="M0 55 L25 28 L48 52 L68 34 L100 58 V75 H0Z" fill="#6aa57a"/><path d="M0 62 Q30 50 60 62 T100 60 V75 H0Z" fill="#4b8a5e"/></g>
+<g id="car"><rect width="100" height="75" fill="#cfd8e3"/><rect y="52" width="100" height="23" fill="#9aa7b6"/><path d="M14 52 L22 34 H58 L70 44 H86 V58 H14Z" fill="#d9363e"/><path d="M26 37 H44 V44 H22Z M48 37 H58 L66 44 H48Z" fill="#cfe6f7"/><circle cx="32" cy="58" r="8" fill="#222"/><circle cx="32" cy="58" r="3" fill="#aaa"/><circle cx="70" cy="58" r="8" fill="#222"/><circle cx="70" cy="58" r="3" fill="#aaa"/></g>
+<g id="sofa"><rect width="100" height="75" fill="#f1e4d3"/><rect y="56" width="100" height="19" fill="#d6bf9f"/><rect x="18" y="26" width="64" height="26" rx="8" fill="#5b7fa6"/><rect x="10" y="38" width="80" height="22" rx="8" fill="#6b92bb"/><rect x="16" y="58" width="5" height="8" fill="#5a4630"/><rect x="79" y="58" width="5" height="8" fill="#5a4630"/></g>
+<g id="vid"><rect width="100" height="75" fill="#7a5cc0"/><circle cx="30" cy="30" r="14" fill="#f2a65a"/><path d="M0 62 Q30 44 60 60 T100 56 V75 H0Z" fill="#3e2b78"/></g>
+<g id="pi"><rect width="100" height="75" fill="#d2d9e2"/><circle cx="72" cy="22" r="8" fill="#fff"/><path d="M0 62 L30 34 L52 56 L68 42 L100 66 V75 H0Z" fill="#fff"/></g>
+<g id="cam"><path d="M4 7h3l1.5-2h7L17 7h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z" fill="none" stroke="#fff" stroke-width="2"/><circle cx="12" cy="13.5" r="3.5" fill="none" stroke="#fff" stroke-width="2"/></g>
+<g id="pc"><circle cx="24" cy="24" r="22" fill="rgba(0,0,0,.45)" stroke="#fff" stroke-width="2.5"/><path d="M19 15 L35 24 L19 33Z" fill="#fff"/></g>
+</defs>
+</svg>
+<main>
+<h1>Advertisement gallery: now and next</h1>
+<p class="legend">Grey "Now" shows how the app looks today; green "Next" shows the proposed result.</p>
+
+<h2>1. List card</h2>
+<div class="row">
+ <div class="col"><div class="panel"><span class="tag now">Now</span>
+  <div class="card"><div class="cover"><svg viewBox="0 0 100 75" preserveAspectRatio="xMidYMid slice"><use href="#land"/></svg><div class="badge"><svg width="14" height="14" viewBox="0 0 24 24"><use href="#cam"/></svg>5</div></div><div><h4>Mountain cabin for rent</h4><p>Cosy wooden cabin with a lake view. Sleeps six, quiet area, parking next to the house.</p></div></div>
+  <div class="card"><div class="cover"><svg viewBox="0 0 100 75" preserveAspectRatio="xMidYMid slice"><use href="#vid"/></svg><svg class="play" viewBox="0 0 48 48"><use href="#pc"/></svg></div><div><h4>Garden video tour</h4><p>Short video walk through the finished garden, with all plants and the terrace.</p></div></div>
+ </div><p class="cap">Loads the full-size file into a 200x150 box; video loads per card.</p></div>
+ <div class="col"><div class="panel"><span class="tag next">Next</span>
+  <div class="card"><div class="cover r43"><svg viewBox="0 0 100 75" preserveAspectRatio="xMidYMid slice"><use href="#land"/></svg><div class="badge"><svg width="14" height="14" viewBox="0 0 24 24"><use href="#cam"/></svg>5</div></div><div><h4>Mountain cabin for rent</h4><p>Cosy wooden cabin with a lake view. Sleeps six, quiet area, parking next to the house.</p></div></div>
+  <div class="card"><div class="cover r43"><svg viewBox="0 0 100 75" preserveAspectRatio="xMidYMid slice"><use href="#vid"/></svg><svg class="play" viewBox="0 0 48 48"><use href="#pc"/></svg></div><div><h4>Garden video tour</h4><p>Poster frame only. The video starts after a click.</p></div></div>
+  <div><div class="lbl" style="margin-bottom:6px">While loading</div>
+   <div class="card mini"><div class="cover r43 skel"></div><div><div class="skel line" style="width:70%"></div><div class="skel line" style="width:95%"></div><div class="skel line" style="width:60%"></div></div></div></div>
+ </div><p class="cap">Space is reserved, images load lazily, video loads only on click.</p></div>
+</div>
+
+<h2>2. Full-screen viewer</h2>
+<div class="row">
+ <div class="col"><div class="panel"><span class="tag now">Now</span>
+  <div><div class="lbl" style="margin-bottom:6px">(a) Opened from the card</div>
+   <div class="vwr dlg"><div class="stage"><svg viewBox="0 0 100 75" preserveAspectRatio="xMidYMid slice"><use href="#car"/></svg><span class="arr l">&#8249;</span><span class="arr r">&#8250;</span></div>
+    <div class="strip"><span class="th on"><svg viewBox="0 0 100 75"><use href="#car"/></svg></span><span class="th"><svg viewBox="0 0 100 75"><use href="#land"/></svg></span><span class="th"><svg viewBox="0 0 100 75"><use href="#sofa"/></svg></span><span class="th"><svg viewBox="0 0 100 75"><use href="#pi"/></svg></span></div></div></div>
+  <div><div class="lbl" style="margin-bottom:6px">(b) Opened from the advertisement</div>
+   <div class="vwr dlg"><button class="xbtn" style="background:#eef1f5" tabindex="-1">&#10005;</button><div class="stage"><svg viewBox="0 0 100 75" preserveAspectRatio="xMidYMid slice"><use href="#car"/></svg></div></div></div>
+ </div><p class="cap">Two different viewers: one with arrows and thumbnails, one with a single photo and no way to the others.</p></div>
+ <div class="col"><div class="panel"><span class="tag next">Next</span>
+  <div class="vwr big" id="v" tabindex="0" aria-label="Demo viewer">
+   <div class="bar"><span id="cnt">2 / 5</span><button class="xbtn" tabindex="-1" aria-label="Close">&#10005;</button></div>
+   <button class="arr l" id="pv" aria-label="Previous">&#8249;</button>
+   <button class="arr r" id="nx" aria-label="Next">&#8250;</button>
+   <div class="main" id="mn"></div>
+   <div class="strip" id="st"></div>
+  </div></div><p class="cap">One viewer everywhere: swipe, arrows, keys, Esc; Tab stays inside. Try the arrows, thumbnails and keyboard arrows; slide 3 is a video link.</p></div>
+</div>
+
+<h2>3. Opened advertisement</h2>
+<div class="row">
+ <div class="col"><div class="panel"><span class="tag now">Now</span>
+  <div class="tiles"><div class="tile"><svg viewBox="0 0 100 75" preserveAspectRatio="xMidYMid slice"><use href="#land"/></svg></div><div class="tile"><svg viewBox="0 0 100 75" preserveAspectRatio="xMidYMid slice"><use href="#car"/></svg></div><div class="tile"><svg viewBox="0 0 100 75" preserveAspectRatio="xMidYMid slice"><use href="#sofa"/></svg></div></div>
+ </div><p class="cap">Clicking a tile opens the one-item viewer: no arrows to the other photos.</p></div>
+ <div class="col"><div class="panel"><span class="tag next">Next</span>
+  <div class="tiles"><div class="tile"><svg viewBox="0 0 100 75" preserveAspectRatio="xMidYMid slice"><use href="#land"/></svg></div><div class="tile"><svg viewBox="0 0 100 75" preserveAspectRatio="xMidYMid slice"><use href="#car"/></svg></div><div class="tile"><svg viewBox="0 0 100 75" preserveAspectRatio="xMidYMid slice"><use href="#sofa"/></svg></div><div class="tile"><svg viewBox="0 0 100 75" preserveAspectRatio="xMidYMid slice"><use href="#vid"/></svg><svg class="play" viewBox="0 0 48 48"><use href="#pc"/></svg></div></div>
+  <div><div class="lbl" style="margin-bottom:6px">On a phone</div><div class="phone"><div class="tiles"><div class="tile sm"><svg viewBox="0 0 100 75" preserveAspectRatio="xMidYMid slice"><use href="#land"/></svg></div><div class="tile sm"><svg viewBox="0 0 100 75" preserveAspectRatio="xMidYMid slice"><use href="#car"/></svg></div><div class="tile sm"><svg viewBox="0 0 100 75" preserveAspectRatio="xMidYMid slice"><use href="#sofa"/></svg></div><div class="tile sm"><svg viewBox="0 0 100 75" preserveAspectRatio="xMidYMid slice"><use href="#vid"/></svg></div></div></div></div>
+ </div><p class="cap">Any tile opens the same viewer with arrows to the others.</p></div>
+</div>
+
+<h2>4. Edit form</h2>
+<div class="row">
+ <div class="col"><div class="panel"><span class="tag now">Now</span>
+  <div class="title">Gallery</div>
+  <div class="tiles"><div class="tile"><svg viewBox="0 0 100 75" preserveAspectRatio="xMidYMid slice"><use href="#land"/></svg><button class="rm sq" tabindex="-1">&#10005;</button></div><div class="tile"><svg viewBox="0 0 100 75" preserveAspectRatio="xMidYMid slice"><use href="#car"/></svg><button class="rm sq" tabindex="-1">&#10005;</button></div></div>
+  <div><span class="btn">Upload</span></div>
+  <div class="field"><div class="input">YouTube link</div><span class="btn fill">Add</span></div>
+  <div class="panel sub"><div class="lbl">Empty state</div><div style="color:var(--mut)">No photos yet.</div></div>
+ </div><p class="cap">Upload through a button only; no counter, and an empty gallery is just one line of text.</p></div>
+ <div class="col"><div class="panel"><span class="tag next">Next</span>
+  <div class="title">Gallery 3 / 10</div>
+  <div class="zone"><span class="zl">Drop files here</span><div class="tiles">
+   <div class="tile"><svg viewBox="0 0 100 75" preserveAspectRatio="xMidYMid slice"><use href="#land"/></svg><button class="rm" tabindex="-1">&#10005;</button></div>
+   <div class="tile"><svg viewBox="0 0 100 75" preserveAspectRatio="xMidYMid slice"><use href="#car"/></svg><button class="rm" tabindex="-1">&#10005;</button></div>
+   <div class="tile"><svg viewBox="0 0 100 75" preserveAspectRatio="xMidYMid slice"><use href="#vid"/></svg><svg class="play" viewBox="0 0 48 48"><use href="#pc"/></svg><button class="rm" tabindex="-1">&#10005;</button></div>
+   <div class="tile add"><b>+</b>Add photos or video</div></div></div>
+  <div class="prog"><span>photo.jpg</span><div class="bar2"><i></i></div><span>60%</span></div>
+  <div><div class="field"><div class="input">YouTube or Vimeo link</div><span class="btn fill">Add</span></div><div class="hint">Enter adds the link</div></div>
+  <div class="panel sub"><div class="lbl">Empty state</div><div class="empty"><svg width="48" height="36" viewBox="0 0 100 75" style="margin:0 auto;border-radius:6px"><use href="#pi"/></svg><strong>Gallery is empty</strong>Drop photos or a video here, or add a YouTube or Vimeo link</div></div>
+ </div><p class="cap">Drag and drop anywhere, preview of every tile, counter, clear empty state.</p></div>
+</div>
+
+<footer>Static mockup: shows the intent, not the exact pixels of the Vaadin app.</footer>
+</main>
+<script>
+const S=[{k:'land'},{k:'car'},{k:'yt'},{k:'sofa'},{k:'pi'}];
+const v=document.getElementById('v'),mn=document.getElementById('mn'),st=document.getElementById('st'),cnt=document.getElementById('cnt');
+const svg=(k,c)=>`<svg viewBox="0 0 100 75" preserveAspectRatio="xMidYMid slice"${c?` class="${c}"`:''}><use href="#${k}"/></svg>`;
+let i=1;
+function show(n){
+  i=(n+S.length)%S.length;
+  const s=S[i];
+  mn.innerHTML=s.k==='yt'
+    ? svg('vid')+'<button class="ytplay" aria-label="Play">&#9654;</button><div class="ytlink"><a href="#" onclick="return false">Open in a new tab</a></div><div class="running" hidden>player running (demo)</div>'
+    : svg(s.k);
+  const b=mn.querySelector('.ytplay');
+  if(b)b.onclick=()=>mn.querySelector('.running').hidden=false;
+  cnt.textContent=(i+1)+' / '+S.length;
+  st.innerHTML=S.map((x,j)=>`<button class="th${j===i?' on':''}" data-j="${j}" aria-label="Item ${j+1}">${svg(x.k==='yt'?'vid':x.k)}</button>`).join('');
+}
+st.onclick=e=>{const t=e.target.closest('.th');if(t)show(+t.dataset.j)};
+document.getElementById('pv').onclick=()=>show(i-1);
+document.getElementById('nx').onclick=()=>show(i+1);
+v.onkeydown=e=>{if(e.key==='ArrowLeft'){show(i-1);e.preventDefault()}if(e.key==='ArrowRight'){show(i+1);e.preventDefault()}};
+show(1);
+</script>
+</body>
+</html>

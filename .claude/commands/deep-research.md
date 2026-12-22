@@ -39,7 +39,7 @@ Steps:
    number of steps, executor models, estimated cost), then ask for approval.
 9. After approval: file the task or update the task file so that it holds the human plan as its
    description and the machine plan as a section "Execution plan" (use `/new-task` for a task
-   without a file), add the run to `backlog/research/tools/observations.md` (date, topic, duration,
+   without a file). When a task is filed, also copy the researcher's `notes.md` and `sources.md` into a section `## Research result (<date>)` placed after `## Execution plan` and before `## Related`, as its subsections `### Notes` and `### Sources`: drop the title lines `# Notes: <topic>` and `# Sources: <topic>`, and put the researcher's own headings two levels lower, so that nothing the researcher found is lost when the folder is removed. Add the run to `backlog/research/tools/observations.md` (date, topic, duration,
    sources read, signals that fired from the last `show-status.sh`, verdict, one-line note), and only
    then run `bash backlog/research/tools/scripts/remove-topic.sh <topic> --yes`.
    When the user decides not to file a task, ask for explicit approval to delete the topic folder and run `remove-topic.sh` only after that answer; a topic folder is never removed without it.

@@ -56,7 +56,7 @@ Checked against the code on 2026-12-22: the description above still holds (`Adve
 ## Related
 
 - The decision record of the advertisement restore (`marketplace-app/DECISIONS.md`, "A deleted advertisement is restored by a moderator from the history…").
-- [improvement-276](improvement-276-stale-lists-after-changes-by-other-users.md) — the "already restored" messages share the message scheme of the Timeline restore button.
+- [improvement-276](../../tasks/improvement-276-stale-lists-after-changes-by-other-users.md) — the "already restored" messages share the message scheme of the Timeline restore button.
 
 ## Operational notes
 - token_cost_review: 268279
