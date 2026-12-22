@@ -20,7 +20,7 @@
  * Uses: @playwright/test.
  * Env: None.
  * Input: ./_fixtures (test, expect, pageAs, userAccount, adminAccount, createUser, unique),
- *   ./_helpers (screenshot, paginationCount, notification, avatarPngBuffer, YT_URL), ./_flows/user-management.flow, ./_flows/delete.flow,
+ *   ./_helpers (screenshot, closeNotification, paginationCount, notification, avatarPngBuffer, YT_URL), ./_flows/user-management.flow, ./_flows/delete.flow,
  *   ./_flows/advertisement-filter.flow, ./_flows/advertisement.flow (runCreateAdvertisementFlow,
  *   cardByTitle, verifyCardInList), ./_flows/category.flow (assertCardHasCategories),
  *   ./_flows/city.flow (assertCardHasCity), ./_flows/seed.flow (issueApiKeyViaApi, seedTaxonsViaApi,
@@ -36,7 +36,7 @@
  *   non-zero otherwise.
  * ──────────────────────────────────────────────────────────────────────────── */
 const { test, expect } = require('./_fixtures');
-const { screenshot, paginationCount, notification, avatarPngBuffer, YT_URL } = require('./_helpers');
+const { screenshot, closeNotification, paginationCount, notification, avatarPngBuffer, YT_URL } = require('./_helpers');
 const { issueApiKeyViaApi, seedTaxonsViaApi, postViaApi, createTaxon } = require('./_flows/seed.flow');
 const { runNavigateToUsersTabFlow, runFilterUserByEmailFlow, clearUserFilter, userGridRows, userGridRow, userGridButton } = require('./_flows/user-management.flow');
 const { cancelDeleteDialog, confirmDeleteDialog } = require('./_flows/delete.flow');
@@ -78,7 +78,7 @@ async function editTitleViaApi(request, apiKey, id, title) {
 
 test.describe('Delete flow', () => {
 
-  test('user deletes advertisement with category, city and media — cancel keeps card, confirm removes card and the filtered list goes to none, no timeline tab for the regular user', async ({ pageAs, adminAccount, userAccount, unique, request }) => {
+  test('user creates and deletes an advertisement with category, city and media — discard and blank-title checks while creating, cancel keeps the card, confirm removes it and the filtered list goes empty, no Timeline tab for the regular user', async ({ pageAs, adminAccount, userAccount, unique, request }) => {
     const adminKey = await issueApiKeyViaApi(request, adminAccount);
     const categoryName = unique('Del category');
     const cityName = unique('Del city');
@@ -101,36 +101,36 @@ test.describe('Delete flow', () => {
       city: cityName,
     });
 
-    await runOpenFilterPanelFlow(page, expect);
-    await runFillTitleFilterFlow(page, title);
-    await runApplyFilterFlow(page, expect);
-
     const cardsWithTitle = cardByTitle(page, title);
-    await expect(cardsWithTitle).toHaveCount(1, { timeout: 8000 });
-    await screenshot(page, 'delete-ad-01-card-visible');
 
-    await test.step('cancel delete — card stays', async () => {
+    await test.step('Filter the list by the title once more — exactly one card with the new advertisement is shown', async () => {
+      await runOpenFilterPanelFlow(page, expect);
+      await runFillTitleFilterFlow(page, title);
+      await runApplyFilterFlow(page, expect);
+      await expect(cardsWithTitle).toHaveCount(1, { timeout: 8000 });
+    });
+
+    await test.step('Press Delete on the card and then Cancel — the card stays in the list', async () => {
       await cardsWithTitle.first().getByRole('button', { name: DELETE_BUTTON }).click();
       await cancelDeleteDialog(page);
       await expect(cardsWithTitle).toHaveCount(1);
       await screenshot(page, 'delete-ad-02-cancel-card-stays');
     });
 
-    await test.step('confirm delete — card is gone and the filtered list is empty', async () => {
+    await test.step('Press Delete on the card and confirm — the card is gone and the filtered list is empty', async () => {
       await cardsWithTitle.first().getByRole('button', { name: DELETE_BUTTON }).click();
       await confirmDeleteDialog(page);
       await expect(cardsWithTitle).toHaveCount(0, { timeout: 8000 });
       await expect(paginationCount(page)).toContainText('0–0', { timeout: 8000 });
-      await screenshot(page, 'delete-ad-03-card-gone');
     });
 
-    await test.step('regular user sees no Timeline tab', async () => {
+    await test.step('Look at the tabs as a regular user — there is no Timeline tab, and the list is still empty', async () => {
       await expect(page.getByRole('tab', { name: TIMELINE_TAB })).toHaveCount(0);
-      await screenshot(page, 'delete-ad-04-owner-without-timeline');
+      await screenshot(page, 'delete-ad-03-card-gone-and-no-timeline-tab');
     });
   });
 
-  test('administrator restores a deleted advertisement from the owner\'s timeline — restore button on the Deleted row, cancel keeps the button, confirm shows the notification, own timeline shows the Restored row, owner sees the advertisement again with category, city and 3 media', async ({ pageAs, adminAccount, adminKey, createUser, unique, request }) => {
+  test('administrator restores a deleted advertisement from the timeline of its owner — restore button on the Deleted row, cancelled restore keeps the button, confirmed restore shows a success message, own timeline shows the Restored row, owner sees the advertisement again with category, city and 3 media', async ({ pageAs, adminAccount, adminKey, createUser, unique, request }) => {
     const owner = await createUser();
     const ownerKey = await issueApiKeyViaApi(request, owner);
     const category = await createTaxon(request, adminKey, unique, 'CATEGORY', 'Restore category');
@@ -153,39 +153,42 @@ test.describe('Delete flow', () => {
     const adminPage = await pageAs(adminAccount);
     let restoreButton;
 
-    await test.step('administrator opens the timeline of the owner — the Deleted row has the restore button', async () => {
+    await test.step('Open the timeline of the owner as administrator — the Deleted row has a restore button', async () => {
       await openTimelineOfActor(adminPage, expect, owner.name, title);
       restoreButton = timelineRows(adminPage, { action: 'deleted', text: title }).getByRole('button', { name: /restore|відновити/i });
       await expect(restoreButton).toBeVisible({ timeout: 8000 });
       await screenshot(adminPage, 'restore-ad-01-timeline-restore-button');
     });
 
-    await test.step('cancel the restore dialog — the dialog closes, the button stays', async () => {
+    await test.step('Press the restore button and then Cancel — the dialog closes and the button stays', async () => {
       await restoreButton.click();
       const cancelRestore = restoreDialogButton(adminPage, /^(cancel|скасувати)$/i);
       await expect(cancelRestore).toBeVisible();
+      await screenshot(adminPage, 'restore-ad-02-restore-dialog-opened');
       await cancelRestore.click();
       await expect(cancelRestore).toBeHidden();
       await expect(restoreButton).toBeVisible();
-      await screenshot(adminPage, 'restore-ad-02-restore-cancelled');
+      await screenshot(adminPage, 'restore-ad-03-restore-cancelled-button-stays');
     });
 
-    await test.step('confirm the restore — success notification, button gone', async () => {
+    await test.step('Press the restore button again and confirm — a success message is shown and the button is gone', async () => {
       await restoreButton.click();
       await expect(restoreDialogButton(adminPage, /^restore/i)).toBeVisible();
+      await screenshot(adminPage, 'restore-ad-04-restore-dialog-opened-again');
       await restoreDialogButton(adminPage, /^restore/i).click();
       await expect(notification(adminPage)).toContainText(RESTORE_SUCCESS, { timeout: 8000 });
       await expect(restoreButton).toHaveCount(0, { timeout: 8000 });
-      await screenshot(adminPage, 'restore-ad-03-timeline-restored');
+      await screenshot(adminPage, 'restore-ad-05-timeline-restored');
+      await closeNotification(adminPage);
     });
 
-    await test.step('the administrator\'s own timeline shows the Restored row', async () => {
+    await test.step('Open the timeline of the administrator — it shows the Restored row of the advertisement', async () => {
       await openTimelineOfActor(adminPage, expect, adminAccount.name, title);
       await expect(timelineRows(adminPage, { action: 'restored', text: title }).first()).toBeVisible({ timeout: 8000 });
-      await screenshot(adminPage, 'restore-ad-04-timeline-restored-row');
+      await screenshot(adminPage, 'restore-ad-06-timeline-restored-row');
     });
 
-    await test.step('restored advertisement is back in the owner\'s filtered list with its category, city and media', async () => {
+    await test.step('Open the advertisements of the owner and filter by the title — the restored card shows its category, city and 3 media', async () => {
       const page = await pageAs(owner);
       await runOpenFilterPanelFlow(page, expect);
       await runFillTitleFilterFlow(page, title);
@@ -194,11 +197,11 @@ test.describe('Delete flow', () => {
       const card = cardByTitle(page, title);
       await assertCardHasCategories(page, expect, card, [category.name], null);
       await assertCardHasCity(page, expect, card, city.name, null);
-      await verifyCardInList(page, expect, card, description, 3, 'restore-ad-05-card-restored');
+      await verifyCardInList(page, expect, card, description, 3, 'restore-ad-07-card-restored');
     });
   });
 
-  test('owner deletes, administrator restores, owner edits and deletes again, Ukrainian moderator restores the newest — restore button on the newest Deleted row only, Ukrainian dialog and success message, Restored row, restored advertisement public again, timeline check, no button on an equal older row after a delete without an edit', async ({ request, pageAs, adminAccount, createUser, unique }) => {
+  test('administrator and a Ukrainian-speaking moderator restore a twice deleted advertisement — restore button on the newest Deleted row only, Ukrainian dialog and success message, Restored row in the moderator\'s timeline, advertisement public again with its edited title, no button on older Deleted rows after a third deletion', async ({ request, pageAs, adminAccount, createUser, unique }) => {
     const owner = await createUser();
     const moderator = await createUser({ role: 'MODERATOR', locale: 'uk' });
     const ownerKey = await issueApiKeyViaApi(request, owner);
@@ -211,63 +214,68 @@ test.describe('Delete flow', () => {
     });
     await deleteViaApi(request, ownerKey, created.id);
 
-    await test.step('administrator restores the first deletion from the timeline', async () => {
+    await test.step('Restore the first deletion from the timeline as administrator — a success message is shown and the restore button is gone', async () => {
       const adminPage = await pageAs(adminAccount);
       await openTimelineOfActor(adminPage, expect, owner.name, base);
       const restoreButton = timelineRows(adminPage, { action: 'deleted', text: base }).getByRole('button', { name: /restore|відновити/i });
       await expect(restoreButton).toBeVisible({ timeout: 8000 });
+      await screenshot(adminPage, 'delete-ad-08-first-restore-button');
       await restoreButton.click();
       await expect(restoreDialogButton(adminPage, /^restore/i)).toBeVisible();
+      await screenshot(adminPage, 'delete-ad-09-first-restore-dialog');
       await restoreDialogButton(adminPage, /^restore/i).click();
       await expect(notification(adminPage)).toContainText(RESTORE_SUCCESS, { timeout: 8000 });
       await expect(restoreButton).toHaveCount(0, { timeout: 8000 });
-      await screenshot(adminPage, 'delete-ad-08-first-restore');
+      await screenshot(adminPage, 'delete-ad-10-first-restore-done');
+      await closeNotification(adminPage);
     });
 
-    await test.step('owner edits the restored advertisement and deletes it again', async () => {
+    await test.step('The owner edits the restored advertisement and deletes it a second time', async () => {
       await editTitleViaApi(request, ownerKey, created.id, editedTitle);
       await deleteViaApi(request, ownerKey, created.id);
     });
 
-    await test.step('only the newest Deleted row has the restore button', async () => {
+    await test.step('Open the timeline of the owner as administrator — two Deleted rows, only the newest has the restore button', async () => {
       const adminPage = await pageAs(adminAccount);
       await openTimelineOfActor(adminPage, expect, owner.name, base);
       const deletedRows = timelineRows(adminPage, { action: 'deleted', text: base });
       await expect(deletedRows).toHaveCount(2, { timeout: 8000 });
       await expect(deletedRows.first().getByRole('button', { name: /restore|відновити/i })).toBeVisible();
       await expect(deletedRows.nth(1).getByRole('button', { name: /restore|відновити/i })).toHaveCount(0);
-      await screenshot(adminPage, 'delete-ad-09-two-deleted-rows');
+      await screenshot(adminPage, 'delete-ad-11-two-deleted-rows');
     });
 
-    await test.step('Ukrainian moderator restores the newest deletion — Ukrainian dialog, success message and Restored row in the own timeline of the moderator', async () => {
+    await test.step('Restore the newest deletion as a Ukrainian-speaking moderator — Ukrainian dialog, Ukrainian success message and a Restored row in the moderator\'s own timeline', async () => {
       const moderatorPage = await pageAs(moderator);
       await openTimelineOfActor(moderatorPage, expect, owner.name, base, { entityType: null });
       const deletedRows = timelineRows(moderatorPage, { action: 'deleted', text: base });
       await expect(deletedRows).toHaveCount(2, { timeout: 8000 });
       const restoreButton = deletedRows.first().getByRole('button', { name: /відновити/i });
       await expect(restoreButton).toBeVisible();
-      await screenshot(moderatorPage, 'delete-ad-10-ukrainian-restore-button');
+      await screenshot(moderatorPage, 'delete-ad-12-ukrainian-restore-button');
       await restoreButton.click();
       await expect(restoreDialogButton(moderatorPage, /^відновити/i)).toBeVisible();
       await expect(moderatorPage.getByText('Відновити оголошення?')).toBeVisible();
       await expect(moderatorPage.getByText('Воно знову стане видимим усім, разом із фото, категоріями та містом.')).toBeVisible();
-      await screenshot(moderatorPage, 'delete-ad-11-ukrainian-restore-dialog');
+      await screenshot(moderatorPage, 'delete-ad-13-ukrainian-restore-dialog');
       await restoreDialogButton(moderatorPage, /^відновити/i).click();
       await expect(notification(moderatorPage)).toContainText('Оголошення відновлено.', { timeout: 8000 });
       await expect(restoreButton).toHaveCount(0, { timeout: 8000 });
+      await screenshot(moderatorPage, 'delete-ad-14-ukrainian-restore-done');
+      await closeNotification(moderatorPage);
       const ownTimeline = await pageAs(moderator);
       await openTimelineOfActor(ownTimeline, expect, moderator.name, base, { entityType: null });
       await expect(timelineRows(ownTimeline, { action: 'restored', text: base }).first()).toContainText('Відновлено', { timeout: 8000 });
-      await screenshot(ownTimeline, 'delete-ad-12-ukrainian-restored');
+      await screenshot(ownTimeline, 'delete-ad-15-ukrainian-restored-row');
     });
 
-    await test.step('the restored advertisement is public again with the edited title', async () => {
+    await test.step('Read the advertisement without signing in — it is public again with the edited title', async () => {
       const response = await request.get(`/api/advertisements/${created.id}`);
       expect(response.status()).toBe(200);
       expect((await response.json()).title).toBe(editedTitle);
     });
 
-    await test.step('owner deletes it again without an edit — only the newest Deleted row has the restore button', async () => {
+    await test.step('The owner deletes it a third time without an edit — three Deleted rows, only the newest has the restore button', async () => {
       await deleteViaApi(request, ownerKey, created.id);
       const adminPage = await pageAs(adminAccount);
       await openTimelineOfActor(adminPage, expect, owner.name, base);
@@ -276,43 +284,47 @@ test.describe('Delete flow', () => {
       await expect(deletedRows.first().getByRole('button', { name: /restore|відновити/i })).toBeVisible();
       await expect(deletedRows.nth(1).getByRole('button', { name: /restore|відновити/i })).toHaveCount(0);
       await expect(deletedRows.nth(2).getByRole('button', { name: /restore|відновити/i })).toHaveCount(0);
-      await screenshot(adminPage, 'delete-ad-13-three-deleted-rows');
+      await screenshot(adminPage, 'delete-ad-16-three-deleted-rows');
     });
   });
 
-  test('administrator deletes user — cancel keeps row, confirm removes row, absent after clearing the filter, own row has no delete button, own account delete answers 403, the signed-in deleted user turns into a visitor', async ({ pageAs, adminAccount, createUser, request }) => {
+  test('administrator deletes a user — own row has no delete button and own account delete is refused, cancel keeps the row, confirm removes it, the deleted user becomes a visitor, the user is absent after clearing the filter', async ({ pageAs, adminAccount, createUser, request }) => {
     const target = await createUser();
     const targetPage = await pageAs(target);
     const page = await pageAs(adminAccount);
 
-    await runNavigateToUsersTabFlow(page, expect);
-    await screenshot(page, 'delete-user-01-grid-before');
+    await test.step('Open the Users tab — the user list is shown', async () => {
+      await runNavigateToUsersTabFlow(page, expect);
+    });
 
     const userRows = userGridRows(page);
     const deleteBtn = () => userGridButton(page, DELETE_BUTTON).first();
 
-    await test.step('own row has no delete button, API refuses own delete', async () => {
+    await test.step('Filter the list by the own email — the own row has no delete button, and deleting the own account through the API is refused', async () => {
       await runFilterUserByEmailFlow(page, adminAccount.email);
       await userGridRow(page, adminAccount.name).waitFor({ timeout: 5000 });
       await expect(deleteBtn()).toHaveCount(0);
+      await screenshot(page, 'delete-user-01-own-row-without-delete-button');
       await clearUserFilter(page);
       const ownKey = await issueApiKeyViaApi(request, adminAccount);
       const refused = await request.delete(`/api/users/${adminAccount.id}`, { headers: { Authorization: `Bearer ${ownKey}` } });
       expect(refused.status()).toBe(403);
     });
 
-    await runFilterUserByEmailFlow(page, target.email);
-    await userRows.first().waitFor({ timeout: 5000 });
-    await screenshot(page, 'delete-user-02-filtered');
+    await test.step('Filter the list by the email of the other user — only that user is shown', async () => {
+      await runFilterUserByEmailFlow(page, target.email);
+      await userRows.first().waitFor({ timeout: 5000 });
+      await screenshot(page, 'delete-user-02-filtered');
+    });
 
-    await test.step('cancel delete — row stays', async () => {
+    await test.step('Press Delete on the row and then Cancel — the row stays', async () => {
       await deleteBtn().click();
       await cancelDeleteDialog(page);
       await expect(userGridRow(page, target.name)).toHaveCount(1);
       await screenshot(page, 'delete-user-03-cancel-stays');
     });
 
-    await test.step('confirm delete — row disappears', async () => {
+    await test.step('Press Delete on the row and confirm — the row disappears', async () => {
       await deleteBtn().click();
       await confirmDeleteDialog(page);
       // Vaadin Grid keeps recycled DOM nodes; role locators skip the hidden ones
@@ -322,7 +334,7 @@ test.describe('Delete flow', () => {
       await screenshot(page, 'delete-user-04-row-gone');
     });
 
-    await test.step('the deleted user\'s next action shows a visitor without errors', async () => {
+    await test.step('The deleted user presses Settings — the page turns into the visitor page without errors', async () => {
       await targetPage.getByRole('button', { name: SETTINGS_BUTTON }).click();
       await expect(targetPage.getByRole('button', { name: LOGIN_BUTTON }).first()).toBeVisible({ timeout: 15000 });
       await expect(targetPage.getByRole('button', { name: SETTINGS_BUTTON })).toHaveCount(0);
@@ -331,13 +343,14 @@ test.describe('Delete flow', () => {
       await screenshot(targetPage, 'delete-user-05-deleted-user-is-visitor');
     });
 
-    await test.step('clear filter and search the e-mail again — deleted user absent', async () => {
+    await test.step('Clear the filter and search the email again — the deleted user is not found', async () => {
       await clearUserFilter(page);
+      await screenshot(page, 'delete-user-06-list-after-clearing-filter');
       await runFilterUserByEmailFlow(page, target.email);
       await expect(
         userGridRow(page, target.name)
       ).toHaveCount(0);
-      await screenshot(page, 'delete-user-06-absent-in-full-list');
+      await screenshot(page, 'delete-user-07-deleted-user-not-found');
     });
   });
 });

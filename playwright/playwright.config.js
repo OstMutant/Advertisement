@@ -1,11 +1,11 @@
 /* ── Header ──────────────────────────────────────────────────────────────────
  * Description: Playwright test-runner config -- a "setup" project (logs in the administrator the
  *   application creates at its start, never retried), then the "e2e" project (every spec isolated and fully parallel, one retry).
- *   60s per-test timeout, screenshot-on-failure, trace-on-failure, HTML report. Copied alongside the
- *   spec files into pw-runner by run.sh, read from there, not from this repo checkout directly.
+ *   60s per-test timeout, screenshot-on-failure, trace-on-failure, HTML report and the scenarios page of
+ *   scenario-reporter.js. Copied alongside the spec files and that reporter into pw-runner by run.sh, read from there, not from this repo checkout directly.
  * Usage: npx playwright test --config playwright.config.js (always via run.sh, never invoked
  *   directly).
- * Uses: @playwright/test.
+ * Uses: @playwright/test, ./scenario-reporter.js.
  * Env: APP_URL (default http://localhost:8081) -- forwarded explicitly by run.sh into the
  *   pw-runner container's own env, not read from this repo checkout's shell.
  *   PW_WORKERS (default 2) -- worker process count, read from the repo-root .env by run.sh.
@@ -13,6 +13,7 @@
  * Outputs: HTML report written to /reports/playwright inside the container -- the shared
  *   test-reports named Docker volume mounted into pw-runner, never a WSL/Windows-drive path (see
  *   .claude/nav/adr-index.md); run.sh copies it out to playwright/pw-report/ via `docker cp`.
+ *   scenarios.html (see scenario-reporter.js) is written into the same folder.
  * Returns: N/A -- this file has no exit code of its own, Playwright's own test run does.
  * ──────────────────────────────────────────────────────────────────────────── */
 const { defineConfig } = require('@playwright/test');
@@ -57,6 +58,8 @@ module.exports = defineConfig({
     ['list'],
     // HTML report goes to the test-reports volume; playwright/run.sh copies it into playwright/pw-report/.
     ['html', { outputFolder: '/reports/playwright', open: 'never' }],
+    // After html, which clears the folder before it writes.
+    ['./scenario-reporter.js'],
   ],
 
   // webServer intentionally absent — app already running via docker-compose.

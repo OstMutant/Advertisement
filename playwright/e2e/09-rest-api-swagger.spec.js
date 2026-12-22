@@ -19,9 +19,9 @@
  * ──────────────────────────────────────────────────────────────────────────── */
 const { test, expect, isBehindIngress } = require('./_helpers');
 
-test.describe('REST API infrastructure', () => {
+test.describe('Technical pages of the API', () => {
 
-  test('session cookie behind an HTTPS proxy — Secure for a forwarded https request, not for plain http', async ({ playwright, baseURL }) => {
+  test('the session cookie behind an HTTPS proxy — marked secure for a forwarded https request, not for a plain http request', async ({ playwright, baseURL }) => {
     const sessionCookie = async headers => {
       const context = await playwright.request.newContext({ baseURL, extraHTTPHeaders: headers });
       const response = await context.get('/');
@@ -31,28 +31,34 @@ test.describe('REST API infrastructure', () => {
       await context.dispose();
       return { value: cookie?.value ?? '', behindIngress };
     };
-    const forwarded = await sessionCookie({ 'X-Forwarded-Proto': 'https' });
-    test.skip(forwarded.behindIngress, 'an ingress replaces the forwarded headers of a client');
 
-    expect(forwarded.value).toMatch(/;\s*Secure/i);
-    const plain = (await sessionCookie({})).value;
-    expect(plain).toContain('JSESSIONID=');
-    expect(plain).not.toMatch(/;\s*Secure/i);
+    await test.step('Ask for the home page as if behind an HTTPS proxy — the session cookie is marked Secure', async () => {
+      const forwarded = await sessionCookie({ 'X-Forwarded-Proto': 'https' });
+      test.skip(forwarded.behindIngress, 'an ingress replaces the forwarded headers of a client');
+
+      expect(forwarded.value).toMatch(/;\s*Secure/i);
+    });
+
+    await test.step('Ask for the home page over plain http — the session cookie is not marked Secure', async () => {
+      const plain = (await sessionCookie({})).value;
+      expect(plain).toContain('JSESSIONID=');
+      expect(plain).not.toMatch(/;\s*Secure/i);
+    });
   });
 
-  test('health endpoint is reachable', async ({ request }) => {
+  test('anyone can open the health page — it answers ok', async ({ request }) => {
     const response = await request.get('/health');
     expect(response.ok()).toBeTruthy();
     expect(await response.text()).toBe('ok');
   });
 
-  test('a list request with a wrong filter is answered with the error under the field name', async ({ request }) => {
+  test('a visitor asks for advertisements with a too long title filter — the answer is a bad request naming the title field', async ({ request }) => {
     const response = await request.get('/api/advertisements', { params: { title: 'a'.repeat(256) } });
     expect(response.status()).toBe(400);
     expect((await response.json()).fieldErrors.title).toBe('Name must not exceed 255 characters');
   });
 
-  test('OpenAPI spec describes both real auth schemes — bearerKey and basicAuth', async ({ request }) => {
+  test('the API description lists both sign-in methods — bearer key and basic authentication', async ({ request }) => {
     const response = await request.get('/v3/api-docs');
     expect(response.ok()).toBeTruthy();
 
@@ -63,7 +69,7 @@ test.describe('REST API infrastructure', () => {
     expect(schemes.basicAuth).toMatchObject({ type: 'http', scheme: 'basic' });
   });
 
-  test('sign-in server publishes its OIDC metadata — the public issuer and the logout endpoint under it', async ({ request, baseURL }) => {
+  test('the sign-in server describes itself — the public address as issuer and the sign-out address under it', async ({ request, baseURL }) => {
     const issuer = new URL(baseURL).origin;
     const response = await request.get('/.well-known/openid-configuration');
     expect(response.ok()).toBeTruthy();
@@ -73,7 +79,7 @@ test.describe('REST API infrastructure', () => {
     expect(metadata.end_session_endpoint).toBe(`${issuer}/connect/logout`);
   });
 
-  test('Swagger UI is reachable', async ({ request }) => {
+  test('anyone can open the API documentation page', async ({ request }) => {
     const response = await request.get('/swagger-ui/index.html');
     expect(response.ok()).toBeTruthy();
   });

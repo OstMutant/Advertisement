@@ -40,64 +40,79 @@ async function createReferenceData(request, adminKey, unique) {
   return { categoryId, cityId };
 }
 
-test.describe('REST API flow through the real stack', () => {
+test.describe('API scenarios through the real application', () => {
 
-  test('owner registers and gets a key — register, issue key with Basic, list keys, read own user with ETag, read settings, change locale', async ({ request, unique }) => {
+  test('new user registers and gets a key — registration, key issued with e-mail and password, key list, own user with a version tag, settings, language change', async ({ request, unique }) => {
     const email = emailFor(unique, 'owner');
 
-    const register = await request.post('/api/users', { data: { name: unique('REST Owner'), email, password: PASSWORD } });
-    expect(register.status()).toBe(201);
-    const ownerId = (await register.json()).id;
+    let ownerId;
+    let ownerKey;
 
-    const issue = await request.post('/api/api-keys', {
-      headers: { Authorization: basic(email, PASSWORD) },
-      data: { label: 'rest flow owner' },
+    await test.step('Register a new user — the account is created', async () => {
+      const register = await request.post('/api/users', { data: { name: unique('REST Owner'), email, password: PASSWORD } });
+      expect(register.status()).toBe(201);
+      ownerId = (await register.json()).id;
     });
-    expect(issue.status()).toBe(201);
-    const ownerKey = (await issue.json()).rawKey;
 
-    const keys = await request.get('/api/api-keys', { headers: { Authorization: bearer(ownerKey) } });
-    expect(keys.status()).toBe(200);
-    expect(await keys.json()).toHaveLength(1);
-
-    const user = await request.get(`/api/users/${ownerId}`, { headers: { Authorization: bearer(ownerKey) } });
-    expect(user.status()).toBe(200);
-    expect(user.headers()['etag']).toBeTruthy();
-
-    const settings = await request.get('/api/users/me/settings', { headers: { Authorization: bearer(ownerKey) } });
-    expect(settings.status()).toBe(200);
-
-    const locale = await request.put('/api/users/me/locale', {
-      headers: { Authorization: bearer(ownerKey) },
-      data: { locale: 'uk' },
+    await test.step('Ask for an API key with the e-mail and password — the key is issued', async () => {
+      const issue = await request.post('/api/api-keys', {
+        headers: { Authorization: basic(email, PASSWORD) },
+        data: { label: 'rest flow owner' },
+      });
+      expect(issue.status()).toBe(201);
+      ownerKey = (await issue.json()).rawKey;
     });
-    expect(locale.status()).toBe(204);
+
+    await test.step('Use the key — the key list has one key, the own user comes with a version tag, the settings are read and the language is changed to Ukrainian', async () => {
+      const keys = await request.get('/api/api-keys', { headers: { Authorization: bearer(ownerKey) } });
+      expect(keys.status()).toBe(200);
+      expect(await keys.json()).toHaveLength(1);
+
+      const user = await request.get(`/api/users/${ownerId}`, { headers: { Authorization: bearer(ownerKey) } });
+      expect(user.status()).toBe(200);
+      expect(user.headers()['etag']).toBeTruthy();
+
+      const settings = await request.get('/api/users/me/settings', { headers: { Authorization: bearer(ownerKey) } });
+      expect(settings.status()).toBe(200);
+
+      const locale = await request.put('/api/users/me/locale', {
+        headers: { Authorization: bearer(ownerKey) },
+        data: { locale: 'uk' },
+      });
+      expect(locale.status()).toBe(204);
+    });
   });
 
-  test('admin reads reference data — issue admin key, own category and city in en and uk', async ({ request, unique }) => {
-    const issue = await request.post('/api/api-keys', {
-      headers: { Authorization: basic(TEST_USERS.adminEn.email, TEST_USERS.adminEn.password) },
-      data: { label: 'rest flow admin' },
+  test('administrator reads reference data — key issued, own category and city found in English and Ukrainian', async ({ request, unique }) => {
+    let adminKey;
+
+    await test.step('Ask for an administrator API key with the e-mail and password — the key is issued', async () => {
+      const issue = await request.post('/api/api-keys', {
+        headers: { Authorization: basic(TEST_USERS.adminEn.email, TEST_USERS.adminEn.password) },
+        data: { label: 'rest flow admin' },
+      });
+      expect(issue.status()).toBe(201);
+      adminKey = (await issue.json()).rawKey;
     });
-    expect(issue.status()).toBe(201);
-    const adminKey = (await issue.json()).rawKey;
 
-    const { categoryId, cityId } = await createReferenceData(request, adminKey, unique);
+    await test.step('Create a category and a city and read the public lists — both are found, the category also in Ukrainian', async () => {
+      const { categoryId, cityId } = await createReferenceData(request, adminKey, unique);
 
-    const categories = await request.get('/api/taxons?type=CATEGORY');
-    expect(categories.status()).toBe(200);
-    expect((await categories.json()).some(taxon => taxon.id === categoryId)).toBeTruthy();
+      const categories = await request.get('/api/taxons?type=CATEGORY');
+      expect(categories.status()).toBe(200);
+      expect((await categories.json()).some(taxon => taxon.id === categoryId)).toBeTruthy();
 
-    const cities = await request.get('/api/taxons?type=CITY');
-    expect(cities.status()).toBe(200);
-    expect((await cities.json()).some(taxon => taxon.id === cityId)).toBeTruthy();
+      const cities = await request.get('/api/taxons?type=CITY');
+      expect(cities.status()).toBe(200);
+      expect((await cities.json()).some(taxon => taxon.id === cityId)).toBeTruthy();
 
-    const ukCategories = await request.get('/api/taxons?type=CATEGORY&locale=uk');
-    expect(ukCategories.status()).toBe(200);
-    expect((await ukCategories.json()).some(taxon => taxon.id === categoryId)).toBeTruthy();
+      const ukCategories = await request.get('/api/taxons?type=CATEGORY&locale=uk');
+      expect(ukCategories.status()).toBe(200);
+      expect((await ukCategories.json()).some(taxon => taxon.id === categoryId)).toBeTruthy();
+    });
   });
 
-  test('owner builds a provider profile story — profile history and If-Match, visitor contact reveals, review and reply, flags and moderation, accounts deleted with the profile', async ({ request, adminKey, createUser, unique }) => {
+  test('owner builds a provider profile — create, update and restore with version checks, contact reveals for a visitor, review with a reply, flags and moderation, accounts deleted together with the profile', async ({ request, adminKey, createUser, unique }) => {
     const { categoryId, cityId } = await createReferenceData(request, adminKey, unique);
     const owner = await createUser();
     const ownerKey = await issueApiKeyViaApi(request, owner);
@@ -112,7 +127,7 @@ test.describe('REST API flow through the real stack', () => {
     };
     let profileId;
 
-    await test.step('owner creates the profile, updates it with If-Match, restores the first snapshot', async () => {
+    await test.step('The owner creates the profile, updates it with a version tag and restores the oldest version — every change is accepted and an update without a version tag is refused', async () => {
       const create = await request.post('/api/provider-profiles', { headers, data: profileBody });
       expect(create.status()).toBe(201);
       const created = await create.json();
@@ -165,7 +180,7 @@ test.describe('REST API flow through the real stack', () => {
     const outsider = await createUser();
     const outsiderKey = await issueApiKeyViaApi(request, outsider);
 
-    await test.step('visitor reveals contact, owner sees view counts, other user gets 403', async () => {
+    await test.step('A visitor reveals the phone and Telegram contact, the owner sees the view counts — another user is refused', async () => {
       const channels = await request.get(`/api/provider-profiles/${profileId}/contact`);
       expect(channels.status()).toBe(200);
       const { channels: available } = await channels.json();
@@ -200,7 +215,7 @@ test.describe('REST API flow through the real stack', () => {
     let feedbackId;
     let replyId;
 
-    await test.step('reviewer reviews, owner replies, both are edited with If-Match', async () => {
+    await test.step('A reviewer reviews the profile and the owner replies — the review and the reply are listed and both are edited with a version tag', async () => {
       const review = await request.post(`/api/provider-profiles/${profileId}/feedback`, {
         headers: { Authorization: bearer(reviewerKey) },
         data: { rating: 5, text: 'Great' },
@@ -235,7 +250,7 @@ test.describe('REST API flow through the real stack', () => {
       expect(editReview.status()).toBe(200);
     });
 
-    await test.step('flagger flags the review and the reply, admin moderates', async () => {
+    await test.step('Another user flags the review and the reply and the administrator moderates — the reply text is hidden in the public list', async () => {
       const flagReview = await request.post(`/api/feedback/${feedbackId}/flags`, {
         headers: { Authorization: bearer(flaggerKey) },
         data: { reason: 'spam' },
@@ -269,7 +284,7 @@ test.describe('REST API flow through the real stack', () => {
       expect(entry.reply.text).toBeNull();
     });
 
-    await test.step('owner, reviewer and flagger delete their users, the profile goes with the owner', async () => {
+    await test.step('The owner, the reviewer and the flagger delete their accounts — the profile disappears with its owner', async () => {
       const removeReviewer = await request.delete(`/api/users/${reviewer.id}`, { headers: { Authorization: bearer(reviewerKey) } });
       expect(removeReviewer.status()).toBe(204);
 
@@ -284,98 +299,120 @@ test.describe('REST API flow through the real stack', () => {
     });
   });
 
-  test('owner creates advertisement with a real file — upload to storage, fetch it back, history, restore, video link, delete media', async ({ request, adminKey, createUser, unique }) => {
+  test('owner creates an advertisement with a real picture — upload and fetch back, history, two edits, restore of the oldest version, video link, picture deleted', async ({ request, adminKey, createUser, unique }) => {
     const { categoryId, cityId } = await createReferenceData(request, adminKey, unique);
     const owner = await createUser();
     const ownerKey = await issueApiKeyViaApi(request, owner);
     const headers = { Authorization: bearer(ownerKey) };
     const title = unique('REST flow ad');
 
-    const create = await request.post('/api/advertisements', {
-      headers,
-      data: { title, description: 'REST flow description', adKind: 'OFFER', categoryIds: [categoryId], cityTaxonId: cityId },
+    let advertisementId;
+    let uploaded;
+
+    await test.step('Create an advertisement with a category and a city — it is created', async () => {
+      const create = await request.post('/api/advertisements', {
+        headers,
+        data: { title, description: 'REST flow description', adKind: 'OFFER', categoryIds: [categoryId], cityTaxonId: cityId },
+      });
+      expect(create.status()).toBe(201);
+      advertisementId = (await create.json()).id;
     });
-    expect(create.status()).toBe(201);
-    const advertisementId = (await create.json()).id;
 
-    const upload = await request.post(`/api/advertisements/${advertisementId}/media`, {
-      headers,
-      multipart: { files: { name: 'pic.png', mimeType: 'image/png', buffer: pngBuffer() } },
+    await test.step('Upload a picture and fetch it back — it is served as a PNG', async () => {
+      const upload = await request.post(`/api/advertisements/${advertisementId}/media`, {
+        headers,
+        multipart: { files: { name: 'pic.png', mimeType: 'image/png', buffer: pngBuffer() } },
+      });
+      expect(upload.status()).toBe(201);
+      [uploaded] = await upload.json();
+
+      const fetched = await request.get(uploaded.url);
+      expect(fetched.status()).toBe(200);
+      expect(fetched.headers()['content-type']).toContain('image/png');
     });
-    expect(upload.status()).toBe(201);
-    const [uploaded] = await upload.json();
 
-    const fetched = await request.get(uploaded.url);
-    expect(fetched.status()).toBe(200);
-    expect(fetched.headers()['content-type']).toContain('image/png');
+    await test.step('Read the history, then change the advertisement with a full and a partial update — both are accepted and the partial update keeps the other fields', async () => {
+      const historyBefore = await request.get(`/api/advertisements/${advertisementId}/history`, { headers });
+      expect(historyBefore.status()).toBe(200);
+      expect((await historyBefore.json()).length).toBeGreaterThanOrEqual(1);
 
-    const historyBefore = await request.get(`/api/advertisements/${advertisementId}/history`, { headers });
-    expect(historyBefore.status()).toBe(200);
-    expect((await historyBefore.json()).length).toBeGreaterThanOrEqual(1);
+      const current = await request.get(`/api/advertisements/${advertisementId}`);
+      const update = await request.put(`/api/advertisements/${advertisementId}`, {
+        headers: { ...headers, 'If-Match': current.headers()['etag'] },
+        data: { title: `${title} updated`, description: 'REST flow description, updated', adKind: 'OFFER', categoryIds: [categoryId], cityTaxonId: cityId },
+      });
+      expect(update.status()).toBe(200);
 
-    const current = await request.get(`/api/advertisements/${advertisementId}`);
-    const update = await request.put(`/api/advertisements/${advertisementId}`, {
-      headers: { ...headers, 'If-Match': current.headers()['etag'] },
-      data: { title: `${title} updated`, description: 'REST flow description, updated', adKind: 'OFFER', categoryIds: [categoryId], cityTaxonId: cityId },
+      const afterUpdate = await request.get(`/api/advertisements/${advertisementId}`);
+      const patch = await request.patch(`/api/advertisements/${advertisementId}`, {
+        headers: { ...headers, 'If-Match': afterUpdate.headers()['etag'], 'Content-Type': 'application/merge-patch+json' },
+        data: { description: 'REST flow description, patched' },
+      });
+      expect(patch.status()).toBe(200);
+      const patched = await patch.json();
+      expect(patched.description).toBe('REST flow description, patched');
+      expect(patched.title).toBe(`${title} updated`);
+      expect(patched.cityName).toBeTruthy();
     });
-    expect(update.status()).toBe(200);
 
-    const afterUpdate = await request.get(`/api/advertisements/${advertisementId}`);
-    const patch = await request.patch(`/api/advertisements/${advertisementId}`, {
-      headers: { ...headers, 'If-Match': afterUpdate.headers()['etag'], 'Content-Type': 'application/merge-patch+json' },
-      data: { description: 'REST flow description, patched' },
+    await test.step('Restore the oldest version from the history — the restore is accepted', async () => {
+      const historyAfter = await request.get(`/api/advertisements/${advertisementId}/history`, { headers });
+      const entries = await historyAfter.json();
+      const oldestSnapshotId = entries[entries.length - 1].snapshotId;
+
+      const latest = await request.get(`/api/advertisements/${advertisementId}`);
+      const restore = await request.post(`/api/advertisements/${advertisementId}/history/${oldestSnapshotId}/restore`, {
+        headers: { ...headers, 'If-Match': latest.headers()['etag'] },
+      });
+      expect(restore.status()).toBe(200);
     });
-    expect(patch.status()).toBe(200);
-    const patched = await patch.json();
-    expect(patched.description).toBe('REST flow description, patched');
-    expect(patched.title).toBe(`${title} updated`);
-    expect(patched.cityName).toBeTruthy();
 
-    const historyAfter = await request.get(`/api/advertisements/${advertisementId}/history`, { headers });
-    const entries = await historyAfter.json();
-    const oldestSnapshotId = entries[entries.length - 1].snapshotId;
+    await test.step('Add a video link and delete the picture — both are accepted', async () => {
+      const video = await request.post(`/api/advertisements/${advertisementId}/media/videos`, { headers, data: { url: YT_URL } });
+      expect(video.status()).toBe(201);
 
-    const latest = await request.get(`/api/advertisements/${advertisementId}`);
-    const restore = await request.post(`/api/advertisements/${advertisementId}/history/${oldestSnapshotId}/restore`, {
-      headers: { ...headers, 'If-Match': latest.headers()['etag'] },
+      const remove = await request.delete(`/api/advertisements/${advertisementId}/media/${uploaded.id}`, { headers });
+      expect(remove.status()).toBe(204);
     });
-    expect(restore.status()).toBe(200);
-
-    const video = await request.post(`/api/advertisements/${advertisementId}/media/videos`, { headers, data: { url: YT_URL } });
-    expect(video.status()).toBe(201);
-
-    const remove = await request.delete(`/api/advertisements/${advertisementId}/media/${uploaded.id}`, { headers });
-    expect(remove.status()).toBe(204);
   });
 
-  test('admin reads audit and owner restores settings — timeline, settings save, settings history, restore', async ({ request, adminKey, createUser }) => {
+  test('administrator reads the timeline and the owner restores the settings — timeline, settings save, settings history, restore of the oldest version', async ({ request, adminKey, createUser }) => {
     const owner = await createUser();
     const ownerKey = await issueApiKeyViaApi(request, owner);
 
-    const timeline = await request.get('/api/audit/timeline', { headers: { Authorization: bearer(adminKey) } });
-    expect(timeline.status()).toBe(200);
-    expect((await timeline.json()).length).toBeGreaterThan(0);
-
-    const currentSettings = await request.get('/api/users/me/settings', { headers: { Authorization: bearer(ownerKey) } });
-    expect(currentSettings.status()).toBe(200);
-
-    const save = await request.patch('/api/users/me/settings', {
-      headers: { Authorization: bearer(ownerKey), 'If-Match': currentSettings.headers()['etag'] },
-      data: { adsPageSize: 25 },
+    await test.step('Read the timeline as administrator — it has entries', async () => {
+      const timeline = await request.get('/api/audit/timeline', { headers: { Authorization: bearer(adminKey) } });
+      expect(timeline.status()).toBe(200);
+      expect((await timeline.json()).length).toBeGreaterThan(0);
     });
-    expect(save.status()).toBe(200);
-    expect((await save.json()).adsPageSize).toBe(25);
 
-    const history = await request.get('/api/users/me/settings/history', { headers: { Authorization: bearer(ownerKey) } });
-    expect(history.status()).toBe(200);
-    const entries = await history.json();
-    expect(entries.length).toBeGreaterThanOrEqual(2);
-    const oldestSnapshotId = entries[entries.length - 1].snapshotId;
+    let entries;
 
-    const latestSettings = await request.get('/api/users/me/settings', { headers: { Authorization: bearer(ownerKey) } });
-    const restore = await request.post(`/api/users/me/settings/history/${oldestSnapshotId}/restore`, {
-      headers: { Authorization: bearer(ownerKey), 'If-Match': latestSettings.headers()['etag'] },
+    await test.step('Save a new advertisements page size as the owner — the new size is returned and the settings history has at least two entries', async () => {
+      const currentSettings = await request.get('/api/users/me/settings', { headers: { Authorization: bearer(ownerKey) } });
+      expect(currentSettings.status()).toBe(200);
+
+      const save = await request.patch('/api/users/me/settings', {
+        headers: { Authorization: bearer(ownerKey), 'If-Match': currentSettings.headers()['etag'] },
+        data: { adsPageSize: 25 },
+      });
+      expect(save.status()).toBe(200);
+      expect((await save.json()).adsPageSize).toBe(25);
+
+      const history = await request.get('/api/users/me/settings/history', { headers: { Authorization: bearer(ownerKey) } });
+      expect(history.status()).toBe(200);
+      entries = await history.json();
+      expect(entries.length).toBeGreaterThanOrEqual(2);
     });
-    expect(restore.status()).toBe(200);
+
+    await test.step('Restore the oldest settings version — the restore is accepted', async () => {
+      const oldestSnapshotId = entries[entries.length - 1].snapshotId;
+
+      const latestSettings = await request.get('/api/users/me/settings', { headers: { Authorization: bearer(ownerKey) } });
+      const restore = await request.post(`/api/users/me/settings/history/${oldestSnapshotId}/restore`, {
+        headers: { Authorization: bearer(ownerKey), 'If-Match': latestSettings.headers()['etag'] },
+      });
+      expect(restore.status()).toBe(200);
+    });
   });
 });

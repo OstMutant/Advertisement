@@ -36,21 +36,32 @@ async function assertNoUnlabeledIconButtons(page, screenshotName) {
   if (screenshotName) await screenshot(page, screenshotName);
 }
 
-test.describe('Accessibility — icon-only controls have accessible names', () => {
-  test('administrator — no unlabeled icon-only buttons across all main tabs', async ({ pageAs, adminAccount }) => {
+test.describe('Accessibility — buttons with only an icon have an accessible name', () => {
+  test('administrator walks through the main tabs — no icon-only button without an accessible name on the Advertisements, Users, Timeline and Reference Data tabs or in the Reference Data filter panel', async ({ pageAs, adminAccount }) => {
     const page = await pageAs(adminAccount);
-    await assertNoUnlabeledIconButtons(page, 'a11y-advertisements-tab');
 
-    await page.getByRole('tab', { name: /Users|Користувачі/i }).click();
-    await assertNoUnlabeledIconButtons(page, 'a11y-users-tab');
+    await test.step('Look at the Advertisements tab — every icon-only button has an accessible name', async () => {
+      await assertNoUnlabeledIconButtons(page, 'accessibility-advertisements-tab');
+    });
 
-    await page.getByRole('tab', { name: /Timeline|Таймлайн/i }).click();
-    await assertNoUnlabeledIconButtons(page, 'a11y-timeline-tab');
+    await test.step('Open the Users tab — every icon-only button has an accessible name', async () => {
+      await page.getByRole('tab', { name: /Users|Користувачі/i }).click();
+      await assertNoUnlabeledIconButtons(page, 'accessibility-users-tab');
+    });
 
-    await page.getByRole('tab', { name: /Reference Data|Довідник/i }).click();
-    await assertNoUnlabeledIconButtons(page, 'a11y-reference-data-tab');
+    await test.step('Open the Timeline tab — every icon-only button has an accessible name', async () => {
+      await page.getByRole('tab', { name: /Timeline|Таймлайн/i }).click();
+      await assertNoUnlabeledIconButtons(page, 'accessibility-timeline-tab');
+    });
 
-    await findTaxons(page, 'category', 'a');
-    await assertNoUnlabeledIconButtons(page, 'a11y-reference-data-query-panel');
+    await test.step('Open the Reference Data tab — every icon-only button has an accessible name', async () => {
+      await page.getByRole('tab', { name: /Reference Data|Довідник/i }).click();
+      await assertNoUnlabeledIconButtons(page, 'accessibility-reference-data-tab');
+    });
+
+    await test.step('Search the reference data categories in the filter panel — every icon-only button has an accessible name', async () => {
+      await findTaxons(page, 'category', 'a');
+      await assertNoUnlabeledIconButtons(page, 'accessibility-reference-data-filter-panel');
+    });
   });
 });

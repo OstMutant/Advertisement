@@ -90,6 +90,10 @@ function renderCodeQuality() {
         <div class="card-title">Playwright report</div>
         <div class="card-desc">Last e2e run's HTML report. Traces open only via <code>npx playwright show-report</code> (the trace viewer does not work from disk).</div>
       </a>
+      <a class="card link-card" href="../../playwright/pw-report/scenarios.html" target="_blank" rel="noopener">
+        <div class="card-title">Scenario report</div>
+        <div class="card-desc">Last e2e run as scenarios: steps with their pictures, a link to the native report</div>
+      </a>
       <div class="card" onclick="navigate({screen:'codequality',section:'coverage'})">
         <div class="card-title">Coverage (JaCoCo)</div>
         <div class="card-desc">Line and branch coverage per module, with links to each HTML report</div>

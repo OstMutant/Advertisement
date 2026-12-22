@@ -3,8 +3,8 @@
 # Description: Runs Playwright tests inside the reused `pw-runner` Docker container -- ensures
 #   marketplace-app is running (starts it and waits if stopped), resets the DB schema only with
 #   --reset-db-schema (stops the app around the reset, restarts it after), syncs spec/flow/helper
-#   files and playwright.config.js into the container via `docker cp` (volume mounts don't work when
-#   the caller is itself a container), runs the tests, then copies the HTML report back out.
+#   files, playwright.config.js and scenario-reporter.js into the container via `docker cp` (volume mounts don't work when
+#   the caller is itself a container), runs the tests, then copies the HTML report and the scenarios page back out.
 #   Reuses `pw-runner` across calls (recreated from the pinned image when it is not running) -- the `playwright`/`@playwright/test` npm packages are only
 #   installed once (skipped on later runs if already present), and the pinned npm package version
 #   must match the container's own pre-baked Playwright browser version (both hardcoded here as
@@ -46,10 +46,11 @@
 #   PW_LINT_MAX_WARNINGS (default: the repo-root .env value) -- --lint fails when ESLint reports more
 #   warnings than this, so the count of raw locators can only go down.
 # Input: playwright/e2e/*.js, playwright/e2e/_flows/*.js,
-#   playwright/playwright.config.js. --lint instead reads the same spec/flow/helper files plus
-#   playwright/eslint.config.js and package.json (ignores playwright.config.js), and for the page
+#   playwright/playwright.config.js, playwright/scenario-reporter.js. --lint instead reads the same spec/flow/helper files plus
+#   playwright/scenario-reporter.js, playwright/eslint.config.js and package.json (ignores playwright.config.js), and for the page
 #   lint docs/architecture/page/eslint.config.js, order.txt and the fragments order.txt names.
-# Outputs: HTML report (a result) at playwright/pw-report/index.html. Full raw console log (same
+# Outputs: HTML report (a result) at playwright/pw-report/index.html, and beside it the scenarios page
+#   playwright/pw-report/scenarios.html (its path is printed when the run wrote it). Full raw console log (same
 #   content streamed live to stdout, a process log, not a result) at scripts/logs/playwright/run.log
 #   -- kept in a separate host destination from pw-report/, same logs-vs-reports split
 #   run-all-tests/build-and-test already use. Written inside pw-runner to two separate volume paths
@@ -68,7 +69,7 @@
 #   the scratch directories /lint (e2e lint) and /lint-page (page lint, the joined page script) in pw-runner. --shot produces no HTML report/run.log either -- only
 #   scripts/logs/playwright/shots/<name>.png, a look-at-a-page image, not a test result.
 #   Every test run first kills stale Playwright processes inside pw-runner and deletes /tmp/e2e,
-#   /tmp/playwright.config.js, /tmp/test-results, /tmp/*.spec.js and /reports/playwright there, so the
+#   /tmp/playwright.config.js, /tmp/scenario-reporter.js, /tmp/test-results, /tmp/*.spec.js and /reports/playwright there, so the
 #   previous HTML report is gone before the new one is written.
 # Returns: 0 if the Playwright run passes; non-zero if the app container isn't found/doesn't start,
 #   the DB reset fails, --reset-db-schema finds no Postgres container on DB_PORT, or any test fails. Also prints a single-line AGENTIC_SUCCESS_BLOCK JSON
@@ -213,6 +214,7 @@ if [ -n "$LINT" ]; then
   echo "Running ESLint..."
   docker exec "$PW_CONTAINER" bash -c "rm -rf /lint && mkdir -p /lint"
   sync_e2e_files /lint
+  docker cp "$ROOT/playwright/scenario-reporter.js" "$PW_CONTAINER":/lint/
   docker cp "$ROOT/playwright/eslint.config.js" "$PW_CONTAINER":/lint/
   docker cp "$ROOT/playwright/package.json" "$PW_CONTAINER":/lint/
   docker exec "$PW_CONTAINER" bash -c "cd /lint && npm install --no-save -q 2>&1 | grep -v '^npm notice'"
@@ -346,11 +348,12 @@ fi
 INSTALL_CMD="if [ ! -d /tmp/node_modules ]; then cd /tmp && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install playwright@${PLAYWRIGHT_VERSION} @playwright/test@${PLAYWRIGHT_VERSION} -q 2>&1 | grep -v '^npm notice'; fi"
 
 # ── Clean stale artifacts in container and volume ─────────────────────────────
-docker exec "$PW_CONTAINER" bash -c "rm -rf /tmp/e2e /tmp/playwright.config.js /tmp/test-results /reports/playwright && rm -f /tmp/*.spec.js"
+docker exec "$PW_CONTAINER" bash -c "rm -rf /tmp/e2e /tmp/playwright.config.js /tmp/scenario-reporter.js /tmp/test-results /reports/playwright && rm -f /tmp/*.spec.js"
 
 # ── Sync spec files ───────────────────────────────────────────────────────────
 sync_e2e_files /tmp
 docker cp "$ROOT/playwright/playwright.config.js" "$PW_CONTAINER":/tmp/
+docker cp "$ROOT/playwright/scenario-reporter.js" "$PW_CONTAINER":/tmp/
 
 # ── Forward the application and storage addresses into a pw-runner that has a network namespace of its own ──
 if [ -n "${PW_FORWARD:-}" ]; then
@@ -392,6 +395,9 @@ EXIT_CODE=$?
 # ── Copy HTML report and run log back from the test-reports volume to playwright/pw-report/ and scripts/logs/playwright/ ──
 docker cp "$PW_CONTAINER":/reports/playwright/. "$ROOT/playwright/pw-report/" 2>/dev/null && \
   echo "HTML report: $ROOT/playwright/pw-report/index.html"
+# Checked in the container, whose folder is cleared each run, so a page left on the host by an earlier run is not announced.
+docker exec "$PW_CONTAINER" test -f /reports/playwright/scenarios.html 2>/dev/null && \
+  echo "Scenarios page: $ROOT/playwright/pw-report/scenarios.html"
 docker cp "$PW_CONTAINER":/reports/playwright-log/. "$ROOT/scripts/logs/playwright/" 2>/dev/null
 docker logs --since "$RUN_STARTED" "$APP_CONTAINER" > "$ROOT/scripts/logs/playwright/app.log" 2>&1 || true
 write_session_info "$ROOT/scripts/logs/playwright" playwright

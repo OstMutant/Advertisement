@@ -31,6 +31,7 @@ bash playwright/run.sh e2e --grep "adminEn signs up"     # run only tests matchi
 
 After run:
 - HTML report (with screenshots on failure): `playwright/pw-report/index.html`
+- Scenarios page: [`playwright/pw-report/scenarios.html`](pw-report/scenarios.html) — the run as steps with pictures, with links to the native report
 - Attached screenshots (`--ux` only) are embedded in the HTML report — use the `/screenshots` skill to extract named ones
 
 See [`run.sh`](run.sh)'s own header for what it does automatically (app readiness,

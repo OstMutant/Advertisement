@@ -20,16 +20,22 @@ const { runOpenSettingsFlow, runCloseSettingsFlow } = require('./_flows/audit.fl
 
 const COLD_START_TIMEOUT = 180_000;
 
-test('adminEn logs in — the home page renders after a cold start, the administrator created at start has the ADMIN role and the seven privileged settings', async ({ page }) => {
+test('administrator signs in after a cold start — the home page renders, the administrator created at start has administrator rights and the seven privileged page-size settings, then signs out', async ({ page }) => {
   test.setTimeout(COLD_START_TIMEOUT + 60_000);
-  await page.goto('/');
-  await expect(page.getByRole('button', { name: /log in|увійти/i }).first()).toBeVisible({ timeout: COLD_START_TIMEOUT });
+
+  await test.step('Open the home page of a freshly started application — it renders with its sign-in button', async () => {
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: /log in|увійти/i }).first()).toBeVisible({ timeout: COLD_START_TIMEOUT });
+  });
+
   await runLoginFlow(page, expect, TEST_USERS.adminEn);
 
-  await runOpenSettingsFlow(page);
-  await expect(page.getByTestId('settings-overlay-content').getByRole('spinbutton')).toHaveCount(7);
-  await screenshot(page, 'admin-login-settings');
-  await runCloseSettingsFlow(page);
+  await test.step('Open the settings — the seven page-size fields of the privileged settings are shown', async () => {
+    await runOpenSettingsFlow(page);
+    await expect(page.getByTestId('settings-overlay-content').getByRole('spinbutton')).toHaveCount(7);
+    await screenshot(page, 'admin-login-settings');
+    await runCloseSettingsFlow(page);
+  });
 
   await runLogoutFlow(page, expect);
 });

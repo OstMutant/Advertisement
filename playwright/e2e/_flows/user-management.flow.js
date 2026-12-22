@@ -19,7 +19,7 @@
  *   runSaveUserEditFlow, runPromoteUserFlow, runVerifyOuterLinkClosesToListFlow, and the locators userGridRows, userGridRow and userGridButton.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
-const { expect } = require('@playwright/test');
+const { test, expect } = require('@playwright/test');
 const { screenshot, assertComputedColor, assertRightAligned, accountOverlay, notification, breadcrumbBack, closeButton, cancelButton } = require('../_helpers');
 const { closeNotification, visibleOverlay, overlayCardHeader } = require('../_helpers');
 const { queryStatusBar } = require('./filter.flow');
@@ -63,7 +63,7 @@ async function clearUserFilter(page) {
 async function runNavigateToUsersTabFlow(page, expect) {
   await page.getByRole('tab', { name: /Users|Користувачі/i }).first().click();
   await expect(page.getByTestId('user-list')).toBeVisible();
-  await screenshot(page, 'user-management-users-tab');
+  await screenshot(page, 'users-tab-opened');
 }
 
 /**
@@ -92,7 +92,7 @@ async function runOpenUserViewDialogFlow(page, email, name) {
   await waitForFilteredUser(page, name);
   await userGridRows(page).first().getByRole('gridcell', { name: email }).click();
   await accountOverlay(page).waitFor({ timeout: 5000 });
-  await screenshot(page, 'user-management-view-dialog-opened');
+  await screenshot(page, 'user-view-opened');
 }
 
 /**
@@ -122,7 +122,7 @@ async function runOpenUserEditViaViewFlow(page, email, name) {
   await accountOverlay(page).getByRole('button', { name: /Edit|Редагувати/ }).click();
   await accountOverlay(page).getByTestId('user-dialog-field-role-label').waitFor({ timeout: 5000 });
   await expect(breadcrumbBack(accountOverlay(page))).toHaveCount(2, { timeout: 3000 });
-  await screenshot(page, 'user-management-promote-dialog-opened');
+  await screenshot(page, 'user-edit-form-opened');
 }
 
 /**
@@ -142,7 +142,7 @@ async function runOpenUserEditViaListFlow(page, email, name) {
   await accountOverlay(page).waitFor({ timeout: 5000 });
   await expect(breadcrumbBack(accountOverlay(page))).toHaveCount(1, { timeout: 3000 });
   await accountOverlay(page).getByTestId('user-dialog-field-role-label').waitFor({ timeout: 5000 });
-  await screenshot(page, 'user-management-promote-dialog-opened');
+  await screenshot(page, 'user-edit-form-opened');
 }
 
 /**
@@ -163,7 +163,7 @@ async function runFillUserRoleFlow(page, { role, name }) {
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
   }
-  await screenshot(page, 'user-management-promote-dialog-filled');
+  await screenshot(page, role != null ? 'user-role-chosen' : 'user-name-typed');
 }
 
 
@@ -171,16 +171,17 @@ async function runFillUserRoleFlow(page, { role, name }) {
  * Saves the user edit form, waits for the success notification, screenshots, and dismisses it.
  * @param {import('@playwright/test').Page} page
  * @param {import('@playwright/test').Expect} expect
- * @param {string} role used only to name the screenshot.
+ * @param {string} role used only for the default screenshot name.
+ * @param {string} [screenshotName] name of the screenshot of the saved form.
  * @returns {Promise<void>}
  */
-async function runSaveUserEditFlow(page, expect, role) {
+async function runSaveUserEditFlow(page, expect, role, screenshotName = `user-saved-as-${role.toLowerCase()}`) {
   const saveButton = accountOverlay(page).getByRole('button', { name: /Save|Зберегти/i });
   await expect(saveButton).toBeEnabled();
   await saveButton.click();
   await expect(notification(page).filter({ hasText: /User updated successfully|Користувача успішно оновлено/i }).first())
     .toBeVisible();
-  await screenshot(page, `user-management-promoted-${role.toLowerCase()}`);
+  await screenshot(page, screenshotName);
   await closeNotification(page);
 }
 
@@ -208,66 +209,72 @@ async function closeUserOverlayFromEdit(page) {
  * @returns {Promise<void>}
  */
 async function runPromoteUserFlow(page, expect, user, { role = null, name = null } = {}) {
-  await runOpenUserEditViaViewFlow(page, user.email, user.name);
-  await runFillUserRoleFlow(page, { role, name });
-  await runSaveUserEditFlow(page, expect, role);
+  const roleWord = role.toLowerCase();
 
-  // Check activity in EDIT overlay — v2 updated + v1 created
-  const activityList = await openEntityActivity(page);
-  await expect(activityRow(activityList)).toHaveCount(2);
+  await test.step('Open the user from the Users list and press Edit — the edit form is shown', async () => {
+    await runOpenUserEditViaViewFlow(page, user.email, user.name);
+  });
 
-  const row0 = activityRow(activityList).nth(0);
-  await expect(activityAction(row0)).toContainText(/updated/i);
-  await expect(activityVersion(row0)).toContainText('v2');
-  // The actor name and the timestamp must both sit flush against the row's right edge.
-  const meta0 = activityMeta(row0);
-  await assertRightAligned(expect, activityTime(meta0), meta0);
-  const userBox = await activityUser(meta0).boundingBox();
-  const timeBox = await activityTime(meta0).boundingBox();
-  expect(userBox.x, 'actor name must sit to the left of the timestamp, both on the right side of the row').toBeLessThan(timeBox.x);
-  expect(timeBox.x - (userBox.x + userBox.width), 'actor name and timestamp must be adjacent, not far apart').toBeLessThan(20);
-  const changes0 = activityChanges(row0);
-  await expect(changes0).toContainText(/Role/i);
-  await expect(changes0).toContainText('USER');
-  await expect(changes0).toContainText(role);
-  await expect(changes0).toContainText(user.name);
-  await expect(changes0).toContainText(user.email);
-  await expect(activityChangesItemUnchanged(row0).first()).toBeVisible();
+  await test.step(`Choose the ${roleWord} role and save — the form is saved and a success message appears`, async () => {
+    await runFillUserRoleFlow(page, { role, name });
+    await runSaveUserEditFlow(page, expect, role);
+  });
 
-  const row1 = activityRow(activityList).nth(1);
-  await expect(activityAction(row1)).toContainText(/created/i);
-  await expect(activityVersion(row1)).toContainText('v1');
-  const changes1 = activityChanges(row1);
-  await expect(changes1).toContainText('USER');
-  await expect(changes1).toContainText(user.name);
-  await expect(changes1).toContainText(user.email);
+  await test.step('Open the activity — the role change is listed above the creation entry, with the actor and the time on the right', async () => {
+    const activityList = await openEntityActivity(page);
+    await expect(activityRow(activityList)).toHaveCount(2);
 
-  await screenshot(page, `user-management-promoted-${role.toLowerCase()}-edit-activity`);
+    const row0 = activityRow(activityList).nth(0);
+    await expect(activityAction(row0)).toContainText(/updated/i);
+    await expect(activityVersion(row0)).toContainText('v2');
+    // The actor name and the timestamp must both sit flush against the row's right edge.
+    const meta0 = activityMeta(row0);
+    await assertRightAligned(expect, activityTime(meta0), meta0);
+    const userBox = await activityUser(meta0).boundingBox();
+    const timeBox = await activityTime(meta0).boundingBox();
+    expect(userBox.x, 'actor name must sit to the left of the timestamp, both on the right side of the row').toBeLessThan(timeBox.x);
+    expect(timeBox.x - (userBox.x + userBox.width), 'actor name and timestamp must be adjacent, not far apart').toBeLessThan(20);
+    const changes0 = activityChanges(row0);
+    await expect(changes0).toContainText(/Role/i);
+    await expect(changes0).toContainText('USER');
+    await expect(changes0).toContainText(role);
+    await expect(changes0).toContainText(user.name);
+    await expect(changes0).toContainText(user.email);
+    await expect(activityChangesItemUnchanged(row0).first()).toBeVisible();
 
-  // EDIT → VIEW
-  await closeEntityActivity(page);
-  await cancelButton(accountOverlay(page)).click();
-  await accountOverlay(page).getByRole('button', { name: /Edit|Редагувати/ }).waitFor({ state: 'visible', timeout: 5000 });
+    const row1 = activityRow(activityList).nth(1);
+    await expect(activityAction(row1)).toContainText(/created/i);
+    await expect(activityVersion(row1)).toContainText('v1');
+    const changes1 = activityChanges(row1);
+    await expect(changes1).toContainText('USER');
+    await expect(changes1).toContainText(user.name);
+    await expect(changes1).toContainText(user.email);
 
-  // Check role in VIEW mode
-  await expect(accountOverlay(page).getByTestId('user-view-role')).toContainText(role);
-  // The view-card's accent border must match the role badge color -- header text stays static.
-  const roleClass = role.toLowerCase();
-  const expectedColor = ROLE_COLOR[roleClass];
-  const viewCard = accountOverlay(page).getByTestId('user-view-card');
-  await expect(viewCard).toHaveClass(new RegExp(`user-view-card--${roleClass}`));
-  await assertComputedColor(expect, viewCard, 'borderTopColor', expectedColor);
-  await expect(overlayCardHeader(accountOverlay(page), /^(Profile|Профіль)$/)).toHaveCount(1);
-  await screenshot(page, `user-management-promoted-${roleClass}-view`);
+    await screenshot(page, `user-activity-lists-${roleWord}-role-update`);
+  });
 
-  // VIEW → close
-  await closeUserOverlay(page);
+  await test.step(`Go back to the user view — the ${roleWord} role badge and the matching card border are shown`, async () => {
+    await closeEntityActivity(page);
+    await cancelButton(accountOverlay(page)).click();
+    await accountOverlay(page).getByRole('button', { name: /Edit|Редагувати/ }).waitFor({ state: 'visible', timeout: 5000 });
 
-  // Check role in grid (filter still active)
-  await expect(page.getByTestId('user-list').getByTestId('user-grid-role').first()).toContainText(role);
-  await screenshot(page, `user-management-promoted-${role.toLowerCase()}-grid`);
+    await expect(accountOverlay(page).getByTestId('user-view-role')).toContainText(role);
+    // The view-card's accent border must match the role badge color -- header text stays static.
+    const roleClass = role.toLowerCase();
+    const expectedColor = ROLE_COLOR[roleClass];
+    const viewCard = accountOverlay(page).getByTestId('user-view-card');
+    await expect(viewCard).toHaveClass(new RegExp(`user-view-card--${roleClass}`));
+    await assertComputedColor(expect, viewCard, 'borderTopColor', expectedColor);
+    await expect(overlayCardHeader(accountOverlay(page), /^(Profile|Профіль)$/)).toHaveCount(1);
+    await screenshot(page, `user-view-shows-${roleClass}-role`);
+  });
 
-  await clearUserFilter(page);
+  await test.step(`Close the user view — the Users grid shows the ${roleWord} role badge`, async () => {
+    await closeUserOverlay(page);
+    await expect(page.getByTestId('user-list').getByTestId('user-grid-role').first()).toContainText(role);
+    await screenshot(page, `users-grid-shows-${roleWord}-role`);
+    await clearUserFilter(page);
+  });
 }
 
 /**
@@ -280,13 +287,18 @@ async function runPromoteUserFlow(page, expect, user, { role = null, name = null
  * @returns {Promise<void>}
  */
 async function runVerifyOuterLinkClosesToListFlow(page, expect, email, name) {
-  await runOpenUserEditViaViewFlow(page, email, name);
-  await openEntityActivity(page);
-  await closeEntityActivity(page, 'outer');
-  await expect(visibleOverlay(page)).toHaveCount(0);
-  await expect(page.getByTestId('user-list')).toBeVisible();
-  await screenshot(page, 'user-management-outer-link-to-list');
-  await clearUserFilter(page);
+  await test.step('Open the same user from the Users list and press Edit — the edit form is shown', async () => {
+    await runOpenUserEditViaViewFlow(page, email, name);
+  });
+
+  await test.step('Open the activity and press the first link of the breadcrumb — the dialog closes straight to the Users list', async () => {
+    await openEntityActivity(page);
+    await closeEntityActivity(page, 'outer');
+    await expect(visibleOverlay(page)).toHaveCount(0);
+    await expect(page.getByTestId('user-list')).toBeVisible();
+    await screenshot(page, 'users-list-after-outer-breadcrumb-link');
+    await clearUserFilter(page);
+  });
 }
 
 /**

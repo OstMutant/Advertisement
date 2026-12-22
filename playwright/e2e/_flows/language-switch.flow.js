@@ -2,7 +2,7 @@
  * Description: Flow helpers for switching the app's UI locale via the header combobox, both
  *   unauthenticated (default-locale check, EN<->UK toggle) and logged-in.
  * Usage: None -- a library only, required by spec files (see Input).
- * Uses: ../_helpers (screenshot).
+ * Uses: @playwright/test (test), ../_helpers (screenshot).
  * Env: None.
  * Input: required by 01-marketplace-empty-flow.spec.js, 02-marketplace-authentication-flow.spec.js,
  *   03-marketplace-promotion-flow.spec.js.
@@ -10,6 +10,7 @@
  *   runSwitchToUkrainianLoggedInFlow, runSwitchToEnglishLoggedInFlow.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
+const { test } = require('@playwright/test');
 const { screenshot } = require('../_helpers');
 
 const LOCALE_SELECTOR_NAME = /^(Language|Мова)$/;
@@ -29,11 +30,13 @@ async function switchLocale(page, expect, localeText, expectedTab) {
  * @returns {Promise<void>}
  */
 async function runOpenDefaultLocaleFlow(page, expect) {
-  await page.goto('/');
-  await expect(page.getByRole('combobox', { name: LOCALE_SELECTOR_NAME })).toBeVisible({ timeout: 8000 });
-  await expect(page.getByRole('tab', { name: 'Advertisements' }).first()).toBeVisible({ timeout: 8000 });
-  await expect(page.getByRole('button', { name: 'Log In' }).first()).toBeVisible();
-  await screenshot(page, 'lang-01-default-english');
+  await test.step('Open the site as a visitor — the header and tabs are in English by default', async () => {
+    await page.goto('/');
+    await expect(page.getByRole('combobox', { name: LOCALE_SELECTOR_NAME })).toBeVisible({ timeout: 8000 });
+    await expect(page.getByRole('tab', { name: 'Advertisements' }).first()).toBeVisible({ timeout: 8000 });
+    await expect(page.getByRole('button', { name: 'Log In' }).first()).toBeVisible();
+    await screenshot(page, 'lang-default-english');
+  });
 }
 
 /**
@@ -43,9 +46,11 @@ async function runOpenDefaultLocaleFlow(page, expect) {
  * @returns {Promise<void>}
  */
 async function runSwitchToUkrainianFlow(page, expect) {
-  await switchLocale(page, expect, /ukrainian|укр/i, 'Оголошення');
-  await expect(page.getByRole('button', { name: 'Увійти' }).first()).toBeVisible();
-  await screenshot(page, 'lang-02-ukrainian');
+  await test.step('Switch the site to Ukrainian — the header and tabs are in Ukrainian', async () => {
+    await switchLocale(page, expect, /ukrainian|укр/i, 'Оголошення');
+    await expect(page.getByRole('button', { name: 'Увійти' }).first()).toBeVisible();
+    await screenshot(page, 'lang-switched-to-ukrainian');
+  });
 }
 
 /**
@@ -55,9 +60,11 @@ async function runSwitchToUkrainianFlow(page, expect) {
  * @returns {Promise<void>}
  */
 async function runSwitchToEnglishFlow(page, expect) {
-  await switchLocale(page, expect, /english|англійська/i, 'Advertisements');
-  await expect(page.getByRole('button', { name: 'Log In' }).first()).toBeVisible();
-  await screenshot(page, 'lang-03-back-to-english');
+  await test.step('Switch the site back to English — the header and tabs are in English', async () => {
+    await switchLocale(page, expect, /english|англійська/i, 'Advertisements');
+    await expect(page.getByRole('button', { name: 'Log In' }).first()).toBeVisible();
+    await screenshot(page, 'lang-switched-back-to-english');
+  });
 }
 
 /**
@@ -67,8 +74,10 @@ async function runSwitchToEnglishFlow(page, expect) {
  * @returns {Promise<void>}
  */
 async function runSwitchToUkrainianLoggedInFlow(page, expect) {
-  await switchLocale(page, expect, /ukrainian|укр/i, 'Оголошення');
-  await screenshot(page, 'lang-switch-to-uk-logged-in');
+  await test.step('Switch the signed-in site to Ukrainian — the tabs are in Ukrainian', async () => {
+    await switchLocale(page, expect, /ukrainian|укр/i, 'Оголошення');
+    await screenshot(page, 'lang-signed-in-switched-to-ukrainian');
+  });
 }
 
 /**
@@ -78,8 +87,10 @@ async function runSwitchToUkrainianLoggedInFlow(page, expect) {
  * @returns {Promise<void>}
  */
 async function runSwitchToEnglishLoggedInFlow(page, expect) {
-  await switchLocale(page, expect, /english|англійська/i, 'Advertisements');
-  await screenshot(page, 'lang-switch-to-en-logged-in');
+  await test.step('Switch the signed-in site to English — the tabs are in English', async () => {
+    await switchLocale(page, expect, /english|англійська/i, 'Advertisements');
+    await screenshot(page, 'lang-signed-in-switched-to-english');
+  });
 }
 
 module.exports = { runOpenDefaultLocaleFlow, runSwitchToUkrainianFlow, runSwitchToEnglishFlow, runSwitchToUkrainianLoggedInFlow, runSwitchToEnglishLoggedInFlow };

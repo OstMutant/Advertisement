@@ -144,10 +144,12 @@ async function assertInSitemap(page, path) {
  * Attaches a full-page-false PNG screenshot to the current test's report, gated on PW_SCREENSHOTS.
  * @param {import('@playwright/test').Page} page
  * @param {string} name attachment name shown in the HTML report.
+ * @param {import('@playwright/test').Locator} [locator] single element scrolled into view before the shot.
  * @returns {Promise<void>}
  */
-async function screenshot(page, name) {
+async function screenshot(page, name, locator) {
   if (!process.env.PW_SCREENSHOTS) return;
+  if (locator) await locator.scrollIntoViewIfNeeded();
   const buffer = await page.screenshot({ fullPage: false, animations: 'disabled' });
   await test.info().attach(name, { body: buffer, contentType: 'image/png' });
 }
@@ -168,7 +170,7 @@ async function assertCardHasText(page, expect, el, expectedText, screenshotName,
   await expect(el).toBeVisible();
   if (exact) await expect(el).toHaveText(expectedText);
   else await expect(el).toContainText(expectedText);
-  if (screenshotName) await screenshot(page, screenshotName);
+  if (screenshotName) await screenshot(page, screenshotName, el);
 }
 
 /**
@@ -185,7 +187,7 @@ async function assertOverlayHasText(page, expect, target, expectedText, screensh
   const el = exact ? target : target.filter({ hasText: expectedText });
   if (exact) await expect(el).toHaveText(expectedText);
   else await expect(el).toBeVisible();
-  if (screenshotName) await screenshot(page, screenshotName);
+  if (screenshotName) await screenshot(page, screenshotName, el);
 }
 
 // ── Computed style assertion (proves a CSS rule actually resolved, not just that a class is present) ──
@@ -242,12 +244,13 @@ async function assertAbsent(expect, field) {
  * @param {import('@playwright/test').Page} page
  * @param {import('@playwright/test').Expect} expect
  * @param {import('@playwright/test').Locator[]} fields in expected top-to-bottom order.
- * @param {string} [screenshotName] when set, takes a screenshot once every present field checks out.
+ * @param {string} [screenshotName] when set, takes a screenshot of the last present field once every present field checks out.
  * @returns {Promise<void>}
  */
 async function assertVerticalOrder(page, expect, fields, screenshotName) {
   let prevTop = -Infinity;
   let prevName = 'top of container';
+  let lastPresent;
   for (const field of fields) {
     const loc = field.first();
     const name = String(field);
@@ -258,8 +261,9 @@ async function assertVerticalOrder(page, expect, fields, screenshotName) {
     expect(box.y, `${name} renders below ${prevName}`).toBeGreaterThanOrEqual(prevTop - 1);
     prevTop = box.y;
     prevName = name;
+    lastPresent = loc;
   }
-  if (screenshotName) await screenshot(page, screenshotName);
+  if (screenshotName) await screenshot(page, screenshotName, lastPresent);
 }
 
 // ── Image helper ──────────────────────────────────────────────────────────────

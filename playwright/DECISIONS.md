@@ -2,6 +2,30 @@
 
 ---
 
+## ADR-006: Scenario report — a custom reporter beside the HTML report, pictures linked from its files
+**Status:** Accepted
+**Applied:** 1
+
+**Context:** The Playwright HTML report lists a run by test and puts every screenshot in a flat list, so a reader cannot see which step a picture belongs to or what changes from one picture to the next.
+
+**Decision:** A custom reporter (`playwright/scenario-reporter.js`) writes `scenarios.html` into the HTML report folder from the results of the same run, as a second view next to the HTML report.
+- Rows are built by walking `result.steps` in order, so a picture lands in the step it was taken in; pictures outside any step, and the automatic failure screenshot, go into "Preparation and other actions" rows. A test's status comes from `test.outcome()`, so a flaky test is never shown as passed.
+- Pictures are never copied: the page links to the files the HTML reporter already stores as `data/<sha1 of the content>.<ext>`. This file naming is not a documented interface of Playwright and is tied to the pinned version; a broken link is fixed when it is reported. The same holds for the per-test link `index.html#?testId=<id>` to the native report.
+- A step has none, one or several pictures, taken at chosen places by `screenshot()` and only in a run with `--ux` (see ADR-003); no automatic picture per step.
+- The naming of tests and steps and the picture rules are in `.claude/rules/playwright.md`.
+
+**Consequences:**
+- The HTML report stays: the traces and the error details are only there, and the page links to it.
+- The reporter methods catch and print their own errors, because Playwright swallows them.
+- A repeated picture is removed at its cause (a second shot of an unchanged screen), never merged on the page.
+
+**Rejected alternatives:**
+- An automatic screenshot at the end of every top-level step: a test with several accounts has no single page to capture, and the run gets more files and time.
+- Copying the pictures next to the page: a second copy of every file that can drift from the report.
+- Merging identical pictures on the page: hides the repeat instead of fixing the test that made it.
+
+---
+
 ## ADR-005: Isolated parallel e2e suite — setup project, own data per test, per-worker accounts with saved sessions
 **Status:** Accepted
 **Changed:** 2026-12-21

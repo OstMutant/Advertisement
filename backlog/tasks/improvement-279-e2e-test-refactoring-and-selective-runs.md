@@ -19,17 +19,17 @@ A change is verified by the part of the suite it can affect, in a fraction of th
 
 ## Approach
 
-Three phases that depend on each other: how the tests are cut (phase 1) decides what a runnable part is (phase 2), so both are researched first, together; the scenario report (phase 3) needs the step titles of phase 1 in order, so it comes after phase 1. Phase 4 (five slow tests) does not depend on the others.
+Three phases that depend on each other: how the tests are cut (phase 1) decides what a runnable part is (phase 2), so both are researched first, together; the scenario report (phase 3) starts with a pilot page, then the step titles. Phase 4 (five slow tests) does not depend on the others.
 
 - **Research first** through `/deep-research`: best practices from the web and this project's own practice, the options compared, a plan for people and a plan for the executor. The researcher reads the code and the existing reports and runs no e2e suite; a measurement that needs a run becomes a step of the executor plan.
 - **Phase 1, the test code:** measure the duplicates in the code (not by eye), decide where the DAMP-over-DRY line of `docs/best-practices.md` falls, weigh page objects against the flow functions the suite uses now, then refactor in approved batches with the suite green after each.
-- **Phase 2, runs in independent parts (direction chosen 2026-12-21 after the research and a plan review):** the tests are already independent of each other (own data per test); what is built is a way to choose what to run after a change. Two parts: `playwright/run.sh` accepts several specs in one run; `playwright/affected-specs.sh` selects the specs that depend on a changed test file by following the `require()` graph of the test code, and any other changed file (application code, the shared test files) means the full run. Measured first: the fixed cost of a run (database reset and application restart), which decides whether the selection is built. Rejected for now: a table of application paths per spec (it has to be maintained by hand), tags by area (static), a smoke tag, a replay of the git history, sharding on one host. They can return after the measurement. The database reset plus the application restart costs about 27 to 36 s of a 40 to 60 s fixed cost (measured 2026-12-21: reset 8 s and 4 s, Spring start 28.41 s and 22.56 s). Decided by the owner 2026-12-21: `playwright/run.sh` resets nothing by default and has one opt-in flag, `--reset-db-schema`; it is passed by hand when a clean database is wanted, and the CI and `run-all-tests` are already clean because they reset through `deploy-and-run.sh`. A data-only reset was rejected: the administrator is inserted by a Liquibase changeset, so it would not come back, and the application would still need a restart to drop its caches.
+- **Phase 2, runs in independent parts (direction chosen 2026-12-21 after the research and a plan review):** the tests are already independent of each other (own data per test). Built: `playwright/run.sh` accepts several specs in one run. Not built: a script selecting the specs from the `require()` graph of the test code (dropped by the owner: a changed spec is visible in the diff, application code would always mean ALL, and the users of a flow file are one search away). Measured first: the fixed cost of a run (database reset and application restart), which decides whether the selection is built. Rejected for now: a table of application paths per spec (it has to be maintained by hand), tags by area (static), a smoke tag, a replay of the git history, sharding on one host. They can return after the measurement. The database reset plus the application restart costs about 27 to 36 s of a 40 to 60 s fixed cost (measured 2026-12-21: reset 8 s and 4 s, Spring start 28.41 s and 22.56 s). Decided by the owner 2026-12-21: `playwright/run.sh` resets nothing by default and has one opt-in flag, `--reset-db-schema`; it is passed by hand when a clean database is wanted, and the CI and `run-all-tests` are already clean because they reset through `deploy-and-run.sh`. A data-only reset was rejected: the administrator is inserted by a Liquibase changeset, so it would not come back, and the application would still need a restart to drop its caches.
 - **Phase 3, the scenario report (moved here from improvement-277, where it was added 2026-12-13 at the owner's request).** A second view of a run next to the Playwright HTML report: per test its title and under it a table of the logical steps (`test.step`) with the result, the time and the screenshots of each step (none, one or several); a click on a screenshot enlarges it. Parts:
    - **Decision first:** a step without a screenshot is a row without a picture today, because `screenshot()` in `_helpers.js` attaches to the test at chosen places only. Options: (A) with `--ux` every top-level step ends with an automatic screenshot, so every row has a picture (more files and time per run); (B) keep the chosen places and tie each screenshot to its step, rows without one stay text only; (C) A for top-level steps and B inside them. Chosen: B, because an automatic screenshot has no single page to capture when a test opens several accounts; the decision record writes it down when the reporter is built.
    - **Titles and steps first:** test titles and step titles follow one pattern (the test naming pattern of `playwright.md`, extended to steps), every test has logical steps, so the table reads as a scenario.
    - **Screenshots as captions:** the name of a screenshot is its caption in the report (dashes shown as spaces); a name that does not tell what the picture shows is renamed.
    - **Tie the screenshots to their step:** a step has none, one or several screenshots (a login dialog empty, filled in, the notification after it); the report finds each among the step it was taken in, and how the reporter reads that is investigated first.
-   - **A custom Playwright reporter** (one JS file, `onTestEnd` and `onEnd`) that writes the scenario page from the results: test title, steps with status and duration, the screenshots as links to the original files, never copies; the page is a table, the step on the left (title, result, time) and its screenshots on the right (a dash when none, a thumbnail with its caption for each, a click enlarges it), plain HTML, CSS and a small script with an enlarge-on-click viewer, no library, light and dark theme.
+   - **A custom Playwright reporter** (one JS file, `onTestEnd` and `onEnd`) that writes the scenario page from the results: test title, steps with status and duration, the screenshots as links to the files of the HTML report, never copies; the page is a table, the step on the left (title, result, time) and its screenshots on the right (a dash when none, a thumbnail with its caption for each, a click enlarges it), plain HTML, CSS and a small script with an enlarge-on-click viewer, no library, light and dark theme.
    - **Wiring:** the reporter is added to `reporter` in `playwright/playwright.config.js` beside `list` and `html`; `playwright/run.sh` copies the page next to `pw-report/`; `playwright/README.md` and `.claude/rules/playwright.md` name it.
    - Checks: a run with `--ux` produces the page; a failed step is marked; a test with no screenshots still renders.
 - **Phase 4, five tests close to the 60 s limit (moved here from improvement-277; investigated 2026-12-18, not done).** Spec 05 lines 287, 332, 369 and 456 and spec 04 line 1613 take 40 to 54 s in the CI against a limit of 60 s; the limit stays, the cause is removed.
@@ -52,27 +52,29 @@ Three phases that depend on each other: how the tests are cut (phase 1) decides 
 │   ├─ 1.1 Duplicates and readability measured in the code   ✅ 2026-12-20 1.8% exact copies, 8.4% same shape, three line-level batches planned; the logical analysis of node 6 found the by-meaning gain not worth executing
 │   └─ 1.2 Options for selective runs compared and measured   ✅ 2026-12-20 options compared; 2026-12-21 chosen: several specs per run and a selection by the require graph; a table, tags and a smoke tag deferred
 ├─ 2. Phase 1: refactoring of the test code      ✅ 2026-12-21 decision: the line-level batches are not executed; readability is handled by step titles and names in phase 3
-├─ 3. Phase 2: runs in independent parts         ◐ 7 of 9  direction chosen 2026-12-21: several specs per run, selection from the require graph of the test code, no database reset by default, no table and no tags
+├─ 3. Phase 2: runs in independent parts         ✅ 2026-12-21 several specs per run, database reset only on request; no selection script, no table and no tags
 │   ├─ 3.1 Measure the fixed cost of a run (database reset and application restart); the result decides whether 3.3 and 3.4 are built   ✅ 2026-12-21 run A: wall 83s, Playwright 21.7s, fixed cost 61.3s, reset yes; run B: wall 53s, Playwright 13.8s, fixed cost 39.2s, reset yes; split: reset step 8 s and 4 s, Spring start 28.41 s and 22.56 s, docker calls about 5 s
 │   ├─ 3.2 `playwright/run.sh` accepts several specs in one run, checks the names before any container is touched   ✅ 2026-12-21 done; --lint green, two specs in one run 6 passed, bad names exit 1 before any container; full suite not run (3.6)
-│   ├─ 3.3 `playwright/affected-specs.sh` and its test: the specs that depend on a changed test file, ALL for any other file   ⬜
-│   ├─ 3.4 `run.sh --changed <ref>`, the `--lint` check, documentation, the decision record   ⬜
+│   ├─ 3.3 `playwright/affected-specs.sh` and its test: the specs that depend on a changed test file, ALL for any other file   ✅ 2026-12-21 dropped by the owner: a changed spec is visible in the diff, application code would always mean ALL, and the users of a flow file are one search away
+│   ├─ 3.4 `run.sh --changed <ref>`, the `--lint` check, documentation, the decision record   ✅ 2026-12-21 dropped by the owner: a changed spec is visible in the diff, application code would always mean ALL, and the users of a flow file are one search away
 │   ├─ 3.5 `run.sh` resets the database only with `--reset-db-schema`   ✅ 2026-12-21 done; without the flag no restart and the data stays, with it the schema is recreated, no database container exits 1
 │   ├─ 3.6 Proof: the full suite three times, the first run with the flag, the next two without it on the same database   ✅ 2026-12-21 three runs, each 93 passed, 6 skipped, 0 flaky; sum of test times 1223, 1317, 1362 s as data accumulates
 │   ├─ 3.7 Rename of `--reset-only-db`   ✅ 2026-12-21 dropped by the owner, a cosmetic change
 │   ├─ 3.8 The decision record of the isolated parallel suite updated (`/record-decision`)   ✅ 2026-12-21 the record says the reset is on request; index and map regenerated
 │   └─ 3.9 `--reset-db-schema` in the command and the full-run instructions   ✅ 2026-12-21 dropped by the owner, the flag is passed by hand when needed
-├─ 4. Phase 3: the scenario report (custom reporter), moved here from improvement-277                 ⬜ option B chosen: a step has none, one or several screenshots tied to it, a step without one shows a dash
-│   ├─ 4.1 Test titles and step titles follow one pattern, tests without steps get steps   ⬜ measured 2026-12-17: 93 tests, 44 without a test.step (spec 02: 15, 03: 4, 04: 4, 05: 3, 06: 4, 08: 1, 09: 5, 10: 4, 11: 2, 12: 2, 01: 1), 4 step titles repeated inside one file; the step title pattern is not yet written in playwright.md; recount needed: the last full run (2026-12-20) had 93 passed and 6 skipped
-│   │   ├─ 4.1.1 The step title pattern written in playwright.md ("{area} — {what is verified}", unique inside a test)   ⬜
-│   │   ├─ 4.1.2 Spec 02: 15 tests without steps, repeated titles   ⬜
-│   │   ├─ 4.1.3 Specs 03, 04 and 05: 11 tests without steps, 4 repeated step titles   ⬜
-│   │   ├─ 4.1.4 Specs 01 and 06: 5 tests without steps   ⬜
-│   │   └─ 4.1.5 Specs 08 to 12 (API tests, the actuator, the runner page): 14 tests without steps   ⬜
-│   ├─ 4.2 Screenshot names read as captions   ⬜
-│   ├─ 4.3 Which step a screenshot belongs to: how the reporter reads it, investigated first   ◐ 2026-12-16 documentation read: TestStep.attachments (since 1.50) ties an attachment made by testInfo.attach to its step, TestResult.steps and TestResult.attachments carry body or path; still open for a live probe with a throwaway reporter on one spec: screenshots of nested steps, body or path inside the reporter, the categories of steps (test.step, expect, pw:api), screenshots taken outside any step
-│   └─ 4.4 The reporter: the table with the step on the left and the screenshots on the right, wiring in the config and run.sh, README and playwright.md, the decision record   ⬜
-├─ 5. Phase 4: five tests close to the 60 s limit, moved here from improvement-277   ◐ 0 of 4  investigated 2026-12-18, not done
+├─ 4. Phase 3: the scenario report (custom reporter), moved here from improvement-277   ✅ 2026-12-22 page built, read and accepted by the owner, decision record written
+│   ├─ 4.1 Test titles and step titles follow one pattern, tests without steps get steps   ✅ 2026-12-22 every test with several visible parts has named steps in plain sentences (specs 01 to 08 and the API specs 09 to 12); 12 API-only tests of one part have none; the last full run: 0 unnamed picture rows (were 44)
+│   │   ├─ 4.1.1 The step title pattern written in playwright.md ("{what is done} — {what must be seen}", unique inside a test)   ✅ 2026-12-22 section "Step naming pattern" added
+│   │   ├─ 4.1.2 Spec 02: tests without steps, repeated titles   ✅ 2026-12-21 named steps, 32 passed with spec 05, 2 skipped
+│   │   ├─ 4.1.3 Specs 03, 04 and 05   ✅ 2026-12-22 batches A to C: 17, 19 and 34 passed (02 and 05 together)
+│   │   ├─ 4.1.4 Specs 01 and 06   ✅ 2026-12-22 batch D, in the full run
+│   │   └─ 4.1.5 Specs 08 to 12 (API tests, the actuator, the runner page)   ✅ 2026-12-22 steps where a test has several parts; spec 11 run with dev tools (4.5)
+│   ├─ 4.2 Screenshot names read as captions   ✅ 2026-12-22 names renamed to read as captions; one picture per visible change; 999 pictures, 37 repeats left (were 52), most of them a screen that returns to an earlier look or the same action in a later step; notifications closed after their picture
+│   ├─ 4.3 Which step a screenshot belongs to: how the reporter reads it   ✅ 2026-12-21 `TestStep.attachments` read in order by walking `result.steps`; the failure screenshot is not tied to a step and gets its own row
+│   │   └─ 4.3.1 Pilot page for specs 02 and 05   ✅ 2026-12-21 two rounds, accepted by the owner
+│   ├─ 4.4 The reporter, wiring, documents and the decision record   ✅ 2026-12-22 reporter, config and run.sh wiring, tabs and per-test native-report link, map card, README and playwright.md, decision record written
+│   └─ 4.5 Proof of spec 11 on a stack with dev tools   ✅ 2026-12-22 `deploy-and-run.sh --dev-tools`, then `scripts/playwright.sh 11-api-flow-runner --ux`: 7 passed (6 tests and the setup), none skipped, 53 s
+├─ 5. Phase 4: five tests close to the 60 s limit, moved here from improvement-277   ◐ 0 of 4  deferred by the owner 2026-12-21 until CI shows timeouts on these tests; investigated 2026-12-18
 │   ├─ 5.1 CI slower than a run alone (1.24 to 1.55 times): measure with `docker stats` whether the Postgres of the integration tests keeps the full CPU weight; the order of the stages is not changed   ⬜
 │   ├─ 5.2 Spec 05 line 456: prepare the advertisement through the REST API after checking that the edit flow does not depend on how it was created; line 369 keeps the form creation   ⬜
 │   ├─ 5.3 Spec 05 lines 287 and 332: split into create and edit, administrator timeline, restore; the history prepared through the REST API   ⬜
@@ -90,7 +92,6 @@ Three phases that depend on each other: how the tests are cut (phase 1) decides 
 Each step is shown to the owner and approved before it runs; `git add` after each file change, never `git commit` unless asked. Runs go through `scripts/activity-monitor.sh` with `--ux` (`.claude/rules/scripts.md`); `.claude/rules/scripts.md`, `.claude/nav/flows.md` and `.claude/nav/context-loading.md` are read before the first run. Code comments are one line or none, no task number. A new bash file gets the 7-field header of `infra-doc-standards`. The executor of each step is named in its title; a step marked haiku is applied from the exact change written here.
 
 Not built, by the owner's decision of 2026-12-21: a table of application paths per spec, area tags, a smoke tag, the replay of the git history, a data-only database reset. The first four can come back after the measurement of 3.1.
-Order: 3.3, then 3.4.
 
 ### 3.1 Measure the fixed cost of a run (haiku)
 Run `scripts/playwright.sh 12-actuator --ux` twice in a row (the first finds data and resets it, the second finds the database as the first left it). `orchestrator.log` only grows, so before each run note its line count and read only the lines added by that run ("Database has data — stopping app, resetting, restarting..." or "Database already clean — skipping reset."). Record per run the wall time of the whole script, the Playwright time (the `passed (...)` line of `scripts/logs/playwright/run.log`) and whether the reset happened. Fixed cost = wall time minus Playwright time. No code changes; only node 3.1 of this task is edited, with the two numbers and the two script runs under Operational notes.
@@ -104,21 +105,58 @@ Also fixed here: a name ending in `.spec.js` is reported as not found, although 
 The unknown-spec exit code stays 1. One example line in `playwright.md` and `README.md`: `bash playwright/run.sh 04-provider-profile-flow 10-rest-api-flow --ux  # several specs in one run`.
 Verification (haiku runs it): `bash -n playwright/run.sh` and `--lint` pass (`--lint` does not check `run.sh`); `scripts/playwright.sh 12-actuator 01-marketplace-empty-flow --ux` runs both specs once with the setup project; an unknown name exits 1 before the application is touched (check that no container was stopped or started); `e2e` with another name exits 1; a name ending in `.spec.js` is found; `e2e --grep <actuator test>` and the same `--grep` with no scenario both run.
 
-### 3.3 The selection script and its test (sonnet)
-Files: new `playwright/affected-specs.sh <base> [<head>]` with `--check`, and new `playwright/affected-specs.test.sh` (a header, a `mktemp` fixture tree, after the pattern of `scripts/utils/*.test.sh`).
-- Changed files: `git diff --name-only <base> <head>` when `<head>` is given, otherwise `git diff --name-only <base>` plus untracked files; a deleted file never selects a spec (a spec is selected only when its file exists).
-- Rules in order for each changed file: (1) ignored when it matches `*.md`, `backlog/*`, `docs/*` except `docs/api-collections/*`, `.claude/*`, `*/src/test/*`, `integration-tests/*`; (2) a spec file selects itself; (3) a file reachable by `require()` from `_fixtures.js`, `global.setup.js` or `playwright.config.js` (today `_helpers.js`, `seed.flow.js`, `auth.flow.js`, `audit.flow.js`, `settings.flow.js`, `entity-activity.flow.js`) selects ALL, because the setup project and the fixtures serve every spec; (4) any other `_flows/<x>.flow.js` selects every spec that requires it directly or through other flow files, to a fixed point; (5) any other file, under `playwright/` or outside it, selects ALL.
-- Output: `ALL`, or one spec path per line relative to `playwright/` (`e2e/04-provider-profile-flow.spec.js`), sorted, or nothing; the files that caused ALL go to stderr.
-- `--check`: only specifiers that start with `./` or `../` are resolved (`.js` is appended when absent); bare module names such as `fs` and `@playwright/test` are skipped; it fails when a resolved `require()` is not a literal path or points to a missing file. File system only, never git (the CI tree has no `.git`).
-- Bash, `set -euo pipefail`, shellcheck clean (the CI stage already covers `playwright/`).
-- The test covers: an ignored file; a spec; a narrow flow; transitive flows; a file reachable from `_fixtures.js` or `global.setup.js` (`seed.flow.js` gives ALL); `_helpers.js`; an unknown file; a deleted spec; `docs/api-collections/*` gives ALL; `--check` with a broken `require`.
-Verification: the test passes; on the real tree a changed `.md` prints nothing, `_flows/delete.flow.js` prints specs 03, 04, 05, 07, `_helpers.js` and `seed.flow.js` print ALL; `--check` exits 0.
+### 4.3 Pilot: a first scenario page (sonnet, reviewed 2026-12-21, approved)
+Order of phase 3: the pilot first, then the owner looks at it, then titles and steps (4.1), captions (4.2), the finished reporter and its documents (4.4).
+- New `playwright/scenario-reporter.js` (custom reporter, 7-field header): per test its title, status and duration; the status comes from `test.outcome()`, so a flaky test is marked and never shown as passed; steps and pictures come from the last attempt. One table row per top-level `test.step` (title, result, time) with the pictures taken in it, nested steps included; pictures outside any step, and a test without steps, get their own row; a click enlarges; plain HTML, CSS, small script, light and dark.
+- Pictures are not copied (the owner: one file is enough): the HTML report already stores every attachment as `data/<sha1 of the content>.png`, the failure screenshot included; the reporter computes the same name and links to it. The attachment name is the caption. This naming is not a documented interface; a broken link is fixed when the owner reports it.
+- The reporter methods catch and print their errors, because Playwright swallows them.
+- Wiring: the page is `scenarios.html` inside the HTML report folder, so every existing copy step (run.sh, CI, dev-shell) and every ignore entry already covers it; `playwright.config.js` lists the reporter after `html`, which clears the folder before it writes; `run.sh` copies the reporter into `pw-runner` and into the `/lint` copy; headers of the changed files; the architecture map is regenerated.
+- Check: `--lint`; then `scripts/playwright.sh 02-marketplace-authentication-flow 05-marketplace-advertisement-flow --ux` (spec 05 is there for the nested steps): the page is produced. The owner looks at it and reports what is wrong. `git add`, no commit. README and the decision record wait for 4.4.
 
-### 3.4 `--changed`, the lint check, documentation, the decision record
-`run.sh` (sonnet): new flag `--changed <ref>` parsed like `--grep`. With a scenario it is a usage error (exit 1, `emit_agentic_error_block "validation"`). Otherwise, after the checks of 3.2 and before any container is touched, it runs `affected-specs.sh <ref>`; on its failure it exits 1 with an error block; it prints the selection; an empty selection prints `No e2e spec is affected by the changes since <ref>.`, emits the success block and exits 0; `ALL` runs scenario `e2e`; a list runs through 3.2. When the selection (or any explicit list) contains `06-seed-filter-sort-pagination` and `--full` is not given, one warning line says that spec is entirely skipped without `--full`. `--lint` runs `affected-specs.sh --check` first and fails with it (`emit_agentic_error_block "business" "false" "affected-specs-check" ...`), and runs `affected-specs.test.sh` when it exists.
-Documentation (haiku): the `run.sh` header (`Usage`, `Uses`: `git` and `playwright/affected-specs.sh`, the `--lint` description), one example line `bash playwright/run.sh --changed HEAD --ux  # only the specs the uncommitted changes can affect; the full run still closes a task` in `.claude/rules/playwright.md` and `playwright/README.md` (with a link to the script next to the existing links).
-Verification: `--lint` passes; `scripts/playwright.sh --changed HEAD --ux` with only a `.md` changed starts no application; a one-line change in `_flows/delete.flow.js` runs specs 03, 04, 05, 07 with the setup project first; `--changed HEAD 04-provider-profile-flow` exits 1.
-Decision record (main thread, through `/record-decision`, never hand-written): a selective run picks specs by the require graph of the test code, an unknown file means the full run, the check is part of `--lint`; rejected: a table of paths, area tags, sharding on one host, Playwright `--only-changed` (sees test imports only and needs git in the container). Final check: `scripts/playwright.sh e2e --full --ux` green and `bash scripts/build-and-test.sh --unit --integration --sandbox`.
+### 4.3.2 Pilot, second round after the owner's look (sonnet, done 2026-12-21)
+The owner's feedback: the page works; too many tests show "no test steps"; descriptions should read easier; groups, tests and steps are hard to tell apart; an enlarged picture should name its test and step and have previous and next buttons.
+- `scenario-reporter.js`: three distinct levels (spec file with its totals, test as a collapsible card, numbered steps); failed and flaky tests open by themselves; a test title is shown as a headline (before the dash) and a list of checks (after it), the title in the code unchanged; the enlarged view shows test title, step, caption and "n of m", with previous and next buttons, arrow keys and Esc, over all pictures of that test.
+- Specs 02 and 05: every test without a step gets `test.step` blocks; titles of new and existing steps are one plain sentence, action and expected result; no action or assertion changes, only the wrapping (and moving a variable out of a block where a later step needs it). The pattern goes to `playwright.md` (4.1.1) after the owner accepts it on the page.
+- Check: `--lint`, one run of specs 02 and 05 with `--ux`. `git add`, no commit.
+
+### 4.2.1 Screenshots of specs 02 and 05: repeated and misleading pictures, by cause (sonnet, done 2026-12-21)
+Measured on the pilot page: 469 pictures, 54 byte-identical repeats inside a test. The owner: remove the cause, do not merge the pictures on the page.
+- Several checks of one unchanged screen, a shot after each (card: categories, city, kind, card; view overlay: chips, city, kind, field order; minimal and administrator-fields views; timeline rows and rich text; wrong password submitted and not logged in): one shot after the last check, with the checked element scrolled into view first (`screenshot()` gets an optional element).
+- A shot repeated right after the flow helper's own shot (`auth-submit-logged-in` followed by the spec's "returned" and "after relogin" shots): the extra one is removed.
+- A shot of a state that looks like an earlier one by design (lightbox back on the picture, value collapsed again): removed.
+- The same action done again in a later step (log in and log out several times): kept, each step shows its own pictures.
+- Pictures that do not show their caption (checked element below the visible part, `signup-success` on an empty sign-in form): scrolled into view, moved or renamed.
+- No assertion changes. Check: `--lint`, one run of specs 02 and 05 with `--ux`, the repeats counted again. `git add`, no commit.
+- Done: 32 passed, 2 skipped; 486 pictures, repeats 34 (were 54), the rest are screens that return to an earlier look or the same action in a later step. Added by the owner: a shot for every visible change. Left: the large view shows an empty frame for the stubbed YouTube clip, and `lightbox-next` is taken before the next item is drawn (cause not verified). Seen in a picture, not investigated: after "Discard changes" on a new advertisement the description is empty but its counter still shows 33 / 2000.
+
+### 4.3.3 Logic review of the page, full run 2026-12-21 (93 passed, 6 skipped), by step names and picture counts
+- Sign-in rows stay unnamed (login in fixtures and before the first step); one `test.step` in the login flow would name them everywhere.
+- Steps far too big: the create, edit and restore steps of spec 05 hold 11 to 23 pictures.
+- Test name and content differ: spec 07 "user deletes advertisement" starts with create-discard and blank-title checks.
+- Headlines that say nothing after the split at the dash: "user", "wrong password", "administrator".
+- Without steps: specs 03 (5 tests), 04 (4), 06 (4), 08, 01 (1), setup, and the API specs 09, 10 (4), 12; step titles of specs 03, 04, 07 are developer language.
+- In a few tests of specs 03 and 04 a step stands before the actions that lead to it (cause not verified).
+
+### 4.3.4 Sign-in rows, headlines and row order (sonnet, done 2026-12-21: full run 93 passed, 6 skipped, no reporter warning; 44 preparation rows left, from actions of specs not yet cut into steps)
+- Cause of the order (read in the reporter): a step without pictures has no place in time, so pictures taken before it are put after it. The reporter builds rows by walking `result.steps` in their order: a `test.step` is a row (also one inside a fixture or a hook step), pictures of anything else make a preparation row at that place, consecutive ones share it. An image of `result.attachments` not reached by the walk (the automatic failure screenshot) still gets a row. The reporter prints a warning when a test's page pictures differ from its image attachments.
+- Sign-in: `runLoginFlow` (`_flows/auth.flow.js`, `test` imported from `@playwright/test`) wraps its work in `test.step` "Sign in as {role} — the site shows the account"; it gets its own row only where no step encloses it, elsewhere the enclosing step's title covers it. The `pageAs` fixture wraps its work in `test.step` "Open the site as {role}", so every card shows who acts, also when a saved sign-in is reused and no sign-in pictures exist.
+- Titles renamed, the text after the dash unchanged: "user …" (spec 02) to "user switches the language …", "wrong password …" to "user enters a wrong password …", "administrator …" (spec 08) to "administrator walks through the main tabs …".
+- The headers of the changed files are updated and the architecture map is regenerated. No assertion changes.
+- Check: `--lint`, a full `e2e --full --ux` run, no reporter warning, row order and headlines read from the page. `git add`, no commit.
+
+### 4.3.5 Readable scenarios for the other specs, closed notifications, remaining repeats (sonnet, done 2026-12-22: batches A to D, full run 93 passed, 6 skipped; 999 pictures, 37 repeats left (were 52), no unnamed rows (were 44), 12 API-only tests without steps)
+Measured on the page of the full run 2026-12-21: 953 pictures, 52 repeats, 44 unnamed "Preparation and other actions" rows; notifications ("Advertisement saved", "User updated successfully") stay on screen over the next pictures (seen in pictures of specs 04 and 05).
+- Per spec, the rules of 4.2.1 and 4.3.2: every part of a test in a named step (plain sentence, action and what is seen), every visible change one picture, an unchanged screen no second picture, the checked element scrolled into view.
+- Notifications: a notification is asserted, shown on one picture, then closed (`dismissNotification`) before the next action, so it does not pile up under later pictures; no change to what is asserted.
+- Names in plain human language, tests and steps alike: the actor codes (`userEn`, `adminEn`, `moderatorEn`, `userUk`, `maxEn`) become words ("English user", "administrator"), the checks after the dash and the step titles lose developer words (class and helper names, `og:type`, "regression guard"); a title that does not match the content is renamed (spec 07 "user deletes advertisement"). The example and the pattern line of "Test naming pattern" in `.claude/rules/playwright.md` are updated to match; references to old titles in docs and spec headers are searched and fixed.
+- Batches, each with its own `--lint` and run of its specs, shown and approved one by one: (A) spec 03; (B) spec 04; (C) specs 02 and 05 (repeats and notifications only); (D) specs 06, 07, 01 and 08. API-only specs 09 to 12 get step titles only where a test has several parts.
+- A last full `e2e --full --ux` run, the page read again. `git add`, no commit.
+
+### 4.4.1 Scenario page and the native report side by side, map card, docs (sonnet, reviewed 2026-12-22, done 2026-12-22: `--lint` green, specs 12 and 01 6 passed, the page holds the tabs and one link per test; the link was not opened, as the owner asked)
+- `playwright/scenario-reporter.js`: tabs at the top of the page, "Scenarios" (current) and "Playwright report" (`index.html`, same window); beside every test a link "Native report" to `index.html#?testId=<test id>` (errors and steps of that test; no promise of traces, which do not open from a file). The link format is not a documented interface and is tied to the pinned Playwright version; the header says so (and its Description and Outputs name the tabs and the link); the owner reports a broken link, the fallback is `#?q=<test title>`.
+- `docs/architecture/page/module.js`: a card "Scenario report" beside "Playwright report", description "Last e2e run as scenarios: steps with their pictures, a link to the native report", href `../../playwright/pw-report/scenarios.html`; the map is regenerated.
+- `playwright/README.md` ("After run:" list, as a markdown link) and `.claude/rules/playwright.md` (step 5 of the UI workflow) name `scenarios.html`.
+- Check: `--lint`, one run of two spec files so the page is rewritten, map regeneration. `git add`, no commit.
 
 ### 3.6 Proof that the suite does not depend on the database state (haiku runs)
 `scripts/playwright.sh e2e --full --ux --reset-db-schema`, then `scripts/playwright.sh e2e --full --ux` twice. About 11 min each, run in the background. Record per run the wall time and the numbers of passed, skipped and flaky tests. Expected: every test passed except the 6 skipped of spec 11 on the local stack, nothing flaky. If a run fails, stop and name the failing tests with their trace: that is a dependence on the database state, and the default of 3.5 is not kept until it is removed.
@@ -126,7 +164,17 @@ Decision record (main thread, through `/record-decision`, never hand-written): a
 ### 3.8 The decision record (main thread)
 In `playwright/DECISIONS.md`, in the decision on the isolated parallel suite, the Consequences line "The database is still reset before a run (`run.sh`), but no test depends on it." becomes "`run.sh` resets the database only on request (`--reset-db-schema`); no test depends on it." with `**Changed:**` and a `History` line, through `/record-decision`, then `bash .claude/nav/scripts/generate-adr-index.sh`.
 
+### 7 Closing the task (main thread, awaiting approval)
+1. Test suites: `bash scripts/build-and-test.sh --unit --integration --sandbox` (Definition of Done; no Java file changed, the run proves the rest of the tree is untouched); the last full `e2e --full --ux` run (93 passed, 6 skipped) came before the tabs, the native-report link and the step rule, spec 11 ran alone (7 passed).
+2. This file: Operational notes completed (review tokens of this session added, the three `### Coverage` lines of the reviews copied from their reports, script runs of the last steps), nodes 7 and the status line marked done with the date, links of the file corrected for the new folder, then the file moved with `git mv` to `backlog/completed/tasks/`.
+3. `backlog/BACKLOG.md`: the row of this task removed. `backlog/completed/BACKLOG-ARCHIVE.md`: one line `✅ Done (2026-12-22): ...` at the end, naming the real parts (several specs per run, reset on request, the scenario reporter, plain step and test titles, closed notifications, tabs and card in the architecture map, the step naming rule, the decision record).
+4. ADR `Applied`: the playwright record of the isolated suite 4 to 5 and the taxon record of `adrs_referenced` 1 to 2 (the new record of the reporter was created here and is not counted); `.claude/nav/adr-index.md` regenerated.
+5. `.claude/commands/README.md`: Uses and Failed of `/record-decision` 42 to 44 (failed 0), `/review-plan` 13 to 24 (0), `/deep-research` 2 to 4 (failed 0 to 1); the note of `/review-plan` merged only if it teaches something new.
+6. Architecture map regenerated (it lists the backlog and the command counts), staged. Then `git status --short` and `git diff --cached --stat` read before any commit; the commit only when the owner says so.
+
 ### Side findings (outside the phases, not decided)
+- The large view of the scenario page shows an empty frame for the stubbed YouTube clip; `lightbox-next` is taken before the next item is drawn (cause not verified).
+- After "Discard changes" on a new advertisement the description is empty but its counter shows 33 / 2000 (seen in a picture, possibly an application bug, not investigated).
 - `--ux` costs about 141 s (11%) of a full run: 941 screenshots (measured by the logical analysis of 2026-12-21).
 - `.claude/rules/playwright.md` says spec 06 takes about 2 min to seed; the logical analysis found its 214 s are UI round trips, not seeding, so that sentence is probably stale.
 - Spec 11 is skipped on the local stack (6 tests, no dev tools); only the CI stack runs it.
@@ -134,11 +182,10 @@ In `playwright/DECISIONS.md`, in the decision on the isolated parallel suite, th
 - Of the 40 to 60 s fixed cost of a run, 27 to 36 s are the reset and the restart and about 5 s are docker calls (a `docker exec` 0.12 s, a `docker cp` 0.07 s, 31 files copied one by one); the remaining 5 to 20 s (start of `npx playwright`, copy of the report, the application log) are not broken down.
 - `playwright/pw-report/` holds 64 MB on disk against 800 KB in the container after the last run; the copy merges into the folder; not examined.
 
-### Where it stopped (2026-12-21)
-- Done: both researches, the logical analysis, the isolation check, the measurement of the fixed cost (3.1), the plan of node 3 reviewed twice.
-- Next: 3.3, then 3.4. Each step is shown and approved first.
-- Nothing is committed; the task file and `backlog/research/tools/observations.md` are staged. Both research topics of this task are removed.
-- Phases 3 and 4 (the scenario report, the slow tests) and the closing node 7 are not started; the task stays open.
+### Where it stopped (2026-12-22)
+- Done: phases 1, 2 and 5 (closed); phase 3 built and accepted by the owner: the full run `e2e --full --ux` 93 passed, 6 skipped, 13 min; the page `playwright/pw-report/scenarios.html` with tabs, a native-report link per test and a card in the architecture map.
+- Committed: phase 2 (9bdc581d). Staged, not committed: all of phase 3 (32 files).
+- Open: node 7 (closing the task). Spec 11 was run on a dev-tools stack: 7 passed (4.5); the app now runs with dev tools, the next e2e run skips nothing of spec 11. Side findings below are not decided: `lightbox-next` is shot before the next item is drawn, the counter 33 / 2000 after "Discard changes" on a new advertisement, the scenario page not yet seen in a CI run. Phase 4 is deferred until CI shows timeouts on its tests.
 
 ## Related
 
@@ -163,7 +210,7 @@ In `playwright/DECISIONS.md`, in the decision on the isolated parallel suite, th
 - haiku_decomposition_used: yes
 - haiku_decomposition_dispatch_count: 6
 - haiku_decomposition_rework_needed: 0 / 6
-- adrs_referenced: ADR-005 (playwright), ADR-007 (taxon-spring-boot-starter)
+- adrs_referenced: ADR-005 (playwright), ADR-006 (playwright), ADR-007 (taxon-spring-boot-starter)
 
 ### Agent calls
 - deep research of selective e2e runs and test code refactoring (phases 1 and 2) | subagent_type=deep-researcher | tokens=203482 | tool_uses=43 | duration_s=1305 | mode=background | batch=solo
@@ -182,6 +229,9 @@ In `playwright/DECISIONS.md`, in the decision on the isolated parallel suite, th
 - implementation and verification of step 3.5 | subagent_type=general-purpose (model haiku) | tokens=161752 | tool_uses=41 | duration_s=679 | mode=foreground | batch=solo
 - proof runs of step 3.6 | subagent_type=general-purpose (model haiku) | tokens=97517 | tool_uses=25 | duration_s=2018 | mode=background | batch=solo
 - review of the plan of step 3.8 | subagent_type=plan-approval-reviewer | tokens=133413 | tool_uses=16 | duration_s=86 | mode=foreground | batch=solo
+- screenshots, steps and readable names of specs 06, 07, 01, 08 and step titles of 09 to 12 (batch D) | subagent_type=general-purpose (model sonnet) | tokens=205870 | tool_uses=35 | duration_s=798 | mode=foreground | batch=solo
+- review of the plan of the tabs, the native-report link and the map card | subagent_type=plan-approval-reviewer | tokens=108571 | tool_uses=20 | duration_s=98 | mode=foreground | batch=solo
+- tabs, native-report link, map card and docs of the scenario page | subagent_type=general-purpose (model sonnet) | tokens=84549 | tool_uses=12 | duration_s=413 | mode=foreground | batch=solo
 
 ### Script/command runs
 - scripts/playwright.sh 12-actuator --ux (run A) | duration_s=83 | mode=foreground | result=pass
@@ -204,11 +254,15 @@ In `playwright/DECISIONS.md`, in the decision on the isolated parallel suite, th
 - scripts/playwright.sh e2e --full --ux (second run) | duration_s=689 | mode=background | result=pass
 - scripts/playwright.sh e2e --full --ux (third run; wall clock unreliable, Playwright reports 11.4m) | duration_s=424 | mode=background | result=pass
 - docs/architecture/scripts/generate-architecture-model.sh (step 3.8) | duration_s=360 | mode=foreground | result=pass
+- scripts/playwright.sh e2e --full --ux (after batches A to D) | duration_s=811 | mode=background | result=pass
+- scripts/playwright.sh 12-actuator 01-marketplace-empty-flow --ux (page with tabs) | duration_s=32 | mode=foreground | result=pass
+- scripts/deploy-and-run.sh --dev-tools | duration_s=n/a | mode=background | result=pass
+- scripts/playwright.sh 11-api-flow-runner --ux | duration_s=65 | mode=foreground | result=pass
 
 ### Commands used
 - /deep-research | uses=2 | failed=1 | note=the first run was stopped by an API rate limit and resumed from its saved files
-- /record-decision | uses=1 | failed=0 | note=changed the isolated-suite record
-- /review-plan | uses=6 | failed=0 | note=each run found real gaps: lost claims in a merge plan, gaps in the selective-run plans, unquoted paths and missed docs in 3.2, a missed k8s README and verification that could pass with the old code in 3.5, a missing trade-off in the decision record of 3.8
+- /record-decision | uses=2 | failed=0 | note=changed the isolated-suite record; wrote the record of the scenario reporter
+- /review-plan | uses=11 | failed=0 | note=each run found real gaps: lost claims in a merge plan, gaps in the selective-run plans, unquoted paths and missed docs in 3.2, a missed k8s README and verification that could pass with the old code in 3.5, a missing trade-off in the decision record of 3.8
 
 ### Coverage
 - review | scope=e2e spec 03 steps 1 and 2 (test removals and merges, logic-loss comparison) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=4 | rejected=0 | corrected=0 | level=n/a

@@ -36,7 +36,7 @@ bash /app/playwright/run.sh e2e --full --reset-db-schema --ux  # start from an e
 2. Rebuild and start the app: `bash scripts/deploy-and-run.sh`
 3. Wait for start: run `docker logs -f marketplace-app` with `run_in_background: true`, then use Monitor tool — it streams stdout and notifies when `"Started Application"` appears
 4. Run relevant scenario: `bash /app/playwright/run.sh <scenario> --ux`
-5. Screenshots (from `--ux`) are embedded in the HTML report (`/app/playwright/pw-report/index.html`) — there is no standalone `/app/playwright/screenshots/` directory; use the `/screenshots` skill to extract and read them by name
+5. Screenshots (from `--ux`) are embedded in the HTML report (`/app/playwright/pw-report/index.html`) — there is no standalone `/app/playwright/screenshots/` directory; use the `/screenshots` skill to extract and read them by name; the run as steps with pictures is `/app/playwright/pw-report/scenarios.html`
 
 ### Vaadin-specific notes
 - Locators, in this order: role and accessible name, then label and visible text (`getByRole`, `getByLabel`, `getByText`), then `getByTestId`, raw CSS last and only where an id adds nothing. A missing or misleading role or accessible name is fixed in the application, never hidden behind a test id. A test id goes on a structural, non-interactive element with no role (container, feed row, gallery item) and on a form field whose control sits behind a Shadow DOM: `getByTestId('<kebab-i18n-key>')` for `Ui*` fields, `<area>-<element>` in kebab case for every other id, set only through `Component.setTestId`. Chaining or `filter` is tried before a new id. Vaadin uses Shadow DOM, which these locators pierce; fill through the inner textbox: `getByRole('textbox')` inside the field's test id (`getByPlaceholder(...)` on a Vaadin field also matches the host, so narrow it with `getByRole('textbox').and(getByPlaceholder(...))`); a password input has no role, so it is found by its label with `getByLabel`. The lint run counts what is left raw and fails when `PW_LINT_MAX_WARNINGS` in the repo-root `.env` is exceeded.
@@ -57,17 +57,33 @@ bash /app/playwright/run.sh e2e --full --reset-db-schema --ux  # start from an e
 ### Test naming pattern
 
 ```
-{actor} {action} {subject} — {verification1}, {verification2}, {verification3}
+{who} {does what} — {check 1}, {check 2}, {check 3}
 ```
 
-Example: `moderatorEn edits EN advertisement — discard, two saves with activity diff, add and replace media, timeline check`
+Example: `moderator edits an English advertisement — discard, two saves with activity diff, add and replace media, timeline check`
 
 Rules:
+- The first part names the actor in plain words ("English user", "Ukrainian user", "administrator", "moderator", "a user with the longest values"), never a fixture or account code such as `userEn` or `adminEn`
 - After the dash: list each major verified behaviour explicitly
 - Use concrete operation words: "discard", "save with activity diff", "add and replace media", "timeline check", "restore", "pagination"
 - Avoid vague labels like "badge check", "flow" as the only descriptor
 - Version numbers (v5/v6) → plain words ("two saves", "three edits")
 - Include "timeline check" when timeline is verified, "activity diff" when diff content is asserted
+
+### Step naming pattern
+
+```
+{what is done} — {what must be seen}
+```
+
+Example: `Look at the card — there are no category or city labels and the rest is in order`
+
+Rules:
+- One plain sentence for a reader who does not know the code: no class, helper or function names, no `regression guard`, `fixture`, `og:type`
+- Name the actor when the step changes who acts ("Open the site as an administrator")
+- Unique inside its test; one step covers one purpose of the scenario, and a long edit is split where the screen changes in a way a reader would want to see
+- A step with a visible change has its own picture; an unchanged screen gets no second one
+- A notification is asserted and shown on one picture, then closed, so it does not stay under the next pictures
 
 ### Extend an existing test before adding a new one
 

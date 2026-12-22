@@ -16,30 +16,34 @@
  * ──────────────────────────────────────────────────────────────────────────── */
 const { test, expect } = require('./_fixtures');
 
-test.describe('Management endpoints', () => {
+test.describe('Monitoring pages', () => {
 
-  test('anonymous caller reads management endpoints — no metrics, no environment, no Prometheus data', async ({ request }) => {
+  test('visitor opens the monitoring pages — no metrics, no environment, no Prometheus data', async ({ request }) => {
     for (const path of ['/actuator/metrics', '/actuator/env', '/actuator/prometheus']) {
       const body = await (await request.get(path)).text();
       expect(body, path).not.toMatch(/"names"|propertySources|^jvm_/m);
     }
   });
 
-  test('administrator reads management endpoints — public status only, metrics, health details', async ({ request, adminAccount, pageAs }) => {
-    const health = await request.get('/actuator/health');
-    const servedHere = (health.headers()['content-type'] ?? '').includes('json');
-    test.skip(!servedHere, 'the management endpoints are served on a separate port in this setup');
+  test('administrator opens the monitoring pages — only the public status without signing in, metrics and health details after signing in', async ({ request, adminAccount, pageAs }) => {
+    await test.step('Read the health pages without signing in — the status is UP without details, readiness answers ok and metrics are refused', async () => {
+      const health = await request.get('/actuator/health');
+      const servedHere = (health.headers()['content-type'] ?? '').includes('json');
+      test.skip(!servedHere, 'the management endpoints are served on a separate port in this setup');
 
-    expect(await health.json()).toMatchObject({ status: 'UP' });
-    expect((await health.json()).components).toBeUndefined();
-    expect((await request.get('/actuator/health/readiness')).ok()).toBeTruthy();
-    expect([401, 403]).toContain((await request.get('/actuator/metrics')).status());
+      expect(await health.json()).toMatchObject({ status: 'UP' });
+      expect((await health.json()).components).toBeUndefined();
+      expect((await request.get('/actuator/health/readiness')).ok()).toBeTruthy();
+      expect([401, 403]).toContain((await request.get('/actuator/metrics')).status());
+    });
 
-    const page = await pageAs(adminAccount);
-    const metrics = await page.request.get('/actuator/metrics');
-    expect(metrics.status()).toBe(200);
-    expect((await metrics.json()).names).toEqual(expect.arrayContaining(['http.server.requests', 'jvm.memory.used']));
-    const details = await (await page.request.get('/actuator/health')).json();
-    expect(details.components.db.status).toBe('UP');
+    await test.step('Read the metrics and the health details as administrator — the metrics list the request and memory counters and the database is UP', async () => {
+      const page = await pageAs(adminAccount);
+      const metrics = await page.request.get('/actuator/metrics');
+      expect(metrics.status()).toBe(200);
+      expect((await metrics.json()).names).toEqual(expect.arrayContaining(['http.server.requests', 'jvm.memory.used']));
+      const details = await (await page.request.get('/actuator/health')).json();
+      expect(details.components.db.status).toBe('UP');
+    });
   });
 });

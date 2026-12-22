@@ -407,19 +407,19 @@ async function verifySortColumn(page, {
   const slug = sortCol.toLowerCase().replace(/ /g, '-');
   if (startDesc) {
     await expect(values.first()).toContainText(firstDesc, { timeout: 8000 });
-    await screenshot(page, `${prefix}-sort-${slug}-desc`);
+    await screenshot(page, `${prefix}-sorted-by-${slug}-descending`);
     // Sort cycle is NEUTRAL→ASC→DESC→NEUTRAL; from DESC two clicks reach ASC.
     await clickSort(page, block, sortCol, items); // DESC → NEUTRAL
     await clickSort(page, block, sortCol, items); // NEUTRAL → ASC
     await expect(values.first()).toContainText(firstAsc, { timeout: 8000 });
-    await screenshot(page, `${prefix}-sort-${slug}-asc`);
+    await screenshot(page, `${prefix}-sorted-by-${slug}-ascending`);
   } else {
     await clickSort(page, block, sortCol, items);
     await expect(values.first()).toContainText(firstAsc, { timeout: 8000 });
-    await screenshot(page, `${prefix}-sort-${slug}-asc`);
+    await screenshot(page, `${prefix}-sorted-by-${slug}-ascending`);
     await clickSort(page, block, sortCol, items);
     await expect(values.first()).toContainText(firstDesc, { timeout: 8000 });
-    await screenshot(page, `${prefix}-sort-${slug}-desc`);
+    await screenshot(page, `${prefix}-sorted-by-${slug}-descending`);
   }
 }
 
@@ -443,11 +443,11 @@ async function verifySortColumnChanges(page, { block, sortCol, items, values, se
 
   const slug = sortCol.toLowerCase().replace(/ /g, '-');
   const descFirst = await values.first().textContent();
-  await screenshot(page, `${prefix}-sort-${slug}-desc`);
+  await screenshot(page, `${prefix}-sorted-by-${slug}-descending`);
   await clickSort(page, block, sortCol, items); // DESC → NEUTRAL
   await clickSort(page, block, sortCol, items); // NEUTRAL → ASC
   const ascFirst = values.first();
-  await screenshot(page, `${prefix}-sort-${slug}-asc`);
+  await screenshot(page, `${prefix}-sorted-by-${slug}-ascending`);
   await expect(ascFirst).not.toHaveText(descFirst);
 }
 
@@ -520,31 +520,31 @@ async function verifyPagination(page, prefix, total) {
 
   await expect(paginationCount(page))
     .toContainText(`1\u201320 of ${total}`, { timeout: 8000 });
-  await screenshot(page, `${prefix}-pagination-page1`);
+  await screenshot(page, `${prefix}-pagination-page-1`);
 
   await goToNextPage(page);
   await expect(paginationCount(page))
     .toContainText(`21\u201340 of ${total}`);
-  await screenshot(page, `${prefix}-pagination-page2`);
+  await screenshot(page, `${prefix}-pagination-page-2`);
 
   await goToNextPage(page);
   await expect(paginationCount(page))
     .toContainText(`41\u2013${last} of ${total}`);
-  await screenshot(page, `${prefix}-pagination-page3`);
 
   await goToFirstPage(page);
   await expect(paginationCount(page))
     .toContainText(`1\u201320 of ${total}`);
+  await screenshot(page, `${prefix}-pagination-back-on-page-1`);
 
   await goToLastPage(page);
   await expect(paginationCount(page))
     .toContainText(`41\u2013${last} of ${total}`);
-  await screenshot(page, `${prefix}-pagination-last`);
+  await screenshot(page, `${prefix}-pagination-last-page-3`);
 
   await goToPrevPage(page);
   await expect(paginationCount(page))
     .toContainText(`21\u201340 of ${total}`);
-  await screenshot(page, `${prefix}-pagination-prev`);
+  await screenshot(page, `${prefix}-pagination-previous-page-2`);
 }
 
 module.exports = {

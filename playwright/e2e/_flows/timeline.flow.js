@@ -248,6 +248,7 @@ async function runVerifyActorSearchLengthLimitFlow(page, expect) {
   const searchField = actorSearchField(page);
   await searchField.fill('a'.repeat(300));
   await expect(searchField).toHaveValue('a'.repeat(255));
+  await screenshot(page, 'actor-search-field-keeps-255-characters', searchField);
   // The first Escape clears the field (its clear button is on), the second closes the dialog.
   await page.keyboard.press('Escape');
   await expect(searchField).toHaveValue('');
