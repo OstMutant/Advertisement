@@ -7,7 +7,7 @@
 
 ## Current state
 
-The suite is about 10,400 lines (12 specs, `_flows/*.flow.js`, `_helpers.js`, `_fixtures.js`). Every test creates its own data, so any spec, any single test (`--grep`) and the whole suite run in any order and in parallel, and the full run takes about 10 minutes. The isolation of tests and the parallel workers were done earlier ([improvement-198](../completed/tasks/improvement-198-playwright-test-isolation-and-parallel-workers.md)); a fast single-spec smoke run on a pull request is proposed in [improvement-028](improvement-028-minimal-ci-pipeline.md). After a change the owner picks by hand what to run: one spec, a `--grep`, or everything. Helpers are split between `_helpers.js`, the flow files and local functions of a spec by the rule in `.claude/rules/playwright.md`; how much code is still duplicated or hard to read has not been measured.
+The suite is about 10,400 lines (12 specs, `_flows/*.flow.js`, `_helpers.js`, `_fixtures.js`). Every test creates its own data, so any spec, any single test (`--grep`) and the whole suite run in any order and in parallel, and the full run takes about 10 minutes. The isolation of tests and the parallel workers were done earlier ([improvement-198](improvement-198-playwright-test-isolation-and-parallel-workers.md)); a fast single-spec smoke run on a pull request is proposed in [improvement-028](../../tasks/improvement-028-minimal-ci-pipeline.md). After a change the owner picks by hand what to run: one spec, a `--grep`, or everything. Helpers are split between `_helpers.js`, the flow files and local functions of a spec by the rule in `.claude/rules/playwright.md`; how much code is still duplicated or hard to read has not been measured.
 
 ## Why change
 
@@ -84,7 +84,7 @@ Three phases that depend on each other: how the tests are cut (phase 1) decides 
 │   ├─ 6.2 Logical repeats and steps rebuilt through the UI   ✅ 2026-12-21 20 findings, about 114 test-seconds (9%) saved if all recommended ones were taken
 │   ├─ 6.3 Tests that mix unrelated claims   ✅ 2026-12-21 five tests, splitting costs seconds and conflicts with the extend-an-existing-test rule
 │   └─ 6.4 Decisions per finding and the plan of batches   ✅ 2026-12-21 decision: not executed, the gain does not justify the effort
-└─ 7. Closing the task (Operational notes, full suite, move to completed, BACKLOG row, archive, counters)   ⬜
+└─ 7. Closing the task (Operational notes, full suite, move to completed, BACKLOG row, archive, counters)   ✅ 2026-12-22 unit and integration tests 3265 passed, 0 failed, 0 skipped; the file moved, the row removed, the archive line written
 ```
 
 ## Execution plan
@@ -164,7 +164,7 @@ Measured on the page of the full run 2026-12-21: 953 pictures, 52 repeats, 44 un
 ### 3.8 The decision record (main thread)
 In `playwright/DECISIONS.md`, in the decision on the isolated parallel suite, the Consequences line "The database is still reset before a run (`run.sh`), but no test depends on it." becomes "`run.sh` resets the database only on request (`--reset-db-schema`); no test depends on it." with `**Changed:**` and a `History` line, through `/record-decision`, then `bash .claude/nav/scripts/generate-adr-index.sh`.
 
-### 7 Closing the task (main thread, awaiting approval)
+### 7 Closing the task (main thread, done 2026-12-22)
 1. Test suites: `bash scripts/build-and-test.sh --unit --integration --sandbox` (Definition of Done; no Java file changed, the run proves the rest of the tree is untouched); the last full `e2e --full --ux` run (93 passed, 6 skipped) came before the tabs, the native-report link and the step rule, spec 11 ran alone (7 passed).
 2. This file: Operational notes completed (review tokens of this session added, the three `### Coverage` lines of the reviews copied from their reports, script runs of the last steps), nodes 7 and the status line marked done with the date, links of the file corrected for the new folder, then the file moved with `git mv` to `backlog/completed/tasks/`.
 3. `backlog/BACKLOG.md`: the row of this task removed. `backlog/completed/BACKLOG-ARCHIVE.md`: one line `✅ Done (2026-12-22): ...` at the end, naming the real parts (several specs per run, reset on request, the scenario reporter, plain step and test titles, closed notifications, tabs and card in the architecture map, the step naming rule, the decision record).
@@ -189,15 +189,15 @@ In `playwright/DECISIONS.md`, in the decision on the isolated parallel suite, th
 
 ## Related
 
-- [improvement-277](../completed/tasks/improvement-277-e2e-test-ids-and-test-code-refactoring.md): done; its step 4 already covered part of the test code.
-- [improvement-198](../completed/tasks/improvement-198-playwright-test-isolation-and-parallel-workers.md): the isolation and parallel workers this task builds on.
-- [improvement-028](improvement-028-minimal-ci-pipeline.md): proposes a fast smoke run on a pull request and the full run nightly.
+- [improvement-277](improvement-277-e2e-test-ids-and-test-code-refactoring.md): done; its step 4 already covered part of the test code.
+- [improvement-198](improvement-198-playwright-test-isolation-and-parallel-workers.md): the isolation and parallel workers this task builds on.
+- [improvement-028](../../tasks/improvement-028-minimal-ci-pipeline.md): proposes a fast smoke run on a pull request and the full run nightly.
 - `docs/best-practices.md`, section "Playwright / End-to-End Testing".
 - `.claude/rules/playwright.md`, "Helper organization rules".
 - The decision records of the playwright module (find them through `.claude/nav/adr-index.md`): the isolated parallel suite and the lint ratchet.
 
 ## Operational notes
-- token_cost_review: 991440
+- token_cost_review: 1312277
 - token_cost_research: 441204
 - token_cost_verification: n/a
 - review_signal_ratio: n/a
@@ -231,6 +231,8 @@ In `playwright/DECISIONS.md`, in the decision on the isolated parallel suite, th
 - review of the plan of step 3.8 | subagent_type=plan-approval-reviewer | tokens=133413 | tool_uses=16 | duration_s=86 | mode=foreground | batch=solo
 - screenshots, steps and readable names of specs 06, 07, 01, 08 and step titles of 09 to 12 (batch D) | subagent_type=general-purpose (model sonnet) | tokens=205870 | tool_uses=35 | duration_s=798 | mode=foreground | batch=solo
 - review of the plan of the tabs, the native-report link and the map card | subagent_type=plan-approval-reviewer | tokens=108571 | tool_uses=20 | duration_s=98 | mode=foreground | batch=solo
+- review of the plan of the step naming rule | subagent_type=plan-approval-reviewer | tokens=94114 | tool_uses=19 | duration_s=77 | mode=foreground | batch=solo
+- review of the draft of the decision record of the scenario reporter | subagent_type=plan-approval-reviewer | tokens=118152 | tool_uses=18 | duration_s=96 | mode=foreground | batch=solo
 - tabs, native-report link, map card and docs of the scenario page | subagent_type=general-purpose (model sonnet) | tokens=84549 | tool_uses=12 | duration_s=413 | mode=foreground | batch=solo
 
 ### Script/command runs
@@ -256,8 +258,9 @@ In `playwright/DECISIONS.md`, in the decision on the isolated parallel suite, th
 - docs/architecture/scripts/generate-architecture-model.sh (step 3.8) | duration_s=360 | mode=foreground | result=pass
 - scripts/playwright.sh e2e --full --ux (after batches A to D) | duration_s=811 | mode=background | result=pass
 - scripts/playwright.sh 12-actuator 01-marketplace-empty-flow --ux (page with tabs) | duration_s=32 | mode=foreground | result=pass
-- scripts/deploy-and-run.sh --dev-tools | duration_s=n/a | mode=background | result=pass
+- scripts/deploy-and-run.sh --dev-tools | duration_s=60 | mode=background | result=pass
 - scripts/playwright.sh 11-api-flow-runner --ux | duration_s=65 | mode=foreground | result=pass
+- scripts/build-and-test.sh --unit --integration --sandbox | duration_s=705 | mode=background | result=pass
 
 ### Commands used
 - /deep-research | uses=2 | failed=1 | note=the first run was stopped by an API rate limit and resumed from its saved files
@@ -271,3 +274,6 @@ In `playwright/DECISIONS.md`, in the decision on the isolated parallel suite, th
 - review | scope=several specs in one e2e run (step 3.2) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=4 | rejected=1 | corrected=4 | level=n/a
 - review | scope=task 279 step 3.5, database reset only on request | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=5 | rejected=0 | corrected=5 | level=n/a
 - review | scope=task 279 step 3.8, decision record on the database reset on request | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=3 | rejected=0 | corrected=3 | level=n/a
+- review | scope=scenarios page tabs, per-test native-report link, architecture-map card, docs | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=4 | rejected=0 | corrected=4 | level=n/a
+- review | scope=step naming pattern in playwright rules file | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=2 | rejected=0 | corrected=2 | level=n/a
+- review | scope=decision record of the scenario reporter | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=4 | rejected=0 | corrected=4 | level=n/a

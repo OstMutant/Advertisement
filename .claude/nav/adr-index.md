@@ -315,7 +315,7 @@ yet — not zero.
 | ADR-030 (platform-commons) | marketplace-orchestrator | Accepted | 2026-11-16 |  | `ProviderProfilePort.save()` gains `targetUserId`; category-assignment write and audit capture move to `marketplace-orchestrator` |
 | ADR-030 (platform-commons) | marketplace-app | Accepted | 2026-11-16 |  | `ProviderProfilePort.save()` gains `targetUserId`; category-assignment write and audit capture move to `marketplace-orchestrator` |
 | ADR-006 (playwright) | playwright | Accepted **Applied:** 1 |  |  | Scenario report — a custom reporter beside the HTML report, pictures linked from its files |
-| ADR-005 (playwright) | playwright | Accepted **Changed:** 2026-12-21 **Verified:** 2026-12-17 |  | 4 | Isolated parallel e2e suite — setup project, own data per test, per-worker accounts with saved sessions |
+| ADR-005 (playwright) | playwright | Accepted **Changed:** 2026-12-21 **Verified:** 2026-12-17 |  | 5 | Isolated parallel e2e suite — setup project, own data per test, per-worker accounts with saved sessions |
 | ADR-004 (playwright) | playwright | Accepted |  | 2 | ESLint via eslint-plugin-playwright, delegated to pw-runner not ci-runner |
 | ADR-001 (playwright) | playwright | Accepted | 2026-12-17 | 2 | data-testid convention for elements the tests find without a role |
 | ADR-002 (playwright) | playwright | Accepted **Changed:** 2026-12-16 **Verified:** 2026-12-16 **Applied:** 2 |  |  | No waitForTimeout — wait on a visible control or a Vaadin state attribute |
@@ -366,7 +366,7 @@ yet — not zero.
 | ADR-006 (scripts/sonar) | scripts/sonar | Accepted |  | 1 | SonarQube server and scanner containers get a pull-then-up freshness check, not just an API health check |
 | ADR-008 (scripts/sonar) | scripts/sonar | Accepted | 2026-12-05 |  | `sonar.sources`/`sonar.java.binaries` module list auto-validated against `pom.xml` before every run, not hand-maintained |
 | ADR-009 (scripts/sonar) | scripts/sonar | Accepted | 2026-11-15 |  | dashboard browsable anonymously — `sonar.forceAuthentication` set to `false` every run, not once by hand |
-| ADR-007 (taxon-spring-boot-starter) | taxon-spring-boot-starter | Accepted |  | 1 | Taxon names are ordered by ICU collations chosen from a fixed list, along the same fallback chain as the shown name |
+| ADR-007 (taxon-spring-boot-starter) | taxon-spring-boot-starter | Accepted |  | 2 | Taxon names are ordered by ICU collations chosen from a fixed list, along the same fallback chain as the shown name |
 | ADR-006 (taxon-spring-boot-starter) | taxon-spring-boot-starter | Accepted |  | 1 | Category and city filter is a Taxon-built SQL predicate the owner splices into its own statement |
 | ADR-006 (taxon-spring-boot-starter) | advertisement-spring-boot-starter | Accepted |  | 1 | Category and city filter is a Taxon-built SQL predicate the owner splices into its own statement |
 | ADR-006 (taxon-spring-boot-starter) | provider-profile-spring-boot-starter | Accepted |  | 1 | Category and city filter is a Taxon-built SQL predicate the owner splices into its own statement |

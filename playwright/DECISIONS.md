@@ -31,7 +31,7 @@
 **Changed:** 2026-12-21
 **Verified:** 2026-12-17
 
-**Applied:** 4
+**Applied:** 5
 
 **Context:** The suite ran one worker, in file order, over one shared database: each spec used the
 accounts, categories and cities the previous one left behind. A failed test could not be retried,
