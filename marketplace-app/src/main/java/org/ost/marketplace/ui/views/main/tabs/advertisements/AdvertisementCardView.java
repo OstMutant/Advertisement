@@ -110,29 +110,35 @@ public class AdvertisementCardView extends HorizontalLayout
         wrapper.getElement().setAttribute("aria-label", getValue(ADVERTISEMENT_CARD_THUMBNAIL_OPEN));
 
         if (AttachmentMediaContentType.isUploadedVideo(ad.getMediaContentType())) {
-            com.vaadin.flow.dom.Element video = new com.vaadin.flow.dom.Element("video");
-            video.setAttribute("src", ad.getMediaUrl());
-            video.setAttribute("preload", "metadata");
-            video.setAttribute("muted", "");
-            video.getClassList().add("advertisement-thumbnail");
-            wrapper.getElement().appendChild(video);
+            wrapper.addClassName("advertisement-thumbnail-wrapper--video");
             Icon playIcon = VaadinIcon.PLAY_CIRCLE_O.create();
             playIcon.addClassName("advertisement-thumbnail-play");
             wrapper.add(playIcon);
         } else {
             Image img = new Image(ad.getMediaUrl(), ad.getTitle());
             img.addClassName("advertisement-thumbnail");
+            img.getElement().setAttribute("loading", "lazy");
+            img.getElement().setAttribute("decoding", "async");
             wrapper.add(img);
         }
 
         if (ad.getMediaCount() != null && ad.getMediaCount() > 1) {
-            Span badge = new Span(VaadinIcon.CAMERA.create(), new Span(String.valueOf(ad.getMediaCount())));
+            Icon cameraIcon = VaadinIcon.CAMERA.create();
+            cameraIcon.getElement().setAttribute("aria-hidden", "true");
+            Span visibleCount = new Span(String.valueOf(ad.getMediaCount()));
+            visibleCount.getElement().setAttribute("aria-hidden", "true");
+            Span hiddenCount = new Span(getValue(ADVERTISEMENT_CARD_THUMBNAIL_COUNT, ad.getMediaCount()));
+            hiddenCount.addClassName("visually-hidden-text");
+            String badgeId = "advertisement-thumbnail-badge-" + ad.getId();
+            hiddenCount.setId(badgeId);
+            Span badge = new Span(cameraIcon, visibleCount, hiddenCount);
             badge.addClassName("advertisement-thumbnail-badge");
             wrapper.add(badge);
+            wrapper.getElement().setAttribute("aria-describedby", badgeId);
         }
         wrapper.addClickListener(_ -> {
             if (attachmentMediaService.isAvailable()) {
-                galleryServiceFactory.get().openMediaLightbox(new EntityRef(EntityType.ADVERTISEMENT, ad.getId()));
+                galleryServiceFactory.get().openMediaViewer(new EntityRef(EntityType.ADVERTISEMENT, ad.getId()));
             } else {
                 notificationService.error(ADVERTISEMENT_CARD_NOTIFICATION_MEDIA_UNAVAILABLE);
             }

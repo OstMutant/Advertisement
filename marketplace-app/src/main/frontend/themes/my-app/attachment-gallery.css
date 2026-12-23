@@ -43,9 +43,8 @@
 
 
 .attachment-gallery__thumbnails {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
     gap: var(--lumo-space-s);
     margin: 0;
     padding: 0 0 var(--lumo-space-xs);
@@ -53,17 +52,13 @@
 }
 
 .attachment-gallery__empty {
-    font-size: var(--lumo-font-size-s);
-    color: var(--lumo-tertiary-text-color);
-    font-style: italic;
-    padding: var(--lumo-space-xs) 0;
+    padding: var(--lumo-space-s) 0;
 }
 
 .attachment-gallery__item {
     position: relative;
-    flex-shrink: 0;
-    width: 160px;
-    height: 160px;
+    aspect-ratio: 1;
+    min-width: 0;
     border-radius: 12px;
     overflow: hidden;
     border: 1px solid var(--app-border-default);
@@ -106,38 +101,54 @@
     background: var(--lumo-base-color);
     border-radius: 50%;
     padding: 2px;
+    opacity: 0;
+    transition: opacity 0.15s ease;
 }
 
-.attachment-gallery__upload {
-    margin-top: var(--lumo-space-xs);
-    width: 100%;
+.attachment-gallery__item:hover .attachment-gallery__delete-btn,
+.attachment-gallery__item:focus-within .attachment-gallery__delete-btn {
+    opacity: 1;
+}
+
+@media (hover: none) {
+    .attachment-gallery__delete-btn {
+        opacity: 1;
+    }
+}
+
+.attachment-gallery__add {
+    aspect-ratio: 1;
     box-sizing: border-box;
-}
-
-.attachment-gallery__upload::part(upload-button) {
-    padding: 0;
-}
-
-.attachment-gallery__upload::part(drop-label),
-.attachment-gallery__upload::part(drop-label-icon) {
-    display: none;
-}
-
-.attachment-gallery__upload vaadin-button[slot="add-button"] {
-    background: var(--app-accent-gallery-bg-hover);
     border: 1.5px dashed var(--app-accent-gallery-light);
-    border-radius: 10px;
-    color: var(--app-accent-gallery);
-    font-weight: 600;
-    font-size: var(--lumo-font-size-s);
-    width: 100%;
-    height: 40px;
+    border-radius: 12px;
+    background: var(--app-accent-gallery-bg-hover);
     transition: background 0.15s, border-color 0.15s;
 }
 
-.attachment-gallery__upload vaadin-button[slot="add-button"]:hover {
+.attachment-gallery__add vaadin-upload-button {
+    width: 100%;
+    height: 100%;
+    color: var(--app-accent-gallery);
+    --vaadin-button-label-wrap: normal;
+    text-align: center;
+}
+
+.attachment-gallery__add:hover {
     background: var(--app-accent-gallery-bg);
     border-color: var(--app-accent-gallery);
+}
+
+.attachment-gallery__add:has(vaadin-upload-button[disabled]) {
+    display: none;
+}
+
+.attachment-gallery vaadin-upload-drop-zone {
+    display: block;
+}
+
+.attachment-gallery vaadin-upload-drop-zone[dragover] {
+    outline: 2px dashed var(--app-accent-gallery);
+    outline-offset: -2px;
 }
 
 .attachment-gallery__video-input {
@@ -155,47 +166,6 @@
     opacity: 0.8;
     pointer-events: none;
     filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
-}
-
-/* --------------------------------------------------------------- lightbox */
-
-.attachment-lightbox {
-    position: fixed;
-    inset: 0;
-    z-index: 200;
-    background: rgba(0, 0, 0, 0.88);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: zoom-out;
-    backdrop-filter: blur(4px);
-}
-
-.attachment-lightbox__iframe {
-    width: 80vw;
-    height: 75vh;
-    max-width: 1200px;
-    border: none;
-    border-radius: 12px;
-    cursor: default;
-}
-
-.attachment-lightbox__image {
-    max-width: 90vw;
-    max-height: 90vh;
-    object-fit: contain;
-    border-radius: 12px;
-    cursor: default;
-    box-shadow: 0 24px 48px rgba(0,0,0,0.4);
-}
-
-.attachment-lightbox__video {
-    max-width: 90vw;
-    max-height: 90vh;
-    border-radius: 12px;
-    cursor: default;
-    outline: none;
-    box-shadow: 0 24px 48px rgba(0,0,0,0.4);
 }
 
 }

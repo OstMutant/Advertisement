@@ -22,13 +22,13 @@
  * Outputs: exports setUploadFiles, MINIMAL_WEBM, assertRichTextShownAsPlainText,
  *   runCreateAdvertisementFlow, runEditAdvertisementFlow, runEditAdvertisementFieldsFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow,
  *   cardByTitle, cardThumbnail, verifyCardInList, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle,
- *   closeOverlayToList, deleteAllGalleryItems, addGalleryVideo, and the locators galleryItem,
+ *   closeOverlayToList, deleteAllGalleryItems, addGalleryVideo, and the locators galleryItem, galleryOpenButton, uploadButton,
  *   advertisementOverlay, quillEditor, contactPhoneButton, adKindBadge.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
 const fs = require('fs');
 const { test, screenshot, writeAvatarPng, closeNotification, assertCardHasText, assertOverlayHasText, assertComputedColor, assertRightAligned, YT_URL, visibleOverlay, breadcrumbBack, cancelButton, overlayCardHeader } = require('../_helpers');
-const { lightboxClose, lightboxNext, lightboxThumb, lightboxVideo, lightboxVideoWrapper } = require('./attachment.flow');
+const { lightboxClose, lightboxNext, lightboxSlide, lightboxThumb, lightboxVideo } = require('./attachment.flow');
 const { selectCategoryInAdForm, assertCardHasCategories, assertViewOverlayHasCategories } = require('./category.flow');
 const { selectCityInAdForm, assertCardHasCity, assertViewOverlayHasCity } = require('./city.flow');
 const { closeEntityActivity, activityListIn, activityRow, activityMeta, activityVersion, activityUser, activityTime, activityCurrentBadge, activityChanges, activityAction, activityChangesItem, activityOverlay, activityRestoreButton } = require('./entity-activity.flow');
@@ -246,9 +246,11 @@ async function verifyCardInList(page, expect, card, description, mediaCount, scr
   if (screenshotName) await screenshot(page, screenshotName, card);
 }
 
-/** The upload button of an advertisement form, below the thumbnails; the scroll anchor of gallery screenshots. */
+const ADD_NAME = /^(add photos or video|додати фото або відео)$/i;
+
+/** The add button of the add tile in an advertisement form's gallery; the scroll anchor of gallery screenshots. */
 function uploadButton(overlay) {
-  return overlay.getByRole('button', { name: /^upload files?(\.\.\.|…)$/i });
+  return overlay.getByRole('button', { name: ADD_NAME });
 }
 
 /**
@@ -261,7 +263,7 @@ function uploadButton(overlay) {
 async function deleteAllGalleryItems(expect, overlay) {
   const count = await galleryItem(overlay).count();
   for (let i = 0; i < count; i++) {
-    await galleryItem(overlay).getByRole('button', { name: /^(remove|видалити)$/i }).first().click();
+    await galleryItem(overlay).getByRole('button', { name: /^(remove|видалити): /i }).first().click();
     await expect(galleryItem(overlay)).toHaveCount(count - i - 1);
   }
 }
@@ -292,13 +294,15 @@ async function openLightboxAndNavigate(page, expect, card, screenshotPrefix) {
   await test.step('Open the media from the card and move through it — the large view shows the clip, the picture and the video, then closes', async () => {
     await cardThumbnail(card).click();
     await expect(lightboxClose(page)).toBeVisible();
+    await expect(lightboxSlide(page, 1)).toBeInViewport({ ratio: 0.99 });
     await screenshot(page, `${screenshotPrefix}-large-view-first-item`);
     await lightboxNext(page).click();
+    await expect(lightboxSlide(page, 2)).toBeInViewport({ ratio: 0.99 });
     await screenshot(page, `${screenshotPrefix}-large-view-second-item`);
     // Verify WebM video item (thumb index 2 — YouTube=0, image=1, WebM=2)
     await lightboxThumb(page, 2).click();
-    await expect(lightboxVideoWrapper(page)).toBeVisible();
-    await expect(lightboxVideo(page)).toHaveAttribute('src', /.+/);
+    await expect(lightboxVideo(page)).toBeInViewport();
+    await expect(lightboxSlide(page, 3)).toBeInViewport({ ratio: 0.99 });
     await screenshot(page, `${screenshotPrefix}-large-view-video`);
     await lightboxClose(page).click();
     await expect(lightboxClose(page)).toBeHidden();
@@ -933,7 +937,7 @@ async function runCrossUserMediaReplaceFlow(page, expect, { adTitle, startingVer
     await closeEntityActivity(overlay.page());
     await overlay.getByTestId('advertisement-overlay-field-title').getByRole('textbox').waitFor({ timeout: 3000 });
 
-    await galleryItem(overlay).getByRole('button', { name: /^(remove|видалити)$/i }).first().click();
+    await galleryItem(overlay).getByRole('button', { name: /^(remove|видалити): /i }).first().click();
     await expect(galleryItem(overlay)).toHaveCount(0);
     await screenshot(page, `${screenshotPrefix}-image-removed`, uploadButton(overlay));
     await setUploadFiles(overlay, img2);
@@ -955,16 +959,31 @@ async function runCrossUserMediaReplaceFlow(page, expect, { adTitle, startingVer
 }
 
 /**
- * The thumbnails of the attachment gallery of an advertisement form, inside the given scope.
+ * The media tiles of the attachment gallery of an advertisement form, inside the given scope; the add tile is left out.
  * Globals: none.
  * Arguments: see the @param lines below.
  * Outputs: none; builds a locator without querying the page.
- * Returns: the Locator of the list items of the attachment gallery inside the scope.
+ * Returns: the Locator of the media tiles of the attachment gallery inside the scope, without the add tile.
  * @param {import('@playwright/test').Page | import('@playwright/test').Locator} scope
  * @returns {import('@playwright/test').Locator}
  */
 function galleryItem(scope) {
-  return scope.getByRole('list', { name: /^(Gallery|Галерея)$/ }).getByRole('listitem');
+  const root = typeof scope.page === 'function' ? scope.page() : scope;
+  return scope.getByRole('list', { name: /^(Gallery|Галерея)$/ }).getByRole('listitem')
+    .filter({ hasNot: root.getByRole('button', { name: ADD_NAME }) });
+}
+
+/**
+ * The button that opens a media tile in the viewer, inside the given tile.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; builds a locator without querying the page.
+ * Returns: the Locator of the open button of the tile, named by the file name, never the remove button.
+ * @param {import('@playwright/test').Locator} item a tile from galleryItem.
+ * @returns {import('@playwright/test').Locator}
+ */
+function galleryOpenButton(item) {
+  return item.getByRole('button', { name: /^(?!(Remove|Видалити): )/ });
 }
 
 /**
@@ -1021,4 +1040,4 @@ function contactPhoneButton(scope) {
   return scope.getByRole('button', { name: /show phone|показати телефон/i });
 }
 
-module.exports = { setUploadFiles, MINIMAL_WEBM, assertRichTextShownAsPlainText, runCreateAdvertisementFlow, runEditAdvertisementFlow, runEditAdvertisementFieldsFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow, cardByTitle, cardThumbnail, adKindBadge, verifyCardInList, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList, deleteAllGalleryItems, galleryItem, addGalleryVideo, advertisementOverlay, quillEditor, contactPhoneButton };
+module.exports = { setUploadFiles, MINIMAL_WEBM, assertRichTextShownAsPlainText, runCreateAdvertisementFlow, runEditAdvertisementFlow, runEditAdvertisementFieldsFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow, cardByTitle, cardThumbnail, adKindBadge, verifyCardInList, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList, deleteAllGalleryItems, galleryItem, galleryOpenButton, uploadButton, addGalleryVideo, advertisementOverlay, quillEditor, contactPhoneButton };

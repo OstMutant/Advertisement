@@ -1,13 +1,19 @@
 package org.ost.marketplace.ui.views.components.attachment;
 import org.ost.marketplace.services.i18n.I18nKey;
 
+import com.vaadin.flow.component.Key;
 import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.html.ListItem;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.html.UnorderedList;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.textfield.TextField;
-import com.vaadin.flow.component.upload.Upload;
+import com.vaadin.flow.component.upload.UploadButton;
+import com.vaadin.flow.component.upload.UploadDropZone;
+import com.vaadin.flow.component.upload.UploadFileList;
+import com.vaadin.flow.component.upload.UploadManager;
 import com.vaadin.flow.server.streams.UploadEvent;
 import com.vaadin.flow.server.streams.UploadHandler;
 import com.vaadin.flow.spring.annotation.SpringComponent;
@@ -17,11 +23,12 @@ import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.ost.platform.core.ComponentFactory;
-import org.ost.marketplace.ui.core.UiComponentFactory;
+import org.ost.marketplace.ui.views.components.EmptyStateView;
 import org.ost.marketplace.ui.views.components.buttons.UiIconButton;
 import org.ost.orchestrator.services.AttachmentMediaService;
 import org.ost.platform.attachment.dto.AttachmentItemDto;
 import org.ost.platform.attachment.dto.TempAttachmentDto;
+import org.ost.platform.attachment.model.AttachmentAllowedContentTypes;
 import org.ost.platform.attachment.model.AttachmentLimits;
 import org.ost.marketplace.services.i18n.I18nService;
 import org.ost.marketplace.ui.views.services.NotificationService;
@@ -29,10 +36,8 @@ import org.ost.platform.core.model.EntityType;
 import org.springframework.context.annotation.Scope;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 
 /** Attachment thumbnail strip for an entity, configured per call for view, edit or create mode. */
@@ -47,12 +52,18 @@ public class AttachmentGallery extends Div {
     private final transient AttachmentMediaService                    attachmentMediaService;
     private final transient I18nService                               i18n;
     private final transient ComponentFactory<AttachmentThumbnail>   thumbnailFactory;
-    private final transient UiComponentFactory<AttachmentLightbox, AttachmentLightbox.Parameters>    lightboxFactory;
+    private final transient ComponentFactory<MediaViewer>              mediaViewerFactory;
     private final transient NotificationService                       notificationService;
 
     private UnorderedList    thumbnailsRow;
-    private Span             emptyState;
-    private Upload           uploadButton;
+    private Span             title;
+    private EmptyStateView    emptyState;
+    private Div              body;
+    private UploadManager    uploadManager;
+    private UploadButton     uploadButton;
+    private ListItem         addTile;
+    private UploadDropZone   dropZone;
+    private UploadFileList   fileList;
     private HorizontalLayout videoInput;
     private boolean          editMode;
 
@@ -60,7 +71,6 @@ public class AttachmentGallery extends Div {
     private Long       entityId;
 
     private final List<TempAttachmentDto>   tempUploads            = new ArrayList<>();
-    private final Set<TempAttachmentDto>    tempFileSet            = new HashSet<>();
     private final List<AttachmentItemDto>   currentAttachments     = new ArrayList<>();
     private final List<Long>                pendingDeletions       = new ArrayList<>();
     private       boolean                   pendingSnapshotRestore  = false;
@@ -74,6 +84,7 @@ public class AttachmentGallery extends Div {
 
     private void notifyChanged() {
         updateUploadLimit();
+        updateTitle();
         if (onChanged != null) onChanged.run();
     }
 
@@ -81,9 +92,37 @@ public class AttachmentGallery extends Div {
         return currentAttachments.size() + tempUploads.size();
     }
 
+    private void updateTitle() {
+        title.setText(editMode
+                ? i18n.get(I18nKey.ATTACHMENT_GALLERY_COUNT, totalItemCount(), AttachmentLimits.MAX_FILES)
+                : i18n.get(I18nKey.ATTACHMENT_GALLERY_TITLE));
+    }
+
+    List<AttachmentItemDto> viewerItems() {
+        List<AttachmentItemDto> items = new ArrayList<>(currentAttachments);
+        tempUploads.forEach(t -> items.add(toViewerItem(t)));
+        return items;
+    }
+
+    private static AttachmentItemDto toViewerItem(TempAttachmentDto t) {
+        return new AttachmentItemDto(null, t.tempUrl(), t.filename(), t.contentType());
+    }
+
+    private void openViewer(AttachmentItemDto item) {
+        List<AttachmentItemDto> items = viewerItems();
+        mediaViewerFactory.get().open(items, items.indexOf(item));
+    }
+
     private void updateUploadLimit() {
-        if (uploadButton != null) {
-            uploadButton.setMaxFiles(Math.max(0, MAX_GALLERY_ITEMS - totalItemCount() + tempFileSet.size()));
+        if (uploadManager != null) {
+            boolean full = totalItemCount() >= MAX_GALLERY_ITEMS;
+            uploadButton.setEnabled(!full);
+            // Browser-only: the drop zone wraps the tiles, so a server setEnabled would disable every tile button
+            dropZone.getElement().setProperty("disabled", full);
+            // Shrinking the limit mid-batch makes the upload of queued files fail
+            if (!uploadManager.isUploading()) {
+                uploadManager.setMaxFiles(Math.max(0, MAX_GALLERY_ITEMS - totalItemCount()));
+            }
         }
     }
 
@@ -93,7 +132,7 @@ public class AttachmentGallery extends Div {
         setTestId("attachment-gallery");
 
         String galleryTitle = i18n.get(I18nKey.ATTACHMENT_GALLERY_TITLE);
-        Span title = new Span(galleryTitle);
+        title = new Span(galleryTitle);
         title.addClassName("attachment-gallery__title");
 
         thumbnailsRow = new UnorderedList();
@@ -102,18 +141,23 @@ public class AttachmentGallery extends Div {
         thumbnailsRow.getElement().setAttribute("role", "list");
         thumbnailsRow.getElement().setAttribute("aria-label", galleryTitle);
 
-        emptyState = new Span(i18n.get(I18nKey.ATTACHMENT_GALLERY_EMPTY));
+        emptyState = new EmptyStateView(VaadinIcon.PICTURE, i18n.get(I18nKey.ATTACHMENT_GALLERY_EMPTY), i18n.get(I18nKey.ATTACHMENT_GALLERY_EMPTY_HINT));
         emptyState.addClassName("attachment-gallery__empty");
         emptyState.setVisible(false);
 
-        add(title, thumbnailsRow, emptyState);
+        body = new Div(thumbnailsRow, emptyState);
+        body.addClassName("attachment-gallery__body");
+
+        add(title, body);
     }
 
     public void configureForView(@NonNull EntityType entityType, @NonNull Long entityId) {
         this.entityType = entityType;
         this.entityId   = entityId;
         this.editMode   = false;
+        removeEditControlsIfPresent();
         refresh();
+        updateTitle();
     }
 
     public void configureForEdit(@NonNull EntityType entityType, @NonNull Long entityId) {
@@ -122,15 +166,15 @@ public class AttachmentGallery extends Div {
         this.editMode      = true;
         this.tempSessionId = UUID.randomUUID().toString();
         tempUploads.clear();
-        tempFileSet.clear();
         pendingDeletions.clear();
         changedInPlace = false;
         removeEditControlsIfPresent();
+        buildEditControls();
         refresh();
-        uploadButton = new AttachmentUploadButton(buildUploadHandler());
-        videoInput   = buildVideoInput();
-        add(uploadButton, videoInput);
+        videoInput = buildVideoInput();
+        add(videoInput);
         updateUploadLimit();
+        updateTitle();
     }
 
     public void configureForCreate(@NonNull EntityType entityType, @NonNull String tempSessionId) {
@@ -139,15 +183,15 @@ public class AttachmentGallery extends Div {
         this.editMode      = true;
         this.tempSessionId = tempSessionId;
         tempUploads.clear();
-        tempFileSet.clear();
         changedInPlace = false;
         removeEditControlsIfPresent();
-        thumbnailsRow.removeAll();
+        buildEditControls();
+        clearItemTiles();
         showEmpty();
-        uploadButton = new AttachmentUploadButton(buildUploadHandler());
-        videoInput   = buildVideoInput();
-        add(uploadButton, videoInput);
+        videoInput = buildVideoInput();
+        add(videoInput);
         updateUploadLimit();
+        updateTitle();
     }
 
     public void loadFromSnapshotId(Long attachmentSnapshotId) {
@@ -161,13 +205,13 @@ public class AttachmentGallery extends Div {
         if (urls.length > 0) {
             currentAttachments.addAll(attachmentMediaService.getByEntityAndUrls(entityType, entityId, urls));
         }
-        thumbnailsRow.removeAll();
+        clearItemTiles();
         if (currentAttachments.isEmpty()) {
             showEmpty();
         } else {
             emptyState.setVisible(false);
             setVisible(true);
-            currentAttachments.forEach(a -> thumbnailsRow.add(buildThumbnail(a)));
+            currentAttachments.forEach(a -> addItemTile(buildThumbnail(a)));
         }
         notifyChanged();
     }
@@ -200,12 +244,12 @@ public class AttachmentGallery extends Div {
         pendingSnapshotRestore = false;
         changedInPlace = false;
         tempUploads.clear();
-        tempFileSet.clear();
         pendingDeletions.clear();
         this.entityId = entityId;
         if (hadChanges) {
             refresh();
         }
+        updateTitle();
     }
 
     /** True while the gallery differs from the saved state: a loaded snapshot, a temp file, a deletion or an upload made straight into an existing entity. */
@@ -216,6 +260,7 @@ public class AttachmentGallery extends Div {
     public void discardTempUploads() {
         resetPendingChanges();
         refresh();
+        updateTitle();
     }
 
     private void resetPendingChanges() {
@@ -224,13 +269,12 @@ public class AttachmentGallery extends Div {
         if (!tempUploads.isEmpty()) {
             attachmentMediaService.discardTempUploads(tempUploads);
             tempUploads.clear();
-            tempFileSet.clear();
         }
         pendingDeletions.clear();
     }
 
     private void refresh() {
-        thumbnailsRow.removeAll();
+        clearItemTiles();
         if (entityId == null) { showEmpty(); return; }
         currentAttachments.clear();
         currentAttachments.addAll(attachmentMediaService.getByEntityId(entityType, entityId));
@@ -239,35 +283,28 @@ public class AttachmentGallery extends Div {
         } else {
             setVisible(true);
             emptyState.setVisible(false);
-            currentAttachments.forEach(a -> thumbnailsRow.add(buildThumbnail(a)));
+            currentAttachments.forEach(a -> addItemTile(buildThumbnail(a)));
         }
     }
 
     private AttachmentThumbnail buildThumbnail(AttachmentItemDto a) {
         if (editMode) {
-            return thumbnailFactory.get().configureForEdit(a, () -> {
+            return thumbnailFactory.get().configureForEdit(a, () -> openViewer(a), () -> {
                 pendingDeletions.add(a.id());
                 currentAttachments.remove(a);
-                if (thumbnailsRow.getElement().getChildCount() == 0) showEmpty();
+                if (totalItemCount() == 0) showEmpty();
                 notifyChanged();
             });
         }
-        return thumbnailFactory.get().configureForView(a, () -> openLightbox(a));
-    }
-
-    private void openLightbox(AttachmentItemDto a) {
-        getUI().ifPresent(ui -> {
-            AttachmentLightbox lightbox = lightboxFactory.build(new AttachmentLightbox.Parameters(a));
-            ui.getElement().appendChild(lightbox.getElement());
-        });
+        return thumbnailFactory.get().configureForView(a, () -> openViewer(a));
     }
 
     private AttachmentThumbnail buildTempThumbnail(TempAttachmentDto temp) {
-        return thumbnailFactory.get().configureForTemp(temp, () -> {
+        AttachmentItemDto viewerItem = toViewerItem(temp);
+        return thumbnailFactory.get().configureForTemp(temp, () -> openViewer(viewerItem), () -> {
             attachmentMediaService.discardTempUploads(List.of(temp));
             tempUploads.remove(temp);
-            tempFileSet.remove(temp);
-            if (thumbnailsRow.getElement().getChildCount() == 0) showEmpty();
+            if (totalItemCount() == 0) showEmpty();
             notifyChanged();
         });
     }
@@ -290,12 +327,12 @@ public class AttachmentGallery extends Div {
                         ui.access(() -> {
                             if (totalItemCount() >= MAX_GALLERY_ITEMS) {
                                 attachmentMediaService.discardTempUploads(List.of(temp));
+                                notificationService.error(I18nKey.ATTACHMENT_GALLERY_MAX_ITEMS);
                                 return;
                             }
                             tempUploads.add(temp);
-                            tempFileSet.add(temp);
                             hideEmpty();
-                            thumbnailsRow.add(buildTempThumbnail(temp));
+                            addItemTile(buildTempThumbnail(temp));
                             notifyChanged();
                         });
                     } else if (entityId != null) {
@@ -305,18 +342,13 @@ public class AttachmentGallery extends Div {
                             currentAttachments.add(saved);
                             changedInPlace = true;
                             hideEmpty();
-                            thumbnailsRow.add(buildThumbnail(saved));
+                            addItemTile(buildThumbnail(saved));
                             notifyChanged();
                         });
                     }
                 } catch (Exception e) {
                     log.error("Failed to upload attachment: {}", filename, e);
                     ui.access(() -> {
-                        uploadButton.clearFileList();
-                        // The file input keeps its choice, and a browser sends no change when the same file is chosen again.
-                        uploadButton.getElement().executeJs(
-                                "const input = this.querySelector('input[type=\"file\"]') || this.shadowRoot.querySelector('input[type=\"file\"]');"
-                                        + " if (input) input.value = '';");
                         notificationService.failure(I18nKey.ATTACHMENT_GALLERY_UPLOAD_ERROR, e);
                     });
                 }
@@ -343,14 +375,14 @@ public class AttachmentGallery extends Div {
                     TempAttachmentDto temp = attachmentMediaService.addVideoTemp(val);
                     tempUploads.add(temp);
                     hideEmpty();
-                    thumbnailsRow.add(buildTempThumbnail(temp));
+                    addItemTile(buildTempThumbnail(temp));
                     notifyChanged();
                 } else if (entityId != null) {
                     AttachmentItemDto saved = attachmentMediaService.addVideo(entityType, entityId, val);
                     currentAttachments.add(saved);
                     changedInPlace = true;
                     hideEmpty();
-                    thumbnailsRow.add(buildThumbnail(saved));
+                    addItemTile(buildThumbnail(saved));
                     notifyChanged();
                 }
                 urlField.clear();
@@ -362,6 +394,8 @@ public class AttachmentGallery extends Div {
             }
         });
 
+        urlField.addKeyPressListener(Key.ENTER, _ -> addBtn.click());
+
         HorizontalLayout row = new HorizontalLayout(urlField, addBtn);
         row.setWidthFull();
         row.setPadding(false);
@@ -370,8 +404,62 @@ public class AttachmentGallery extends Div {
     }
 
     private void removeEditControlsIfPresent() {
-        if (uploadButton != null) { uploadButton.removeFromParent(); uploadButton = null; }
-        if (videoInput   != null) { videoInput.removeFromParent();   videoInput   = null; }
+        if (dropZone   != null) { dropZone.removeFromParent();   dropZone   = null; }
+        if (fileList   != null) { fileList.removeFromParent();   fileList   = null; }
+        if (addTile    != null) { addTile.removeFromParent();    addTile    = null; }
+        uploadButton = null;
+        if (videoInput != null) { videoInput.removeFromParent(); videoInput = null; }
+        uploadManager = null;
+        body.removeFromParent();
+        addComponentAtIndex(1, body);
+    }
+
+    private void buildEditControls() {
+        uploadManager = new UploadManager(this, buildUploadHandler());
+        uploadManager.setAcceptedMimeTypes(AttachmentAllowedContentTypes.VALUES.toArray(String[]::new));
+        uploadManager.setMaxFileSize(AttachmentLimits.MAX_FILE_SIZE);
+        uploadManager.setMaxFiles(AttachmentLimits.MAX_FILES);
+        uploadManager.addAllFinishedListener(_ -> onAllFinished());
+        uploadManager.addFileRejectedListener(event -> onFileRejected(event.getReason()));
+
+        uploadButton = new UploadButton(i18n.get(I18nKey.ATTACHMENT_GALLERY_ADD), uploadManager);
+        addTile = new ListItem(uploadButton);
+        addTile.addClassName("attachment-gallery__add");
+        thumbnailsRow.add(addTile);
+
+        dropZone = new UploadDropZone(body, uploadManager);
+        fileList = new UploadFileList(uploadManager);
+        addComponentAtIndex(1, dropZone);
+        addComponentAtIndex(2, fileList);
+    }
+
+    // The tiles are the only record of the gallery; file-list rows are transient progress, cleared with the limit reapplied once no upload is running
+    void onAllFinished() {
+        if (!uploadManager.isUploading()) {
+            uploadManager.clearFileList();
+            updateUploadLimit();
+        }
+    }
+
+    void onFileRejected(@NonNull UploadManager.FileRejectionReason reason) {
+        notificationService.error(switch (reason) {
+            case TOO_MANY_FILES -> I18nKey.ATTACHMENT_GALLERY_MAX_ITEMS;
+            case FILE_TOO_LARGE -> I18nKey.ATTACHMENT_GALLERY_FILE_TOO_LARGE;
+            case INCORRECT_FILE_TYPE -> I18nKey.ATTACHMENT_GALLERY_FILE_TYPE;
+            case UNKNOWN -> I18nKey.ATTACHMENT_GALLERY_UPLOAD_ERROR;
+        });
+    }
+
+    private void addItemTile(Component tile) {
+        if (addTile == null) {
+            thumbnailsRow.add(tile);
+        } else {
+            thumbnailsRow.getElement().insertChild(thumbnailsRow.getElement().getChildCount() - 1, tile.getElement());
+        }
+    }
+
+    private void clearItemTiles() {
+        thumbnailsRow.getChildren().filter(tile -> tile != addTile).toList().forEach(thumbnailsRow::remove);
     }
 
     private void showEmpty() {

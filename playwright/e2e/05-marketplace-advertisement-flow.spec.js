@@ -31,7 +31,7 @@
  *     listing type set, each with activity diff and view check, timeline check.
  *   - "moderator / administrator replaces media on another user's advertisement -- ...": image added and
  *     replaced with activity diff, one current badge, timeline check.
- *   - "English user checks the large media view -- ...": YouTube to image blanks the iframe, WebM to image stops video.
+ *   - "English user checks the large media view -- ...": YouTube to image blanks the iframe, WebM to image stops video, a second (Vimeo) clip, no thumbnail passed on the way is marked, an interrupted jump keeps the thumbnail of the slide in view.
  *   - "administrator checks a long description -- ...": activity diff collapsible value, truncated card.
  *   - "English user opens a deep link -- ...": /ads/:id overlay, share button, upload after the direct visit, own URL in sitemap.xml,
  *     crawler meta tags and JSON-LD, card click and browser Back, Ukrainian category chip for a Ukrainian user.
@@ -59,12 +59,12 @@ const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('./_fixtures');
 const { screenshot, waitForOverlayClosed, closeOverlay, closeNotification, YT_URL, stubYoutubeEmbed, writeAvatarPng, assertAbsent, assertVerticalOrder, notification, visibleOverlay, cancelButton, overlayCardHeader, categoryChips, cityChips, assertInSitemap } = require('./_helpers');
-const { setUploadFiles, MINIMAL_WEBM, assertRichTextShownAsPlainText, runCreateAdvertisementFlow, runEditAdvertisementFlow, runEditAdvertisementFieldsFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow, cardByTitle, cardThumbnail, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList, deleteAllGalleryItems, galleryItem, addGalleryVideo, advertisementOverlay, quillEditor, adKindBadge } = require('./_flows/advertisement.flow');
+const { setUploadFiles, MINIMAL_WEBM, assertRichTextShownAsPlainText, runCreateAdvertisementFlow, runEditAdvertisementFlow, runEditAdvertisementFieldsFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow, cardByTitle, cardThumbnail, openCardOverlay, switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList, deleteAllGalleryItems, galleryItem, galleryOpenButton, uploadButton, addGalleryVideo, advertisementOverlay, quillEditor, adKindBadge } = require('./_flows/advertisement.flow');
 const { runOpenFilterPanelFlow, runFillTitleFilterFlow, runApplyFilterFlow } = require('./_flows/advertisement-filter.flow');
 const { confirmDeleteDialog } = require('./_flows/delete.flow');
 const { closeEntityActivity, activityRow, activityVersion, activityChanges, activityValueToggle, activityRestoreButton } = require('./_flows/entity-activity.flow');
 const { openTimelineOfActor, assertTimelineHasRows, timelineRows, feedChanges, feedChangesItem } = require('./_flows/timeline.flow');
-const { lightbox, lightboxClose, lightboxThumb, lightboxThumbs, lightboxIframe, lightboxVideo, lightboxVideoWrapper } = require('./_flows/attachment.flow');
+const { lightbox, lightboxClose, lightboxSlide, lightboxThumb, lightboxThumbs, lightboxIframe, lightboxVideo, lightboxPlay } = require('./_flows/attachment.flow');
 const { waitForVaadin } = require('./_flows/filter.flow');
 const { issueApiKeyViaApi, postViaApi, seedTaxonsViaApi, createTaxon } = require('./_flows/seed.flow');
 const { assertViewOverlayHasCategories } = require('./_flows/category.flow');
@@ -124,7 +124,7 @@ async function expectTabFocusStaysInLightbox(page) {
 
 test.describe('Advertisement flow', () => {
 
-  test('English user creates an advertisement — discard clears the form, YouTube clip, image and video, keyboard focus frame on gallery thumbnails, large view plays the video and closes, two categories, city and listing type shown on the card and in the opened advertisement, author hint on the card, no feedback section, Tab focus stays in the large view', async ({ request, adminKey, userAccount, pageAs, unique }) => {
+  test('English user creates an advertisement — discard clears the form, YouTube clip, image and video, keyboard focus frame on gallery thumbnails, large view plays the video and closes, Tab focus stays in the large view on a photo and the YouTube clip, Escape closes only the large view, closing the large view returns the keyboard to the picture it was opened from and never takes it back later, card cover names the number of media files, two categories, city and listing type shown on the card and in the opened advertisement, author hint on the card, no feedback section', async ({ request, adminKey, userAccount, pageAs, unique }) => {
     const title = unique('EN Advertisement');
     const description = 'Advertisement created by English user with all media types: YouTube, image and video.';
     const electronics = await createTaxon(request, adminKey, unique, 'CATEGORY', 'Electronics', 'Електроніка');
@@ -133,25 +133,34 @@ test.describe('Advertisement flow', () => {
     const page = await pageAs(userAccount);
     await stubYoutubeEmbed(page);
 
-    await test.step('Create an advertisement with two categories, a city and three media files — it is found in the list', async () => {
+    await test.step('Create an advertisement with two categories, a city and three media files — it is found in the list and its cover names three files', async () => {
       await runCreateAdvertisementFlow(page, expect, { title, description, screenshotPrefix: 'adv-english-user-create', categories: [electronics.nameEn, vehicles.nameEn], city: lviv.nameEn, adKind: 'Request' });
       await filterAdsByTag(page, title);
+      await expect(cardThumbnail(cardByTitle(page, title).first())).toHaveAccessibleDescription(/3 media files|Медіафайлів: 3/);
     });
 
-    await test.step('Open the video from the gallery — it plays in a large view that keeps the keyboard inside and closes with its button', async () => {
+    await test.step('Open the video from the gallery — it plays in a large view that keeps the keyboard inside and closes with its button without pulling the keyboard back', async () => {
       await cardByTitle(page, title).first().click();
       await waitForOverlay(page);
       // WebM video is 3rd gallery item (YouTube=0, image=1, WebM=2)
       await galleryItem(page).nth(2).waitFor({ timeout: 5000 });
+      await galleryOpenButton(galleryItem(page).nth(0)).evaluate(el => { window.__otherTile = el; });
       await galleryItem(page).nth(2).getByRole('button').click();
       await expect(lightbox(page)).toBeVisible();
       const videoEl = lightboxVideo(page);
       await expect(videoEl).toBeVisible();
       await expect(videoEl).toHaveAttribute('src', /.+/);
+      await expect(lightboxSlide(page, 3)).toBeInViewport({ ratio: 0.99 });
       await screenshot(page, 'adv-english-user-create-large-view-video');
       await expectTabFocusStaysInLightbox(page);
-      await lightboxClose(page).click();
+      // Focus moved right after closing must not be pulled back by anything that runs on the later close event
+      await lightboxClose(page).evaluate(close => new Promise(resolve => {
+        close.closest('media-viewer').addEventListener('close', resolve, { once: true });
+        close.click();
+        window.__otherTile.focus();
+      }));
       await expect(lightbox(page)).toBeHidden();
+      await expect(galleryOpenButton(galleryItem(page).nth(0))).toBeFocused();
     });
 
     await test.step('Move to a gallery picture with the keyboard — a visible frame shows where you are', async () => {
@@ -164,15 +173,35 @@ test.describe('Advertisement flow', () => {
       await screenshot(page, 'adv-english-user-create-gallery-focus');
     });
 
-    await test.step('Open the YouTube clip and press the close button — the large view closes', async () => {
-      // YouTube is the 1st gallery item (YouTube=0, image=1, WebM=2)
-      await galleryItem(page).nth(0).waitFor({ timeout: 5000 });
-      await galleryItem(page).nth(0).getByRole('button').click();
+    await test.step('Open a picture from the gallery and press the arrow key — the keyboard stays inside the large view and the next thumbnail is marked as current, then closing returns the keyboard to the picture', async () => {
+      await galleryItem(page).nth(1).waitFor({ timeout: 5000 });
+      await galleryOpenButton(galleryItem(page).nth(1)).click();
       await expect(lightbox(page)).toBeVisible();
-      await expect(lightboxIframe(page)).toBeVisible();
-      await screenshot(page, 'adv-english-user-create-large-view-youtube');
+      await expectTabFocusStaysInLightbox(page);
+      await page.keyboard.press('ArrowRight');
+      await expect(lightboxThumb(page, 2)).toHaveAttribute('aria-current', 'true');
       await lightboxClose(page).click();
       await expect(lightbox(page)).toBeHidden();
+      await expect(galleryOpenButton(galleryItem(page).nth(1))).toBeFocused();
+    });
+
+    await test.step('Open the YouTube clip, start it and press Escape on the close button — the keyboard leaves the clip with Tab and Escape closes only the large view', async () => {
+      await galleryItem(page).nth(0).waitFor({ timeout: 5000 });
+      await galleryOpenButton(galleryItem(page).nth(0)).click();
+      await expect(lightbox(page)).toBeVisible();
+      await expect(lightboxPlay(page, 1)).toBeVisible();
+      await expect(lightboxIframe(page)).toHaveCount(0);
+      await expect(lightboxSlide(page, 1)).toBeInViewport({ ratio: 0.99 });
+      await screenshot(page, 'adv-english-user-create-large-view-youtube');
+      await page.route('https://www.youtube.com/embed/**', route => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><html><body><button>Inside</button></body></html>' }));
+      await lightboxPlay(page, 1).click();
+      await expect(lightboxIframe(page)).toBeVisible();
+      await lightboxIframe(page).contentFrame().getByRole('button', { name: 'Inside' }).focus();
+      await expectTabFocusStaysInLightbox(page);
+      await lightboxClose(page).focus();
+      await page.keyboard.press('Escape');
+      await expect(lightbox(page)).toBeHidden();
+      await expect(advertisementOverlay(page)).toBeVisible();
       await closeOverlay(page);
     });
 
@@ -585,15 +614,17 @@ test.describe('Advertisement flow', () => {
     });
   }
 
-  test('English user checks the large media view — invalid video address shows an error, switching from the YouTube clip to the picture blanks the clip, switching from the video to the picture stops the video', async ({ userAccount, pageAs, unique, runId }) => {
+  test('English user checks the large media view — invalid video address shows an error, the YouTube clip starts only after its play button is pressed, switching from the YouTube clip to the picture removes the clip, switching from the video to the picture, the video leaves the view, Escape returns the keyboard to the card cover, jumping and pressing the arrows mark no thumbnail passed on the way, an interrupted jump keeps the thumbnail of the slide in view, a second clip starts with its time mark kept', async ({ userAccount, pageAs, unique, runId }) => {
     const title = unique('Lightbox Test Ad');
     const imgPath = `/tmp/lightbox-avatar-${runId}.png`;
     writeAvatarPng('lightbox', imgPath);
     const page = await pageAs(userAccount);
     await stubYoutubeEmbed(page);
+    const VIMEO_URL = 'https://player.vimeo.com/video/1#t=30s';
+    await page.route('https://player.vimeo.com/video/**', route => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><html><body></body></html>' }));
 
-    await test.step('Create an advertisement with a clip, a picture and a video — a wrong video address is refused first and then it is saved', async () => {
-      // Create ad with YouTube + image + WebM
+    await test.step('Create an advertisement with two clips, a picture and a video — a wrong video address is refused first and then it is saved', async () => {
+      // Create ad with YouTube + image + WebM + Vimeo
       await page.getByRole('button', { name: /add advertisement|додати оголошення/i }).click();
       await waitForOverlay(page);
       const ov = advertisementOverlay(page);
@@ -610,49 +641,105 @@ test.describe('Advertisement flow', () => {
       await galleryItem(ov).nth(1).waitFor({ timeout: 10000 });
       await setUploadFiles(ov, { name: 'lightbox-test.webm', mimeType: 'video/webm', buffer: MINIMAL_WEBM });
       await galleryItem(ov).nth(2).waitFor({ timeout: 15000 });
-      await screenshot(page, 'lightbox-form-three-media', galleryItem(ov).nth(2));
+      await addGalleryVideo(ov, VIMEO_URL);
+      await galleryItem(ov).nth(3).waitFor({ timeout: 10000 });
+      await screenshot(page, 'lightbox-form-four-media', galleryItem(ov).nth(3));
       await ov.getByRole('button', { name: /зберегти|save/i }).click();
       await waitForOverlayClosed(page);
       await closeNotification(page);
       if (fs.existsSync(imgPath)) fs.unlinkSync(imgPath);
     });
 
-    await test.step('Open the media from the card — the large view shows the YouTube clip and three thumbnails', async () => {
+    await test.step('Open the media from the card — the large view shows the play button of the YouTube clip and four thumbnails', async () => {
       await filterAdsByTag(page, title);
       await cardThumbnail(cardByTitle(page, title).first()).click();
       await expect(lightboxClose(page)).toBeVisible();
+      await expect(lightboxSlide(page, 1)).toBeInViewport({ ratio: 0.99 });
       await screenshot(page, 'lightbox-youtube');
 
-      // Strip: YouTube(0) + image(1) + WebM(2)
-      await expect(lightboxThumbs(page)).toHaveCount(3);
+      // Strip: YouTube(0) + image(1) + WebM(2) + Vimeo(3)
+      await expect(lightboxThumbs(page)).toHaveCount(4);
+      await expect(lightboxPlay(page, 1)).toBeVisible();
+      await expect(lightboxIframe(page)).toHaveCount(0);
+    });
+
+    const marked = () => page.evaluate(() => window.__marked);
+    const backToFirst = async () => {
+      await lightboxThumb(page, 0).click();
+      await expect(lightboxSlide(page, 1)).toBeInViewport({ ratio: 0.99 });
+      await page.evaluate(() => { window.__marked = []; });
+    };
+
+    await test.step('Jump from the first thumbnail to the last — no thumbnail in between is marked on the way and the second clip starts with its time mark', async () => {
+      const labels = await lightboxThumbs(page).evaluateAll(thumbs => thumbs.map(t => t.getAttribute('aria-label')));
+      await lightbox(page).evaluate(dialog => {
+        window.__marked = [];
+        new MutationObserver(records => records.forEach(({ target }) => {
+          if (target.getAttribute('aria-current') === 'true') window.__marked.push(target.getAttribute('aria-label'));
+        })).observe(dialog, { subtree: true, attributeFilter: ['aria-current'] });
+      });
+      await lightboxThumb(page, 3).click();
+      await expect(lightboxSlide(page, 4)).toBeInViewport({ ratio: 0.99 });
+      expect(await marked()).toEqual([labels[3]]);
+      await lightboxPlay(page, 4).click();
+      await expect(lightboxIframe(page)).toHaveAttribute('src', 'https://player.vimeo.com/video/1?autoplay=1#t=30s');
+    });
+
+    await test.step('Press the right arrow twice at once — the third slide is shown and no thumbnail flickers back', async () => {
+      await backToFirst();
+      const labels = await lightboxThumbs(page).evaluateAll(thumbs => thumbs.map(t => t.getAttribute('aria-label')));
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('ArrowRight');
+      await expect(lightboxSlide(page, 3)).toBeInViewport({ ratio: 0.99 });
+      expect(await marked()).toEqual([labels[1], labels[2]]);
+    });
+
+    await test.step('Interrupt a jump with a swipe — the thumbnail of the slide in view is marked', async () => {
+      await backToFirst();
+      await lightboxThumb(page, 3).evaluate(el => { window.__lastThumb = el; });
+      await lightboxSlide(page, 1).evaluate(slide => {
+        window.__lastThumb.click();
+        slide.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        slide.parentElement.scrollTo({ left: slide.offsetWidth * 2, behavior: 'instant' });
+      });
+      await expect(lightboxSlide(page, 3)).toBeInViewport({ ratio: 0.99 });
+      await expect(lightboxThumb(page, 2)).toHaveAttribute('aria-current', 'true');
+      await backToFirst();
+    });
+
+    await test.step('Press the play button — the YouTube clip appears', async () => {
+      await lightboxPlay(page, 1).click();
       await expect(lightboxIframe(page)).toHaveAttribute('src', /youtube\.com\/embed/);
     });
 
-    await test.step('Switch from the YouTube clip to the picture — the clip stops', async () => {
+    await test.step('Switch from the YouTube clip to the picture — the clip is removed', async () => {
       await lightboxThumb(page, 1).click();
       await expect(lightbox(page).getByRole('img', { name: path.basename(imgPath) })).toBeVisible();
-      await expect(lightboxIframe(page)).toHaveAttribute('src', 'about:blank');
+      await expect(lightboxIframe(page)).toHaveCount(0);
+      await expect(lightboxSlide(page, 2)).toBeInViewport({ ratio: 0.99 });
       await screenshot(page, 'lightbox-image');
     });
 
     await test.step('Switch from the picture to the video — the video player appears', async () => {
       await lightboxThumb(page, 2).click();
-      await expect(lightboxVideoWrapper(page)).toBeVisible();
+      await expect(lightboxVideo(page)).toBeInViewport();
       await expect(lightboxVideo(page)).toHaveAttribute('src', /.+/);
+      await expect(lightboxSlide(page, 3)).toBeInViewport({ ratio: 0.99 });
       await screenshot(page, 'lightbox-webm');
     });
 
-    await test.step('Switch from the video back to the picture — the video is hidden and stops', async () => {
+    await test.step('Switch from the video back to the picture — the video is out of sight', async () => {
       await lightboxThumb(page, 1).click();
       await expect(lightbox(page).getByRole('img', { name: path.basename(imgPath) })).toBeVisible();
-      await expect(lightboxVideoWrapper(page)).toBeHidden();
-      await expect(lightboxVideo(page)).not.toHaveAttribute('src', /.+/);
+      await expect(lightboxVideo(page)).not.toBeInViewport();
+      await expect(lightboxSlide(page, 2)).toBeInViewport({ ratio: 0.99 });
       await screenshot(page, 'lightbox-video-stopped');
     });
 
-    await test.step('Press Escape — the large view closes', async () => {
+    await test.step('Press Escape — the large view closes and the keyboard is back on the card cover', async () => {
       await page.keyboard.press('Escape');
       await expect(lightboxClose(page)).toBeHidden();
+      await expect(cardThumbnail(cardByTitle(page, title).first())).toBeFocused();
       await screenshot(page, 'lightbox-closed', cardByTitle(page, title).first());
     });
   });
@@ -772,7 +859,7 @@ test.describe('Advertisement flow', () => {
       await closeOverlay(page);
     });
 
-    await test.step('Open the direct link and add a video — the file is accepted and saved', async () => {
+    await test.step('Open the direct link and add a video — the file is accepted and saved, the card cover shows the video without a picture', async () => {
       await page.goto(`/ads/${adId}`);
       await overlay.waitFor({ timeout: 10000 });
       await switchToEditMode(page, overlay, 'adv-deep-link-upload');
@@ -784,6 +871,8 @@ test.describe('Advertisement flow', () => {
       await expect(overlay.getByRole('heading', { name: title, exact: true })).toBeVisible();
       await screenshot(page, 'adv-deep-link-upload-view', galleryItem(overlay).first());
       await closeOverlay(page);
+      await expect(cardThumbnail(card.first())).toBeVisible();
+      await expect(cardThumbnail(card.first()).getByRole('img')).toHaveCount(0);
     });
 
     await test.step('Read the site map — it lists the link to this advertisement', async () => {
@@ -831,7 +920,7 @@ test.describe('Max-content advertisement boundary', () => {
   test.skip(!process.env.PW_FULL, 'Skipped by default — run with --full for boundary tests');
 
   for (const variant of ['EN', 'UK']) {
-    test(`a user with the longest values creates and edits ${variant === 'EN' ? 'an English' : 'a Ukrainian'} advertisement — 255-character title, 10 categories, YouTube clip, image and video, large view, activity, discard brings back the three files, all media replaced by a gallery of ten, an eleventh file shows the gallery-full error, second 255-character title, activity of the second save, gallery in view and card`, async ({ request, adminKey, createUser, pageAs, unique, runId }) => {
+    test(`a user with the longest values creates and edits ${variant === 'EN' ? 'an English' : 'a Ukrainian'} advertisement — 255-character title, 10 categories, YouTube clip, image and video, large view, activity, discard brings back the three files, all media replaced by a gallery of ten, an eleventh file shows the gallery-full error, second 255-character title, activity of the second save, gallery of ten with a disabled add button, gallery title and empty gallery text, add button label not cut, a tile in the form opens the large view and Escape closes only it and returns the keyboard to the tile, gallery in view and card`, async ({ request, adminKey, createUser, pageAs, unique, runId }) => {
       test.setTimeout(LONG_TEST_TIMEOUT);
       const key = `longest-values-${variant === 'EN' ? 'english' : 'ukrainian'}`;
       const tag = unique(`Max ${variant}`);
@@ -868,9 +957,27 @@ test.describe('Max-content advertisement boundary', () => {
         return overlay;
       });
 
-      await test.step('Delete all media and discard the changes — the three files come back', async () => {
+      await test.step('Look at the add button, open a tile in the form and press Escape — the button label is not cut, only the large view closes, the form stays and the keyboard is back on the tile', async () => {
+        await expect(galleryItem(overlay)).toHaveCount(3);
+        await expect(uploadButton(overlay)).toBeVisible();
+        const labelFits = await uploadButton(overlay).evaluate(el => {
+          const label = el.shadowRoot.querySelector('[part="label"]');
+          return label.scrollWidth <= label.clientWidth;
+        });
+        expect(labelFits).toBe(true);
+        await expect(overlay.getByText(/Gallery 3 \/ 10|Галерея 3 \/ 10/)).toBeVisible();
+        await galleryOpenButton(galleryItem(overlay).nth(0)).click();
+        await expect(lightbox(page)).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(lightbox(page)).toBeHidden();
+        await expect(overlay).toBeVisible();
+        await expect(galleryOpenButton(galleryItem(overlay).nth(0))).toBeFocused();
+      });
+
+      await test.step('Delete all media and discard the changes — the gallery is empty first and the three files come back', async () => {
         await expect(galleryItem(overlay)).toHaveCount(3);
         await deleteAllGalleryItems(expect, overlay);
+        await expect(overlay.getByText(/Gallery is empty|Галерея порожня/)).toBeVisible();
         await screenshot(page, `${key}-edit-media-deleted`);
 
         await overlay.getByRole('button', { name: /скинути зміни|discard changes/i }).first().click();
@@ -880,7 +987,7 @@ test.describe('Max-content advertisement boundary', () => {
         await screenshot(page, `${key}-edit-discarded`);
       });
 
-      await test.step('Replace the media with ten files and a new longest title — it is saved and an eleventh file is refused', async () => {
+      await test.step('Replace the media with ten files and a new longest title — the add button is hidden at ten and returns at nine, it is saved and an eleventh file is refused', async () => {
         await deleteAllGalleryItems(expect, overlay);
 
         const titleInput = overlay.getByTestId('advertisement-overlay-field-title').getByRole('textbox');
@@ -903,6 +1010,14 @@ test.describe('Max-content advertisement boundary', () => {
         await addGalleryVideo(overlay, YT_URL);
         await expect(page.getByTestId('notification-error').filter({ hasText: /Gallery is full|Галерея заповнена/ }).first()).toBeVisible();
         await closeNotification(page);
+        await expect(galleryItem(overlay)).toHaveCount(10);
+        await expect(uploadButton(overlay)).toHaveCount(0);
+        await expect(overlay.getByText(/Gallery 10 \/ 10|Галерея 10 \/ 10/)).toBeVisible();
+        await galleryItem(overlay).getByRole('button', { name: /^(remove|видалити): /i }).last().click();
+        await expect(galleryItem(overlay)).toHaveCount(9);
+        await expect(uploadButton(overlay)).toBeVisible();
+        await expect(overlay.getByText(/Gallery 9 \/ 10|Галерея 9 \/ 10/)).toBeVisible();
+        await addGalleryVideo(overlay, YT_URL);
         await expect(galleryItem(overlay)).toHaveCount(10);
 
         await saveAndWaitForIdle(page, expect, overlay, `${key}-edit`);
@@ -931,6 +1046,7 @@ test.describe('Max-content advertisement boundary', () => {
         await expect(card).toBeVisible();
         await expect(cardThumbnail(card).getByText('10', { exact: true })).toBeVisible();
         await expect(cardThumbnail(card).getByRole('img')).toHaveAttribute('src', /.+/);
+        await expect(cardThumbnail(card)).toHaveAccessibleDescription(/10 media files|Медіафайлів: 10/);
         await screenshot(page, `${key}-edit-list-updated`, card);
       });
 

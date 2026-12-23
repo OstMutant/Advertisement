@@ -12,13 +12,13 @@ import org.ost.platform.core.model.EntityType;
 
 import java.util.List;
 
-/** Builds attachment galleries for view, create and edit modes, and opens the media lightbox for an entity. */
+/** Builds attachment galleries for view, create and edit modes, and opens the media viewer for an entity. */
 @SpringComponent
 @RequiredArgsConstructor
 public class AttachmentGalleryService {
 
     private final ComponentFactory<AttachmentGallery> galleryFactory;
-    private final ComponentFactory<CardMediaLightbox> lightboxFactory;
+    private final ComponentFactory<MediaViewer>       mediaViewerFactory;
     private final AttachmentMediaService               attachmentMediaService;
 
     public Component buildGalleryForView(@NonNull EntityRef entity) {
@@ -39,11 +39,11 @@ public class AttachmentGalleryService {
         return new Handle(gallery);
     }
 
-    public void openMediaLightbox(@NonNull EntityRef entity) {
+    public void openMediaViewer(@NonNull EntityRef entity) {
         List<AttachmentItemDto> attachments =
                 attachmentMediaService.getByEntityId(entity.entityType(), entity.entityId());
         if (!attachments.isEmpty()) {
-            lightboxFactory.get().open(attachments, 0);
+            mediaViewerFactory.get().open(attachments, 0);
         }
     }
 

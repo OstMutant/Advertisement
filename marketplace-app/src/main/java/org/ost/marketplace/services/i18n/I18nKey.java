@@ -296,6 +296,7 @@ public enum I18nKey {
     ADVERTISEMENT_CARD_BUTTON_DELETE("advertisement.card.button.delete"),
     ADVERTISEMENT_CARD_BUTTON_SHARE("advertisement.card.button.share"),
     ADVERTISEMENT_CARD_THUMBNAIL_OPEN("advertisement.card.thumbnail.open"),
+    ADVERTISEMENT_CARD_THUMBNAIL_COUNT("advertisement.card.thumbnail.count"),
     ADVERTISEMENT_CARD_NOTIFICATION_MEDIA_UNAVAILABLE("advertisement.card.notification.media.unavailable"),
     ADVERTISEMENT_CARD_NOTIFICATION_LINK_COPIED("advertisement.card.notification.link.copied"),
 
@@ -306,8 +307,13 @@ public enum I18nKey {
     // === Attachment Gallery ===
     ATTACHMENT_GALLERY_TITLE("attachment.gallery.title"),
     ATTACHMENT_GALLERY_EMPTY("attachment.gallery.empty"),
+    ATTACHMENT_GALLERY_EMPTY_HINT("attachment.gallery.empty.hint"),
+    ATTACHMENT_GALLERY_COUNT("attachment.gallery.count"),
+    ATTACHMENT_GALLERY_ADD("attachment.gallery.add"),
     ATTACHMENT_GALLERY_UPLOAD_ERROR("attachment.gallery.upload.error"),
     ATTACHMENT_GALLERY_MAX_ITEMS("attachment.gallery.max.items"),
+    ATTACHMENT_GALLERY_FILE_TOO_LARGE("attachment.gallery.file.too.large"),
+    ATTACHMENT_GALLERY_FILE_TYPE("attachment.gallery.file.type"),
     ATTACHMENT_VIDEO_PLACEHOLDER("attachment.video.placeholder"),
     ATTACHMENT_VIDEO_INVALID("attachment.video.invalid"),
     ATTACHMENT_GALLERY_VIDEO_ERROR("attachment.gallery.video.error"),
@@ -318,6 +324,10 @@ public enum I18nKey {
     ATTACHMENT_LIGHTBOX_STRIP_LABEL("attachment.lightbox.strip.label"),
     ATTACHMENT_VIDEO_ADD_TOOLTIP("attachment.video.add.tooltip"),
     ATTACHMENT_GALLERY_REMOVE_TOOLTIP("attachment.gallery.remove.tooltip"),
+    ATTACHMENT_LIGHTBOX_POSITION("attachment.lightbox.position"),
+    ATTACHMENT_LIGHTBOX_PLAY("attachment.lightbox.play"),
+    ATTACHMENT_LIGHTBOX_OPEN_EXTERNAL("attachment.lightbox.open.external"),
+    ATTACHMENT_LIGHTBOX_LOAD_ERROR("attachment.lightbox.load.error"),
 
     // === Audit ===
     AUDIT_HISTORY_EMPTY("audit.history.empty"),
