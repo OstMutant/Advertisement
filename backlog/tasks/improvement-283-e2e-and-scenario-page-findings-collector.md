@@ -43,7 +43,8 @@ Each finding is checked first, then fixed or dropped; new findings are added as 
 ├─ 5. The sentence that spec 06 takes about 2 minutes to seed in `playwright.md`   ⬜
 ├─ 6. The cost of `--ux` (about 11% of a full run)   ⬜
 ├─ 7. The size of `playwright/pw-report/` on disk (64 MB against 800 KB in the container)   ⬜
-└─ 8. `runCrossUserMediaReplaceFlow` (`advertisement.flow.js`) removes its temp images only when its steps pass; a failed step leaves them in `/tmp`   ⬜
+├─ 8. `runCrossUserMediaReplaceFlow` (`advertisement.flow.js`) removes its temp images only when its steps pass; a failed step leaves them in `/tmp`   ⬜
+└─ 9. The header shifts when the logo arrives: the image has no reserved size (`HeaderBar.java:57`); seen on a slowed page load, to consider   ⬜
 ```
 
 ## Related

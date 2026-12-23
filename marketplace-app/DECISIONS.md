@@ -1539,6 +1539,7 @@ Concrete overlays implement abstract hooks: `saveConfig()`, `proceed()`, `afterD
 
 ## ADR-021: QuillEditor — custom Vaadin web component for rich-text editing
 **Status:** Accepted
+**Applied:** 1
 
 **Changed:** 2026-07-04
 

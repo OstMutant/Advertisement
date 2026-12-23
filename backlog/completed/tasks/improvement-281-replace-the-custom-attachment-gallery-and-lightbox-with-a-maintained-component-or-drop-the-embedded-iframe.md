@@ -191,135 +191,35 @@ The research covered the viewer and the gallery; a pass over the whole UI found 
 281 Replace the gallery and lightbox
 ├─ 1. Research (`/deep-research`: candidates, criteria, plans)   ✅ 2026-12-22 plan ready: our small viewer element, no new library; gaps found afterwards added (card cover, restore from history)
 ├─ 2. Decision with the owner   ✅ 2026-12-22 the five proposed answers taken; the decision records are written at 3.7
-├─ 3. Implementation (steps of the Execution plan below)   ⬜
-│   ├─ 3.1 Step 1: the `media-viewer` element and its Java class, prototype on the card path, checked against the four unmeasured risks   ◐ 2026-12-22 written, compiled, unit tests green; browser checks: 3 passed (focus stays inside on the photo and in the YouTube frame, Escape closes only the viewer and returns focus to the cover, element fields), 1 reported (notification over the viewer), 1 not done (autoplay on the real YouTube)
-│   ├─ 3.2 Step 2: the gallery (view and edit) on the new viewer and Vaadin's modular upload   ◐ 2026-12-23 parts 2.1 and 2.2 written, compiled, unit tests green (355); not seen in a browser, selectors `[dragover]` and `[disabled]` unconfirmed
-│   ├─ 3.3 Step 2b: the card cover (reserved space, lazy images, no video load up front, named badge)   ◐ 2026-12-23 written, compiled, unit tests green (355); not seen in a browser, Playwright after step 5
+├─ 3. Implementation (steps of the Execution plan below)   ✅ 2026-12-23
+│   ├─ 3.1 Step 1: the `media-viewer` element and its Java class, prototype on the card path, checked against the four unmeasured risks   ✅ 2026-12-23 covered by spec 05 and the full e2e; autoplay on the real YouTube not checked
+│   ├─ 3.2 Step 2: the gallery (view and edit) on the new viewer and Vaadin's modular upload   ✅ 2026-12-23 covered by unit tests, spec 05 and the full e2e
+│   ├─ 3.3 Step 2b: the card cover (reserved space, lazy images, no video load up front, named badge)   ✅ 2026-12-23 full e2e green; no shift and no video request before the click measured
 │   ├─ 3.4 Step 2c: restore of an older version into the form works on the new tiles and viewer   ✅ 2026-12-23 no production change: `loadFromSnapshotId` already goes through the new tile helpers; one test added (`AttachmentGalleryTest`, 17 tests green, 356 in the module); the browser check is in step 5
 │   ├─ 3.5 Steps 3 and 4: the call site checked, the old classes, styles and iframe handling removed   ✅ 2026-12-23 step 3: one caller, signature unchanged; step 4: 7 old classes, `card-lightbox.css`, 3 beans and the iframe method removed, `LightboxUtil` became `MediaItemUtil`, `openMediaLightbox` became `openMediaViewer`; unit tests green (356); stale names in rules, decision records and the map are left to step 6
-│   ├─ 3.6 Step 5: Playwright flows and the acceptance steps (Tab focus on every media type, the one-button embed step, Escape closes only the viewer)   ◐ 2026-12-23 5.1, 5.2 done; spec 05 third run after the upload-limit fix: 14 passed, 2 failed (the two longest-values tests, step add button returns at nine); open: the file list is not cleared after a batch of six files, see "Where the work stopped"; 5.4 screenshots not started
-│   ├─ 3.7 Step 6: decision records, rules and documentation (ADR-008 changed, ADR-009 retired, a new record for the viewer)   ⬜
-│   ├─ 3.8 Taken in from the UI template consistency audit: the empty state built by hand in the gallery (done by 3.2)   ⬜
-│   ├─ 3.9 Taken in from improvement-280 node 2.12: the focus gap of the YouTube lightbox (closed by 3.1, accepted by 3.6)   ⬜
-│   └─ 3.10 Taken in from improvement-096 phase 2: the gallery grid wrap and the viewer fit to the screen (done by 3.2 and 3.1)   ⬜
-└─ 4. Closing the task (Operational notes, full suite, move to completed with the mockup page, BACKLOG row, archive, counters)   ⬜
+│   ├─ 3.6 Step 5: Playwright flows and the acceptance steps (Tab focus on every media type, the one-button embed step, Escape closes only the viewer)   ✅ 2026-12-23 spec 05 16 passed, lint 0 errors, full e2e 93 passed and 6 skipped
+│   ├─ 3.7 Step 6: decision records, rules and documentation (ADR-008 changed, ADR-009 superseded, a new record for the viewer)   ✅ 2026-12-23 ADR-109 added, ADR-009 marked superseded by it, ADR-008 name fixed; documents and comments synchronised
+│   ├─ 3.8 Taken in from the UI template consistency audit: the empty state built by hand in the gallery (done by 3.2)   ✅ 2026-12-23 done by 3.2
+│   ├─ 3.9 Taken in from improvement-280 node 2.12: the focus gap of the YouTube lightbox (closed by 3.1, accepted by 3.6)   ✅ 2026-12-23 closed by 3.1, accepted by 3.6
+│   ├─ 3.10 Taken in from improvement-096 phase 2: the gallery grid wrap and the viewer fit to the screen (done by 3.2 and 3.1)   ✅ 2026-12-23 done by 3.2 and 3.1
+│   └─ 3.11 Fixes after the deep review and the code review   ✅ 2026-12-23 8 non-document findings fixed, documents by the synchronisation
+└─ 4. Closing the task (Operational notes, full suite, move to completed with the mockup page, BACKLOG row, archive, counters)   ✅ 2026-12-23 moved to completed, BACKLOG, archive and counters updated
 ```
 
-## Where the work stopped (2026-12-23, for the next session)
+## Where the work stopped (2026-12-23)
 
-Read this first in a new session. Re-read `.claude/rules.md`, `/app/CLAUDE.md`, `.claude/rules/scripts.md` and `.claude/rules/playwright.md` before acting; every action needs its own plan and a literal question (Approval Rule); plan review before each plan, ONE code review when the whole task is done; never commit without "зроби коміт"; reply to the owner in Ukrainian.
+The task is closed. Unit and integration tests pass (integration 1721, 0 failures); the full
+`e2e --full --ux` run: 93 passed, 6 skipped.
 
-**State of the tree.** Nothing is committed since the last commit of the gallery research. Everything is staged (`git status --short`). No temporary probe file exists (`playwright/e2e/zz-*` must stay absent and never be added). The stand (`marketplace-app` container) runs the code with the upload-limit fix, database reset at 15:22. Build and unit tests with the fix: 359 tests, 0 failures (`AttachmentGalleryTest`: 20).
+Not checked: autoplay on the real YouTube; focus return after a mouse open in Safari; an automated
+check that an uploaded video is paused on a slide change.
 
-**What the upload-limit fix is (option A, decided after a plan review).** Tiles are the only record of the gallery; the rows of Vaadin's `UploadFileList` are transient progress. In `AttachmentGallery`: `tempFileSet` removed, `maxFiles = max(0, 10 - totalItemCount())`, `onAllFinished()` clears the list when `!uploadManager.isUploading()`, `onFileRejected(reason)` notifies by reason (new keys `ATTACHMENT_GALLERY_FILE_TOO_LARGE`, `ATTACHMENT_GALLERY_FILE_TYPE`), the silent over-limit discard notifies, the `clearFileList()` of the error branch is gone. The branch `else if (entityId != null)` of `handleUploadRequest` (with `changedInPlace`) looks unreachable and was deliberately left; the owner has not decided about it.
-
-**Result of the third run of spec 05 (`--full --ux`, 15:26-15:32): 14 passed, 2 failed** (the English and the Ukrainian "longest values" tests, line 949: `uploadButton(overlay)` not visible after one tile is removed from ten). The failure screenshots show: the rows of the three PNG files are gone (the clearing works for single-file uploads), but the six rows `vid1.webm` ... `vid6.webm` stay after the batch of six videos (the test uploads them in one `setInputFiles` call, spec line ~937), so the manager still counts nine rows and the add button stays disabled and hidden.
-
-**The open question (not measured yet).** After a batch of several files either (1) `AllFinishedEvent` does not fire, or (2) it fires while `uploadManager.isUploading()` still returns true, so the guard skips the clearing. The fix depends on which. Do not guess; do not tune the test.
-
-**Measured (temporary probe, deleted).** A batch of six files that leaves the gallery at eight tiles is cleared (the server answers `all-finished` with `clearFileList`); a batch that fills the gallery to ten is not (no `clearFileList` in the answer, two rows stay). So the batch size is not the cause, the full gallery is. Bytecode of `UploadManager` 25.3.5: the `all-finished` listener sits on the connector element with the default disabled-update mode, and `setEnabled(false)` disables that same element, so Flow drops the event once `updateUploadLimit()` has disabled the manager. The same holds for `file-reject` and `file-remove`.
-
-**Fix chosen after a plan review (variant F).** Never call `uploadManager.setEnabled`. Never call server `setEnabled` on the drop zone: it wraps the body with the tiles, so every tile button would be disabled and the gallery locked at ten. `updateUploadLimit()`: `uploadButton.setEnabled(!full)`, `dropZone.getElement().setProperty("disabled", full)` (browser only), `setMaxFiles(max(0, 10 - total))` only when `!uploadManager.isUploading()` (shrinking it mid-batch makes `startUpload` throw); `onAllFinished()` when idle calls `clearFileList()` and `updateUploadLimit()`. The button is kept in a field and nulled in `removeEditControlsIfPresent()`. The unit test proves with real components that tile buttons stay enabled at ten. To check in a browser at ten items: a drop is ignored, remove works, the add button returns. The server-side discard of an over-limit upload stays the real guard (`maxFiles` 0 means unlimited). Rejected: listener on the internal connector element (needs package-private internals); clearing the list from another place (drops queued files); no limit on the drop zone (uploads files only to discard them); drop zone around the add tile only (loses drop anywhere).
-
-**Result of variant F (verified).** Build and unit tests: 361, 0 failures. Stand rebuilt, spec 05 `--full --ux`: 16 passed, lint 0 errors and 1 allowed warning. The upload-limit defect is closed. Seen on the screenshots, open: (1) the label of the add tile is cut to "Add photo…"; (2) the screenshots of slides 2 and 3 of the large view show the slide off centre, probably taken mid-scroll, the final position is not verified; (3) a video tile without a poster shows two play icons over each other (the overlay icon existed before this task, the placeholder was not compared). Next-steps item 1 and 2 below (probe and fix) are done.
-
-**Polish plan (done 2026-12-23).** (1) Label: `.attachment-gallery__add vaadin-upload-button { --vaadin-button-label-wrap: normal; text-align: center; }` (the Vaadin property the project already uses, not `::part`). (2) Double play icon in two places: one predicate `MediaItemUtil.hasOwnPoster(contentType)` (images and YouTube; false for uploaded and Vimeo video, which get the placeholder with its own triangle); the tile adds the overlay icon only for a video with its own poster; `MediaViewer.Item` gets `ownPoster`, and the facade of a clip without one draws no image (black background and the play button), the strip keeps the placeholder. Test in `AttachmentGalleryTest`: overlay icon for YouTube only among YouTube, Vimeo and MP4, and `ownPoster` of the viewer items. (3) Spec: `lightboxSlide(page, n)` in `attachment.flow.js` (role `group`, name `n of N` / `n з N`; the file header updated) and `expect(...).toBeInViewport({ ratio: 0.99 })` on the SLIDE before every large-view screenshot (spec `05` and `openLightboxAndNavigate`, first item included); plus a check that the add button's label part is not cut (`scrollWidth <= clientWidth` through `evaluate` on the role locator, no raw locator). If the slide check fails, it is a real defect with its own plan.
-
-**After the polish.** 363 unit tests, 0 failures; spec 05 `--full --ux`: 15 passed, 1 flaky (passed on retry). The label wraps, a video tile has one icon, the slides are centred. Open: the flaky step "gallery focus frame" got outline-width 3px (an unfocused button) while the failure screenshot shows the frame on the third tile, the one the viewer was opened from. Hypothesis, not proven: the `close` event of the dialog arrives after the test has moved focus and `__onClose` calls `opener.focus()` unconditionally (`media-viewer.js:261`), stealing it back. Next: a temporary probe logging focus events with call stacks around closing the viewer, then a plan; no change to the test.
-
-**Focus defect proven (temporary probe, deleted): 1 bad run of 40.** The native dialog already returns focus to the opener synchronously inside `dialog.close()`; the `close` event follows later (about 44 ms in the baseline) and `__onClose` then calls `opener.focus()` again, stealing focus that has moved in between. **Focus fix done 2026-12-23.** The browser's own focus return is kept, the second one is removed. Rejected: keeping the call behind a "focus is lost" guard (does nothing after a native return, cannot help where the native one fails) and changing the test (hides the defect). Haiku edits two files:
-
-- `media-viewer.js`: delete `this.__opener = document.activeElement;` in `open()` and `if (this.__opener && this.__opener.isConnected) this.__opener.focus();` in `__onClose()`; the header line "Outputs" ends: "dispatches a close event once the dialog has closed; the browser itself returns the focus to the element that opened it."
-- Spec 05, the close in the video step (`lightboxClose(page).click()` after `expectTabFocusStaysInLightbox`) becomes: inside one `evaluate` on the close button add a one-time `close` listener on `media-viewer`, click, focus the first `.attachment-gallery__open`, resolve on the event; then `await expect(galleryOpenButton(galleryItem(page).nth(0))).toBeFocused();`, keeping the `toBeHidden` check.
-- Spec 05, focus returns to the opener: after the close in the arrow-key step `await expect(galleryOpenButton(galleryItem(page).nth(1))).toBeFocused();`; after Escape in the large-media-view test `await expect(cardThumbnail(cardByTitle(page, title).first())).toBeFocused();`; after Escape in the longest-values form step `await expect(galleryOpenButton(galleryItem(overlay).nth(0))).toBeFocused();`.
-- Spec 05 titles: the three tests and four steps that gain checks name them.
-
-Order: spec 05 `--full --ux` on the stand still running the old code (the video-step check must fail), then `deploy-and-run.sh --reset-only-db`, spec 05 again, lint (one warning allowed, one already used). Safari does not focus a button on a mouse click, so after a mouse open neither the old nor the new code returns focus there; not tested in Safari. Step 6 also fixes "the card lightbox" in `playwright/DECISIONS.md`.
-
-Measured: on the old stand spec 05 failed only at the new video-step focus check, on both attempts (15 passed); after the rebuild 16 passed, no flaky; lint 0 errors, 1 warning that was there before.
-
-**Next steps, each with its own plan and approval.**
-1. Probe (temporary spec `playwright/e2e/zz-upload-batch-check.spec.js`, a Sonnet agent, deleted afterwards, never `git add`ed): on one edit form upload a single file, then a batch of six videos; after each print the number of rows in the file list, `max-files-reached` of the add button and drop zone, and whether `all-finished`/`upload-success` reach the client (a listener through `page.evaluate`). Run with `bash scripts/activity-monitor.sh -- scripts/playwright.sh zz-upload-batch-check --ux` in the background; the app code is not changed by the probe.
-2. Plan (with plan review) for the fix by what the probe shows; then build and unit tests (`bash scripts/build-and-test.sh --unit --no-integration --sandbox`), stand rebuild (`bash scripts/deploy-and-run.sh --reset-only-db`), spec 05 `--full --ux` (expected 16 passed), lint (`scripts/playwright.sh --lint`, one warning is allowed and is not ours).
-3. Part 5.4: read the screenshots of the viewer states and the edit grid with `/screenshots` (own plan); no-shift check of the card cover on a throttled network.
-4. Step 6: decision records through `/record-decision` (change the attachment decision on the embed handling, retire the one on the old lightbox viewer, a new record for the viewer including the limit that Escape pressed inside a cross-origin frame does not reach the page, measured in Chromium only, and that `__stopMedia` is no longer covered by e2e), fix the stale names listed in Step 6, `/sync-docs`, the architecture map generator once at the end.
-5. Definition of Done: `build-and-test --unit --integration --sandbox`, `e2e --full --ux`, then ONE code review, then close the task (counters, archive, completed folder).
-
-### Fix plan for the two reviews (2026-12-23, reviewed, awaiting approval)
-
-Deep review and code review of the uncommitted changes: 9 findings, 1 important, 8 small; the stale class names in documents stay in step 6. No new task files. No second code review. The plan review found that the first draft broke the spec (a second embed gives a second play button, `inert` does not hide it from role queries) and that a guard on the observer could leave the wrong slide current (an ignored crossing is never reported again); both are fixed below.
-
-1. `media-viewer.js`, smooth scroll overwrites the current slide (read in code, not yet reproduced). The `IntersectionObserver` is replaced by the scroll position. Rejected: a guard on the observer; choosing the slide only on `scrollend` (counter lags during a swipe, missing in Safari before 26.2).
-   - `open()`: add `this.__target = null;` before `__render()`, remove `this.__observeSlides();`. `__onClose()`: remove `this.__observer.disconnect();`. Delete `__observeSlides()`.
-   - `__render()`, after the track is created: `this.__track.addEventListener('scroll', () => this.__onScroll(), { passive: true });`, the same for `'scrollend'`, and `for (const type of ['pointerdown', 'wheel', 'touchstart']) this.__track.addEventListener(type, () => { this.__target = null; }, { passive: true });`
-   - `__goTo()`, before scrolling: `if (index !== this.__current) this.__target = index;`
-   - new method, comment `// The slide in view becomes current; while a chosen slide is on its way, the ones passed are ignored.`:
-     `__onScroll() { const index = Math.round(this.__track.scrollLeft / this.__track.clientWidth); if (this.__target !== null && index !== this.__target) return; this.__target = null; this.__select(index); }` (one statement per line in the file)
-   - the file header's "Uses" line names scroll events instead of IntersectionObserver.
-2. `media-viewer.js`, `withAutoplay` puts the parameter inside a `#` fragment: `const address = new URL(url, document.baseURI); address.search = address.search ? `${address.search}&autoplay=1` : 'autoplay=1'; return address.toString();`
-3. `messages_uk.properties`: `advertisement.card.thumbnail.count=Медіафайлів: {0}`; the two spec regexes become `/3 media files|Медіафайлів: 3/` and `/10 media files|Медіафайлів: 10/`.
-4. `_flows/attachment.flow.js`: `lightboxPlay = (page, n) => lightboxSlide(page, n).getByRole(...)` (declared after `lightboxSlide`, same name pattern); spec calls become `lightboxPlay(page, 1)`. The comment above `lightboxSlide` says: hidden slides are inert but still found by role, so a control is looked up inside its slide. Header: delete the sentence about a second viewer of a single attachment.
-5. Spec 05, test "large media view": `const VIMEO_URL = 'https://player.vimeo.com/video/1#t=30s';`, route `https://player.vimeo.com/video/**` fulfilled with an empty page; in the create step `addGalleryVideo(ov, VIMEO_URL)` after the WebM, `galleryItem(ov).nth(3).waitFor()`, screenshot `lightbox-form-four-media`; strip count 4, the texts "three thumbnails", the strip comment and the file header lines name the fourth item; title adds "jumping and pressing the arrows mark no thumbnail passed on the way, a second clip starts with its time mark kept". New steps right after the viewer opens, ending on the first thumbnail:
-   - jump: a `MutationObserver` on the dialog (`subtree`, `attributeFilter: ['aria-current']`) pushes the `aria-label` of each button set to `'true'` into `window.__marked`; click thumbnail 4; slide 4 in viewport (ratio 0.99); `__marked` equals [label 4]; `lightboxPlay(page, 4)` click; iframe `src` equals `https://player.vimeo.com/video/1?autoplay=1#t=30s`.
-   - arrows: click thumbnail 1, slide 1 in viewport, empty `__marked`, press `ArrowRight` twice; slide 3 in viewport; `__marked` equals [label 2, label 3].
-   - interrupted jump: click thumbnail 1, slide 1 in viewport; `lightboxSlide(page, 1).evaluate` in one task: click thumbnail 4 (remembered before via `lightboxThumb(page, 3).evaluate`), dispatch `pointerdown` (bubbling) on the slide, `slide.parentElement.scrollTo({ left: slide.offsetWidth * 2, behavior: 'instant' })`; slide 3 in viewport and thumbnail 3 `aria-current="true"`; then click thumbnail 1.
-6. Spec 05, video step of the first test: before the viewer opens, `await galleryOpenButton(galleryItem(page).nth(0)).evaluate(el => { window.__otherTile = el; });`, and the close evaluate calls `window.__otherTile.focus()` instead of the raw selector.
-7. `AttachmentGalleryTest`: delete `deletingTheLastSavedItem_showsTheEmptyState`.
-8. This file (main thread): a new tree node 3.11 for the review fixes; node 3.6 shows the current state; `adrs_referenced: ADR-021 (marketplace-app), ADR-008 (attachment-spring-boot-starter), ADR-001 (playwright)`; Coverage lines, Agent calls, signal ratio and angle yield of the two reviews and of the plan reviews.
-
-Executor: Haiku for 1-7. Order: spec and flow edits, spec 05 on the stand with the old code (the jump step must fail), then code edits, `build-and-test --unit`, `deploy-and-run.sh --reset-only-db`, spec 05 `--full --ux`, lint.
-
-### Documentation sync and closing (2026-12-23, reviewed, awaiting approval)
-
-`/sync-docs task improvement-281`: the changed files of the three commits that name the task, three Haiku
-audits, a search for removed class names, one plan review (10 findings; each checked against the code).
-Dropped after the check: the `LocaleTranslationForm` and `embedSandbox` comments (both already allowed),
-the five `UserProfileService` cross-references (accurate), the spec 03 `settings.flow` and flow line 705 lines.
-
-#### A. Comments and headers (Haiku)
-
-- `MarketplaceUiConfiguration` Javadoc: "Registers the UI component factories for audit, attachment and query components, and the query ValidationService."
-- `AttachmentGallery`, above `uploadButton.setEnabled(!full);`: `// The manager stays enabled: Flow drops all-finished of a disabled one and the file list is never cleared`
-- `AttachmentMediaService` class Javadoc ends after `({@link AttachmentAuditPort}).`; the divider becomes `gallery commit, discard, delete, snapshot and restore`.
-- `TextNormalizationUtilTest` Javadoc: "Tests that TextNormalizationUtil strips the whitespace at both ends of a text, keeps the inner whitespace, and keeps an absent optional text absent."
-- Spec 03 header `Input`: fixtures add `runId`, `moderatorAccount`; `_helpers` add `accountOverlay`, `breadcrumbBack`, `dismissNotification`.
-- Spec 05 header: `_helpers` add `cancelButton`, `overlayCardHeader`, `categoryChips`, `cityChips`, `assertInSitemap`; flows add `./_flows/filter.flow`; "JSON-LD" removed from both places (no test checks it); the create test names the keyboard focus checks (Tab stays in the large view, Escape closes only it, focus returns to the opened picture); the large-view test reads "a wrong video address shows an error, the YouTube clip starts only after its play button, switching to the picture removes the clip, the video leaves the view, Escape returns focus to the card cover, a second (Vimeo) clip, no thumbnail passed on the way is marked, an interrupted jump keeps the thumbnail of the slide in view"; the long-description test reads "activity diff shows all fields with a collapsible value, truncated card, collapsible value in the timeline".
-- `advertisement.flow.js`: `Uses` adds `breadcrumbBack`, `cancelButton`, `overlayCardHeader`; `Input` adds `advertisementOverlay` (03), `advertisementOverlay` and `contactPhoneButton` (04), and for 05 `runEditAdvertisementFieldsFlow`, `cardThumbnail`, `galleryItem`, `galleryOpenButton`, `uploadButton`, `addGalleryVideo`, `advertisementOverlay`, `quillEditor`, `adKindBadge`; `saveAndWaitForIdle` adds "then takes a screenshot named with the prefix"; the create flow ends "and a single history entry with no restore button"; the fields flow reads "Adds a category and removes it again, then sets the city and the listing type, each as a saved edit with its own activity-diff assertion, then verifies the view overlay and the card reflect the city and listing type."; the cross-user flow ends "Removes its two temp image files once the steps pass; a failed step leaves them."
-
-#### B. Documents (main thread)
-
-- `.claude/rules/attachment-spring-boot-starter.md`: `CardMediaLightbox` becomes `MediaViewer`.
-- `.claude/rules/playwright.md`: the `IFrame.setSrc()` line is deleted (no `IFrame` is left in the application).
-- `.claude/rules/marketplace-orchestrator.md`: "`UserProfileService` (the name, at profile save and at sign-up)".
-- `marketplace-orchestrator/README.md` "What it provides": "Plain utilities (`org.ost.orchestrator.util`) and the exception types the services throw (`org.ost.orchestrator.exception`)."
-- `marketplace-app/README.md`: "Attachment gallery and media viewer UI".
-- `playwright/DECISIONS.md:188`: the parenthesis names only the confirm dialog, plus "The media viewer is a native dialog with a box and is checked on the dialog itself."; `Verified` stamp.
-- Drift with a `Verified` stamp: attachment ADR-008 ("set by `media-viewer.js` from the string `MediaItemUtil.embedSandbox` returns"), ADR-001 ("the attachment UI components moved"), ADR-015 ("the upload button's client-side `accept`"), platform-commons `DECISIONS.md:121` ("the client-side upload picker (marketplace-app)").
-- `marketplace-app/DECISIONS.md:2722`: the obsolete bullet about the lightbox beans is removed, with `Changed` and a `History` line. Lines 735 and 2789 stay: they are past evidence of their records.
-- Tasks 017 and 021: the constants are in `AttachmentLimits`. Task 055: the findings about deleted classes, the direct `Notification.show` and the Facebook hint are removed, the empty-state count corrected. Task 129: names the media viewer, the `.card-lightbox__*` lines go. Task 283 node 2: the pictures are now `large-view-*`; closed only after looking at the new picture.
-
-#### C. Records through `/record-decision`, each draft shown first
-
-- attachment ADR-009 retired (the commit message lists it);
-- new record in `marketplace-app/DECISIONS.md`: own viewer on a native `<dialog>`, the rejected candidates, Tab kept inside, focus returned by the browser, Escape inside a cross-origin frame does not reach the viewer (measured in Chromium only), video pause on slide change not covered by e2e.
-
-#### D. Last
-
-Architecture map generator and ADR index once. Temp-file leak of `runCrossUserMediaReplaceFlow`: added to
-improvement-283 as a new node (needs the owner's yes).
-
-#### E. Closing (each step with its own approval)
-
-This file brought up to date (node statuses, node 3.11, "Where the work stopped", operational notes with
-Coverage, Commands used, `adrs_referenced`); the no-shift check of the card cover; `build-and-test --unit
---integration --sandbox` and `e2e --full --ux`; move the task and the mockup to completed, BACKLOG row,
-archive line, `Applied` and command counters, links in tasks 096, 055 and 284; commit on request.
-
-Not checked: CSS headers (no header shape for CSS); the bodies of specs 03 and 05 were spot-checked only.
-
-**Operational notes still to add** to "Agent calls": probe-writing agent (Sonnet, 68523 tokens, 4 tool uses, 68 s); plan review of the upload-limit fix options (plan-approval-reviewer, 128318 tokens, 24 tool uses, 289 s); upload-limit fix (Sonnet, 87131 tokens, 6 tool uses, 68 s); the plan review before the probe; focus-probe run (Sonnet); plan review of the focus fix (plan-approval-reviewer, 208747 tokens, 46 tool uses, 190 s); focus fix edits (Haiku, 80990 tokens, 21 tool uses, 69 s).
-
-**Session note.** The session that wrote this ran an older Claude Code binary (the container auto-updated at 15:34, the running process did not follow). A new session gives the current model alias; `claude --resume` in a new process is enough.
+**Card cover measured (2026-12-23).** A temporary probe on the running stand, Chromium, not signed
+in, images and media delayed by 6 s: the cover, the title and the neighbouring cards moved by 0 px
+(1280 and 390 px wide; photo and YouTube covers), and with `aspect-ratio` removed the same probe saw
+the shift. Before any click there was no video, player or iframe request; an uploaded video shows a
+tile without a request. Providers cards on the first page show no cover. Not checked: other browsers,
+signed-in views, a broken image.
 
 ## Execution plan
 
@@ -860,20 +760,20 @@ Level: 0 is a direct source, 1 and 2 are reached by following references when so
 
 - [`improvement-281-gallery-mockup.html`](improvement-281-gallery-mockup.html) — the picture of the result, before and after.
 
-- [improvement-280](../completed/tasks/improvement-280-outside-review-remarks-tab-switch-deleted-author-og-cache-restore-privilege-check.md) node 2.12: the focus gap of the YouTube lightbox, reproduced there, moved here.
-- [improvement-055](improvement-055-ui-vaadin-template-consistency-audit.md): the source of the empty-state and lightbox template items taken in (3.6). Two other gallery items of its July findings no longer hold: the direct notification call is gone and no Facebook text was found in the video input hint.
-- [improvement-096](improvement-096-responsive-mobile-adaptation-pass.md): phase 2 covers the gallery grid wrap and the lightbox fit to the viewport; the gallery styles change here, so the two are to be agreed.
-- [improvement-129](improvement-129-marketplace-feed-modernization.md): the in-card image carousel is an idea of the feed modernization.
-- [improvement-277](../completed/tasks/improvement-277-e2e-test-ids-and-test-code-refactoring.md) and [improvement-279](improvement-279-e2e-test-refactoring-and-selective-runs.md): the Playwright lightbox flows it touches.
+- [improvement-280](improvement-280-outside-review-remarks-tab-switch-deleted-author-og-cache-restore-privilege-check.md) node 2.12: the focus gap of the YouTube lightbox, reproduced there, moved here.
+- [improvement-055](../../tasks/improvement-055-ui-vaadin-template-consistency-audit.md): the source of the empty-state and lightbox template items taken in (3.6). Two other gallery items of its July findings no longer hold: the direct notification call is gone and no Facebook text was found in the video input hint.
+- [improvement-096](../../tasks/improvement-096-responsive-mobile-adaptation-pass.md): phase 2 covers the gallery grid wrap and the lightbox fit to the viewport; the gallery styles change here, so the two are to be agreed.
+- [improvement-129](../../tasks/improvement-129-marketplace-feed-modernization.md): the in-card image carousel is an idea of the feed modernization.
+- [improvement-277](improvement-277-e2e-test-ids-and-test-code-refactoring.md) and [improvement-279](improvement-279-e2e-test-refactoring-and-selective-runs.md): the Playwright lightbox flows it touches.
 - Decision records of the attachment starter on the iframe sandbox attribute and the patching of the iframe address; they change if the iframe goes.
 - Sources read: [Vaadin 25.4 release](https://vaadin.com/blog/vaadin-25-4-release), [Splide Add-on](https://vaadin.com/directory/component/splide-addon), [focus-trap demo](https://focus-trap.github.io/focus-trap) (a focusable element before and after an iframe), [WAI-ARIA APG modal dialog](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/), [WCAG No Keyboard Trap](https://www.w3.org/TR/UNDERSTANDING-WCAG20/keyboard-operation-trapping.html), [axe aria-hidden-focus](https://dequeuniversity.com/rules/axe/html/4.10/aria-hidden-focus).
 - Pointers from a search, not read at the source: [lightbox libraries compared](https://npm-compare.com/glightbox,lightbox2,lightgallery,magnific-popup,photoswipe,viewerjs), [Vaadin Add-on Directory](https://vaadin.com/directory-help).
 
 ## Operational notes
-- token_cost_review: 1182884
+- token_cost_review: 2483605
 - token_cost_research: 173601
 - token_cost_verification: n/a
-- review_signal_ratio: n/a
+- review_signal_ratio: 9/9
 - context_loading_task_type: n/a
 - context_loading_consulted: n/a
 - context_loading_matched: n/a
@@ -881,7 +781,7 @@ Level: 0 is a direct source, 1 and 2 are reached by following references when so
 - flows_chosen: n/a
 - flows_matched: n/a
 - haiku_decomposition_used: yes
-- haiku_decomposition_dispatch_count: 4
+- haiku_decomposition_dispatch_count: 11
 - haiku_decomposition_rework_needed: 0
 - adrs_referenced: ADR-021 (marketplace-app), ADR-008 (attachment-spring-boot-starter), ADR-001 (playwright), ADR-109 (marketplace-app)
 
@@ -916,6 +816,25 @@ Level: 0 is a direct source, 1 and 2 are reached by following references when so
 - viewer focus probe | subagent_type=general-purpose (model sonnet) | tokens=96674 | tool_uses=7 | duration_s=67 | mode=background | batch=solo
 - plan review of step 2c | subagent_type=plan-approval-reviewer | tokens=119681 | tool_uses=15 | duration_s=82 | mode=background | batch=solo
 - snapshot test, step 2c | subagent_type=general-purpose (model sonnet) | tokens=70588 | tool_uses=6 | duration_s=44 | mode=background | batch=solo
+- plan review of the focus fix | subagent_type=plan-approval-reviewer | tokens=208747 | tool_uses=46 | duration_s=190 | mode=background | batch=solo
+- focus fix edits | subagent_type=general-purpose (model haiku) | tokens=80990 | tool_uses=21 | duration_s=69 | mode=background | batch=solo
+- deep review of the uncommitted changes | subagent_type=deep-review-orchestrator | tokens=73066 | tool_uses=16 | duration_s=458 | mode=background | batch=solo
+- plan review of the review fixes | subagent_type=plan-approval-reviewer | tokens=236977 | tool_uses=45 | duration_s=252 | mode=background | batch=solo
+- review fix edits | subagent_type=general-purpose (model haiku) | tokens=98462 | tool_uses=33 | duration_s=109 | mode=background | batch=solo
+- audit of application comments | subagent_type=general-purpose (model haiku) | tokens=161998 | tool_uses=30 | duration_s=962 | mode=background | batch=sync-audit
+- audit of orchestrator comments | subagent_type=general-purpose (model haiku) | tokens=120344 | tool_uses=15 | duration_s=963 | mode=background | batch=sync-audit
+- audit of flows and starter comments | subagent_type=general-purpose (model haiku) | tokens=174019 | tool_uses=30 | duration_s=970 | mode=background | batch=sync-audit
+- plan review of the documentation synchronisation | subagent_type=plan-approval-reviewer | tokens=303027 | tool_uses=83 | duration_s=434 | mode=background | batch=solo
+- comment and header fixes | subagent_type=general-purpose (model haiku) | tokens=121905 | tool_uses=36 | duration_s=229 | mode=background | batch=solo
+- card cover measurement | subagent_type=general-purpose (model sonnet) | tokens=105904 | tool_uses=20 | duration_s=233 | mode=background | batch=solo
 
 ### Commands used
 - /deep-research | uses=1 | failed=0 | note=found that a small own viewer on the native dialog beats the libraries; missed the restore of an older version into the form and the card cover, found afterwards by reading the whole UI
+- /code-review | uses=1 | failed=0 | note=found that a smooth scroll overwrote the current slide
+- /deep-review | uses=1 | failed=0 | note=5 confirmed findings, stale names and duplication
+- /sync-docs task improvement-281 | uses=1 | failed=0 | note=fixed comments, rules, READMEs and records
+- /record-decision | uses=1 | failed=0 | note=new record, the old one marked superseded
+
+### Coverage
+- review | scope=uncommitted changes, 20 files (deep review and code review) | in_scope=20 | covered=20 | not_covered=0 | not_covered_list=none | confirmed=9 | rejected=0 | corrected=0 | level=n/a
+- sync-docs | scope=task improvement-281 | in_scope=44 | covered=38 | not_covered=6 | not_covered_list=four CSS files (no header shape); test bodies of specs 03 and 05 (spot-checked) | confirmed=n/a | rejected=n/a | corrected=20 | level=n/a

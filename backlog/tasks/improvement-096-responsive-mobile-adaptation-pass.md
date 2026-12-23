@@ -38,7 +38,7 @@ later phase has regression coverage):
    single-column, filter panel stacking, pagination bar compaction.
 3. **Phase 2 — overlays:** advertisement view/edit overlay single-column stacking, gallery grid
    wrap, lightbox fit-to-viewport.
-   The gallery grid wrap and the viewer fit to the screen are done in [improvement-281](improvement-281-replace-the-custom-attachment-gallery-and-lightbox-with-a-maintained-component-or-drop-the-embedded-iframe.md) (node 3.10); the rest of this phase stays here.
+   The gallery grid wrap and the viewer fit to the screen are done in [improvement-281](../completed/tasks/improvement-281-replace-the-custom-attachment-gallery-and-lightbox-with-a-maintained-component-or-drop-the-embedded-iframe.md) (node 3.10); the rest of this phase stays here.
 4. **Phase 3 — admin surfaces (lower priority, admins are desktop-first):** users grid column
    priority/collapse, timeline feed, reference data view.
 

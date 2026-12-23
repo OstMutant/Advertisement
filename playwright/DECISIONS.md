@@ -111,7 +111,7 @@ already uses.
 
 **Verified:** 2026-12-17
 
-**Applied:** 2
+**Applied:** 3
 
 **Context:** Vaadin's Shadow DOM makes CSS-class selectors fragile and theme-dependent.
 A CSS class is styling, not a contract: renaming one breaks tests that never cared about

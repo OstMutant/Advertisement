@@ -141,6 +141,7 @@ and applies to bots, workflows, or service accounts.
 
 ## ADR-008: IFrame sandbox attribute on all video embeds
 **Status:** Accepted
+**Applied:** 1
 **Verified:** 2026-12-23
 
 **Context:** Without `sandbox`, the embedded iframe has unrestricted browser capabilities.
