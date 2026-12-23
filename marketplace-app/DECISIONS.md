@@ -2,6 +2,40 @@
 
 ---
 
+## ADR-109: Own `media-viewer` web component on a native `<dialog>` for the attachment viewer
+
+**Status:** Accepted
+**Applied:** 1
+**Also affects:** attachment-spring-boot-starter
+
+**Context:** The card and the gallery had two different hand-built viewers. The keyboard left the
+card viewer from inside the YouTube player, and media was switched by JavaScript strings sent from
+the server.
+
+**Decision:** One viewer for every entry point: the `media-viewer` element (`media-viewer.js`) with
+its Java class `MediaViewer`, the pattern of ADR-021, with no new library. It uses the browser's
+modal `<dialog>` and scroll-snap swipe, and shows an embedded clip as a preview until it is clicked.
+Tab is kept inside the dialog. The browser itself returns the focus to the opener; the element adds
+no focus call, which would run on the later `close` event and take the focus back.
+
+**Consequences:** Escape pressed while the focus is inside a cross-origin frame does not reach the
+viewer (measured in Chromium only); Tab leaves the frame to the viewer's controls, so there is no
+keyboard trap. No automated test checks that an uploaded video is paused when the slide changes.
+
+**Rejected alternatives:**
+- One viewer tidied up on Vaadin components only: keeps the JavaScript strings, no swipe, a server
+  round trip per item.
+- PhotoSwipe: needs the width and height of every photo in advance, which are not stored; video and
+  YouTube are hand-made anyway.
+- GLightbox: loads its video player from an outside site at run time.
+- Splide add-on for Vaadin: a carousel, not a viewer; its library had no release since 2022.
+- Vaadin 25.4 Video: a player for uploaded videos only.
+- lightGallery, Fancybox: paid or GPL licence.
+- No embedded player: sends people away from the site.
+- An explicit focus call after closing: steals the focus from where it has moved.
+
+---
+
 ## ADR-108: A deleted advertisement is restored by a moderator from the history, with its photos found by the moment of deletion
 
 **Status:** Accepted
@@ -2661,6 +2695,7 @@ advertisement/taxon.
 ## ADR-052: Leaf UI components converted from `@SpringComponent` prototype beans to plain classes
 
 **Status:** Accepted
+**Changed:** 2026-12-23
 
 **Context:** Many leaf UI components (`UiPrimaryButton`, `UiTertiaryButton`, `UiIconButton`,
 `DeleteActionButton`, `EditActionButton`, `OverlayBreadcrumbBackButton`, `UiTextField`,
@@ -2719,15 +2754,14 @@ app.
 - `MarketplaceUiConfiguration`/`ComponentFactoryConfig` no longer carry a `@Bean` for any of the
   converted types; `userPickerFieldFactory` stays (`UserPickerField` is a `CustomField` with a
   real dialog/grid dependency, not a leaf widget, and stayed out of scope).
-- If the attachment-lightbox family (`AttachmentLightbox`/`CardLightboxViewer`/
-  `AttachmentThumbnail`, promoted to full beans specifically to inject
-  `UiComponentFactory<UiIconButton>`) is ever revisited, they become candidates for the same
-  plain-class conversion once `UiIconButton` itself stopped being a Spring bean.
 - Verified after each conversion batch with unit-tests, integration-tests, and a full Playwright
   `e2e --full --ux` run — every batch green, including two pre-existing bugs found and fixed along
   the way and unrelated to the conversion itself: a `LogoutDialog` locale-refresh-after-session-
   invalidation ordering bug, and a `fillActorPicker()` Playwright helper race missing a
   post-search-click Vaadin round-trip wait.
+
+**History:**
+- 2026-12-23: the note on turning the lightbox beans back into plain classes removed; two of those classes were deleted and `AttachmentThumbnail` builds its button itself.
 
 ---
 

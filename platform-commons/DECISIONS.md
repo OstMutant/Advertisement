@@ -114,11 +114,12 @@ aggregate beyond the entity's own page; it reads it through `FeedbackPort`, as t
 
 ## ADR-033: `AttachmentAllowedContentTypes` — single shared whitelist for attachment content types
 **Status:** Accepted
+**Verified:** 2026-12-23
 
 **Context:** Closing the attachment-upload content-type security gap (see
 `attachment-spring-boot-starter/DECISIONS.md` ADR-015) needed the identical six-type whitelist
 (`image/jpeg`, `image/png`, `image/webp`, `image/gif`, `video/mp4`, `video/webm`) enforced on both
-the client-side upload picker (`AttachmentUploadButton`, marketplace-app) and the new server-side
+the client-side upload picker (marketplace-app) and the new server-side
 validator (`AttachmentContentTypeValidator`, attachment-spring-boot-starter) — the two modules
 cannot import each other's internal classes (see Module Import Rules).
 

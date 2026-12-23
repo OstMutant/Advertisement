@@ -167,7 +167,7 @@ text; a test id; a raw selector only where none of these fits.
 ## ADR-002: No waitForTimeout — wait on a visible control or a Vaadin state attribute
 **Status:** Accepted
 **Changed:** 2026-12-16
-**Verified:** 2026-12-16
+**Verified:** 2026-12-23
 **Applied:** 2
 
 **Context:** Fixed timeouts are fragile — too short causes flaky tests, too long wastes time.
@@ -185,9 +185,9 @@ await screenshot(page, 'some-dialog');
 ```
 
 The dialog is found by role and title (`alertdialog` for the logout dialog, which has no title).
-The container of a Vaadin dialog (the confirm dialog and the card lightbox alike) has no box and is never visible, so a visible button inside it
+The container of a Vaadin dialog (the confirm dialog) has no box and is never visible, so a visible button inside it
 is the signal that the dialog is open; the same button turning hidden is the signal that it is
-closed. The screenshot helper takes every screenshot with `animations: 'disabled'`, so the opening
+closed. The media viewer is a native dialog with a box and is checked on the dialog itself. The screenshot helper takes every screenshot with `animations: 'disabled'`, so the opening
 animation of a dialog never shows in a screenshot.
 
 No `page.waitForTimeout()` call is left in `e2e/` (verified 2026-12-16).

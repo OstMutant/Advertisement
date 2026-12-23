@@ -42,24 +42,52 @@ Findings are grouped by topic and fixed in separate tasks; only the documents of
 corrected here. Token cost is large: the review of about 20 files of task 281 took about 1.4 million
 tokens.
 
-### AI layer review (approved 2026-12-23)
+### AI layer review (proposed, not approved)
 
 Scope: `CLAUDE.md`, `.claude/rules.md`, `.claude/rules/`, commands, skills, agents, `.claude/nav/` and
 the hooks of `.claude/settings.json`, about 580 KB. Read-only until the owner picks what to fix.
 
 1. Mechanical checks: `claude -p "/doctor prompt-audit .claude"`, `.claude/nav/scripts/check-rule-path-globs.sh`,
    `check-flows-completeness.sh`, `check-hardcoded-counts.sh`, `check-module-lists.sh`.
-2. One agent on `fable` reads the whole layer at once: contradictions between files, duplicates, dead
+2. One agent on `opus` reads the whole layer at once: contradictions between files, duplicates, dead
    references, vague requirements, rules a hook should enforce, content loaded in every session that
    could load on demand; best practices from the project and from Anthropic's documentation.
 3. A second agent verifies the findings against the files.
 4. The owner decides; rewrites go through `/tighten-ai`, one file at a time.
+
+### Further reviews
+
+| Review | How |
+|---|---|
+| Security of the whole project: sign-in, rights, REST, MCP, file upload | `/security-review` reads only pending changes, so one agent over these modules |
+| Runtime bugs of the critical modules, which `/deep-review` does not look for | `/code-review` by path; first check whether it reads unchanged files |
+| Code simplification and optimisation | `/reduce-code all`, then `report`; nothing is changed without the owner's choice |
+| Research on suspicion | each "this could be simpler" goes to a list with its evidence; `/deep-research` on one topic at a time, after the owner's yes |
+| Outdated and vulnerable dependencies | no ready command found; the way is chosen when the node is taken |
+| Open backlog tasks still valid | one pass over `backlog/tasks/` during triage |
 
 ### Project optimisation proposals
 
 A short list of proposals with a measured cost and the command for each: unneeded code
 (`/reduce-code`), context load (`/doctor`, `/skill-doctor`), permission prompts
 (`/fewer-permission-prompts`), quality gate (`/sonar`), research of a chosen topic (`/deep-research`).
+
+## Findings
+
+Findings are written into this file as soon as a run returns and they are verified, never kept only in
+the chat. One table per node of the tree:
+
+| ID | Where (file:line) | Finding | Evidence | State |
+|---|---|---|---|---|
+
+ID is `<node>.<n>`. State is `open`, `confirmed`, `rejected (reason)`, `fix in <task>` or `done`.
+
+## Where the work stopped
+
+Rewritten after every run: the node, the command and scope run, what is checked and what is not, the
+next step. A new session starts from this section.
+
+Nothing has been run yet.
 
 ## Structure and status
 
@@ -69,14 +97,18 @@ A short list of proposals with a measured cost and the command for each: unneede
 ├─ 2. Tests, Playwright flows and specs, scripts: review and lint   ⬜
 ├─ 3. AI layer review   ⬜
 │   ├─ 3.1 Mechanical checks   ⬜
-│   ├─ 3.2 Whole-layer read by an agent on `fable`   ⬜
+│   ├─ 3.2 Whole-layer read by an agent on `opus`   ⬜
 │   ├─ 3.3 Verification of the findings   ⬜
 │   └─ 3.4 Owner decision and rewrites (`/tighten-ai`)   ⬜
 ├─ 4. Project optimisation proposals   ⬜
 ├─ 5. Static analysis and the architecture map check   ⬜
 ├─ 6. Full documentation audit (after 281 is committed)   ⬜
-├─ 7. Triage and follow-up tasks   ⬜
-└─ 8. Closing the task   ⬜
+├─ 7. Security review of the whole project   ⬜
+├─ 8. Runtime-bug review of the critical modules   ⬜
+├─ 9. Code simplification and optimisation, research on suspicion   ⬜
+├─ 10. Outdated and vulnerable dependencies   ⬜
+├─ 11. Triage, open backlog tasks and follow-up tasks   ⬜
+└─ 12. Closing the task   ⬜
 ```
 
 ## Related

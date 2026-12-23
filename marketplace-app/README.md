@@ -9,7 +9,7 @@ one module that pulls in every starter and composes cross-domain use cases.
 - Authentication flow (signup, logout, and the site's sign-in through the sign-in server's own login and consent pages)
 - Advertisement, User, Timeline, and Reference Data (taxon) views
 - Audit history and activity feed rendering
-- Attachment gallery and lightbox UI
+- Attachment gallery and media viewer UI
 - I18n (English + Ukrainian) via `I18nKey` enum and `I18nService`
 - Security access evaluation (`AccessEvaluator`, in `marketplace-app`) plus role/ownership checks
   (`RoleChecker`, `OwnershipChecker` — these live in `user-spring-boot-starter`, not here)

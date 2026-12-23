@@ -59,6 +59,13 @@ Fix options: `COUNT(*) OVER()` window in the page query (one pass, but forces fu
 scan), short-TTL count cache (Caffeine) per filter hash, or estimated counts for deep lists.
 **Trigger:** list endpoints show measurable latency, or filtered sets exceed ~100k rows.
 
+### L — public content caches are per application instance
+`advertisementOgCache`, `providerProfileOgCache` and `sitemapCache` (`PublicContentCacheConfig`) live
+in the memory of one instance, and a change drops them only there. With two replicas the other one
+serves the old link preview or site map until the entry expires.
+Fix options: shorter expiry, or a shared cache or an invalidation message between instances.
+**Trigger:** more than one replica serves real visitors and stale previews matter.
+
 ## Related
 
 - [improvement-276](improvement-276-stale-lists-after-changes-by-other-users.md) — stale lists after changes by other users; item E (keyset pagination) is the proper cure it keeps deferred.

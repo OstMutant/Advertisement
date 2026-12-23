@@ -4,8 +4,8 @@
 **Module:** attachment-spring-boot-starter
 **Priority:** 🟡 medium — per-user freeze today, systemic risk largely mitigated by virtual threads
 **When:** Split: step 1 (size caps) Wave 1 alongside thumbnails; step 2 (async pipeline) deferred, bundled with the thumbnail refactor
-**Status:** ◐ PARTIALLY RESOLVED (2026-07-04) — step 1 done: `AttachmentUploadButton.MAX_FILE_SIZE`
-lowered `500 MB → 50 MB` (`AttachmentUploadButton.java:9`), sized for realistic ad photos/short
+**Status:** ◐ PARTIALLY RESOLVED (2026-07-04) — step 1 done: `AttachmentLimits.MAX_FILE_SIZE`
+lowered `500 MB → 50 MB`, sized for realistic ad photos/short
 demo videos rather than raw camera footage; bounds worst-case per-user freeze from
 15-25+ min down to ~2-3 min on a slow connection. Virtual threads already on (Week 0). No
 reverse proxy exists in this stack yet, so the original "Nginx `client_max_body_size`" half of

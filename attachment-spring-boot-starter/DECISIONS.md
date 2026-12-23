@@ -5,13 +5,14 @@
 ## ADR-015: Server-side attachment content-type validation via Apache Tika
 **Status:** Accepted
 **Changed:** 2026-11-18
+**Verified:** 2026-12-23
 
 **Context:** Attachment upload content-type was never validated server-side — `AttachmentService
 .upload()`/`uploadTemp()` passed the client-declared `Content-Type` straight through to
 `S3StorageService.upload()`, which writes it verbatim as S3 object metadata. Since attachments are
 fetched directly from their public S3 URL, an attacker could declare an arbitrary `Content-Type`
 (e.g. `text/html`) on a direct multipart POST — the only restriction anywhere was
-`AttachmentUploadButton`'s client-side `accept` attribute, trivially bypassed. A stored-XSS-via-
+the upload button's client-side `accept` attribute, trivially bypassed. A stored-XSS-via-
 upload vector.
 
 **Decision:** `AttachmentContentTypeValidator` (`org.ost.attachment.util`) enforces two checks
@@ -36,6 +37,7 @@ weaken the check since HTML content named `a.mp4`/`a.webm` still detects as `tex
 
 ## ADR-001: Attachment domain logic extracted from marketplace-app
 **Status:** Accepted
+**Verified:** 2026-12-23
 
 **Context:** Attachment/photo domain logic (entity, repository, services) lived in marketplace-app,
 preventing independent deployment or reuse without the advertisement app.
@@ -43,8 +45,7 @@ preventing independent deployment or reuse without the advertisement app.
 **Decision:** All attachment domain logic lives in `attachment-spring-boot-starter`.
 Auto-configured via Spring Boot's autoconfiguration mechanism.
 
-**Consequences:** UI components (`AttachmentGallery`, `CardMediaLightbox`, `AttachmentLightbox`,
-`AttachmentThumbnail`, `CardLightboxStrip`, `CardLightboxViewer`) moved to `marketplace-app`
+**Consequences:** the attachment UI components moved to `marketplace-app`
 as part of UI monolith consolidation (2026-06-13). The starter owns only domain logic and
 JdbcClient persistence — no Vaadin UI. Internal package is `org.ost.attachment.services`
 (plural), matching `audit-spring-boot-starter`'s convention. The starter carries no i18n
@@ -140,12 +141,13 @@ and applies to bots, workflows, or service accounts.
 
 ## ADR-008: IFrame sandbox attribute on all video embeds
 **Status:** Accepted
+**Verified:** 2026-12-23
 
 **Context:** Without `sandbox`, the embedded iframe has unrestricted browser capabilities.
 
 **Decision:** All `IFrame` components for video embedding carry a `sandbox` attribute, set via
-`LightboxUtil.applyEmbedIframeAttributes(iframe, isYoutube)` /
-`LightboxUtil.embedSandbox(isYoutube)` (`org.ost.marketplace.ui.views.utils.LightboxUtil`), which
+`media-viewer.js` from the string `MediaItemUtil.embedSandbox(youtube)` returns
+(`org.ost.marketplace.ui.views.utils.MediaItemUtil`), which
 centralizes the flag string: `allow-scripts allow-same-origin allow-presentation`. YouTube gets
 `allow-same-origin` in addition, since its player needs Cache Storage to bootstrap; non-YouTube
 embeds omit it.
@@ -156,7 +158,7 @@ one utility rather than set inline at each call site.
 ---
 
 ## ADR-009: Vaadin IFrame src patching via Page.executeJs
-**Status:** Accepted
+**Status:** Superseded by ADR-109 (marketplace-app)
 
 **Context:** `IFrame.setSrc()` / `setProperty("src", ...)` is silently ignored by the client
 after initial render — the property diff is not propagated to the DOM.
@@ -167,6 +169,8 @@ after initial render — the property diff is not propagated to the DOM.
 **Consequences:** `setAttribute` is kept in sync so Vaadin's internal state stays consistent.
 Rejected: using only `setSrc()` or `setProperty()` — confirmed non-functional via diagnostic
 `page.evaluate` in Playwright.
+
+Kept for history only: a candidate for removal at the next review of the records.
 
 ---
 

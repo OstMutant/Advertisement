@@ -3,21 +3,23 @@
  *   ad-kind selection and its badge/border-color assertions, gallery/lightbox helpers, rich-text
  *   (Quill) formatting helpers, and the five top-level flows this suite runs against an
  *   advertisement: create (with discard, a title of only spaces refused under the field, media
- *   upload, category/city/ad-kind, history check),
+ *   upload, category/city/ad-kind, and a single history entry with no restore button),
  *   edit (discard, text and media edits with activity-diff assertions, rich-text formatting),
  *   field edit (category, city and ad-kind, each with its activity diff), restore from a past
  *   version, and a cross-user media replace scenario.
  * Usage: None -- a library only, required by spec files (see Input).
  * Uses: Node's fs module; ../_helpers (test, screenshot, writeAvatarPng, closeNotification,
- *   assertCardHasText, assertOverlayHasText, assertComputedColor, assertRightAligned, YT_URL, visibleOverlay);
+ *   assertCardHasText, assertOverlayHasText, assertComputedColor, assertRightAligned, YT_URL, visibleOverlay,
+ *   breadcrumbBack, cancelButton, overlayCardHeader);
  *   ./attachment.flow, ./category.flow, ./city.flow, ./entity-activity.flow, ./advertisement-filter.flow.
  * Env: None.
  * Input: required by 03-marketplace-promotion-flow.spec.js (cardByTitle, openCardOverlay,
- *   switchToEditMode, openActivityTab, closeOverlayToList), 04-provider-profile-flow.spec.js
- *   (openCardOverlay), 05-marketplace-advertisement-flow.spec.js (setUploadFiles, MINIMAL_WEBM,
- *   assertRichTextShownAsPlainText, runCreateAdvertisementFlow, runEditAdvertisementFlow,
- *   runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow, cardByTitle, openCardOverlay,
- *   switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList, deleteAllGalleryItems)
+ *   switchToEditMode, openActivityTab, closeOverlayToList, advertisementOverlay), 04-provider-profile-flow.spec.js
+ *   (openCardOverlay, advertisementOverlay, contactPhoneButton), 05-marketplace-advertisement-flow.spec.js (setUploadFiles, MINIMAL_WEBM,
+ *   assertRichTextShownAsPlainText, runCreateAdvertisementFlow, runEditAdvertisementFlow, runEditAdvertisementFieldsFlow,
+ *   runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow, cardByTitle, cardThumbnail, openCardOverlay,
+ *   switchToEditMode, openActivityTab, saveAndWaitForIdle, closeOverlayToList, deleteAllGalleryItems, galleryItem,
+ *   galleryOpenButton, uploadButton, addGalleryVideo, advertisementOverlay, quillEditor, adKindBadge)
  *   and 07-marketplace-delete-flow.spec.js (runCreateAdvertisementFlow, cardByTitle, verifyCardInList).
  * Outputs: exports setUploadFiles, MINIMAL_WEBM, assertRichTextShownAsPlainText,
  *   runCreateAdvertisementFlow, runEditAdvertisementFlow, runEditAdvertisementFieldsFlow, runRestoreAdvertisementFlow, runCrossUserMediaReplaceFlow,
@@ -173,7 +175,7 @@ async function switchToEditMode(page, overlay, screenshotPrefix) {
 
 /**
  * Clicks Save on the edit form and waits until the discard-changes button becomes disabled
- * (server round-trip settled), then dismisses the resulting notification.
+ * (server round-trip settled), then dismisses the resulting notification, then takes a screenshot named with the prefix.
  * @param {import('@playwright/test').Page} page
  * @param {import('@playwright/test').Expect} expect
  * @param {import('@playwright/test').Locator} overlay
@@ -714,7 +716,7 @@ async function runEditAdvertisementFlow(page, expect, { originalTitle, originalD
 }
 
 /**
- * Sets the category, city and listing type of an existing advertisement, one saved edit each with its own
+ * Adds a category and removes it again, then sets the city and the listing type, each as a saved edit with its own
  * activity-diff assertion, then verifies the view overlay and the card reflect the city and listing type.
  * @param {import('@playwright/test').Page} page
  * @param {import('@playwright/test').Expect} expect
@@ -899,8 +901,8 @@ async function runRestoreAdvertisementFlow(page, expect, { currentTitle, restore
 /**
  * Simulates a second user editing an existing advertisement's media: adds an image (asserting the
  * resulting activity version), then replaces it with another image (asserting the next version),
- * and finally asserts exactly one current-state badge remains in the history. Cleans up its two
- * generated temp image files afterward regardless of outcome.
+ * and finally asserts exactly one current-state badge remains in the history. Removes its two
+ * temp image files once the steps pass; a failed step leaves them.
  * @param {import('@playwright/test').Page} page
  * @param {import('@playwright/test').Expect} expect
  * @param {object} params

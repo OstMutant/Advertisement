@@ -14,6 +14,7 @@ allowed to perform directly against multiple domain `*Port`s.
   lookups reused across domains, and promotion: the rules that decide which provider profiles are
   promoted and keep that in step with review changes and deletions, plus the scope and badge data
   every list of provider profiles uses.
+- Plain utilities (`org.ost.orchestrator.util`) and the exception types the services throw (`org.ost.orchestrator.exception`).
 - Public content caches ([`org.ost.orchestrator.cache`](src/main/java/org/ost/orchestrator/cache)): the Open Graph data
   and the sitemap, told which entity changed after the commit.
 - `*Hook` SPI implementations (`org.ost.orchestrator.spi`) that only need domain-port access —

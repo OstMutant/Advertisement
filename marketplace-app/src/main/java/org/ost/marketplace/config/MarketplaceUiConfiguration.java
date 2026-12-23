@@ -20,7 +20,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 
-/** Registers the UI component factories for audit, attachment and query components. */
+/** Registers the UI component factories for audit, attachment and query components, and the query ValidationService. */
 @Configuration
 @ComponentScan({"org.ost.marketplace.ui.views.components.audit", "org.ost.marketplace.ui.views.components.attachment", "org.ost.marketplace.ui.query", "org.ost.marketplace.spi"})
 public class MarketplaceUiConfiguration {

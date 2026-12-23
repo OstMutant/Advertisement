@@ -17,7 +17,7 @@ import java.io.InputStream;
 import java.util.List;
 import java.util.Optional;
 
-/** Full attachment gallery lifecycle ({@link AttachmentPort}) and audit-diff media state ({@link AttachmentAuditPort}), reused by every marketplace-app adapter. */
+/** Full attachment gallery lifecycle ({@link AttachmentPort}) and audit-diff media state ({@link AttachmentAuditPort}). */
 @Service
 @RequiredArgsConstructor
 public class AttachmentMediaService {
@@ -77,7 +77,7 @@ public class AttachmentMediaService {
         return attachmentPortFactory.get().addVideo(entityType, entityId, TextNormalizationUtil.stripEdges(url));
     }
 
-    // ── gallery commit/discard ────────────────────────────────────────────────
+    // ── gallery commit, discard, delete, snapshot and restore ─────────────────
 
     public void delete(@NonNull Long attachmentId) {
         attachmentPortFactory.get().delete(attachmentId);

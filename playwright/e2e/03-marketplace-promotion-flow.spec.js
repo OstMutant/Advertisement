@@ -47,8 +47,9 @@
  *   `--full` (sets PW_FULL) to run.
  * Uses: @playwright/test.
  * Env: PW_FULL -- when unset/falsy, the 'Max-boundary users' describe block is skipped entirely.
- * Input: ./_fixtures (test, expect, unique, createUser, adminAccount, pageAs, request),
- *   ./_helpers (screenshot, closeNotification, notification, visibleOverlay), ./_flows/auth.flow, ./_flows/language-switch.flow,
+ * Input: ./_fixtures (test, expect, unique, runId, createUser, adminAccount, moderatorAccount, pageAs, request),
+ *   ./_helpers (screenshot, closeNotification, notification, visibleOverlay, accountOverlay, breadcrumbBack, dismissNotification),
+ *   ./_flows/auth.flow, ./_flows/language-switch.flow,
  *   ./_flows/user-management.flow, ./_flows/timeline.flow, ./_flows/filter.flow,
  *   ./_flows/signup.flow, ./_flows/seed.flow, ./_flows/advertisement.flow,
  *   ./_flows/advertisement-filter.flow, ./_flows/category.flow, ./_flows/city.flow,

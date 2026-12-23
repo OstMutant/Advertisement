@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+/** Tests that TextNormalizationUtil strips the whitespace at both ends of a text, keeps the inner whitespace, and keeps an absent optional text absent. */
 class TextNormalizationUtilTest {
 
     @Test

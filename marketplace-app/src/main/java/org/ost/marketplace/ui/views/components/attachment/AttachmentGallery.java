@@ -116,6 +116,7 @@ public class AttachmentGallery extends Div {
     private void updateUploadLimit() {
         if (uploadManager != null) {
             boolean full = totalItemCount() >= MAX_GALLERY_ITEMS;
+            // The manager stays enabled: Flow drops all-finished of a disabled one and the file list is never cleared
             uploadButton.setEnabled(!full);
             // Browser-only: the drop zone wraps the tiles, so a server setEnabled would disable every tile button
             dropZone.getElement().setProperty("disabled", full);

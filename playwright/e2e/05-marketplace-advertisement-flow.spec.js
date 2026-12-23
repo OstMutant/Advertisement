@@ -3,7 +3,7 @@
  *   gallery, lightbox playback), edit (discard, activity diff, rich-text formatting, category/
  *   city/listing-type changes, cross-user media replace), restore from a snapshot, optimistic-
  *   locking conflict between two concurrent edit sessions, long-description truncation/expand,
- *   and deep-link navigation (/ads/:id, share button, sitemap.xml, crawler meta tags/JSON-LD,
+ *   and deep-link navigation (/ads/:id, share button, sitemap.xml, crawler meta tags,
  *   locale-aware category rendering). A second, separately gated 'Max-content advertisement
  *   boundary' describe block (only runs when PW_FULL is set) exercises 255-char titles,
  *   2000-char descriptions, 10 categories and a 10-item media gallery. Every test is independent:
@@ -12,6 +12,7 @@
  *   Per test:
  *   - "English user creates an advertisement -- ...": create (discard clears the form, title+desc+2
  *     categories+city+Request+YouTube+image+WebM) -> large view plays video and closes YouTube
+ *     (Tab stays in the large view, Escape closes only it, focus returns to the opened picture)
  *     -> card/view field order -> no feedback section.
  *   - "English user creates a minimal advertisement -- ...": no category/city -> chip rows absent, reduced
  *     field order -> delete.
@@ -31,10 +32,13 @@
  *     listing type set, each with activity diff and view check, timeline check.
  *   - "moderator / administrator replaces media on another user's advertisement -- ...": image added and
  *     replaced with activity diff, one current badge, timeline check.
- *   - "English user checks the large media view -- ...": YouTube to image blanks the iframe, WebM to image stops video, a second (Vimeo) clip, no thumbnail passed on the way is marked, an interrupted jump keeps the thumbnail of the slide in view.
- *   - "administrator checks a long description -- ...": activity diff collapsible value, truncated card.
+ *   - "English user checks the large media view -- ...": a wrong video address shows an error, the YouTube clip starts only after
+ *     its play button, switching to the picture removes the clip, the video leaves the view, Escape returns focus to the card cover,
+ *     a second (Vimeo) clip, no thumbnail passed on the way is marked, an interrupted jump keeps the thumbnail of the slide in view.
+ *   - "administrator checks a long description -- ...": activity diff shows all fields with a collapsible value, truncated card,
+ *     collapsible value in the timeline.
  *   - "English user opens a deep link -- ...": /ads/:id overlay, share button, upload after the direct visit, own URL in sitemap.xml,
- *     crawler meta tags and JSON-LD, card click and browser Back, Ukrainian category chip for a Ukrainian user.
+ *     crawler meta tags, card click and browser Back, Ukrainian category chip for a Ukrainian user.
  *   - boundary (PW_FULL): "a user with the longest values creates and edits an English/Ukrainian advertisement -- ...".
  * Usage: run via the Playwright test runner -- `bash playwright/run.sh 05-marketplace-
  *   advertisement-flow --ux` (runs alone or with any other spec), or as part of the full e2e suite
@@ -46,9 +50,10 @@
  * Input: ./_fixtures (test, expect, runId, unique, adminKey, createUser, userAccount,
  *   moderatorAccount, adminAccount, pageAs), ./_helpers (screenshot, waitForOverlayClosed,
  *   closeOverlay, closeNotification, YT_URL, stubYoutubeEmbed, writeAvatarPng, assertAbsent,
- *   assertVerticalOrder, notification, visibleOverlay), ./_flows/advertisement.flow, ./_flows/advertisement-filter.flow,
+ *   assertVerticalOrder, notification, visibleOverlay, cancelButton, overlayCardHeader, categoryChips,
+ *   cityChips, assertInSitemap), ./_flows/advertisement.flow, ./_flows/advertisement-filter.flow,
  *   ./_flows/delete.flow, ./_flows/entity-activity.flow, ./_flows/timeline.flow,
- *   ./_flows/attachment.flow, ./_flows/seed.flow, ./_flows/category.flow.
+ *   ./_flows/attachment.flow, ./_flows/seed.flow, ./_flows/category.flow, ./_flows/filter.flow.
  * Outputs: Playwright HTML report entries (one per test/test.step), PNG screenshots attached to
  *   the report when PW_SCREENSHOTS is set. Creates only its own uniquely named accounts,
  *   categories, cities, advertisements and activity/timeline entries.

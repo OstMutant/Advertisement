@@ -50,21 +50,10 @@ not a separate doc-hygiene task.
 - Callback-bearing `Parameters` correctly warrant `@Builder` (compliant):
   `DeleteActionButton.java:18-20`, `EditActionButton.java:18-20`, `ConfirmActionDialog.java:31-33`,
   `UserGridConfigurator.java:33-35`
-- Outlier: `AttachmentLightbox.java:24,29-32` implements `Configurable` but not
-  `Initialization<T>` (unlike all 33 siblings), has no `init()`, and uses bare `@Value` (no
-  `@Builder`)
 - `configureFor*()` exception correctly applied: `AttachmentGallery.java:107,114,130`
 - Plain-setter exception correctly applied: `PaginationBar.java:85,91`, `QuillEditor.java:21,30`
 - Borderline: `OverlayLayout.java:46,51,56` has 3 setters (over the documented "1-2" threshold)
   yet stays plain-setter, not `Configurable`
-- **New since improvement-025 was filed**: `AttachmentLightbox`, `CardLightboxViewer`, and
-  `AttachmentThumbnail` were promoted from plain classes to `@SpringComponent` beans during
-  `improvement-026` Batch 3 (2026-07-15), specifically to inject `UiComponentFactory<UiIconButton>`
-  per the codebase-wide "constructors take beans, not pre-built widgets" rule. None of the three
-  appear in 025's file lists (they weren't beans yet when 025 was written). If 025 executes and
-  `UiIconButton` becomes a plain class, the reason these three needed to be beans evaporates —
-  they become new candidates for reverting to plain classes. Flag for re-evaluation when 025 is
-  picked up, not fixed here.
 
 ### 2. Overlay pattern
 **4/4 concrete overlays compliant on session/switchTo/handler-reset. The doc's `afterSave()`
@@ -122,15 +111,13 @@ doesn't match the real 4-arg method — stale doc snippet, not a code issue.
 - **Confirm dialogs**: consolidated — `ConfirmActionDialog` used in 5 files; only 1 raw
   `new Dialog(` bypass found (`UserPickerField.java:88`, different purpose — user picker, not
   confirm/delete)
-- **Notifications**: `NotificationService` used in 8 files; 1 direct bypass —
-  `AttachmentGallery.java:362` calls `Notification.show(...)` directly
 - **Date/time formatting**: two independent utilities. `InstantFormatter`/`VaadinInstantFormatter`
   (documented, DI-based) used by only 2 files (`AuditActivityRowRenderer`, `AuditTimelineRowRenderer`).
   The undocumented static `TimeZoneUtil` (`ui/query/utils/TimeZoneUtil.java`, owns the actual
   `DateTimeFormatter` calls at lines 38, 49) is called directly by 11 other files, bypassing the
   documented abstraction entirely
-- **Empty states**: `EmptyStateView` used exactly once (`AdvertisementsView`); 3 other classes
-  hand-roll their own `Span`-based empty state: `AttachmentGallery.java:100` (the gallery one is taken into [improvement-281](improvement-281-replace-the-custom-attachment-gallery-and-lightbox-with-a-maintained-component-or-drop-the-embedded-iframe.md)),
+- **Empty states**: `EmptyStateView` used by `AdvertisementsView`, `ProvidersView` and `AttachmentGallery`; two
+  other classes hand-roll their own `Span`-based empty state:
   `AuditActivityPanel.java:75`, `TaxonManagementView.java:79-80`
 - **Loading/spinner indicators**: zero hits anywhere — no convention exists at all
 - **Badges/chips**: no shared component; 6 independent inline implementations, two using the
@@ -153,9 +140,7 @@ children `"labeled-field__label"`/`"labeled-field__value"`) and `AdvertisementCa
 
 1. **Configurable Parameters shape — do not act here.** Already resolved architecturally by
    [improvement-025](../completed/tasks/improvement-025-leaf-ui-components-plain-classes.md); re-evaluate this
-   finding only if 025 is explicitly deferred/rejected. Separately, once 025 is picked up, add
-   `AttachmentLightbox`/`CardLightboxViewer`/`AttachmentThumbnail` (new since 025 was filed, see
-   Finding 1) to its scope for re-evaluation.
+   finding only if 025 is explicitly deferred/rejected.
 2. **`afterSave()` vs `proceed()`** — same shape: either rename the rule in `.claude/rules.md` to
    match the real method name, or decide `proceed()` should be renamed (higher-risk, touches 3 overlays).
 3. **`refresh()` two-catch-block shape** — genuine inconsistency (1/4 fully compliant), worth
@@ -172,6 +157,10 @@ children `"labeled-field__label"`/`"labeled-field__value"`) and `AdvertisementCa
 7. Stale doc references to fix regardless of any above decision: `*Projection` package claim,
    `buildTabbedContent()` 5-arg example, `ui/query/utils/` package undocumented.
 
+### Empty state of the moderation list
+- The empty moderation list shows a plain `Span` (`emptyStateLabel` in `ModerationView`), while the
+  advertisement and provider lists use the shared `EmptyStateView`.
+
 ## Related
 
 - Audit performed via a dedicated read-only research pass across `marketplace-app/src/main/java/org/ost/marketplace/ui/`, 2026-07-15 — no code changed, no builds/tests run as part of this issue.
@@ -179,9 +168,7 @@ children `"labeled-field__label"`/`"labeled-field__value"`) and `AdvertisementCa
   tracks the `AdvertisementsView.refresh()` half of Finding 3; this issue only adds `TimelineView`
   to that scope, does not duplicate it.
 - [improvement-025](../completed/tasks/improvement-025-leaf-ui-components-plain-classes.md) — already resolves
-  Finding 1 (Configurable Parameters shape) architecturally; see the note in that finding. Needs a
-  scope addition once picked up: `AttachmentLightbox`/`CardLightboxViewer`/`AttachmentThumbnail`
-  (new `Configurable` beans added by improvement-026 Batch 3, after 025 was filed).
+  Finding 1 (Configurable Parameters shape) architecturally; see the note in that finding.
 - [improvement-026](../completed/tasks/improvement-026-duplicate-raw-buttons-instead-of-ui-button-wrappers.md) — the
   raw `Button` → `Ui*Button` wrapper migration currently in progress (Batches 1-3 done); related
   but separate scope, not re-litigated here.
@@ -203,9 +190,6 @@ issue, all needing the same standardization-decision treatment as the findings a
   problem plus no labels (aria half tracked in improvement-098).
 - **Header branding**: "ANNOUNCEMENTS" wordmark with decorative glyphs reads as a placeholder,
   and the tab it sits above is called "Advertisements" — one product name should win.
-- **Video URL input placeholder** promises "YouTube, Facebook..." but the backend supports
-  YouTube + generic iframe embeds (`CT_EMBED`) — a raw Facebook watch URL won't embed; align the
-  placeholder with what actually works, or add proper FB URL→embed translation.
 - **Success toast (5s, bottom-right)** lingers over subsequent interactions (visible on top of
   the logout confirm in screenshots) — consider shorter duration for pure-success toasts, and
   verify stacking behavior for rapid successive actions.

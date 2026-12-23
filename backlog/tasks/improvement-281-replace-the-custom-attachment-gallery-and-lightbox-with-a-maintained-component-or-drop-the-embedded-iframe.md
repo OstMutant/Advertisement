@@ -269,6 +269,54 @@ Deep review and code review of the uncommitted changes: 9 findings, 1 important,
 
 Executor: Haiku for 1-7. Order: spec and flow edits, spec 05 on the stand with the old code (the jump step must fail), then code edits, `build-and-test --unit`, `deploy-and-run.sh --reset-only-db`, spec 05 `--full --ux`, lint.
 
+### Documentation sync and closing (2026-12-23, reviewed, awaiting approval)
+
+`/sync-docs task improvement-281`: the changed files of the three commits that name the task, three Haiku
+audits, a search for removed class names, one plan review (10 findings; each checked against the code).
+Dropped after the check: the `LocaleTranslationForm` and `embedSandbox` comments (both already allowed),
+the five `UserProfileService` cross-references (accurate), the spec 03 `settings.flow` and flow line 705 lines.
+
+#### A. Comments and headers (Haiku)
+
+- `MarketplaceUiConfiguration` Javadoc: "Registers the UI component factories for audit, attachment and query components, and the query ValidationService."
+- `AttachmentGallery`, above `uploadButton.setEnabled(!full);`: `// The manager stays enabled: Flow drops all-finished of a disabled one and the file list is never cleared`
+- `AttachmentMediaService` class Javadoc ends after `({@link AttachmentAuditPort}).`; the divider becomes `gallery commit, discard, delete, snapshot and restore`.
+- `TextNormalizationUtilTest` Javadoc: "Tests that TextNormalizationUtil strips the whitespace at both ends of a text, keeps the inner whitespace, and keeps an absent optional text absent."
+- Spec 03 header `Input`: fixtures add `runId`, `moderatorAccount`; `_helpers` add `accountOverlay`, `breadcrumbBack`, `dismissNotification`.
+- Spec 05 header: `_helpers` add `cancelButton`, `overlayCardHeader`, `categoryChips`, `cityChips`, `assertInSitemap`; flows add `./_flows/filter.flow`; "JSON-LD" removed from both places (no test checks it); the create test names the keyboard focus checks (Tab stays in the large view, Escape closes only it, focus returns to the opened picture); the large-view test reads "a wrong video address shows an error, the YouTube clip starts only after its play button, switching to the picture removes the clip, the video leaves the view, Escape returns focus to the card cover, a second (Vimeo) clip, no thumbnail passed on the way is marked, an interrupted jump keeps the thumbnail of the slide in view"; the long-description test reads "activity diff shows all fields with a collapsible value, truncated card, collapsible value in the timeline".
+- `advertisement.flow.js`: `Uses` adds `breadcrumbBack`, `cancelButton`, `overlayCardHeader`; `Input` adds `advertisementOverlay` (03), `advertisementOverlay` and `contactPhoneButton` (04), and for 05 `runEditAdvertisementFieldsFlow`, `cardThumbnail`, `galleryItem`, `galleryOpenButton`, `uploadButton`, `addGalleryVideo`, `advertisementOverlay`, `quillEditor`, `adKindBadge`; `saveAndWaitForIdle` adds "then takes a screenshot named with the prefix"; the create flow ends "and a single history entry with no restore button"; the fields flow reads "Adds a category and removes it again, then sets the city and the listing type, each as a saved edit with its own activity-diff assertion, then verifies the view overlay and the card reflect the city and listing type."; the cross-user flow ends "Removes its two temp image files once the steps pass; a failed step leaves them."
+
+#### B. Documents (main thread)
+
+- `.claude/rules/attachment-spring-boot-starter.md`: `CardMediaLightbox` becomes `MediaViewer`.
+- `.claude/rules/playwright.md`: the `IFrame.setSrc()` line is deleted (no `IFrame` is left in the application).
+- `.claude/rules/marketplace-orchestrator.md`: "`UserProfileService` (the name, at profile save and at sign-up)".
+- `marketplace-orchestrator/README.md` "What it provides": "Plain utilities (`org.ost.orchestrator.util`) and the exception types the services throw (`org.ost.orchestrator.exception`)."
+- `marketplace-app/README.md`: "Attachment gallery and media viewer UI".
+- `playwright/DECISIONS.md:188`: the parenthesis names only the confirm dialog, plus "The media viewer is a native dialog with a box and is checked on the dialog itself."; `Verified` stamp.
+- Drift with a `Verified` stamp: attachment ADR-008 ("set by `media-viewer.js` from the string `MediaItemUtil.embedSandbox` returns"), ADR-001 ("the attachment UI components moved"), ADR-015 ("the upload button's client-side `accept`"), platform-commons `DECISIONS.md:121` ("the client-side upload picker (marketplace-app)").
+- `marketplace-app/DECISIONS.md:2722`: the obsolete bullet about the lightbox beans is removed, with `Changed` and a `History` line. Lines 735 and 2789 stay: they are past evidence of their records.
+- Tasks 017 and 021: the constants are in `AttachmentLimits`. Task 055: the findings about deleted classes, the direct `Notification.show` and the Facebook hint are removed, the empty-state count corrected. Task 129: names the media viewer, the `.card-lightbox__*` lines go. Task 283 node 2: the pictures are now `large-view-*`; closed only after looking at the new picture.
+
+#### C. Records through `/record-decision`, each draft shown first
+
+- attachment ADR-009 retired (the commit message lists it);
+- new record in `marketplace-app/DECISIONS.md`: own viewer on a native `<dialog>`, the rejected candidates, Tab kept inside, focus returned by the browser, Escape inside a cross-origin frame does not reach the viewer (measured in Chromium only), video pause on slide change not covered by e2e.
+
+#### D. Last
+
+Architecture map generator and ADR index once. Temp-file leak of `runCrossUserMediaReplaceFlow`: added to
+improvement-283 as a new node (needs the owner's yes).
+
+#### E. Closing (each step with its own approval)
+
+This file brought up to date (node statuses, node 3.11, "Where the work stopped", operational notes with
+Coverage, Commands used, `adrs_referenced`); the no-shift check of the card cover; `build-and-test --unit
+--integration --sandbox` and `e2e --full --ux`; move the task and the mockup to completed, BACKLOG row,
+archive line, `Applied` and command counters, links in tasks 096, 055 and 284; commit on request.
+
+Not checked: CSS headers (no header shape for CSS); the bodies of specs 03 and 05 were spot-checked only.
+
 **Operational notes still to add** to "Agent calls": probe-writing agent (Sonnet, 68523 tokens, 4 tool uses, 68 s); plan review of the upload-limit fix options (plan-approval-reviewer, 128318 tokens, 24 tool uses, 289 s); upload-limit fix (Sonnet, 87131 tokens, 6 tool uses, 68 s); the plan review before the probe; focus-probe run (Sonnet); plan review of the focus fix (plan-approval-reviewer, 208747 tokens, 46 tool uses, 190 s); focus fix edits (Haiku, 80990 tokens, 21 tool uses, 69 s).
 
 **Session note.** The session that wrote this ran an older Claude Code binary (the container auto-updated at 15:34, the running process did not follow). A new session gives the current model alias; `claude --resume` in a new process is enough.
@@ -835,7 +883,7 @@ Level: 0 is a direct source, 1 and 2 are reached by following references when so
 - haiku_decomposition_used: yes
 - haiku_decomposition_dispatch_count: 4
 - haiku_decomposition_rework_needed: 0
-- adrs_referenced: none
+- adrs_referenced: ADR-021 (marketplace-app), ADR-008 (attachment-spring-boot-starter), ADR-001 (playwright), ADR-109 (marketplace-app)
 
 ### Agent calls
 - deep research of the gallery and the viewer | subagent_type=deep-researcher | tokens=173601 | tool_uses=61 | duration_s=n/a | mode=background | batch=solo
