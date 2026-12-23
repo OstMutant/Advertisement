@@ -19,6 +19,7 @@ Priority: **Top** is taken next, **Before public launch** before any public traf
 
 | Priority | Tier | Task |
 |---|---|---|
+| Top | 🔵 | [improvement-284](tasks/improvement-284-full-project-review-and-documentation-audit.md) — Full-project review: every module, tests, tooling and documentation |
 | Top | 🟡 | [improvement-283](tasks/improvement-283-e2e-and-scenario-page-findings-collector.md) — E2E suite and scenario page: bugs and improvements found while checking them (collector) |
 | Top | 🔵 | [improvement-281](tasks/improvement-281-replace-the-custom-attachment-gallery-and-lightbox-with-a-maintained-component-or-drop-the-embedded-iframe.md) — Replace the custom attachment gallery and lightbox with a maintained component, or drop the embedded iframe |
 | Idea | — | [improvement-273](tasks/improvement-273-ai-workflow-ideas-acceptance-by-plan-criteria-measurement-json-handoff-progress-check.md) — AI workflow ideas: acceptance by plan criteria, measurement, JSON handoff, `progress.md` check |
