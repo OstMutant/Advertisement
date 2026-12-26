@@ -72,7 +72,7 @@
 #   /tmp/playwright.config.js, /tmp/scenario-reporter.js, /tmp/test-results, /tmp/*.spec.js and /reports/playwright there, so the
 #   previous HTML report is gone before the new one is written.
 # Returns: 0 if the Playwright run passes; non-zero if the app container isn't found/doesn't start,
-#   the DB reset fails, --reset-db-schema finds no Postgres container on DB_PORT, or any test fails. Also prints a single-line AGENTIC_SUCCESS_BLOCK JSON
+#   a file the run or the lint needs cannot be copied into pw-runner, the DB reset fails, --reset-db-schema finds no Postgres container on DB_PORT, or any test fails. Also prints a single-line AGENTIC_SUCCESS_BLOCK JSON
 #   marker on a clean finish, or an AGENTIC_ERROR_BLOCK JSON marker
 #   (errorCategory/isRetryable/currentStep/description/durationSeconds) on any failure path, for
 #   an AI agent reading raw script output to parse machine-readable status instead of scraping
@@ -194,17 +194,29 @@ log_orchestrator() {
   echo "$1" | docker exec -i "$PW_CONTAINER" sh -c "cat >> /reports/playwright-log/orchestrator.log" 2>/dev/null || true
 }
 
+# A file that did not reach pw-runner would be silently left out of the run, so a failed copy stops it.
+copy_failed() {
+  echo "ERROR: could not copy $1 into $PW_CONTAINER"
+  log_orchestrator "ERROR: could not copy $1 into $PW_CONTAINER"
+  emit_agentic_error_block "transient" "true" "sync-files" "Copying $1 into $PW_CONTAINER failed -- the run would test only part of the files."
+  exit 1
+}
+
+copy_in() {
+  docker cp "$1" "$PW_CONTAINER":"$2" || copy_failed "$1"
+}
+
 # Copies e2e/*.js and e2e/_flows/*.js into pw-runner's <dest>/e2e; the lint and test paths pass different dests to keep separate node_modules.
 sync_e2e_files() {
   local dest="$1"
   docker exec "$PW_CONTAINER" bash -c "mkdir -p $dest/e2e"
   for f in "$ROOT"/playwright/e2e/*.js; do
-    [ -f "$f" ] && docker cp "$f" "$PW_CONTAINER":$dest/e2e/ 2>/dev/null
+    [ -f "$f" ] && copy_in "$f" $dest/e2e/
   done
   if [ -d "$ROOT/playwright/e2e/_flows" ]; then
     docker exec "$PW_CONTAINER" bash -c "mkdir -p $dest/e2e/_flows"
     for f in "$ROOT"/playwright/e2e/_flows/*.js; do
-      [ -f "$f" ] && docker cp "$f" "$PW_CONTAINER":$dest/e2e/_flows/ 2>/dev/null
+      [ -f "$f" ] && copy_in "$f" $dest/e2e/_flows/
     done
   fi
 }
@@ -214,9 +226,9 @@ if [ -n "$LINT" ]; then
   echo "Running ESLint..."
   docker exec "$PW_CONTAINER" bash -c "rm -rf /lint && mkdir -p /lint"
   sync_e2e_files /lint
-  docker cp "$ROOT/playwright/scenario-reporter.js" "$PW_CONTAINER":/lint/
-  docker cp "$ROOT/playwright/eslint.config.js" "$PW_CONTAINER":/lint/
-  docker cp "$ROOT/playwright/package.json" "$PW_CONTAINER":/lint/
+  copy_in "$ROOT/playwright/scenario-reporter.js" /lint/
+  copy_in "$ROOT/playwright/eslint.config.js" /lint/
+  copy_in "$ROOT/playwright/package.json" /lint/
   docker exec "$PW_CONTAINER" bash -c "cd /lint && npm install --no-save -q 2>&1 | grep -v '^npm notice'"
   PW_LINT_MAX_WARNINGS="${PW_LINT_MAX_WARNINGS:-$(read_env_value PW_LINT_MAX_WARNINGS)}"
   docker exec "$PW_CONTAINER" bash -c "cd /lint && npx eslint . ${PW_LINT_MAX_WARNINGS:+--max-warnings $PW_LINT_MAX_WARNINGS}"
@@ -224,9 +236,12 @@ if [ -n "$LINT" ]; then
   if [ "$EXIT_CODE" -eq 0 ]; then
     # Page script of the architecture map: fragments joined in page/order.txt order, linted with its own config and a zero warning limit
     docker exec "$PW_CONTAINER" bash -c "rm -rf /lint-page && mkdir -p /lint-page && ln -s /lint/node_modules /lint-page/node_modules"
-    docker cp "$ROOT/docs/architecture/page/eslint.config.js" "$PW_CONTAINER":/lint-page/
-    while IFS= read -r page_file; do cat "$ROOT/docs/architecture/page/$page_file.js"; done < "$ROOT/docs/architecture/page/order.txt" \
-      | docker exec -i "$PW_CONTAINER" bash -c "cat > /lint-page/page.js"
+    copy_in "$ROOT/docs/architecture/page/eslint.config.js" /lint-page/
+    (
+      set -o pipefail
+      while IFS= read -r page_file; do cat "$ROOT/docs/architecture/page/$page_file.js" || exit 1; done < "$ROOT/docs/architecture/page/order.txt" \
+        | docker exec -i "$PW_CONTAINER" bash -c "cat > /lint-page/page.js"
+    ) || copy_failed "the joined page script"
     docker exec "$PW_CONTAINER" bash -c "cd /lint-page && npx eslint . --max-warnings 0"
     EXIT_CODE=$?
   fi
@@ -352,12 +367,12 @@ docker exec "$PW_CONTAINER" bash -c "rm -rf /tmp/e2e /tmp/playwright.config.js /
 
 # ── Sync spec files ───────────────────────────────────────────────────────────
 sync_e2e_files /tmp
-docker cp "$ROOT/playwright/playwright.config.js" "$PW_CONTAINER":/tmp/
-docker cp "$ROOT/playwright/scenario-reporter.js" "$PW_CONTAINER":/tmp/
+copy_in "$ROOT/playwright/playwright.config.js" /tmp/
+copy_in "$ROOT/playwright/scenario-reporter.js" /tmp/
 
 # ── Forward the application and storage addresses into a pw-runner that has a network namespace of its own ──
 if [ -n "${PW_FORWARD:-}" ]; then
-  docker cp "$ROOT/playwright/tcp-forward.js" "$PW_CONTAINER":/tmp/
+  copy_in "$ROOT/playwright/tcp-forward.js" /tmp/
   docker exec "$PW_CONTAINER" bash -c 'pkill -f tcp-forward.js || true'
   docker exec -d "$PW_CONTAINER" node /tmp/tcp-forward.js $PW_FORWARD
   for FORWARD_SPEC in $PW_FORWARD; do

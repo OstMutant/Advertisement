@@ -30,10 +30,10 @@
 #   docs/architecture/page/ (style.css plus the *.js files, joined in the order page/order.txt names them; eslint.config.js there only configures the lint run).
 #   The model-building code comes from docs/architecture/scripts/model/*.sh, sourced in the order the generator names them.
 # Outputs: .claude/nav/adr-index.md (regenerated in place), docs/architecture/data/architecture-model.json,
-#   docs/architecture/architecture-map.html, docs/architecture/data/arch-embed-index.md. JSON/HTML
-#   built to temp siblings and moved into place only on full success (atomic -- interrupted runs
-#   never leave partial/empty files).
-# Returns: 0 on success, non-zero if any generation step fails, among them a module whose pom.xml has no architecture.boundedContext role or an unknown one,
+#   docs/architecture/architecture-map.html, docs/architecture/data/arch-embed-index.md. The JSON, HTML and arch-embed
+#   index are built aside and moved into place only on full success (atomic -- interrupted runs never leave
+#   partial/empty files).
+# Returns: 0 on success, non-zero if any generation step fails, among them a failed file search, a module whose pom.xml has no architecture.boundedContext role or an unknown one,
 #   an arch-embed key found in two files, a Database ERD column named
 #   like a reference (entity_id, author_id, actor_id, created_by, *_actor_id, *_taxon_id) that has no foreign
 #   key and no "References <table>(<column>), no FK" marker in its remarks=.
@@ -59,7 +59,9 @@ OUTPUT_FINAL="$OUTPUT"
 HTML_OUTPUT_FINAL="$HTML_OUTPUT"
 OUTPUT="$(mktemp "${OUTPUT}.XXXXXX.tmp")"
 HTML_OUTPUT="$(mktemp "${HTML_OUTPUT}.XXXXXX.tmp")"
-trap 'rm -f "$OUTPUT" "$HTML_OUTPUT"' EXIT
+trap 'rm -f "$OUTPUT" "$HTML_OUTPUT"; rm -rf "${LIST_DIR:-}"' EXIT
+# abort_generation (model/helpers.sh) sends TERM from any subshell.
+trap 'exit 1' TERM
 ADR_INDEX="$REPO_ROOT/.claude/nav/adr-index.md"
 ROOT_CLAUDE_MD="$REPO_ROOT/CLAUDE.md"
 
@@ -168,26 +170,32 @@ db_erd_out="$(db_erd_json)"
   done
 
   # COMMAND nodes
+  list="$(new_list_file)"
+  find "$REPO_ROOT/.claude/commands" -name "*.md" -print0 | sort -z > "$list" || abort_generation "could not list the commands"
   while IFS= read -r -d '' file; do
     name="$(basename "$file" .md)"
     rel="${file#"$REPO_ROOT"/}"
     emit_pipeline_md_node "command:$name" "COMMAND" "$rel" "$(command_first_line "$file")"
-  done < <(find "$REPO_ROOT/.claude/commands" -name "*.md" -print0 | sort -z)
+  done < "$list"
 
   # SKILL nodes
+  list="$(new_list_file)"
+  find "$REPO_ROOT/.claude/skills" -name "SKILL.md" -print0 | sort -z > "$list" || abort_generation "could not list the skills"
   while IFS= read -r -d '' file; do
     name="$(basename "$(dirname "$file")")"
     rel="${file#"$REPO_ROOT"/}"
     emit_pipeline_md_node "skill:$name" "SKILL" "$rel" "$(command_first_line "$file")"
-  done < <(find "$REPO_ROOT/.claude/skills" -name "SKILL.md" -print0 2>/dev/null | sort -z)
+  done < "$list"
 
   # AGENT nodes
+  list="$(new_list_file)"
+  find "$REPO_ROOT/.claude/agents" -maxdepth 1 -name "*.md" -print0 | sort -z > "$list" || abort_generation "could not list the agents"
   while IFS= read -r -d '' file; do
     name="$(basename "$file" .md)"
     [ "$name" = "README" ] && continue
     rel="${file#"$REPO_ROOT"/}"
     emit_pipeline_md_node "agent:$name" "AGENT" "$rel" "$(command_first_line "$file")"
-  done < <(find "$REPO_ROOT/.claude/agents" -maxdepth 1 -name "*.md" -print0 2>/dev/null | sort -z)
+  done < "$list"
 
   # SCRIPT_GROUP nodes -- non-Maven tooling directories, most (not all -- see .claude/nav/scripts above)
   # with their own DECISIONS.md
@@ -339,6 +347,9 @@ cat >> "$HTML_OUTPUT" <<'HTML_TAIL_CLOSE'
 </html>
 HTML_TAIL_CLOSE
 
+# Built beside the others, so a failure here leaves all three committed files as they were.
+arch_embed_index_md > "$LIST_DIR/arch-embed-index.md"
+
 # Move the temp siblings into place. $OUTPUT/$HTML_OUTPUT stay pointed at the (now-gone) temp
 # paths so the EXIT trap's `rm -f` is a harmless no-op and never touches the real files.
 mv -f "$OUTPUT" "$OUTPUT_FINAL"
@@ -347,7 +358,8 @@ chmod 644 "$OUTPUT_FINAL" "$HTML_OUTPUT_FINAL"  # mktemp makes 0600; committed f
 
 echo "Wrote $HTML_OUTPUT_FINAL"
 
-arch_embed_index_md > "$ARCH_EMBED_INDEX"
+mv -f "$LIST_DIR/arch-embed-index.md" "$ARCH_EMBED_INDEX"
+chmod 644 "$ARCH_EMBED_INDEX"
 echo "Wrote $ARCH_EMBED_INDEX"
 
 exit 0

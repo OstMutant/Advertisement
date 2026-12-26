@@ -26,6 +26,10 @@ adr_intent_for_module() {
 all_adrs_json() {
   local items_json="" first_i=true id module status applied title home
   if [ -f "$ADR_INDEX" ]; then
+    local list
+    list="$(new_list_file)"
+    awk -F' \\| ' '/^\| ADR-/ { sub(/^\| /, "", $1); sub(/ *\|$/, "", $6); print $1 "\x1f" $2 "\x1f" $3 "\x1f" $5 "\x1f" $6 }' "$ADR_INDEX" > "$list" \
+      || abort_generation "could not read $ADR_INDEX"
     while IFS=$'\x1f' read -r id module status applied title; do
       [ -z "$id" ] && continue
       home="$(echo "$id" | sed -n 's/^ADR-[0-9]\+ (\(.*\))$/\1/p')"
@@ -34,7 +38,7 @@ all_adrs_json() {
       $first_i || items_json="$items_json,"$'\n'
       first_i=false
       items_json="$items_json    {\"id\": \"$(json_escape "$id")\", \"module\": \"$(json_escape "$home")\", \"status\": \"$(json_escape "$status")\", \"applied\": ${applied:-null}, \"title\": \"$(json_escape "$title")\"}"
-    done < <(awk -F' \\| ' '/^\| ADR-/ { sub(/^\| /, "", $1); sub(/ *\|$/, "", $6); print $1 "\x1f" $2 "\x1f" $3 "\x1f" $5 "\x1f" $6 }' "$ADR_INDEX")
+    done < "$list"
   fi
   echo "[$items_json"$'\n'"  ]"
 }

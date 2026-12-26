@@ -125,6 +125,9 @@ backlog_priority_order_json() {
 issue_list_json() {
   local dir="$1" rel_prefix="$2" out="" first=true title desc priority file rel
   [ -d "$dir" ] || { echo "[]"; return; }
+  local list
+  list="$(new_list_file)"
+  find "$dir" -maxdepth 1 -name "*.md" -print0 | sort -z > "$list" || abort_generation "could not list $dir"
   while IFS= read -r -d '' file; do
     rel="${file#"$REPO_ROOT"/}"
     title="$(issue_title_for "$file")"
@@ -135,7 +138,7 @@ issue_list_json() {
     $first || out="$out, "
     first=false
     out="$out{\"title\": \"$(json_escape "$title")\", \"description\": \"$(json_escape "$desc")\", \"priority\": \"$(json_escape "$priority")\", \"file\": \"$(json_escape "$rel")\"}"
-  done < <(find "$dir" -maxdepth 1 -name "*.md" -print0 | sort -z)
+  done < "$list"
   echo "[$out]"
 }
 

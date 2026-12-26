@@ -7,8 +7,8 @@
 #   the scanner container; tests run for real, not skipped, since JaCoCo coverage data only exists
 #   as a side effect of the test phase), uploads the analysis, and generates a local HTML report.
 # Usage: bash scripts/sonar/run.sh [--no-gate] [--pull-latest]. --no-gate skips quality-gate
-#   blocking (exits 0 whatever the gate result, but a failure earlier in the run -- build, token,
-#   scanner start -- still exits non-zero); default blocks on a gate result of ERROR.
+#   blocking (exits 0 whatever the gate result, but every other failure -- build, token, scanner,
+#   report -- still exits non-zero); default blocks on a gate result of ERROR.
 #   --pull-latest forces a Docker Hub pull check for both the SonarQube server and scanner images
 #   even if already present locally; default skips the pull once an image exists locally (checking
 #   Docker Hub on every run cost real time -- ~170s observed -- for no benefit on the common path).
@@ -16,7 +16,8 @@
 #   scripts/utils/ensure-docker-plugins.sh's ensure_docker_compose, python3 (HTML report),
 #   scripts/utils/agentic-output.sh (emit_agentic_success_block/emit_agentic_error_block), scripts/utils/project-label.sh,
 #   scripts/utils/ensure-sonar-token.sh's ensure_sonar_token and read_sonar_token, scripts/utils/session-id.sh
-#   (write_session_info), scripts/utils/docker-pull-retry.sh (docker_pull_retry).
+#   (write_session_info), scripts/utils/docker-pull-retry.sh (docker_pull_retry), scripts/utils/usage-error.sh
+#   (usage_error), grep.
 # Env: SONAR_JACOCO_FROM (unset by default) -- space-separated BUILD_CONTAINER_NAMEs whose JaCoCo
 #   XML reports in /reports/<name>/jacoco/ (test-reports volume) are imported instead of running
 #   the build and tests; the compiled classes must already be in the Maven cache volume from an
@@ -40,15 +41,16 @@
 #   the scanner container), the running SonarQube server's own API.
 # Outputs: analysis uploaded to http://localhost:9099/dashboard?id=advertisement (anonymous
 #   browsing enabled every run -- see .claude/nav/adr-index.md); local report at
-#   scripts/sonar/report/report.html. Self-heals two things every run: the sonar token in the
+#   scripts/sonar/report/report.html, removed when the run starts so a failed run leaves none. Self-heals two things every run: the sonar token in the
 #   git-ignored scripts/sonar/.sonar-token (regenerated via local admin/admin credentials and written back if
 #   invalid/missing), and a stale-image DB_MIGRATION_NEEDED dead-end on the embedded database (not
 #   supported -- local scan history is wiped via `docker compose down -v` and the server restarts
 #   fresh on the new image) -- see .claude/nav/adr-index.md. Every run also rewrites sonar.sources and
 #   sonar.java.binaries in sonar-project.properties from pom.xml when they differ from it, logs to
 #   /tmp/sonar.log, and copies its run log to scripts/logs/sonar/.
-# Returns: 0 on success, and with --no-gate whatever the quality gate result (a failure before the
-#   gate check still exits non-zero); non-zero if the quality gate result is ERROR.
+# Returns: 0 on success, and with --no-gate whatever the quality gate result; non-zero if the quality gate result
+#   is ERROR (the scanner log holds "QUALITY GATE STATUS: FAILED") and on every other failure, among them a scanner
+#   that ended without a gate result and issues that could not be fetched for the report; 2 on an unknown flag.
 #   Also prints a single-line AGENTIC_SUCCESS_BLOCK JSON marker on a clean finish, or an
 #   AGENTIC_ERROR_BLOCK JSON marker (errorCategory/isRetryable/currentStep/description/
 #   durationSeconds) on any failure path (script error, token generation, quality gate), for an
@@ -61,15 +63,24 @@ SECONDS=0
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 source "$ROOT/scripts/utils/session-id.sh"
 
+source "$ROOT/scripts/utils/agentic-output.sh"
+source "$ROOT/scripts/utils/usage-error.sh"
+
 NO_GATE=""
 PULL_LATEST=""
 for arg in "$@"; do
-  [ "$arg" = "--no-gate" ] && NO_GATE=1
-  [ "$arg" = "--pull-latest" ] && PULL_LATEST=1
+  case "$arg" in
+    --no-gate)     NO_GATE=1 ;;
+    --pull-latest) PULL_LATEST=1 ;;
+    *) usage_error scripts/sonar/run.sh "Unknown flag: $arg" ;;
+  esac
 done
 
 LOG=/tmp/sonar.log
-source "$ROOT/scripts/utils/agentic-output.sh"
+REPORT_DIR="$ROOT/scripts/sonar/report"
+REPORT_FILE="$REPORT_DIR/report.html"
+# The report of an earlier run must not pass for this one's.
+rm -f "$REPORT_FILE"
 source "$ROOT/scripts/utils/project-label.sh"
 source "$ROOT/scripts/utils/docker-pull-retry.sh"
 trap '_rc=$?; echo ""; echo "=== FAILED (exit $_rc) ==="; echo "Last output:"; tail -20 "$LOG" 2>/dev/null; echo "Full log: $LOG"; emit_agentic_error_block "transient" "true" "sonar-analysis" "Sonar script failed with exit code $_rc -- see log above (full log: $LOG)."; exit $_rc' ERR
@@ -149,7 +160,12 @@ else
 fi
 # ── Ensure server is up and the stored token is valid (shared with the sonar-analyst agent's MCP launcher) ──
 source "$ROOT/scripts/utils/ensure-sonar-token.sh"
-if ! ensure_sonar_token "$COMPOSE_FILE" "$TOKEN_FILE" "$SONAR_URL"; then
+TOKEN_STATUS=0
+ensure_sonar_token "$COMPOSE_FILE" "$TOKEN_FILE" "$SONAR_URL" || TOKEN_STATUS=$?
+if [ "$TOKEN_STATUS" -eq 2 ]; then
+  emit_agentic_error_block "transient" "true" "sonar-server" "The SonarQube server did not report UP in time -- see the message above."
+  exit 1
+elif [ "$TOKEN_STATUS" -ne 0 ]; then
   emit_agentic_error_block "permission" "false" "token-generation" "Failed to generate a new SonarQube token via admin/admin credentials -- an authorisation problem, not a transient one."
   exit 1
 fi
@@ -242,21 +258,36 @@ docker cp "$PROPS_FILE" "$SCANNER_CONTAINER:/tmp/sonar-src/sonar-project.propert
 GATE_FLAG="-Dsonar.qualitygate.wait=true"
 
 echo "Running SonarQube analysis..."
-set +e
+EXIT_CODE=0
 docker exec "$SCANNER_CONTAINER" sonar-scanner \
   -Dproject.settings=/tmp/sonar-src/sonar-project.properties \
   -Dsonar.projectBaseDir=/tmp/sonar-src \
   -Dsonar.token="$SONAR_TOKEN" \
-  $GATE_FLAG 2>&1 | tee "$LOG"
-EXIT_CODE=${PIPESTATUS[0]}
-set -e
+  $GATE_FLAG 2>&1 | tee "$LOG" || EXIT_CODE=${PIPESTATUS[0]}
 
-# Mirror the final run.log into the scanner container's reports volume so it is inspectable via docker exec.
-cat "$LOG" | docker exec --user root -i "$SCANNER_CONTAINER" sh -c "cat > /reports/sonar/run.log" 2>/dev/null || true
+# run.log goes into the reports volume (inspectable via docker exec) and to scripts/logs/sonar/, apart from the reports.
+copy_run_log() {
+  cat "$LOG" | docker exec --user root -i "$SCANNER_CONTAINER" sh -c "cat > /reports/sonar/run.log" 2>/dev/null || true
+  # docker cp creates the destination directory when missing.
+  docker cp "$SCANNER_CONTAINER":/reports/sonar/. "$ROOT/scripts/logs/sonar/" 2>/dev/null || true
+  write_session_info "$ROOT/scripts/logs/sonar" sonar
+}
+copy_run_log
+
+# A non-zero scanner is a gate result only when it says so; otherwise nothing was analysed and there is no report.
+GATE_FAILED=""
+if [ "$EXIT_CODE" -ne 0 ]; then
+  if grep -q 'QUALITY GATE STATUS: FAILED' "$LOG"; then
+    GATE_FAILED=1
+  else
+    echo ""
+    echo "=== FAILED (scanner exit $EXIT_CODE, no quality gate result) === log: $ROOT/scripts/logs/sonar/run.log"
+    emit_agentic_error_block "transient" "true" "sonar-analysis" "The Sonar scanner failed with exit code $EXIT_CODE before a quality gate result -- see the log above."
+    exit "$EXIT_CODE"
+  fi
+fi
 
 # ── Generate HTML report (runs inside sonar-scanner container) ────────────────
-REPORT_DIR="$ROOT/scripts/sonar/report"
-REPORT_FILE="$REPORT_DIR/report.html"
 mkdir -p "$REPORT_DIR"
 
 echo "Generating HTML report..."
@@ -274,8 +305,8 @@ try:
     with urllib.request.urlopen(req, timeout=10) as r:
         data = json.loads(r.read())
 except Exception as e:
-    print(f"  WARNING: could not fetch issues from SonarQube API: {e}")
-    exit(0)
+    print(f"  ERROR: could not fetch issues from SonarQube API: {e}")
+    raise SystemExit(1)
 
 issues = data.get("issues", [])
 total  = data.get("total", len(issues))
@@ -355,25 +386,15 @@ docker cp /tmp/sonar-gen-report.py "$SCANNER_CONTAINER":/tmp/sonar-gen-report.py
 docker exec -e SONAR_TOKEN="$SONAR_TOKEN" "$SCANNER_CONTAINER" python3 /tmp/sonar-gen-report.py
 docker cp "$SCANNER_CONTAINER":/tmp/sonar-report.html "$REPORT_FILE"
 
-# run.log goes to scripts/logs/sonar/, separate from the reports; docker cp creates the destination directory when missing.
-docker cp "$SCANNER_CONTAINER":/reports/sonar/. "$ROOT/scripts/logs/sonar/" 2>/dev/null || true
-write_session_info "$ROOT/scripts/logs/sonar" sonar
-
 echo ""
 echo "Analysis complete: $SONAR_URL/dashboard?id=advertisement"
 echo "Local report:      $REPORT_FILE"
 echo "Local log:         $ROOT/scripts/logs/sonar/run.log"
 
-if [ "$EXIT_CODE" -ne 0 ] && [ -z "$NO_GATE" ]; then
+if [ -n "$GATE_FAILED" ] && [ -z "$NO_GATE" ]; then
   echo ""
   echo "=== QUALITY GATE FAILED (exit $EXIT_CODE) === (--no-gate to make this informational only)"
   emit_agentic_error_block "business" "false" "quality-gate" "SonarQube quality gate failed (scanner exit code $EXIT_CODE) -- a policy/quality-rule violation, not retryable as-is."
+  exit "$EXIT_CODE"
 fi
-
-# --no-gate always exits 0 (gate result informational), even though EXIT_CODE may be non-zero from qualitygate.wait above.
-if [ -n "$NO_GATE" ]; then
-  emit_agentic_success_block "sonar-analysis"
-  exit 0
-fi
-[ "$EXIT_CODE" -eq 0 ] && emit_agentic_success_block "sonar-analysis"
-exit $EXIT_CODE
+emit_agentic_success_block "sonar-analysis"

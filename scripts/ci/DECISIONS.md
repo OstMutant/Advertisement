@@ -80,6 +80,10 @@
 
 **Status:** Accepted
 
+**Changed:** 2026-12-26
+
+**Verified:** 2026-12-26
+
 **Context:** Investigating (2026-09-10) odd behavior while running `ci.sh --foreground` a second
 time during a verification run, with an earlier `ci` DAG run still in its e2e stage, surfaced
 three separate defects. First, `dagu-rest-run-monitor.py`'s `await_fresh_run_id()` starts polling
@@ -98,6 +102,10 @@ tree still reported "CI DAG run failed — one or more stages did not pass," the
 happened.
 
 **Decision:** `run.sh` now owns run identity and concurrency instead of leaving both to guesswork:
+- Only one call prepares at a time: after the image build and before anything destructive, `run.sh` takes
+  a lock, a container `ci-runner-lock` whose input the script holds, so it disappears when the script ends or
+  is killed. Under that lock the active-run check runs before the container removal and the source sync, and
+  again before `dagu start`. `--sync-artifacts` takes no lock.
 - Refuses to start while a run is genuinely alive, checked via `docker exec "$CONTAINER" dagu ps
   -d ci` (the live process store) rather than the REST `statusLabel` — a run killed together with
   its container is left showing `running` in persisted history until Dagu reconciles it, and
@@ -119,11 +127,18 @@ happened.
   registration lag; a self-assigned, passed-through id removes the guess entirely.
 - Letting Dagu's `maxActiveRuns` gate concurrency — confirmed it does not apply to a manually
   triggered `dagu start`; the gate has to live in `run.sh` itself.
+- A file lock: the repository is a Windows drive, and `ci.bat` runs from WSL while other callers run in
+  a container.
 - Per-run container names for the e2e stack (would remove the collision without a concurrency
   guard) — larger change, rejected in favor of the simpler "don't allow a second run" gate, since
   two CI runs racing was never an intended use case.
 
 Incidental to this fix: `scripts/ci/Dockerfile`'s `DAGU_VERSION` bumped 2.16.2 → 2.16.3.
+
+**History:**
+- 2026-12-26: was the active-run check alone; now also a lock around the preparation, with that check before
+  anything destructive; reason: a second call wiped and re-copied the sources, and could remove the
+  container, before refusing.
 
 ---
 

@@ -7,7 +7,7 @@
 #   when an added line in a pom.xml contains <dependency>, or when an added line in a .java file uses
 #   reflection. The counts are physical lines, comments and blank lines included.
 # Usage: bash .claude/commands/reduce-code/check-batch.sh [--base <ref>] <path>... [--help]
-#   <path>...   the files (or folders) of one batch
+#   <path>...   the files (or folders) of one batch, relative to the current folder or absolute
 #   --base      the ref the change is measured against (default HEAD)
 #   --help      print the usage text and exit
 # Uses: bash, git, awk, grep, wc.
@@ -17,7 +17,7 @@
 #   "TOTAL added=<n> removed=<n> net=<n> files=<n>", "VIOLATION ..." lines for broken rules and
 #   "WARNING ..." lines for a changed file that is neither in the batch nor under backlog/.
 # Returns: 0 when no rule is broken (warnings do not change it); 1 when a rule is broken; 2 on a
-#   usage error.
+#   usage error, also a path that matches no tracked, changed or new file.
 # ────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
@@ -44,8 +44,17 @@ done
 [ "${#PATHS[@]}" -gt 0 ] || { echo "error: give at least one path" >&2; usage >&2; exit 2; }
 
 ROOT="$(git rev-parse --show-toplevel)"
+# Git and the batch comparison below use repo-relative paths.
+for i in "${!PATHS[@]}"; do
+  PATHS[i]="$(realpath -m --relative-to="$ROOT" -- "${PATHS[i]}")"
+done
 cd "$ROOT"
 git rev-parse --verify -q "$BASE" >/dev/null || { echo "error: unknown ref '$BASE'" >&2; exit 2; }
+# A mistyped path would measure nothing and pass.
+for path in "${PATHS[@]}"; do
+  [ -n "$(git ls-files --cached --others --exclude-standard -- "$path"; git diff --name-only --no-renames "$BASE" -- "$path")" ] \
+    || { echo "error: '$path' matches no tracked, changed or new file" >&2; exit 2; }
+done
 
 TOTAL_ADDED=0
 TOTAL_REMOVED=0
@@ -88,7 +97,7 @@ while IFS= read -r file; do
   esac
   in_batch=false
   for path in "${PATHS[@]}"; do
-    if [ "$file" = "$path" ] || [[ "$file" == "${path%/}/"* ]]; then
+    if [ "$path" = . ] || [ "$file" = "$path" ] || [[ "$file" == "$path/"* ]]; then
       in_batch=true
     fi
   done

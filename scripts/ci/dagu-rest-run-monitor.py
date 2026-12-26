@@ -11,8 +11,8 @@
 #   section) -- ci.sh's own process returns almost immediately after triggering a run, so watching
 #   its own process exit tells you nothing about the run's real pass/fail outcome; this script
 #   watches the run itself instead, and run.sh exits with its real exit code.
-# Usage: python3 -u scripts/ci/dagu-rest-run-monitor.py (run after `bash scripts/ci.sh [flags]` has
-#   already triggered a run). It waits up to FRESH_RUN_WAIT_SECONDS for a run that is brand-new
+# Usage: python3 -u scripts/ci/dagu-rest-run-monitor.py [--confirm-start] (run after `bash scripts/ci.sh [flags]` has
+#   already triggered a run). With --confirm-start it only waits until the run is registered and exits. It waits up to FRESH_RUN_WAIT_SECONDS for a run that is brand-new
 #   (a different id from whatever was newest when this script started) or still in flight, so it
 #   never latches onto a previous run's already-terminal result. `-u` is required: Python buffers
 #   stdout when it isn't a TTY (piped into
@@ -37,7 +37,7 @@
 #   "Watching Dagu run <id>" line at the start and a "RUN <status> (Dagu run <id>)" line at the
 #   end for a human reading stdout directly. Success/error/skip blocks also carry stepDurationSeconds
 #   when Dagu reports both timestamps for the step.
-# Returns: 0 if the run's own final status is succeeded; 1 for any other terminal status
+# Returns: 0 if the run's own final status is succeeded (with --confirm-start: once the run is registered); 1 for any other terminal status
 #   (failed, partially_succeeded, cancelled), if no fresh run appears within
 #   FRESH_RUN_WAIT_SECONDS, or if the Dagu REST API fails MAX_CONSECUTIVE_FETCH_FAILURES polls in
 #   a row (transient single failures are tolerated and retried).
@@ -171,6 +171,10 @@ else:
     if not run_id:
         print(f"No fresh 'ci' DAG run appeared within {FRESH_RUN_WAIT_SECONDS}s of monitoring start.")
         sys.exit(1)
+
+if sys.argv[1:] == ["--confirm-start"]:
+    print(f"Dagu run {run_id} is registered.")
+    sys.exit(0)
 
 print(f"Watching Dagu run {run_id}")
 # Persistent header line for scripts/activity-monitor.sh's tree.txt (agentic profile) -- so every

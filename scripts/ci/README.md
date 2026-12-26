@@ -31,24 +31,32 @@ flowchart TD
     C -->|no| D{Dockerfile/entrypoint changed, image missing, or --rebuild?}
     D -->|yes| E[docker build Dockerfile] --> E1{build succeeded?}
     E1 -->|no| Z4[exit non-zero]
-    E1 -->|yes| F[recreate ci-runner container]
+    E1 -->|yes| LK{no other ci.sh call running?}
+    D -->|no| LK
+    LK -->|no| Z9[exit 1, refuse to start]
+    LK -->|yes| A1{a ci DAG run already active?}
+    A1 -->|yes| Z7[exit 1, refuse to start]
+    A1 -->|no| H{image rebuilt, or ci-runner or proxy not running?}
+    H -->|yes| F[recreate ci-runner container]
     F --> F1[wait for Dagu's web UI, typical 120s then extended while the container is busy]
     F1 --> F2{web UI came up?}
     F2 -->|no| Z5[exit 1]
     F2 -->|yes| G[start ci-runner-dagu-proxy sidecar]
-    D -->|no| H{ci-runner + proxy both running?}
-    H -->|no| F
-    H -->|yes| S
+    H -->|no| S
     G --> S[wipe ci-runner:/app, re-extract git ls-files set]
-    S --> S2[copy ci.yaml into the Dagu DAG directory outside /app] --> R{a ci DAG run already active?}
-    R -->|yes| Z7[exit 1, refuse to start]
-    R -->|no| I[dagu start ci.yaml -- params]
-    I --> J{--foreground?}
-    J -->|yes| K[stream output, block until done] --> L[sync_artifacts] --> L1{DAG passed and artifact sync succeeded?}
+    S --> S2[copy ci.yaml into the Dagu DAG directory outside /app] --> R{a ci DAG run started meanwhile from the web UI?}
+    R -->|yes| Z7
+    R -->|no| J{--foreground?}
+    J -->|yes| K[dagu start ci.yaml, stream output, block until done] --> L[sync_artifacts] --> L1{DAG passed and artifact sync succeeded?}
     L1 -->|yes| Z2[exit 0]
     L1 -->|no| Z8[exit non-zero]
-    J -->|no| M[trigger detached] --> Z3[return immediately, exit 0 -- watch progress at :8082]
+    J -->|no| M[dagu start ci.yaml detached] --> M1{Dagu registered the run?}
+    M1 -->|no| Z10[exit 1]
+    M1 -->|yes| Z3[exit 0 -- watch progress at :8082]
 ```
+
+One [`run.sh`](run.sh) call runs at a time: it holds a lock in a container that lives only as long as the call, so a
+killed call frees it. A call made while a DAG run is active is refused, because syncing the source wipes `/app`.
 
 Once `ci-runner` is up, the same DAG run can be triggered a second way, entirely independent of
 [`run.sh`](run.sh):

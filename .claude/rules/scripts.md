@@ -170,7 +170,7 @@ docker compose -f scripts/sonar/docker-compose.sonar.yml up -d
 ```bash
 bash scripts/sonar.sh              # Linux / WSL -- blocking: exits non-zero if the quality gate fails
 scripts\sonar.bat                  # Windows -- same
-bash scripts/sonar.sh --no-gate    # informational only, always exits 0
+bash scripts/sonar.sh --no-gate    # the gate result is informational; any other failure still exits non-zero
 ```
 
 The script starts SonarQube automatically if not running, builds all modules and runs the unit and integration tests via `scripts/build-and-test.sh` (no local Java needed) unless `SONAR_JACOCO_FROM` names finished test runs whose JaCoCo reports it imports instead (a report folder without XML, or without the `tests.passed` marker a fully passed test run writes, stops it with an error), copies source files into the scanner container via `docker cp`, mounts the Maven cache volume (`maven-cache`, or the one `MAVEN_CACHE_VOLUME` names) directly into the scanner container for compiled classes, and runs `sonar-scanner-cli`. Results: `http://localhost:9099/dashboard?id=advertisement`. The scanner always waits for server-side report processing (`-Dsonar.qualitygate.wait=true`, unconditional — needed so the HTML-report step below doesn't query the issues API before the server finishes indexing); `--no-gate` only changes whether a failed gate makes the script itself exit non-zero, not whether it waits. See `scripts/sonar/DECISIONS.md` for the quality-gate-blocking history.
@@ -258,17 +258,11 @@ Streams full Maven/Testcontainers output live via `tee`. After the run:
 - `integration-tests/reports/surefire/` — one `.txt`/`.xml` pass/fail report per test class
   (copied from Maven's own `target/surefire-reports/`)
 
-`run.sh` auto-detects which modules `integration-tests` depends on changed since their last `~/.m2`
-install (comparing each module's newest `.java` file's mtime against its installed JAR; the module
-list and detection rule are in `.claude/rules/integration-tests.md`) and only reinstalls those before
-testing, instead of rebuilding every reactor module every run (measured
-~1:47-3:35 total when nothing needed
-reinstalling vs. 3-7 min walking the full reactor, dominated by ~100s of "nothing to compile"
-Maven overhead across those modules in this sandbox). No manual flag needed — confirmed the
-detection correctly triggers a reinstall when a starter file actually changes, not just when
-nothing changed. `--no-check` bypasses the detection entirely (test against whatever's in `~/.m2`
-right now) — only for deliberately reproducing behavior against an older build. See
-`.claude/rules/integration-tests.md` and `.claude/nav/adr-index.md` for the full rule.
+`run.sh` reinstalls the modules the tests compile against only when something they are built from changed since the
+last install, so no manual flag is needed; `--no-check` skips that check and tests against whatever is in `~/.m2`,
+only to reproduce the behavior of an older build. The rule is in `.claude/rules/integration-tests.md`.
+
+A test named to `build-and-test.sh` or `integration-tests/run.sh` that ran no test fails the run.
 
 Raw `mvn`, no reports folder: `mvn -pl integration-tests -am test` (or, in this sandbox only,
 prefixed with `TESTCONTAINERS_RYUK_DISABLED=true INTEGRATION_TESTS_POSTGRES_FIXED_PORT=25432`).
@@ -365,8 +359,8 @@ bash scripts/ci.sh --reset-ci-cache                                    # wipe th
                                                                         # before the build -- off by default;
                                                                         # the next run downloads them again
 bash scripts/ci.sh --foreground                                     # block and stream this run's
-                                                                      # output instead of firing it
-                                                                      # and returning immediately
+                                                                      # output instead of only
+                                                                      # starting it
 bash scripts/ci.sh --rebuild                                         # force an image rebuild +
                                                                        # container recreation even
                                                                        # when the Dockerfile is
@@ -388,6 +382,8 @@ bash scripts/ci.sh --sync-artifacts                                      # pull 
                                                                            # --foreground; manual
                                                                            # after a backgrounded run)
 ```
+
+One `ci.sh` call runs at a time: a second one is refused while the first is preparing, and while a DAG run is active.
 
 **Live status, logs, and run history: `http://localhost:8082`** — Dagu's own web UI, reached
 through a small `alpine/socat` proxy sidecar (`ci-runner-dagu-proxy`) rather than directly, since a
@@ -435,7 +431,7 @@ one-step-at-a-time sequence view. Steps backed by one well-known container
 container-state warning `deploy-and-run.sh`/`playwright.sh` already have.
 
 `bash scripts/ci.sh` (default, no `--foreground`) triggers in the background
-and returns immediately; check on it later via Dagu's own web UI
+and returns once Dagu has registered the run; check on it later via Dagu's own web UI
 (`http://localhost:8082`) or by running `python3 -u scripts/ci/dagu-rest-run-monitor.py` directly
 (prints the same real per-step transitions, as raw `AGENTIC_*_BLOCK` marker lines rather than a
 rendered tree, when nothing is wrapping it).

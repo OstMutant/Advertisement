@@ -46,7 +46,14 @@ join CI.
 
 ```text
 285 Scripts, tests and AI rules can be trusted
-├─ 1. Scripts that destroy data or report false success (G4, 21 findings)   ⬜
+├─ 1. Scripts that destroy data or report false success (G4, 21 findings)   ✅ 7 of 7, 2026-12-26
+│  ├─ 1.1 Nothing is destroyed: 2.3, 2.4, 20.406   ✅ 2026-12-26 lock and active-run check, reset refusal, own integration port; stand-in runs before and after
+│  ├─ 1.2 Nothing ran is not green: 2.5, 2.13, 20.403, 20.410, 20.416   ✅ 2026-12-26 a mistyped test, batch path or failed copy now stops the run; stand-in runs before and after
+│  ├─ 1.3 A failed step is reported as failed: 2.7, 2.14, 2.20, 20.205, 20.213, 20.214   ✅ 2026-12-26 Sonar, build container, token wait and failure pointer report the real failure; stand-in runs before and after
+│  ├─ 1.4 Unknown flags stop the script: 2.15, with 20.420 of step 2   ✅ 2026-12-26 unknown flag or missing value exits 2 in the six scripts
+│  ├─ 1.5 The integration script tests the current code: 20.404, 20.405   ✅ 2026-12-26 fingerprint instead of file times, outside resource folders included
+│  ├─ 1.6 Architecture documents are not published broken: 5.2, 20.301, 20.407, 20.408   ✅ 2026-12-26 a failed listing, upload, copy or Sonar request no longer publishes; old and new generator output identical
+│  └─ 1.7 Proof and records   ✅ 2026-12-26 real runs passed, records written, architecture map rebuilt and up to date
 ├─ 2. Shell script warnings and stray script issues (G23, 15 findings)   ⬜
 ├─ 3. Faster local checks (G24, 2 findings)   ⬜
 ├─ 4. Tests that pass while the product is broken (G3, 29 findings)   ⬜
@@ -58,6 +65,239 @@ join CI.
 ├─ 10. A limit of about 100 lines for new shell scripts   ⬜
 └─ 11. The six `*.test.mjs` files that nothing runs join CI   ⬜
 ```
+
+## Step 1 plan
+
+Written 2026-12-26, reviewed the same day by `plan-approval-reviewer` (13 findings, all applied, one detail of finding 7
+rejected: the Sonar stage uses port 25434, not 25432), not yet approved. Done in the main thread, not by a Haiku agent:
+each fix is written against its failing case and some need a choice while writing. No commit. Nothing resets, stops or
+removes the dev database, its containers or volumes.
+
+**1.1 Nothing is destroyed**
+
+- 2.3 `scripts/ci/run.sh`: one call at a time. After the image build and before anything destructive the script takes a
+  lock, a small container `ci-runner-lock` (project label) whose input the script holds, so it disappears when the script
+  ends or is killed; a stopped leftover is removed first. Not a file lock: the repository is a Windows drive, and
+  `ci.bat` runs from WSL while other callers run in a container. Probed 2026-12-26: a second holder is refused, and the
+  lock is gone within 3 s of `kill -9`. Under the lock the container state is read and the active-run check runs before
+  the container removal and the source sync, and again before `dagu start` (a run started in the Dagu UI). A container
+  without the `dagu` binary has no run; any other `dagu ps` failure stops and names `docker rm -f ci-runner`.
+  `--sync-artifacts` takes no lock.
+- 2.4 `scripts/deploy-and-run/reset.sh`: the target is `--container`, else `DB_CONTAINER`, else `advertisement-db`,
+  never the first container on port 5432. A container without the project label stops the run, and so does a named one
+  that does not exist; only the default is created with compose. An unknown flag or `--container` without a value stops.
+  The refusal names `bash scripts/deploy-and-run.sh --restart-infra`, which recreates the containers and keeps the
+  volumes. Side effect: a database container made before the label existed is refused until recreated, also for
+  `--reset-only-db`, `run-all-tests` and Playwright `--reset-db-schema`; the current one has the label.
+- 20.406 `integration-tests/run.sh`: its own default port 25436 (25432 to 25435 are taken), a caller's value wins, and
+  the `--sandbox` cleanup removes only Testcontainers containers that publish that port.
+
+**1.2 Nothing ran is not green**
+
+- New `scripts/utils/require-tests-ran.sh`: it gets the report folder and the class pattern Maven got (`smoke` already
+  turned into its class). Each comma-separated name (method part and exclusions left out, wildcards and nested classes
+  covered) needs a report with a test that was not skipped; for a module name (`--unit-test <module>`) that module needs
+  one. Else status 1.
+- 2.5 `build-and-test/build.sh` calls it after a named run that ended 0; `build-and-test/run.sh` sends the file into
+  the build container.
+- 20.403 `integration-tests/run.sh`: an unknown `-` argument stops; the same check after the run.
+- 20.410 `run-flows.mjs`: no step passed or failed gives exit 2 and "no step ran".
+- 20.416 `check-batch.sh`: paths become repo-relative; a path that matches no tracked, changed or new file stops.
+- 2.13 `playwright/run.sh`: every `docker cp` of specs, flows and config is checked; a failed copy stops the run.
+
+**1.3 A failed step is reported as failed**
+
+- 20.213 `build-and-test/run.sh`: `set +e` becomes `BUILD_EXIT=0; ... || BUILD_EXIT=$?`, so after a failure logs and
+  reports are still copied and the container removed. Reproduced 2026-12-26: under `set +e` the ERR trap still fires.
+- 20.214, 2.7 `sonar/run.sh`: the old report is deleted at start; the scanner status is read with
+  `|| EXIT_CODE=${PIPESTATUS[0]}`; it is a gate failure only when the log holds `QUALITY GATE STATUS: FAILED` (text
+  checked in the local server's scanner engine); any other scanner failure exits non-zero, also with `--no-gate`, and
+  builds no report; a failed issue fetch exits non-zero.
+- 2.14 `ensure-sonar-token.sh`: a 600 s limit (`SONAR_READY_TIMEOUT_SECONDS`), `curl --max-time`, exit code 2, which
+  `sonar/run.sh` reports as a timeout and not as a bad token.
+- 2.20 `ci/run.sh`: a background run reports success only after its run id is registered, through a new
+  `--confirm-start` mode of `dagu-rest-run-monitor.py` (an unknown id answers 404, checked 2026-12-26).
+- 20.205 `activity-monitor/profiles/agentic.sh`: a failed CI step with a container points to its log in Dagu
+  (`http://localhost:8082`); one case added to `run.test.sh`.
+
+**1.4 Unknown flags stop the script**
+
+- 2.15 the `run.sh` of `build-and-test`, `deploy-and-run`, `sonar` and `run-all-tests`: an unknown flag or a missing
+  value exits 2. Also `ci/run.sh`, where `--playwright-args` without a value is ignored today. Every caller in the
+  repository passes known flags.
+- 20.420 `architecture-doc.sh`, the same. Listed under step 2, taken here: same file and same defect.
+
+**1.5 The integration script tests the current code**
+
+- 20.404 the "newer `.java` file" rule becomes a fingerprint of `src/main` and `pom.xml` of every module
+  `integration-tests` depends on, directly or through another module (so `query-lib` and `html-sanitizer-lib` too), the
+  root `pom.xml`, `lombok.config`, `.mvn` and the installed JARs, kept in `~/.m2`; a difference runs `clean install`, so
+  a deleted class leaves the JAR. Changes integration-tests ADR-007, `.claude/rules/integration-tests.md`,
+  `.claude/rules/scripts.md` and the module README.
+- 20.405 old Surefire reports and `jacoco.exec` are removed before the run.
+
+**1.6 Architecture documents are not published broken**
+
+- 5.2 `generate-adr-index.sh` sets the generator's sort order (`unset LC_ALL; export LC_COLLATE=C`) and the committed
+  index is regenerated once (rows move); the freshness check restores every file the generator writes and reports a
+  failed generation apart from "stale" (exit 2, noted in `check-architecture-map.md`); each of the 24 lists read from a
+  process substitution in 11 files is written to a temporary file first and its status checked, only `grep` finding
+  nothing or an absent optional folder counting as an empty list. Shown with a failing plain list and a nested one.
+- 20.301 `model/metrics.sh`: a failed Sonar request gives `null` metrics and a warning; a failed rescan warns.
+- 20.407, 20.408 `architecture-doc.sh`: a failed upload, generation or copy-back exits non-zero and nothing partial is
+  copied over. Also found: only 3 of the 8 generated pointer `DECISIONS.md` files are copied back, and
+  `.claude/nav/adr-index.md` is not copied back at all; all will be.
+
+**1.7 Proof and records**
+
+- Each failing case is shown before and after with stand-in `docker` and `mvnw`.
+- The cases are shown with scripts in the scratchpad that are not committed. No test file for them is kept in the
+  project: the three written for the data and result checks were removed (owner decision 2026-12-26).
+- Real runs: `build-and-test.sh --unit --integration`, then a mistyped test name, `--unit-test <module>` and
+  `--integration-test smoke`; `integration-tests/run.sh` with one class twice (the second skips the install) and once
+  after a change in `query-lib` (it installs); a reduced `ci.sh` (build, unit, ShellCheck) with a second call during the
+  source sync and another while the pipeline runs; `sonar.sh` on the coverage of the first run; the generator and the
+  freshness check, the regenerated map and index staged; `run.test.sh`; one Playwright spec.
+- Records, through `/record-decision`: integration-tests ADR-007, and sonar ADR-004, which names the `set +e` bracket
+  and also says `pipefail` is not on, no longer true.
+- Texts that state the changed behaviour: `scripts/ci/README.md`, `.claude/rules/scripts.md` (`--no-gate`, background
+  start, staleness), `scripts/sonar/README.md`, `scripts/deploy-and-run/README.md` (reset diagram),
+  `integration-tests/README.md`, `.claude/skills/infra-doc-standards/SKILL.md` (its copy of the freshness check's return
+  codes); script headers per `infra-doc-standards`.
+- The memory note about a second `ci.sh` call is updated only after 2.3 passes both cases.
+
+## Step 1 closing plan (after the plan review of 2026-12-26, approved and applied 2026-12-26)
+
+1. `integration-tests/run.sh`: `build_fingerprint` also takes every `../` resource folder a watched module's `pom.xml`
+   names (today `marketplace-rest-api` packs two folders of `docs/api-collections`), read from the pom files. Header and
+   `.claude/rules/integration-tests.md` name it. Proof: the fingerprint of a scratch copy with the old and new function
+   after a change in such a folder, and one real `run.sh --sandbox smoke`.
+2. Records through `/record-decision` (change), then regenerate the ADR index:
+   - integration-tests ADR-007: title "starter" to "module", blank line after `Status`, new `Decision`:
+     > Before every run `run.sh` takes a fingerprint of what the `org.ost` modules are built from: the root `pom.xml`,
+     > `lombok.config`, `.mvn`; for every module `integration-tests` depends on, directly or through another module, its
+     > `pom.xml`, its `src/main` and every resource folder outside the module that its `pom.xml` names; and the path,
+     > size and time of their installed JARs. The module list and the outside folders are read from the `pom.xml` files.
+     > When the fingerprint differs from the one stored in `~/.m2`, it runs `mvn clean install -DskipTests` for those
+     > modules first; otherwise it goes straight to `mvn -pl integration-tests test` (no `-am`), no flag needed.
+     > `--no-check` bypasses the check, never for normal edit/test iteration.
+
+     The `find -newer` consequence becomes "The check hashes the source files on every run; a change in any watched
+     module reinstalls all of them." History: was a comparison of each directly depended-on module's newest `.java` file
+     with its installed JAR's time, then `mvn install`; now a fingerprint over all depended-on modules, then
+     `mvn clean install`; reason: a change in a resource, a `pom.xml` or a deleted class caused no reinstall, so tests
+     ran against the old JAR and could pass.
+   - scripts/sonar ADR-004: new `Decision`, `Not done` removed:
+     > `run.sh` always passes `-Dsonar.qualitygate.wait=true` to `sonar-scanner` (the HTML report needs the server's
+     > results) and exits non-zero when the gate result is `ERROR`. `run.sh --no-gate` (forwarded through
+     > `scripts/sonar.sh`) makes only the gate result informational. `scripts/ci/dagu/ci.yaml`'s `sonar` step takes the
+     > default (blocking): the gate is there to fail a CI run, not to produce a report nobody has to look at. The script
+     > runs with `set -euo pipefail` and an `ERR` trap, so the scanner's status is read on the failing line itself
+     > (`| tee "$LOG" || EXIT_CODE=${PIPESTATUS[0]}`, never `$?`). A non-zero scanner counts as a gate result only when
+     > its log holds `QUALITY GATE STATUS: FAILED`, and the HTML report is still generated. Any other scanner failure,
+     > or issues that could not be fetched, exits non-zero also with `--no-gate` and leaves no report; the report of an
+     > earlier run is removed at the start.
+
+     Rejected alternatives: a `set +e` / `set -e` bracket around the scanner pipe (the `ERR` trap still fires); a
+     trailing `|| true` (it overwrites `PIPESTATUS`). History: was the bracket, documented as letting `--no-gate` always
+     exit 0, with `pipefail` described as not on; now the status is read with `||` and only a logged gate failure counts
+     as a gate result; reason: the `ERR` trap fired despite the bracket, so a failed gate left the old report.
+   - scripts/ci ADR-014: one `Decision` item and one rejected alternative added:
+     > - Only one call prepares at a time: after the image build and before anything destructive, `run.sh` takes a lock,
+     >   a container `ci-runner-lock` whose input the script holds, so it disappears when the script ends or is killed.
+     >   Under that lock the active-run check runs before the container removal and the source sync, and again before
+     >   `dagu start`. `--sync-artifacts` takes no lock.
+
+     Rejected: a file lock (the repository is a Windows drive, and `ci.bat` runs from WSL while other callers run in a
+     container). History: was the active-run check alone; now also a lock around the preparation; reason: a second call
+     wiped and re-copied the sources, and could remove the container, before refusing.
+   - docs/architecture/scripts ADR-020: drop ", same staleness-check pattern `integration-tests/run.sh` already uses".
+3. Mark 1.5, 1.7 and step 1 in the tree; no commit; the architecture map is rebuilt when the owner allows.
+
+Seen by the review and not changed here: 43 other rows of the ADR index carry `Verified`, `Changed` or `Applied` inside
+their Status cell, because the record has no blank line between the field lines.
+
+## Step 2 plan
+
+Checked against the code and reviewed twice on 2026-12-26; rewritten after that from the measured warnings.
+Starts after step 1 is closed. 20.420 is already fixed by step 1.
+
+Measured on 2026-12-26 (ShellCheck 0.11.0 inside `ci-runner`): 85 shell files, CI checks 73; the CI command on all 85
+ends with no error findings. At warning level 99 findings; each read against the code:
+
+| Findings | Count | What they are |
+|---|---|---|
+| Dead code | 4 | `BC_DOMAIN_KIND` (written, never read), parameter `rel_prefix`, local `impl_file` in `spi-map.sh`, `RUN_LOG` |
+| Unchecked `cd` | 1 | `integration-tests/run.sh:94`; if it fails the build runs in the caller's folder |
+| Named by 2.2, no effect today | 5 | unquoted image list (2), masked status, `ls` piped to `grep`, unquoted `$POINTERS` |
+| False alarms | 89 | variables of sourced files, `_rc` set inside its trap, `exec {fd[1]}>&-` (bash closes it, tried), test seams, an intended glob |
+
+Nothing found breaks a script today. The false alarms stay as they are: CI fails on errors only (owner decision,
+closed task 195) and finding 2.1 asks to fix the real ones.
+
+**2.0 A gap left by step 1**
+
+- `generate-architecture-model.sh`: a failed `find` or `grep` inside a function called through `$( )` goes unnoticed
+  (bash does not pass `set -e` into it; reproduced on a small example, not yet on the generator), so an empty list can
+  be published. Add `shopt -s inherit_errexit`;
+  searches that may match nothing get the existing `no_match_ok`.
+
+**2.1 ShellCheck covers every shell file (2.21)**
+
+- `scripts/ci/dagu/ci.yaml` `shellcheck` step: `find .` without `node_modules` and `target`, instead of five folders.
+
+**2.2 Real places among the warnings (2.1, 2.2)**
+
+- Delete the four dead names, with the arguments the callers pass for `rel_prefix`.
+- `ensure-sonar-token.sh`: read the image list into an array and stop if reading it fails.
+- `build.sh`: a glob instead of `ls | grep`; `script-headers.sh`: declare, then assign; `architecture-doc.sh`: read
+  `$POINTERS` into an array.
+- The unchecked `cd` is closed by 2.5.
+
+**2.3 Script tests run in CI (2.22)**
+
+- New `ci.yaml` stage `script_tests`: runs every `*.test.sh` except `scripts/utils/clock-jump.test.sh` (owner decision
+  2026-12-26: it covers a warning only; two files today), names each failing file, fails on any failure or an empty list. On by default, `--no-script-tests`; registered in the same places as `manifests`: `ci.yaml`,
+  `scripts/ci/run.sh`, the step list of `scripts/activity-monitor/run.sh`. Step 11 adds the `*.test.mjs` files.
+- `.claude/agents/dagu/dagu-analyst.md`: its outdated stage list becomes a pointer to the header of `ci.yaml`.
+
+**2.4 Small fixes**
+
+- 2.23 `scripts/k8s/run.sh` `require_refused`: blocked only on a timeout or a refused connection; any other failure
+  stops with its message.
+- 2.25 `docs/architecture/scripts/screenshot-architecture-map.sh`: the container gets the project label; a kept
+  container without it is recreated.
+- X6 `scripts/ci/dagu/pipeline-metrics.py`: parse times with `datetime.fromisoformat`; Dagu's history holds both
+  `...:56Z` and `...:56.133Z`.
+- 20.203 `scripts/activity-monitor/run.test.sh`: restore the real `ci.sh` step list instead of unsetting it, and mark
+  the earlier steps done in test 18, so the test can fail.
+- 20.215 `scripts/activity-monitor/run.sh`: drop the pointer to the README section that does not exist.
+- 20.411 `.claude/nav/scripts/check-flows-completeness.sh`: match the command in the second cell of a row, skip
+  `commands/README.md`; in `flows.md` the `new-domain` and `screenshots` rows name `/new-domain` and `/screenshots`.
+- 20.415 `backlog/research/tools/scripts/add-note.sh`: pass the bullet to `awk` through the environment.
+- 20.417 `.claude/agents/sonar/ensure-token-and-launch.sh`: everything before the server starts (compose plugin check,
+  token, image pull) goes to stderr, so stdout carries only the protocol.
+- 20.419 `integration-tests/run.sh` and `build.sh`: match `<<< FAILURE!` and `<<< ERROR!`.
+
+**2.5 Strict mode (15.24), last**
+
+- `set -Eeuo pipefail` in `playwright/run.sh`, `scripts/ci/run.sh`, `integration-tests/run.sh` (`-E`, or the `ERR`
+  trap stays silent inside functions); `run-all-tests` stays as it is.
+- An `ERR` trap emits the agentic error block; `integration-tests/run.sh` also sources `agentic-output.sh` and emits
+  success or error at every exit.
+- Each exit-status read (11 today), best-effort command and optional variable is handled explicitly; functions called
+  in a condition (`sync_artifacts`, `acquire_run_lock`) check their own commands.
+
+**2.6 Proof and records**
+
+- Each fix: the failing case shown before and after, with stand-ins where a real run is too costly.
+- 2.0 and 2.2: the generator's output is the same before and after; a failing `find` stops it.
+- Strict mode: every flag path of the three scripts with a stand-in `docker` (success and a failing command), then
+  one real run of each: a Playwright spec, `integration-tests/run.sh smoke`, a CI run with all non-Sonar stages, where
+  the `shellcheck` and `script_tests` stages are seen green.
+- `/record-decision` changes, texts shown first: the result envelope record (`scripts/DECISIONS.md`) and the two CI
+  records that list the stages (`scripts/ci/DECISIONS.md`).
+- Script headers, `.claude/rules/scripts.md`, the READMEs of the touched folders; the generated map is refreshed.
 
 ## Findings
 
@@ -296,17 +536,48 @@ place.
   launch, 289 missing tests and tools, 290 cleanup.
 
 ## Operational notes
-- token_cost_review: n/a
+- token_cost_review: 1026289
 - token_cost_research: n/a
 - token_cost_verification: n/a
 - review_signal_ratio: n/a
-- context_loading_task_type: n/a
-- context_loading_consulted: n/a
-- context_loading_matched: n/a
-- flows_situation: n/a
-- flows_chosen: n/a
-- flows_matched: n/a
+- context_loading_task_type: Bug fix, single module
+- context_loading_consulted: yes
+- context_loading_matched: yes
+- flows_situation: fix known script defects, plan first
+- flows_chosen: plain plan in the main thread, then /review-plan
+- flows_matched: yes
 - haiku_decomposition_used: n/a
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
-- adrs_referenced: none
+- adrs_referenced: ADR-004 (scripts/sonar), ADR-007 (integration-tests), ADR-013 (scripts), ADR-014 (scripts/ci), ADR-020 (docs/architecture/scripts)
+
+### Agent calls
+- plan review of step 1 | subagent_type=plan-approval-reviewer | tokens=210240 | tool_uses=144 | duration_s=861 | mode=foreground | batch=solo
+- plan review of step 2 | subagent_type=plan-approval-reviewer | tokens=335749 | tool_uses=84 | duration_s=925 | mode=background | batch=solo
+- second review of the step 2 plan | subagent_type=plan-approval-reviewer | tokens=270266 | tool_uses=45 | duration_s=535 | mode=background | batch=solo
+- plan review of the step 1 record texts | subagent_type=plan-approval-reviewer | tokens=210034 | tool_uses=58 | duration_s=568 | mode=foreground | batch=solo
+
+### Script/command runs
+- scripts/build-and-test.sh --unit --integration --sandbox | duration_s=649 | mode=background | result=pass (3268 tests)
+- scripts/sonar.sh (coverage of the run above) | duration_s=159 | mode=background | result=pass (gate passed, 0 issues)
+- integration-tests/run.sh --sandbox smoke (first, unchanged, after a query-lib change) | duration_s=876/148/788 | mode=background | result=pass
+- integration-tests/run.sh --sandbox NoSuchRepositoryTest | duration_s=815 | mode=background | result=fail (expected)
+- integration-tests/run.sh --sandbox smoke (after the fingerprint change) | duration_s=860 | mode=background | result=pass
+- docs/architecture/architecture-doc.sh --no-screenshot (at the close of step 1) | duration_s=307 | mode=background | result=pass
+- docs/architecture/scripts/check-architecture-model-freshness.sh | duration_s=319 | mode=background | result=pass (up to date)
+- scripts/build-and-test.sh --no-unit --integration-test NoSuchTest --skip-vaadin | duration_s=85 | mode=background | result=fail (expected)
+- scripts/build-and-test.sh --unit-test query-lib --no-integration --skip-vaadin | duration_s=66 | mode=background | result=pass (45 tests)
+- scripts/build-and-test.sh --no-unit --integration-test smoke --skip-vaadin | duration_s=117 | mode=background | result=pass
+- scripts/ci.sh --unit --no-lint --no-archunit-metrics --no-manifests --no-docs, with two calls during it | duration_s=297 | mode=background | result=pass (both extra calls refused)
+- scripts/playwright.sh 01-marketplace-empty-flow --ux | duration_s=57 | mode=background | result=pass (4 tests)
+- docs/architecture/architecture-doc.sh --no-screenshot, then the freshness check | duration_s=n/a | mode=background | result=pass
+
+### Commands used
+- /record-decision | uses=1 | failed=0 | note=n/a
+- /review-plan | uses=3 | failed=0 | note=step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out
+
+### Coverage
+- review | scope=task 285 step 1 plan (script defects) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=13 | rejected=0 | corrected=0 | level=n/a
+- review | scope=task 285 step 2 plan (shell script warnings and stray script issues) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=14 | rejected=0 | corrected=0 | level=n/a
+- review | scope=task 285 step 2 plan, current text | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=4 | rejected=0 | corrected=0 | level=n/a
+- review | scope=task 285 step 1.7 decision-record texts (integration-tests ADR-007, sonar ADR-004) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=9 | rejected=0 | corrected=0 | level=n/a

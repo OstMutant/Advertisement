@@ -7,7 +7,10 @@
 #   containers) plus its ci-runner-dagu-proxy sidecar. Every run, before firing the DAG, it
 #   streams the current working tree into the container's /app via tar -- the image's own
 #   `COPY . .` is not trusted as the source of truth (Docker layer-cache staleness), copies ci.yaml
-#   into the Dagu DAG directory outside /app (the sync wipes /app), and then fires a DAG run
+#   into the Dagu DAG directory outside /app (the sync wipes /app), and then fires a DAG run.
+#   One call at a time: after the image build a lock container, ci-runner-lock, is held until the script ends
+#   (it exits when the script's end of its stdin closes, also after kill -9; not a file lock, because callers on
+#   one Docker daemon may not share a filesystem), and nothing is removed or synced while a DAG run is alive
 #   (scripts/ci/dagu/ci.yaml) with the requested params. Dagu replaces the orchestration/
 #   UI layer only -- every DAG step calls the exact same scripts this project's other tools
 #   already use (build-and-test.sh, deploy-and-run.sh, playwright/run.sh, sonar.sh).
@@ -66,12 +69,12 @@
 #                                        --foreground; needed manually after a background run, or
 #                                        after triggering a run directly from Dagu's own web UI)
 # Uses: bash, docker, sed, grep, awk, tr, seq, sleep, date, stat, sort, tail, mktemp, rm, dirname,
-#   basename, scripts/utils/agentic-output.sh
+#   basename, xargs, scripts/utils/agentic-output.sh
 #   (emit_agentic_success_block/emit_agentic_error_block), scripts/utils/project-label.sh,
 #   scripts/utils/session-id.sh, scripts/utils/sync-source.sh, scripts/utils/docker-pull-retry.sh
 #   (docker_pull_missing_bases, docker_pull_missing_retry), python3
-#   (--foreground only -- scripts/ci/dagu-rest-run-monitor.py polls the run and emits its own real
-#   per-step markers).
+#   (scripts/ci/dagu-rest-run-monitor.py: confirms that a background run registered, or with --foreground
+#   polls the run and emits its own real per-step markers).
 # Env: None read directly -- every flag above is translated into a Dagu param (passed via
 #   `dagu start ... -- key=value`).
 # Input: scripts/ci/Dockerfile, scripts/ci/docker-entrypoint.sh (mtime vs the image decides
@@ -94,14 +97,16 @@
 #   scripts/logs/build-and-test/advertisement-build-only-*/,
 #   integration-tests/reports/, scripts/sonar/report/report.html and scripts/logs/sonar/, and the
 #   session-info.txt files under scripts/logs/ and in scripts/ci/reports/.
-# Returns: 0 on success; non-zero on an unrecognized flag, image-build failure, Dagu-startup
+# Returns: 0 on success; non-zero on an unrecognized flag or --playwright-args without a value, image-build
+#   failure, another call holding the lock, a ci-runner that cannot say whether a run is alive, a background
+#   run that does not register, Dagu-startup
 #   failure, a failed streaming of the working tree into the container, a failed docker cp of
 #   architecture-model.json/architecture-map.html/adr-index.md back to the host (with --foreground
 #   or --sync-artifacts), a ci DAG run already being in progress (refused: concurrent runs collide
 #   on the shared e2e ci-* stack), or (--foreground only) a failed DAG stage --
 #   the failed DAG stage and the failed docker cp are reported distinctly ("A ci DAG stage failed" vs "Every ci DAG stage passed,
-#   but ... sync ... failed") so the failure line names where it broke. A backgrounded run always
-#   returns 0 once triggered, regardless of how the DAG run itself later finishes. Each run is
+#   but ... sync ... failed") so the failure line names where it broke. A backgrounded run
+#   returns 0 once Dagu knows the run id, regardless of how the DAG run itself later finishes. Each run is
 #   given a self-assigned id (`dagu start -r`), printed as "Dagu run id: <id>", surfaced as the
 #   tree.txt header line (AGENTIC_CONTEXT), and echoed again in the PASSED/FAILED line, so it's
 #   unambiguous which run any output refers to. Also
@@ -283,6 +288,11 @@ for arg in "$@"; do
       ;;
   esac
 done
+if [ -n "$NEXT" ]; then
+  echo "Missing value for --$NEXT"
+  emit_agentic_error_block "validation" "true" "arg-parsing" "Missing value for --$NEXT -- fix the invocation and retry."
+  exit 1
+fi
 
 if [ -n "$SYNC_ARTIFACTS_ONLY" ]; then
   if sync_artifacts; then
@@ -323,13 +333,6 @@ if [ -n "$REBUILD" ] \
   NEED_BUILD=1
 fi
 
-NEED_CONTAINER=""
-if [ -n "$NEED_BUILD" ] \
-   || [ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null)" != "true" ] \
-   || [ "$(docker inspect -f '{{.State.Running}}' "$UI_PROXY_CONTAINER" 2>/dev/null)" != "true" ]; then
-  NEED_CONTAINER=1
-fi
-
 if [ -n "$NEED_BUILD" ]; then
   echo "=== Building ci-runner image ==="
   docker_pull_missing_bases "$ROOT/scripts/ci/Dockerfile"
@@ -342,6 +345,56 @@ if [ -n "$NEED_BUILD" ]; then
   fi
 fi
 emit_agentic_success_block "build-image"
+
+LOCK_CONTAINER=ci-runner-lock
+
+release_run_lock() {
+  local pid="${RUN_LOCK_PID:-}"
+  [ -n "$pid" ] && [ -n "${RUN_LOCK[1]:-}" ] || return 0
+  exec {RUN_LOCK[1]}>&-
+  wait "$pid"
+}
+
+# The lock container lives only while this script holds its stdin open; docker refuses a second one by name.
+acquire_run_lock() {
+  local answer=""
+  docker ps -aq --filter "name=^${LOCK_CONTAINER}$" --filter status=exited | xargs -r docker rm >/dev/null
+  coproc RUN_LOCK { exec docker run --rm -i --name "$LOCK_CONTAINER" --label "$PROJECT_LABEL" --network none --entrypoint sh "$IMAGE" -c 'echo locked; cat >/dev/null'; }
+  trap release_run_lock EXIT
+  { read -r -t 60 answer <&"${RUN_LOCK[0]}"; } 2>/dev/null
+  [ "$answer" = locked ]
+}
+
+# Stops unless no DAG run is alive; `dagu ps` is used because REST status keeps killed runs as running.
+refuse_if_run_active() {
+  local processes active
+  [ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null)" = "true" ] || return 0
+  if ! processes="$(docker exec "$CONTAINER" sh -c 'command -v dagu >/dev/null || exit 0; dagu ps -d ci')"; then
+    echo "===== FAILED (cannot tell whether a ci DAG run is alive in $CONTAINER -- if none is, remove it with: docker rm -f $CONTAINER) ====="
+    emit_agentic_error_block "transient" "false" "ci-run" "dagu ps failed in $CONTAINER; refusing to remove or sync over a run that may be alive."
+    exit 1
+  fi
+  active="$(awk '$1 == "ci" { print $2; exit }' <<< "$processes")"
+  if [ -n "$active" ]; then
+    echo "===== FAILED (a ci DAG run is already in progress: $active -- wait for it to finish or stop it at http://localhost:$UI_PROXY_PORT) ====="
+    emit_agentic_error_block "business" "false" "ci-run" "A ci DAG run is already in progress ($active); refusing to start a second -- concurrent e2e stages collide on the shared ci-* stack."
+    exit 1
+  fi
+}
+
+if ! acquire_run_lock; then
+  echo "===== FAILED (could not take the ci.sh lock, container $LOCK_CONTAINER -- another ci.sh call is running, or see the docker error above) ====="
+  emit_agentic_error_block "business" "false" "ci-lock" "Another ci.sh call holds $LOCK_CONTAINER, or docker could not start it."
+  exit 1
+fi
+refuse_if_run_active
+
+NEED_CONTAINER=""
+if [ -n "$NEED_BUILD" ] \
+   || [ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null)" != "true" ] \
+   || [ "$(docker inspect -f '{{.State.Running}}' "$UI_PROXY_CONTAINER" 2>/dev/null)" != "true" ]; then
+  NEED_CONTAINER=1
+fi
 
 if [ -n "$NEED_CONTAINER" ]; then
   docker volume create ci-m2-cache >/dev/null
@@ -468,20 +521,15 @@ echo "=== Triggering ci DAG run (${DAGU_PARAMS[*]}) ==="
 # A bare DAG name resolves against $DAGU_HOME/dags, not the --dags directory, so the run starts from the file path.
 DAG_FILE="$DAG_DIR/ci.yaml"
 
-# Refuse a second run while one is alive: concurrent e2e stages share fixed ci-* container names; `dagu ps` is used because REST status keeps killed runs as running.
-ACTIVE_RUN="$(docker exec "$CONTAINER" dagu ps -d ci 2>/dev/null | awk '$1 == "ci" { print $2; exit }')"
-if [ -n "$ACTIVE_RUN" ]; then
-  echo "===== FAILED (a ci DAG run is already in progress: $ACTIVE_RUN -- wait for it to finish or stop it at http://localhost:$UI_PROXY_PORT) ====="
-  emit_agentic_error_block "business" "false" "ci-run" "A ci DAG run is already in progress ($ACTIVE_RUN); refusing to start a second -- concurrent e2e stages collide on the shared ci-* stack."
-  exit 1
-fi
+# A run started from the Dagu web UI takes no lock, so the check is repeated right before the trigger.
+refuse_if_run_active
 
 echo "Dagu run id: $DAGU_RUN_ID"
 
 if [ -n "$FOREGROUND" ]; then
   docker exec -d "$CONTAINER" dagu start -r "$DAGU_RUN_ID" "$DAG_FILE" -- "${DAGU_PARAMS[@]}"
   # The REST monitor prints an AGENTIC marker per Dagu step (for activity-monitor's tree); its exit code becomes this script's exit code.
-  DAGU_UI_PORT="$UI_PROXY_PORT" DAGU_RUN_ID="$DAGU_RUN_ID" python3 -u scripts/ci/dagu-rest-run-monitor.py
+  DAGU_UI_PORT="$UI_PROXY_PORT" DAGU_RUN_ID="$DAGU_RUN_ID" python3 -u "$ROOT/scripts/ci/dagu-rest-run-monitor.py"
   DAG_EXIT=$?
   SYNC_FAILED=""
   sync_artifacts || SYNC_FAILED=1
@@ -505,6 +553,12 @@ if [ -n "$FOREGROUND" ]; then
   exit $EXIT_CODE
 else
   docker exec -d "$CONTAINER" dagu start -r "$DAGU_RUN_ID" "$DAG_FILE" -- "${DAGU_PARAMS[@]}"
+  # `docker exec -d` reports nothing back, so success waits until Dagu knows the run id.
+  if ! DAGU_UI_PORT="$UI_PROXY_PORT" DAGU_RUN_ID="$DAGU_RUN_ID" python3 -u "$ROOT/scripts/ci/dagu-rest-run-monitor.py" --confirm-start; then
+    echo "===== FAILED (Dagu run $DAGU_RUN_ID did not start) ====="
+    emit_agentic_error_block "transient" "true" "trigger-background-run" "Dagu never registered run $DAGU_RUN_ID -- see http://localhost:$UI_PROXY_PORT."
+    exit 1
+  fi
   echo ""
   echo "DAG run triggered in the background (Dagu run $DAGU_RUN_ID)."
   echo "Watch live status/logs: http://localhost:$UI_PROXY_PORT"

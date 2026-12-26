@@ -28,11 +28,10 @@ bash integration-tests/run.sh --sandbox smoke             # + this sandbox's Doc
 bash integration-tests/run.sh --no-check TaxonRepositoryTest  # skip the staleness check below
 ```
 
-`run.sh` auto-detects whether any module that `integration-tests/pom.xml` depends on (`platform-commons`, every domain starter, `marketplace-orchestrator`, `marketplace-rest-api`, `marketplace-mcp`) changed since its last install and only rebuilds those
-before testing (~1:47-3:35 vs. 3-7 min walking the full reactor every time) — no manual flag
-needed for the common case. `--no-check` skips that detection entirely, testing against whatever
-is already in `~/.m2` even if stale — only for deliberately reproducing behavior against an older
-build. See [`.claude/rules/integration-tests.md`](../.claude/rules/integration-tests.md) for the full rule.
+[`run.sh`](run.sh) rebuilds the modules the tests compile against only when something they are built from
+changed, so no manual flag is needed; `--no-check` skips that check and tests against whatever is already in
+`~/.m2`, only for reproducing the behavior of an older build. A named test that ran no test fails the run.
+See [`.claude/rules/integration-tests.md`](../.claude/rules/integration-tests.md) for the full rule.
 
 ### Windows
 
@@ -61,15 +60,16 @@ vars are required — the sandbox-only `--sandbox` workarounds (also documented 
 ## What `run.sh` does
 
 1. Applies `--sandbox` workarounds if passed (`TESTCONTAINERS_RYUK_DISABLED=true`,
-   `INTEGRATION_TESTS_POSTGRES_FIXED_PORT=25432`) — omit on a normal developer machine. Since Ryuk
-   is disabled, also removes any Testcontainers container leaked by a prior crashed `--sandbox` run
-   (`docker ps -aq --filter "label=org.testcontainers=true" | xargs -r docker rm -f`).
-2. Runs `./mvnw -pl integration-tests test` (starter JARs come from `~/.m2`, no `-am`), optionally scoped to one test class via
-   `-Dtest=<ClassName> -Dsurefire.failIfNoSpecifiedTests=false`.
-3. Streams full Maven/Testcontainers output live.
-4. Writes `scripts/logs/integration-tests/run.log` (full output) and
-   `integration-tests/reports/surefire/` (one `.txt`/`.xml` report per test class, copied from
-   Maven's own `target/surefire-reports/`).
+   `INTEGRATION_TESTS_POSTGRES_FIXED_PORT=25436` unless the caller set a port) — omit on a normal developer
+   machine. Since Ryuk is disabled, also removes a Testcontainers container leaked on that port by a prior
+   crashed run; containers on other ports belong to other runs and stay.
+2. Installs the modules the tests compile against when their fingerprint differs from the last install.
+3. Runs `./mvnw -pl integration-tests test` (those JARs come from `~/.m2`, no `-am`), optionally scoped to
+   named test classes via `-Dtest=<ClassName> -Dsurefire.failIfNoSpecifiedTests=false`, and fails a named
+   class that ran no test.
+4. Streams full Maven/Testcontainers output live.
+5. Writes `scripts/logs/integration-tests/run.log` (full output) and
+   `integration-tests/reports/surefire/` (one `.txt`/`.xml` report per test class of this run).
 
 ---
 

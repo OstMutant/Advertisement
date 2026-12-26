@@ -114,15 +114,17 @@ done
 # ── Table ownership per module, live from the real Liquibase changelogs (table name + module are
 # both derivable straight from liquibase-schema-to-json.js's output -- no markdown parsing needed).
 declare -A MODULE_TABLES
-while IFS=$'\t' read -r tbl_module tbl_name; do
-  [ -z "$tbl_name" ] && continue
-  MODULE_TABLES["$tbl_module"]="${MODULE_TABLES[$tbl_module]:-}$tbl_name"$'\n'
-done < <(
+tbl_list="$(new_list_file)"
+(
   files=()
   for f in "${DB_ERD_CHANGELOG_FILES[@]}"; do files+=("$REPO_ROOT/$f"); done
   run_node "$REPO_ROOT/docs/architecture/scripts/liquibase-schema-to-json.js" "$REPO_ROOT" "${files[@]}" \
     | run_node -e 'let d="";process.stdin.on("data",c=>d+=c);process.stdin.on("end",()=>JSON.parse(d).forEach(t=>console.log(t.module+"\t"+t.name)))'
-)
+) > "$tbl_list" || abort_generation "could not read the Liquibase changelogs"
+while IFS=$'\t' read -r tbl_module tbl_name; do
+  [ -z "$tbl_name" ] && continue
+  MODULE_TABLES["$tbl_module"]="${MODULE_TABLES[$tbl_module]:-}$tbl_name"$'\n'
+done < "$tbl_list"
 
 # ── One-line module descriptions, reused from root CLAUDE.md's "Module Layout" ASCII tree ──────
 # (already a clean, one-line-per-module, consistently-formatted description -- no need to write a

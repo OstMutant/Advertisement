@@ -39,7 +39,8 @@
 # Uses: bash, docker (alpine image, for the persistent run-all-tests-reports container),
 #   scripts/build-and-test.sh, scripts/deploy-and-run.sh, scripts/playwright.sh,
 #   scripts/utils/agentic-output.sh (emit_agentic_success_block/emit_agentic_error_block), scripts/utils/project-label.sh,
-#   scripts/utils/session-id.sh, scripts/utils/docker-pull-retry.sh (docker_pull_missing_retry).
+#   scripts/utils/session-id.sh, scripts/utils/docker-pull-retry.sh (docker_pull_missing_retry),
+#   scripts/utils/usage-error.sh (usage_error).
 # Env: None directly -- flags forwarded to build-and-test.sh/deploy-and-run.sh/playwright.sh carry
 #   their own Env behavior, see those scripts' own headers.
 # Input: None beyond CLI flags.
@@ -60,7 +61,8 @@
 #   scripts/build-and-test/reports/surefire/, and with --archunit-metrics also
 #   scripts/build-and-test/reports/architecture-metrics.json (produced by build-and-test.sh itself,
 #   not duplicated here).
-# Returns: 0 if build-and-test.sh, deploy-and-run.sh, and playwright.sh all succeed, 1 if any fail.
+# Returns: 0 if build-and-test.sh, deploy-and-run.sh, and playwright.sh all succeed, 1 if any fail, 2 on an unknown
+#   flag or a flag without its value.
 #   Also prints a single-line AGENTIC_SUCCESS_BLOCK JSON marker on a clean finish, or an
 #   AGENTIC_ERROR_BLOCK JSON marker (errorCategory/isRetryable/currentStep/description/
 #   durationSeconds) once both the build-and-test.sh and deploy-and-run.sh+playwright.sh branches
@@ -73,6 +75,7 @@ source "$ROOT/scripts/utils/agentic-output.sh"
 source "$ROOT/scripts/utils/project-label.sh"
 source "$ROOT/scripts/utils/session-id.sh"
 source "$ROOT/scripts/utils/docker-pull-retry.sh"
+source "$ROOT/scripts/utils/usage-error.sh"
 # Display-only from here on -- this script itself never writes to a host path anymore (see the
 # no-host-copy note further down); run-all-tests.bat's own native copy step is what actually
 # populates this directory, after this script returns.
@@ -84,21 +87,23 @@ SANDBOX=false
 ARCHUNIT_METRICS=false
 RESET_FULL=false
 PLAYWRIGHT_ARGS=""
-NEXT=""
-for arg in "$@"; do
-  case "$NEXT" in
-    unit-test)           UNIT_TEST_ARG="$arg"; NEXT=""; continue ;;
-    integration-test)    INTEGRATION_TEST_ARG="$arg"; NEXT=""; continue ;;
-    playwright)          PLAYWRIGHT_ARGS="$arg"; NEXT=""; continue ;;
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --unit-test)
+      [ -n "${2:-}" ] || usage_error scripts/run-all-tests/run.sh "--unit-test needs a module or class name."
+      UNIT_TEST_ARG="$2"; shift ;;
+    --integration-test)
+      [ -n "${2:-}" ] || usage_error scripts/run-all-tests/run.sh "--integration-test needs a scenario or class name."
+      INTEGRATION_TEST_ARG="$2"; shift ;;
+    --playwright)
+      [ -n "${2:-}" ] || usage_error scripts/run-all-tests/run.sh "--playwright needs the Playwright arguments."
+      PLAYWRIGHT_ARGS="$2"; shift ;;
+    --sandbox)          SANDBOX=true ;;
+    --archunit-metrics) ARCHUNIT_METRICS=true ;;
+    --reset)            RESET_FULL=true ;;
+    *) usage_error scripts/run-all-tests/run.sh "Unknown flag: $1" ;;
   esac
-  case "$arg" in
-    --unit-test)         NEXT=unit-test ;;
-    --integration-test)  NEXT=integration-test ;;
-    --sandbox)           SANDBOX=true ;;
-    --archunit-metrics)  ARCHUNIT_METRICS=true ;;
-    --reset)              RESET_FULL=true ;;
-    --playwright)        NEXT=playwright ;;
-  esac
+  shift
 done
 
 BUILD_AND_TEST_FLAGS=(--unit --integration --skip-vaadin)

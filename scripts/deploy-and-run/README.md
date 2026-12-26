@@ -50,10 +50,15 @@ See [`run.sh`](run.sh)'s own header for the default-vs-`--from-scratch` behavior
 
 ```mermaid
 flowchart TD
-    A[reset.sh] --> R2{DB container state?}
-    R2 -->|running| R4[docker exec psql -f reset-clean.sql]
-    R2 -->|exists, stopped| R3a[docker start, wait pg_isready] --> R4
-    R2 -->|no container at all| R3b[docker compose up -d, wait pg_isready] --> R4
+    A[reset.sh] --> R1{DB container exists?}
+    R1 -->|yes| P{carries the project label?}
+    P -->|no| Z[exit 1, database not reset]
+    P -->|yes| R2{running?}
+    R2 -->|yes| R4[docker exec psql -f reset-clean.sql]
+    R2 -->|no| R3a[docker start, wait pg_isready] --> R4
+    R1 -->|no| D{default container name?}
+    D -->|no| Z
+    D -->|yes| R3b[docker compose up -d, wait pg_isready] --> R4
     R4 --> R5[public schema recreated empty]
 ```
 

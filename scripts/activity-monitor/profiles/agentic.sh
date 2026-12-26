@@ -68,7 +68,10 @@ try_mechanical_format() {
         seconds="$(extract_agentic_number "$json" "stepDurationSeconds")"
         [[ -z "$step" ]] && continue
         container="${STEP_IS_CONTAINER["$CURRENT_SCRIPT_NAME:$step"]:-}"
-        if [[ -n "$container" ]]; then
+        # The CI removes its step containers before the run ends, so their output survives only in Dagu.
+        if [[ -n "$container" && "$CURRENT_SCRIPT_NAME" == "ci.sh" ]]; then
+          pointer="this step's log in Dagu, http://localhost:8082"
+        elif [[ -n "$container" ]]; then
           pointer="docker logs $container"
         else
           pointer="$RAW_LOG"

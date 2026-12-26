@@ -1220,7 +1220,7 @@ acted on:
    (`sonar_metrics_json`, `archunit_metrics_json`, `coupling_checks_json`,
    `largest_java_files_json`, `constructor_injection_json`, `god_packages_json`) and
    `ensure_sonar_fresh()` (compares SonarQube's last analysis date against the newest `.java`
-   file's mtime, same staleness-check pattern `integration-tests/run.sh` already uses; triggers
+   file's mtime; triggers
    `bash scripts/sonar.sh --no-gate` if stale or unreachable). All optional-data sources degrade to
    `null`/empty gracefully — the tool never hard-fails on a missing Sonar server or a not-yet-run
    `ArchitectureMetricsExport`.

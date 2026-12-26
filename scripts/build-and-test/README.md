@@ -48,6 +48,9 @@ builds the whole reactor and refreshes `marketplace-app.jar` in the shared volum
 regardless of which tests run, unless `--no-install` skips it and tests against the jars an earlier build left in the shared volume — Maven's own incremental compilation makes a no-op rebuild cheap, so
 there's no separate "build-only" vs "full" mode to keep in sync.
 
+A run narrowed with `--unit-test` or `--integration-test` passes only when the Surefire reports show that the named
+tests ran ([`require-tests-ran.sh`](../utils/require-tests-ran.sh)).
+
 ## Environment notes
 
 The shared `.m2` lives entirely inside a Docker named volume (`maven-cache`, or the one `MAVEN_CACHE_VOLUME` names), never bind-mounted

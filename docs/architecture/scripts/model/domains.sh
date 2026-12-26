@@ -10,16 +10,23 @@
 # ────────────────────────────────────────────────────────────────────────────
 
 # ── Module list, in pom.xml reactor order ───────────────────────────────────────────────────
-mapfile -t MODULES < <(sed -n '/<modules>/,/<\/modules>/p' "$REPO_ROOT/pom.xml" \
-  | grep -o '<module>[^<]*</module>' | sed 's/<module>\(.*\)<\/module>/\1/')
+module_list="$(new_list_file)"
+sed -n '/<modules>/,/<\/modules>/p' "$REPO_ROOT/pom.xml" \
+  | grep -o '<module>[^<]*</module>' | sed 's/<module>\(.*\)<\/module>/\1/' > "$module_list" \
+  || abort_generation "no module could be read from pom.xml"
+mapfile -t MODULES < "$module_list"
 
 # DB_ERD_CHANGELOG_FILES: every changelog under db/*/changes/ holding a createTable, discovered per module.
 DB_ERD_CHANGELOG_FILES=()
 for erd_mod in "${MODULES[@]}"; do
+  [ -d "$REPO_ROOT/$erd_mod/src/main/resources/db" ] || continue
+  erd_list="$(new_list_file)"
+  find "$REPO_ROOT/$erd_mod/src/main/resources/db" -mindepth 3 -maxdepth 3 -name "*.xml" | sort > "$erd_list" \
+    || abort_generation "could not list the changelogs of $erd_mod"
   while IFS= read -r erd_file; do
     [ -z "$erd_file" ] && continue
     grep -q '<createTable\|<setColumnRemarks' "$erd_file" && DB_ERD_CHANGELOG_FILES+=("${erd_file#"$REPO_ROOT/"}")
-  done < <(find "$REPO_ROOT/$erd_mod/src/main/resources/db" -mindepth 3 -maxdepth 3 -name "*.xml" 2>/dev/null | sort)
+  done < "$erd_list"
 done
 
 # Domain-to-module mapping read from each pom.xml's architecture.boundedContext property; a module without it, or with an unknown value, stops the run.
@@ -88,8 +95,15 @@ for bc_d in "${BC_DOMAIN_ORDER_STARTERS[@]}"; do
   STARTER_SRC_ROOTS+=("$REPO_ROOT/${BC_DOMAIN_MODULE[$bc_d]}/src/main/java")
 done
 UI_SPI_DIRS=() ORCH_SPI_DIRS=()
-[ -z "$bc_ui_mod" ] || mapfile -t UI_SPI_DIRS < <(find "$REPO_ROOT/$bc_ui_mod/src/main/java" -type d -name spi 2>/dev/null | sort)
-[ -z "$bc_orch_mod" ] || mapfile -t ORCH_SPI_DIRS < <(find "$REPO_ROOT/$bc_orch_mod/src/main/java" -type d -name spi 2>/dev/null | sort)
+spi_dir_list="$(new_list_file)"
+if [ -n "$bc_ui_mod" ]; then
+  find "$REPO_ROOT/$bc_ui_mod/src/main/java" -type d -name spi | sort > "$spi_dir_list" || abort_generation "could not list the spi folders of $bc_ui_mod"
+  mapfile -t UI_SPI_DIRS < "$spi_dir_list"
+fi
+if [ -n "$bc_orch_mod" ]; then
+  find "$REPO_ROOT/$bc_orch_mod/src/main/java" -type d -name spi | sort > "$spi_dir_list" || abort_generation "could not list the spi folders of $bc_orch_mod"
+  mapfile -t ORCH_SPI_DIRS < "$spi_dir_list"
+fi
 # EntityType enum value -> the bounded-context domain it belongs to (platform-commons/core/model/EntityType.java).
 declare -A BC_ENTITY_TYPE_DOMAIN=(
   [ADVERTISEMENT]=Advertisement [USER]=User [USER_SETTINGS]=User [TAXON]=Taxon [PROVIDER_PROFILE]=ProviderProfile

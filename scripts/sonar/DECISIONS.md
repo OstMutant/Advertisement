@@ -112,34 +112,34 @@ code quality checks.
 
 **Status:** Accepted
 
-**Verified:** 2026-12-05
+**Changed:** 2026-12-26
+
+**Verified:** 2026-12-26
 
 **Context:** Decided 2026-07-16. The scanner invocation was piped through `tee "$LOG"` for live +
 saved output, and the script's own `EXIT_CODE=$?` was reading `tee`'s exit status (always 0), never
 the scanner's — so manually adding `-Dsonar.qualitygate.wait=true` alone would not have blocked
 anything.
 
-**Decision:** `run.sh` passes `-Dsonar.qualitygate.wait=true` to `sonar-scanner` by default — the
-scanner polls the server for the computed quality gate status after upload and the script exits
-non-zero if it's `ERROR`. `run.sh --no-gate` (forwarded through `scripts/sonar.sh`) restores the
-old informational-only behavior (always exits 0 regardless of the gate result) for a quick manual
-scan without waiting on gate computation. `scripts/ci/dagu/ci.yaml`'s `sonar` step takes the
-default (blocking) — the whole point of wiring this step into `scripts/ci.sh` was for the gate to
-actually fail a CI run, not just produce a report nobody's obligated to look at. Fixed by reading
-`${PIPESTATUS[0]}` instead of `$?`. `set -e` is also active in this script, which would otherwise
-abort mid-script on a gate failure (before the HTML report gets generated — exactly the output
-someone needs to see *why* the gate failed); handled by bracketing just the scanner pipe with
-`set +e` / `set -e`, not a trailing `|| true` on the same line (that would itself overwrite
-`PIPESTATUS` with `true`'s own exit code before it could be read, since bash treats `true` as its
-own one-command pipeline).
+**Decision:** `run.sh` always passes `-Dsonar.qualitygate.wait=true` to `sonar-scanner` (the HTML report
+needs the server's results) and exits non-zero when the gate result is `ERROR`. `run.sh --no-gate`
+(forwarded through `scripts/sonar.sh`) makes only the gate result informational. `scripts/ci/dagu/ci.yaml`'s
+`sonar` step takes the default (blocking): the gate is there to fail a CI run, not to produce a report
+nobody has to look at. The script runs with `set -euo pipefail` and an `ERR` trap, so the scanner's status
+is read on the failing line itself (`| tee "$LOG" || EXIT_CODE=${PIPESTATUS[0]}`, never `$?`). A non-zero
+scanner counts as a gate result only when its log holds `QUALITY GATE STATUS: FAILED`, and the HTML report
+is still generated. Any other scanner failure, or issues that could not be fetched, exits non-zero also with
+`--no-gate` and leaves no report; the report of an earlier run is removed at the start.
 
-**Not done:** turning on `pipefail` globally for the whole script. Several other pipes in this file
-extract values via `grep | cut` from files/API responses that are expected to always match under
-normal operation (e.g. reading the stored token) — global `pipefail` would make a
-missing match instantly fatal via `set -e` at points earlier in the script that currently have
-their own, more specific error handling further down (e.g. the empty-token check after generating
-a new one). Scoping `set +e`/`set -e` to just the one pipe that actually needs its real exit code
-avoids that side effect entirely.
+**Rejected alternatives:**
+- A `set +e` / `set -e` bracket around the scanner pipe: the `ERR` trap still fires.
+- A trailing `|| true` on the pipe: it overwrites `PIPESTATUS` before it is read.
+
+**History:**
+- 2026-12-26: was a `set +e` bracket around the scanner pipe, documented as letting `--no-gate` always exit
+  0, with `pipefail` described as not on; now the status is read with `||` and only a logged gate failure
+  counts as a gate result, which is all `--no-gate` ignores; reason: the `ERR` trap fired despite the
+  bracket, so a failed gate made no new report and left the old one.
 
 ---
 

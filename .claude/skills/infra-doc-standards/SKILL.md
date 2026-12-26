@@ -156,7 +156,7 @@ is exactly the fact most likely to get lost in it without its own explicit line.
 ```
 # Outputs: an ERROR line naming which file is stale, if any -- no file is written, the committed
 #   files are always restored afterward.
-# Returns: 0 = up to date, 1 = stale.
+# Returns: 0 = up to date, 1 = stale, 2 = the generator failed.
 ```
 
 Why this example: chosen over merging both into one field because this script's two facts answer

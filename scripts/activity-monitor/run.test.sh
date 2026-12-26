@@ -135,6 +135,11 @@ assert "container-associated step points at docker logs, not the raw script log"
 try_mechanical_format 'AGENTIC_ERROR_BLOCK: {"status":"error","errorCategory":"transient","isRetryable":true,"currentStep":"infra","description":"db unreachable","durationSeconds":1}'
 assert "non-container step points at the raw script log" \
   '[[ "${STEP_POINTER[infra]}" == "/tmp/fake-raw.log" ]]'
+CURRENT_SCRIPT_NAME="ci.sh"
+try_mechanical_format 'AGENTIC_ERROR_BLOCK: {"status":"error","errorCategory":"transient","isRetryable":true,"currentStep":"api_flows","description":"flows failed","durationSeconds":1}'
+assert "a CI step whose container is gone points at its log in Dagu" \
+  '[[ "${STEP_POINTER[api_flows]}" == *Dagu* ]]'
+CURRENT_SCRIPT_NAME="deploy-and-run.sh"
 
 # 6. generic profile — idle batch makes no API call -----------------------------------------------
 STEP_ORDER=(); STEP_STATUS=(); STEP_REASON=(); STEP_POINTER=(); STEP_COMPLETED_AT=(); LAST_ACTIVITY=""

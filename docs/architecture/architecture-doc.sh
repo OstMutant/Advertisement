@@ -14,29 +14,35 @@
 # Uses: bash, docker, tar, docs/architecture/scripts/Dockerfile's own arch-doc-tools image (built once,
 #   rebuilt only when the Dockerfile itself changes or --rebuild-image is passed), docs/architecture/scripts/
 #   screenshot-architecture-map.sh (own separate Playwright container), scripts/utils/docker-pull-retry.sh's
-#   docker_pull_missing_bases.
+#   docker_pull_missing_bases, scripts/utils/usage-error.sh (usage_error), scripts/utils/agentic-output.sh.
 # Env: None.
 # Input: repo source (every Java module, Liquibase changelog, ADR, backlog file the generator
 #   scans).
-# Outputs: docs/architecture/data/architecture-model.json, docs/architecture/architecture-map.html
-#   (this file's own siblings), and any regenerated module DECISIONS.md pointer file, all chmod'd
-#   644 on the host after copy-back; with screenshots enabled, PNG files
-#   under the screenshot script's own output directory. Progress echoes to stdout bracket every
-#   phase (image build/reuse, container start, upload, generation, copy-back, cleanup,
-#   screenshots). The generation container itself never persists past this script's own exit.
-# Returns: 0 on success; non-zero if generation or the screenshot step fails.
+# Outputs: docs/architecture/data/architecture-model.json and arch-embed-index.md,
+#   docs/architecture/architecture-map.html, .claude/nav/adr-index.md and every generated pointer DECISIONS.md, all
+#   chmod'd 644 on the host after copy-back; with screenshots enabled, PNG files under the screenshot script's own
+#   output directory. All files are copied out of the container before any of them replaces its host file, so a failed
+#   upload, generation or copy leaves the host files as they were. Progress echoes to stdout bracket every phase (image
+#   build/reuse, container start, upload, generation, copy-back, screenshots). The generation container itself never
+#   persists past this script's own exit.
+# Returns: 0 on success; non-zero if the upload, the generation, a copy back or the screenshot step fails; 2 on an
+#   unknown flag.
 # ────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
+SECONDS=0
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$DIR/../.." && pwd)"
 source "$ROOT/scripts/utils/docker-pull-retry.sh"
+source "$ROOT/scripts/utils/agentic-output.sh"
+source "$ROOT/scripts/utils/usage-error.sh"
 NO_SCREENSHOT=false
 REBUILD_IMAGE=false
 for arg in "$@"; do
   case "$arg" in
     --no-screenshot) NO_SCREENSHOT=true ;;
     --rebuild-image) REBUILD_IMAGE=true ;;
+    *) usage_error docs/architecture/architecture-doc.sh "Unknown flag: $arg" ;;
   esac
 done
 echo "Options: no-screenshot=$NO_SCREENSHOT rebuild-image=$REBUILD_IMAGE"
@@ -44,11 +50,6 @@ echo "Options: no-screenshot=$NO_SCREENSHOT rebuild-image=$REBUILD_IMAGE"
 GEN_CONTAINER="arch-doc-gen"
 GEN_IMAGE="arch-doc-tools"
 DOCKERFILE="$DIR/scripts/Dockerfile"
-
-# Modules with no hand-authored DECISIONS.md of their own -- generate_pointer_decisions_md() may
-# regenerate these; copied back out individually below (docker cp has no recursive-but-selective
-# mode across unrelated top-level directories).
-POINTER_MODULES=(user-spring-boot-starter advertisement-spring-boot-starter provider-profile-spring-boot-starter)
 
 # ── Ensure the generation image exists and is current (rebuilds if Dockerfile changed since last
 # build, or unconditionally with --rebuild-image) -- same staleness check
@@ -82,38 +83,52 @@ echo "Removing any leftover $GEN_CONTAINER container from a previous run..."
 docker rm -f "$GEN_CONTAINER" >/dev/null 2>&1 || true
 echo "Starting fresh $GEN_CONTAINER container..."
 docker run -d --name "$GEN_CONTAINER" "$GEN_IMAGE" sleep infinity >/dev/null
+STAGE="$(mktemp -d)"
+cleanup() {
+  echo "Removing $GEN_CONTAINER container..."
+  docker rm -f "$GEN_CONTAINER" >/dev/null 2>&1 || true
+  rm -rf "$STAGE"
+}
+trap cleanup EXIT
 docker exec "$GEN_CONTAINER" mkdir -p /repo
 
-set +e
 echo "Uploading repo source into $GEN_CONTAINER..."
+UPLOAD_STATUS=(0 0)
 tar -czf - --exclude='*/target' --exclude='.git' \
   --exclude='marketplace-app/src/main/frontend/generated' \
   --exclude='docs/architecture/architecture-map.html' \
   --exclude='docs/architecture/data/architecture-model.json' \
   -C "$ROOT" . \
-  | docker exec -i "$GEN_CONTAINER" bash -c "cd /repo && tar -xzf -"
+  | docker exec -i "$GEN_CONTAINER" bash -c "cd /repo && tar -xzf -" \
+  || UPLOAD_STATUS=("${PIPESTATUS[@]}")
+# tar's status 1 only says that a file changed while it was read.
+if [ "${UPLOAD_STATUS[0]}" -gt 1 ] || [ "${UPLOAD_STATUS[1]}" -ne 0 ]; then
+  echo "ERROR: uploading the repo source failed (tar ${UPLOAD_STATUS[0]}, unpack ${UPLOAD_STATUS[1]})."
+  exit 1
+fi
+
 echo "Upload complete. Running generation pipeline: $GEN_CMD"
-docker exec "$GEN_CONTAINER" bash -c "cd /repo && $GEN_CMD"
-GEN_EXIT=$?
-set -e
+GEN_EXIT=0
+docker exec "$GEN_CONTAINER" bash -c "cd /repo && $GEN_CMD" || GEN_EXIT=$?
 echo "Generation pipeline exited with code $GEN_EXIT."
+[ "$GEN_EXIT" -eq 0 ] || exit "$GEN_EXIT"
 
 echo "Copying generated files back to host..."
-mkdir -p "$ROOT/docs/architecture/data"
-docker cp "$GEN_CONTAINER":/repo/docs/architecture/data/. "$ROOT/docs/architecture/data/" 2>/dev/null || true
-chmod 644 "$ROOT"/docs/architecture/data/* 2>/dev/null || true
-docker cp "$GEN_CONTAINER":/repo/docs/architecture/architecture-map.html "$ROOT/docs/architecture/architecture-map.html" 2>/dev/null || true
-chmod 644 "$ROOT/docs/architecture/architecture-map.html" 2>/dev/null || true
-for m in "${POINTER_MODULES[@]}"; do
-  docker cp "$GEN_CONTAINER":/repo/"$m"/DECISIONS.md "$ROOT/$m/DECISIONS.md" 2>/dev/null || true
-  chmod 644 "$ROOT/$m/DECISIONS.md" 2>/dev/null || true
+# A pointer DECISIONS.md is one whose first line carries the generator's own marker.
+POINTERS="$(docker exec "$GEN_CONTAINER" bash -c \
+  'cd /repo && for f in */DECISIONS.md; do if head -1 "$f" | grep -q "(generated index)$"; then echo "$f"; fi; done')"
+OUTPUT_FILES=(docs/architecture/data/architecture-model.json docs/architecture/data/arch-embed-index.md
+  docs/architecture/architecture-map.html .claude/nav/adr-index.md $POINTERS)
+for f in "${OUTPUT_FILES[@]}"; do
+  mkdir -p "$STAGE/$(dirname "$f")"
+  docker cp "$GEN_CONTAINER:/repo/$f" "$STAGE/$f" || { echo "ERROR: could not copy $f out of $GEN_CONTAINER; no host file was changed."; exit 1; }
 done
-echo "Normalized permissions on copied output files."
-
-echo "Removing $GEN_CONTAINER container..."
-docker rm -f "$GEN_CONTAINER" >/dev/null 2>&1 || true
-
-[ "$GEN_EXIT" -eq 0 ] || exit "$GEN_EXIT"
+for f in "${OUTPUT_FILES[@]}"; do
+  mkdir -p "$ROOT/$(dirname "$f")"
+  cp "$STAGE/$f" "$ROOT/$f"
+  chmod 644 "$ROOT/$f" 2>/dev/null || true
+done
+echo "Copied ${#OUTPUT_FILES[@]} files back."
 
 if [ "$NO_SCREENSHOT" = false ]; then
   echo "Running screenshot pass (screenshot-architecture-map.sh)..."

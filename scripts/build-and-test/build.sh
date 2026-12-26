@@ -6,7 +6,7 @@
 #   every install compiles from scratch. Also optionally runs unit/integration tests and an
 #   ArchUnit metrics export -- see Env below.
 # Usage: not invoked directly -- tar-piped and run via `docker run` by an external caller.
-# Uses: bash, mvn, flock.
+# Uses: bash, mvn, flock, scripts/utils/require-tests-ran.sh.
 # Env:
 #   Set automatically by the caller (never exported directly by a user):
 #     RUN_UNIT (true/false, default false) -- also runs plain unit tests after the build.
@@ -66,11 +66,13 @@
 #   separate docker cp -- keeps integration-tests/reports/ fresh whenever integration tests run
 #   through this script, not only via integration-tests/run.sh's own direct invocation.
 #   $REPORTS_DIR/jacoco/tests.passed is written only when every requested test phase of an unfiltered run passed.
-# Returns: 0 on success, non-zero on build/test failure.
+# Returns: 0 on success, non-zero on build/test failure, also when a narrowed run (UNIT_TEST_ARG, INTEGRATION_TEST_ARG)
+#   ran no test.
 # ────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
 ROOT=/app
+source "$ROOT/scripts/utils/require-tests-ran.sh"
 
 # Namespaced by BUILD_CONTAINER_NAME, so concurrent invocations never write into the same test-reports folder.
 REPORTS_DIR="/reports/${BUILD_CONTAINER_NAME:-advertisement-build-only}"
@@ -166,6 +168,13 @@ run_unit_tests() {
 
   ./mvnw -pl "$UNIT_MODULES" test $UNIT_TEST_FLAG > /tmp/unit-tests.log 2>&1
   UNIT_EXIT=$?
+  # A narrowed run that matched no test ends 0, so the reports are checked; a module name asks for any test of it.
+  if [ "$UNIT_EXIT" -eq 0 ] && [ -n "$UNIT_TEST_ARG" ]; then
+    local pattern='*' report_dirs=()
+    [ -z "$UNIT_TEST_FLAG" ] || pattern="$UNIT_TEST_ARG"
+    for m in ${UNIT_MODULES//,/ }; do report_dirs+=("$ROOT/$m/target/surefire-reports"); done
+    require_tests_ran "$pattern" "${report_dirs[@]}" >> /tmp/unit-tests.log 2>&1 || UNIT_EXIT=1
+  fi
 
   mkdir -p "$LOGS_DIR"
   cp /tmp/unit-tests.log "$LOGS_DIR/unit-tests.log"
@@ -205,11 +214,10 @@ run_integration_tests() {
     docker ps -aq --filter "label=org.testcontainers=true" --filter "publish=$INTEGRATION_TESTS_POSTGRES_FIXED_PORT" | xargs -r docker rm -f
   fi
 
-  INTEGRATION_TEST_FLAG=""
-  if [ "$INTEGRATION_TEST_ARG" = "smoke" ]; then
-    INTEGRATION_TEST_FLAG="-Dtest=PostgresContainerSmokeTest -Dsurefire.failIfNoSpecifiedTests=false"
-  elif [ -n "$INTEGRATION_TEST_ARG" ]; then
-    INTEGRATION_TEST_FLAG="-Dtest=${INTEGRATION_TEST_ARG} -Dsurefire.failIfNoSpecifiedTests=false"
+  INTEGRATION_TEST_PATTERN="$INTEGRATION_TEST_ARG"
+  [ "$INTEGRATION_TEST_ARG" = "smoke" ] && INTEGRATION_TEST_PATTERN=PostgresContainerSmokeTest
+  if [ -n "$INTEGRATION_TEST_PATTERN" ]; then
+    INTEGRATION_TEST_FLAG="-Dtest=${INTEGRATION_TEST_PATTERN} -Dsurefire.failIfNoSpecifiedTests=false"
   else
     # A whole-module run must fail, not skip, OperationCoverageTest when a Level 3 scenario class did not run.
     INTEGRATION_TEST_FLAG="-Dlevel3.requireCoverage=true"
@@ -219,6 +227,9 @@ run_integration_tests() {
   rm -f "$ROOT/integration-tests/target/jacoco.exec"
   ./mvnw -pl integration-tests test -Dsurefire.excludedGroups= $INTEGRATION_TEST_FLAG > /tmp/integration-tests.log 2>&1
   INTEGRATION_EXIT=$?
+  if [ "$INTEGRATION_EXIT" -eq 0 ] && [ -n "$INTEGRATION_TEST_PATTERN" ]; then
+    require_tests_ran "$INTEGRATION_TEST_PATTERN" "$ROOT/integration-tests/target/surefire-reports" >> /tmp/integration-tests.log 2>&1 || INTEGRATION_EXIT=1
+  fi
 
   mkdir -p "$LOGS_DIR"
   cp /tmp/integration-tests.log "$LOGS_DIR/integration-tests.log"

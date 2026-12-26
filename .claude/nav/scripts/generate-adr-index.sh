@@ -6,7 +6,7 @@
 # Usage: bash .claude/nav/scripts/generate-adr-index.sh [OUTPUT_PATH]
 #   OUTPUT_PATH  where to write the index (default .claude/nav/adr-index.md) -- the freshness
 #                check passes a throwaway temp path here so it never rewrites the committed file.
-# Uses: bash, awk, find.
+# Uses: bash, awk, find, sort, mktemp.
 # Env: None.
 # Input: every DECISIONS.md file in the repo (only files using the "## ADR-NNN:" numbering
 #   convention are indexed).
@@ -17,14 +17,21 @@
 #   "## Known gaps" section listing any hand-written DECISIONS.md file with no "## ADR-NNN:"
 #   heading, and a "## Pointer-only files" section listing the generated ones (first line ends
 #   with "(generated index)"), which only link to ADRs already indexed under their home module.
-# Returns: 0 always.
+# Returns: 0 on success; non-zero when a DECISIONS.md file cannot be listed or read, leaving OUTPUT_PATH as it was.
 # ────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
+
+# Fixed collation so every machine writes the rows in the same order
+unset LC_ALL
+export LC_COLLATE=C
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 OUTPUT="${1:-$REPO_ROOT/.claude/nav/adr-index.md}"
 WORK="$(mktemp "${OUTPUT}.XXXXXX.tmp")"
-trap 'rm -f "$WORK"' EXIT
+FILE_LIST="$(mktemp)"
+trap 'rm -f "$WORK" "$FILE_LIST"' EXIT
+find "$REPO_ROOT" \( -name target -o -name node_modules -o -name .git -o -path "*/.claude/worktrees" \) -prune \
+  -o -name "DECISIONS.md" -print0 | sort -z > "$FILE_LIST"
 
 {
   echo "# ADR index (generated)"
@@ -135,7 +142,7 @@ while IFS= read -r -d '' file; do
       gaps="$gaps- \`$rel\` — no \`## ADR-NNN:\` heading found (non-standard format); not indexed\n"
     fi
   fi
-done < <(find "$REPO_ROOT" -name "DECISIONS.md" -not -path "*/target/*" -not -path "*/.claude/worktrees/*" -print0 | sort -z)
+done < "$FILE_LIST"
 
 if [ -n "$gaps" ]; then
   {

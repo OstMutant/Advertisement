@@ -164,7 +164,12 @@ bounded_contexts_json() {
   done
 
   # "can have": classes implementing AuditActivityEnrichHook and the EntityType their entityType() declares.
-  local hf
+  local hf list caller_list
+  list="$(new_list_file)"
+  if [ $(( ${#UI_SPI_DIRS[@]} + ${#ORCH_SPI_DIRS[@]} )) -gt 0 ]; then
+    no_match_ok grep -rl "implements AuditActivityEnrichHook" "${UI_SPI_DIRS[@]}" "${ORCH_SPI_DIRS[@]}" --include="*.java" > "$list" \
+      || abort_generation "could not search the AuditActivityEnrichHook implementations"
+  fi
   while IFS= read -r hf; do
     [ -z "$hf" ] && continue
     etype="$(grep -A2 "entityType()" "$hf" | grep -oP 'EntityType\.\K\w+' | head -1)"
@@ -172,8 +177,7 @@ bounded_contexts_json() {
     dom="${BC_ENTITY_TYPE_DOMAIN[$etype]:-}"
     [ -z "$dom" ] && continue
     add_rel "$dom" "Attachment" "can have" "extracted" "$(basename "$hf" .java).entityType() = $etype" "false"
-  done < <(grep -rl "implements AuditActivityEnrichHook" \
-      "${UI_SPI_DIRS[@]}" "${ORCH_SPI_DIRS[@]}" --include="*.java" 2>/dev/null)
+  done < "$list"
 
   # Starter-side direct TaxonPort calls are rejected at build time by ArchitectureRulesTest, not drawn here.
 
@@ -198,6 +202,9 @@ bounded_contexts_json() {
   # CurrentActorHook has two real callers (audit-starter AND attachment-starter), not just audit.
   # Found by the user asking "why does Audit call UI" and the evidence not actually supporting it.
   local hif hook_iface impl_file impl_domain impl_name caller_file caller_dom cd
+  list="$(new_list_file)"
+  find "$REPO_ROOT/$bc_shared_mod/src/main/java" "$REPO_ROOT/$bc_orch_mod/src/main/java" -path '*/spi/*Hook.java' | sort > "$list" \
+    || abort_generation "could not list the Hook interfaces"
   while IFS= read -r hif; do
     [ -z "$hif" ] && continue
     hook_iface="$(basename "$hif" .java)"
@@ -207,6 +214,10 @@ bounded_contexts_json() {
     impl_domain="UI"
     case "$impl_file" in "$REPO_ROOT/$bc_orch_mod/"*) impl_domain="Orchestrator" ;; esac
     impl_name="$(basename "$impl_file" .java)"
+    caller_list="$(new_list_file)"
+    no_match_ok grep -rlP "List<\s*${hook_iface}\s*>|\b${hook_iface}\s+\w+\s*;|ComponentFactory<\s*${hook_iface}\s*>" \
+      "${STARTER_SRC_ROOTS[@]}" "$REPO_ROOT/$bc_orch_mod/src/main/java" --include='*.java' | sort -u > "$caller_list" \
+      || abort_generation "could not search the callers of $hook_iface"
     while IFS= read -r caller_file; do
       [ -z "$caller_file" ] && continue
       caller_dom=""
@@ -220,10 +231,8 @@ bounded_contexts_json() {
       add_rel "$caller_dom" "$impl_domain" "calls back via Hook implementations" "extracted" \
         "$impl_name implements $hook_iface, called from $(sed "s|$REPO_ROOT/||" <<< "$caller_file")" "false" \
         "$hook_iface: ${BC_HOOK_PAYLOAD[$hook_iface]:-real payload not catalogued -- see that interface method signatures directly}"
-    done < <(grep -rlP "List<\s*${hook_iface}\s*>|\b${hook_iface}\s+\w+\s*;|ComponentFactory<\s*${hook_iface}\s*>" \
-        "${STARTER_SRC_ROOTS[@]}" "$REPO_ROOT/$bc_orch_mod/src/main/java" --include='*.java' 2>/dev/null | sort -u)
-  done < <(find "$REPO_ROOT/$bc_shared_mod/src/main/java" "$REPO_ROOT/$bc_orch_mod/src/main/java" \
-      -path '*/spi/*Hook.java' 2>/dev/null | sort)
+    done < "$caller_list"
+  done < "$list"
 
   local rel_json="" first_r=true i rel_payload_value
   for i in "${!rel_key[@]}"; do

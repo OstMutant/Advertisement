@@ -193,18 +193,15 @@ class AdvertisementRepositoryTest extends AbstractPostgresIntegrationTest {
   changelog-applies mechanics, using the plain `liquibase.Liquibase` API directly — not
   `@SpringBootTest`, since it only needs the container and Liquibase, not a Spring context.
 - `INTEGRATION_TESTS_POSTGRES_FIXED_PORT` / `TESTCONTAINERS_RYUK_DISABLED` env vars: workarounds for Testcontainers running nested inside another container (the `build-and-test.sh` build container mounts the host's `docker.sock`), where dynamically published ports and Ryuk are unreachable. `build-and-test.sh` applies them by default (`--no-sandbox` turns them off); `integration-tests/run.sh` applies them only with `--sandbox`; a direct `mvn` run on a developer machine needs neither. See `.claude/rules/scripts.md`.
-- **`run.sh` auto-detects staleness for every real dependency — no manual flag needed.**
-  `integration-tests` depends on every `org.ost` module listed in its own `pom.xml`
-  `<dependency>` entries as real compiled JARs from `~/.m2`, not source, so Maven's `-am`
-  ("also-make") reactor rebuild is only actually needed when one of those changed. By default
-  `run.sh` derives that module list directly from `integration-tests/pom.xml`'s own dependencies
-  (not a hand-maintained or heuristic-filtered list — self-maintaining as new dependencies are
-  added), then compares each module's newest `.java` file against its installed `~/.m2` JAR's
-  mtime; if any source is newer (or the JAR is missing), it runs a targeted `mvn install
-  -DskipTests` for just those modules first, then always tests via `mvn -pl integration-tests
-  test` (no `-am`) — measured ~1:47-3:35 total for a single test class when nothing needed
-  reinstalling, vs. 3-7 min walking the full reactor every time (~100s of "nothing to compile"
-  Maven plugin overhead even when nothing changed). `run.sh --no-check` bypasses the check
-  entirely (test against whatever's in `~/.m2` right now, even if stale — for deliberately
-  reproducing behavior against an older build, not for normal iteration). See
+- **`run.sh` reinstalls the dependencies when anything they are built from changed — no manual flag needed.**
+  `integration-tests` compiles against `org.ost` modules as installed JARs from `~/.m2`, not as source.
+  `run.sh` derives those modules from `integration-tests/pom.xml` and from their own `org.ost` dependencies
+  in turn (no hand-kept list), and takes a fingerprint of the root `pom.xml`, `lombok.config`, `.mvn`, each
+  module's `pom.xml`, `src/main` and any resource folder outside the module that its `pom.xml` names, and the
+  installed JARs. A fingerprint that differs from the one in
+  `~/.m2/integration-tests.fingerprint` runs `mvn clean install -DskipTests` for those modules first; the
+  tests then run with `mvn -pl integration-tests test` (no `-am`). `run.sh --no-check` bypasses the check
+  (test against whatever is in `~/.m2`, only to reproduce the behavior of an older build). See
   `.claude/nav/adr-index.md`.
+- A test named to `run.sh` or `build-and-test.sh` that ran no test fails the run
+  (`scripts/utils/require-tests-ran.sh`).

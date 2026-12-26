@@ -115,10 +115,13 @@ emit_script_tree_node() {
   # deliberately never surfaced as folder-cards (see SCRIPT_TREE_LEAF_DIRS's own comment).
   local child_dirs=() child is_leaf=false ld
   for ld in "${SCRIPT_TREE_LEAF_DIRS[@]}"; do [ "$d" = "$ld" ] && is_leaf=true; done
-  if ! $is_leaf; then
+  if ! $is_leaf && [ -d "$REPO_ROOT/$d" ]; then
+    local list
+    list="$(new_list_file)"
+    find "$REPO_ROOT/$d" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort > "$list" || abort_generation "could not list the folders of $d"
     while IFS= read -r child; do
       [ -n "$child" ] && child_dirs+=("$child")
-    done < <(find "$REPO_ROOT/$d" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | sort)
+    done < "$list"
   fi
 
   local children_json="" first_child=true excluded

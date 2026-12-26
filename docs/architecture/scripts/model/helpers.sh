@@ -1,11 +1,11 @@
 # shellcheck shell=bash
 # ── Header ──────────────────────────────────────────────────────────────────
-# Description: Node.js runner (host node, else a disposable node:22-alpine container), the option flags the generator's argument loop fills, and shared JSON/escaping helpers every other fragment uses.
+# Description: Node.js runner (host node, else a disposable node:22-alpine container), the option flags the generator's argument loop fills, and the shared JSON/escaping and list helpers every other fragment uses.
 # Usage: sourced at top level by generate-architecture-model.sh in the order that script names, never run on its own.
-# Uses: node, docker (only when no host node), scripts/utils/docker-pull-retry.sh's docker_pull_missing_retry.
+# Uses: node, mktemp, docker (only when no host node), scripts/utils/docker-pull-retry.sh's docker_pull_missing_retry.
 # Env: None (reads REPO_ROOT and the variables set by the fragments sourced before it).
 # Input: None.
-# Outputs: defines run_node, json_escape and the WITH_* option variables (WITH_SONAR, NO_SONAR_RESCAN, WITH_ARCHUNIT, WITH_CI_METRICS, WITH_ADR_DETAILS).
+# Outputs: defines run_node, json_escape, LIST_DIR (a temp folder the generator removes), new_list_file, no_match_ok, abort_generation and the WITH_* option variables (WITH_SONAR, NO_SONAR_RESCAN, WITH_ARCHUNIT, WITH_CI_METRICS, WITH_ADR_DETAILS).
 # Returns: 0 on source; each function returns the status of its last command.
 # ────────────────────────────────────────────────────────────────────────────
 
@@ -42,7 +42,24 @@ for arg in "$@"; do
   esac
 done
 
-# Every Liquibase changelog holding a createTable, discovered per module from the MODULES list.
+# A list is written to a file and checked before it is looped over: a loop fed straight from a command reads a failed search as an empty list.
+LIST_DIR="$(mktemp -d)"
+new_list_file() { mktemp "$LIST_DIR/XXXXXX"; }
+
+# grep's status 1 only says nothing matched; anything above it is a failed search.
+no_match_ok() {
+  local status=0
+  "$@" || status=$?
+  [ "$status" -le 1 ] || return "$status"
+}
+
+# Ends the whole generation, also from inside a $(...) subshell, where set -e alone is swallowed.
+abort_generation() {
+  echo "ERROR: $1" >&2
+  kill -TERM $$
+  exit 1
+}
+
 
 json_escape() {
   # Escapes backslash and double-quote, strips newlines/carriage-returns and other C0 control
