@@ -19,7 +19,12 @@ Priority: **Top** is taken next, **Before public launch** before any public traf
 
 | Priority | Tier | Task |
 |---|---|---|
-| Top | 🔵 | [improvement-284](tasks/improvement-284-full-project-review-and-documentation-audit.md) — Full-project review: every module, tests, tooling and documentation |
+| Top | 🟡 | [improvement-285](tasks/improvement-285-scripts-tests-and-ai-rules-can-be-trusted.md) — Scripts, tests and AI rules can be trusted |
+| Top | 🟡 | [improvement-286](tasks/improvement-286-libraries-page-header-and-infrastructure-holes.md) — Libraries, page security header and infrastructure holes |
+| Top | 🟡 | [improvement-287](tasks/improvement-287-photos-form-text-and-history-are-not-lost.md) — Photos, form text and history are not lost |
+| Top | 🟡 | [improvement-288](tasks/improvement-288-protection-before-the-public-launch.md) — Protection before the public launch: limits, sign-in, privacy, REST and MCP, database |
+| Top | 🔵 | [improvement-289](tasks/improvement-289-missing-tests-test-map-and-development-tools.md) — Missing tests, a test map and development tools that show the right state |
+| Top | 🔵 | [improvement-290](tasks/improvement-290-less-code-order-in-tests-and-documents.md) — Less code, order in the tests and documents that match the code |
 | Top | 🟡 | [improvement-283](tasks/improvement-283-e2e-and-scenario-page-findings-collector.md) — E2E suite and scenario page: bugs and improvements found while checking them (collector) |
 | Idea | — | [improvement-273](tasks/improvement-273-ai-workflow-ideas-acceptance-by-plan-criteria-measurement-json-handoff-progress-check.md) — AI workflow ideas: acceptance by plan criteria, measurement, JSON handoff, `progress.md` check |
 | Top | 🟢 | [improvement-272](tasks/improvement-272-the-media-matrix-scenario-test-covers-the-owner-role-and-the-gallery-list-for-every-role.md) — Media matrix test: the owner role and the gallery list for every role |
@@ -67,7 +72,6 @@ The Testcontainers test layer is a hard gate before any payment code.
 | [goal-001](tasks/goal-001-activity-field-visibility-by-role.md) | user feedback |
 | [improvement-100](tasks/improvement-100-forgot-password-flow-missing.md) | the project nearing a public launch; needs an e-mail infrastructure decision first |
 | [improvement-112](tasks/improvement-112-enrichment-failure-blanks-entire-list.md) | any advertisement-service resilience touch |
-| Idea | — |
 
 ---
 

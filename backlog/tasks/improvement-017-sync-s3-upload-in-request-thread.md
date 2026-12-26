@@ -41,6 +41,13 @@ Two distinct risks:
    through `ui.access(...)` on completion. Do this together with thumbnail generation
    (process-improvements Part 3 #16) — same pipeline touch, one refactor instead of two.
 
+## Storage cap per account
+
+Uploads from the site have no rate or storage limit (finding 7.10 of the full-project review);
+`marketplace-app/DECISIONS.md` records a per-account storage cap as open. It belongs to this task. The cheap part,
+counting the gallery items before a file is stored, is in
+[improvement-287](improvement-287-photos-form-text-and-history-are-not-lost.md).
+
 ## Trigger for step 2
 
 User complaints about upload freezes, or media volume growth after community launch
