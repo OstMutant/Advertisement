@@ -19,7 +19,7 @@
 #   Monitor/activity-monitor.sh/tee), so without it every print() below sits in a buffer instead of
 #   appearing as it happens -- confirmed directly, a first version without `-u` produced zero
 #   visible output for several minutes of a real run despite the run itself progressing normally.
-# Uses: python3 (stdlib only -- json, os, sys, time, urllib.request).
+# Uses: python3 (stdlib only -- json, os, sys, time, urllib.request), dagu_time.py.
 # Env: DAGU_UI_PORT (default 8082, the proxy sidecar's published port) -- may be exported directly
 #   in the calling shell if the sidecar was started on a non-default port. DAGU_RUN_ID (set
 #   automatically by run.sh, which assigns it via `dagu start -r`) -- the exact run to watch; when
@@ -44,12 +44,13 @@
 # ────────────────────────────────────────────────────────────────────────────
 import json
 import os
-import re
 import sys
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime
+
+sys.dont_write_bytecode = True  # the shared module below must leave no __pycache__ in the repository
+from dagu_time import step_duration_seconds  # noqa: E402
 
 DAGU_UI_PORT = os.environ.get("DAGU_UI_PORT", "8082")
 BASE_URL = f"http://localhost:{DAGU_UI_PORT}/api/v1"
@@ -118,18 +119,6 @@ def await_fresh_run_id():
             pass
         time.sleep(2)
     return None
-
-
-def step_duration_seconds(node):
-    """Real duration of a Dagu node from its startedAt/finishedAt, or None when either is unset."""
-    try:
-        started, finished = (
-            datetime.fromisoformat(re.sub(r"(\.\d{6})\d+", r"\1", node[key]).replace("Z", "+00:00"))
-            for key in ("startedAt", "finishedAt")
-        )
-    except (KeyError, ValueError, TypeError):
-        return None
-    return max(0, int((finished - started).total_seconds()))
 
 
 # Same JSON shape scripts/utils/agentic-output.sh's own emit_agentic_success_block produces --

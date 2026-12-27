@@ -100,8 +100,8 @@ emit_script_tree_node() {
   local desc=""
   [ -f "$REPO_ROOT/.claude/rules/$d.md" ] && desc="$(sed -n '5{s/^#* *//;p}' "$REPO_ROOT/.claude/rules/$d.md")"
 
-  local files_list="$(script_group_files_list "$d")"
-  local files_json decisions_field readme_field headers_field evidence_file
+  local files_list files_json decisions_field readme_field headers_field evidence_file
+  files_list="$(script_group_files_list "$d")"
   files_json="$(json_str_array "$files_list")"
   decisions_field="$(decisions_json_for "$d")"
   readme_field="$(readme_json_for "$d")"

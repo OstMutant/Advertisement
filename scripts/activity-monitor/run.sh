@@ -279,8 +279,7 @@ timestamp() { date +%H:%M:%S; }
 # and rejected as the primary signal instead of log silence: this project's own heaviest steps
 # (build, test) delegate their real work into Docker containers, invisible to the host process
 # tree — a CPU check on the wrapping script's own process/children would read near-zero exactly
-# during the steps most worth watching. See scripts/activity-monitor/README.md's "Stall detection"
-# section for the full rationale.
+# during the steps most worth watching.
 # ────────────────────────────────────────────────────────────────────────────
 get_stall_threshold() {
   local id="$1"

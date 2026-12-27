@@ -349,9 +349,10 @@ mark_step "unit" "ok" "" "" 261
 mark_step "e2e" "ok" "" "" 1441
 STEP_COMPLETED_AT[unit]=$(( WRAPPER_START_TIME + 1450 ))
 STEP_COMPLETED_AT[e2e]=$(( WRAPPER_START_TIME + 1450 ))
+real_ci_sequence="${SCRIPT_STEP_SEQUENCE[ci.sh]}"
 SCRIPT_STEP_SEQUENCE[ci.sh]="unit e2e"
 record_step_history
-unset 'SCRIPT_STEP_SEQUENCE[ci.sh]'
+SCRIPT_STEP_SEQUENCE[ci.sh]="$real_ci_sequence"
 history_unit_line="$(printf 'unit\t261')"
 history_e2e_line="$(printf 'e2e\t1441')"
 assert "history records the real unit duration, not the parallel-skewed baseline" \
@@ -365,6 +366,7 @@ STEP_ORDER=(); STEP_STATUS=(); STEP_REASON=(); STEP_POINTER=(); STEP_COMPLETED_A
 CURRENT_SCRIPT_NAME="ci.sh"
 WORK_DIR="$(mktemp -d)"
 WRAPPER_START_TIME=$(( $(date +%s) - 100 ))
+for earlier in build-image start-ci-runner sync-source build; do mark_step "$earlier" "ok" "" ""; done
 mark_step "unit" "ok" "" "" 61
 tree_out="$(render_tree)"
 assert "a finished parallel member shows its done icon and duration while siblings still run" \

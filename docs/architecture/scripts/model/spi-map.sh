@@ -113,7 +113,7 @@ spi_kind_for() {
 spi_map_json() {
   local nodes="" edges="" details="" first_node=true first_edge=true first_detail=true
   local -A group_seen=() caller_node_seen=()
-  local iface_file iface impl_file impl module kind pkg subsystem
+  local iface_file iface impl module kind pkg subsystem
   for iface_file in $(find "$REPO_ROOT/$bc_shared_mod/src/main/java" -path "*/spi/*.java" | sort); do
     iface="$(basename "$iface_file" .java)"
     kind="$(spi_kind_for "$iface")"

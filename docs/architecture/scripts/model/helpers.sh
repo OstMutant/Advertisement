@@ -2,10 +2,11 @@
 # ── Header ──────────────────────────────────────────────────────────────────
 # Description: Node.js runner (host node, else a disposable node:22-alpine container), the option flags the generator's argument loop fills, and the shared JSON/escaping and list helpers every other fragment uses.
 # Usage: sourced at top level by generate-architecture-model.sh in the order that script names, never run on its own.
-# Uses: node, mktemp, docker (only when no host node), scripts/utils/docker-pull-retry.sh's docker_pull_missing_retry.
+# Uses: node, mktemp, grep, find, docker (only when no host node), scripts/utils/docker-pull-retry.sh's docker_pull_missing_retry.
 # Env: None (reads REPO_ROOT and the variables set by the fragments sourced before it).
 # Input: None.
-# Outputs: defines run_node, json_escape, LIST_DIR (a temp folder the generator removes), new_list_file, no_match_ok, abort_generation and the WITH_* option variables (WITH_SONAR, NO_SONAR_RESCAN, WITH_ARCHUNIT, WITH_CI_METRICS, WITH_ADR_DETAILS).
+# Outputs: defines run_node, json_escape, LIST_DIR (a temp folder the generator removes), new_list_file, no_match_ok, abort_generation and the WITH_* option variables (WITH_SONAR, NO_SONAR_RESCAN, WITH_ARCHUNIT, WITH_CI_METRICS, WITH_ADR_DETAILS);
+#   opens fd 9 (a copy of stderr) and replaces grep and find for the whole generator, so a failed one ends the run.
 # Returns: 0 on source; each function returns the status of its last command.
 # ────────────────────────────────────────────────────────────────────────────
 
@@ -59,6 +60,11 @@ abort_generation() {
   kill -TERM $$
   exit 1
 }
+
+exec 9>&2   # the generator's own error channel, also for calls that hide theirs
+# grep and find are replaced for the whole generator: a failed search ends the run, grep's "nothing found" passes.
+grep() { local s=0; command grep "$@" 2>&9 || s=$?; [ "$s" -le 1 ] || [ "$s" -eq 141 ] || abort_generation "grep failed: $*" 2>&9; return "$s"; }
+find() { local s=0; command find "$@" 2>&9 || s=$?; [ "$s" -eq 0 ] || [ "$s" -eq 141 ] || abort_generation "find failed: $*" 2>&9; }
 
 
 json_escape() {

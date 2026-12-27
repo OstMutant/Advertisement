@@ -91,7 +91,7 @@ if [ -n "$SANDBOX" ]; then
   docker ps -aq --filter "label=org.testcontainers=true" --filter "publish=$FIXED_PORT" | xargs -r docker rm -f
 fi
 
-cd "$ROOT"
+cd "$ROOT" || exit 1
 
 # The org.ost modules one pom.xml declares as dependencies.
 org_ost_dependencies() {
@@ -203,7 +203,7 @@ if [ "$EXIT_CODE" -eq 0 ]; then
 else
   echo "===== FAILED (exit $EXIT_CODE) ====="
   echo "Failing tests, if any:"
-  grep -l "FAILED\|ERROR" "$REPORT_DIR"/surefire/*.txt 2>/dev/null | sed 's|.*/||'
+  grep -l '<<< FAILURE!\|<<< ERROR!' "$REPORT_DIR"/surefire/*.txt 2>/dev/null | sed 's|.*/||'
 fi
 echo "Full log:        $LOG_FILE"
 echo "Surefire reports: $REPORT_DIR/surefire/"

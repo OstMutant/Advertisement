@@ -121,9 +121,9 @@ else
   done
 
   if [ "$SKIP_VAADIN" != "true" ]; then
-    JAR=$(ls "$ROOT/marketplace-app/target/"*.jar 2>/dev/null | grep -v '\.original$' | head -1 || true)
-    if [ -n "$JAR" ]; then
-      cp "$JAR" "$ARTIFACT"
+    JARS=("$ROOT/marketplace-app/target/"*.jar)
+    if [ -f "${JARS[0]}" ]; then
+      cp "${JARS[0]}" "$ARTIFACT"
       echo "marketplace-app.jar refreshed in the shared volume."
     fi
   fi
@@ -202,7 +202,7 @@ print_unit_summary() {
   else
     echo "===== UNIT TESTS FAILED (exit $UNIT_EXIT) ====="
     echo "Failing tests, if any:"
-    grep -rl "FAILED\|ERROR" "$REPORTS_DIR"/surefire/*/*.txt 2>/dev/null | sed 's|.*/||' || true
+    grep -rl '<<< FAILURE!\|<<< ERROR!' "$REPORTS_DIR"/surefire/*/*.txt 2>/dev/null | sed 's|.*/||' || true
   fi
 }
 
@@ -282,7 +282,7 @@ print_integration_summary() {
   else
     echo "===== INTEGRATION TESTS FAILED (exit $INTEGRATION_EXIT) ====="
     echo "Failing tests, if any:"
-    grep -l "FAILED\|ERROR" "$REPORTS_DIR"/surefire/integration-tests/*.txt 2>/dev/null | sed 's|.*/||' || true
+    grep -l '<<< FAILURE!\|<<< ERROR!' "$REPORTS_DIR"/surefire/integration-tests/*.txt 2>/dev/null | sed 's|.*/||' || true
   fi
 }
 

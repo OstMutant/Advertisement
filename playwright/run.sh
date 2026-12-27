@@ -394,7 +394,6 @@ PW_ENV="PLAYWRIGHT_BROWSERS_PATH=/ms-playwright APP_URL=$(printf '%q' "$APP_URL"
 RUN_STARTED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
 # run.log is written to /reports/playwright-log, not /reports/playwright, whose folder the HTML reporter clears on finalize.
-RUN_LOG="$ROOT/scripts/logs/playwright/run.log"
 
 # In the docker exec strings below, \${PIPESTATUS[0]} is escaped to evaluate in the container and keep playwright's exit code through tee.
 EXTRA_ARGS="${WORKERS:+--workers $WORKERS} ${REPEAT_EACH:+--repeat-each $REPEAT_EACH}"

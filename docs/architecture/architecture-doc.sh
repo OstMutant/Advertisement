@@ -115,10 +115,12 @@ echo "Generation pipeline exited with code $GEN_EXIT."
 
 echo "Copying generated files back to host..."
 # A pointer DECISIONS.md is one whose first line carries the generator's own marker.
-POINTERS="$(docker exec "$GEN_CONTAINER" bash -c \
+POINTER_LIST="$(docker exec "$GEN_CONTAINER" bash -c \
   'cd /repo && for f in */DECISIONS.md; do if head -1 "$f" | grep -q "(generated index)$"; then echo "$f"; fi; done')"
+POINTERS=()
+[ -z "$POINTER_LIST" ] || mapfile -t POINTERS <<< "$POINTER_LIST"
 OUTPUT_FILES=(docs/architecture/data/architecture-model.json docs/architecture/data/arch-embed-index.md
-  docs/architecture/architecture-map.html .claude/nav/adr-index.md $POINTERS)
+  docs/architecture/architecture-map.html .claude/nav/adr-index.md "${POINTERS[@]}")
 for f in "${OUTPUT_FILES[@]}"; do
   mkdir -p "$STAGE/$(dirname "$f")"
   docker cp "$GEN_CONTAINER:/repo/$f" "$STAGE/$f" || { echo "ERROR: could not copy $f out of $GEN_CONTAINER; no host file was changed."; exit 1; }

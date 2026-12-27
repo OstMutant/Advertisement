@@ -33,6 +33,21 @@ read_sonar_token() {
 }
 
 #######################################
+# Pulls the images of a compose file that are missing locally.
+# Arguments:
+#   $1 - compose_file: path to the compose file.
+# Outputs: what docker_pull_missing_retry prints.
+# Returns: 0 on success, non-zero when the images cannot be listed or a pull fails.
+#######################################
+pull_compose_images() {
+  local image_list
+  local -a images
+  image_list="$(docker compose -f "$1" config --images)" || return 1
+  mapfile -t images <<< "$image_list"
+  docker_pull_missing_retry "${images[@]}"
+}
+
+#######################################
 # Ensures the SonarQube server at $3 is reachable and the token stored in $2 authenticates
 # against it, regenerating via admin/admin if not.
 # Arguments:
@@ -43,12 +58,12 @@ read_sonar_token() {
 #   `down -v` when the embedded database cannot migrate; sets sonar.forceAuthentication=false; writes
 #   a regenerated token into $2; "ERROR: failed to generate SonarQube token..." if admin/admin
 #   token generation itself fails.
-# Returns: 0 on success, 1 if token generation failed, 2 if the server did not report UP in time.
+# Returns: 0 on success, 1 if the images or a token could not be had, 2 if the server did not report UP in time.
 #######################################
 ensure_sonar_token() {
   local compose_file="$1" token_file="$2" sonar_url="$3"
 
-  docker_pull_missing_retry $(docker compose -f "$compose_file" config --images)
+  pull_compose_images "$compose_file" || return 1
   docker compose -f "$compose_file" up -d
 
   echo "Waiting for SonarQube to be ready..."
@@ -70,7 +85,7 @@ ensure_sonar_token() {
       if echo "$migrate_result" | grep -q '"state":"NOT_SUPPORTED"'; then
         echo "Migration not supported on the embedded database — wiping local scan history and starting fresh on the new image..."
         docker compose -f "$compose_file" down -v
-        docker_pull_missing_retry $(docker compose -f "$compose_file" config --images)
+        pull_compose_images "$compose_file" || return 1
         docker compose -f "$compose_file" up -d
       fi
     fi

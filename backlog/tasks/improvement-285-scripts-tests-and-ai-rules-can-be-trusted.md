@@ -38,7 +38,7 @@ Every later task of the series relies on the same scripts, tests and rules.
   open tasks 248, 273 and 215 are named per step; their text is not copied here.
 - The full test run (`bash scripts/ci.sh`) and one code review close the task.
 
-Choices the owner already made (2026-12-26): all eight groups are fixed; 3.21 stays the owner's rule; a thing is
+Choices the owner already made (2026-12-26): all eight groups are fixed (step 2: findings 2.21, 2.22, 2.23 and 15.24 are not done); 3.21 stays the owner's rule; a thing is
 checked at the lowest level that can see it; new shell scripts get a limit of about 100 lines; the `*.test.mjs` files
 join CI.
 
@@ -54,7 +54,12 @@ join CI.
 │  ├─ 1.5 The integration script tests the current code: 20.404, 20.405   ✅ 2026-12-26 fingerprint instead of file times, outside resource folders included
 │  ├─ 1.6 Architecture documents are not published broken: 5.2, 20.301, 20.407, 20.408   ✅ 2026-12-26 a failed listing, upload, copy or Sonar request no longer publishes; old and new generator output identical
 │  └─ 1.7 Proof and records   ✅ 2026-12-26 real runs passed, records written, architecture map rebuilt and up to date
-├─ 2. Shell script warnings and stray script issues (G23, 15 findings)   ⬜
+├─ 2. Shell script warnings and stray script issues (G23, 15 findings)   ✅ 5 of 5, 2026-12-27
+│  ├─ 2.1 "Failing tests" lists a test with a wrong result: 20.419   ✅ 2026-12-26 all three lists show a temporary failing test, the old search showed none
+│  ├─ 2.2 A failed search stops the map generator: a gap left by step 1   ✅ 2026-12-27 one guard for all searches: five broken ones passed before and stop now; map up to date
+│  ├─ 2.3 CI step durations and run time are filled: X6   ✅ 2026-12-26 a reduced CI run wrote durations (build 102 s, unit 145 s) and the report time
+│  ├─ 2.4 Small fixes: 2.1, 2.2, 2.25, 20.203, 20.215, 20.411, 20.415, 20.417   ✅ 2026-12-27 the five behaviour fixes shown before and after
+│  └─ 2.5 Proof and records   ✅ 2026-12-27 map up to date, runs recorded
 ├─ 3. Faster local checks (G24, 2 findings)   ⬜
 ├─ 4. Tests that pass while the product is broken (G3, 29 findings)   ⬜
 ├─ 5. Tests that pass because of how they are built (G43, 15 findings)   ⬜
@@ -219,85 +224,85 @@ their Status cell, because the record has no blank line between the field lines.
 
 ## Step 2 plan
 
-Checked against the code and reviewed twice on 2026-12-26; rewritten after that from the measured warnings.
-Starts after step 1 is closed. 20.420 is already fixed by step 1.
+Rewritten on 2026-12-26 after the owner's remarks and a plan review (11 points, all taken).
 
-Measured on 2026-12-26 (ShellCheck 0.11.0 inside `ci-runner`): 85 shell files, CI checks 73; the CI command on all 85
-ends with no error findings. At warning level 99 findings; each read against the code:
+Measured on 2026-12-26, before the step 1 commit (ShellCheck 0.11.0 inside `ci-runner`, 85 shell files): 99 findings at
+warning level, each read against the code: 4 unused names and 1 unchecked `cd` (in 2.4), 5 places named by finding 2.2
+(in 2.4), 89 false alarms (left as they are: CI fails on errors only, closed task 195).
 
-| Findings | Count | What they are |
-|---|---|---|
-| Dead code | 4 | `BC_DOMAIN_KIND` (written, never read), parameter `rel_prefix`, local `impl_file` in `spi-map.sh`, `RUN_LOG` |
-| Unchecked `cd` | 1 | `integration-tests/run.sh:94`; if it fails the build runs in the caller's folder |
-| Named by 2.2, no effect today | 5 | unquoted image list (2), masked status, `ls` piped to `grep`, unquoted `$POINTERS` |
-| False alarms | 89 | variables of sourced files, `_rc` set inside its trap, `exec {fd[1]}>&-` (bash closes it, tried), test seams, an intended glob |
+**2.1 "Failing tests" lists a test with a wrong result** (finding 20.419). `scripts/build-and-test/build.sh:205`, `:285`,
+`integration-tests/run.sh:206` look for `FAILED` or `ERROR`; Surefire writes `<<< FAILURE!` for a failed assertion.
+Match `<<< FAILURE!` and `<<< ERROR!`.
+Proof: each of the three lists shows a temporary failing test, which is then removed.
 
-Nothing found breaks a script today. The false alarms stay as they are: CI fails on errors only (owner decision,
-closed task 195) and finding 2.1 asks to fix the real ones.
+**2.2 A failed search stops the map generator** (a gap left by step 1). Approved by the owner and done on 2026-12-27. Rewritten on 2026-12-27
+after a plan review: 7 points, 6 taken; the seventh (no checks table) rejected, the table was in the chat and the
+reviewer gets the plan without it.
 
-**2.0 A gap left by step 1**
+A failed search goes on unnoticed when its result is an argument or a `for` list, or inside a function called through
+`$( )`, and a yes/no check (`grep -q ... &&`) reads it as "no". The generator holds about 76 `grep`/`find` calls.
+`no_match_ok` and `abort_generation` in `model/helpers.sh` protect single places only. Instead of fixing up to 29
+places one by one: one guard in `helpers.sh`, which is loaded before every other part of the generator (Haiku agent).
 
-- `generate-architecture-model.sh`: a failed `find` or `grep` inside a function called through `$( )` goes unnoticed
-  (bash does not pass `set -e` into it; reproduced on a small example, not yet on the generator), so an empty list can
-  be published. Add `shopt -s inherit_errexit`;
-  searches that may match nothing get the existing `no_match_ok`.
+Consequences: a searched folder that does not exist stops the generator, also where the call today tolerates it with
+`2>/dev/null` or `|| true` (today every searched folder exists; an optional folder needs a check before the search);
+redefined `grep`/`find` are less visible than a check at each place; the two child scripts (`generate-adr-index.sh`,
+`sonar.sh`) do not get the guard. No decision record says anything on this.
 
-**2.1 ShellCheck covers every shell file (2.21)**
+Code, after `abort_generation` in `docs/architecture/scripts/model/helpers.sh`:
 
-- `scripts/ci/dagu/ci.yaml` `shellcheck` step: `find .` without `node_modules` and `target`, instead of five folders.
+```bash
+exec 9>&2   # the generator's own error channel, also for calls that hide theirs
+# grep and find are replaced for the whole generator: a failed search ends the run, grep's "nothing found" passes.
+grep() { local s=0; command grep "$@" 2>&9 || s=$?; [ "$s" -le 1 ] || [ "$s" -eq 141 ] || abort_generation "grep failed: $*" 2>&9; return "$s"; }
+find() { local s=0; command find "$@" 2>&9 || s=$?; [ "$s" -eq 0 ] || [ "$s" -eq 141 ] || abort_generation "find failed: $*" 2>&9; }
+```
 
-**2.2 Real places among the warnings (2.1, 2.2)**
+Header of the same file: `Uses:` gains `grep, find`; `Outputs:` gains "opens fd 9 (a copy of stderr) and replaces grep
+and find for the whole generator, so a failed one ends the run".
 
-- Delete the four dead names, with the arguments the callers pass for `rel_prefix`.
-- `ensure-sonar-token.sh`: read the image list into an array and stop if reading it fails.
-- `build.sh`: a glob instead of `ls | grep`; `script-headers.sh`: declare, then assign; `architecture-doc.sh`: read
-  `$POINTERS` into an array.
-- The unchecked `cd` is closed by 2.5.
+Proof after the edit: the freshness check says the map is up to date and its log has no new message from `grep`/`find`;
+a failing listing and a failing yes/no check run against the real `helpers.sh` code stop with the reason (tried on a
+scratch copy: five broken cases stop, "nothing found" and `| head -1` go on). Then node 2.2 and the records.
 
-**2.3 Script tests run in CI (2.22)**
+**2.3 CI step durations and run time are filled** (finding X6). All 12 durations and `generatedAt` in
+`scripts/ci/reports/pipeline-metrics.json` are empty. The time parsing of `scripts/ci/dagu-rest-run-monitor.py`
+(`step_duration_seconds`) moves into one file that `scripts/ci/dagu/pipeline-metrics.py` also uses; `generatedAt` is
+the time the report is made.
+Proof: the report made from the real run history has durations and a time; the monitor gives the same values as before.
 
-- New `ci.yaml` stage `script_tests`: runs every `*.test.sh` except `scripts/utils/clock-jump.test.sh` (owner decision
-  2026-12-26: it covers a warning only; two files today), names each failing file, fails on any failure or an empty list. On by default, `--no-script-tests`; registered in the same places as `manifests`: `ci.yaml`,
-  `scripts/ci/run.sh`, the step list of `scripts/activity-monitor/run.sh`. Step 11 adds the `*.test.mjs` files.
+**2.4 Small fixes** (kept by the owner)
+
+Readability, no before/after proof:
+- Delete unused names: `BC_DOMAIN_KIND` (`model/domains.sh`); `rel_prefix` (`model/pipelines-backlog.sh` and its
+  argument in `generate-architecture-model.sh:260-261`); the `impl_file` declaration in `model/spi-map.sh` only (the one
+  in `bounded-contexts.sh` is used); `RUN_LOG` (`playwright/run.sh`).
+- Finding 2.2, no wrong result today: `ensure-sonar-token.sh` reads the image list into an array; `build.sh` uses a glob
+  instead of `ls | grep`; `script-headers.sh` declares, then assigns; `architecture-doc.sh` reads `$POINTERS` into an
+  array; `integration-tests/run.sh` stops if `cd "$ROOT"` fails.
+- Finding 20.215, `scripts/activity-monitor/run.sh`: drop the pointer to the README section that does not exist.
 - `.claude/agents/dagu/dagu-analyst.md`: its outdated stage list becomes a pointer to the header of `ci.yaml`.
 
-**2.4 Small fixes**
+Behaviour, each shown before and after:
+- Finding 2.25, `screenshot-architecture-map.sh`: the container gets the project label; a kept container without it is
+  recreated.
+- Finding 20.203, `scripts/activity-monitor/run.test.sh`: restore the real `ci.sh` step list instead of unsetting it,
+  mark the earlier steps done in test 18; the test fails against an engine copy that loses the status icon.
+- Finding 20.411, `check-flows-completeness.sh`: in both loops (commands and skills) match the second cell of a row,
+  skip `commands/README.md`; in `flows.md` the `new-domain` and `screenshots` rows name `/new-domain` and
+  `/screenshots`.
+- Finding 20.415, `add-note.sh`: pass the bullet to `awk` through the environment.
+- Finding 20.417, `ensure-token-and-launch.sh`: everything before the server starts goes to stderr.
 
-- 2.23 `scripts/k8s/run.sh` `require_refused`: blocked only on a timeout or a refused connection; any other failure
-  stops with its message.
-- 2.25 `docs/architecture/scripts/screenshot-architecture-map.sh`: the container gets the project label; a kept
-  container without it is recreated.
-- X6 `scripts/ci/dagu/pipeline-metrics.py`: parse times with `datetime.fromisoformat`; Dagu's history holds both
-  `...:56Z` and `...:56.133Z`.
-- 20.203 `scripts/activity-monitor/run.test.sh`: restore the real `ci.sh` step list instead of unsetting it, and mark
-  the earlier steps done in test 18, so the test can fail.
-- 20.215 `scripts/activity-monitor/run.sh`: drop the pointer to the README section that does not exist.
-- 20.411 `.claude/nav/scripts/check-flows-completeness.sh`: match the command in the second cell of a row, skip
-  `commands/README.md`; in `flows.md` the `new-domain` and `screenshots` rows name `/new-domain` and `/screenshots`.
-- 20.415 `backlog/research/tools/scripts/add-note.sh`: pass the bullet to `awk` through the environment.
-- 20.417 `.claude/agents/sonar/ensure-token-and-launch.sh`: everything before the server starts (compose plugin check,
-  token, image pull) goes to stderr, so stdout carries only the protocol.
-- 20.419 `integration-tests/run.sh` and `build.sh`: match `<<< FAILURE!` and `<<< ERROR!`.
+No decision record changes. Script headers are updated where the behaviour changes; the generated map is refreshed.
 
-**2.5 Strict mode (15.24), last**
-
-- `set -Eeuo pipefail` in `playwright/run.sh`, `scripts/ci/run.sh`, `integration-tests/run.sh` (`-E`, or the `ERR`
-  trap stays silent inside functions); `run-all-tests` stays as it is.
-- An `ERR` trap emits the agentic error block; `integration-tests/run.sh` also sources `agentic-output.sh` and emits
-  success or error at every exit.
-- Each exit-status read (11 today), best-effort command and optional variable is handled explicitly; functions called
-  in a condition (`sync_artifacts`, `acquire_run_lock`) check their own commands.
-
-**2.6 Proof and records**
-
-- Each fix: the failing case shown before and after, with stand-ins where a real run is too costly.
-- 2.0 and 2.2: the generator's output is the same before and after; a failing `find` stops it.
-- Strict mode: every flag path of the three scripts with a stand-in `docker` (success and a failing command), then
-  one real run of each: a Playwright spec, `integration-tests/run.sh smoke`, a CI run with all non-Sonar stages, where
-  the `shellcheck` and `script_tests` stages are seen green.
-- `/record-decision` changes, texts shown first: the result envelope record (`scripts/DECISIONS.md`) and the two CI
-  records that list the stages (`scripts/ci/DECISIONS.md`).
-- Script headers, `.claude/rules/scripts.md`, the READMEs of the touched folders; the generated map is refreshed.
+**Not done** (approved together with the plan; then the rows under "Findings" and the lines that promise them are updated)
+- Finding 2.21, ShellCheck over every file: by hand when needed (owner decision).
+- Finding 2.22, script tests in CI: run by hand.
+- Finding 2.23, the Kubernetes network check: small gain, and doing it right needs the running cluster to measure what a
+  blocked connect returns. The check can still print "blocked" when the probe itself failed.
+- Finding 15.24, strict mode in three long scripts: no known wrong result.
+- Finding 20.420: done in step 1.
 
 ## Findings
 
@@ -343,11 +348,11 @@ Related open task: none.
 |---|---|---|---|
 | 2.1 | not rated | - (tracked `*.sh` files) | 68 unused (SC2034) and 15 unassigned-looking (SC2154) variables, probably set across sourced files. Not confirmed: run ShellCheck, then fix the real ones. |
 | 2.2 | not rated | `integration-tests/run.sh:87`, `docs/architecture/scripts/model/script-headers.sh:103`, `scripts/utils/ensure-sonar-token.sh:51`, `:68`, `scripts/build-and-test/build.sh:122` | A failing `cd` goes on, an exit status is masked, unquoted substitutions, `ls` piped to `grep`. Fix each. |
-| 2.21 | low | `scripts/ci/dagu/ci.yaml:261` | ShellCheck skips `integration-tests/`, `docs/api-collections/`, `docs/architecture/architecture-doc.sh`, `.claude/nav/scripts/` and `.claude/agents/`. Check every tracked `*.sh`. |
-| 2.22 | low | `scripts/utils/wait-for-app.test.sh`, `scripts/utils/clock-jump.test.sh`, `scripts/activity-monitor/run.test.sh` | Tests of scripts that nothing calls. Run them in CI, in the same place as node 11. |
-| 2.23 | low | `scripts/k8s/run.sh:272-274` | The network probe says "blocked" for any connect failure. Say blocked only for a real block, and report other failures as such. |
+| 2.21 | low | `scripts/ci/dagu/ci.yaml:261` | ShellCheck skips `integration-tests/`, `docs/api-collections/`, `docs/architecture/architecture-doc.sh`, `.claude/nav/scripts/` and `.claude/agents/`. Not done, owner decision 2026-12-26: checked by hand when needed. |
+| 2.22 | low | `scripts/utils/wait-for-app.test.sh`, `scripts/utils/clock-jump.test.sh`, `scripts/activity-monitor/run.test.sh` | Tests of scripts that nothing calls. Not done, owner decision 2026-12-26: run by hand. |
+| 2.23 | low | `scripts/k8s/run.sh:272-274` | The network probe says "blocked" for any connect failure. Not done, owner decision 2026-12-26: a correct fix needs the running cluster and gives little. |
 | 2.25 | low | `docs/architecture/scripts/screenshot-architecture-map.sh:38` | The container has no project label, so cleanup keeps it. Add the label. |
-| 15.24 | not rated | `playwright/run.sh`, `scripts/ci/run.sh`, `integration-tests/run.sh`, `scripts/run-all-tests/run.sh` | Long scripts do not stop on an error. Add strict mode to the first three and update the record; `run-all-tests` stays as it is on purpose. |
+| 15.24 | not rated | `playwright/run.sh`, `scripts/ci/run.sh`, `integration-tests/run.sh`, `scripts/run-all-tests/run.sh` | Long scripts do not stop on an error. Not done, owner decision 2026-12-26: no known wrong result. |
 | X6 | low | `scripts/ci/dagu/pipeline-metrics.py:29` | The time format has no fractional seconds; `durationSeconds` is `null` in the current report. Read what Dagu returns in a run, then parse it. |
 | 20.203 | low | `scripts/activity-monitor/run.test.sh:347-367` | The history test unsets the real `ci.sh` step list instead of restoring it, so test 18 cannot fail. Restore it and mark the earlier steps done. |
 | 20.215 | low | `scripts/activity-monitor/run.sh:282` | Points to a "Stall detection" section of the README that does not exist. Write it or drop the pointer. |
@@ -521,8 +526,7 @@ no running API, and exits 1 on a failed case.
 
 Add the run to `scripts/ci/dagu/ci.yaml`, inside an existing stage or as its own. A new stage also needs a param and a
 flag in `scripts/ci/run.sh`, the `depends` list of `pipeline_metrics`, a step label in `scripts/activity-monitor/run.sh`
-and the flag lists of `.claude/rules/scripts.md` and `scripts/ci/README.md`. The shell tests of 2.22 can use the same
-place.
+and the flag lists of `.claude/rules/scripts.md` and `scripts/ci/README.md`.
 
 ## Related
 
@@ -536,7 +540,7 @@ place.
   launch, 289 missing tests and tools, 290 cleanup.
 
 ## Operational notes
-- token_cost_review: 1026289
+- token_cost_review: 1588547
 - token_cost_research: n/a
 - token_cost_verification: n/a
 - review_signal_ratio: n/a
@@ -556,6 +560,9 @@ place.
 - plan review of step 2 | subagent_type=plan-approval-reviewer | tokens=335749 | tool_uses=84 | duration_s=925 | mode=background | batch=solo
 - second review of the step 2 plan | subagent_type=plan-approval-reviewer | tokens=270266 | tool_uses=45 | duration_s=535 | mode=background | batch=solo
 - plan review of the step 1 record texts | subagent_type=plan-approval-reviewer | tokens=210034 | tool_uses=58 | duration_s=568 | mode=foreground | batch=solo
+- third plan review of step 2 | subagent_type=plan-approval-reviewer | tokens=312580 | tool_uses=49 | duration_s=n/a | mode=background | batch=solo
+- plan review of step 2.2 | subagent_type=plan-approval-reviewer | tokens=249678 | tool_uses=55 | duration_s=553 | mode=background | batch=solo
+- apply the 2.2 search guard | subagent_type=general-purpose | tokens=62404 | tool_uses=4 | duration_s=52 | mode=background | batch=solo
 
 ### Script/command runs
 - scripts/build-and-test.sh --unit --integration --sandbox | duration_s=649 | mode=background | result=pass (3268 tests)
@@ -571,13 +578,27 @@ place.
 - scripts/ci.sh --unit --no-lint --no-archunit-metrics --no-manifests --no-docs, with two calls during it | duration_s=297 | mode=background | result=pass (both extra calls refused)
 - scripts/playwright.sh 01-marketplace-empty-flow --ux | duration_s=57 | mode=background | result=pass (4 tests)
 - docs/architecture/architecture-doc.sh --no-screenshot, then the freshness check | duration_s=n/a | mode=background | result=pass
+- scripts/build-and-test.sh --unit-test TmpFailingTest --integration-test TmpFailingTest --skip-vaadin | duration_s=134 | mode=background | result=fail (expected)
+- integration-tests/run.sh --sandbox TmpFailingTest | duration_s=236 | mode=background | result=fail (expected)
+- docs/architecture/scripts/check-architecture-model-freshness.sh (with a probe logging failed searches) | duration_s=357 | mode=background | result=pass (up to date, no failed search)
+- docs/architecture/architecture-doc.sh (screenshot checks included) | duration_s=452 | mode=background | result=pass
+- scripts/ci.sh --foreground --unit --no-lint --no-archunit-metrics --no-manifests --no-docs | duration_s=528 | mode=background | result=pass (ShellCheck stage green)
+- scripts/build-and-test.sh --unit-test query-lib --integration-test smoke --skip-vaadin (clean reports) | duration_s=143 | mode=background | result=pass
+- integration-tests/run.sh --sandbox smoke (clean reports) | duration_s=243 | mode=background | result=pass
+- docs/architecture/architecture-doc.sh --no-screenshot | duration_s=371 | mode=background | result=pass
+- docs/architecture/architecture-doc.sh --no-screenshot (stopped: script headers were edited meanwhile) | duration_s=n/a | mode=background | result=stopped
+- docs/architecture/architecture-doc.sh --no-screenshot (final) | duration_s=359 | mode=background | result=pass
+- .claude/nav/scripts/check-flows-completeness.sh, check-hardcoded-counts.sh, check-module-lists.sh | duration_s=n/a | mode=foreground | result=pass
+- docs/architecture/scripts/check-architecture-model-freshness.sh (with the search guard) | duration_s=353 | mode=background | result=pass (up to date, no grep/find message)
 
 ### Commands used
 - /record-decision | uses=1 | failed=0 | note=n/a
-- /review-plan | uses=3 | failed=0 | note=step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out
+- /review-plan | uses=5 | failed=0 | note=step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden
 
 ### Coverage
 - review | scope=task 285 step 1 plan (script defects) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=13 | rejected=0 | corrected=0 | level=n/a
 - review | scope=task 285 step 2 plan (shell script warnings and stray script issues) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=14 | rejected=0 | corrected=0 | level=n/a
 - review | scope=task 285 step 2 plan, current text | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=4 | rejected=0 | corrected=0 | level=n/a
 - review | scope=task 285 step 1.7 decision-record texts (integration-tests ADR-007, sonar ADR-004) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=9 | rejected=0 | corrected=0 | level=n/a
+- review | scope=task 285 step 2 plan (rewritten text) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=11 | rejected=0 | corrected=0 | level=n/a
+- review | scope=task 285 step 2.2 plan (one guard for the generator's searches) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=7 | rejected=0 | corrected=0 | level=n/a

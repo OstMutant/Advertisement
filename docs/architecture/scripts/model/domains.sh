@@ -30,7 +30,7 @@ for erd_mod in "${MODULES[@]}"; do
 done
 
 # Domain-to-module mapping read from each pom.xml's architecture.boundedContext property; a module without it, or with an unknown value, stops the run.
-declare -A BC_DOMAIN_MODULE=() BC_DOMAIN_LABEL=() BC_DOMAIN_KIND=() MODULE_ROLE=()
+declare -A BC_DOMAIN_MODULE=() BC_DOMAIN_LABEL=() MODULE_ROLE=()
 BC_DOMAIN_ORDER=() BC_DOMAIN_ORDER_STARTERS=()
 bc_shared_mod="" bc_ui_mod="" bc_orch_mod="" bc_restapi_mod="" bc_mcp_mod=""
 for bc_mod in "${MODULES[@]}"; do
@@ -58,7 +58,6 @@ for bc_mod in "${MODULES[@]}"; do
       done
       BC_DOMAIN_MODULE["$bc_id"]="$bc_mod"
       BC_DOMAIN_LABEL["$bc_id"]="$(IFS=' '; echo "${bc_label_words[*]}") Domain"
-      BC_DOMAIN_KIND["$bc_id"]="starter"
       BC_DOMAIN_ORDER+=("$bc_id")
       BC_DOMAIN_ORDER_STARTERS+=("$bc_id")
       ;;
@@ -71,23 +70,23 @@ for bc_mod in "${MODULES[@]}"; do
 done
 if [ -n "$bc_shared_mod" ]; then
   BC_DOMAIN_MODULE[Shared]="$bc_shared_mod"; BC_DOMAIN_LABEL[Shared]="Shared Kernel"
-  BC_DOMAIN_KIND[Shared]="shared"; BC_DOMAIN_ORDER=(Shared "${BC_DOMAIN_ORDER[@]}")
+  BC_DOMAIN_ORDER=(Shared "${BC_DOMAIN_ORDER[@]}")
 fi
 if [ -n "$bc_orch_mod" ]; then
   BC_DOMAIN_MODULE[Orchestrator]="$bc_orch_mod"; BC_DOMAIN_LABEL[Orchestrator]="Application/BFF Layer"
-  BC_DOMAIN_KIND[Orchestrator]="orchestrator"; BC_DOMAIN_ORDER+=(Orchestrator)
+  BC_DOMAIN_ORDER+=(Orchestrator)
 fi
 if [ -n "$bc_restapi_mod" ]; then
   BC_DOMAIN_MODULE[RestApi]="$bc_restapi_mod"; BC_DOMAIN_LABEL[RestApi]="External REST API"
-  BC_DOMAIN_KIND[RestApi]="rest-api"; BC_DOMAIN_ORDER+=(RestApi)
+  BC_DOMAIN_ORDER+=(RestApi)
 fi
 if [ -n "$bc_mcp_mod" ]; then
   BC_DOMAIN_MODULE[Mcp]="$bc_mcp_mod"; BC_DOMAIN_LABEL[Mcp]="MCP Server Adapter"
-  BC_DOMAIN_KIND[Mcp]="mcp"; BC_DOMAIN_ORDER+=(Mcp)
+  BC_DOMAIN_ORDER+=(Mcp)
 fi
 if [ -n "$bc_ui_mod" ]; then
   BC_DOMAIN_MODULE[UI]="$bc_ui_mod"; BC_DOMAIN_LABEL[UI]="UI/Application Layer"
-  BC_DOMAIN_KIND[UI]="ui"; BC_DOMAIN_ORDER+=(UI)
+  BC_DOMAIN_ORDER+=(UI)
 fi
 # Source roots of every starter, and the spi package directories of the UI and orchestrator modules, found from the roles above.
 STARTER_SRC_ROOTS=()

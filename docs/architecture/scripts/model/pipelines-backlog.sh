@@ -123,7 +123,7 @@ backlog_priority_order_json() {
 # sorted) -- description truncated to ~240 chars ("…" suffix) so 150+ issues stay a small addition
 # to the model, not a second copy of every issue's full body.
 issue_list_json() {
-  local dir="$1" rel_prefix="$2" out="" first=true title desc priority file rel
+  local dir="$1" out="" first=true title desc priority file rel
   [ -d "$dir" ] || { echo "[]"; return; }
   local list
   list="$(new_list_file)"
