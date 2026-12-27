@@ -28,6 +28,7 @@ import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.core.model.EntityType;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.lang.ref.Reference;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -371,7 +372,8 @@ class AttachmentGalleryTest {
 
     @Test
     void updateUploadLimit_fullGallery_keepsTheTileButtonsEnabled() throws Exception {
-        UI.setCurrent(new UI());
+        UI ui = new UI();
+        UI.setCurrent(ui);
         try {
             var thumbnailConstructor = AttachmentThumbnail.class.getDeclaredConstructors()[0];
             thumbnailConstructor.setAccessible(true);
@@ -408,6 +410,8 @@ class AttachmentGalleryTest {
             assertThat(tileButtons).noneMatch(HasEnabled::isEnabled);
         } finally {
             UI.setCurrent(null);
+            // Vaadin holds the current UI only weakly; this keeps it reachable until here.
+            Reference.reachabilityFence(ui);
         }
     }
 

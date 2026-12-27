@@ -146,7 +146,10 @@ invocation; Ryuk (when not disabled) tears it down at JVM exit.
 
 ## ADR-006: Reusable test "steps" — `RepositoryTestSupport` / `RepositoryTestAutoConfig` / `TestDataCleaner`
 **Status:** Accepted
-**Verified:** 2026-11-15
+
+**Changed:** 2026-12-27
+
+**Verified:** 2026-12-27
 
 **Context:** Every `*RepositoryTest` needs the same `@TestConfiguration` bean bag (Spring Boot
 autoconfiguration for `JdbcClient`/`DataSource`/Liquibase, a `MutableAuditorAware`, empty
@@ -176,11 +179,14 @@ import without a test-jar dependency):
   directly or declares its own local `TestConfig` for extra beans) applies `@RepositoryTestAutoConfig`
   rather than redeclaring the list.
 - `RepositoryTestSupport` — the `@TestConfiguration` bean bag, layering `@RepositoryTestAutoConfig` +
-  `@EnableJdbcAuditing` + `MutableAuditorAware` + the empty `ComponentFactory<...>` beans on top,
+  `@EnableJdbcAuditing` + `MutableAuditorAware` + the empty `ComponentFactory<...>` beans +
+  `cheapPasswordHashing` on top,
   added to a test's `@SpringBootTest(classes = {...})` list. A test that needs a *different* optional
   port (e.g. `TaxonPort`) declares its own extra `ComponentFactory` bean locally — this class only
   covers the ports every repository test has hit so far, not meant to grow into a bean bag for every
-  possible port.
+  possible port. `cheapPasswordHashing` replaces the application's `passwordEncoder` bean with bcrypt of the lowest
+  strength, so the many test users registered through the API cost less; `PasswordSignInTest` fails if the
+  replacement stops working.
 - `TestDataCleaner.cleanTables(jdbcClient, "table1", "table2", ...)` — FK-ordered row deletion, the
   lower-level overload; `cleanAll(jdbcClient)` wraps it with the full FK-safe table list and is what
   `*RepositoryTest` classes should actually call from `@BeforeEach` (see `.claude/rules/integration-tests.md`'s
@@ -195,6 +201,13 @@ import without a test-jar dependency):
   what's in `RepositoryTestAutoConfig`'s list must extend the list explicitly, not reach for
   `@EnableAutoConfiguration` as a shortcut — that would silently reintroduce the fragility this
   design removes.
+
+**Rejected alternatives:** a `@Primary` test encoder (the owner does not want it here); recognising the encoder with
+`instanceof` (`.claude/rules/java-no-type-branching.md`).
+
+**History:**
+- 2026-12-27: was test contexts hashing passwords at the application's strength; now at the lowest bcrypt strength;
+  reason: the integration run got at least 102 s faster (666 and 703 s with it, 805 to 855 s without).
 
 ---
 

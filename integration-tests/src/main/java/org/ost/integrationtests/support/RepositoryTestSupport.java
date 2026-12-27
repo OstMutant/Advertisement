@@ -1,5 +1,6 @@
 package org.ost.integrationtests.support;
 
+import java.util.Map;
 import java.util.Optional;
 import lombok.NonNull;
 import org.ost.platform.advertisement.spi.AdvertisementPort;
@@ -9,13 +10,16 @@ import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.providerprofile.spi.ProviderProfilePort;
 import org.ost.platform.user.spi.UserPort;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.data.domain.AuditorAware;
 import org.springframework.data.jdbc.repository.config.EnableJdbcAuditing;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.DelegatingPasswordEncoder;
 
-/** Shared Spring wiring for {@code *RepositoryTest} classes: an explicit auto-configuration allow-list plus empty ComponentFactory beans for absent starters. */
+/** Shared Spring wiring for {@code *RepositoryTest} classes: an explicit auto-configuration allow-list, empty ComponentFactory beans for absent starters and the cheapest password hashing. */
 @TestConfiguration
 @RepositoryTestAutoConfig
 @EnableJdbcAuditing
@@ -61,6 +65,19 @@ public class RepositoryTestSupport {
     @ConditionalOnMissingBean
     public ComponentFactory<UserPort> userPortFactory(ObjectProvider<UserPort> provider) {
         return new ComponentFactory<>(provider);
+    }
+
+    // Cheapest bcrypt strength, in tests only: every test user registered through the API gets faster.
+    @Bean
+    static BeanPostProcessor cheapPasswordHashing() {
+        return new BeanPostProcessor() {
+            @Override
+            public Object postProcessAfterInitialization(@NonNull Object bean, @NonNull String beanName) {
+                return "passwordEncoder".equals(beanName)
+                        ? new DelegatingPasswordEncoder("bcrypt", Map.of("bcrypt", new BCryptPasswordEncoder(4)))
+                        : bean;
+            }
+        };
     }
 
     /** {@code @CreatedBy} needs the real id of a row that already exists (the FK target), so the

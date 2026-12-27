@@ -29,8 +29,10 @@ flowchart TD
     G -->|no| I{"scanner container<br/>stale or not running?"}
     I -->|yes| I1[recreate scanner container] --> J
     I -->|no| J{"SONAR_JACOCO_FROM<br/>set?"}
-    J -->|no| J1["build-and-test.sh<br/>--unit --integration"] --> K
-    J -->|yes| K["copy sources + target/classes into the scanner container,<br/>carry JaCoCo XML (from this run or the named test-report folders)"]
+    J -->|no| R{"reuse allowed and stored full run<br/>built from the current sources?"}
+    R -->|no| J1["build-and-test.sh<br/>--unit --integration"] --> K
+    R -->|yes| K
+    J -->|yes| K["copy sources + classes into the scanner container,<br/>carry JaCoCo XML (from this run, the stored one or the named test-report folders)"]
     K --> L["scanner runs,<br/>waits for the quality gate"]
     L --> L1{"scanner failed without<br/>a gate result?"}
     L1 -->|yes| L2[exit non-zero, no report]

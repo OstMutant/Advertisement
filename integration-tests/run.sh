@@ -17,7 +17,7 @@
 #   --no-check      skip the staleness check and test against whatever is already in ~/.m2
 #   Flags can be combined in any order, e.g. --sandbox smoke.
 # Uses: bash, docker (a reachable daemon), ./mvnw, java, awk, sed, find, sort, xargs, sha1sum,
-#   scripts/utils/require-tests-ran.sh.
+#   scripts/utils/require-tests-ran.sh, scripts/utils/source-fingerprint.sh (hash_files).
 # Env: TESTCONTAINERS_RYUK_DISABLED and INTEGRATION_TESTS_POSTGRES_FIXED_PORT (set by --sandbox; a port the
 #   caller set wins over 25436);
 #   GITHUB_ACTIONS (when set, --sandbox and those two variables are refused).
@@ -38,6 +38,7 @@ REPORT_DIR="$ROOT/integration-tests/reports"
 # Separate from $REPORT_DIR -- a process log (run.log), not a test result, same logs-vs-reports
 # split every other script in this repo now uses.
 LOG_FILE="$ROOT/scripts/logs/integration-tests/run.log"
+source "$ROOT/scripts/utils/source-fingerprint.sh"
 
 SCENARIO=""
 SANDBOX=""
@@ -125,7 +126,7 @@ build_fingerprint() {
     for dir in $(sed -n 's#.*<directory>\(\.\./[^<]*\)</directory>.*#\1#p' "$module/pom.xml"); do paths+=("$module/$dir"); done
   done
   {
-    find "${paths[@]}" -type f -print0 | LC_ALL=C sort -z | xargs -0 sha1sum
+    hash_files "${paths[@]}"
     for module in $STARTER_MODULES; do
       find "$HOME/.m2/repository/org/ost/$module" -name '*.jar' -printf '%p %s %T@\n' 2>/dev/null | LC_ALL=C sort
     done

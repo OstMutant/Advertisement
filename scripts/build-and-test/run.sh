@@ -55,7 +55,7 @@
 # Uses: bash, docker, tar, grep, sed, scripts/utils/agentic-output.sh
 #   (emit_agentic_success_block/emit_agentic_error_block), scripts/utils/project-label.sh,
 #   scripts/utils/session-id.sh (write_session_info), scripts/utils/docker-pull-retry.sh
-#   (docker_pull_missing_bases), scripts/utils/usage-error.sh (usage_error).
+#   (docker_pull_missing_bases), scripts/utils/usage-error.sh (usage_error), scripts/utils/source-fingerprint.sh (source_paths).
 # Env: BUILD_CONTAINER_NAME (default advertisement-build-only) -- overridable so two invocations of
 #   this script can run concurrently without a Docker container-name collision (Docker container
 #   names must be unique; a fixed name means a second concurrent `docker run` with the same name
@@ -81,10 +81,7 @@
 #   VAADIN_CACHE_VOLUME (default vaadin-cache) -- name of the Docker volume mounted at /root/.vaadin.
 #   TEST_REPORTS_VOLUME (default test-reports) -- name of the Docker volume mounted at /reports.
 #   SONAR_SCANNER_CONTAINER (default sonar-scanner) -- name of the Sonar scanner container that --reset-cache removes even when running.
-# Input: root build files (pom.xml, mvnw, .mvn, lombok.config, .env), scripts/build-and-test/build.sh
-#   itself (the container's own entry point) and scripts/utils/require-tests-ran.sh (which it sources), each Maven module's own directory, per pom.xml's
-#   <module> list, and docs/api-collections (the REST API module packs the flow runner page and
-#   the Postman collection from it) -- not the whole repo
+# Input: what source_paths names (scripts/utils/source-fingerprint.sh), not the whole repo
 #   (sources go into the build container through a tar pipe and results come back through
 #   `docker cp`, not a bind mount, because host-path mounts fail when the caller is itself a
 #   container and hit the Docker Desktop/WSL bind-mount problem);
@@ -108,7 +105,7 @@
 #   (surefire/ only) via its own separate `docker cp` -- keeps that directory fresh
 #   regardless of whether integration tests ran through this script or integration-tests/run.sh's
 #   own direct invocation. All of the above lands on the host via `docker cp` from a third named
-#   volume, test-reports:/reports (wiped before every run, see the pre-run cleanup step below) --
+#   volume, test-reports:/reports (this run's own folder is wiped before every run, see the pre-run cleanup step below) --
 #   build.sh writes reports directly there, never a WSL/Windows-drive path, so it's never subject
 #   to the docker-desktop-bind-mounts issue documented in .claude/nav/adr-index.md; the same volume can
 #   also be inspected directly at any time without waiting for a full run + copy-out cycle, e.g.
@@ -130,6 +127,7 @@ source "$ROOT/scripts/utils/project-label.sh"
 source "$ROOT/scripts/utils/session-id.sh"
 source "$ROOT/scripts/utils/docker-pull-retry.sh"
 source "$ROOT/scripts/utils/usage-error.sh"
+source "$ROOT/scripts/utils/source-fingerprint.sh"
 BUILD_IMAGE="advertisement-build-env"
 BUILD_CONTAINER_NAME="${BUILD_CONTAINER_NAME:-advertisement-build-only}"
 DOCKERFILE="$ROOT/scripts/build-and-test/Dockerfile"
@@ -245,9 +243,8 @@ SANDBOX_ENV=()
 # No mkdir -p here: the later docker cp creates its destination itself, and a raw mkdir on a Windows-drive host path can fail.
 
 # ── Pipe sources + build (+ optional unit/integration tests) ─────────────────
-# Tars only what this run needs: build.sh, the root build files, each module's directory and docs/api-collections; .env too, which the integration tests read at run time. An include-list also avoids tar failing on a file another process holds locked.
-# The module list comes from the root pom.xml, so it cannot drift from the real reactor.
-MODULES=$(grep -oE '<module>[^<]+</module>' "$ROOT/pom.xml" | sed -E 's#</?module>##g')
+# Tars only what source_paths names; an include-list also avoids tar failing on a file another process holds locked.
+SOURCE_PATHS=$(source_paths "$ROOT")
 
 # This run's own /reports/$BUILD_CONTAINER_NAME folder in the shared volume is wiped before the run, never the whole volume, so a concurrent run under another name keeps its data.
 docker run --rm -v "${TEST_REPORTS_VOLUME:-test-reports}:/reports" "$BUILD_IMAGE" bash -c "rm -rf /reports/$BUILD_CONTAINER_NAME" 2>/dev/null || true
@@ -257,7 +254,7 @@ docker rm -f "$BUILD_CONTAINER_NAME" 2>/dev/null || true
 BUILD_EXIT=0
 # No --rm: the reports are pulled out with docker cp after the container exits (a host-path bind mount fails when the caller is itself a container); the container is removed after the copy.
 tar -czf - --exclude='*/target' --exclude='marketplace-app/src/main/frontend/generated' \
-  -C "$ROOT" pom.xml mvnw .mvn lombok.config .env scripts/build-and-test/build.sh scripts/utils/require-tests-ran.sh docs/api-collections $MODULES \
+  -C "$ROOT" $SOURCE_PATHS \
   | docker run -i \
       --name "$BUILD_CONTAINER_NAME" \
       --label "$PROJECT_LABEL" \

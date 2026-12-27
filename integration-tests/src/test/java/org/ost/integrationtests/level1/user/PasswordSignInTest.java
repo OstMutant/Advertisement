@@ -59,4 +59,9 @@ class PasswordSignInTest extends AbstractPostgresIntegrationTest {
         assertThat(authentication.getCredentials()).isNull();
         assertThat(authentication.getAuthorities()).extracting(GrantedAuthority::getAuthority).contains("ROLE_USER");
     }
+
+    @Test
+    void passwordsAreHashedWithTheCheapTestStrength() {
+        assertThat(passwordEncoder.encode(PASSWORD)).startsWith("{bcrypt}$2a$04$");
+    }
 }

@@ -29,7 +29,7 @@
 #   playwright/run.sh).
 #   What the sonar stage does depends on unit and integration: both selected -- it imports their
 #   JaCoCo reports and runs no tests; sonar alone, or sonar with only one of the two -- it runs its
-#   own unit and integration tests first (slower, and a selected unit stage then runs twice); a
+#   own unit and integration tests first (never reusing a stored full run; slower, and a selected unit stage then runs twice); a
 #   selected stage that failed -- the sonar stage stops with an error instead of showing lower coverage.
 #   When it runs its own tests it uses the Postgres port 25434; the integration stage uses 25433 and manual runs 25432.
 # Outputs: PASSED/FAILED per step in Dagu's own web UI and run history; at most two steps run at once;
@@ -216,6 +216,8 @@ steps:
       if [ "${params.unit}" = "true" ] && [ "${params.integration}" = "true" ]; then
         export SONAR_JACOCO_FROM="advertisement-build-only-unit advertisement-build-only-integration"
       fi
+      # A DAG run never takes the tests of an earlier one: it imports this run's reports or tests here.
+      export SONAR_REUSE_TESTS=false
       # Own Postgres port for the case where this stage runs its own integration tests.
       export INTEGRATION_TESTS_POSTGRES_FIXED_PORT=25434
       # The build step already installed the reactor; an own-tests run here must not install it again while the e2e stage reads the jar.

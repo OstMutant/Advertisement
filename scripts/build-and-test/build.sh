@@ -6,7 +6,7 @@
 #   every install compiles from scratch. Also optionally runs unit/integration tests and an
 #   ArchUnit metrics export -- see Env below.
 # Usage: not invoked directly -- tar-piped and run via `docker run` by an external caller.
-# Uses: bash, mvn, flock, scripts/utils/require-tests-ran.sh.
+# Uses: bash, mvn, flock, scripts/utils/require-tests-ran.sh, scripts/utils/source-fingerprint.sh.
 # Env:
 #   Set automatically by the caller (never exported directly by a user):
 #     RUN_UNIT (true/false, default false) -- also runs plain unit tests after the build.
@@ -66,6 +66,9 @@
 #   separate docker cp -- keeps integration-tests/reports/ fresh whenever integration tests run
 #   through this script, not only via integration-tests/run.sh's own direct invocation.
 #   $REPORTS_DIR/jacoco/tests.passed is written only when every requested test phase of an unfiltered run passed.
+#   When unit and integration tests both ran unfiltered and passed, on jars this run installed, /reports/last-full-run/
+#   on the same volume is replaced with that run's JaCoCo XML (jacoco/), each module's compiled classes (classes/),
+#   the hash of the sources it was built from (source.sha1) and the finish time (finished-at); no other run changes it.
 # Returns: 0 on success, non-zero on build/test failure, also when a narrowed run (UNIT_TEST_ARG, INTEGRATION_TEST_ARG)
 #   ran no test.
 # ────────────────────────────────────────────────────────────────────────────
@@ -73,6 +76,11 @@ set -euo pipefail
 
 ROOT=/app
 source "$ROOT/scripts/utils/require-tests-ran.sh"
+source "$ROOT/scripts/utils/source-fingerprint.sh"
+cd "$ROOT"
+# Hashed before the build, which writes generated files into the tree.
+SOURCE_PATHS=$(source_paths .)
+SOURCE_HASH=$(hash_files $SOURCE_PATHS)
 
 # Namespaced by BUILD_CONTAINER_NAME, so concurrent invocations never write into the same test-reports folder.
 REPORTS_DIR="/reports/${BUILD_CONTAINER_NAME:-advertisement-build-only}"
@@ -95,7 +103,6 @@ if [ "${NO_INSTALL:-false}" = "true" ]; then
 else
   echo ""
   echo "=== Building (full reactor) ==="
-  cd "$ROOT"
   mkdir -p "$ARTIFACT_DIR"
   # SKIP_VAADIN=true skips the frontend bundle (about 3-4 min) for callers that need only compiled classes; never set for a jar that must run.
   MVN_INSTALL_FLAGS="-DskipTests"
@@ -368,9 +375,33 @@ elif [ "$RUN_INTEGRATION" = "true" ]; then
   echo "Surefire reports: scripts/build-and-test/reports/surefire/"
   FINAL_EXIT=$INTEGRATION_EXIT
 fi
+# Keeps what Sonar needs from a fully passed run; swapped in by rename, so a reader never sees a half-written folder.
+store_full_run() {
+  local store=/reports/last-full-run path
+  local new="$store.new-${BUILD_CONTAINER_NAME:-advertisement-build-only}"
+  rm -rf "$new" "$new.old"
+  mkdir -p "$new/jacoco" "$new/classes"
+  cp "$REPORTS_DIR"/jacoco/*.xml "$new/jacoco/"
+  for path in $SOURCE_PATHS; do
+    [ -d "$ROOT/$path/target/classes" ] || continue
+    mkdir -p "$new/classes/$path"
+    cp -r "$ROOT/$path/target/classes/." "$new/classes/$path/"
+  done
+  echo "$SOURCE_HASH" > "$new/source.sha1"
+  date -u +%Y-%m-%dT%H:%M:%SZ > "$new/finished-at"
+  [ ! -d "$store" ] || mv "$store" "$new.old"
+  mv "$new" "$store"
+  rm -rf "$new.old"
+  echo "Full run stored for Sonar reuse (/reports/last-full-run)."
+}
+
 # Marks a run of the whole suite whose every requested test phase passed, so a coverage import can tell it from a failed or filtered run.
 if [ "$FINAL_EXIT" -eq 0 ] && [ -z "$UNIT_TEST_ARG" ] && [ -z "$INTEGRATION_TEST_ARG" ] && { [ "$RUN_UNIT" = "true" ] || [ "$RUN_INTEGRATION" = "true" ]; }; then
   mkdir -p "$REPORTS_DIR/jacoco"
   touch "$REPORTS_DIR/jacoco/tests.passed"
+fi
+if [ "$FINAL_EXIT" -eq 0 ] && [ -z "$UNIT_TEST_ARG$INTEGRATION_TEST_ARG" ] && [ "$RUN_UNIT" = "true" ] \
+  && [ "$RUN_INTEGRATION" = "true" ] && [ "${NO_INSTALL:-false}" != "true" ]; then
+  store_full_run
 fi
 [ "$FINAL_EXIT" -eq 0 ] || exit $FINAL_EXIT

@@ -60,7 +60,11 @@ join CI.
 │  ├─ 2.3 CI step durations and run time are filled: X6   ✅ 2026-12-26 a reduced CI run wrote durations (build 102 s, unit 145 s) and the report time
 │  ├─ 2.4 Small fixes: 2.1, 2.2, 2.25, 20.203, 20.215, 20.411, 20.415, 20.417   ✅ 2026-12-27 the five behaviour fixes shown before and after
 │  └─ 2.5 Proof and records   ✅ 2026-12-27 map up to date, runs recorded
-├─ 3. Faster local checks (G24, 2 findings)   ⬜
+├─ 3. Faster local checks (G24, 2 findings)   ✅ 4 of 4, 2026-12-27
+│  ├─ 3.1 Sonar reuses a finished full run: 4.1   ✅ 2026-12-27 146 s reused, 565 s with own tests, same coverage both ways (82.1)
+│  ├─ 3.2 Integration tests: cheap password hashing in tests, kept only if a minute faster: 4.2   ✅ 2026-12-27 at least 102 s faster, full run green
+│  ├─ 3.3 Proof and records   ✅ 2026-12-27 proven by real runs; scripts/sonar ADR-001 and ADR-010, integration-tests ADR-006 changed
+│  └─ 3.4 Random failure of AttachmentGalleryTest, found by the proof run   ✅ 2026-12-27 full run green: 1534 unit and 1722 integration tests
 ├─ 4. Tests that pass while the product is broken (G3, 29 findings)   ⬜
 ├─ 5. Tests that pass because of how they are built (G43, 15 findings)   ⬜
 ├─ 6. AI rules that contradict each other or are stale (G13, 20 findings)   ⬜
@@ -304,6 +308,90 @@ No decision record changes. Script headers are updated where the behaviour chang
 - Finding 15.24, strict mode in three long scripts: no known wrong result.
 - Finding 20.420: done in step 1.
 
+## Step 3 plan
+
+Written on 2026-12-27, rewritten the same day after a plan review (10 points: 9 taken; a permanent test file for the
+reuse logic rejected, a proof script is not kept in the project by the owner's earlier decision). Approved and done on
+2026-12-27.
+
+Measured from the logs and reports of earlier full runs:
+- A standalone Sonar run took 23m48s, 21m43s of it building and testing again; with the reports of a finished run it
+  took 159 s (2026-12-26).
+- Integration tests: 10:18 (2026-12-19) and 14:16 (2026-12-23, inside a Sonar run). The 46 Spring context starts took
+  119 to 133 s. Run of 2026-12-26: 1720 tests, class time 393 s (level1 36, level2 116, level3 241); no single slow spot.
+- Only 5 of the 46 starts are repeats; the other classes with `@DirtiesContext` have a configuration of their own.
+- A user registered through the REST API costs two password hashes of strength 10 (registration, key issue); users a
+  test saves straight into the database have no password.
+- The files the build copies: 1224, hashed in 12.6 s on this drive.
+
+**3.1 Sonar reuses a finished full run** (finding 4.1). Done in the main thread.
+- New `scripts/utils/source-fingerprint.sh`:
+  - `source_paths <root>`: what the build is made from (`pom.xml mvnw .mvn lombok.config .env
+    scripts/build-and-test/build.sh`, the two `scripts/utils` files the build reads, `docs/api-collections`, every
+    module of `pom.xml`); the copy step of `scripts/build-and-test/run.sh` uses the same list.
+  - `hash_files <paths...>`: one hash over every file under the paths, without `target`, `node_modules` and the
+    generated frontend. `integration-tests/run.sh` uses it for its own list.
+- `build.sh` hashes the copy it received, before it builds. After unit and integration tests both ran unfiltered and
+  passed, and without `--no-install`, it replaces `/reports/last-full-run/` with the JaCoCo XML files, the compiled
+  classes of every module and the hash. A narrowed run leaves that folder alone.
+- `scripts/sonar/run.sh`, with `SONAR_JACOCO_FROM` unset and `SONAR_REUSE_TESTS` not `false`: when the hash of the
+  current sources equals the stored one, it takes classes and coverage from that folder and runs no tests; otherwise it
+  runs the tests as now. Either way it says which and why.
+- The CI Sonar step sets `SONAR_REUSE_TESTS=false`, so CI behaves as recorded.
+- Proof by hand, nothing left in the repo: after a full run Sonar skips the tests (time measured); a one-class run does
+  not destroy the folder; a changed Java file and a changed packed page file of `docs/api-collections` make it test
+  again; a one-phase and a `--no-install` run store nothing; `SONAR_REUSE_TESTS=false` tests.
+- Records: `/record-decision change scripts/sonar` (ADR-010), script headers, `scripts/sonar/README.md`, the Sonar line
+  of `scripts/activity-monitor/run.sh`, the `ci.yaml` header, the Sonar paragraph of `.claude/rules/scripts.md`.
+
+**3.2 Integration tests: cheap password hashing, passes the threshold** (finding 4.2)
+- Measured on 2026-12-27, the same 1721 tests and no failures in every run: with the cheap hashing 666 s and 703 s,
+  without it 855 s, about 824 s and 805 s. The smallest gain is 102 s, over the 60 s threshold.
+- The wall clock of this machine jumped during the runs: the third figure without it is reconstructed from the size of
+  the jump in its log, the last figure of each side is taken from `/proc/uptime`.
+- Test code only (Haiku agent), in `RepositoryTestSupport`; it replaces the measured post-processor, which checked the
+  type with `instanceof` (forbidden by `.claude/rules/java-no-type-branching.md`).
+
+```java
+@Bean
+static BeanPostProcessor cheapPasswordHashing() {
+    return new BeanPostProcessor() {
+        @Override
+        public Object postProcessAfterInitialization(@NonNull Object bean, @NonNull String beanName) {
+            return "passwordEncoder".equals(beanName)
+                    ? new DelegatingPasswordEncoder("bcrypt", Map.of("bcrypt", new BCryptPasswordEncoder(4)))
+                    : bean;
+        }
+    };
+}
+```
+
+- The encoder is found by its bean name. So that a rename of that bean cannot lose the gain unnoticed,
+  `PasswordSignInTest` gets one test: `assertThat(passwordEncoder.encode(PASSWORD)).startsWith("{bcrypt}$2a$04$")`.
+- The owner does not want `@Primary` here.
+- Then: the class Javadoc, `.claude/rules/integration-tests.md`, `/record-decision change integration-tests`
+  (ADR-006), and `integration-tests/run.sh` takes its fingerprint through `hash_files`.
+- Not done: sharing contexts (at most about 20 s of 10 minutes, and state could leak between tests); several test JVMs
+  (a larger gain is possible, but the operation coverage test needs all level 3 classes in one JVM and the database
+  port is fixed here).
+
+## Found while working on step 3
+- `integration-tests/run.sh` can run stale test classes after the wall clock jumps back: the edited source looks older
+  than its class, Maven reports "Nothing to compile" and the run passes on the old code (seen on 2026-12-27).
+- `AttachmentGalleryTest.updateUploadLimit_fullGallery_keepsTheTileButtonsEnabled` fails at random. It calls
+  `UI.setCurrent(new UI())` and keeps no reference, while Vaadin's `CurrentInstance` holds only a `WeakReference`, so a
+  garbage collection empties it (`No currently active UI found`). Seen in the full run of 2026-12-27: 1 error among the
+  362 `marketplace-app` tests, integration 1722 of 1722 passed (integration phase 04:25). Reproduced on 2026-12-27:
+  with `System.gc()` after `setCurrent` and no fix, the test fails with the same error (1 error of 23 in the class).
+  Fixed (approved by the owner): the `UI` stays a local variable of the one test that needs it, and
+  `Reference.reachabilityFence(ui)` in its `finally` keeps it reachable to that point; a field of the test class was
+  rejected by the owner. With `System.gc()` in place the class passes, 23 of 23; the probe is removed.
+- `UiLocaleHookImplTest` keeps its `UI` in a field that one method uses. It does not fail; left as it is.
+- `sonar-project.properties` names 6 JaCoCo reports, a full run writes 9: those of `attachment-spring-boot-starter`,
+  `html-sanitizer-lib` and `platform-commons` are not imported, with or without a reused run.
+- The source fingerprint takes every file of a module, its `*.md` files too: a documentation edit inside a module folder
+  makes the next Sonar run test again. Safe, but it costs the reuse.
+
 ## Findings
 
 ### Step 1: Scripts that destroy data or report false success (G4)
@@ -540,7 +628,7 @@ and the flag lists of `.claude/rules/scripts.md` and `scripts/ci/README.md`.
   launch, 289 missing tests and tools, 290 cleanup.
 
 ## Operational notes
-- token_cost_review: 1588547
+- token_cost_review: 2882336
 - token_cost_research: n/a
 - token_cost_verification: n/a
 - review_signal_ratio: n/a
@@ -553,7 +641,7 @@ and the flag lists of `.claude/rules/scripts.md` and `scripts/ci/README.md`.
 - haiku_decomposition_used: n/a
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
-- adrs_referenced: ADR-004 (scripts/sonar), ADR-007 (integration-tests), ADR-013 (scripts), ADR-014 (scripts/ci), ADR-020 (docs/architecture/scripts)
+- adrs_referenced: ADR-004 (scripts/sonar), ADR-007 (integration-tests), ADR-013 (scripts), ADR-014 (scripts/ci), ADR-020 (docs/architecture/scripts), ADR-001 (scripts/sonar), ADR-010 (scripts/sonar), ADR-006 (integration-tests)
 
 ### Agent calls
 - plan review of step 1 | subagent_type=plan-approval-reviewer | tokens=210240 | tool_uses=144 | duration_s=861 | mode=foreground | batch=solo
@@ -563,6 +651,18 @@ and the flag lists of `.claude/rules/scripts.md` and `scripts/ci/README.md`.
 - third plan review of step 2 | subagent_type=plan-approval-reviewer | tokens=312580 | tool_uses=49 | duration_s=n/a | mode=background | batch=solo
 - plan review of step 2.2 | subagent_type=plan-approval-reviewer | tokens=249678 | tool_uses=55 | duration_s=553 | mode=background | batch=solo
 - apply the 2.2 search guard | subagent_type=general-purpose | tokens=62404 | tool_uses=4 | duration_s=52 | mode=background | batch=solo
+- plan review of step 3 | subagent_type=plan-approval-reviewer | tokens=306434 | tool_uses=78 | duration_s=1255 | mode=background | batch=solo
+- apply the 3.2 test bean for the measurement | subagent_type=general-purpose | tokens=60111 | tool_uses=5 | duration_s=23 | mode=foreground | batch=solo
+- plan review of the 3.2 lookup change | subagent_type=plan-approval-reviewer | tokens=175852 | tool_uses=41 | duration_s=335 | mode=background | batch=solo
+- plan review of the 3.4 test fix | subagent_type=plan-approval-reviewer | tokens=152010 | tool_uses=26 | duration_s=182 | mode=background | batch=solo
+- apply the 3.4 field version (rejected) | subagent_type=general-purpose | tokens=69755 | tool_uses=3 | duration_s=48 | mode=foreground | batch=solo
+- plan review of the 3.4 local-variable fix | subagent_type=plan-approval-reviewer | tokens=150182 | tool_uses=33 | duration_s=212 | mode=background | batch=solo
+- apply the 3.4 local-variable fix | subagent_type=general-purpose | tokens=71346 | tool_uses=5 | duration_s=57 | mode=foreground | batch=solo
+- apply the rules sentence and the shared hash in integration-tests/run.sh | subagent_type=general-purpose | tokens=66044 | tool_uses=6 | duration_s=52 | mode=foreground | batch=solo
+- leave test reports out of the source fingerprint | subagent_type=general-purpose | tokens=62558 | tool_uses=3 | duration_s=21 | mode=foreground | batch=solo
+- plan review of the step 3 record texts | subagent_type=plan-approval-reviewer | tokens=219387 | tool_uses=54 | duration_s=258 | mode=background | batch=solo
+- second plan review of the step 3 record texts | subagent_type=plan-approval-reviewer | tokens=289924 | tool_uses=50 | duration_s=n/a | mode=background | batch=solo
+- apply the three record texts | subagent_type=general-purpose | tokens=114523 | tool_uses=20 | duration_s=110 | mode=foreground | batch=solo
 
 ### Script/command runs
 - scripts/build-and-test.sh --unit --integration --sandbox | duration_s=649 | mode=background | result=pass (3268 tests)
@@ -590,10 +690,27 @@ and the flag lists of `.claude/rules/scripts.md` and `scripts/ci/README.md`.
 - docs/architecture/architecture-doc.sh --no-screenshot (final) | duration_s=359 | mode=background | result=pass
 - .claude/nav/scripts/check-flows-completeness.sh, check-hardcoded-counts.sh, check-module-lists.sh | duration_s=n/a | mode=foreground | result=pass
 - docs/architecture/scripts/check-architecture-model-freshness.sh (with the search guard) | duration_s=353 | mode=background | result=pass (up to date, no grep/find message)
+- integration-tests/run.sh --sandbox (3.2 measurement 1, without) | duration_s=855 | mode=background | result=pass (1721 tests)
+- integration-tests/run.sh --sandbox (3.2 measurement 2, with) | duration_s=666 | mode=background | result=pass (1721 tests)
+- integration-tests/run.sh --sandbox (3.2 measurement 3, without; the clock jumped back) | duration_s=824 | mode=background | result=pass (1721 tests)
+- integration-tests/run.sh --sandbox (3.2 measurement 4, meant with, ran the old classes) | duration_s=805 | mode=background | result=pass (1721 tests, counts as without)
+- integration-tests/run.sh --sandbox (3.2 measurement 5, with, classes rebuilt) | duration_s=703 | mode=background | result=pass (1721 tests)
+- scripts/build-and-test.sh --unit --integration --sandbox (step 3 proof, first try) | duration_s=446 | mode=background | result=fail (1 unit test, see "Found while working on step 3"; nothing stored for Sonar)
+- scripts/build-and-test.sh --unit-test AttachmentGalleryTest --no-integration --no-install (3.4 reproduction, probe, no fix) | duration_s=57 | mode=background | result=fail (expected)
+- the same run with the field fix | duration_s=n/a | mode=background | result=stopped by the owner
+- the same run with the local-variable fix and the probe | duration_s=77 | mode=background | result=pass (23 tests)
+- scripts/build-and-test.sh --unit --integration --sandbox (step 3 proof, second try) | duration_s=460 | mode=background | result=pass (1534 unit, 1722 integration tests; stored for Sonar)
+- scripts/sonar.sh (reusing the stored full run) | duration_s=146 | mode=background | result=pass (no tests run, gate passed, 0 issues, coverage 82.1)
+- scripts/build-and-test.sh --unit-test query-lib --no-integration --skip-vaadin (keeps the stored run) | duration_s=73 | mode=background | result=pass (stored run unchanged)
+- scripts/build-and-test.sh --unit --no-integration --skip-vaadin (keeps the stored run) | duration_s=231 | mode=background | result=pass (stored run unchanged)
+- scripts/build-and-test.sh --unit --integration --sandbox --no-install (keeps the stored run) | duration_s=378 | mode=background | result=pass (stored run unchanged)
+- scripts/sonar.sh with a changed Java file, then with a changed docs/api-collections page file, each stopped at its decision | duration_s=n/a | mode=foreground | result=pass ("sources differ" both times; a first attempt stopped too early, left two runs going and proved nothing)
+- SONAR_REUSE_TESTS=false scripts/sonar.sh (the scan runs its own tests) | duration_s=565 | mode=background | result=pass (tests green, full run stored, gate passed, 0 issues, coverage 82.1)
+- docs/architecture/architecture-doc.sh --no-screenshot (step 3 records) | duration_s=321 | mode=background | result=pass
 
 ### Commands used
 - /record-decision | uses=1 | failed=0 | note=n/a
-- /review-plan | uses=5 | failed=0 | note=step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden
+- /review-plan | uses=6 | failed=0 | note=step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result
 
 ### Coverage
 - review | scope=task 285 step 1 plan (script defects) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=13 | rejected=0 | corrected=0 | level=n/a
@@ -602,3 +719,9 @@ and the flag lists of `.claude/rules/scripts.md` and `scripts/ci/README.md`.
 - review | scope=task 285 step 1.7 decision-record texts (integration-tests ADR-007, sonar ADR-004) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=9 | rejected=0 | corrected=0 | level=n/a
 - review | scope=task 285 step 2 plan (rewritten text) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=11 | rejected=0 | corrected=0 | level=n/a
 - review | scope=task 285 step 2.2 plan (one guard for the generator's searches) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=7 | rejected=0 | corrected=0 | level=n/a
+- review | scope=speeding up local checks (improvement-285 step 3, findings 4.1 and 4.2) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=10 | rejected=0 | corrected=0 | level=n/a
+- review | scope=task 285 step 3.2 change of the test password encoder lookup | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=3 | rejected=0 | corrected=0 | level=n/a
+- review | scope=random failure of one unit test (weakly held Vaadin UI) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=1 | rejected=0 | corrected=0 | level=n/a
+- review | scope=random failure fix in one unit test (weakly held current UI) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=2 | rejected=0 | corrected=0 | level=n/a
+- review | scope=task 285 step 3 record texts (scripts/sonar ADR-010, integration-tests ADR-006) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=7 | rejected=0 | corrected=0 | level=n/a
+- review | scope=task 285 step 3 record texts, revised (scripts/sonar ADR-001 and ADR-010, integration-tests ADR-006) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=6 | rejected=1 | corrected=0 | level=n/a

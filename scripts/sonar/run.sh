@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # ── Header ──────────────────────────────────────────────────────────────────
 # Description: Runs SonarQube static analysis against the whole Maven reactor -- ensures the
-#   SonarQube server and scanner containers run the pinned images, then (unless SONAR_JACOCO_FROM is
-#   set) builds and tests all modules via scripts/build-and-test.sh --unit --integration (no local
-#   Java needed -- compiled classes come from the Maven cache volume, mounted directly into
-#   the scanner container; tests run for real, not skipped, since JaCoCo coverage data only exists
-#   as a side effect of the test phase), uploads the analysis, and generates a local HTML report.
+#   SonarQube server and scanner containers run the pinned images, gets compiled classes and JaCoCo
+#   coverage, uploads the analysis, and generates a local HTML report. Classes and coverage come from, in
+#   this order: the runs SONAR_JACOCO_FROM names; the stored full run, when it was built from the current
+#   sources (no tests run); otherwise scripts/build-and-test.sh --unit --integration, run here (no local
+#   Java needed -- tests run for real, since coverage data only exists as a side effect of the test phase).
 # Usage: bash scripts/sonar/run.sh [--no-gate] [--pull-latest]. --no-gate skips quality-gate
 #   blocking (exits 0 whatever the gate result, but every other failure -- build, token, scanner,
 #   report -- still exits non-zero); default blocks on a gate result of ERROR.
@@ -17,12 +17,13 @@
 #   scripts/utils/agentic-output.sh (emit_agentic_success_block/emit_agentic_error_block), scripts/utils/project-label.sh,
 #   scripts/utils/ensure-sonar-token.sh's ensure_sonar_token and read_sonar_token, scripts/utils/session-id.sh
 #   (write_session_info), scripts/utils/docker-pull-retry.sh (docker_pull_retry), scripts/utils/usage-error.sh
-#   (usage_error), grep.
+#   (usage_error), scripts/utils/source-fingerprint.sh (source_paths, hash_files), grep.
 # Env: SONAR_JACOCO_FROM (unset by default) -- space-separated BUILD_CONTAINER_NAMEs whose JaCoCo
 #   XML reports in /reports/<name>/jacoco/ (test-reports volume) are imported instead of running
 #   the build and tests; the compiled classes must already be in the Maven cache volume from an
 #   earlier build, a name without XML files stops the run with an error, and when two names hold a
 #   file of the same name the later name wins. Each listed folder also needs the tests.passed marker.
+#   SONAR_REUSE_TESTS (default true) -- false always runs the tests instead of reusing the stored full run; the CI sets it.
 #   MAVEN_CACHE_VOLUME (default maven-cache) -- the Docker volume mounted at /root/.m2 of the scanner container.
 #   SONAR_SCANNER_CONTAINER (default sonar-scanner) -- name of the long-lived scanner container; a caller that uses a
 #   different MAVEN_CACHE_VOLUME needs its own name, because the mount is fixed when the container is created.
@@ -38,7 +39,8 @@
 #   scripts/sonar/.sonar-token, each module's src/main/java (copied from the host into the
 #   scanner container with `docker cp`, because volume mounts do not work when the caller is
 #   itself a container), the Maven cache Docker volume's target-classes/<module> (mounted into
-#   the scanner container), the running SonarQube server's own API.
+#   the scanner container), the stored full run in /reports/last-full-run/ of the test-reports volume and,
+#   to compare with it, every file source_paths names, the running SonarQube server's own API.
 # Outputs: analysis uploaded to http://localhost:9099/dashboard?id=advertisement (anonymous
 #   browsing enabled every run -- see .claude/nav/adr-index.md); local report at
 #   scripts/sonar/report/report.html, removed when the run starts so a failed run leaves none. Self-heals two things every run: the sonar token in the
@@ -65,6 +67,7 @@ source "$ROOT/scripts/utils/session-id.sh"
 
 source "$ROOT/scripts/utils/agentic-output.sh"
 source "$ROOT/scripts/utils/usage-error.sh"
+source "$ROOT/scripts/utils/source-fingerprint.sh"
 
 NO_GATE=""
 PULL_LATEST=""
@@ -196,17 +199,41 @@ docker exec --user root "$SCANNER_CONTAINER" mkdir -p /reports/sonar >/dev/null 
 # Prune any now-dangling image left by either freshness check above (same as deploy-and-run.sh, see .claude/nav/adr-index.md).
 docker image prune -f >/dev/null
 
-# ── Build and test all modules via build-and-test.sh (JaCoCo data comes from the test phase) unless SONAR_JACOCO_FROM names finished runs; the distinct container name allows a parallel Dagu branch ──
+# ── Coverage and classes: named finished runs, else the stored full run of the same sources, else a test run here; the distinct container name allows a parallel Dagu branch ──
 SONAR_BUILD_CONTAINER_NAME="${SONAR_BUILD_CONTAINER_NAME:-advertisement-build-only-sonar}"
 SONAR_JACOCO_FROM="${SONAR_JACOCO_FROM:-}"
+CLASSES_DIR=/root/.m2/target-classes
+JACOCO_DIR="/reports/$SONAR_BUILD_CONTAINER_NAME/jacoco"
 if [ -n "${SONAR_JACOCO_FROM// /}" ]; then
   echo "Skipping the test run: importing JaCoCo reports from: $SONAR_JACOCO_FROM"
 else
-  echo "Building and testing modules via build-and-test.sh..."
-  BUILD_CONTAINER_NAME="$SONAR_BUILD_CONTAINER_NAME" bash "$ROOT/scripts/build-and-test.sh" --unit --integration ${SONAR_BUILD_ARGS:-}
+  RUN_TESTS=1
+  if [ "${SONAR_REUSE_TESTS:-true}" = "false" ]; then
+    echo "Running the tests: reuse is switched off (SONAR_REUSE_TESTS=false)."
+  else
+    CURRENT_HASH=$(cd "$ROOT" && paths=$(source_paths .) && hash_files $paths)
+    # Copied first and read from the copy, so a run that replaces the stored one meanwhile cannot mix two runs.
+    docker exec --user root "$SCANNER_CONTAINER" bash -c 'rm -rf /tmp/sonar-reuse && { [ ! -d /reports/last-full-run ] || cp -r /reports/last-full-run /tmp/sonar-reuse; }'
+    STORED_HASH=$(docker exec --user root "$SCANNER_CONTAINER" bash -c '[ ! -f /tmp/sonar-reuse/source.sha1 ] || cat /tmp/sonar-reuse/source.sha1')
+    if [ -z "$STORED_HASH" ]; then
+      echo "Running the tests: no stored full run (unit and integration, unfiltered, without --no-install)."
+    elif [ "$STORED_HASH" != "$CURRENT_HASH" ]; then
+      echo "Running the tests: the sources differ from those of the stored full run."
+    else
+      RUN_TESTS=""
+      CLASSES_DIR=/tmp/sonar-reuse/classes
+      JACOCO_DIR=/tmp/sonar-reuse/jacoco
+      FINISHED_AT=$(docker exec --user root "$SCANNER_CONTAINER" cat /tmp/sonar-reuse/finished-at)
+      echo "Reusing the full run finished at $FINISHED_AT: sources unchanged, no tests run."
+    fi
+  fi
+  if [ -n "$RUN_TESTS" ]; then
+    echo "Building and testing modules via build-and-test.sh..."
+    BUILD_CONTAINER_NAME="$SONAR_BUILD_CONTAINER_NAME" bash "$ROOT/scripts/build-and-test.sh" --unit --integration ${SONAR_BUILD_ARGS:-}
+  fi
 fi
 
-# ── Copy source files from host; compiled classes come from the mounted Maven cache volume ────
+# ── Copy source files from host; compiled classes come from $CLASSES_DIR inside the scanner container ────
 echo "Copying source files..."
 docker exec --user root "$SCANNER_CONTAINER" rm -rf /tmp/sonar-src
 docker exec "$SCANNER_CONTAINER" mkdir -p /tmp/sonar-src
@@ -226,9 +253,9 @@ for module in $MODULES_LIST; do
     docker exec "$SCANNER_CONTAINER" mkdir -p "/tmp/sonar-src/$module/src/main/java"
     docker cp "$ROOT/$module/src/main/java/." "$SCANNER_CONTAINER:/tmp/sonar-src/$module/src/main/java/"
   fi
-  if docker exec --user root "$SCANNER_CONTAINER" test -d "/root/.m2/target-classes/$module"; then
+  if docker exec --user root "$SCANNER_CONTAINER" test -d "$CLASSES_DIR/$module"; then
     docker exec --user root "$SCANNER_CONTAINER" mkdir -p "/tmp/sonar-src/$module/target/classes"
-    docker exec --user root "$SCANNER_CONTAINER" bash -c "cp -r /root/.m2/target-classes/$module/. /tmp/sonar-src/$module/target/classes/"
+    docker exec --user root "$SCANNER_CONTAINER" bash -c "cp -r $CLASSES_DIR/$module/. /tmp/sonar-src/$module/target/classes/"
   fi
 done
 
@@ -249,7 +276,7 @@ if [ -n "${SONAR_JACOCO_FROM// /}" ]; then
   done
 else
   docker exec --user root "$SCANNER_CONTAINER" bash -c \
-    "cp /reports/$SONAR_BUILD_CONTAINER_NAME/jacoco/*.xml /tmp/sonar-src/jacoco-reports/ 2>/dev/null || true"
+    "cp $JACOCO_DIR/*.xml /tmp/sonar-src/jacoco-reports/ 2>/dev/null || true"
 fi
 
 docker cp "$PROPS_FILE" "$SCANNER_CONTAINER:/tmp/sonar-src/sonar-project.properties"

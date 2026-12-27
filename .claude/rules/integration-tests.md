@@ -120,7 +120,8 @@ helper, keep spec/test-specific logic local otherwise.
   because `@SpringBootTest(classes = {...@AutoConfiguration classes...})` does not itself trigger
   Spring Boot's autoconfiguration cascade — `JdbcClient`, `DataSource`, etc. only appear once the
   relevant autoconfiguration classes are present among the loaded classes), the
-  `MutableAuditorAware` bean, and empty `ComponentFactory<AuditPort>` / `ComponentFactory
+  `MutableAuditorAware` bean, the `cheapPasswordHashing` post-processor (it swaps the application's `passwordEncoder`
+  bean for bcrypt of the lowest strength, in tests only), and empty `ComponentFactory<AuditPort>` / `ComponentFactory
   <AttachmentPort>` / `ComponentFactory<AdvertisementPort>` (`@ConditionalOnMissingBean`) beans
   (representing "audit/attachment/
   advertisement starter absent from the test classpath", the same shape `AdvertisementService` sees

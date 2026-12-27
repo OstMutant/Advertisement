@@ -107,7 +107,7 @@ yet — not zero.
 | ADR-009 (integration-tests) | integration-tests | Accepted |  |  | Widen integration-tests scope to a 3-level test structure (starters / orchestrator / REST API) |
 | ADR-001 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | One module owns every Testcontainers test — domain starters carry zero test code |
 | ADR-002 (integration-tests) | integration-tests | Accepted |  |  | Singleton Testcontainers Postgres container, shared across the whole `mvn test` run |
-| ADR-006 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | Reusable test "steps" — `RepositoryTestSupport` / `RepositoryTestAutoConfig` / `TestDataCleaner` |
+| ADR-006 (integration-tests) | integration-tests | Accepted | 2026-12-27 |  | Reusable test "steps" — `RepositoryTestSupport` / `RepositoryTestAutoConfig` / `TestDataCleaner` |
 | ADR-007 (integration-tests) | integration-tests | Accepted | 2026-12-26 |  | `run.sh` auto-detects module staleness instead of a manual skip-`-am` flag |
 | ADR-008 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | Test package-private/private internal logic through its public entry point, never through a same-package trick or a widened production visibility |
 | ADR-010 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | `@Tag("testcontainers")` on the shared base class + Surefire `excludedGroups`; `SharedEnvConfig` gains a testable overload |
@@ -360,7 +360,7 @@ yet — not zero.
 | ADR-009 (scripts/ci) | scripts/ci | Accepted |  | 2 | `progress.txt` polling replaced by a persistent Dagu server; problems only found by running it for real |
 | ADR-010 (scripts/ci) | scripts/ci | Accepted -- the statement that every stage writes into one shared `maven-cache` volume is revised by ADR-015 | 2026-12-10 |  | CI pipeline metrics + ArchUnit export as DAG steps; three more real bugs; a genuine build-speed fix along the way |
 | ADR-011 (scripts/sonar) | scripts/sonar | Accepted **Applied:** 1 |  |  | The SonarQube server and the project `advertisement` are shared between the CI and manual runs by decision |
-| ADR-010 (scripts/sonar) | scripts/sonar | Accepted -- with `SONAR_JACOCO_FROM` set the tests are skipped and reports imported (see ADR-016 in `scripts/ci`) | 2026-11-15 |  | JaCoCo coverage wired reactor-wide; `sonar.sh` now runs real tests, not `--no-unit --no-integration` |
+| ADR-010 (scripts/sonar) | scripts/sonar | Accepted | 2026-12-27 |  | JaCoCo coverage wired reactor-wide; Sonar takes coverage only from real test runs |
 | ADR-001 (scripts/sonar) | scripts/sonar | Accepted — the "no pom.xml changes" constraint is partially revised by ADR-010 (`jacoco-maven-plugin` added to root `pom.xml`); every other decision in this entry (Docker-based scanner, no Sonar-specific plugin/properties in `pom.xml`) still holds. |  |  | SonarQube setup via Docker, no pom.xml changes |
 | ADR-003 (scripts/sonar) | scripts/sonar | Accepted |  |  | `sonar.java.libraries` intentionally left empty |
 | ADR-004 (scripts/sonar) | scripts/sonar | Accepted | 2026-12-26 |  | Quality gate blocking by default, opt-out via `--no-gate` |

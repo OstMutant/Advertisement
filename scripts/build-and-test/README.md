@@ -33,11 +33,14 @@ flowchart TD
     T --> J{"RUN_INTEGRATION?"}
     I -->|yes| I1["mvn test unit"] --> I2{"ARCHUNIT_METRICS?"}
     I -->|no| I2
-    I2 -->|yes| I3["mvn test<br/>ArchitectureMetricsExport"] --> M
-    I2 -->|no| M
-    J -->|yes| J1["mvn test integration<br/>(background)"] --> M
-    J -->|no| M
-    M["wait for both,<br/>docker cp reports out,<br/>docker rm"] --> K["docker image<br/>prune -f"]
+    I2 -->|yes| I3["mvn test<br/>ArchitectureMetricsExport"] --> S
+    I2 -->|no| S
+    J -->|yes| J1["mvn test integration<br/>(background)"] --> S
+    J -->|no| S
+    S{"both phases passed,<br/>unfiltered, installed here?"}
+    S -->|yes| S1["keep coverage, classes and source hash<br/>for scripts/sonar to reuse"] --> M
+    S -->|no| M
+    M["docker cp reports out,<br/>docker rm"] --> K["docker image<br/>prune -f"]
     K --> Z[done]
 ```
 
