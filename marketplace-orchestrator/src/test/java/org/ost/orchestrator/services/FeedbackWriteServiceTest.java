@@ -6,6 +6,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.ost.orchestrator.exception.AccessDeniedException;
+import org.ost.platform.core.OptionalComponentUnavailableException;
 import org.ost.platform.core.SelfActionNotAllowedException;
 import org.ost.platform.core.model.EntityType;
 import org.ost.platform.core.model.SqlColumn;
@@ -70,7 +71,7 @@ class FeedbackWriteServiceTest {
     @Test
     void create_savesWithCallerAsAuthorAndGuardsTheWriteWithTheProfileExistencePredicate() {
         SqlPredicate entityExists = new SqlPredicate("EXISTS (SELECT 1 FROM provider_profile pp WHERE pp.id = f.entity_id FOR SHARE)", Map.of());
-        when(providerProfileReadService.findById(PROFILE_ID))
+        when(providerProfileReadService.findByIdForWrite(PROFILE_ID))
                 .thenReturn(Optional.of(ProviderProfileDto.builder().id(PROFILE_ID).actorId(PROFILE_OWNER_ID).build()));
         when(providerProfileReadService.existsPredicate(new SqlColumn("f", "entity_id"))).thenReturn(entityExists);
 
@@ -81,7 +82,7 @@ class FeedbackWriteServiceTest {
 
     @Test
     void create_unknownProfile_throwsNotFoundAndNeverSaves() {
-        when(providerProfileReadService.findById(PROFILE_ID)).thenReturn(Optional.empty());
+        when(providerProfileReadService.findByIdForWrite(PROFILE_ID)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.create(AUTHOR_ID, PROFILE_ID, 5, "Great"))
                 .isInstanceOf(NoSuchElementException.class);
@@ -90,7 +91,7 @@ class FeedbackWriteServiceTest {
 
     @Test
     void create_byProfileOwner_throwsSelfActionAndNeverSaves() {
-        when(providerProfileReadService.findById(PROFILE_ID))
+        when(providerProfileReadService.findByIdForWrite(PROFILE_ID))
                 .thenReturn(Optional.of(ProviderProfileDto.builder().id(PROFILE_ID).actorId(PROFILE_OWNER_ID).build()));
 
         assertThatThrownBy(() -> service.create(PROFILE_OWNER_ID, PROFILE_ID, 5, "Great"))
@@ -100,7 +101,9 @@ class FeedbackWriteServiceTest {
 
     @Test
     void edit_byAuthor_savesExistingEntityWithVersion() {
-        when(feedbackAccessService.findFeedbackById(FEEDBACK_ID)).thenReturn(Optional.of(feedback(AUTHOR_ID)));
+        when(feedbackAccessService.findFeedbackByIdForWrite(FEEDBACK_ID)).thenReturn(Optional.of(feedback(AUTHOR_ID)));
+        when(providerProfileReadService.findByIdForWrite(PROFILE_ID))
+                .thenReturn(Optional.of(ProviderProfileDto.builder().id(PROFILE_ID).actorId(PROFILE_OWNER_ID).build()));
 
         service.edit(AUTHOR_ID, FEEDBACK_ID, 3, "Changed", 4L);
 
@@ -109,7 +112,7 @@ class FeedbackWriteServiceTest {
 
     @Test
     void edit_byAnotherUser_throwsAccessDeniedAndNeverSaves() {
-        when(feedbackAccessService.findFeedbackById(FEEDBACK_ID)).thenReturn(Optional.of(feedback(AUTHOR_ID)));
+        when(feedbackAccessService.findFeedbackByIdForWrite(FEEDBACK_ID)).thenReturn(Optional.of(feedback(AUTHOR_ID)));
 
         assertThatThrownBy(() -> service.edit(OTHER_USER_ID, FEEDBACK_ID, 3, "Changed", 4L))
                 .isInstanceOf(AccessDeniedException.class);
@@ -118,10 +121,20 @@ class FeedbackWriteServiceTest {
 
     @Test
     void edit_unknownFeedback_throwsNotFoundAndNeverSaves() {
-        when(feedbackAccessService.findFeedbackById(FEEDBACK_ID)).thenReturn(Optional.empty());
+        when(feedbackAccessService.findFeedbackByIdForWrite(FEEDBACK_ID)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.edit(AUTHOR_ID, FEEDBACK_ID, 3, "Changed", 4L))
                 .isInstanceOf(NoSuchElementException.class);
+        verify(feedbackAccessService, never()).save(any(), any());
+    }
+
+    @Test
+    void edit_profileStarterAbsent_failsAsUnavailableAndNeverSaves() {
+        when(feedbackAccessService.findFeedbackByIdForWrite(FEEDBACK_ID)).thenReturn(Optional.of(feedback(AUTHOR_ID)));
+        when(providerProfileReadService.findByIdForWrite(PROFILE_ID)).thenThrow(OptionalComponentUnavailableException.class);
+
+        assertThatThrownBy(() -> service.edit(AUTHOR_ID, FEEDBACK_ID, 3, "Changed", 4L))
+                .isInstanceOf(OptionalComponentUnavailableException.class);
         verify(feedbackAccessService, never()).save(any(), any());
     }
 

@@ -161,7 +161,7 @@ class SnapshotRestoreServiceTest {
 
     @Test
     void restoreAdvertisement_snapshotMissing_throwsNotFound() {
-        when(auditQueryService.getSnapshotContent(ACTOR_ID, EntityType.ADVERTISEMENT, RESOURCE_ID, SNAPSHOT_ID, AdvertisementSnapshotDto.class))
+        when(auditQueryService.getSnapshotContentForWrite(ACTOR_ID, EntityType.ADVERTISEMENT, RESOURCE_ID, SNAPSHOT_ID, AdvertisementSnapshotDto.class))
                 .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.restoreAdvertisement(ACTOR_ID, RESOURCE_ID, SNAPSHOT_ID, VERSION))
@@ -171,7 +171,7 @@ class SnapshotRestoreServiceTest {
 
     @Test
     void restoreAdvertisement_snapshotNotVisible_propagatesAccessDenied() {
-        when(auditQueryService.getSnapshotContent(ACTOR_ID, EntityType.ADVERTISEMENT, RESOURCE_ID, SNAPSHOT_ID, AdvertisementSnapshotDto.class))
+        when(auditQueryService.getSnapshotContentForWrite(ACTOR_ID, EntityType.ADVERTISEMENT, RESOURCE_ID, SNAPSHOT_ID, AdvertisementSnapshotDto.class))
                 .thenThrow(new AccessDeniedException("snapshot not visible"));
 
         assertThatThrownBy(() -> service.restoreAdvertisement(ACTOR_ID, RESOURCE_ID, SNAPSHOT_ID, VERSION))
@@ -186,7 +186,7 @@ class SnapshotRestoreServiceTest {
         ProviderProfileSnapshotDto snapshot = new ProviderProfileSnapshotDto(ProviderKind.MASTER, "About", List.of(3L), 5L,
                 "+380501234567", "plumber_master", "+380501234568");
         stubSnapshot(EntityType.PROVIDER_PROFILE, RESOURCE_ID, snapshot, ProviderProfileSnapshotDto.class);
-        when(providerProfileReadService.findById(RESOURCE_ID))
+        when(providerProfileReadService.findByIdForWrite(RESOURCE_ID))
                 .thenReturn(Optional.of(ProviderProfileDto.builder().actorId(40L).build()));
         when(providerProfileSaveService.save(any(), any(), any())).thenReturn(RESOURCE_ID);
 
@@ -209,7 +209,7 @@ class SnapshotRestoreServiceTest {
     void restoreProviderProfile_unknownProfile_throwsNotFound() {
         ProviderProfileSnapshotDto snapshot = new ProviderProfileSnapshotDto(ProviderKind.MASTER, "About", List.of(), null);
         stubSnapshot(EntityType.PROVIDER_PROFILE, RESOURCE_ID, snapshot, ProviderProfileSnapshotDto.class);
-        when(providerProfileReadService.findById(RESOURCE_ID)).thenReturn(Optional.empty());
+        when(providerProfileReadService.findByIdForWrite(RESOURCE_ID)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.restoreProviderProfile(ACTOR_ID, RESOURCE_ID, SNAPSHOT_ID, VERSION))
                 .isInstanceOf(NoSuchElementException.class);
@@ -289,7 +289,7 @@ class SnapshotRestoreServiceTest {
 
     @Test
     void restoreProviderProfile_snapshotNotVisible_propagatesAccessDenied() {
-        when(auditQueryService.getSnapshotContent(ACTOR_ID, EntityType.PROVIDER_PROFILE, RESOURCE_ID, SNAPSHOT_ID, ProviderProfileSnapshotDto.class))
+        when(auditQueryService.getSnapshotContentForWrite(ACTOR_ID, EntityType.PROVIDER_PROFILE, RESOURCE_ID, SNAPSHOT_ID, ProviderProfileSnapshotDto.class))
                 .thenThrow(new AccessDeniedException("snapshot not visible"));
 
         assertThatThrownBy(() -> service.restoreProviderProfile(ACTOR_ID, RESOURCE_ID, SNAPSHOT_ID, VERSION))
@@ -299,7 +299,7 @@ class SnapshotRestoreServiceTest {
 
     @Test
     void restoreUser_snapshotNotVisible_propagatesAccessDenied() {
-        when(auditQueryService.getSnapshotContent(ACTOR_ID, EntityType.USER, RESOURCE_ID, SNAPSHOT_ID, UserSnapshotDto.class))
+        when(auditQueryService.getSnapshotContentForWrite(ACTOR_ID, EntityType.USER, RESOURCE_ID, SNAPSHOT_ID, UserSnapshotDto.class))
                 .thenThrow(new AccessDeniedException("snapshot not visible"));
 
         assertThatThrownBy(() -> service.restoreUser(ACTOR_ID, RESOURCE_ID, SNAPSHOT_ID, VERSION))
@@ -309,7 +309,7 @@ class SnapshotRestoreServiceTest {
 
     @Test
     void restoreSettings_snapshotNotVisible_propagatesAccessDenied() {
-        when(auditQueryService.getSnapshotContent(ACTOR_ID, EntityType.USER_SETTINGS, ACTOR_ID, SNAPSHOT_ID, SettingsSnapshotDto.class))
+        when(auditQueryService.getSnapshotContentForWrite(ACTOR_ID, EntityType.USER_SETTINGS, ACTOR_ID, SNAPSHOT_ID, SettingsSnapshotDto.class))
                 .thenThrow(new AccessDeniedException("snapshot not visible"));
 
         assertThatThrownBy(() -> service.restoreSettings(ACTOR_ID, ACTOR_ID, SNAPSHOT_ID, VERSION))
@@ -319,7 +319,7 @@ class SnapshotRestoreServiceTest {
 
     @Test
     void restoreTaxon_snapshotNotVisible_propagatesAccessDenied() {
-        when(auditQueryService.getSnapshotContent(ACTOR_ID, EntityType.TAXON, RESOURCE_ID, SNAPSHOT_ID, TaxonSnapshotDto.class))
+        when(auditQueryService.getSnapshotContentForWrite(ACTOR_ID, EntityType.TAXON, RESOURCE_ID, SNAPSHOT_ID, TaxonSnapshotDto.class))
                 .thenThrow(new AccessDeniedException("snapshot not visible"));
 
         assertThatThrownBy(() -> service.restoreTaxon(ACTOR_ID, RESOURCE_ID, SNAPSHOT_ID, VERSION))
@@ -356,7 +356,7 @@ class SnapshotRestoreServiceTest {
     }
 
     private <T extends AuditableSnapshot> void stubSnapshot(EntityType entityType, Long entityId, T snapshot, Class<T> type) {
-        when(auditQueryService.getSnapshotContent(ACTOR_ID, entityType, entityId, SNAPSHOT_ID, type))
+        when(auditQueryService.getSnapshotContentForWrite(ACTOR_ID, entityType, entityId, SNAPSHOT_ID, type))
                 .thenReturn(Optional.of(new AuditSnapshotContentDto<>(snapshot, 1)));
     }
 }

@@ -289,14 +289,18 @@ class CimdRegisteredClientRepositoryTest extends AbstractPostgresIntegrationTest
 
     @Test
     void concurrentFirstReadsFetchAndStoreOnce() throws Exception {
+        // The answer is held until every read is waiting for it, so a second fetch cannot be missed.
+        server.serveSlowJson(PATH, Duration.ofSeconds(1), document(clientId));
         CountDownLatch start = new CountDownLatch(1);
         ExecutorService executor = Executors.newFixedThreadPool(4);
-        try {
+        try (CimdDocumentFetcher patient = new CimdDocumentFetcher(new CimdAddressPolicy(true), Duration.ofSeconds(10))) {
+            CimdRegisteredClientRepository waiting = limitedRepository(
+                    new CimdClientResolver(patient, new ClientSettingsPolicy(AuthServerTestFixtures.properties()), true), GENEROUS);
             List<Future<RegisteredClient>> reads = new ArrayList<>();
             for (int i = 0; i < 4; i++) {
                 reads.add(executor.submit(() -> {
                     start.await();
-                    return repository.findByClientId(clientId);
+                    return waiting.findByClientId(clientId);
                 }));
             }
             start.countDown();

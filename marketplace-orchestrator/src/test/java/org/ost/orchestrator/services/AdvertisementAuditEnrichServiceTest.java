@@ -277,13 +277,6 @@ class AdvertisementAuditEnrichServiceTest {
     }
 
     @Test
-    void getMediaStateForSnapshot_hookAbsent_returnsNull() {
-        String state = service.getMediaStateForSnapshot(new EntityRef(EntityType.ADVERTISEMENT, 1L), 50L);
-
-        assertThat(state).isNull();
-    }
-
-    @Test
     void getMediaStateForSnapshot_hookAvailable_returnsHookResult() {
         EntityRef ref = new EntityRef(EntityType.ADVERTISEMENT, 1L);
         when(attachmentMediaService.getMediaStateForSnapshot(ref, 50L)).thenReturn("2 files");

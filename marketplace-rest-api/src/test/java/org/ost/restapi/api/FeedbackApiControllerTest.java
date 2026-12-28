@@ -344,7 +344,7 @@ class FeedbackApiControllerTest {
     @Test
     void reply_update_delegatesWithVersion() throws Exception {
         authenticateAs(OWNER_ID);
-        when(feedbackAccessService.findCommentByFeedback(FEEDBACK_ID)).thenReturn(Optional.of(reply(FeedbackModerationStatus.NEW)));
+        when(feedbackAccessService.findCommentByFeedbackForWrite(FEEDBACK_ID)).thenReturn(Optional.of(reply(FeedbackModerationStatus.NEW)));
         when(feedbackCommentWriteService.saveComment(new FeedbackCommentSaveDto(REPLY_ID, FEEDBACK_ID, OWNER_ID, "Edited", 2L)))
                 .thenReturn(reply(FeedbackModerationStatus.NEW));
 
@@ -359,7 +359,7 @@ class FeedbackApiControllerTest {
     @Test
     void reply_update_noReply_notFound() throws Exception {
         authenticateAs(OWNER_ID);
-        when(feedbackAccessService.findCommentByFeedback(FEEDBACK_ID)).thenReturn(Optional.empty());
+        when(feedbackAccessService.findCommentByFeedbackForWrite(FEEDBACK_ID)).thenReturn(Optional.empty());
 
         mockMvc.perform(put("/api/feedback/1/reply")
                         .header(HttpHeaders.IF_MATCH, "\"2\"")
@@ -371,7 +371,7 @@ class FeedbackApiControllerTest {
     @Test
     void reply_delete_delegates() throws Exception {
         authenticateAs(OWNER_ID);
-        when(feedbackAccessService.findCommentByFeedback(FEEDBACK_ID)).thenReturn(Optional.of(reply(FeedbackModerationStatus.NEW)));
+        when(feedbackAccessService.findCommentByFeedbackForWrite(FEEDBACK_ID)).thenReturn(Optional.of(reply(FeedbackModerationStatus.NEW)));
 
         mockMvc.perform(delete("/api/feedback/1/reply"))
                 .andExpect(status().isNoContent());
@@ -381,7 +381,7 @@ class FeedbackApiControllerTest {
     @Test
     void reply_delete_noReply_notFound() throws Exception {
         authenticateAs(OWNER_ID);
-        when(feedbackAccessService.findCommentByFeedback(FEEDBACK_ID)).thenReturn(Optional.empty());
+        when(feedbackAccessService.findCommentByFeedbackForWrite(FEEDBACK_ID)).thenReturn(Optional.empty());
 
         mockMvc.perform(delete("/api/feedback/1/reply"))
                 .andExpect(status().isNotFound());
@@ -435,7 +435,7 @@ class FeedbackApiControllerTest {
     @Test
     void flagReply_delegates() throws Exception {
         authenticateAs(OTHER_USER_ID);
-        when(feedbackAccessService.findCommentByFeedback(FEEDBACK_ID)).thenReturn(Optional.of(reply(FeedbackModerationStatus.NEW)));
+        when(feedbackAccessService.findCommentByFeedbackForWrite(FEEDBACK_ID)).thenReturn(Optional.of(reply(FeedbackModerationStatus.NEW)));
 
         mockMvc.perform(post("/api/feedback/1/reply/flags")
                         .contentType(MediaType.APPLICATION_JSON).content(FLAG_BODY))
@@ -446,7 +446,7 @@ class FeedbackApiControllerTest {
     @Test
     void flagReply_noReply_notFound() throws Exception {
         authenticateAs(OTHER_USER_ID);
-        when(feedbackAccessService.findCommentByFeedback(FEEDBACK_ID)).thenReturn(Optional.empty());
+        when(feedbackAccessService.findCommentByFeedbackForWrite(FEEDBACK_ID)).thenReturn(Optional.empty());
 
         mockMvc.perform(post("/api/feedback/1/reply/flags")
                         .contentType(MediaType.APPLICATION_JSON).content(FLAG_BODY))
@@ -456,7 +456,7 @@ class FeedbackApiControllerTest {
     @Test
     void flagFeedbackReply_alreadyHidden_returnsConflict() throws Exception {
         authenticateAs(OTHER_USER_ID);
-        when(feedbackAccessService.findCommentByFeedback(FEEDBACK_ID)).thenReturn(Optional.of(reply(FeedbackModerationStatus.NEW)));
+        when(feedbackAccessService.findCommentByFeedbackForWrite(FEEDBACK_ID)).thenReturn(Optional.of(reply(FeedbackModerationStatus.NEW)));
         doThrow(new FeedbackNotFlaggableException("Comment 5 is already hidden or reviewed"))
                 .when(feedbackAccessService).flagComment(REPLY_ID, OTHER_USER_ID, "Spam");
 

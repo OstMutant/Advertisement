@@ -71,13 +71,19 @@ join CI.
 │  ├─ 4.3 Skips instead of failures, lint, screenshot tool: 2.8, 2.16, 2.24, 15.54   ✅ 2026-12-28 shown by breaks and one screenshot call; ingress branch of 2.16 not run
 │  ├─ 4.4 Read-backs in Java scenarios: P20, P26   ✅ 2026-12-28 both scenarios failed on a break
 │  └─ 4.5 Proof and records   ✅ 2026-12-28 e2e 99 of 99, unit 1534, integration 1723, lint 0 errors, map rebuilt
-├─ 5. Tests that pass because of how they are built (G43, 15 findings)   ⬜
+├─ 5. Tests that pass because of how they are built (G43, 15 findings)   ✅ 2026-12-28 13 done, V40 and V75 decided not to do; each changed check failed on a temporary break; unit 1536, integration 1727
 ├─ 6. AI rules that contradict each other or are stale (G13, 20 findings)   ⬜
 ├─ 7. AI context load and duplication (G15, 5 findings)   ⬜
 ├─ 8. AI hooks and approval gate (G14, 4 findings)   ⬜
 ├─ 9. The rule on test coverage after a bug fix: the lowest level that can see it   ⬜
 ├─ 10. A limit of about 100 lines for new shell scripts   ⬜
-└─ 11. The six `*.test.mjs` files that nothing runs join CI   ⬜
+├─ 11. The six `*.test.mjs` files that nothing runs join CI   ⬜
+└─ 12. A write without its optional starter answers 503, not 404   ✅ 5 of 5, 2026-12-28
+   ├─ 12.0 Advertisement and provider profile starters, 4 places   ✅ 2026-12-28 the sweep failed with 404 before the fix
+   ├─ 12.1 Feedback starter: review and reply changes   ✅ 2026-12-28 404 before, 503 after
+   ├─ 12.2 Audit starter: the five history restores   ✅ 2026-12-28 404 before, 503 after
+   ├─ 12.3 Attachment starter: gallery delete   ✅ 2026-12-28 404 before, 503 after
+   └─ 12.4 Provider profile starter: a review edit saves nothing   ✅ 2026-12-28 unit test; unit 1541, integration 1730
 ```
 
 ## Step 1 plan
@@ -506,6 +512,97 @@ changed inside this step.
   cannot fail: the row also shows its date (`d MMM yyyy, HH:mm`), and the year contains "20". Same class as P22;
   not in the approved step 4 plan, not changed.
 
+## Step 5 plan
+Final version of 2026-12-28, after three plan reviews (7, 7 and 6 findings, all applied), approved by the owner the
+same day, without a commit. Paths are those of the "Step 5" findings table. Only tests and their texts change, and
+the product fix approved under "Found while working on step 5".
+
+**Proposed not to do** (the owner decides)
+- V40: the window end is Caffeine's work, set by one line of ours; the counter the product uses (database) already
+  tests its expiry.
+- V75: only search speed is at stake, and the present test proves the index serves this kind of search.
+- T1 in full (every operation of the API with its own accounts and targets, a new test dependency): replaced by 5.1.
+  Contact reveal, review writes and history restores stay sent as they are now, so they are not checked this way.
+
+**5.1 The sweep without optional starters** (T1, T2, `OptionalStarterRestAbsenceTest`)
+- Registration must answer 201 in every run. `POST /api/api-keys` is sent with the password in every run (it takes no
+  key). With the auth starter present the key must be issued, and 401 or 403 from any operation is a fault; an
+  operation that rightly refuses an administrator goes into a short named list with its reason.
+- When a key was issued (every run but the one without the auth starter), the administrator also creates, changes and
+  deletes one advertisement (with a video link before the delete), one provider profile and one category, and deletes a
+  second registered user. Each request answers 2xx, or 503 listed for that starter after its code path is checked.
+  Where the create answered 503, change and delete use an unknown id and expect 503.
+
+**5.2 A module without the user tables** (V20, V41, the two independence tests)
+- Inside a transaction that is rolled back the test renames `user_information` away (if it exists), then calls every
+  read method of its module's port, list and count with every filter field set; a join to the user table fails. It also
+  asserts that the module's table has no foreign key. No new database. A join in a write statement stays unseen.
+
+**5.3 Race tests** (T4, V79)
+- T4: the confirm and flag races of `FeedbackServiceTest` use `OverlappingTransactions.run` and also assert that the
+  second call was blocked; `runConcurrently` goes. `RestAssistantLimitTest.parallelCreations_neverPassTheLimit`: two
+  advertisements first (limit 3), then two overlapping `AdvertisementSaveService.save` calls under a delegated pass
+  sign-in: one succeeds, one gets `TooManyAttemptsException`, the second was blocked. Not over HTTP: there the second
+  request would wait on the write counter of the request filter, before the assistant limit. The present assertions
+  stay: the count of 3 advertisements, the exception types and the final moderation status.
+- V79: the test server answers after 1 s (the existing `CimdStubServer.serveSlowJson`), so all four reads are waiting;
+  exactly 1 request. This test builds its own fetcher with a 10 s timeout (the shared one gives up after 500 ms).
+
+**5.4 Missing assertions** (V95, V105, V98, V125, V131, V132, V133)
+- V95, V105: assert `Accept-Patch` always (remove the `if`); Spring sets it on a 415 of a PATCH.
+- V98: `everyPortReportsAvailableWhenItsStarterIsPresent` also asserts every availability check of the starter is true.
+  Two checks join the lists: `AdvertisementSaveService.isAvailable` (advertisement) and
+  `AdvertisementRestoreService.isAvailable` (advertisement and audit).
+- V125: in `AttachmentMediaServiceTest`, with `AttachmentAuditPort` absent `getMediaStateForSnapshot` returns null and
+  `getChangesBySnapshotId` an empty list; remove `getMediaStateForSnapshot_hookAbsent_returnsNull` from
+  `AdvertisementAuditEnrichServiceTest`, it simulates no absence.
+- V131, V132: in the list tests each enrichment stub returns its input with its own fields added (categories and city,
+  author, for advertisements media); assert them on the first item.
+- V133: the upload test captures the items passed to `uploadAll` and asserts name, content type and length.
+
+**5.5 Proof and records**
+- One temporary break per finding taken on; each changed check fails with its own message; the break is removed.
+- `build-and-test.sh --unit --integration --sandbox` green. No Playwright run: nothing visible changes.
+- `integration-tests/README.md` (rows of the changed tests, and the `OptionalStarterAbsenceTest` row, which names a
+  counter switch that no longer exists), the class comments of the changed tests, `.claude/rules/integration-tests.md`;
+  then the architecture map is rebuilt. V40 and V75 are marked in the findings table as not done, with the reason. No
+  decision record changes.
+- If a stricter check fails because the product is wrong, stop and tell the owner; the product is not changed here.
+
+## Found while working on step 5
+- 2026-12-28, fixed the same day with the owner's approval: without the advertisement or the provider profile starter,
+  four write paths (`AdvertisementMediaService`, `FeedbackWriteService.create`,
+  `FeedbackCommentWriteService.requireOwner`, `SnapshotRestoreService.restoreProviderProfile`) answered 404 instead of
+  503. They look the entity up with `findByIdForWrite`. The sweep showed the advertisement case (404 before, 503
+  after); the other three were found by reading the code.
+- 2026-12-28, the rest of the same class (plan below, node 12): review and reply changes without the feedback starter,
+  history restores without the audit starter, a gallery delete without the attachment starter and a review edit without
+  the provider profile starter, which saved and then answered 404. Before the fix the eleven requests of the three new
+  cases all answered 404.
+
+## Follow-up plan: writes without an optional starter answer 503
+Changed by the plan review of 2026-12-28 (5 points, all taken), approved by the owner the same day, without a commit.
+Node 12.
+- Why: these writes answer 404 "not found" without an optional starter; `.claude/rules/marketplace-rest-api.md` maps a
+  write to a feature whose starter is not installed to 503. Found by reading the code, not run.
+- 12.1 Feedback starter: `findFeedbackByIdForWrite`, `findCommentByIdForWrite`, `findCommentByFeedbackForWrite` in
+  `FeedbackAccessService` (`feedbackPortFactory.get()`, the present reads stay); used by `FeedbackWriteService.edit`,
+  `FeedbackCommentWriteService.requireOwner` and `requireCommentAuthor`, `FeedbackApiController.existingReply`.
+- 12.2 Audit starter, the five history restores: a restore lookup in `AuditQueryService` that takes the port with
+  `get()` before the visibility check, used by `SnapshotRestoreService.read`; history reading stays.
+- 12.3 Attachment starter, deleting a gallery item: `AdvertisementMediaService.delete` looks the item up through
+  `attachmentPortFactory.get()`.
+- 12.4 Provider profile starter, editing a review: today the edit is saved and then answers 404.
+  `FeedbackWriteService.edit` looks the profile up with `findByIdForWrite` before saving, so nothing is written.
+- Tests: in `OptionalStarterRestAbsenceTest` a case per starter with valid bodies and `If-Match` (review and reply
+  writes, restore, gallery delete), the statuses of one case asserted together, run before the change and failing with
+  404. 12.4 has a unit test only: the case needs a review stored while the starter was present. Each new lookup gets a
+  unit test that fails as unavailable without its starter; the stubs of `FeedbackWriteServiceTest`,
+  `SnapshotRestoreServiceTest`, `AdvertisementMediaServiceTest` and `FeedbackApiControllerTest` follow.
+  `.claude/rules/marketplace-orchestrator.md` names the new lookups.
+- Proof: `build-and-test.sh --unit --integration --sandbox` green, architecture map rebuilt. No commit.
+- Left as it is: revealing a contact without the contact starter answers 404 "No ... contact"; it reads a value.
+
 ## Findings
 
 ### Step 1: Scripts that destroy data or report false success (G4)
@@ -626,12 +723,12 @@ Related open task: none.
 | ID | Severity | Where | What to do |
 |---|---|---|---|
 | V20 | low | `level1/advertisement/AdvertisementStarterIndependenceTest.java:23-26` | The shared database already holds user tables, so a new join or foreign key to them can pass. Check against a database without other starters' tables. |
-| V40 | low | `level1/core/InMemoryCounterTest.java:19` | Window expiry is never tested (this counter is only the fallback). Test it with a controlled clock. |
+| V40 | low | `level1/core/InMemoryCounterTest.java:19` | Window expiry is never tested (this counter is only the fallback). Test it with a controlled clock. **Not done** (owner, 2026-12-28): the window end is Caffeine's work, and the counter the product uses already tests its expiry. |
 | V41 | medium | `level1/providerprofile/ProviderProfileStarterIndependenceTest.java:23-26` | A provider-to-user schema dependency can pass for the same reason as V20. Same remedy. |
 | T1 | low | `level2/restapi/OptionalStarterRestAbsenceTest.java:167-168` | The write sweep sends `{}` without `If-Match`, so most writes are refused before reaching a missing port. Send requests that get that far. |
 | T2 | not rated | `level2/restapi/OptionalStarterRestAbsenceTest.java:212-225` | A failed registration is swallowed and 401/403 count as healthy. Fail on both whenever the auth starter is present. |
 | T4 | low | `level1/feedback/FeedbackServiceTest.java:785`, `level2/restapi/RestAssistantLimitTest.java:185-200` | Race tests pass when the calls run one after another. Hold one transaction open with `OverlappingTransactions.run`. |
-| V75 | low | `level1/advertisement/AdvertisementTitleSearchIndexTest.java:53` | The test explains its own SQL, not the repository's title clause (`AdvertisementRepository.java:57`). Explain the repository's expression. |
+| V75 | low | `level1/advertisement/AdvertisementTitleSearchIndexTest.java:53` | The test explains its own SQL, not the repository's title clause (`AdvertisementRepository.java:57`). Explain the repository's expression. **Not done** (owner, 2026-12-28): only search speed is at stake, and the present test proves the index serves this kind of search. |
 | V79 | low | `level1/auth/CimdRegisteredClientRepositoryTest.java:291` | The stub answers at once, so missing single-flight fetching is caught only by chance. Hold the answer until all reads wait. |
 | V95 | low | `level3/restapi/AdvertisementMatrixScenarioTest.java:591` | A 415 without `Accept-Patch` passes: the header is asserted only when present. Assert it always. |
 | V98 | low | `level2/orchestrator/OptionalStarterAbsenceTest.java:96`, `AdvertisementReadService.java:36` | An always-false `AdvertisementReadService.isAvailable()` passes every test (the advertisement refresh offer disappears). Assert the present case. |
@@ -742,7 +839,7 @@ and the flag lists of `.claude/rules/scripts.md` and `scripts/ci/README.md`.
   launch, 289 missing tests and tools, 290 cleanup.
 
 ## Operational notes
-- token_cost_review: 3563777
+- token_cost_review: 4703523
 - token_cost_research: n/a
 - token_cost_verification: n/a
 - review_signal_ratio: n/a
@@ -780,8 +877,14 @@ and the flag lists of `.claude/rules/scripts.md` and `scripts/ci/README.md`.
 - plan review of step 4 | subagent_type=plan-approval-reviewer | tokens=324778 | tool_uses=176 | duration_s=643 | mode=background | batch=solo
 - second plan review of step 4 | subagent_type=plan-approval-reviewer | tokens=356663 | tool_uses=192 | duration_s=685 | mode=background | batch=solo
 - apply the step 4 test edits | subagent_type=general-purpose | tokens=121674 | tool_uses=174 | duration_s=372 | mode=background | batch=solo
-
+- plan review of step 5 | subagent_type=plan-approval-reviewer | tokens=368952 | tool_uses=114 | duration_s=608 | mode=background | batch=solo
+- second plan review of step 5 | subagent_type=plan-approval-reviewer | tokens=260665 | tool_uses=174 | duration_s=746 | mode=background | batch=solo
+- third plan review of step 5 | subagent_type=plan-approval-reviewer | tokens=200156 | tool_uses=166 | duration_s=700 | mode=background | batch=solo
+- apply the step 5 test edits (items 5-9) | subagent_type=general-purpose | tokens=133760 | tool_uses=23 | duration_s=79 | mode=background | batch=solo
+- plan review of the follow-up 503 plan | subagent_type=plan-approval-reviewer | tokens=309973 | tool_uses=67 | duration_s=287 | mode=background | batch=solo
 ### Script/command runs
+- scripts/build-and-test.sh --unit --integration --sandbox (node 12 proof) | duration_s=471 | mode=background | result=pass (3271 tests)
+- scripts/build-and-test.sh --unit --integration --sandbox (step 5 proof) | duration_s=450 | mode=background | result=pass (3263 tests)
 - scripts/build-and-test.sh --unit --integration --sandbox | duration_s=649 | mode=background | result=pass (3268 tests)
 - scripts/sonar.sh (coverage of the run above) | duration_s=159 | mode=background | result=pass (gate passed, 0 issues)
 - integration-tests/run.sh --sandbox smoke (first, unchanged, after a query-lib change) | duration_s=876/148/788 | mode=background | result=pass
@@ -859,3 +962,7 @@ and the flag lists of `.claude/rules/scripts.md` and `scripts/ci/README.md`.
 - review | scope=task 285 step 3 record texts, revised (scripts/sonar ADR-001 and ADR-010, integration-tests ADR-006) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=6 | rejected=1 | corrected=0 | level=n/a
 - review | scope=improvement-285 step 4 plan | in_scope=6 | covered=5 | not_covered=1 | not_covered_list=check 6 partly (the lint claim needs a lint run) | confirmed=9 | rejected=0 | corrected=0 | level=n/a
 - review | scope=improvement-285 step 4 plan | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=4 | rejected=0 | corrected=0 | level=n/a
+- review | scope=improvement-285 step 5 plan | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=7 | rejected=0 | corrected=0 | level=n/a
+- review | scope=improvement-285 step 5 plan | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=7 | rejected=0 | corrected=0 | level=n/a
+- review | scope=improvement-285 step 5 plan | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=6 | rejected=0 | corrected=0 | level=n/a
+- review | scope=503 instead of 404 for writes without the feedback starter | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=5 | rejected=0 | corrected=0 | level=n/a

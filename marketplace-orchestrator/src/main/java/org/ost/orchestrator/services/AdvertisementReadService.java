@@ -33,6 +33,11 @@ public class AdvertisementReadService {
         return advertisementPortFactory.findIfAvailable().flatMap(p -> p.findById(id));
     }
 
+    /** The lookup of a write path: without the advertisement starter it fails as unavailable instead of answering empty. */
+    public Optional<AdvertisementInfoDto> findByIdForWrite(@NonNull Long id) {
+        return advertisementPortFactory.get().findById(id);
+    }
+
     public boolean isAvailable() {
         return advertisementPortFactory.findIfAvailable().isPresent();
     }

@@ -127,7 +127,7 @@ class AdvertisementMediaServiceTest {
 
     @Test
     void uploadAll_unknownAdvertisement_throwsNotFound() {
-        when(advertisementReadService.findById(AD_ID)).thenReturn(Optional.empty());
+        when(advertisementReadService.findByIdForWrite(AD_ID)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.uploadAll(OWNER_ID, AD_ID, List.of(item("a.png", 3L))))
                 .isInstanceOf(NoSuchElementException.class);
@@ -166,7 +166,7 @@ class AdvertisementMediaServiceTest {
     @Test
     void delete_attachmentOfAnotherAdvertisement_throwsNotFoundAndDeletesNothing() {
         stubAdvertisement();
-        when(attachmentMediaService.getByEntityId(EntityType.ADVERTISEMENT, AD_ID))
+        when(attachmentMediaService.getByEntityIdForWrite(EntityType.ADVERTISEMENT, AD_ID))
                 .thenReturn(List.of(new AttachmentItemDto(1L, "u", "a.png", "image/png")));
 
         assertThatThrownBy(() -> service.delete(OWNER_ID, AD_ID, 99L))
@@ -178,7 +178,7 @@ class AdvertisementMediaServiceTest {
     @Test
     void delete_ownAttachment_deletesCapturesSnapshotAndRecordsChange() {
         stubAdvertisement();
-        when(attachmentMediaService.getByEntityId(EntityType.ADVERTISEMENT, AD_ID))
+        when(attachmentMediaService.getByEntityIdForWrite(EntityType.ADVERTISEMENT, AD_ID))
                 .thenReturn(List.of(new AttachmentItemDto(5L, "u", "a.png", "image/png")));
 
         service.delete(OWNER_ID, AD_ID, 5L);
@@ -203,7 +203,7 @@ class AdvertisementMediaServiceTest {
     // ── helpers ──────────────────────────────────────────────────────────
 
     private void stubAdvertisement() {
-        when(advertisementReadService.findById(AD_ID))
+        when(advertisementReadService.findByIdForWrite(AD_ID))
                 .thenReturn(Optional.of(AdvertisementInfoDto.builder().id(AD_ID).createdBy(OWNER_ID).build()));
     }
 

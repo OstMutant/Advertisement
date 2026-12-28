@@ -4,6 +4,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.ost.orchestrator.exception.AccessDeniedException;
@@ -28,6 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.ost.restapi.api.support.RestApiMockMvcTestSupport.authenticateAs;
@@ -94,6 +96,14 @@ class AdvertisementMediaApiControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$[0].url").value("http://storage/a.png"))
                 .andExpect(jsonPath("$[0].filename").value("a.png"));
+
+        ArgumentCaptor<List<AdvertisementMediaService.UploadItem>> uploaded = ArgumentCaptor.captor();
+        verify(mediaService).uploadAll(eq(ACTOR_ID), eq(AD_ID), uploaded.capture());
+        assertThat(uploaded.getValue()).singleElement().satisfies(item -> {
+            assertThat(item.filename()).isEqualTo("a.png");
+            assertThat(item.contentType()).isEqualTo("image/png");
+            assertThat(item.contentLength()).isEqualTo(PNG_BYTES.length);
+        });
     }
 
     @Test

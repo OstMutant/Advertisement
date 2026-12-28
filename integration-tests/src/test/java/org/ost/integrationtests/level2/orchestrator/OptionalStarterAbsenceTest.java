@@ -6,6 +6,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.ost.integrationtests.AbstractPostgresIntegrationTest;
 import org.ost.integrationtests.support.RepositoryTestAutoConfig;
 import org.ost.orchestrator.services.AdvertisementReadService;
+import org.ost.orchestrator.services.AdvertisementRestoreService;
+import org.ost.orchestrator.services.AdvertisementSaveService;
 import org.ost.orchestrator.services.ApiKeyManagementService;
 import org.ost.orchestrator.services.AttachmentMediaService;
 import org.ost.orchestrator.services.AuditQueryService;
@@ -54,7 +56,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
-/** Verifies the orchestrator and domain starters start against real Postgres with each optional starter left out. */
+/** Verifies the orchestrator and domain starters start against real Postgres with each optional starter left out, and which ports and services report available. */
 class OptionalStarterAbsenceTest extends AbstractPostgresIntegrationTest {
 
     /** One optional starter: its name (the test's display name), its base package (its configuration is the one left out), the ports it provides, and the checks that read availability from an orchestrator service (none for promotion). */
@@ -69,11 +71,15 @@ class OptionalStarterAbsenceTest extends AbstractPostgresIntegrationTest {
 
     static Stream<Starter> optionalStarters() {
         return Stream.of(
-                new Starter("audit", "org.ost.audit", List.of(AuditPort.class), List.of(c -> c.getBean(AuditQueryService.class).isAvailable())),
+                new Starter("audit", "org.ost.audit", List.of(AuditPort.class),
+                        List.of(c -> c.getBean(AuditQueryService.class).isAvailable(),
+                                c -> c.getBean(AdvertisementRestoreService.class).isAvailable())),
                 new Starter("attachment", "org.ost.attachment", List.of(AttachmentPort.class, AttachmentAuditPort.class),
                         List.of(c -> c.getBean(AttachmentMediaService.class).isAvailable())),
                 new Starter("advertisement", "org.ost.advertisement", List.of(AdvertisementPort.class),
-                        List.of(c -> c.getBean(AdvertisementReadService.class).isAvailable())),
+                        List.of(c -> c.getBean(AdvertisementReadService.class).isAvailable(),
+                                c -> c.getBean(AdvertisementSaveService.class).isAvailable(),
+                                c -> c.getBean(AdvertisementRestoreService.class).isAvailable())),
                 new Starter("provider-profile", "org.ost.provider", List.of(ProviderProfilePort.class),
                         List.of(c -> c.getBean(ProviderProfileReadService.class).isAvailable())),
                 new Starter("auth", "org.ost.auth", List.of(ApiKeyPort.class),
@@ -88,12 +94,14 @@ class OptionalStarterAbsenceTest extends AbstractPostgresIntegrationTest {
                         List.of(c -> c.getBean(TaxonCatalogService.class).isAvailable())));
     }
 
-    @ParameterizedTest(name = "with every starter present, the {0} starter''s ports report available")
+    @ParameterizedTest(name = "with every starter present, the {0} starter''s ports and services report available")
     @MethodSource("optionalStarters")
     void everyPortReportsAvailableWhenItsStarterIsPresent(Starter starter) {
         runner(null).run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(starter.ports()).allSatisfy(port -> assertThat(factoryOf(context, port).findIfAvailable()).isPresent());
+            assertThat(starter.availabilityChecks())
+                    .allSatisfy(check -> assertThat(check.test(context)).as("the orchestrator service reports available").isTrue());
         });
     }
 

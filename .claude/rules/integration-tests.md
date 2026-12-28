@@ -20,9 +20,16 @@ Java package root: `org.ost.integrationtests`
   one starter's own repository.
   `OptionalStarterAbsenceTest` is the level 2 test of the start-up itself: it starts the orchestrator and the starters
   once per optional starter with that starter's configuration left out (a filtered class loader is not used: it breaks
-  the proxies of the Spring Data repositories) and asserts the context starts and the ports of the missing starter report unavailable.
+  the proxies of the Spring Data repositories) and asserts the context starts and the ports and services of the missing starter
+  report unavailable; with every starter present they report available.
   `level2.restapi.OptionalStarterRestAbsenceTest` does the same with the REST adapter and security in the context and calls
-  every REST operation: none may end in a server fault, and the operations that need the missing starter must answer 503.
+  every REST operation: none may end in a server fault or refuse the signed-in administrator, and the operations that need the
+  missing starter must answer 503. It also creates, changes and deletes an advertisement, a provider profile and a category with
+  valid requests and deletes a second user; a new write that calls several modules is added to these life cycles. A
+  write that looks its target up first (review and reply changes, history restores, a gallery delete) has its own case
+  with its starter left out; a new one is added there.
+  `level1.<domain>.<Domain>StarterIndependenceTest` hides `user_information` inside a rolled-back transaction and calls every
+  read of the starter's port; a new read of that port is added there.
   `ProviderProfileDeleteTransactionTest` pins that deleting a provider profile is one all-or-nothing unit: a stale version or a failing
   last step leaves the profile, its contact, its reviews, replies and rating summary in place; `UserDeleteTransactionTest` pins the same for deleting a user
   (a failing account delete leaves the provider profile). Both extend `AbstractOrchestratorTransactionTest`, which holds their shared context.

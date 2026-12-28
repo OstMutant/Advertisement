@@ -46,12 +46,12 @@ public class FeedbackCommentWriteService {
     }
 
     private void requireOwner(Long feedbackId, Long actingUserId) {
-        FeedbackDto feedback = feedbackAccessService.findFeedbackById(feedbackId)
+        FeedbackDto feedback = feedbackAccessService.findFeedbackByIdForWrite(feedbackId)
                 .orElseThrow(() -> new NoSuchElementException("Feedback " + feedbackId + NOT_FOUND_SUFFIX));
         if (feedback.entityType() != EntityType.PROVIDER_PROFILE) {
             throw new AccessDeniedException("Feedback " + feedbackId + " is not attached to a provider profile");
         }
-        ProviderProfileDto profile = providerProfileReadService.findById(feedback.entityId())
+        ProviderProfileDto profile = providerProfileReadService.findByIdForWrite(feedback.entityId())
                 .orElseThrow(() -> new NoSuchElementException("ProviderProfile " + feedback.entityId() + NOT_FOUND_SUFFIX));
         if (!authorizationService.isOwner(actingUserId, profile.getActorId())) {
             throw new AccessDeniedException("User " + actingUserId + " is not the owner of provider profile " + profile.getActorId());
@@ -60,7 +60,7 @@ public class FeedbackCommentWriteService {
 
     private void requireCommentAuthor(Long commentId, Long actingUserId) {
         actorLookupService.requireActive(actingUserId);
-        FeedbackCommentDto comment = feedbackAccessService.findCommentById(commentId)
+        FeedbackCommentDto comment = feedbackAccessService.findCommentByIdForWrite(commentId)
                 .orElseThrow(() -> new NoSuchElementException("FeedbackComment " + commentId + NOT_FOUND_SUFFIX));
         if (!comment.authorId().equals(actingUserId)) {
             throw new AccessDeniedException("User " + actingUserId + " is not the author of comment " + commentId);

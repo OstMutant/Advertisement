@@ -6,12 +6,18 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.ost.integrationtests.support.AbstractRestApiScenarioTest;
 import org.ost.integrationtests.support.JsonScenarioUtils;
+import org.ost.integrationtests.support.OverlappingTransactions;
 import org.ost.integrationtests.support.PassIssuerStub;
 import org.ost.integrationtests.support.RestApiTestAutoConfig;
 import org.ost.integrationtests.support.RestApiTestStack;
 import org.ost.orchestrator.services.ActorIdentityService;
 import org.ost.orchestrator.services.AdvertisementRestoreService;
+import org.ost.orchestrator.services.AdvertisementSaveService;
 import org.ost.orchestrator.services.AuditQueryService;
+import org.ost.orchestrator.spi.CredentialScopeHook;
+import org.ost.platform.advertisement.dto.AdvertisementSaveDto;
+import org.ost.platform.advertisement.model.AdKind;
+import org.ost.platform.core.TooManyAttemptsException;
 import org.ost.platform.core.model.ActionType;
 import org.ost.platform.core.model.EntityType;
 import org.ost.platform.user.model.Role;
@@ -20,18 +26,16 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.PlatformTransactionManager;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.ost.integrationtests.support.PassIssuerStub.ISSUER;
@@ -42,7 +46,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** The daily limits of a delegated pass over the real REST chain and the counters in the database: three advertisements created and two deleted per account, two provider profiles created and five deleted. */
+/** The daily limits of a delegated pass over the real REST chain and the counters in the database: three advertisements created and two deleted per account, two provider profiles created and five deleted; the race of two creations calls the save service. */
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @SpringBootTest(classes = RestApiTestStack.class, properties = {
         "marketplace.registration.max-per-hour=100000",
@@ -68,6 +72,8 @@ class RestAssistantLimitTest extends AbstractRestApiScenarioTest {
     @Autowired private JdbcClient database;
     @Autowired private AdvertisementRestoreService restoreService;
     @Autowired private AuditQueryService auditQueryService;
+    @Autowired private AdvertisementSaveService advertisementSaveService;
+    @Autowired private PlatformTransactionManager transactionManager;
 
     @DynamicPropertySource
     static void passSettings(DynamicPropertyRegistry registry) {
@@ -185,16 +191,18 @@ class RestAssistantLimitTest extends AbstractRestApiScenarioTest {
     void parallelCreations_neverPassTheLimit() throws Exception {
         RegisteredUser user = registerUserAndIssueApiKey("Parallel");
         String pass = pass(user, "assistant-one");
-        Callable<Integer> create = () -> perform(advertisement(ADVERTISEMENT), pass).andReturn().getResponse().getStatus();
+        create(pass);
+        create(pass);
+        // Over HTTP the second request would wait on the write counter of the request filter, not on the assistant limit.
+        Runnable createInService = () -> runAs(user.id(), List.of(new SimpleGrantedAuthority(CredentialScopeHook.DELEGATED_PASS_AUTHORITY)),
+                () -> advertisementSaveService.save(new AdvertisementSaveDto(null, "Plumbing", "Fast", AdKind.OFFER, Set.of(), null, null),
+                        user.id(), ref -> null));
 
-        List<Integer> statuses = new ArrayList<>();
-        try (ExecutorService pool = Executors.newFixedThreadPool(6)) {
-            for (Future<Integer> answer : pool.invokeAll(List.of(create, create, create, create, create, create))) {
-                statuses.add(answer.get());
-            }
-        }
+        OverlappingTransactions.Outcome outcome = OverlappingTransactions.run(transactionManager, database, createInService, createInService);
 
-        assertThat(statuses).containsExactlyInAnyOrder(201, 201, 201, 429, 429, 429);
+        assertThat(outcome.secondWasBlocked()).isTrue();
+        assertThat(outcome.first()).isNull();
+        assertThat(outcome.second()).isInstanceOf(TooManyAttemptsException.class);
         assertThat(advertisementsOf(user)).isEqualTo(3);
     }
 

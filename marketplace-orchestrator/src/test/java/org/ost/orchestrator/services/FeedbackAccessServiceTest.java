@@ -7,6 +7,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.ost.platform.audit.spi.AuditPort;
 import org.ost.platform.core.ComponentFactory;
+import org.ost.platform.core.OptionalComponentUnavailableException;
 import org.ost.platform.core.model.EntityType;
 import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.feedback.dto.FeedbackDto;
@@ -25,6 +26,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doAnswer;
@@ -32,7 +34,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Unit tests for {@link FeedbackAccessService}: a read falls back to an empty result when the feedback starter is absent. */
+/** Unit tests for {@link FeedbackAccessService}: without the feedback starter a read falls back to an empty result and a write lookup fails as unavailable. */
 @ExtendWith(MockitoExtension.class)
 class FeedbackAccessServiceTest {
 
@@ -130,5 +132,13 @@ class FeedbackAccessServiceTest {
         FeedbackAccessService.ModerationQueuePage page = service.findModerationQueue(10L, ModerationQueueFilterDto.empty(), Sort.unsorted(), 0, 20);
 
         assertThat(page.items()).singleElement().extracting(ModerationQueueItemDto::getAuthorName).isNull();
+    }
+    @Test
+    void writeLookups_portAbsent_failAsUnavailable() {
+        when(feedbackPortFactory.get()).thenThrow(OptionalComponentUnavailableException.class);
+
+        assertThatThrownBy(() -> service.findFeedbackByIdForWrite(1L)).isInstanceOf(OptionalComponentUnavailableException.class);
+        assertThatThrownBy(() -> service.findCommentByIdForWrite(1L)).isInstanceOf(OptionalComponentUnavailableException.class);
+        assertThatThrownBy(() -> service.findCommentByFeedbackForWrite(1L)).isInstanceOf(OptionalComponentUnavailableException.class);
     }
 }

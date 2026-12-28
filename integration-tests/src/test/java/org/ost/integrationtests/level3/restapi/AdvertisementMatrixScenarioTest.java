@@ -588,9 +588,7 @@ class AdvertisementMatrixScenarioTest extends AbstractRestApiScenarioTest {
                                 {"title":"Patched"}"""))
                 .andExpect(status().isUnsupportedMediaType())
                 .andReturn().getResponse().getHeader("Accept-Patch");
-        if (acceptPatch != null) {
-            assertThat(acceptPatch).contains(MERGE_PATCH);
-        }
+        assertThat(acceptPatch).contains(MERGE_PATCH);
     }
 
     @Test

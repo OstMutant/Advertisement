@@ -209,7 +209,7 @@ public class FeedbackApiController {
     }
 
     private FeedbackCommentDto existingReply(Long feedbackId) {
-        return feedbackAccessService.findCommentByFeedback(feedbackId)
+        return feedbackAccessService.findCommentByFeedbackForWrite(feedbackId)
                 .orElseThrow(() -> new NoSuchElementException("Reply to feedback " + feedbackId + " not found"));
     }
 

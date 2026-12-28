@@ -74,7 +74,7 @@ public class AdvertisementMediaService {
 
     public void delete(@NonNull Long actingUserId, @NonNull Long adId, @NonNull Long attachmentId) {
         requireCanEdit(actingUserId, adId);
-        boolean belongs = attachmentMediaService.getByEntityId(EntityType.ADVERTISEMENT, adId).stream()
+        boolean belongs = attachmentMediaService.getByEntityIdForWrite(EntityType.ADVERTISEMENT, adId).stream()
                 .anyMatch(item -> item.id().equals(attachmentId));
         if (!belongs) {
             throw new NoSuchElementException("Attachment " + attachmentId + " not found on advertisement " + adId);
@@ -87,13 +87,17 @@ public class AdvertisementMediaService {
         publicContentCacheInvalidator.changed(new EntityRef(EntityType.ADVERTISEMENT, adId));
     }
 
-    private AdvertisementInfoDto requireExists(Long adId) {
-        return advertisementReadService.findById(adId)
-                .orElseThrow(() -> new NoSuchElementException("Advertisement " + adId + " not found"));
+    private void requireExists(Long adId) {
+        advertisementReadService.findById(adId).orElseThrow(() -> notFound(adId));
     }
 
     private void requireCanEdit(Long actingUserId, Long adId) {
-        authorizationService.requireCanOperate(actingUserId, requireExists(adId).getOwnerUserId());
+        AdvertisementInfoDto ad = advertisementReadService.findByIdForWrite(adId).orElseThrow(() -> notFound(adId));
+        authorizationService.requireCanOperate(actingUserId, ad.getOwnerUserId());
+    }
+
+    private static NoSuchElementException notFound(Long adId) {
+        return new NoSuchElementException("Advertisement " + adId + " not found");
     }
 
     private void requireRoomFor(Long adId, int newItems) {

@@ -6,6 +6,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.ost.platform.core.ComponentFactory;
+import org.ost.platform.core.OptionalComponentUnavailableException;
 import org.ost.platform.core.model.EntityType;
 import org.ost.platform.promotion.dto.PromotionPlacementDto;
 import org.ost.platform.promotion.model.PromotionReason;
@@ -21,11 +22,13 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Unit tests for the list reads of {@link ProviderProfileReadService}: the promotion scope reaches the port and the promotion order never does. */
+/** Unit tests for {@link ProviderProfileReadService}: the promotion scope reaches the port, the promotion order never does, and a write lookup fails as unavailable without the starter. */
 @ExtendWith(MockitoExtension.class)
 class ProviderProfileReadServiceTest {
 
@@ -39,7 +42,14 @@ class ProviderProfileReadServiceTest {
     @BeforeEach
     void setUp() {
         service = new ProviderProfileReadService(portFactory, promotionCatalogService);
-        when(portFactory.findIfAvailable()).thenReturn(Optional.of(port));
+        lenient().when(portFactory.findIfAvailable()).thenReturn(Optional.of(port));
+    }
+
+    @Test
+    void findByIdForWrite_starterAbsent_failsAsUnavailable() {
+        when(portFactory.get()).thenThrow(OptionalComponentUnavailableException.class);
+
+        assertThatThrownBy(() -> service.findByIdForWrite(7L)).isInstanceOf(OptionalComponentUnavailableException.class);
     }
 
     @Test

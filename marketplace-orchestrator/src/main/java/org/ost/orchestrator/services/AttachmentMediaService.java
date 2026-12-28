@@ -34,6 +34,11 @@ public class AttachmentMediaService {
                 .orElse(List.of());
     }
 
+    /** The lookup of a write path: without the attachment starter it fails as unavailable instead of answering empty. */
+    public List<AttachmentItemDto> getByEntityIdForWrite(@NonNull EntityType entityType, @NonNull Long entityId) {
+        return attachmentPortFactory.get().getByEntityId(entityType, entityId);
+    }
+
     public List<AttachmentItemDto> getByEntityAndUrls(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull String[] urls) {
         return attachmentPortFactory.findIfAvailable()
                 .map(p -> p.getByEntityAndUrls(entityType, entityId, urls))
