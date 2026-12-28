@@ -9,7 +9,7 @@
  * Uses: @playwright/test (expect), ./_helpers (screenshot, assertRightAligned), ./filter.flow (openQueryPanel, applyFilter, clearFilter, waitForVaadin).
  * Env: None.
  * Input: required by 03-marketplace-promotion-flow.spec.js, 05-marketplace-advertisement-flow.spec.js,
- *   06-seed-filter-sort-pagination.spec.js, 07-marketplace-delete-flow.spec.js.
+ *   06-seed-filter-sort-pagination.spec.js, 07-marketplace-delete-flow.spec.js, 08-accessibility.spec.js.
  * Outputs: exports timelineRows, openTimelineTab, openTimelineFilter, closeTimelineFilter,
  *   assertTimelineHasRows, assertAllRowsHaveType, assertAllRowsHaveAction, assertActorPickerVisible,
  *   fillEntityType, fillActionType, fillActorPicker, runVerifyActorSearchLengthLimitFlow, removeActorChip,

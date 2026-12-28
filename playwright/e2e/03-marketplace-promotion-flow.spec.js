@@ -74,7 +74,7 @@ const { cardByTitle, openCardOverlay, switchToEditMode, openActivityTab, closeOv
 const { runOpenFilterPanelFlow, runFillTitleFilterFlow, runApplyFilterFlow } = require('./_flows/advertisement-filter.flow');
 const { openReferenceDataTab, findTaxons, clearTaxonFilter, assertViewOverlayHasDeletedCategory, assertActivityDiffHasStruckThroughCategory, taxonLocaleContent, categoryOverlay, categoryManagementView } = require('./_flows/category.flow');
 const { openCitiesSubTab, cityOverlay, cityManagementView } = require('./_flows/city.flow');
-const { openEntityActivity, closeEntityActivity, activityListIn, activityRow, activityVersion, activityChanges, activityAction, activityOverlay, activityRestoreButton } = require('./_flows/entity-activity.flow');
+const { openEntityActivity, closeEntityActivity, closeOpenEntityActivity, activityListIn, activityRow, activityVersion, activityChanges, activityAction, activityOverlay, activityRestoreButton } = require('./_flows/entity-activity.flow');
 const { confirmDeleteDialog } = require('./_flows/delete.flow');
 
 const LONG_TEST_TIMEOUT = 2 * 60 * 1000;
@@ -339,10 +339,9 @@ test.describe('Promotion flow', () => {
       await runSaveUserEditFlow(page, expect, 'restore', 'user-saved-after-restore');
     });
 
-    await test.step('Open the activity again — the newest entry shows the original name', async () => {
+    await test.step('Open the activity again — it holds three entries and the newest shows the original name', async () => {
       const activityList = await openEntityActivity(page);
-      const rowCount = await activityRow(activityList).count();
-      expect(rowCount).toBeGreaterThanOrEqual(2);
+      await expect(activityRow(activityList)).toHaveCount(3);
       await expect(activityChanges(activityRow(activityList).nth(0))).toContainText(originalName);
       await screenshot(page, 'user-activity-lists-restore-entry');
       await closeUserOverlayFromEdit(page);
@@ -573,7 +572,7 @@ test.describe('Promotion flow', () => {
       await taxonLocaleContent(categoryOverlay(page)).nth(0).getByRole('textbox', { name: /name|назва/i }).waitFor({ timeout: 5000 });
       await expect(breadcrumbBack(categoryOverlay(page))).toHaveCount(2, { timeout: 3000 });
       await openEntityActivity(page);
-      await closeEntityActivity(page, 'outer');
+      await closeOpenEntityActivity(page, 'outer');
       await expect(visibleOverlay(page)).toHaveCount(0);
       await expect(categoryManagementView(page)).toBeVisible();
       await screenshot(page, 'category-list-after-outer-breadcrumb-link');
@@ -650,7 +649,7 @@ test.describe('Promotion flow', () => {
       await taxonLocaleContent(cityOverlay(page)).nth(0).getByRole('textbox', { name: /name|назва/i }).waitFor({ timeout: 5000 });
       await expect(breadcrumbBack(cityOverlay(page))).toHaveCount(2, { timeout: 3000 });
       await openEntityActivity(page);
-      await closeEntityActivity(page, 'outer');
+      await closeOpenEntityActivity(page, 'outer');
       await expect(visibleOverlay(page)).toHaveCount(0);
       await expect(cityManagementView(page)).toBeVisible();
       await screenshot(page, 'city-list-after-outer-breadcrumb-link');
@@ -949,6 +948,7 @@ test.describe('Promotion flow', () => {
 
     await test.step('Filter by an English part of a name — the entry is found and shown in Ukrainian', async () => {
       await findTaxons(page, 'category', `${enToken} Auto`);
+      await expect(names).toHaveCount(1, { timeout: 8000 });
       await expect(names).toContainText([`${ukToken} Авто`], { timeout: 8000 });
       await screenshot(page, 'english-part-finds-category-shown-in-ukrainian', names.first());
     });
@@ -1037,6 +1037,7 @@ test.describe('Promotion flow', () => {
 
     await test.step('Filter by the full English name of one category — only that one is found, shown in Ukrainian', async () => {
       const one = await findTaxons(page, 'category', `${enToken} Zebra`);
+      await expect(taxonRows(one)).toHaveCount(1, { timeout: 8000 });
       await expect(taxonRows(one)).toContainText([`${ukToken} Авто`], { timeout: 8000 });
       await screenshot(page, 'english-name-finds-one-category-shown-in-ukrainian', taxonRows(one).first());
     });

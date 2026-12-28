@@ -9,16 +9,16 @@
  *   - "administrator filters 60 advertisements of their own -- ...": seed 5 categories, 3 cities and
  *     60 ads -> title exact (1 card) and partial (60) -> category (12) -> city (20) -> listing type
  *     within own titles (20) -> date ranges within own titles (60, then 0 at the boundaries) ->
- *     title, created and updated sorts -> pagination of 60.
+ *     title, created and updated sorts (first five rows in the API order) -> pagination of 60.
  *   - "administrator filters 60 users of their own -- ...": seed 60 users and one administrator ->
  *     e-mail exact (1), partial (60), missing (0) -> name (61) -> role USER (60) and ADMIN (1)
  *     within own names -> ID range of own first ten ids (10) -> fractional ID flagged invalid ->
- *     date ranges within own e-mails (60) -> name, e-mail, ID, role, created and updated sorts ->
- *     pagination of 60.
+ *     date ranges within own e-mails (60) -> name, e-mail, ID, role, created and updated sorts (first five
+ *     rows in the API order) -> pagination of 60.
  *   - "new administrator changes the page sizes -- ...": seed 21 ads and 21 users so every grid page is
  *     full -> change all three sizes (5/6/7) -> worker user's own grid still shows 20 -> activity
  *     (all three fields, breadcrumb chain) -> ads grid (1-5) -> users grid (1-7) -> providers field
- *     round-trips (6) -> restore -> activity (>=2 rows) -> ads and users grids (1-20) -> providers
+ *     round-trips (6) -> restore -> activity (3 rows) -> ads and users grids (1-20) -> providers
  *     field (20) -> an unsaved edit survives a trip into history and back ->
  *     a second save without closing the overlay succeeds.
  *   - "administrator filters the timeline by actors -- ...": seed 55 picker users, an actor with
@@ -56,13 +56,13 @@ async function switchToTab(page, tabName, items) {
   await items.first().waitFor({ timeout: 8000 });
 }
 
-const { issueApiKeyViaApi, postViaApi, seedUsersViaApi, seedTaxonsViaApi, seedAdvertisementsViaApi } = require('./_flows/seed.flow');
+const { issueApiKeyViaApi, postViaApi, getViaApi, seedUsersViaApi, seedTaxonsViaApi, seedAdvertisementsViaApi } = require('./_flows/seed.flow');
 const {
   openQueryPanel, clearFilter, applyFilter,
   resetDefaultSorts,
   fillText, fillNumber, fillRole, fillCategory, fillCity, fillAdKind,
   getRow,
-  verifyPagination, verifyDateRangeFilters, verifySortColumn, verifySortColumnChanges,
+  verifyPagination, verifyDateRangeFilters, verifySortColumn, verifySortColumnOrder,
   assertSortStatusLine,
 } = require('./_flows/filter.flow');
 const { changePageSizes, saveAdsPageSizeAgain, openHistory, closeHistory, restoreLatestFromActivity, getPageSizes, pageSizeField } = require('./_flows/settings.flow');
@@ -116,6 +116,18 @@ async function expectTotal(page, total) {
   await expect(paginationCount(page)).toHaveText(new RegExp(`of ${total}\\b`), { timeout: 8000 });
 }
 
+const SORTED_ROWS = 5;
+
+// The first values the API returns for the same filter and sort, in its order.
+async function apiOrder(request, apiKey, path, sort, field) {
+  const response = await getViaApi(request, apiKey, `${path}&sort=${sort}`);
+  const values = (await response.json()).slice(0, SORTED_ROWS).map(row => row[field]);
+  expect(values).toHaveLength(SORTED_ROWS);
+  return values;
+}
+
+const settingsSaved = page => notification(page).filter({ hasText: /Settings saved|Налаштування збережено/ }).first();
+
 async function registerUsers(request, users) {
   const ids = [];
   for (const user of users) ids.push((await postViaApi(request, null, '/api/users', user)).id);
@@ -156,7 +168,14 @@ test.describe('Seed data and query validation', () => {
       categoryId: categoryIds[idx % categoryIds.length],
       cityTaxonId: cityIds[idx % cityIds.length],
     }));
-    await seedAdvertisementsViaApi(request, adminKey, ads);
+    const adIds = await seedAdvertisementsViaApi(request, adminKey, ads);
+    // A later change of the second advertisement makes the update order differ from the creation order.
+    const second = await getViaApi(request, adminKey, `/api/advertisements/${adIds[1]}`);
+    const changed = await request.patch(`/api/advertisements/${adIds[1]}`, {
+      headers: { Authorization: `Bearer ${adminKey}`, 'If-Match': second.headers()['etag'], 'Content-Type': 'application/merge-patch+json' },
+      data: { description: 'Changed after the seeding, for the sort by update date.' },
+    });
+    expect(changed.ok()).toBe(true);
 
     const page = await pageAs(adminAccount);
 
@@ -209,7 +228,7 @@ test.describe('Seed data and query validation', () => {
       await clearFilter(page, ADV_BLOCK);
     });
 
-    await test.step('Filter by creation and update date — all 60 advertisements for today, none for a future start or a past end', async () => {
+    await test.step('Filter by creation and update date — all 60 advertisements between yesterday and tomorrow, none for a future start or a past end', async () => {
       await verifyDateRangeFilters(page, ADV_BLOCK, 'advertisements', SEED_COUNT, { scopeFilter: { field: 'Title', value: titlePrefix } });
     });
 
@@ -222,21 +241,27 @@ test.describe('Seed data and query validation', () => {
       });
     });
 
-    // Host clock isn't guaranteed monotonic between near-simultaneous inserts, so these check the sort control works, not which specific ad ends up first.
-    await test.step('Sort by creation date — the first advertisement differs between descending and ascending', async () => {
-      await verifySortColumnChanges(page, {
+    // The expected order is read from the API, so a host clock that jumps between inserts cannot decide the first row.
+    const listPath = `/api/advertisements?title=${encodeURIComponent(titlePrefix)}`;
+
+    await test.step('Sort by creation date — the first five advertisements follow the API order, newest and then oldest first', async () => {
+      await verifySortColumnOrder(page, {
         block: ADV_BLOCK, sortCol: 'Created At', items: adCards(page),
         values: adTitles(page),
         setup: { reset: 'Updated At', filter: { field: 'Title', value: titlePrefix } },
+        expectedDesc: await apiOrder(request, adminKey, listPath, 'createdAt,desc', 'title'),
+        expectedAsc: await apiOrder(request, adminKey, listPath, 'createdAt,asc', 'title'),
         prefix: 'advertisements',
       });
     });
 
-    await test.step('Sort by update date — the first advertisement differs between descending and ascending', async () => {
-      await verifySortColumnChanges(page, {
+    await test.step('Sort by update date — the first five advertisements follow the API order, newest and then oldest first', async () => {
+      await verifySortColumnOrder(page, {
         block: ADV_BLOCK, sortCol: 'Updated At', items: adCards(page),
         values: adTitles(page),
         setup: { reset: 'Created At', filter: { field: 'Title', value: titlePrefix } },
+        expectedDesc: await apiOrder(request, adminKey, listPath, 'updatedAt,desc', 'title'),
+        expectedAsc: await apiOrder(request, adminKey, listPath, 'updatedAt,asc', 'title'),
         prefix: 'advertisements',
       });
     });
@@ -252,13 +277,20 @@ test.describe('Seed data and query validation', () => {
 
   // ── user filters, sort, pagination ────────────────────────────────────────
 
-  test('administrator filters 60 users of their own — email, name, role and date filters, ID range, a fractional ID refused, sorting by every column, pagination', async ({ request, adminAccount, createUser, pageAs, unique }) => {
+  test('administrator filters 60 users of their own — email, name, role and date filters, ID range, a fractional ID refused, sorting by every column, pagination', async ({ request, adminKey, adminAccount, createUser, pageAs, unique }) => {
     test.setTimeout(5 * 60 * 1000);
     const { label, slug } = seedLabel(unique);
     const emailPrefix = `${slug}.user`;
     // Sequential registration keeps created_at and id in seed order for the sort checks.
     const ids = await registerUsers(request, Array.from({ length: SEED_COUNT }, (_, i) => seedUser(label, slug, 'User', i + 1)));
     await createUser({ role: 'ADMIN', name: `${label} Admin` });
+    // A later change of the second user makes the update order differ from the creation order.
+    const second = await getViaApi(request, adminKey, `/api/users/${ids[1]}`);
+    const renamed = await request.put(`/api/users/${ids[1]}`, {
+      headers: { Authorization: `Bearer ${adminKey}`, 'If-Match': second.headers()['etag'] },
+      data: { name: `${label} User 02 edited`, role: 'USER' },
+    });
+    expect(renamed.ok()).toBe(true);
 
     const page = await pageAs(adminAccount);
     const ownUsers = { field: 'Email', value: emailPrefix };
@@ -342,7 +374,7 @@ test.describe('Seed data and query validation', () => {
       await clearFilter(page, USER_BLOCK);
     });
 
-    await test.step('Filter by creation and update date — all 60 users for today, none for a future start or a past end', async () => {
+    await test.step('Filter by creation and update date — all 60 users between yesterday and tomorrow, none for a future start or a past end', async () => {
       await verifyDateRangeFilters(page, USER_BLOCK, 'users', SEED_COUNT, { scopeFilter: ownUsers });
     });
 
@@ -383,21 +415,27 @@ test.describe('Seed data and query validation', () => {
       });
     });
 
-    // Host clock isn't guaranteed monotonic between near-simultaneous inserts, so this checks the sort control works, not which specific user ends up first.
-    await test.step('Sort by creation date — the first user differs between descending and ascending', async () => {
-      await verifySortColumnChanges(page, {
+    // The expected order is read from the API, so a host clock that jumps between inserts cannot decide the first row.
+    const listPath = `/api/users?email=${encodeURIComponent(emailPrefix)}`;
+
+    await test.step('Sort by creation date — the first five users follow the API order, newest and then oldest first', async () => {
+      await verifySortColumnOrder(page, {
         block: USER_BLOCK, sortCol: 'Created At', items: userGridRows(page),
         values: userNames(page),
         setup: { reset: 'Updated At', filter: ownUsers },
+        expectedDesc: await apiOrder(request, adminKey, listPath, 'createdAt,desc', 'name'),
+        expectedAsc: await apiOrder(request, adminKey, listPath, 'createdAt,asc', 'name'),
         prefix: 'users',
       });
     });
 
-    await test.step('Sort by update date — the first user differs between descending and ascending', async () => {
-      await verifySortColumnChanges(page, {
+    await test.step('Sort by update date — the first five users follow the API order, newest and then oldest first', async () => {
+      await verifySortColumnOrder(page, {
         block: USER_BLOCK, sortCol: 'Updated At', items: userGridRows(page),
         values: userNames(page),
         setup: { reset: 'Created At', filter: ownUsers },
+        expectedDesc: await apiOrder(request, adminKey, listPath, 'updatedAt,desc', 'name'),
+        expectedAsc: await apiOrder(request, adminKey, listPath, 'updatedAt,asc', 'name'),
         prefix: 'users',
       });
     });
@@ -430,6 +468,7 @@ test.describe('Seed data and query validation', () => {
 
     await test.step('Change the three page sizes to 5, 6 and 7 and save — a success message is shown', async () => {
       await changePageSizes(page, 5, 6, 7);
+      await expect(settingsSaved(page)).toBeVisible({ timeout: 8000 });
       await screenshot(page, 'settings-page-sizes-saved');
       await closeNotification(page);
     });
@@ -502,14 +541,14 @@ test.describe('Seed data and query validation', () => {
       await restoreLatestFromActivity(page);
       await expect(activityOverlay(page)).toBeHidden();
       await expect(page.getByTestId('settings-overlay-content')).toBeVisible();
+      await expect(settingsSaved(page)).toBeVisible({ timeout: 8000 });
       await screenshot(page, 'settings-restored');
       await closeNotification(page);
     });
 
-    await test.step('Open the history again — it holds at least two entries, the change and the restore', async () => {
+    await test.step('Open the history again — it holds three entries: the creation, the change and the restore', async () => {
       await openHistory(page);
-      const activityCount = await activityRow(activityListIn(page)).count();
-      expect(activityCount).toBeGreaterThanOrEqual(2);
+      await expect(activityRow(activityListIn(page))).toHaveCount(3);
       await screenshot(page, 'settings-activity-after-restore');
     });
 
@@ -558,7 +597,7 @@ test.describe('Seed data and query validation', () => {
 
     await test.step('Save the value 15 — a success message is shown', async () => {
       await visibleOverlay(page).getByRole('button', { name: /зберегти|save/i }).click();
-      await notification(page).first().waitFor({ timeout: 8000 });
+      await expect(settingsSaved(page)).toBeVisible({ timeout: 8000 });
       await screenshot(page, 'settings-size-15-saved');
       await closeNotification(page);
     });
@@ -606,7 +645,7 @@ test.describe('Seed data and query validation', () => {
       await fillActorPicker(page, actor.name, { narrowTo: pickerPrefix });
       await applyFilter(page, TIMELINE_BLOCK);
       await expectTotal(page, ACTOR_ROWS);
-      expect(await actorChipCount(page)).toBe(1);
+      await expect.poll(() => actorChipCount(page)).toBe(1);
       await screenshot(page, 'timeline-filtered-by-actor');
     });
 
@@ -650,7 +689,7 @@ test.describe('Seed data and query validation', () => {
       await clearFilter(page, TIMELINE_BLOCK);
       await fillActorPicker(page, actor.name, { useSearch: true });
       await fillActorPicker(page, maxActor.name, { useSearch: true });
-      expect(await actorChipCount(page)).toBe(2);
+      await expect.poll(() => actorChipCount(page)).toBe(2);
       await applyFilter(page, TIMELINE_BLOCK);
       await expectTotal(page, ACTOR_ROWS + REGISTRATION_ROWS);
       await screenshot(page, 'timeline-filtered-by-two-actors');
@@ -658,7 +697,7 @@ test.describe('Seed data and query validation', () => {
 
     await test.step('Remove the second actor chip — one chip and the entries of the first actor only', async () => {
       await removeActorChip(page, maxActor.name);
-      expect(await actorChipCount(page)).toBe(1);
+      await expect.poll(() => actorChipCount(page)).toBe(1);
       await applyFilter(page, TIMELINE_BLOCK);
       await expectTotal(page, ACTOR_ROWS);
       await screenshot(page, 'timeline-second-actor-chip-removed');

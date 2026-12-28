@@ -27,8 +27,8 @@
  *   response is shown indented. The sixth runs both pages with a plain user and with a moderator whose e-mail and password
  *   are typed in the Administrator account block and asserts nothing failed, the flows that need an administrator are
  *   skipped, and the administrator note names the account and those flows. The whole file skips
- *   itself when the page answers 404 or does not contain the run button (a stack deployed without
- *   --dev-tools).
+ *   itself when neither the runner page nor its Postman collection is served (a stack deployed without
+ *   --dev-tools) and fails when only one of the two is.
  * Usage: run via the Playwright test runner -- `bash playwright/run.sh 11-api-flow-runner --ux`
  *   after `bash scripts/deploy-and-run.sh --reset-only-db --dev-tools`, or as part of the full e2e
  *   suite (`bash playwright/run.sh e2e --ux`).
@@ -63,8 +63,12 @@ const adminNote = page => page.getByRole('status', { name: 'Administrator note' 
 test.describe('Runner pages for the API flows', () => {
 
   test.beforeEach(async ({ request }) => {
-    const response = await request.get(`${PAGE_URL}index.html`);
-    test.skip(response.status() === 404 || !(await response.text()).includes('run-button'), 'dev tools are not enabled on this stack');
+    const runner = await request.get(`${PAGE_URL}index.html`);
+    const collection = await request.get(`${PAGE_URL}postman/marketplace-rest-api.postman_collection.json`);
+    const hasRunner = runner.status() === 200 && (await runner.text()).includes('run-button');
+    const hasCollection = collection.status() === 200 && (collection.headers()['content-type'] ?? '').includes('json');
+    test.skip(!hasRunner && !hasCollection, 'dev tools are not enabled on this stack');
+    expect({ hasRunner, hasCollection }).toEqual({ hasRunner: true, hasCollection: true });
   });
 
   test('developer runs the default flows on the runner page — all steps passed or skipped, one card per flow, the Authentication flow opened with its response, status code colours per class, a step click opening its request and response, Clear and selection changes asking for confirmation after a run, flows for administrators tagged, the administrator account block with empty fields', async ({ page, request }) => {
@@ -277,7 +281,7 @@ test.describe('Runner pages for the API flows', () => {
       await expect(stepsIn(flowRegion(diagram, 'Moderation'), 'skipped')).toHaveCount(moderation);
       await expect(stepsIn(diagram, 'failed')).toHaveCount(0);
       await expect(flowCard(page, 'Moderation').getByText(/^\d+ skipped$/)).toBeVisible();
-      expect(await stepsIn(diagram, 'passed').count()).toBeGreaterThan(0);
+      await expect(stepsIn(diagram, 'passed').first()).toBeVisible();
       await flowCard(page, 'Moderation').getByRole('button').click();
       await flowDetailOf(page).getByRole('list').first().getByRole('button').first().click();
       await expect(flowDetailOf(page).getByText('flow not selected')).toBeVisible();
@@ -320,7 +324,7 @@ test.describe('Runner pages for the API flows', () => {
 
   test('developer opens the tool catalog of the MCP page — one tool for every operation of the live API description, opening the page creates no account, listing reference data works without a key, reading the own user works with a pasted key and shows HTTP 401 without one, argument examples hold the right types and the Optional hint', async ({ page, request, createUser }) => {
     const mcpResponse = await request.get(`${PAGE_URL}mcp.html`);
-    test.skip(mcpResponse.status() === 404, 'the MCP page is not served by this stack');
+    expect(mcpResponse.status()).toBe(200);
     const accountRequests = [];
     const tools = page.getByTestId('tool-card');
     const panel = page.getByTestId('tool-detail');
@@ -387,7 +391,7 @@ test.describe('Runner pages for the API flows', () => {
 
   test('developer runs the default flows on the MCP page — nothing failed, every step passed or skipped, the session start answered 200, the fresh page labelled Administrator, the User, Moderator and Administrator templates switch on growing sets of flows, a step card shows its response as indented event stream', async ({ page, request }) => {
     const mcpResponse = await request.get(`${PAGE_URL}mcp.html`);
-    test.skip(mcpResponse.status() === 404, 'the MCP page is not served by this stack');
+    expect(mcpResponse.status()).toBe(200);
     const runButton = page.getByRole('button', { name: 'Run selected' });
     const diagram = diagramOf(page);
     let nodes;
@@ -446,7 +450,7 @@ test.describe('Runner pages for the API flows', () => {
       await stepNamed(diagram, 'Get my settings').click();
       const card = stepCard(page, 'Get my settings');
       await expect(card).toBeVisible();
-      await expect(card.getByText('"jsonrpc": "2.0"').last()).toBeVisible();
+      await expect(card.getByTestId('response-view').getByText('"jsonrpc": "2.0"')).toBeVisible();
       await page.keyboard.press('Escape');
       await screenshot(page, 'mcp-flow-passed');
     });
@@ -462,7 +466,7 @@ test.describe('Runner pages for the API flows', () => {
       for (const target of targets) {
         await test.step(`Run the ${target.name} page with a ${account.role.toLowerCase()} account typed in as the administrator — nothing failed, the flows for administrators are skipped, the note names the account and those flows`, async () => {
           const served = await request.get(target.url);
-          test.skip(served.status() === 404, `the ${target.name} page is not served by this stack`);
+          expect(served.status()).toBe(200);
           const collectionJson = await (await request.get(`${PAGE_URL}postman/${target.collection}.postman_collection.json`)).json();
           const gated = collectionJson.item.filter(flow => String(flow.description || '').trim().startsWith('when: adminRights=yes')).map(flow => flow.name);
           expect(gated.length).toBeGreaterThan(0);

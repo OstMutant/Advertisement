@@ -71,6 +71,7 @@ function recordNavigations(page) {
 function recordProblems(page) {
   const problems = [];
   page.on('console', message => {
+    // eslint-disable-next-line playwright/missing-playwright-await -- ConsoleMessage.type() is synchronous
     if (message.type() === 'error') problems.push(`console: ${message.text()}`);
   });
   page.on('response', response => {

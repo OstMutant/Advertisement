@@ -239,31 +239,29 @@ async function assertAbsent(expect, field) {
 
 /**
  * Asserts the given fields render top-to-bottom, in the given order.
- * A field that matches nothing is skipped (pair with assertAbsent to also require its
- * absence). Each present element must start at or below the previous present one.
+ * Every field must be visible; each must start at or below the previous one.
  * @param {import('@playwright/test').Page} page
  * @param {import('@playwright/test').Expect} expect
  * @param {import('@playwright/test').Locator[]} fields in expected top-to-bottom order.
- * @param {string} [screenshotName] when set, takes a screenshot of the last present field once every present field checks out.
+ * @param {string} [screenshotName] when set, takes a screenshot of the last field once every field checks out.
  * @returns {Promise<void>}
  */
 async function assertVerticalOrder(page, expect, fields, screenshotName) {
   let prevTop = -Infinity;
   let prevName = 'top of container';
-  let lastPresent;
+  let last;
   for (const field of fields) {
     const loc = field.first();
     const name = String(field);
-    if ((await loc.count()) === 0) continue;
     await expect(loc, `${name} is visible`).toBeVisible();
     const box = await loc.boundingBox();
     expect(box, `${name} has a bounding box`).not.toBeNull();
     expect(box.y, `${name} renders below ${prevName}`).toBeGreaterThanOrEqual(prevTop - 1);
     prevTop = box.y;
     prevName = name;
-    lastPresent = loc;
+    last = loc;
   }
-  if (screenshotName) await screenshot(page, screenshotName, lastPresent);
+  if (screenshotName) await screenshot(page, screenshotName, last);
 }
 
 // ── Image helper ──────────────────────────────────────────────────────────────
@@ -293,7 +291,9 @@ function avatarPngBuffer(seed) {
   header.writeUInt32BE(size, 4);
   header[8] = 8; // bit depth
   header[9] = 2; // colour type: RGB
+  // eslint-disable-next-line playwright/missing-playwright-await -- Array.fill, not a locator
   const row = Buffer.concat([Buffer.from([0]), ...Array(size).fill(pixel)]);
+  // eslint-disable-next-line playwright/missing-playwright-await -- Array.fill, not a locator
   const pixels = zlib.deflateSync(Buffer.concat(Array(size).fill(row)));
   const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   return Buffer.concat([signature, pngChunk('IHDR', header), pngChunk('IDAT', pixels), pngChunk('IEND', Buffer.alloc(0))]);

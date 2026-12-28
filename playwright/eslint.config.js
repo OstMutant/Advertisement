@@ -36,7 +36,7 @@ module.exports = [
     files: ['**/*.js'],
     rules: {
       ...recommended.rules,
-      'playwright/missing-playwright-await': 'error',
+      'playwright/missing-playwright-await': ['error', { includePageLocatorMethods: true }],
       'playwright/expect-expect': ['warn', { assertFunctionPatterns: ['^assert', '^verify', '^run.*Flow$', '.*ViaApi$'] }],
       'playwright/no-conditional-in-test': 'off',
       'playwright/no-skipped-test': 'off',

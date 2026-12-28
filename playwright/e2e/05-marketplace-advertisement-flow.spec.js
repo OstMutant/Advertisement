@@ -161,7 +161,9 @@ test.describe('Advertisement flow', () => {
       // Focus moved right after closing must not be pulled back by anything that runs on the later close event
       await lightboxClose(page).evaluate(close => new Promise(resolve => {
         close.closest('media-viewer').addEventListener('close', resolve, { once: true });
+        // eslint-disable-next-line playwright/missing-playwright-await -- DOM call inside page code
         close.click();
+        // eslint-disable-next-line playwright/missing-playwright-await -- DOM call inside page code
         window.__otherTile.focus();
       }));
       await expect(lightbox(page)).toBeHidden();
@@ -680,12 +682,13 @@ test.describe('Advertisement flow', () => {
       await lightbox(page).evaluate(dialog => {
         window.__marked = [];
         new MutationObserver(records => records.forEach(({ target }) => {
+          // eslint-disable-next-line playwright/missing-playwright-await -- DOM call inside page code
           if (target.getAttribute('aria-current') === 'true') window.__marked.push(target.getAttribute('aria-label'));
         })).observe(dialog, { subtree: true, attributeFilter: ['aria-current'] });
       });
       await lightboxThumb(page, 3).click();
       await expect(lightboxSlide(page, 4)).toBeInViewport({ ratio: 0.99 });
-      expect(await marked()).toEqual([labels[3]]);
+      await expect.poll(marked).toEqual([labels[3]]);
       await lightboxPlay(page, 4).click();
       await expect(lightboxIframe(page)).toHaveAttribute('src', 'https://player.vimeo.com/video/1?autoplay=1#t=30s');
     });
@@ -696,14 +699,16 @@ test.describe('Advertisement flow', () => {
       await page.keyboard.press('ArrowRight');
       await page.keyboard.press('ArrowRight');
       await expect(lightboxSlide(page, 3)).toBeInViewport({ ratio: 0.99 });
-      expect(await marked()).toEqual([labels[1], labels[2]]);
+      await expect.poll(marked).toEqual([labels[1], labels[2]]);
     });
 
     await test.step('Interrupt a jump with a swipe — the thumbnail of the slide in view is marked', async () => {
       await backToFirst();
       await lightboxThumb(page, 3).evaluate(el => { window.__lastThumb = el; });
       await lightboxSlide(page, 1).evaluate(slide => {
+        // eslint-disable-next-line playwright/missing-playwright-await -- DOM call inside page code
         window.__lastThumb.click();
+        // eslint-disable-next-line playwright/missing-playwright-await -- DOM call inside page code
         slide.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
         slide.parentElement.scrollTo({ left: slide.offsetWidth * 2, behavior: 'instant' });
       });
@@ -790,11 +795,14 @@ test.describe('Advertisement flow', () => {
       await screenshot(page, 'trunc-activity-diff-recollapsed');
     });
 
-    await test.step('Look at the card — it shows the description', async () => {
+    await test.step('Look at the card — the description is cut to three lines', async () => {
       await closeOverlayToList(page, overlay);
       const card = cardByTitle(page, TITLE);
       await expect(card).toBeVisible();
-      await expect(card.getByTestId('advertisement-card-description')).toBeVisible();
+      const description = card.getByTestId('advertisement-card-description');
+      await expect(description).toBeVisible();
+      await expect(description).toHaveCSS('-webkit-line-clamp', '3');
+      await expect.poll(() => description.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
       await screenshot(page, 'trunc-card-collapsed', card);
     });
 
@@ -913,7 +921,7 @@ test.describe('Advertisement flow', () => {
       const ukOverlay = advertisementOverlay(ukPage);
       await ukOverlay.waitFor({ timeout: 10000 });
       await assertViewOverlayHasCategories(ukPage, expect, ukOverlay, [vehicles.nameUk], 'adv-deep-link-locale-uk-category');
-      await expect(categoryChips(ukOverlay).getByRole('listitem').filter({ hasText: vehicles.nameEn })).toHaveCount(0);
+      await expect(ukOverlay).not.toContainText(vehicles.nameEn);
       await closeOverlay(ukPage);
     });
   });

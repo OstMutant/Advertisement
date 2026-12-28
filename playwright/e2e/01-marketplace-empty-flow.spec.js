@@ -15,12 +15,13 @@
  *   bash playwright/run.sh e2e --ux.
  * Uses: @playwright/test (test, expect) via ./_fixtures.
  * Env: None.
- * Input: ./_fixtures (test, expect, unique), ./_helpers (screenshot, paginationCount), ./_flows/language-switch.flow (runOpenDefaultLocaleFlow,
+ * Input: ./_fixtures (test, expect, unique, createUser), ./_flows/seed.flow (issueApiKeyViaApi, postViaApi),
+ *   ./_helpers (screenshot, paginationCount), ./_flows/language-switch.flow (runOpenDefaultLocaleFlow,
  *   runSwitchToUkrainianFlow, runSwitchToEnglishFlow), ./_flows/advertisement-filter.flow
  *   (runOpenFilterPanelFlow, runFillTitleFilterFlow, runApplyFilterFlow, runVerifyFilterStatusFlow,
  *   runClearFilterFlow, runCloseFilterPanelFlow). Holds on any database for an anonymous visitor.
- * Outputs: Playwright HTML report entries for each test; this spec never logs in or creates any
- *   entity.
+ * Outputs: Playwright HTML report entries for each test; this spec never logs in; each test creates one
+ *   user and one advertisement through the API.
  * Returns: Playwright's own pass/fail exit code convention -- 0 when every test in this file
  *   passes, non-zero otherwise.
  * ──────────────────────────────────────────────────────────────────────────── */
@@ -29,14 +30,23 @@ const { screenshot, paginationCount } = require('./_helpers');
 const { runOpenDefaultLocaleFlow, runSwitchToUkrainianFlow, runSwitchToEnglishFlow } = require('./_flows/language-switch.flow');
 const { runOpenFilterPanelFlow, runFillTitleFilterFlow, runApplyFilterFlow, runVerifyFilterStatusFlow, runClearFilterFlow, runCloseFilterPanelFlow } = require('./_flows/advertisement-filter.flow');
 const { setDateRange, queryStatusBar } = require('./_flows/filter.flow');
+const { issueApiKeyViaApi, postViaApi } = require('./_flows/seed.flow');
+
+// The list holds a card, so "no Edit, no Delete" is checked on real content.
+async function seedAdvertisement(request, createUser, unique) {
+  const key = await issueApiKeyViaApi(request, await createUser());
+  await postViaApi(request, key, '/api/advertisements', { title: unique('Visitor Ad'), description: 'Seeded for the visitor checks.', adKind: 'OFFER' });
+}
 
 test.describe('Visitor without sign-in', () => {
-  test('visitor opens the site — English language and Inter font by default, no add, edit or delete buttons, no Users or Reference Data tab', async ({ page }) => {
+  test('visitor opens the site — English language and Inter font by default, no add, edit or delete buttons, no Users or Reference Data tab', async ({ page, request, createUser, unique }) => {
+    await seedAdvertisement(request, createUser, unique);
     await runOpenDefaultLocaleFlow(page, expect);
 
     await test.step('Look at the opened page — the Inter font is used, no add, edit or delete buttons, no Users or Reference Data tab, the record count is shown', async () => {
       const appFont = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
       expect(appFont).toContain('Inter');
+      await expect(page.getByTestId('advertisement-card').first()).toBeVisible();
       await expect(page.getByRole('button', { name: /add advertisement|додати оголошення/i })).toBeHidden();
       await expect(page.getByRole('button', { name: /^(Edit|Редагувати)$/ }).first()).toBeHidden();
       await expect(page.getByRole('button', { name: /^(Delete|Видалити)$/ }).first()).toBeHidden();
@@ -46,17 +56,19 @@ test.describe('Visitor without sign-in', () => {
     });
   });
 
-  test('visitor switches the language — Ukrainian texts without admin controls, English again after switching back', async ({ page }) => {
+  test('visitor switches the language — Ukrainian texts without admin controls, English again after switching back', async ({ page, request, createUser, unique }) => {
+    await seedAdvertisement(request, createUser, unique);
     await runOpenDefaultLocaleFlow(page, expect);
 
     await test.step('Switch the site to Ukrainian — it is in Ukrainian and still has no admin controls', async () => {
       await runSwitchToUkrainianFlow(page, expect);
+      await expect(page.getByTestId('advertisement-card').first()).toBeVisible();
       await expect(page.getByRole('button', { name: /add advertisement|додати оголошення/i })).toBeHidden();
       await expect(page.getByRole('button', { name: /^(Edit|Редагувати)$/ }).first()).toBeHidden();
       await expect(page.getByRole('button', { name: /^(Delete|Видалити)$/ }).first()).toBeHidden();
       await expect(paginationCount(page)).toBeVisible();
       await expect(page.getByRole('tab', { name: 'Користувачі' }).first()).toBeHidden();
-      await expect(page.getByRole('tab', { name: 'Довідники' }).first()).toBeHidden();
+      await expect(page.getByRole('tab', { name: 'Довідник' }).first()).toBeHidden();
     });
 
     await test.step('Switch the site back to English — the page is in English again', async () => {
@@ -64,7 +76,8 @@ test.describe('Visitor without sign-in', () => {
     });
   });
 
-  test('visitor filters the advertisements by title — filter panel closes and opens with the keyboard, changed fields are highlighted, nothing found, status bar names the filter, clear, close', async ({ page, unique }) => {
+  test('visitor filters the advertisements by title — filter panel closes and opens with the keyboard, changed fields are highlighted, nothing found, status bar names the filter, clear, close', async ({ page, request, createUser, unique }) => {
+    await seedAdvertisement(request, createUser, unique);
     const title = unique('no-match');
     await runOpenDefaultLocaleFlow(page, expect);
     await runOpenFilterPanelFlow(page, expect);

@@ -20,7 +20,7 @@
  * Outputs: exports openQueryPanel, queryStatusBar, queryBlock, sortIconOf, applyFilter, clearFilter, waitForVaadin,
  *   clickSort, resetDefaultSorts, fillText, fillNumber, fillRole, fillCategory, fillCity,
  *   fillAdKind, setDateRange, getRow, goToNextPage, goToPrevPage, goToFirstPage,
- *   goToLastPage, verifyPagination, verifyDateRangeFilters, verifySortColumn, verifySortColumnChanges,
+ *   goToLastPage, verifyPagination, verifyDateRangeFilters, verifySortColumn, verifySortColumnOrder,
  *   assertSortStatusLine.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
@@ -298,7 +298,9 @@ async function setDateRange(page, block, row, startDate, endDate) {
   const pickerOf = side => queryBlock(page, block).getByTestId(`query-${row}-${side}`);
   const dispatch = (picker, date) => picker.evaluate((el, value) => {
     el.value = value;
+    // eslint-disable-next-line playwright/missing-playwright-await -- DOM call inside page code
     el.dispatchEvent(new Event('change', { bubbles: true }));
+    // eslint-disable-next-line playwright/missing-playwright-await -- DOM call inside page code
     el.dispatchEvent(new CustomEvent('value-changed', { bubbles: true, detail: { value } }));
   }, date);
   if (startDate) await dispatch(pickerOf('start'), startDate);
@@ -311,7 +313,8 @@ async function setDateRange(page, block, row, startDate, endDate) {
 async function getTotalCount(page) {
   const text = await paginationCount(page).textContent({ timeout: 5000 });
   const m = text.match(/of\s+(\d+)/);
-  return m ? parseInt(m[1], 10) : 0;
+  if (!m) throw new Error(`unrecognised pagination text: "${text}"`);
+  return parseInt(m[1], 10);
 }
 
 // ── pagination helpers ────────────────────────────────────────────────────────
@@ -425,82 +428,91 @@ async function verifySortColumn(page, {
 }
 
 /**
- * Same setup/click cycle as verifySortColumn, but for a column whose real values can be
- * non-monotonic in this environment (created_at, host clock not guaranteed monotonic between
- * near-simultaneous inserts) -- asserts only that toggling the direction actually changes the
- * first row (the sort control works), not which row ends up first.
+ * Same setup as verifySortColumn for a column whose order the caller reads elsewhere: with the column descending the
+ * first rows must equal expectedDesc, and after two sort clicks expectedAsc.
  * @param {import('@playwright/test').Page} page
- * @param {Object} params same shape as verifySortColumn, minus firstAsc/firstDesc.
+ * @param {Object} params same shape as verifySortColumn, with the two expected lists instead of firstAsc/firstDesc.
  * @param {string} params.block
  * @param {string} params.sortCol
  * @param {import('@playwright/test').Locator} params.items
  * @param {import('@playwright/test').Locator} params.values
  * @param {Object} [params.setup]
+ * @param {string[]} params.expectedDesc texts of the first values when sorted descending, in order.
+ * @param {string[]} params.expectedAsc texts of the first values when sorted ascending, in order.
  * @param {string} params.prefix
  * @returns {Promise<void>}
  */
-async function verifySortColumnChanges(page, { block, sortCol, items, values, setup, prefix }) {
+async function verifySortColumnOrder(page, { block, sortCol, items, values, setup, expectedDesc, expectedAsc, prefix }) {
   await applySortSetup(page, block, setup, items);
 
   const slug = sortCol.toLowerCase().replace(/ /g, '-');
-  const descFirst = await values.first().textContent();
+  await assertFirstValues(values, expectedDesc);
   await screenshot(page, `${prefix}-sorted-by-${slug}-descending`);
   await clickSort(page, block, sortCol, items); // DESC → NEUTRAL
   await clickSort(page, block, sortCol, items); // NEUTRAL → ASC
-  const ascFirst = values.first();
+  await assertFirstValues(values, expectedAsc);
   await screenshot(page, `${prefix}-sorted-by-${slug}-ascending`);
-  await expect(ascFirst).not.toHaveText(descFirst);
+}
+
+/** Asserts the first matches of the locator have exactly the expected texts, one by one. */
+async function assertFirstValues(values, expected) {
+  for (const [index, text] of expected.entries()) {
+    await expect(values.nth(index)).toHaveText(text, { timeout: 8000 });
+  }
 }
 
 // ── date range filter verification ───────────────────────────────────────────
 
 /**
  * Verifies created-at and updated-at date range filters for a given query block. Expects at
- * least `minCount` results for today's range and 0 for boundary dates. With `scopeFilter`, every
- * step first fills that text filter and today's range must yield exactly `minCount` results.
+ * least `minCount` results for the range from yesterday to tomorrow and 0 for boundary dates. With
+ * `scopeFilter`, every step first fills that text filter and that range must yield exactly `minCount` results.
  * @param {import('@playwright/test').Page} page
  * @param {string} block test id of the query panel.
  * @param {string} prefix screenshot name prefix.
- * @param {number} minCount minimum expected result count for today's date range, exact when scoped.
+ * @param {number} minCount minimum expected result count for that range, exact when scoped.
  * @param {Object} [options]
  * @param {{field: string, value: string}} [options.scopeFilter] text filter limiting the results to the caller's own rows.
  * @returns {Promise<void>}
  */
 async function verifyDateRangeFilters(page, block, prefix, minCount, { scopeFilter } = {}) {
-  const today = new Date().toISOString().slice(0, 10);
+  const dayFromNow = offset => new Date(Date.now() + offset * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  // A day on each side keeps rows seeded around midnight inside the range.
+  const from = dayFromNow(-1);
+  const to = dayFromNow(1);
   const scope = async () => {
     if (scopeFilter) await fillText(page, block, scopeFilter.field, scopeFilter.value);
   };
-  const expectTodayCount = async () => {
+  const expectRecentCount = async () => {
     if (scopeFilter) await expect.poll(() => getTotalCount(page), { timeout: 8000 }).toBe(minCount);
-    else expect(await getTotalCount(page)).toBeGreaterThanOrEqual(minCount);
+    else await expect.poll(() => getTotalCount(page), { timeout: 8000 }).toBeGreaterThanOrEqual(minCount);
   };
 
   await scope();
-  await setDateRange(page, block, 'created', today, today);
+  await setDateRange(page, block, 'created', from, to);
   await applyFilter(page, block);
-  await expectTodayCount();
+  await expectRecentCount();
   await screenshot(page, `${prefix}-filter-created-range`);
   await clearFilter(page, block);
 
   await scope();
-  await setDateRange(page, block, 'updated', today, today);
+  await setDateRange(page, block, 'updated', from, to);
   await applyFilter(page, block);
-  await expectTodayCount();
+  await expectRecentCount();
   await screenshot(page, `${prefix}-filter-updated-range`);
   await clearFilter(page, block);
 
   await scope();
   await setDateRange(page, block, 'created', '2099-12-31', undefined);
   await applyFilter(page, block);
-  expect(await getTotalCount(page)).toBe(0);
+  await expect.poll(() => getTotalCount(page), { timeout: 8000 }).toBe(0);
   await screenshot(page, `${prefix}-filter-created-future-start`);
   await clearFilter(page, block);
 
   await scope();
   await setDateRange(page, block, 'created', undefined, '2000-01-01');
   await applyFilter(page, block);
-  expect(await getTotalCount(page)).toBe(0);
+  await expect.poll(() => getTotalCount(page), { timeout: 8000 }).toBe(0);
   await screenshot(page, `${prefix}-filter-created-past-end`);
   await clearFilter(page, block);
 }
@@ -555,6 +567,6 @@ module.exports = {
   fillText, fillNumber, fillRole, fillCategory, fillCity, fillAdKind, setDateRange,
   getRow,
   goToNextPage, goToPrevPage, goToFirstPage, goToLastPage,
-  verifyPagination, verifyDateRangeFilters, verifySortColumn, verifySortColumnChanges,
+  verifyPagination, verifyDateRangeFilters, verifySortColumn, verifySortColumnOrder,
   assertSortStatusLine,
 };

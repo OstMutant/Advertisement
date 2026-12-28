@@ -119,6 +119,7 @@ function requestView(item, step) {
 
 function responseView(step) {
   const view = element("div", "view");
+  view.dataset.testid = "response-view";
   const body = step.response.body;
   const head = element("div", "response-head");
   head.dataset.testid = "response-head";

@@ -20,6 +20,9 @@ const { test } = require('@playwright/test');
 const { screenshot, paginationCount } = require('../_helpers');
 const { queryStatusBar } = require('./filter.flow');
 
+const titleFilterField = page => page.getByTestId('advertisement-query-block').getByRole('textbox')
+  .and(page.getByTestId('advertisement-query-block').getByPlaceholder(/title|заголовок/i));
+
 /**
  * Opens the advertisement query/filter panel by clicking the query status bar.
  * @param {import('@playwright/test').Page} page
@@ -42,7 +45,7 @@ async function runOpenFilterPanelFlow(page, expect) {
  */
 async function runFillTitleFilterFlow(page, text) {
   await test.step('Type the title into the filter — the field holds the text', async () => {
-    await page.getByTestId('advertisement-query-block').getByRole('textbox').and(page.getByTestId('advertisement-query-block').getByPlaceholder(/title|заголовок/i)).fill(text);
+    await titleFilterField(page).fill(text);
     await screenshot(page, 'filter-title-typed');
   });
 }
@@ -58,12 +61,14 @@ async function runFillTitleFilterFlow(page, text) {
  */
 async function runApplyFilterFlow(page, expect, expectResults = true) {
   await test.step('Apply the filter — the list shows the matching advertisements', async () => {
+    const typed = await titleFilterField(page).inputValue();
     await page.getByTestId('advertisement-query-block').getByRole('button', { name: /apply changes|застосувати зміни/i }).first().click();
     if (expectResults) {
       await expect(page.getByTestId('advertisement-card').first()).toBeVisible({ timeout: 8000 });
     } else {
       await expect(paginationCount(page)).toContainText('0–0', { timeout: 8000 });
     }
+    await expect(page.getByTestId('advertisement-card').filter({ hasNot: page.getByRole('heading', { name: typed }) })).toHaveCount(0, { timeout: 8000 });
     await screenshot(page, 'filter-applied-matching-list');
   });
 }
@@ -76,8 +81,12 @@ async function runApplyFilterFlow(page, expect, expectResults = true) {
  */
 async function runClearFilterFlow(page, expect) {
   await test.step('Clear the filter — the full list is back', async () => {
+    const typed = await titleFilterField(page).inputValue();
     await page.getByTestId('advertisement-query-block').getByRole('button', { name: /clear changes|очистити зміни/i }).first().click();
+    await expect(titleFilterField(page)).toHaveValue('');
+    await expect(queryStatusBar(page).first()).not.toContainText(typed);
     await expect(paginationCount(page)).toBeVisible({ timeout: 8000 });
+    await expect(paginationCount(page)).not.toContainText('0–0');
     await screenshot(page, 'filter-cleared-full-list');
   });
 }

@@ -7,13 +7,14 @@
  * Usage: None -- a library only, required by spec files (see Input).
  * Uses: @playwright/test (expect), ./filter.flow (queryStatusBar), ../_helpers (screenshot, assertComputedColor, assertRightAligned,
  *   closeNotification, accountOverlay, notification, visibleOverlay), ./entity-activity.flow (openEntityActivity,
- *   closeEntityActivity, activityRow, activityMeta, activityVersion, activityUser, activityTime, activityChanges,
+ *   closeEntityActivity, closeOpenEntityActivity, activityRow, activityMeta, activityVersion, activityUser,
+ *   activityTime, activityChanges,
  *   activityChangesItemUnchanged, activityAction).
  * Env: None.
  * Input: required by 02-marketplace-authentication-flow.spec.js, 03-marketplace-promotion-flow.spec.js,
  *   04-provider-profile-flow.spec.js, 06-seed-filter-sort-pagination.spec.js (userGridRows),
- *   07-marketplace-delete-flow.spec.js.
- * Outputs: exports closeUserOverlay, closeUserOverlayFromEdit, clearUserFilter,
+ *   07-marketplace-delete-flow.spec.js, 08-accessibility.spec.js (userGridRows).
+ * Outputs: exports closeUserOverlay, closeUserOverlayFromEdit, clearUserFilter, waitForFilteredUser,
  *   runNavigateToUsersTabFlow, runFilterUserByEmailFlow, runOpenUserViewDialogFlow,
  *   runOpenUserEditViaViewFlow, runOpenUserEditViaListFlow, runFillUserRoleFlow,
  *   runSaveUserEditFlow, runPromoteUserFlow, runVerifyOuterLinkClosesToListFlow, and the locators userGridRows, userGridRow and userGridButton.
@@ -23,7 +24,7 @@ const { test, expect } = require('@playwright/test');
 const { screenshot, assertComputedColor, assertRightAligned, accountOverlay, notification, breadcrumbBack, closeButton, cancelButton } = require('../_helpers');
 const { closeNotification, visibleOverlay, overlayCardHeader } = require('../_helpers');
 const { queryStatusBar } = require('./filter.flow');
-const { openEntityActivity, closeEntityActivity, activityRow, activityMeta, activityVersion, activityUser, activityTime, activityChanges, activityChangesItemUnchanged, activityAction } = require('./entity-activity.flow');
+const { openEntityActivity, closeEntityActivity, closeOpenEntityActivity, activityRow, activityMeta, activityVersion, activityUser, activityTime, activityChanges, activityChangesItemUnchanged, activityAction } = require('./entity-activity.flow');
 
 // Expected computed colors per role -- must match user-grid.css's role badge colors exactly.
 const ROLE_COLOR = {
@@ -297,7 +298,7 @@ async function runVerifyOuterLinkClosesToListFlow(page, expect, email, name) {
 
   await test.step('Open the activity and press the first link of the breadcrumb — the dialog closes straight to the Users list', async () => {
     await openEntityActivity(page);
-    await closeEntityActivity(page, 'outer');
+    await closeOpenEntityActivity(page, 'outer');
     await expect(visibleOverlay(page)).toHaveCount(0);
     await expect(page.getByTestId('user-list')).toBeVisible();
     await screenshot(page, 'users-list-after-outer-breadcrumb-link');
@@ -350,6 +351,7 @@ module.exports = {
   closeUserOverlay,
   closeUserOverlayFromEdit,
   clearUserFilter,
+  waitForFilteredUser,
   runNavigateToUsersTabFlow,
   runFilterUserByEmailFlow,
   runOpenUserViewDialogFlow,

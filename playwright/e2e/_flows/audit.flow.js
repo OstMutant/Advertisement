@@ -50,18 +50,9 @@ async function runVerifySettingsAfterSignupFlow(page, expect, { screenshotName, 
 
   // ads, providerProfiles, feedback are ungated (every role); users, timeline, moderation, taxon are privileged-only.
   const content = page.getByTestId('settings-overlay-content');
-  const sizeOf = key => { const field = pageSizeField(page, key); return field.inputValue(); };
-  await expect(content.getByRole('spinbutton')).toHaveCount(privileged ? 7 : 3);
-  const adsValue = await sizeOf('ads');
-  const providersValue = await sizeOf('providerProfiles');
-  const feedbackValue = await sizeOf('feedback');
-  let usersValue, timelineValue, moderationValue, taxonValue;
-  if (privileged) {
-    usersValue = await sizeOf('users');
-    timelineValue = await sizeOf('timeline');
-    moderationValue = await sizeOf('moderation');
-    taxonValue = await sizeOf('taxon');
-  }
+  const keys = ['ads', 'providerProfiles', 'feedback', ...(privileged ? ['users', 'timeline', 'moderation', 'taxon'] : [])];
+  await expect(content.getByRole('spinbutton')).toHaveCount(keys.length);
+  for (const key of keys) await expect(pageSizeField(page, key)).toHaveValue('20');
   await screenshot(page, `${screenshotName}-defaults`);
 
   // history is a nested overlay stacked over Settings now, not a tab inside it
@@ -70,15 +61,7 @@ async function runVerifySettingsAfterSignupFlow(page, expect, { screenshotName, 
   const row = activityRow(activityList).nth(0);
   await expect(activityAction(row)).toContainText(/created|створено/i);
   await expect(activityVersion(row)).toContainText('v1');
-  await expect(row).toContainText(adsValue);
-  await expect(row).toContainText(providersValue);
-  await expect(row).toContainText(feedbackValue);
-  if (privileged) {
-    await expect(row).toContainText(usersValue);
-    await expect(row).toContainText(timelineValue);
-    await expect(row).toContainText(moderationValue);
-    await expect(row).toContainText(taxonValue);
-  }
+  await expect(row).toContainText('20');
   await screenshot(page, `${screenshotName}-activity`);
   await closeHistory(page);
 

@@ -741,6 +741,9 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner))
                         .header(HttpHeaders.IF_MATCH, etagOf(owner, profileUrl)))
                 .andExpect(status().isOk());
+        mockMvc.perform(get(profileUrl).header(HttpHeaders.AUTHORIZATION, bearer(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.about").value("Experienced plumber"));
     }
 
     @Test

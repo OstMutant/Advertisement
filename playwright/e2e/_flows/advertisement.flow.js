@@ -33,7 +33,7 @@ const { test, screenshot, writeAvatarPng, closeNotification, assertCardHasText, 
 const { lightboxClose, lightboxNext, lightboxSlide, lightboxThumb, lightboxVideo } = require('./attachment.flow');
 const { selectCategoryInAdForm, assertCardHasCategories, assertViewOverlayHasCategories } = require('./category.flow');
 const { selectCityInAdForm, assertCardHasCity, assertViewOverlayHasCity } = require('./city.flow');
-const { closeEntityActivity, activityListIn, activityRow, activityMeta, activityVersion, activityUser, activityTime, activityCurrentBadge, activityChanges, activityAction, activityChangesItem, activityOverlay, activityRestoreButton } = require('./entity-activity.flow');
+const { closeEntityActivity, closeOpenEntityActivity, activityListIn, activityRow, activityMeta, activityVersion, activityUser, activityTime, activityCurrentBadge, activityChanges, activityAction, activityChangesItem, activityOverlay, activityRestoreButton } = require('./entity-activity.flow');
 const { runOpenFilterPanelFlow, runFillTitleFilterFlow, runApplyFilterFlow, runClearFilterFlow, runCloseFilterPanelFlow } = require('./advertisement-filter.flow');
 
 /**
@@ -49,6 +49,9 @@ async function selectAdKind(page, overlay, labelText) {
 }
 
 const DEFAULT_AD_KIND_LABEL = { en: 'Offer', uk: 'Пропозиція' };
+
+// Media items runCreateAdvertisementFlow adds to an advertisement.
+const CREATED_MEDIA_COUNT = 3;
 
 const AD_KIND_LABEL_TO_CLASS = {
   Offer: 'offer', 'Пропозиція': 'offer',
@@ -552,7 +555,7 @@ async function runEditAdvertisementFlow(page, expect, { originalTitle, originalD
     return viewOverlay;
   });
 
-  const galleryCount = await galleryItem(overlay).count();
+  await expect(galleryItem(overlay)).toHaveCount(CREATED_MEDIA_COUNT, { timeout: 8000 });
 
   await test.step('Delete all media and press Discard — the media come back', async () => {
     await deleteAllGalleryItems(expect, overlay);
@@ -562,20 +565,20 @@ async function runEditAdvertisementFlow(page, expect, { originalTitle, originalD
     await closeNotification(page);
     await expect(overlay.getByTestId('advertisement-overlay-field-title').getByRole('textbox')).toHaveValue(originalTitle);
     await expect(quillEditor(overlay.getByTestId('advertisement-overlay-field-description'))).toContainText(originalDescription);
-    await expect(galleryItem(overlay)).toHaveCount(galleryCount, { timeout: 8000 });
+    await expect(galleryItem(overlay)).toHaveCount(CREATED_MEDIA_COUNT, { timeout: 8000 });
     await screenshot(page, `${screenshotPrefix}-discarded-media-back`);
   });
 
   await test.step('Add a video to the gallery and press Discard — the added video is gone again', async () => {
     await addGalleryVideo(overlay, YT_URL);
-    await expect(galleryItem(overlay)).toHaveCount(galleryCount + 1, { timeout: 10000 });
+    await expect(galleryItem(overlay)).toHaveCount(CREATED_MEDIA_COUNT + 1, { timeout: 10000 });
     await screenshot(page, `${screenshotPrefix}-video-added-to-existing-media`, uploadButton(overlay));
 
     const discardBtn = overlay.getByRole('button', { name: /скинути зміни|discard changes/i }).first();
     await expect(discardBtn).toBeEnabled();
     await discardBtn.click();
     await closeNotification(page);
-    await expect(galleryItem(overlay)).toHaveCount(galleryCount, { timeout: 8000 });
+    await expect(galleryItem(overlay)).toHaveCount(CREATED_MEDIA_COUNT, { timeout: 8000 });
     await screenshot(page, `${screenshotPrefix}-discarded-added-video-gone`);
   });
 
@@ -692,7 +695,7 @@ async function runEditAdvertisementFlow(page, expect, { originalTitle, originalD
       await switchToEditMode(page, overlay);
       await expect(breadcrumbBack(overlay)).toHaveCount(2, { timeout: 3000 });
       await openActivityTab(overlay);
-      await closeEntityActivity(overlay.page(), 'outer');
+      await closeOpenEntityActivity(overlay.page(), 'outer');
       await expect(visibleOverlay(page)).toHaveCount(0);
       await expect(cardByTitle(page, newTitle).first()).toBeVisible();
       await screenshot(page, `${screenshotPrefix}-outer-link-to-list`, cardByTitle(page, newTitle).first());

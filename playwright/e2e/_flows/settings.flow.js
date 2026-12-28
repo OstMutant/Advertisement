@@ -3,8 +3,8 @@
  *   (one saved and the overlay closed, or several with an optional moderation size), a thin Settings-specific wrapper around
  *   the shared entity-activity history overlay helpers, and a by-label locator for each page size field.
  * Usage: None -- a library only, required by spec files (see Input).
- * Uses: @playwright/test (expect), ../_helpers (closeNotification, visibleOverlay), ./entity-activity.flow (openEntityActivity, closeEntityActivity,
- *   restoreFromEntityActivity).
+ * Uses: @playwright/test (expect), ../_helpers (closeNotification, visibleOverlay), ./entity-activity.flow
+ *   (openEntityActivity, closeOpenEntityActivity, restoreFromEntityActivity).
  * Env: None.
  * Input: required directly by 03-marketplace-promotion-flow.spec.js, 04-provider-profile-flow.spec.js
  *   and 06-seed-filter-sort-pagination.spec.js, and indirectly by every spec that goes through ./audit.flow.
@@ -14,7 +14,7 @@
  * ──────────────────────────────────────────────────────────────────────────── */
 const { expect } = require('@playwright/test');
 const { closeNotification, visibleOverlay, breadcrumbBack } = require('../_helpers');
-const { openEntityActivity, closeEntityActivity, restoreFromEntityActivity } = require('./entity-activity.flow');
+const { openEntityActivity, closeOpenEntityActivity, restoreFromEntityActivity } = require('./entity-activity.flow');
 
 const PAGE_SIZE_LABELS = {
   ads:              /ads per page|оголошень на сторінці/i,
@@ -125,7 +125,7 @@ async function openHistory(page) {
  */
 async function closeHistory(page, via = 'settings') {
   const mapped = { settings: 'parent', x: 'x', home: 'outer' }[via];
-  await closeEntityActivity(page, mapped);
+  await closeOpenEntityActivity(page, mapped);
 }
 
 /**

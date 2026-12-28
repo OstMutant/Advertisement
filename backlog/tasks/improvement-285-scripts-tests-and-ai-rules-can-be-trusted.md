@@ -65,7 +65,12 @@ join CI.
 │  ├─ 3.2 Integration tests: cheap password hashing in tests, kept only if a minute faster: 4.2   ✅ 2026-12-27 at least 102 s faster, full run green
 │  ├─ 3.3 Proof and records   ✅ 2026-12-27 proven by real runs; scripts/sonar ADR-001 and ADR-010, integration-tests ADR-006 changed
 │  └─ 3.4 Random failure of AttachmentGalleryTest, found by the proof run   ✅ 2026-12-27 full run green: 1534 unit and 1722 integration tests
-├─ 4. Tests that pass while the product is broken (G3, 29 findings)   ⬜
+├─ 4. Tests that pass while the product is broken (G3, 29 findings)   ✅ 5 of 5, 2026-12-28
+│  ├─ 4.1 Checks that pass with nothing on screen or nothing changed: 2.9, 2.10, 2.12, 2.19, P27, P28, 20.101, 20.105, 20.106, 20.109, 20.110, 20.211   ✅ 2026-12-28 each changed check failed on a temporary break
+│  ├─ 4.2 Checks that accept a wrong result: 2.11, 2.17, 2.18, 15.23, P22, P23, 20.102, 20.103, 20.104, 20.107, 20.108   ✅ 2026-12-28 failed on breaks; 15.23 and the retry part of 2.18 not shown, as planned
+│  ├─ 4.3 Skips instead of failures, lint, screenshot tool: 2.8, 2.16, 2.24, 15.54   ✅ 2026-12-28 shown by breaks and one screenshot call; ingress branch of 2.16 not run
+│  ├─ 4.4 Read-backs in Java scenarios: P20, P26   ✅ 2026-12-28 both scenarios failed on a break
+│  └─ 4.5 Proof and records   ✅ 2026-12-28 e2e 99 of 99, unit 1534, integration 1723, lint 0 errors, map rebuilt
 ├─ 5. Tests that pass because of how they are built (G43, 15 findings)   ⬜
 ├─ 6. AI rules that contradict each other or are stale (G13, 20 findings)   ⬜
 ├─ 7. AI context load and duplication (G15, 5 findings)   ⬜
@@ -392,6 +397,115 @@ static BeanPostProcessor cheapPasswordHashing() {
 - The source fingerprint takes every file of a module, its `*.md` files too: a documentation edit inside a module folder
   makes the next Sonar run test again. Safe, but it costs the reuse.
 
+## Step 4 plan
+
+Written on 2026-12-27, changed the same day after two plan reviews (9 points, all taken; then 4, all taken). Approved by the owner on 2026-12-27, without a commit. Paths are under `playwright/` unless said otherwise.
+If a stricter check fails because the product is wrong, the work stops and the owner is told; the product is not
+changed inside this step.
+
+**4.1 Checks that pass with nothing on screen or with nothing changed**
+- 2.9 `e2e/08-accessibility.spec.js`: before the page opens, seed one advertisement (`postViaApi`) and one category
+  (`createTaxon`); each step waits for a row of its own tab before the scan (advertisement card, `userGridRows`,
+  `timelineRows`, and in `category-management-view`, opened with `openReferenceDataTab`, a list item that has a
+  button: the empty-list message is a list item without one); the filter step searches the seeded category's name and
+  waits for its row.
+- 2.10 `e2e/_flows/advertisement.flow.js`: `CREATED_MEDIA_COUNT = 3` (what `runCreateAdvertisementFlow` adds; all four
+  callers of `runEditAdvertisementFlow` edit such an advertisement); `expect(galleryItem(overlay)).toHaveCount(...)`
+  replaces the single `count()`.
+- 2.12, 20.106 `e2e/06-seed-filter-sort-pagination.spec.js` (three save steps): expect the notification with
+  `/Settings saved|Налаштування збережено/` to be visible, take the picture, then `closeNotification`.
+- 2.19 `e2e/_flows/entity-activity.flow.js`: new `closeOpenEntityActivity` asserts the history is visible and then
+  closes it; used where the step is about closing (spec 03 two steps, spec 04 "outer breadcrumb",
+  `advertisement.flow.js` "press the outer link", `user-management.flow.js` "first link of the breadcrumb",
+  `closeHistory` in `settings.flow.js`). `closeEntityActivity` stays a no-op on a closed history, as
+  `marketplace-app` ADR-067 decides.
+- 20.109, 20.110 `e2e/_helpers.js`: `assertVerticalOrder` no longer skips a field that matches nothing (every caller
+  lists only fields it expects); its comment follows.
+- P28 `e2e/01-marketplace-empty-flow.spec.js`: each of the three tests creates an advertisement through the API first;
+  the two visitor tests wait for any card before the "no Edit, no Delete" checks (the own card may be off the first
+  page while other tests create theirs).
+- P27 `e2e/05-marketplace-advertisement-flow.spec.js`: the card description has `-webkit-line-clamp` 3 and
+  `scrollHeight > clientHeight`; the step name says so.
+- 20.211 `e2e/_flows/advertisement-filter.flow.js`: apply asserts no card without the typed title is left; clear asserts
+  the title field is empty, the status bar no longer names the title and the count is not `0–0`.
+- 20.101 spec 01: `Довідники` becomes `Довідник`.
+- 20.105 spec 05: `expect(ukOverlay).not.toContainText(vehicles.nameEn)`.
+
+**4.2 Checks that accept a wrong result**
+- 2.11 `e2e/_flows/filter.flow.js`, spec 06: `verifySortColumnChanges` becomes `verifySortColumnOrder` and gets the
+  expected order from the spec, which reads the REST list with the same filter and `sort=<field>,desc|asc` (new
+  `getViaApi` in `seed.flow.js`); the first five titles or names on screen must match it one by one. Before the page
+  opens, the second seeded advertisement (`PATCH` of its description; `seedAdvertisementsViaApi` returns the ids) and
+  the second seeded user (`PUT`, name with ` edited`) are changed through the REST API, so creation order and update
+  order differ and a screen that sorts by the other date fails.
+- 2.17 `getTotalCount` throws on a text without `of <number>` instead of returning 0.
+- 2.18 and part of 15.23, same file: the date range is yesterday to tomorrow (UTC), and all three counts use
+  `expect.poll`.
+- 15.23 the rest: `expect.poll` in spec 04 (five card orders), spec 06 (three chip counts), spec 05 (two thumbnail
+  marks); spec 11 line 280 waits for a passed step to be visible. Spec 03 line 785 stays: it asserts that a script did
+  not run, and retrying an absence proves nothing more.
+- P22 `e2e/_flows/audit.flow.js`: every page size field of a new account `toHaveValue('20')`.
+- P23 spec 04: counters before a reveal are exactly `(0)`, the administrator view after it shows phone `(1)`; a new
+  step after "each counted as a view" opens the owner's profile and expects phone `(1)` and Telegram `(1)`, and the
+  name of that test says so.
+- 20.102 spec 03: `toHaveCount(1)` before the two "only that one is found" checks.
+- 20.103 spec 03: `toHaveCount(3)` for the history after the restore (creation, rename, restore).
+- 20.107 spec 06: `toHaveCount(3)` for the settings history after the restore (creation, change, restore).
+- 20.104 `docs/api-collections/flow-runner/page/js/step-view.js`: the response block gets
+  `data-testid="response-view"`; spec 11 looks for `"jsonrpc": "2.0"` inside it only.
+- 20.108 `e2e/07-marketplace-delete-flow.spec.js`: `waitForFilteredUser(page, name)` (exported) before both uses of the
+  first Delete button.
+
+**4.3 Tests that skip instead of failing, lint and the screenshot tool**
+- 2.8 `e2e/11-api-flow-runner.spec.js`: skip only when neither the runner page (200 with `run-button`) nor its Postman
+  collection (200, JSON) is served; when one of the two is missing, fail. The three later skips on a missing `mcp.html`
+  or runner page (the same switch serves both, `docs/api-collections` records it) become `expect(status).toBe(200)`.
+- 2.16 `e2e/12-actuator.spec.js`: skip only behind the ingress (`isBehindIngress`, the one shipped setup with a separate
+  management port); otherwise health must be JSON with status UP. Header follows.
+- 15.54 `eslint.config.js`: `includePageLocatorMethods: true`. Measured today: it reports 13 places and all are false
+  (DOM calls inside page code, `Array.fill`, `message.type()`); each gets a one-line `eslint-disable-next-line` with the
+  reason. It does report a real un-awaited `click`, which passes without it.
+- 2.24 `shot.js`: a dialog that never opens prints a warning instead of being swallowed; the picture is still taken.
+
+**4.4 Read-backs in Java scenarios** (`integration-tests`, level 3 REST)
+- P20 `ProviderProfileMatrixScenarioTest.owner_restoresSnapshot_isOk`: after the restore the profile's `about` is the
+  oldest one again.
+- P26 `AuditTimelineMatrixScenarioTest`: new test, an administrator creates a provider profile and the timeline
+  filtered by that actor and entity type shows its CREATED entry with the entity id and the `about` value.
+
+**4.5 Proof**
+- ESLint: 0 errors, warnings not above `PW_LINT_MAX_WARNINGS`.
+- A stack deployed without `--dev-tools`: spec 11 is skipped, not failed (`run-all-tests` deploys like this).
+- One temporary break per finding (the guarded action left out, or its result made wrong), run in rounds on the
+  affected specs only; each changed check is seen to fail with its own message, then the break is removed. Not shown:
+  15.23 and the retry part of 2.18 (a retried read is not a stricter check, and midnight needs the clock); 2.24 is shown
+  with one `--shot` call, 15.54 was shown on 2026-12-27 with a probe on standard input. The 2.11 break is made on the
+  screen side: the expected order comes from the same server query, and server ordering is covered by Java tests.
+- `deploy-and-run.sh --reset-only-db --dev-tools`, then `playwright.sh e2e --full --ux`: green.
+- `build-and-test.sh --unit --integration --sandbox`: green.
+- Not checked: the ingress branch of 2.16 (no k8s run).
+- Texts that repeat a changed fact follow: the headers of specs 01, 08 and 11; in `filter.flow.js` the export name, the
+  old sort comment and "today's range"; comments and step names of spec 06 on sorting and "for today"; "today's range"
+  in spec 04; the export lists of `seed.flow.js`, `user-management.flow.js` and `entity-activity.flow.js`; the header
+  of spec 06 (`>=2 rows`) and its "at least two entries" step name; the lists of who uses what in `category.flow.js`,
+  `timeline.flow.js`, `user-management.flow.js` and `settings.flow.js`. Then the
+  architecture map is rebuilt (`architecture-doc.sh --no-screenshot`), it reads these headers.
+- No decision record changes: `playwright` ADR-001 (test ids), ADR-002 (no fixed waits), ADR-004 (lint) and ADR-005
+  (own data per test) hold.
+
+**4.5 Done** (2026-12-28)
+- One Java round and six browser rounds of temporary breaks: every changed check that was to be shown failed on its
+  break; the breaks were removed with `git checkout`. The first break for 2.12 did not take effect (it ran before the
+  message appeared) and was redone.
+- Without `--dev-tools` the six tests of spec 11 are skipped; with the MCP page or the Postman collection missing they
+  fail.
+- Final runs: e2e `--full` 99 of 99, unit 1534, integration 1723, lint 0 errors and 1 warning, map rebuilt.
+
+## Found while working on step 4
+- `playwright/e2e/_flows/audit.flow.js`: the check of the "created" history row after signup, `toContainText('20')`,
+  cannot fail: the row also shows its date (`d MMM yyyy, HH:mm`), and the year contains "20". Same class as P22;
+  not in the approved step 4 plan, not changed.
+
 ## Findings
 
 ### Step 1: Scripts that destroy data or report false success (G4)
@@ -628,7 +742,7 @@ and the flag lists of `.claude/rules/scripts.md` and `scripts/ci/README.md`.
   launch, 289 missing tests and tools, 290 cleanup.
 
 ## Operational notes
-- token_cost_review: 2882336
+- token_cost_review: 3563777
 - token_cost_research: n/a
 - token_cost_verification: n/a
 - review_signal_ratio: n/a
@@ -641,7 +755,7 @@ and the flag lists of `.claude/rules/scripts.md` and `scripts/ci/README.md`.
 - haiku_decomposition_used: n/a
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
-- adrs_referenced: ADR-004 (scripts/sonar), ADR-007 (integration-tests), ADR-013 (scripts), ADR-014 (scripts/ci), ADR-020 (docs/architecture/scripts), ADR-001 (scripts/sonar), ADR-010 (scripts/sonar), ADR-006 (integration-tests)
+- adrs_referenced: ADR-004 (scripts/sonar), ADR-007 (integration-tests), ADR-013 (scripts), ADR-014 (scripts/ci), ADR-020 (docs/architecture/scripts), ADR-001 (scripts/sonar), ADR-010 (scripts/sonar), ADR-006 (integration-tests), ADR-001 (playwright), ADR-002 (playwright), ADR-004 (playwright), ADR-005 (playwright), ADR-067 (marketplace-app)
 
 ### Agent calls
 - plan review of step 1 | subagent_type=plan-approval-reviewer | tokens=210240 | tool_uses=144 | duration_s=861 | mode=foreground | batch=solo
@@ -663,6 +777,9 @@ and the flag lists of `.claude/rules/scripts.md` and `scripts/ci/README.md`.
 - plan review of the step 3 record texts | subagent_type=plan-approval-reviewer | tokens=219387 | tool_uses=54 | duration_s=258 | mode=background | batch=solo
 - second plan review of the step 3 record texts | subagent_type=plan-approval-reviewer | tokens=289924 | tool_uses=50 | duration_s=n/a | mode=background | batch=solo
 - apply the three record texts | subagent_type=general-purpose | tokens=114523 | tool_uses=20 | duration_s=110 | mode=foreground | batch=solo
+- plan review of step 4 | subagent_type=plan-approval-reviewer | tokens=324778 | tool_uses=176 | duration_s=643 | mode=background | batch=solo
+- second plan review of step 4 | subagent_type=plan-approval-reviewer | tokens=356663 | tool_uses=192 | duration_s=685 | mode=background | batch=solo
+- apply the step 4 test edits | subagent_type=general-purpose | tokens=121674 | tool_uses=174 | duration_s=372 | mode=background | batch=solo
 
 ### Script/command runs
 - scripts/build-and-test.sh --unit --integration --sandbox | duration_s=649 | mode=background | result=pass (3268 tests)
@@ -707,10 +824,25 @@ and the flag lists of `.claude/rules/scripts.md` and `scripts/ci/README.md`.
 - scripts/sonar.sh with a changed Java file, then with a changed docs/api-collections page file, each stopped at its decision | duration_s=n/a | mode=foreground | result=pass ("sources differ" both times; a first attempt stopped too early, left two runs going and proved nothing)
 - SONAR_REUSE_TESTS=false scripts/sonar.sh (the scan runs its own tests) | duration_s=565 | mode=background | result=pass (tests green, full run stored, gate passed, 0 issues, coverage 82.1)
 - docs/architecture/architecture-doc.sh --no-screenshot (step 3 records) | duration_s=321 | mode=background | result=pass
+- scripts/build-and-test.sh --no-unit --integration-test ProviderProfileMatrixScenarioTest,AuditTimelineMatrixScenarioTest --skip-vaadin (two temporary breaks) | duration_s=n/a | mode=background | result=fail (expected, 2 of 81)
+- scripts/deploy-and-run.sh --reset-only-db (no developer tools) | duration_s=182 | mode=background | result=pass
+- scripts/playwright.sh, breaks round 1 (specs 01, 11) | duration_s=73 | mode=background | result=fail (expected: 3 failed, 6 skipped)
+- scripts/playwright.sh, breaks round 2 (nine specs, --full) | duration_s=876 | mode=background | result=fail (expected: 20 failed, 62 passed)
+- scripts/playwright.sh, breaks round 3 (specs 04, 06, --grep) | duration_s=121 | mode=background | result=fail (expected, 3 failed)
+- scripts/playwright.sh, breaks round 4 (specs 04, 06, --grep) | duration_s=n/a | mode=background | result=fail (expected, 2 failed)
+- scripts/playwright.sh --shot http://localhost:8081 --shot-click Filters | duration_s=13 | mode=foreground | result=pass ("no dialog opened" printed)
+- scripts/deploy-and-run.sh --reset-only-db --dev-tools | duration_s=n/a | mode=background | result=pass
+- scripts/playwright.sh, breaks round 5 (specs 06, 11, --grep) | duration_s=n/a | mode=background | result=fail (expected, 3 failed)
+- scripts/playwright.sh, breaks round 6 (spec 11, --grep) | duration_s=n/a | mode=foreground | result=fail (expected, 1 failed)
+- scripts/deploy-and-run.sh --reset-only-db --dev-tools (before the final run) | duration_s=128 | mode=background | result=pass
+- scripts/playwright.sh e2e --full --ux | duration_s=692 | mode=background | result=pass (99 tests)
+- scripts/build-and-test.sh --unit --integration --sandbox (step 4) | duration_s=512 | mode=background | result=pass (1534 unit, 1723 integration tests)
+- docs/architecture/architecture-doc.sh --no-screenshot (step 4) | duration_s=n/a | mode=background | result=pass
+- scripts/playwright.sh --lint | duration_s=17 | mode=foreground | result=pass (0 errors, 1 warning)
 
 ### Commands used
 - /record-decision | uses=1 | failed=0 | note=n/a
-- /review-plan | uses=6 | failed=0 | note=step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result
+- /review-plan | uses=7 | failed=0 | note=step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass
 
 ### Coverage
 - review | scope=task 285 step 1 plan (script defects) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=13 | rejected=0 | corrected=0 | level=n/a
@@ -725,3 +857,5 @@ and the flag lists of `.claude/rules/scripts.md` and `scripts/ci/README.md`.
 - review | scope=random failure fix in one unit test (weakly held current UI) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=2 | rejected=0 | corrected=0 | level=n/a
 - review | scope=task 285 step 3 record texts (scripts/sonar ADR-010, integration-tests ADR-006) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=7 | rejected=0 | corrected=0 | level=n/a
 - review | scope=task 285 step 3 record texts, revised (scripts/sonar ADR-001 and ADR-010, integration-tests ADR-006) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=6 | rejected=1 | corrected=0 | level=n/a
+- review | scope=improvement-285 step 4 plan | in_scope=6 | covered=5 | not_covered=1 | not_covered_list=check 6 partly (the lint claim needs a lint run) | confirmed=9 | rejected=0 | corrected=0 | level=n/a
+- review | scope=improvement-285 step 4 plan | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=4 | rejected=0 | corrected=0 | level=n/a

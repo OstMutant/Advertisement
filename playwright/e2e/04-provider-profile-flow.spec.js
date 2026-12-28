@@ -31,8 +31,9 @@
  *   - "provider owner writes, edits and deletes the single reply to a review": no add-feedback form for
  *     the owner, no composer once a reply exists, the edit form, deleting brings the Reply button back.
  *   - "user without edit rights sees no Edit button on someone else's profile": someone else's card and overlay, own card.
- *   - "user opens a provider profile by its direct address": overlay, field order, contact reveal, anonymous feedback
- *     panel, share button, sitemap.xml, crawler meta tags, card click and browser Back; a deleted category stays listed struck through.
+ *   - "user opens a provider profile by its direct address": overlay, field order, contact reveal, the owner's
+ *     view counters, anonymous feedback panel, share button, sitemap.xml, crawler meta tags, card click and
+ *     browser Back; a deleted category stays listed struck through.
  *   - "user deletes their own provider profile from the public catalog": confirm dialog, only the own
  *     card removed from the scoped catalog, empty AccountOverlay state, its flagged review and reply
  *     removed from the moderation queue with it.
@@ -62,7 +63,7 @@
 const { test, expect } = require('./_fixtures');
 const { screenshot, closeNotification, closeOverlay, assertAbsent, assertVerticalOrder, waitForOverlayClosed, assertRightAligned, accountOverlay, notification, paginationCount, visibleOverlay, breadcrumbBack, cancelButton, overlayCardHeader, categoryChips, cityChips, dismissNotification, assertInSitemap } = require('./_helpers');
 const { runOpenSettingsFlow, runCloseSettingsFlow } = require('./_flows/audit.flow');
-const { openEntityActivity, closeEntityActivity, activityRow, activityChanges } = require('./_flows/entity-activity.flow');
+const { openEntityActivity, closeEntityActivity, closeOpenEntityActivity, activityRow, activityChanges } = require('./_flows/entity-activity.flow');
 const { runNavigateToUsersTabFlow, runOpenUserEditViaListFlow, runOpenUserViewDialogFlow, closeUserOverlay } = require('./_flows/user-management.flow');
 const { confirmDeleteDialog } = require('./_flows/delete.flow');
 const { openCardOverlay, advertisementOverlay, contactPhoneButton } = require('./_flows/advertisement.flow');
@@ -579,7 +580,7 @@ test.describe('Provider Profile flow', () => {
     });
 
     await test.step('Close the history with the outer breadcrumb — the whole account window closes', async () => {
-      await closeEntityActivity(page, 'outer');
+      await closeOpenEntityActivity(page, 'outer');
       await expect(visibleOverlay(page)).toHaveCount(0);
       await screenshot(page, 'account-window-closed-from-history');
     });
@@ -640,16 +641,16 @@ test.describe('Provider Profile flow', () => {
 
     const contactsHeader = /contacts|контакти/i;
 
-    await test.step('Open the own profile in the settings — a Contacts header sits above the saved values with their view counters', async () => {
+    await test.step('Open the own profile in the settings — a Contacts header sits above the saved values, each with zero views', async () => {
       await closeOverlay(page);
       await runOpenSettingsFlow(page);
       await openProviderProfileTab(page);
 
       const counters = contactViews(accountOverlay(page));
       await expect(overlayCardHeader(counters)).toHaveText(contactsHeader);
-      await expect(counters.getByText(/^Phone: \+380507654321 \(\d+\)$/)).toBeVisible();
-      await expect(counters.getByText(/^Telegram: electro_master \(\d+\)$/)).toBeVisible();
-      await expect(counters.getByText(/^Viber: \+380509876543 \(\d+\)$/)).toBeVisible();
+      await expect(counters.getByText('Phone: +380507654321 (0)', { exact: true })).toBeVisible();
+      await expect(counters.getByText('Telegram: electro_master (0)', { exact: true })).toBeVisible();
+      await expect(counters.getByText('Viber: +380509876543 (0)', { exact: true })).toBeVisible();
       await screenshot(page, 'provider-profile-contacts-owner-view');
     });
 
@@ -697,14 +698,14 @@ test.describe('Provider Profile flow', () => {
 
     const adminPage = await pageAs(adminAccount);
 
-    await test.step('The administrator opens the owner\'s account from the Users list — the Provider Profile view shows the Contacts header with values and counters', async () => {
+    await test.step('The administrator opens the owner\'s account from the Users list — the Provider Profile view shows the Contacts header with values and one view of the phone', async () => {
       await runNavigateToUsersTabFlow(adminPage, expect);
       await runOpenUserViewDialogFlow(adminPage, owner.email);
       await openProviderProfileTab(adminPage);
 
       const counters = contactViews(accountOverlay(adminPage));
       await expect(overlayCardHeader(counters)).toHaveText(contactsHeader);
-      await expect(counters.getByText(/^Phone: \+380507654321 \(\d+\)$/)).toBeVisible();
+      await expect(counters.getByText('Phone: +380507654321 (1)', { exact: true })).toBeVisible();
       await screenshot(adminPage, 'provider-profile-contacts-admin-view');
     });
 
@@ -958,7 +959,7 @@ test.describe('Provider Profile flow', () => {
     await test.step('Sort by updated date, newest first — the re-edited master leads the four cards', async () => {
       // The default sort is updatedAt DESC, createdAt DESC, so the re-edited master is first without a click.
       await expect(updatedIcon).toHaveAttribute('aria-label', 'Descending');
-      expect(await cardOrder()).toEqual([masterId, shopTwoId, supportId, shopOneId]);
+      await expect.poll(() => cardOrder(), { timeout: 10000 }).toEqual([masterId, shopTwoId, supportId, shopOneId]);
       await screenshot(page, 'provider-catalog-sort-updated-desc');
     });
 
@@ -981,7 +982,7 @@ test.describe('Provider Profile flow', () => {
       await expect(updatedIcon).toHaveAttribute('aria-label', 'Ascending');
       await applyFilter(page, CATALOG_BLOCK);
       await expect(cards).toHaveCount(4, { timeout: 10000 });
-      expect(await cardOrder()).toEqual([shopOneId, supportId, shopTwoId, masterId]);
+      await expect.poll(() => cardOrder(), { timeout: 10000 }).toEqual([shopOneId, supportId, shopTwoId, masterId]);
       await screenshot(page, 'provider-catalog-sort-updated-asc');
     });
 
@@ -991,7 +992,7 @@ test.describe('Provider Profile flow', () => {
       await expect(updatedIcon).toHaveAttribute('aria-label', 'Descending');
       await applyFilter(page, CATALOG_BLOCK);
       await expect(cards).toHaveCount(4, { timeout: 10000 });
-      expect(await cardOrder()).toEqual([masterId, shopTwoId, supportId, shopOneId]);
+      await expect.poll(() => cardOrder(), { timeout: 10000 }).toEqual([masterId, shopTwoId, supportId, shopOneId]);
     });
 
     await test.step('Turn the Updated sort off and sort by created date, oldest first — the cards follow the creation order and the Updated icon stays off', async () => {
@@ -1008,7 +1009,7 @@ test.describe('Provider Profile flow', () => {
       await applyFilter(page, CATALOG_BLOCK);
       await expect(cards).toHaveCount(4, { timeout: 10000 });
       // createdAt ASC reproduces the creation order (shop one, support, master, shop two); master's later re-edit does not move it.
-      expect(await cardOrder()).toEqual([shopOneId, supportId, masterId, shopTwoId]);
+      await expect.poll(() => cardOrder(), { timeout: 10000 }).toEqual([shopOneId, supportId, masterId, shopTwoId]);
       await screenshot(page, 'provider-catalog-sort-created-asc');
     });
 
@@ -1017,7 +1018,7 @@ test.describe('Provider Profile flow', () => {
       await expect(createdIcon).toHaveAttribute('aria-label', 'Descending');
       await applyFilter(page, CATALOG_BLOCK);
       await expect(cards).toHaveCount(4, { timeout: 10000 });
-      expect(await cardOrder()).toEqual([shopTwoId, masterId, supportId, shopOneId]);
+      await expect.poll(() => cardOrder(), { timeout: 10000 }).toEqual([shopTwoId, masterId, supportId, shopOneId]);
       await screenshot(page, 'provider-catalog-sort-created-desc');
     });
 
@@ -1027,7 +1028,7 @@ test.describe('Provider Profile flow', () => {
       await applyFilter(page, CATALOG_BLOCK);
     });
 
-    await test.step('Filter by created and updated date ranges — today\'s range holds at least the own four profiles', async () => {
+    await test.step('Filter by created and updated date ranges — the range from yesterday to tomorrow holds at least the own four profiles', async () => {
       await verifyDateRangeFilters(page, CATALOG_BLOCK, 'provider', 4);
     });
   });
@@ -1283,6 +1284,7 @@ test.describe('Provider Profile flow', () => {
       data: { rating: 5, text: 'Sent at once' },
     })));
     const statuses = answers.map(answer => answer.status()).sort();
+    // eslint-disable-next-line playwright/missing-playwright-await -- Array.fill, not a locator
     expect(statuses).toEqual([...Array(dailyReviewLimit).fill(201), 429]);
 
     const page = await pageAs(reviewer);
@@ -1411,7 +1413,7 @@ test.describe('Provider Profile flow', () => {
     });
   });
 
-  test('user opens a provider profile by its direct address — the overlay opens with the field order, contact reveal with phone and Telegram, empty feedback panel without a form for an anonymous visitor, share button, sitemap entry, page source for search engines, card click and browser Back, a deleted category stays listed struck through', async ({ page: anonymousPage, pageAs, createUser, adminKey, request, unique }) => {
+  test('user opens a provider profile by its direct address — the overlay opens with the field order, contact reveal with phone and Telegram counted for the owner, empty feedback panel without a form for an anonymous visitor, share button, sitemap entry, page source for search engines, card click and browser Back, a deleted category stays listed struck through', async ({ page: anonymousPage, pageAs, createUser, adminKey, request, unique }) => {
     const category = await seedCategory(request, adminKey, unique, 'Electronics');
     const city = await seedCity(request, adminKey, unique, 'Lviv');
     const shop = await createOwnerWithProfile(request, createUser, profileBody({
@@ -1451,6 +1453,16 @@ test.describe('Provider Profile flow', () => {
 
     await test.step('Reveal the contacts — the phone shows in place and Telegram opens its link, each counted as a view', async () => {
       await assertContactReveal(page, contactRevealPanel(overlay), 'provider-catalog');
+    });
+
+    await test.step('The owner opens the own profile in the settings — the phone and Telegram counters show one view each', async () => {
+      const ownerPage = await pageAs(shop.owner);
+      await runOpenSettingsFlow(ownerPage);
+      await openProviderProfileTab(ownerPage);
+      const counters = contactViews(accountOverlay(ownerPage));
+      await expect(counters.getByText('Phone: +380507654321 (1)', { exact: true })).toBeVisible();
+      await expect(counters.getByText('Telegram: electro_master (1)', { exact: true })).toBeVisible();
+      await screenshot(ownerPage, 'provider-catalog-owner-counts-after-reveal');
     });
 
     await test.step('Open the same profile as an anonymous visitor — the feedback list is empty and there is no review form', async () => {

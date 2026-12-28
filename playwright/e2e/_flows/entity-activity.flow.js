@@ -9,7 +9,8 @@
  *   06-seed-filter-sort-pagination.spec.js, and
  *   indirectly by every other spec that goes through ./audit.flow, ./advertisement.flow,
  *   ./settings.flow, or ./user-management.flow, which each require this file internally.
- * Outputs: exports openEntityActivity, closeEntityActivity, restoreFromEntityActivity, and the locators activityListIn,
+ * Outputs: exports openEntityActivity, closeEntityActivity, closeOpenEntityActivity,
+ *   restoreFromEntityActivity, and the locators activityListIn,
  *   activityRow, activityMeta, activityVersion, activityUser, activityTime, activityCurrentBadge, activityChanges, activityAction,
  *   activityChangesItem, activityChangesItemUnchanged, activityValueToggle, activityOverlay, activityRestoreButton.
  * Returns: N/A
@@ -65,6 +66,21 @@ async function closeEntityActivity(page, via = 'parent') {
   if (via === 'outer') {
     await visibleOverlay(page).waitFor({ state: 'hidden', timeout: 8000 });
   }
+}
+
+/**
+ * Closes the history overlay for a step that is about closing it: fails when the overlay is not open, then closes it.
+ * Globals: none.
+ * Arguments: see the @param lines below.
+ * Outputs: none; clicks the selected close control and waits for the overlay to hide.
+ * Returns: resolves when the overlay is closed; throws when it was not open or on a timeout.
+ * @param {import('@playwright/test').Page} page
+ * @param {'parent'|'x'|'outer'} [via='parent']
+ * @returns {Promise<void>}
+ */
+async function closeOpenEntityActivity(page, via = 'parent') {
+  await expect(activityOverlay(page)).toBeVisible();
+  await closeEntityActivity(page, via);
 }
 
 /**
@@ -267,4 +283,4 @@ function activityRestoreButton(scope) {
   return scope.getByRole('button', { name: /restore this version|відновити цю версію/i });
 }
 
-module.exports = { openEntityActivity, closeEntityActivity, restoreFromEntityActivity, activityListIn, activityRow, activityMeta, activityVersion, activityUser, activityTime, activityCurrentBadge, activityChanges, activityAction, activityChangesItem, activityChangesItemUnchanged, activityValueToggle, activityOverlay, activityRestoreButton };
+module.exports = { openEntityActivity, closeEntityActivity, closeOpenEntityActivity, restoreFromEntityActivity, activityListIn, activityRow, activityMeta, activityVersion, activityUser, activityTime, activityCurrentBadge, activityChanges, activityAction, activityChangesItem, activityChangesItemUnchanged, activityValueToggle, activityOverlay, activityRestoreButton };

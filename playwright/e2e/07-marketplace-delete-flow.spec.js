@@ -42,7 +42,7 @@
 const { test, expect } = require('./_fixtures');
 const { screenshot, closeNotification, paginationCount, notification, avatarPngBuffer, YT_URL } = require('./_helpers');
 const { issueApiKeyViaApi, seedTaxonsViaApi, postViaApi, createTaxon } = require('./_flows/seed.flow');
-const { runNavigateToUsersTabFlow, runFilterUserByEmailFlow, clearUserFilter, userGridRows, userGridRow, userGridButton } = require('./_flows/user-management.flow');
+const { runNavigateToUsersTabFlow, runFilterUserByEmailFlow, clearUserFilter, waitForFilteredUser, userGridRow, userGridButton } = require('./_flows/user-management.flow');
 const { cancelDeleteDialog, confirmDeleteDialog } = require('./_flows/delete.flow');
 
 const restoreDialogButton = (page, name) => page.getByRole('dialog', { name: /^(Restore the advertisement\?|Відновити оголошення\?)$/ }).getByRole('button', { name });
@@ -301,12 +301,11 @@ test.describe('Delete flow', () => {
       await runNavigateToUsersTabFlow(page, expect);
     });
 
-    const userRows = userGridRows(page);
     const deleteBtn = () => userGridButton(page, DELETE_BUTTON).first();
 
     await test.step('Filter the list by the own email — the own row has no delete button, and deleting the own account through the API is refused', async () => {
       await runFilterUserByEmailFlow(page, adminAccount.email);
-      await userGridRow(page, adminAccount.name).waitFor({ timeout: 5000 });
+      await waitForFilteredUser(page, adminAccount.name);
       await expect(deleteBtn()).toHaveCount(0);
       await screenshot(page, 'delete-user-01-own-row-without-delete-button');
       await clearUserFilter(page);
@@ -317,7 +316,7 @@ test.describe('Delete flow', () => {
 
     await test.step('Filter the list by the email of the other user — only that user is shown', async () => {
       await runFilterUserByEmailFlow(page, target.email);
-      await userRows.first().waitFor({ timeout: 5000 });
+      await waitForFilteredUser(page, target.name);
       await screenshot(page, 'delete-user-02-filtered');
     });
 

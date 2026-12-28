@@ -1,12 +1,12 @@
 /* ── Header ──────────────────────────────────────────────────────────────────
  * Description: REST-based data-seeding helpers (via the external API, no browser needed) -- an API key
- *   for an account, a generic authenticated POST, and creators for users, taxons, advertisements and
+ *   for an account, generic authenticated POST and GET, and creators for users, taxons, advertisements and
  *   provider profiles, used to populate test data for the e2e specs and fixtures.
  * Usage: None -- a library only, required by spec files and ./_fixtures.js (see Input).
  * Uses: Playwright's APIRequestContext only.
  * Env: None.
  * Input: required by _fixtures.js and the specs that seed data over REST.
- * Outputs: exports issueApiKeyViaApi, postViaApi, createProviderProfileViaApi, seedUsersViaApi,
+ * Outputs: exports issueApiKeyViaApi, postViaApi, getViaApi, createProviderProfileViaApi, seedUsersViaApi,
  *   seedTaxonsViaApi, createTaxon, seedAdvertisementsViaApi.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
@@ -48,6 +48,19 @@ async function postViaApi(request, apiKey, path, data) {
   });
   if (!response.ok()) throw new Error(`POST ${path} failed: ${response.status()} ${await response.text()}`);
   return response.json();
+}
+
+/**
+ * Generic authenticated GET building block; returns the response, so a caller can read the body and the ETag.
+ * @param {import('@playwright/test').APIRequestContext} request
+ * @param {string|null} apiKey pass null for a public endpoint.
+ * @param {string} path
+ * @returns {Promise<import('@playwright/test').APIResponse>} the successful response
+ */
+async function getViaApi(request, apiKey, path) {
+  const response = await request.get(path, { headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : undefined });
+  if (!response.ok()) throw new Error(`GET ${path} failed: ${response.status()} ${await response.text()}`);
+  return response;
 }
 
 /**
@@ -123,20 +136,22 @@ async function createTaxon(request, adminKey, unique, type, labelEn, labelUk = l
  * @param {import('@playwright/test').APIRequestContext} request
  * @param {string} apiKey
  * @param {Array<{title: string, description: string, adKind: string, categoryId: number, cityTaxonId: number}>} ads
- * @returns {Promise<void>}
+ * @returns {Promise<number[]>} advertisement ids, one per input entry.
  */
 async function seedAdvertisementsViaApi(request, apiKey, ads) {
+  const ids = [];
   for (const ad of ads) {
-    await postViaApi(request, apiKey, '/api/advertisements', {
+    ids.push((await postViaApi(request, apiKey, '/api/advertisements', {
       title: ad.title,
       description: ad.description,
       adKind: ad.adKind,
       categoryIds: [ad.categoryId],
       cityTaxonId: ad.cityTaxonId,
-    });
+    })).id);
   }
+  return ids;
 }
 
 module.exports = {
-  issueApiKeyViaApi, postViaApi, createProviderProfileViaApi, seedUsersViaApi, seedTaxonsViaApi, createTaxon, seedAdvertisementsViaApi,
+  issueApiKeyViaApi, postViaApi, getViaApi, createProviderProfileViaApi, seedUsersViaApi, seedTaxonsViaApi, createTaxon, seedAdvertisementsViaApi,
 };
