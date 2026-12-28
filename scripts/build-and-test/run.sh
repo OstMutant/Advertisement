@@ -298,7 +298,7 @@ fi
 docker rm -f "$BUILD_CONTAINER_NAME" >/dev/null 2>&1 || true
 
 # ── Keep the build environment clean: prune dangling images (never containers/volumes --
-# those are host-wide operations, opt-in only, see scripts/CLAUDE.md) ─────────
+# those are host-wide operations, opt-in only) ───────────────────────────────
 docker image prune -f >/dev/null
 
 if [ "$BUILD_EXIT" -ne 0 ]; then

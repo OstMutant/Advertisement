@@ -57,11 +57,11 @@ Module rules files in `.claude/rules/`, each loaded when a matching file is read
 1. **Explicit over implicit:** Avoid hidden framework magic. If simple Java code works, use it.
 2. **Three layers, not two:** `marketplace-app` (UI adapter: Vaadin, auth, locale; application-shell concerns only) → `marketplace-orchestrator` (application/BFF layer: cross-domain use-case composition) → domain starters (each owns its own bounded context).
    - A domain starter must not orchestrate another domain.
-   - `marketplace-app` must not directly compose multiple domain Ports for a single application use case; that composition belongs in `marketplace-orchestrator`.
+   - `marketplace-app` calls no domain `*Port` (`ArchitectureRulesTest`): every domain call, composed or single, goes through `marketplace-orchestrator`.
    - Vaadin exists only in `marketplace-app`, and all Vaadin UI code lives there; within `marketplace-app`, UI components may freely reference each other (no ports, no hooks, no indirection needed between UI classes).
    - No single class in `marketplace-orchestrator` may depend on more than two domain `*Port` interfaces via `ComponentFactory`; split it into smaller, composed use-case services (`.claude/rules/marketplace-orchestrator.md`).
    - `marketplace-orchestrator` never touches `JdbcClient`, any `*Repository` or any `*CrudRepository`; it composes results from domain Ports only.
-3. **Strict Boundaries:** The UI layer must not call Repositories directly. Always go through a domain `*Port` (guideline 2 covers cross-domain use cases).
+3. **Strict Boundaries:** The UI layer must not call Repositories directly; it reaches a domain as guideline 2 says.
 4. **Modular Storage:** `StorageService` and its implementations live in `attachment-spring-boot-starter` (`org.ost.attachment.services`). UI components must degrade gracefully via `ObjectProvider.ifAvailable()` when the attachment starter is absent from the classpath.
 5. **Validation:** Use declarative validation rules in DTOs.
 6. **Database Changes:** Schema must only be modified via Liquibase scripts in the owning starter's `db/<name>-changelog/changes` (guideline 7).

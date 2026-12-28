@@ -93,7 +93,8 @@ unconditional rather than triggered by first noticing a choice exists.
 
 > ## ⛔ Code comments: one line or none, never a task/ticket number
 > Every code comment (production code and test code alike) is either **one line** or **not
-> written at all**. Never a multi-line block explaining background/rationale in full — that
+> written at all**. The file and function headers that `infra-doc-standards` requires are the one
+> exception to the one-line limit; the ban on task numbers holds for them too. Never a multi-line block explaining background/rationale in full — that
 > belongs in the task file, ADR, or commit message. Also never mention a task/ticket number
 > (`improvement-NNN`, etc.) inside a code comment — it looks bad and rots as tasks get renumbered
 > or archived; that traceability belongs in the commit message, not the code. Write the one-line,
@@ -125,7 +126,8 @@ unconditional rather than triggered by first noticing a choice exists.
 > afterward — review the actual diff, run the relevant tests — same as any other agent's output.
 
 ## Approval Rule
-**Every action must be approved by the user before execution — no exceptions.** This covers every
+**Every action must be approved by the user before execution; the one exception is writing the plan
+into an existing task file.** This covers every
 file-touching edit, every `Skill`/slash-command invocation, and every `Agent` dispatch (a code
 review, a script run, any subagent call) — not just multi-step technical plans — including a
 corrective action that merely fixes a mistake inside an already-approved step; a corrective fix
@@ -221,7 +223,8 @@ bookkeeping, moving a file, updating an index). Being the obvious next step is n
 permission; ask separately.
 
 Before presenting a plan for a multi-step change, first write the complete, current plan into the
-relevant `backlog/tasks/<n>.md` file — never present a plan only in chat. Update the task file
+relevant `backlog/tasks/<n>.md` file — never present a plan only in chat. A new task file goes
+through `/new-task`. Update the task file
 again every time the plan changes (new finding, scope correction), then present a short summary
 from that file for approval — never re-paraphrase the whole task back at length. Marking work done
 follows `.claude/rules/backlog-tasks.md` "Task structure tree".
@@ -288,11 +291,11 @@ CSS, page templates) is never judged low-risk by the size of its diff alone.
 
 ## Definition of Done
 A feature or fix is not complete until all of the following hold:
-- The relevant full test suite is green: `bash scripts/build-and-test.sh --unit --integration
-  --sandbox` always; the full Playwright `e2e --full --ux` scenario too whenever the
-  change touches UI-visible behavior. `bash scripts/ci.sh` (`/ci`) runs this whole chain
-  (unit → integration → e2e → Sonar) in one pass when a single command is preferred over running
-  each stage separately.
+- The relevant full test suite is green: `bash scripts/build-and-test.sh --unit --integration`
+  always; the full Playwright `e2e --full --ux` scenario too whenever the
+  change touches UI-visible behavior. `bash scripts/ci.sh` (`/ci`) runs this whole chain (every
+  stage, listed in the header of `scripts/ci/run.sh`) in one pass when a single command is preferred
+  over running each stage separately.
 - `DECISIONS.md` (the relevant module's) is updated if the change is architectural — a new
   decision, or an in-place change of an existing one with its `History` line — via `/record-decision`, not a
   hand-written entry.

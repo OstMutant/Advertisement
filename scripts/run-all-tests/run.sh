@@ -9,10 +9,8 @@
 #   applies every changelog again; only needs a full reactor build + a live app), or via `--reset`
 #   (full DB/SeaweedFS volume wipe, slower: also re-runs every Liquibase migration from scratch) when
 #   `--reset` is passed to this script -- use that only when the schema itself changed since the
-#   last run; `--reset-only-db` already gives Playwright the same guaranteed-clean *data* the
-#   original stale-state problem needed (see playwright/CLAUDE.md's own "Always deploy with
-#   --reset" rule -- this script is what actually enforces a clean-data guarantee automatically
-#   instead of relying on a human to remember, `--reset-only-db` or `--reset` either one). The two
+#   last run; `--reset-only-db` already gives Playwright clean data, so full verification runs start
+#   from the same state. The two
 #   build-and-test.sh invocations this produces (this script's own, and the one deploy-and-run.sh
 #   triggers internally) are safe to run concurrently against the shared maven-cache volume --
 #   serialized by that script's own flock, and given distinct container names to avoid a Docker
@@ -26,9 +24,8 @@
 #                               (default --reset-only-db, no scenario/--ux/--full narrowing)
 #   --unit-test <arg>          forwarded to build-and-test.sh's own --unit-test
 #   --integration-test <arg>   forwarded to build-and-test.sh's own --integration-test
-#   --sandbox                  forwarded to build-and-test.sh's own --sandbox -- this claude-dev
-#                               sandbox's Testcontainers workaround only, never needed on a real
-#                               developer machine
+#   --sandbox                  forwarded to build-and-test.sh's own --sandbox -- the Testcontainers
+#                               workaround, already on by default outside GitHub Actions
 #   --archunit-metrics         forwarded to build-and-test.sh's own --archunit-metrics -- off by
 #                               default, not part of the normal daily loop (several minutes even
 #                               on a warm build)

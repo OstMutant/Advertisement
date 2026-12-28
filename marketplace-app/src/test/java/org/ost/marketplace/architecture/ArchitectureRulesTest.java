@@ -102,7 +102,7 @@ class ArchitectureRulesTest {
     static final ArchRule ui_must_not_call_repositories_directly =
             noClasses().that().resideInAPackage("org.ost.marketplace.ui..")
                     .should().dependOnClassesThat().resideInAPackage("..repository..")
-                    .because("the UI layer must go through a *Port, never a Repository directly — "
+                    .because("the UI layer goes through marketplace-orchestrator, never a Repository directly — "
                             + "see root CLAUDE.md \"Strict Boundaries\"");
 
     @ArchTest

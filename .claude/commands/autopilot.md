@@ -59,7 +59,9 @@ Steps:
        a bad Haiku edit has no one else to catch it before the next step compiles/tests against it.
    - Do NOT stop to ask about routine follow-up steps that were implicitly part of the approved
      plan: running tests, redeploying, rerunning Playwright after a fix, writing the ADR, moving
-     the task to `completed/`. Chain them straight through.
+     the task to `completed/`. Chain them straight through. The approval of step 1 is also the yes
+     that `/record-decision` and `/sync-docs` ask for, for this run's own records and corrections;
+     the final report shows them.
    - DO still stop and ask before anything the plan didn't cover and that is genuinely
      destructive/hard-to-reverse — a schema change beyond what was scoped, a force-push, deleting
      data outside a disposable dev volume, or anything matching "Executing actions with care" in
@@ -70,28 +72,21 @@ Steps:
      preference) — but keep moving once flagged; don't stall waiting for a reply unless the
      discovery actually blocks progress.
    - `git commit` remains off-limits without the user's explicit "зроби коміт"/"commit" — this is
-     a separately hard-enforced rule in `.claude/rules.md`, backed by a real `PreToolUse:Bash` hook
-     in `.claude/settings.json` that blocks any `git commit` invocation lacking a fresh
-     `/tmp/commit-approved` marker (see `.claude/rules.md`'s "Two-call rule for any hook-gated
-     commit step"). `/autopilot` does not and cannot override it. Land the run in a "ready to
-     commit" state and say so in the final report; do not commit automatically.
-   - **Every long-running script call in an autopilot run uses `run_in_background: true` by
-     default** — this overrides `scripts/CLAUDE.md`'s normal "run synchronously so the user sees
-     streaming output" guidance, which exists for interactive sessions where someone is watching;
-     autopilot's whole premise is that no one is watching until the final report. Pair each
-     backgrounded call with a Monitor watching its log for the same success/failure markers
-     `scripts/CLAUDE.md` specifies, so a real failure is still caught immediately rather than only
-     discovered when the task-completion notification arrives.
+     a separately hard-enforced rule in `.claude/rules.md`: a `PreToolUse:Bash` hook in
+     `.claude/settings.json` blocks `git commit` and `git push` without a fresh commit request from
+     the user. `/autopilot` does not and cannot override it. Land the run in a "ready to commit"
+     state and say so in the final report; do not commit automatically.
+   - Scripts run as `.claude/rules/scripts.md`, section "Scripts", says.
    - Never sit idle waiting on a backgrounded step. The moment something is backgrounded, start
      the next independent unit of work in the same turn (write the Playwright test, a docs update,
-     read files for the next step) — always through this project's existing scripts (`./mvnw`,
-     `scripts/build-and-test.sh`, `scripts/deploy-and-run.sh`, `scripts/playwright.sh`, etc.), never
+     read files for the next step) — always through this project's existing scripts
+     (`scripts/build-and-test.sh`, `scripts/deploy-and-run.sh`, `scripts/playwright.sh`, etc.), never
      raw substitutes. Only wait/block when every remaining unit of work in the plan has a real
      dependency on the thing currently running (e.g. deploying before compile is confirmed clean,
      or running Playwright before deploy finishes) — in that case say so briefly and wait for the
      notification rather than polling.
    - **Exception — `DECISIONS.md`/ADR work is never "independent" of an already-triggered
-     `scripts/ci.sh` run.** `scripts/ci.sh` rebuilds its container via `docker build`/`COPY . .` at
+     `scripts/ci.sh` run.** `scripts/ci.sh` copies the working tree into its container at
      the moment it's triggered and has no live view of the host working tree afterward — any
      `DECISIONS.md`/`adr-index.md` edit made on the host while that run is still executing in the
      background is invisible to that same run's own `docs` stage, which then fails auditing its own
@@ -113,21 +108,19 @@ Steps:
    destructive/hard-to-reverse per the standing "Executing actions with care" bar — the same
    exception step 2 already carves out.
    **`/deep-review`'s `deep-review-orchestrator` never writes anything itself** (no `Write` tool, by
-   design) — it independently dispatches and verifies two finder lenses (`dry-kiss-yagni-reviewer`
-   + `solid-reviewer`), confirms every surviving candidate with its own fresh verifier subagent, and
-   returns a `ReportFindings` JSON payload plus prepared-but-unwritten task-file content for
-   anything genuinely new. `/autopilot` — not `/deep-review` — is what applies findings and writes
-   files here:
+   design) — it dispatches its finder lenses, confirms every surviving candidate with its own fresh
+   verifier subagent, and returns a `ReportFindings` JSON payload plus a prepared entry per finding
+   for the standing list of deferred findings. `/autopilot` — not `/deep-review` — is what applies
+   findings and writes files here:
    1. `Agent({description: "Code review", subagent_type: "deep-review-orchestrator", prompt:
       "<diff scope, or empty for uncommitted changes>"})`.
    2. Read its final result in full — do not re-derive or second-guess what it already verified;
       that is not this step's job (per `.claude/commands/deep-review.md`'s own step 2).
    3. Call `ReportFindings` with the JSON payload it returns, then apply every auto-report-bucket
       finding directly (per this step's own default-to-applying rule above).
-   4. Any prepared-but-unwritten `backlog/tasks/*.md` content: present it and, only after
-      explicit approval, write it via `Write` — never automatically, per the standing Approval
-      Rule (same rule `deep-review-orchestrator` itself is built to respect by having no `Write`
-      tool at all).
+   4. A finding not fixed in this run: present its prepared entry and, only after explicit
+      approval, append it to that list, as `.claude/rules.md` "Out-of-scope-but-valid findings"
+      says.
    5. Carry every "needs human review" (medium/low-confidence) finding into step 6's final report —
       do not silently drop it just because it wasn't auto-applied.
    "The diff looks small enough to skip this step" is exactly the judgment call this process exists
@@ -139,29 +132,23 @@ Steps:
 4. **Verify like it's going into the final report, not like a checkbox.** When the change is small
    enough that a single test layer (e.g. just unit) gives a fast, sufficient answer, run that layer
    directly via its own script. Otherwise — any change touching a repository/schema/port contract,
-   or UI-visible behavior — verify in two passes, using this project's normal Monitor+tee patterns
-   (see `scripts/CLAUDE.md`):
-   - **4a. Sonar first.** `bash scripts/ci.sh --sonar` (Sonar-only stage, fast). If it surfaces a
-     real finding (a new bug/critical-or-blocker-severity issue introduced by this run's own
-     changes), fix it in the same run before moving on — a finding already tracked by its own
-     separate, pre-existing issue (unrelated to this run's changes) stays out of scope.
-   - **4b. Sync docs.** `Skill("sync-docs")` (default: uncommitted changes) against this run's own
+   or UI-visible behavior — verify as follows, running scripts as `.claude/rules/scripts.md` says:
+   - **4a. Sync docs.** `Skill("sync-docs")` (default: uncommitted changes) against this run's own
      changes — new module, schema, SPI, or structural changes made during implementation need the
-     architecture docs/ADR-index current before the full run's own `docs` stage (see 4c) rebuilds
+     architecture docs/ADR-index current before the full run's own `docs` stage (see 4b) rebuilds
      the architecture map from them.
-   - **4c. Document architectural decisions.** Update the relevant module's `DECISIONS.md` with a
+   - **4b. Document architectural decisions.** Update the relevant module's `DECISIONS.md` with a
      new ADR if the change is architectural — same bar as `.claude/rules.md`'s "Definition of
-     Done." Must happen here, before 4d — `scripts/ci.sh` snapshots the source at trigger time
+     Done." Must happen here, before 4c — `scripts/ci.sh` snapshots the source at trigger time
      (see step 2's own exception above), so `DECISIONS.md`/`adr-index.md` must be final before
      triggering it, not edited afterward while it's already running.
-   - **4d. Then the full run.** `bash scripts/ci.sh` (no flags — unit → integration → e2e → Sonar →
-     archunit → docs in one DAG run, see `scripts/ci/README.md`). Before any Playwright run outside
-     `/ci`, always `bash scripts/deploy-and-run.sh --reset` first — never reuse whatever DB state
-     happens to be sitting around from an earlier run this session (see `playwright/CLAUDE.md`);
-     this is unconditional, not something to reach for reactively after a failure looks suspicious.
-     If a test fails, root-cause and fix it in the same run rather than reporting a partial result
-     and stopping — that's still "implementation," not a new decision point.
-   Any autonomous decision made while fixing a finding or failure in any of 4a/4b/4d gets recorded
+   - **4c. Then the full run.** `bash scripts/ci.sh` (no flags: every stage, listed in the header of
+     `scripts/ci/run.sh`). A real Sonar finding brought in by this run is fixed in the same run; one
+     already tracked stays out of scope. Database state before a Playwright run:
+     `.claude/rules/playwright.md`. If a test fails, root-cause and fix it in the same run rather
+     than reporting a partial result and stopping — that's still "implementation," not a new
+     decision point.
+   Any autonomous decision made while fixing a finding or failure in 4a or 4c gets recorded
    in the task file, not just the final report.
 
 5. **Task lifecycle.** If the task closes a backlog task, close it as

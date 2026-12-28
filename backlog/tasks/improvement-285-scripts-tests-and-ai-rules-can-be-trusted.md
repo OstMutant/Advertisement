@@ -72,7 +72,12 @@ join CI.
 │  ├─ 4.4 Read-backs in Java scenarios: P20, P26   ✅ 2026-12-28 both scenarios failed on a break
 │  └─ 4.5 Proof and records   ✅ 2026-12-28 e2e 99 of 99, unit 1534, integration 1723, lint 0 errors, map rebuilt
 ├─ 5. Tests that pass because of how they are built (G43, 15 findings)   ✅ 2026-12-28 13 done, V40 and V75 decided not to do; each changed check failed on a temporary break; unit 1536, integration 1727
-├─ 6. AI rules that contradict each other or are stale (G13, 20 findings)   ⬜
+├─ 6. AI rules that contradict each other or are stale (G13, 20 findings)   ✅ 2026-12-28, 20 of 20, staged, not committed
+│  ├─ 6.1 Running scripts and checks: 3.1, 3.4, 3.14, 3.24, 3.28   ✅ 2026-12-28, one rule for how scripts run and what CI covers
+│  ├─ 6.2 Autopilot and approval: 3.3, 3.13, 3.15, 3.25, 3.26   ✅ 2026-12-28, one autopilot approval covers its records
+│  ├─ 6.3 Layers and reference facts: 3.2, 3.19, 3.27, 3.29, 3.32   ✅ 2026-12-28, the UI reaches domains only through the orchestrator
+│  ├─ 6.4 Agents, records and comments: 3.10, 3.12, 3.16, 3.17, 3.18   ✅ 2026-12-28, the review agent prepares list entries and its record says so
+│  └─ 6.5 Proof and records   ✅ 2026-12-28, searches clean, list checks pass, architecture test 29 of 29, map fresh
 ├─ 7. AI context load and duplication (G15, 5 findings)   ⬜
 ├─ 8. AI hooks and approval gate (G14, 4 findings)   ⬜
 ├─ 9. The rule on test coverage after a bug fix: the lowest level that can see it   ⬜
@@ -85,6 +90,61 @@ join CI.
    ├─ 12.3 Attachment starter: gallery delete   ✅ 2026-12-28 404 before, 503 after
    └─ 12.4 Provider profile starter: a review edit saves nothing   ✅ 2026-12-28 unit test; unit 1541, integration 1730
 ```
+
+## Resume here
+Written for a session that has neither the earlier chat nor, possibly, the project memory.
+
+### State
+- Branch `feature/marketplace-features-2`. All finished work is committed, 5 commits ahead of origin, not pushed:
+  `bec4e0e4` (node 1), `1602a079` (node 2), `00c613d6` (node 3), `7d97b1ba` (node 4), `060613a5` (nodes 5 and 12).
+- Last full run: unit 1541, integration 1730, no failure. Last browser run (node 4): 99 of 99.
+- Node 6 is done and staged, not committed. No question waits for the owner.
+
+### Next
+- Nodes 7 to 11 ("Approach" holds what the owner already chose). The two agents changed in node 6 act only in a new
+  session.
+- Closing: a full `bash scripts/ci.sh`, `/code-review` and `/deep-review` once for the whole task (none has run), then
+  `.claude/rules/backlog-tasks.md` "Closing a task".
+- To ask before planning node 11 (an observation, not a decision): in step 2 the owner refused script tests and
+  ShellCheck in CI ("run by hand when needed"), and node 11 was decided before that.
+
+### How the owner works
+The first five points are in no rules file.
+- Answers are in Ukrainian, short, plain and concrete: what a thing is for, where it comes from, how it is now and how
+  it will be. No jargon, no apologies, no closing offers, nothing that was not asked.
+- Check that a change is needed at all before proposing it: work that no finding asks for gets refused.
+- A test written only to prove a one-time fix is removed after the proof and does not join CI. Small readability fixes
+  are kept.
+- No `@Primary` for any bean. A value is not kept in a field where a local variable does.
+- A longer timeout, an extra wait or a retry is not a fix for a failing test.
+- A plan takes the Approval Rule form of `.claude/rules.md`, is written into this file first, is reviewed by
+  `plan-approval-reviewer` before it is put to the owner, and ends with one direct question. Proposals are marked apart
+  from facts.
+- Review findings are recorded in this task; no new task is proposed for them. Nothing is added to improvement-133 or
+  improvement-223 unless the owner says so.
+- When an approved Haiku agent refuses or fails, retry once, then ask; the main model does not take over silently.
+
+### Prompt of a review agent
+Read-only, run nothing; never read, print or search `.env` files, `.claude/settings.local.json` or token files; write
+only the report, into the scratchpad; no search whose path is the repository root, none in `node_modules` or `target`;
+end with one `Coverage:` line.
+
+### Working facts
+- `--unit-test` and `--integration-test` of `build-and-test.sh` take a comma-separated list.
+- A unit test failure in one module stops the unit tests of the modules after it.
+- Temporary breaks in product code: stage the real work first, then `git restore` only the broken files.
+- A hook blocks a shell command that holds both `git` and the word for committing or pushing, even inside file text.
+- Tests of `platform-commons` logic go to `integration-tests`; its own tests add no Sonar coverage.
+
+### Outside every node, not changed
+- Revealing a contact without the contact starter answers 404; node 12 leaves it, as it reads a value.
+- The check of the "created" history row in `playwright/e2e/_flows/audit.flow.js` cannot fail ("Found while working on
+  step 4").
+- `AdvertisementAuditEnrichServiceTest` imports `AttachmentAuditPort` and does not use it.
+
+### Full history (this machine only)
+- Project memory: `/root/.claude/projects/-app/memory/`.
+- Session transcript: `/root/.claude/projects/-app/eaf56410-8b60-40db-9628-a8a6d50aae70.jsonl`.
 
 ## Step 1 plan
 
@@ -603,6 +663,158 @@ Node 12.
 - Proof: `build-and-test.sh --unit --integration --sandbox` green, architecture map rebuilt. No commit.
 - Left as it is: revealing a contact without the contact starter answers 404 "No ... contact"; it reads a value.
 
+## Step 6 plan
+Written 2026-12-28, reviewed the same day by `plan-approval-reviewer` (17 findings, all applied). All
+20 findings were checked against the current files: every one is still there. Instruction texts, two decision records,
+two script comments and one test message change. Approved by the owner 2026-12-28.
+
+**Choices in this plan** (proposals)
+1. 3.1: scripts run in the background. A foreground call ends at 10 minutes; the full browser run took 692 s.
+   `/run-all-tests --background` goes, it becomes the only way.
+2. 3.3: the one approval of `/autopilot` also covers its records and documentation corrections (`CLAUDE.md` already calls
+   it an opt-out of per-step gating).
+3. 3.24: the autopilot step "Sonar first" goes: a Sonar-only CI run tests everything itself, and the full run that follows
+   runs Sonar again.
+4. 3.25: writing the plan into an existing task file needs no approval of its own. The hook still asks for a permission
+   click on that edit; changing hooks is step 8.
+5. 3.10: the Dagu agent starts nothing and reports that the runner is down.
+6. 3.12: the review agent prepares entries for the standing list of deferred findings, not a task file per finding.
+
+**Same kind, found beside the findings** (proposed): `CLAUDE.md` guideline 3 and `marketplace-app.md` send the UI to a
+domain `*Port`, which `ArchitectureRulesTest` forbids (with 3.2); `./mvnw` and a `docker build` description in autopilot;
+two script comments pointing at `CLAUDE.md` files that do not exist; a "never run tests" section of `scripts.md` that
+`--with-tests` contradicts; two more short stage lists; overlay and view-handler instructions of `new-domain.md` naming
+methods that do not exist; a form-reset sentence of `marketplace-app.md`.
+
+**6.1 Running scripts and checks**
+- 3.1 `commands/build-and-test.md`, `deploy-and-run.md`, `playwright.md`, `sonar.md`: the step that launches the Monitor
+  and the step "Run synchronously (timeout: 600000)" become one step, the command block kept: "Run as
+  `.claude/rules/scripts.md`, section "Scripts", says: in the background, watched by Monitor". `run-all-tests.md`: the same
+  for steps 3 to 5; `[--background]` and its example go. `ci.md` steps 1 and 2: `scripts/ci.sh` runs in the background as
+  that section says; with `--foreground` it runs through `scripts/activity-monitor.sh` as the section "Local CI Runner"
+  shows, then step 5. `autopilot.md`, bullet "Every long-running script call": "Scripts run as
+  `.claude/rules/scripts.md`, section "Scripts", says."
+- 3.4 `rules/scripts.md`: the line "Plain unit tests, no Docker: `mvn ...`" and the paragraph "Raw `mvn`, no reports
+  folder" go; the heading above becomes "Via `integration-tests/run.sh` (needs a local Java install)".
+  `new-domain.md`: "Verify compilation: `bash scripts/build-and-test.sh --no-unit --no-integration`". `autopilot.md`:
+  `./mvnw` leaves the list of scripts. `rules/integration-tests.md` "Key constraints": "never inside the image build of
+  `deploy-and-run.sh --from-scratch`, only through `scripts/build-and-test.sh` or `integration-tests/run.sh`".
+- 3.14 `rules.md` "Definition of Done": `--sandbox` leaves the command. `run-all-tests.md` and the header of
+  `scripts/run-all-tests/run.sh`: "the Testcontainers workaround of `--sandbox` is on by default outside GitHub Actions".
+- 3.24 `nav/flows.md`: unit and integration tests run in parallel, deploy and Playwright beside them; the deploy row says
+  an image is built only with `--from-scratch`; the first cell of the test-loop row reads "unit and integration tests,
+  Playwright". `commands/deploy-and-run.md` line 1, the deploy row of `commands/README.md` and `rules/scripts.md`
+  "Scripts" list: the same. `rules/scripts.md` "Never run integration tests via `deploy-and-run.sh`" is renamed "Tests
+  and `deploy-and-run.sh`" and says: "`deploy-and-run.sh` runs no tests by default; `--with-tests` runs them through
+  `build-and-test.sh`. The image build of `--from-scratch` skips tests and has no Docker socket." `autopilot.md` step 4:
+  4a goes, 4b to 4d become 4a to 4c, the references follow ("(see 4b)", "before 4c", "any of 4a or 4c", "two passes"
+  goes), and 4c says: "A real Sonar finding brought in by this run is fixed in the same run; one already tracked stays
+  out of scope."
+- 3.28 `commands/ci.md`, `nav/flows.md`, `commands/README.md`, `rules/scripts.md`, `autopilot.md`, `rules.md` "Definition
+  of Done": each list of the default stages becomes "every stage, listed in the header of `scripts/ci/run.sh`".
+
+**6.2 Autopilot and approval**
+- 3.3 `autopilot.md`, after "Chain them straight through.": "The approval of step 1 is also the yes that
+  `/record-decision` and `/sync-docs` ask for, for this run's own records and corrections; the final report shows them."
+- 3.13 `autopilot.md`: the sentence that demands `--reset` before Playwright (it wipes the database volumes) becomes
+  "Database state before a Playwright run: `.claude/rules/playwright.md`." `run-all-tests.md` and the header of
+  `scripts/run-all-tests/run.sh`: the quoted "Always deploy with a clean database" rule goes; "full verification runs
+  start from cleared data" stays.
+- 3.15 `autopilot.md`: the marker path becomes "a `PreToolUse:Bash` hook blocks `git commit` and `git push` without a fresh
+  commit request from the user"; "two finder lenses (...)" becomes "its finder lenses".
+- 3.25 `rules.md` "Approval Rule", first sentence: "**Every action must be approved by the user before execution; the one
+  exception is writing the plan into an existing task file.**" After "never present a plan only in chat.": "A new task
+  file goes through `/new-task`." `rules/backlog-tasks.md` "Closing a task" opens: "When a task in `backlog/tasks/` is
+  resolved (the fix is implemented and verified) and closing it is approved, as part of the approved plan or asked
+  separately, close it in one operation; until then the report names it as waiting to be closed." The first bullet keeps
+  only "Move the file to `backlog/completed/tasks/`."
+- 3.26 `autopilot.md`: `scripts/CLAUDE.md` becomes `.claude/rules/scripts.md`; "rebuilds its container via `docker
+  build`/`COPY . .`" becomes "copies the working tree into its container". The comment of
+  `scripts/build-and-test/run.sh` about pruning loses "see scripts/CLAUDE.md".
+
+**6.3 Layers and reference facts**
+- 3.2 `new-domain.md`, section "SPI integration": "## Domain access. The UI never injects a `*Port`
+  (`ArchitectureRulesTest`): view, overlay and handlers call a service of `marketplace-orchestrator`, which composes the
+  ports; a new use case adds its service there (`.claude/rules/marketplace-orchestrator.md`)."
+  `rules/marketplace-app.md`: "Use `ComponentFactory<T>` for an optional bean, one that exists only with its starter; never
+  for a domain `*Port`, the UI calls `marketplace-orchestrator`." `CLAUDE.md` guideline 2, the bullet on composing Ports:
+  "`marketplace-app` calls no domain `*Port` (`ArchitectureRulesTest`): every domain call, composed or single, goes
+  through `marketplace-orchestrator`." Guideline 3: "The UI layer must not call Repositories directly; it reaches a
+  domain as guideline 2 says." `rules/marketplace-orchestrator.md`, the end of the first paragraph: "`marketplace-app`
+  calls no domain `*Port` itself." `ArchitectureRulesTest`, message of `ui_must_not_call_repositories_directly`: "goes
+  through marketplace-orchestrator" instead of "must go through a *Port". `marketplace-app/DECISIONS.md` ADR-033 (a name
+  drifted, the decision holds: fixed in place with `Verified`): title "Optional UI beans are obtained through
+  `ComponentFactory<T>`, never `@ConditionalOnBean` on the component class", and its quote of the rule follows.
+- 3.19 `rules/platform-commons.md`: "same module as the port interface" becomes "in the starter that owns the domain
+  (`platform-commons` holds only the interface)", inside the embed markers.
+- 3.27 `new-domain.md`, section "Reference implementations" (the same list `marketplace-app.md` keeps) becomes
+  "`.claude/rules/marketplace-app.md`, section "Reference Implementations"."; there "afterSave" becomes "proceed()".
+- Beside 3.27, `new-domain.md`, overlay rules, the lines on `switchToEdit`, `afterSave` and `doCancel` become:
+  "`switchToEdit` → `session = session.toEdit(); switchTo()` (never `launchSession`)"; "`proceed()` runs after a
+  successful save: EDIT puts the saved entity into the session, CREATE calls `closeToList()`"; "`afterDiscard()` goes back
+  to View or calls `closeToList()`; `doCancel()` of the base class calls `discardChanges()` before it". View handler:
+  "Implements: `buildPrimaryContent()`, `buildHeaderActions()`". `marketplace-app.md` "discardChanges()": "`doCancel()` of
+  `AbstractEntityOverlay` calls it before `afterDiscard()`; an overlay that leaves a form any other way, such as a section
+  switch, calls it first:".
+- 3.29 `skills/infra-doc-standards/SKILL.md`, both sample headers: "Full local deploy -- reuses the shared jar (no Docker
+  image by default), starts all services on port 8081."; the `.bat` sample's bare call "build and start, no image".
+- 3.32 `nav/rules-loading.md`: `scripts.md` also matches `docs/api-collections/scripts/` and
+  `backlog/research/tools/scripts/`; an unintended match can be another scripts folder, not only a report folder.
+
+**6.4 Agents, records and comments**
+- 3.10 `agents/dagu/dagu-analyst.md`: the description and the first section say: if `ci-runner` is not running, report
+  that and stop, start nothing (`scripts/ci.sh` triggers a full run). The REST fallback stays for a running container.
+  `agents/dagu/README.md` says the same.
+- 3.12 `agents/review/deep-review-orchestrator.md` step 9: find the task file that collects deferred review findings;
+  prepare one entry per finding (file and line, claim, failure scenario) and one block of run data for the current task's
+  `## Operational notes`; no file names, numbers or file contents. Hard limit 1 and the result template follow.
+  `commands/deep-review.md`: the first paragraph and step 5 ask once to append the entries, the final report line becomes
+  "Prepared entries".
+  `autopilot.md` step 3 follows. ADR-002 (`.claude`) changes through `/record-decision`: entries instead of a new task
+  file, and three lenses instead of two.
+- 3.16 `rules/comments-and-docs.md`: "keeps its own append-only historical character" becomes "follows
+  `.claude/rules/adr.md` (a record is edited in place, with a `History` line)".
+- 3.17 `rules.md`, comment rule: "The file and function headers that `infra-doc-standards` requires are the one exception
+  to the one-line limit; the ban on task numbers holds for them too." Javadoc stays under the rule.
+- 3.18 `commands/new-task.md`: "(`Read` it first: on a `Write` the path rule loads only afterwards)".
+
+**6.5 Proof and records**
+- Searches over `*.md`, `*.sh` and `*.java` only that now find nothing: "synchron" in `.claude/commands`,
+  `<folder>/CLAUDE.md` in `.claude` and `scripts`, raw `mvn` commands in `.claude/rules` and `.claude/commands`, the old
+  marker path, `UserFormOverlayModeHandler`.
+- The three `check-*.sh` list scripts of `.claude/nav/scripts/`, `bash -n` on the two scripts,
+  `build-and-test.sh --unit-test ArchitectureRulesTest --no-integration --skip-vaadin`, the ADR index regenerated, then
+  `docs/architecture/architecture-doc.sh --no-screenshot` and the freshness check.
+- No integration or browser run: no product code changes and one test message. The two changed agents act only in a new
+  session, so they are not proven here; the closing `/deep-review` runs the review agent.
+- Edits by a `haiku` agent from the texts above; the two records, the checks and the map in the main thread. No commit.
+
+### Step 6 records (reviewed by `plan-approval-reviewer`: 8 findings, all applied; approved and applied 2026-12-28)
+1. ADR-002 (`.claude`) through `/record-decision change`; `Changed` and `Verified` 2026-12-28:
+   - item 1: "with 4 scope modes: ... or the whole repo" becomes "with selectable scopes, from the current uncommitted
+     changes to the whole repo (listed in the agent's own input table)";
+   - item 2 opens: "Three reviewer lenses run by default: `solid-reviewer` (SRP/ISP/DIP/LSP), `dry-kiss-yagni-reviewer`
+     (the text in parentheses stays) and `precedent-reviewer` (this project's own rules and recorded decisions). A
+     further lens runs only when the dispatch names it." The rest of the item stays;
+   - item 4: "every candidate gets a fresh, independent verification subagent" becomes "candidates are grouped by file
+     and each group gets a fresh, independent verification subagent";
+   - item 5: "writing a new `backlog/tasks/*.md` file" becomes "adding an entry to the standing list of deferred review
+     findings"; "the exact payload/content" becomes "the exact payload or entry"; "presenting the prepared issue file
+     to the user before writing it" becomes "presenting the prepared entry to the user before appending it";
+   - rejected alternatives: "write the backlog issue file directly ... before the file lands" becomes "write the backlog
+     entry directly ... before the entry lands"; new: "A new task file per finding: it scatters oversized findings across
+     many one-off files instead of one list that can be triaged.";
+   - History: "2026-12-28: was two reviewer lenses, one verifier per candidate and a new `backlog/tasks/*.md` file
+     prepared per finding; now three default lenses (`precedent-reviewer` added), one verifier per file group and an
+     entry prepared for the standing list of deferred findings; reason for the last: a task file per finding scatters
+     oversized findings instead of keeping one list to triage".
+2. ADR-005 (`.claude`), a drifted fact: "does not measure and files every finding as its own task" becomes "does not
+   measure and only prepares an entry per finding for the standing list of deferred findings"; `Verified` 2026-12-28.
+3. `ArchitectureRulesTest`: the applied edit lost the space after the dash ("directly —see"); the `haiku` agent that
+   applied it puts it back. No second test run: only a space inside a message.
+4. Then: the ADR index regenerated (no map rebuild: the map keeps of a record only its number, status, title and use
+   count), node 6 and "Resume here" updated, `git add`.
+
 ## Findings
 
 ### Step 1: Scripts that destroy data or report false success (G4)
@@ -839,7 +1051,7 @@ and the flag lists of `.claude/rules/scripts.md` and `scripts/ci/README.md`.
   launch, 289 missing tests and tools, 290 cleanup.
 
 ## Operational notes
-- token_cost_review: 4703523
+- token_cost_review: 5100050
 - token_cost_research: n/a
 - token_cost_verification: n/a
 - review_signal_ratio: n/a
@@ -852,7 +1064,7 @@ and the flag lists of `.claude/rules/scripts.md` and `scripts/ci/README.md`.
 - haiku_decomposition_used: n/a
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
-- adrs_referenced: ADR-004 (scripts/sonar), ADR-007 (integration-tests), ADR-013 (scripts), ADR-014 (scripts/ci), ADR-020 (docs/architecture/scripts), ADR-001 (scripts/sonar), ADR-010 (scripts/sonar), ADR-006 (integration-tests), ADR-001 (playwright), ADR-002 (playwright), ADR-004 (playwright), ADR-005 (playwright), ADR-067 (marketplace-app)
+- adrs_referenced: ADR-004 (scripts/sonar), ADR-007 (integration-tests), ADR-013 (scripts), ADR-014 (scripts/ci), ADR-020 (docs/architecture/scripts), ADR-001 (scripts/sonar), ADR-010 (scripts/sonar), ADR-006 (integration-tests), ADR-001 (playwright), ADR-002 (playwright), ADR-004 (playwright), ADR-005 (playwright), ADR-067 (marketplace-app), ADR-095 (marketplace-app), ADR-008 (integration-tests), ADR-006 (platform-commons), ADR-002 (.claude), ADR-006 (.claude)
 
 ### Agent calls
 - plan review of step 1 | subagent_type=plan-approval-reviewer | tokens=210240 | tool_uses=144 | duration_s=861 | mode=foreground | batch=solo
@@ -882,7 +1094,16 @@ and the flag lists of `.claude/rules/scripts.md` and `scripts/ci/README.md`.
 - third plan review of step 5 | subagent_type=plan-approval-reviewer | tokens=200156 | tool_uses=166 | duration_s=700 | mode=background | batch=solo
 - apply the step 5 test edits (items 5-9) | subagent_type=general-purpose | tokens=133760 | tool_uses=23 | duration_s=79 | mode=background | batch=solo
 - plan review of the follow-up 503 plan | subagent_type=plan-approval-reviewer | tokens=309973 | tool_uses=67 | duration_s=287 | mode=background | batch=solo
+- plan review of step 6 | subagent_type=plan-approval-reviewer | tokens=175341 | tool_uses=141 | duration_s=n/a | mode=background | batch=solo
+- apply the step 6 edits, commands and agents (one retry for two edits) | subagent_type=general-purpose | tokens=137548 | tool_uses=82 | duration_s=n/a | mode=background | batch=step6
+- apply the step 6 edits, rules and root files | subagent_type=general-purpose | tokens=194632 | tool_uses=48 | duration_s=102 | mode=background | batch=step6
+- plan review of the step 6 record texts | subagent_type=plan-approval-reviewer | tokens=221186 | tool_uses=53 | duration_s=295 | mode=background | batch=solo
+- put the lost space back (the rules agent, resumed) | subagent_type=general-purpose | tokens=206583 | tool_uses=3 | duration_s=16 | mode=background | batch=solo
 ### Script/command runs
+- scripts/build-and-test.sh, the changed tests of step 5 | duration_s=271 | mode=background | result=fail (one product fault, 404 instead of 503)
+- scripts/build-and-test.sh, the affected tests after that fix | duration_s=n/a | mode=background | result=pass
+- scripts/build-and-test.sh, two runs against temporary breaks | duration_s=n/a | mode=background | result=fail (expected, each break caught)
+- scripts/build-and-test.sh, the three new 503 cases before the product fix | duration_s=n/a | mode=background | result=fail (expected, 404)
 - scripts/build-and-test.sh --unit --integration --sandbox (node 12 proof) | duration_s=471 | mode=background | result=pass (3271 tests)
 - scripts/build-and-test.sh --unit --integration --sandbox (step 5 proof) | duration_s=450 | mode=background | result=pass (3263 tests)
 - scripts/build-and-test.sh --unit --integration --sandbox | duration_s=649 | mode=background | result=pass (3268 tests)
@@ -942,10 +1163,13 @@ and the flag lists of `.claude/rules/scripts.md` and `scripts/ci/README.md`.
 - scripts/build-and-test.sh --unit --integration --sandbox (step 4) | duration_s=512 | mode=background | result=pass (1534 unit, 1723 integration tests)
 - docs/architecture/architecture-doc.sh --no-screenshot (step 4) | duration_s=n/a | mode=background | result=pass
 - scripts/playwright.sh --lint | duration_s=17 | mode=foreground | result=pass (0 errors, 1 warning)
+- scripts/build-and-test.sh --unit-test ArchitectureRulesTest --no-integration --skip-vaadin (step 6) | duration_s=n/a | mode=background | result=pass (29 tests)
+- .claude/nav/scripts/check-*.sh, four (step 6) | duration_s=n/a | mode=foreground | result=pass (path matches as before)
+- docs/architecture/architecture-doc.sh --no-screenshot, then the freshness check (step 6) | duration_s=n/a | mode=background | result=pass (up to date)
 
 ### Commands used
-- /record-decision | uses=1 | failed=0 | note=n/a
-- /review-plan | uses=7 | failed=0 | note=step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass
+- /record-decision | uses=2 | failed=0 | note=n/a
+- /review-plan | uses=9 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass
 
 ### Coverage
 - review | scope=task 285 step 1 plan (script defects) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=13 | rejected=0 | corrected=0 | level=n/a
@@ -966,3 +1190,5 @@ and the flag lists of `.claude/rules/scripts.md` and `scripts/ci/README.md`.
 - review | scope=improvement-285 step 5 plan | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=7 | rejected=0 | corrected=0 | level=n/a
 - review | scope=improvement-285 step 5 plan | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=6 | rejected=0 | corrected=0 | level=n/a
 - review | scope=503 instead of 404 for writes without the feedback starter | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=5 | rejected=0 | corrected=0 | level=n/a
+- review | scope=improvement-285 step 6 plan (contradictory and stale AI instructions) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=17 | rejected=0 | corrected=0 | level=n/a
+- review | scope=improvement-285 step 6 remaining edits (review-agent record text and test message space) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=8 | rejected=0 | corrected=0 | level=n/a

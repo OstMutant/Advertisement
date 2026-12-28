@@ -6,8 +6,9 @@ argument-hint: "[current | <ref> | <a>..<b> | task <id> | module <name> | path <
 # /deep-review
 
 Runs `deep-review-orchestrator` on one scope, shows its Report, files its confirmed findings with
-`ReportFindings`, and writes a prepared backlog task only after a direct yes. Never writes code and
-never re-verifies findings itself: verification is the orchestrator's job.
+`ReportFindings`, and appends prepared entries to the standing list of deferred findings only after a
+direct yes. Never writes code and never re-verifies findings itself: verification is the
+orchestrator's job.
 
 ## Arguments
 
@@ -39,14 +40,9 @@ commands that dispatch it directly.
 4. **File findings.** If the result has a `ReportFindings` JSON block, call `ReportFindings` with
    it unchanged, an empty `[]` included; if the block does not parse as JSON, print the parse
    error and do not call it.
-5. **Prepared tasks.** For each prepared `backlog/tasks/*.md` file in the result, ask two
-   questions in the Approval Rule format of `.claude/rules.md`, each written only after its own
-   direct yes, nothing on any other answer:
-   a. the filename and content: write the file with `Write`?
-   b. only after a yes to a, read `backlog/BACKLOG.md` for the position, then its ranked row for
-      the Priority order table (the Task Lifecycle section of `.claude/rules/backlog-tasks.md`), with the exact
-      position and text: write it? If declined, the written task file stays and the final report
-      lists its row as pending.
+5. **Prepared entries.** When the result has entries for the standing list of deferred findings, ask
+   one question in the Approval Rule format of `.claude/rules.md`: append them to that file? Only a
+   direct yes writes; on any other answer the final report lists them as pending.
 6. **Print the final report** below and stop.
 
 ## Final report
@@ -56,6 +52,6 @@ commands that dispatch it directly.
 Report:            shown above
 Needs human review: <count>, or none
 ReportFindings:    called with <n> findings | not called -- <reason>
-Prepared tasks:    <filename -- file: written | declined | awaiting answer; BACKLOG.md row: written | pending (declined) | awaiting answer>, or none
+Prepared entries:  <count and file -- appended | declined | awaiting answer>, or none
 Stopped at:        <step and the question asked, or "done">
 ```

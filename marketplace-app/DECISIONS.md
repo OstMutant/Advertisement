@@ -2009,11 +2009,13 @@ correlate.
 
 ---
 
-## ADR-033: Optional-port UI components use `ComponentFactory<Port>`, never `@ConditionalOnBean` on the component class
+## ADR-033: Optional UI beans are obtained through `ComponentFactory<T>`, never `@ConditionalOnBean` on the component class
 
 **Status:** Accepted
 
 **Changed:** 2026-11-15
+
+**Verified:** 2026-12-28
 
 **Applied:** 1
 
@@ -2045,7 +2047,7 @@ class (marketplace-app) that depends on a bean registered by a starter's `@AutoC
 class — the ordering is not guaranteed and the failure mode is silent (no exception, just an
 absent tab/feature). Reverted all three `@ConditionalOnBean` additions. Instead, applied the
 already-established pattern from `.claude/rules/marketplace-app.md` ("Use `ComponentFactory<T>` for
-optional singleton services/ports"):
+an optional bean"):
 - `AuditActivityPanel` holds no `AuditPort` field; it injects `ComponentFactory<AuditActivityListRenderer>
   listRendererFactory`.
 - `AttachmentGalleryService` / `AttachmentGallery` reference no `AttachmentPort` at all.

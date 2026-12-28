@@ -7,7 +7,7 @@ paths: ["scripts/**"]
 ## Scripts
 Always use project scripts — never raw docker/mvn commands:
 - `bash scripts/build-and-test.sh` — build the reactor (+ optional unit/integration tests), no local Java needed
-- `bash scripts/deploy-and-run.sh` — full rebuild (~7-10 min)
+- `bash scripts/deploy-and-run.sh` — build the jar and restart the application (a Docker image only with `--from-scratch`)
 - `bash scripts/playwright.sh [scenario ...]` — Playwright tests
 - `bash scripts/k8s.sh` — build and deploy the application with PostgreSQL, SeaweedFS and an HTTPS ingress into the local `kind` cluster (optional layer)
 
@@ -236,9 +236,7 @@ past this run's own terminal output/scrollback).
 `Monitor` against `/tmp/activity-monitor/build-and-test.sh/tree.txt`; stay quiet on routine step
 transitions, surface a real error (with its named pointer's detail) or a stall.
 
-### Via direct Maven/module scripts (need a local Java install)
-
-Plain unit tests, no Docker: `mvn -pl query-lib,marketplace-app,marketplace-orchestrator test`.
+### Via `integration-tests/run.sh` (needs a local Java install)
 
 Integration tests (Testcontainers, real Postgres) — `integration-tests/run.sh` still exists as its
 own standalone entry point, with capabilities `build-and-test.sh` deliberately doesn't replicate
@@ -264,17 +262,10 @@ only to reproduce the behavior of an older build. The rule is in `.claude/rules/
 
 A test named to `build-and-test.sh` or `integration-tests/run.sh` that ran no test fails the run.
 
-Raw `mvn`, no reports folder: `mvn -pl integration-tests -am test` (or, in this sandbox only,
-prefixed with `TESTCONTAINERS_RYUK_DISABLED=true INTEGRATION_TESTS_POSTGRES_FIXED_PORT=25432`).
-`-am` also builds whichever starters `integration-tests` currently depends on (required — they
-are not otherwise built by a scoped `-pl integration-tests` alone).
+### Tests and `deploy-and-run.sh`
 
-### Never run integration tests via `deploy-and-run.sh`
-
-`deploy-and-run.sh` runs Maven with `-DskipTests` inside a `docker build` stage with no access to the
-outer Docker socket — standard Docker-in-Docker isolation, no socket mount configured for the
-`builder` stage. Testcontainers-based tests need a real reachable Docker daemon, which only exists
-when `mvn test` is run directly, never inside this build path.
+`deploy-and-run.sh` runs no tests by default; `--with-tests` runs them through `build-and-test.sh`.
+The image build of `--from-scratch` skips tests and has no Docker socket.
 
 ### Why `INTEGRATION_TESTS_POSTGRES_FIXED_PORT` / `TESTCONTAINERS_RYUK_DISABLED` are needed
 
@@ -337,9 +328,8 @@ design, the Dagu migration, and the pipeline-metrics/ArchUnit-export follow-up.
 
 ```bash
 bash scripts/ci.sh                                        # build the image, start the persistent
-                                                            # container, trigger the most extensive
-                                                            # run (unit+integration+e2e+sonar+
-                                                            # archunit_metrics+lint+shellcheck+manifests+docs)
+                                                            # container, trigger every stage
+                                                            # (listed in the header of scripts/ci/run.sh)
 bash scripts/ci.sh --unit --integration --e2e              # chosen stages only
 bash scripts/ci.sh --all --sonar                            # everything, explicit
 bash scripts/ci.sh --no-docs                                 # skip the doc-freshness stage

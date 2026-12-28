@@ -5,8 +5,8 @@ paths: ["marketplace-orchestrator/**"]
 ## marketplace-orchestrator
 
 Application/BFF composition layer between `marketplace-app` (the UI adapter) and the domain
-starters. Owns cross-domain use-case orchestration that a domain starter must not perform itself
-and that `marketplace-app` must not perform directly against multiple domain Ports.
+starters. Owns cross-domain use-case orchestration that a domain starter must not perform itself.
+`marketplace-app` calls no domain `*Port` itself.
 
 Java package root: `org.ost.orchestrator`
 

@@ -187,8 +187,8 @@ class AdvertisementRepositoryTest extends AbstractPostgresIntegrationTest {
 ## Key constraints
 
 - Requires a reachable Docker daemon at test time — see `.claude/rules/scripts.md` "Why `INTEGRATION_TESTS_POSTGRES_FIXED_PORT` / `TESTCONTAINERS_RYUK_DISABLED` are needed"
-  for the Docker-in-Docker constraint (never runs inside `deploy-and-run.sh`'s image build,
-  only via a direct `mvn test`).
+  for the Docker-in-Docker constraint (never inside the image build of `deploy-and-run.sh --from-scratch`,
+  only through `scripts/build-and-test.sh` or `integration-tests/run.sh`).
 - The Postgres image tag is sourced from the repo-root `.env` (`POSTGRES_IMAGE`), the same value
   `scripts/deploy-and-run/docker-compose.db.yml` reads natively — no hardcoded duplication, though the two
   are never the same running container (Testcontainers always starts its own ephemeral instance,

@@ -63,8 +63,8 @@ unintended load.
 
 A full mechanical sweep (`bash .claude/nav/scripts/check-rule-path-globs.sh`) confirmed this isn't
 an isolated case — several rule files here have at least one unintended match today:
-`scripts.md` also matches `.claude/nav/scripts/` (a second, previously-undocumented instance,
-alongside the `docs/architecture/scripts/` one above); `attachment-spring-boot-starter.md`,
+`scripts.md` also matches `.claude/nav/scripts/`, `docs/api-collections/scripts/` and
+`backlog/research/tools/scripts/` (besides the `docs/architecture/scripts/` instance above); `attachment-spring-boot-starter.md`,
 `html-sanitizer-lib.md`, `integration-tests.md`, `marketplace-app.md`, `marketplace-mcp.md`,
 `marketplace-orchestrator.md`, `marketplace-rest-api.md`, `platform-commons.md`, `playwright.md`,
 and `query-lib.md` all also match their own module-named subdirectories under
@@ -74,8 +74,8 @@ anchored-glob syntax to avoid this is currently known to exist for the `paths:` 
 official docs' own examples (e.g. `src/**/*` described as "all files under `src/`") imply
 root-relative matching is the intent, but the actually-observed behavior in this installed version
 matches anywhere in the tree, and no alternate anchoring prefix is documented. Treat every instance
-above as low-severity (a matching path is a generated build-report/log artifact directory, not real
-module source — the cost is an unnecessary extra rule file loading into context, not a correctness
+above as low-severity (a matching path is a generated report or log folder, or another scripts
+folder — the cost is an unnecessary extra rule file loading into context, not a correctness
 bug) rather than attempting an unverified glob-syntax workaround. Re-run the checker script
 periodically (e.g. whenever a new `.claude/rules/*.md` file is added) rather than assuming this
 list stays complete by hand.

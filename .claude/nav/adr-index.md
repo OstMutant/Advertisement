@@ -20,10 +20,10 @@ yet — not zero.
 |---|---|---|---|---|---|
 | ADR-007 (.claude) | .claude | Accepted |  | 1 | A plan review runs only on the owner's request, with a work table of evidence that the author spot-checks |
 | ADR-006 (.claude) | .claude | Accepted |  | 1 | Decision records are edited in place with a dated History; one rules file holds the policy |
-| ADR-005 (.claude) | .claude | Accepted |  | 1 | `/reduce-code` reuses `deep-review-orchestrator` with a selectable lens instead of its own review pipeline |
+| ADR-005 (.claude) | .claude | Accepted | 2026-12-28 | 1 | `/reduce-code` reuses `deep-review-orchestrator` with a selectable lens instead of its own review pipeline |
 | ADR-003 (.claude) | .claude | Accepted | 2026-11-15 |  | `/autopilot` step 2 and `/sync-docs` diff-mode apply the standing per-unit Haiku-dispatch rule, with rework-rate metrics to validate it |
 | ADR-004 (.claude) | .claude | Accepted |  | 2 | Per-task ADR usage tracking, counted in each ADR's own `**Applied:**` line |
-| ADR-002 (.claude) | .claude | Accepted | 2026-11-15 |  | Formalize `/deep-review`'s reasoning layer as real, isolated `.claude/agents/*.md` subagents |
+| ADR-002 (.claude) | .claude | Accepted | 2026-12-28 |  | Formalize `/deep-review`'s reasoning layer as real, isolated `.claude/agents/*.md` subagents |
 | ADR-001 (.claude) | .claude | Accepted |  |  | Split module-specific AI guidance into path-scoped `.claude/rules/*.md`; deduplicate memory against canonical rules |
 | ADR-015 (attachment-spring-boot-starter) | attachment-spring-boot-starter | Accepted **Changed:** 2026-11-18 **Verified:** 2026-12-23 |  |  | Server-side attachment content-type validation via Apache Tika |
 | ADR-001 (attachment-spring-boot-starter) | attachment-spring-boot-starter | Accepted **Verified:** 2026-12-23 |  |  | Attachment domain logic extracted from marketplace-app |
@@ -221,7 +221,7 @@ yet — not zero.
 | ADR-028 (marketplace-app) | marketplace-app | Accepted |  |  | SettingsPaginationService — per-user ownership on bindings, detach-based cleanup |
 | ADR-029 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | Optimistic locking via a stored version column — no auto-reload on conflict |
 | ADR-032 (marketplace-app) | marketplace-app | Accepted |  |  | Request correlation id via SLF4J MDC, plus closing silent-service logging gaps |
-| ADR-033 (marketplace-app) | marketplace-app | Accepted |  | 1 | Optional-port UI components use `ComponentFactory<Port>`, never `@ConditionalOnBean` on the component class |
+| ADR-033 (marketplace-app) | marketplace-app | Accepted | 2026-12-28 | 1 | Optional UI beans are obtained through `ComponentFactory<T>`, never `@ConditionalOnBean` on the component class |
 | ADR-034 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 | 2 | No raw cross-starter SQL joins — bulk-lookup port + service-level enrichment; actor-reference columns follow Taxon's naming convention |
 | ADR-034 (marketplace-app) | advertisement-spring-boot-starter | Accepted | 2026-11-15 | 2 | No raw cross-starter SQL joins — bulk-lookup port + service-level enrichment; actor-reference columns follow Taxon's naming convention |
 | ADR-035 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | `advertisement` stores no denormalized attachment columns — media summary enriched at read time via a bulk `AttachmentPort` lookup |

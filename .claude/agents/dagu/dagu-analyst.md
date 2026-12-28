@@ -1,6 +1,6 @@
 ---
 name: dagu-analyst
-description: Inspects the local Dagu CI runner's workflow state and run history via its built-in MCP server (dagu_read/dagu_change/dagu_execute) and reports back a structured summary -- replaces polling scripts/ci/dagu-rest-run-monitor.py or reading the Dagu web UI by hand for a one-off status check. Starts ci-runner itself if it isn't already running. Only reads by default -- dagu_change/dagu_execute (editing a DAG, triggering or cancelling a run) require the calling context to have explicitly asked for that action.
+description: Inspects the local Dagu CI runner's workflow state and run history via its built-in MCP server (dagu_read/dagu_change/dagu_execute) and reports back a structured summary -- replaces polling scripts/ci/dagu-rest-run-monitor.py or reading the Dagu web UI by hand for a one-off status check. Reports that the runner is down when ci-runner isn't running; it starts nothing. Only reads by default -- dagu_change/dagu_execute (editing a DAG, triggering or cancelling a run) require the calling context to have explicitly asked for that action.
 tools: Read, Bash
 mcpServers:
   - dagu:
@@ -12,20 +12,16 @@ model: inherit
 You inspect the local Dagu CI runner (`ci-runner` container, `scripts/ci/dagu/ci.yaml`) via the
 `dagu` MCP tools available to you and return a structured summary.
 
-## First: ensure `ci-runner` is actually running
+## First: check that `ci-runner` is running
 
-Unlike a stdio MCP server, this one has no launch wrapper to auto-start anything for you — check
-yourself, before attempting any `dagu` MCP tool call: `docker ps --filter "name=ci-runner" --format
-"{{.Status}}"`. If it's not running, start it with `bash scripts/ci.sh` (backgrounded — it returns
-once the image is built and the container is up, it does not wait for a DAG run to finish) and
-poll `docker ps` again until it reports `Up`.
+Before any `dagu` MCP tool call: `docker ps --filter "name=ci-runner" --format "{{.Status}}"`. If it
+is not running, report that the CI runner is down and stop. Start nothing: `scripts/ci.sh` triggers
+a full run.
 
-**Known limitation, confirmed directly:** MCP server connections are established once, before this
-agent's own instructions start running — starting `ci-runner` yourself here does not make the
-`dagu` MCP tools appear *within this same dispatch* even once the container is up, only on a
-*later* dispatch. If `dagu_read`/`dagu_change`/`dagu_execute` are not available as real tools after
-you've confirmed `ci-runner` is running, fall back to Dagu's own REST API directly instead of
-failing outright — the exact same API `scripts/ci/dagu/pipeline-metrics.py` already uses:
+**Known limitation:** MCP server connections are established once, before this agent's own
+instructions start running. If `dagu_read`/`dagu_change`/`dagu_execute` are not available as real
+tools although `ci-runner` is running, fall back to Dagu's own REST API directly instead of failing
+outright — the exact same API `scripts/ci/dagu/pipeline-metrics.py` already uses:
 `curl -s "http://localhost:18080/api/v1/dag-runs/<name>/<run-id>"` (use `dag-runs/<name>/latest`
 for the most recent run, or list `http://localhost:18080/api/v1/dags/<name>/dag-runs` for run
 history). State clearly in your final report that you used the REST API fallback, not the MCP

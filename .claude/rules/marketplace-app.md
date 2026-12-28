@@ -59,7 +59,7 @@ componentFactory.build(MyPanel.Parameters.builder().entityId(id).onSave(onSave).
 - `Initialization` lives in `org.ost.marketplace.ui.core`.
 - `UiComponentFactory<T extends Configurable<T, P>, P>` (marketplace-app `ui.core`) extends `ComponentFactory<T>` (platform-commons); `build(P params)` calls `get().configure(params)` directly, no cast.
 - Use `UiComponentFactory<T, P>` for Configurable prototype UI beans (those that implement `Configurable` and need `.build(params)`), with `P` matching the bean's own `Parameters` type (e.g. `UiComponentFactory<MyPanel, MyPanel.Parameters>`).
-- Use `ComponentFactory<T>` for optional singleton services/ports (e.g. `AdvertisementPort`, `AuditPort`) — starters declare `ComponentFactory<X>` beans, inject as `ComponentFactory<X>` even in UI classes.
+- Use `ComponentFactory<T>` for an optional bean, one that exists only with its starter; never for a domain `*Port` — the UI calls `marketplace-orchestrator`.
 
 **When NOT to use Configurable:**
 - Component has distinct modes with different UI structure → use explicit named methods:
@@ -124,7 +124,7 @@ if (session.mode() == Mode.EDIT) {
 
 ### discardChanges() — the only name for resetting a form
 The method for resetting form state in FormOverlayModeHandler is always named `discardChanges()`.
-In `doCancel()` of the overlay always call it before transitioning:
+`doCancel()` of `AbstractEntityOverlay` calls it before `afterDiscard()`; an overlay that leaves a form any other way, such as a section switch, calls it first:
 ```java
 if (currentFormHandler != null) currentFormHandler.discardChanges();
 ```
@@ -258,7 +258,7 @@ the nested history overlay's breadcrumb reflects the real navigation path taken,
 
 When adding a new domain, use these as reference:
 - View: `AdvertisementsView` (init structure) + `UserView` (refresh guard)
-- Overlay: `AdvertisementOverlay` (OverlaySession, afterSave, mode switching)
+- Overlay: `AdvertisementOverlay` (OverlaySession, proceed(), mode switching)
 - ViewModeHandler: `AdvertisementViewOverlayModeHandler` (AbstractViewOverlayModeHandler)
 - FormModeHandler: `AccountNameFormModeHandler` (buildBinder separate)
 - QueryBlock: `AdvertisementQueryBlock` and `UserQueryBlock` (identical structure)

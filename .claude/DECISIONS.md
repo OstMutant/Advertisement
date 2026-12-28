@@ -38,9 +38,11 @@
 
 **Status:** Accepted
 
+**Verified:** 2026-12-28
+
 **Applied:** 1
 
-**Context:** Nothing in the project looks for code that need not be maintained, measures what removing it would save, or keeps the results between sessions. `/deep-review` finds design problems and verifies each one, but it never edits code, does not measure and files every finding as its own task. The built-in `simplify` skill and `/code-review --fix` look only at the latest diff and apply fixes at once, with no ranking, no measurement and no approval per batch. Removable code found so far sits in the deferred-findings collection without an estimate of what each entry would save.
+**Context:** Nothing in the project looks for code that need not be maintained, measures what removing it would save, or keeps the results between sessions. `/deep-review` finds design problems and verifies each one, but it never edits code, does not measure and only prepares an entry per finding for the standing list of deferred findings. The built-in `simplify` skill and `/code-review --fix` look only at the latest diff and apply fixes at once, with no ranking, no measurement and no approval per batch. Removable code found so far sits in the deferred-findings collection without an estimate of what each entry would save.
 
 **Decision:** One command, `/reduce-code` (a command file with its helper script in the folder of the same name), with four modes chosen by its first argument: discover (read-only), report, apply and verify. Discovery adds one read-only lens, `code-reduction-reviewer`, that estimates the saving of each finding and lists the ideas it rejected; it runs through `deep-review-orchestrator`, which gets three optional prompt inputs (`lenses:`, `exclude:`, `output: json`) and a `path <dir>` scope, so the orchestrator's Haiku verification, cross-file pass and backlog cross-check are reused unchanged and `/deep-review` behaves as before when no option is given. Findings, rejected ideas and the log of what each run inspected live in one standing backlog inventory. Measuring a batch and checking its hard rules (nothing under `marketplace-orchestrator/`, no new dependency, no reflection) is done by a plain script without a model call; applying a batch uses the Approval Rule, the per-unit Haiku dispatch of `/autopilot` and the smallest tests first, and stops after every batch. The command carries `disable-model-invocation: true` so only the user starts it.
 
@@ -133,7 +135,9 @@ to the existing index.
 
 **Status:** Accepted
 
-**Verified:** 2026-11-15
+**Changed:** 2026-12-28
+
+**Verified:** 2026-12-28
 
 **Context:** A much larger "Hybrid Agentic Review Factory" proposal (a mechanical
 Semgrep/ArchUnit/SonarQube-MCP detection layer feeding a 4-lens reasoning layer) was investigated
@@ -145,14 +149,16 @@ as this decision.
 
 **Decision:**
 1. Built `deep-review-orchestrator` as a self-contained coordinator subagent (no dependency on any
-   skill) with 4 scope modes: current uncommitted changes, one commit, one module, or the whole
-   repo. It dispatches specialized reviewer lenses, verifies every candidate independently, and
-   returns a structured result — never runs inline in the main conversation, keeping review
-   reasoning and full-file reads out of that context entirely.
-2. Two reviewer lenses, not the originally-scoped four: `solid-reviewer` (SRP/ISP/DIP/LSP) and
+   skill) with selectable scopes, from the current uncommitted changes to the whole repo (listed in
+   the agent's own input table). It dispatches specialized reviewer lenses, verifies every candidate
+   independently, and returns a structured result — never runs inline in the main conversation,
+   keeping review reasoning and full-file reads out of that context entirely.
+2. Three reviewer lenses run by default: `solid-reviewer` (SRP/ISP/DIP/LSP),
    `dry-kiss-yagni-reviewer` (DRY/KISS/YAGNI merged into one lens, not split further — DRY and
    YAGNI pull in opposite directions, so one lens weighing both in a single judgment avoids two
-   lenses producing contradictory findings on the same code). `security-boundary-reviewer` and
+   lenses producing contradictory findings on the same code) and `precedent-reviewer` (this
+   project's own rules and recorded decisions). A further lens runs only when the dispatch names it.
+   `security-boundary-reviewer` and
    `data-integrity-reviewer` were drafted, then deleted before use — their real concerns turned out
    to be better covered elsewhere: a targeted `ArchitectureRulesTest` rule for the security case,
    fault-injection integration tests for the data-integrity case, both cheaper and more reliable
@@ -164,19 +170,19 @@ as this decision.
    Google A2A, MCP, IBM/BeeAI ACP — all use structured JSON for agent-to-agent messages) before
    adopting it, not taken on a single source's word alone.
 4. Verification, cross-file integration, and confidence-routing are three distinct steps, not one:
-   every candidate gets a fresh, independent verification subagent (no prior reasoning context,
-   confirms against the real current file); a second pass then checks all survivors together for
+   candidates are grouped by file and each group gets a fresh, independent verification subagent
+   (no prior reasoning context, confirms against the real current file); a second pass then checks all survivors together for
    cross-file contradictions (guards against the "attention dilution" failure mode a single bulk
    pass suffers); a third step routes by confidence (`high` → automatic path, `medium`/`low` →
    listed as a self-contained human-review item, never auto-filed) since raw self-reported
    confidence is not reliable enough to drive an automated decision on its own.
 5. `ReportFindings` (a real tool, but main-thread-only — confirmed against Claude Code's own docs,
-   always filtered from a subagent's tool list regardless of `tools:` frontmatter) and writing a
-   new `backlog/tasks/*.md` file (an action the standing Approval Rule requires a human to approve
-   first) are both handled the same way: the orchestrator prepares the exact payload/content and
-   returns it in its result; the dispatcher is responsible for calling `ReportFindings` and for
-   presenting the prepared issue file to the user before writing it. The orchestrator has no
-   `Write` tool at all.
+   always filtered from a subagent's tool list regardless of `tools:` frontmatter) and adding an
+   entry to the standing list of deferred review findings (an action the standing Approval Rule
+   requires a human to approve first) are both handled the same way: the orchestrator prepares the
+   exact payload or entry and returns it in its result; the dispatcher is responsible for calling
+   `ReportFindings` and for presenting the prepared entry to the user before appending it. The
+   orchestrator has no `Write` tool at all.
 6. `.claude/skills/deep-review/` (the old `SKILL.md`/`diff-mode.md`/`full-mode.md`) was deleted
    entirely, not left alongside the new agents — a live test run showed the orchestrator falling
    back to the old skill's stale logic (diff-only scope instead of a real file-set module sweep)
@@ -193,12 +199,21 @@ as this decision.
 - Split `dry-reviewer`/`kiss-reviewer`/`yagni-reviewer` into three separate lenses — rejected: DRY
   and YAGNI are in direct tension by design, and two independent lenses would produce contradictory
   findings on the same duplication instead of one coherent judgment.
-- Have the orchestrator write the backlog issue file directly (it originally had `Write` in
+- Have the orchestrator write the backlog entry directly (it originally had `Write` in
   `tools:`) — rejected once traced through: an isolated subagent silently creating tracked backlog
-  entries bypasses the Approval Rule with no human ever in the loop before the file lands.
+  entries bypasses the Approval Rule with no human ever in the loop before the entry lands.
 - Keep `.claude/skills/deep-review/` alongside the new agents "just in case" — rejected after a
   live run demonstrated it actively causing incorrect behavior (the orchestrator falling back to
   its stale logic), not just sitting inert.
+- A new task file per finding: it scatters oversized findings across many one-off files instead of
+  one list that can be triaged.
+
+**History:**
+- 2026-12-28: was two reviewer lenses, one verifier per candidate and a new `backlog/tasks/*.md`
+  file prepared per finding; now three default lenses (`precedent-reviewer` added), one verifier per
+  file group and an entry prepared for the standing list of deferred findings; reason for the last: a
+  task file per finding scatters oversized findings instead of keeping one list to triage.
+
 
 ## ADR-001: Split module-specific AI guidance into path-scoped `.claude/rules/*.md`; deduplicate memory against canonical rules
 

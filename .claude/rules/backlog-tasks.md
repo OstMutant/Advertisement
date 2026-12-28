@@ -18,9 +18,10 @@ When filing a **new** task in `backlog/tasks/`:
 
 ### Closing a task
 
-When a task in `backlog/tasks/` is resolved (fix is implemented and committed):
-- Move the file to `backlog/completed/tasks/` — **immediately, in the same operation as the fix**;
-  never leave a resolved task in `backlog/tasks/`.
+When a task in `backlog/tasks/` is resolved (the fix is implemented and verified) and closing it is
+approved, as part of the approved plan or asked separately, close it in one operation; until then the
+report names it as waiting to be closed.
+- Move the file to `backlog/completed/tasks/`.
 - Remove its row from `backlog/BACKLOG.md` and add a one-line `✅ Done (date): ...` entry to
   `backlog/completed/BACKLOG-ARCHIVE.md` under the relevant wave, in the same operation.
 - Add 1 to `**Applied:**` in every ADR listed in its `adrs_referenced` that the task did not itself

@@ -108,7 +108,7 @@ to guess where it ends from context (a blank line, the next line of code, or not
 ```bash
 #!/bin/bash
 # ── Header ──────────────────────────────────────────────────────────────────
-# Description: Full prod deploy -- builds Docker image from scratch, starts all services on port 8081.
+# Description: Full local deploy -- reuses the shared jar (no Docker image by default), starts all services on port 8081.
 # Usage: bash scripts/deploy-and-run.sh [--reset] [--restart-infra] [--file] [--no-cache] [--reset-only-db] [--prune-all]
 #   --reset          wipe DB/SeaweedFS volumes, then rebuild
 #   --restart-infra  restart infra containers only (no rebuild)
@@ -362,9 +362,9 @@ get a short `same as <file>` instead of restating the content — only fields wi
 ```bat
 @echo off
 REM --- Header ---------------------------------------------------------------
-REM Description: Full prod deploy -- builds Docker image from scratch, starts all services on port 8081.
+REM Description: Full local deploy -- reuses the shared jar (no Docker image by default), starts all services on port 8081.
 REM Usage:
-REM   scripts\deploy-and-run.bat                    -- full image rebuild + start
+REM   scripts\deploy-and-run.bat                    -- build and start, no image
 REM   scripts\deploy-and-run.bat --no-cache         -- force rebuild ignoring Docker layer cache
 REM   scripts\deploy-and-run.bat --reset            -- wipe DB/SeaweedFS volumes, then rebuild
 REM   scripts\deploy-and-run.bat --restart-infra    -- restart infra containers only (no rebuild)

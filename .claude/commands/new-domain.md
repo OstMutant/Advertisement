@@ -2,12 +2,7 @@ Create a complete new UI domain called $ARGUMENTS in marketplace-app following t
 
 ## Reference implementations
 
-- View: `AdvertisementsView`, `UserView`
-- Overlay: `AdvertisementOverlay`
-- ViewModeHandler: `AdvertisementViewOverlayModeHandler`
-- FormModeHandler: `UserFormOverlayModeHandler`
-- QueryBlock: `AdvertisementQueryBlock`, `UserQueryBlock`
-- FilterMeta / SortMeta: `AdvertisementFilterMeta`, `AdvertisementSortMeta`
+`.claude/rules/marketplace-app.md`, section "Reference Implementations".
 
 ## Package structure
 
@@ -41,15 +36,13 @@ ui/views/main/tabs/$ARGUMENTS_LOWER/
 - `extends AbstractEntityOverlay`, holds `private OverlaySession session`
 - `switchTo()` — first line: `currentFormHandler = null`
 - `openForView` / `openForEdit` / `openForCreate` → `launchSession(this::switchTo)`
-- `switchToEdit` / `doCancel` → `session = session.toXxx(); switchTo()` (not launchSession!)
-- `afterSave` EDIT: `currentFormHandler.afterSave(true); session = session.withEntity(fresh)`
-- `afterSave` CREATE: `closeToList()`
-- `doCancel`: `currentFormHandler.discardChanges();` then switchTo or closeToList
+- `switchToEdit` → `session = session.toEdit(); switchTo()` (never `launchSession`)
+- `proceed()` runs after a successful save: EDIT puts the saved entity into the session, CREATE calls `closeToList()`
+- `afterDiscard()` goes back to View or calls `closeToList()`; `doCancel()` of the base class calls `discardChanges()` before it
 
 **$NAMEViewOverlayModeHandler:**
 - `extends AbstractViewOverlayModeHandler`, implements `Configurable<T, Parameters>`
-- Implements: `tabsCssClass()`, `buildPrimaryTab()`, `buildPrimaryContent()`,
-  `buildSecondaryTab()` (return null for single-tab layout), `buildHeaderActions()`
+- Implements: `buildPrimaryContent()`, `buildHeaderActions()`
 
 **$NAMEFormOverlayModeHandler:**
 - `extends AbstractFormOverlayModeHandler`, implements `Configurable<T, Parameters>`
@@ -73,15 +66,15 @@ ui/views/main/tabs/$ARGUMENTS_LOWER/
 - `@Bean("${name}SortProcessor") @UIScope SortProcessor` with CustomSort
 - `@Bean @Scope("prototype") QueryStatusBar<FilterDto>`
 
-## SPI integration
+## Domain access
 
-If a port exists:
-- View uses `ComponentFactory<$NAMEPort>` with `.findIfAvailable()`
-- Overlay and handlers inject the port via `@RequiredArgsConstructor`
+The UI never injects a `*Port` (`ArchitectureRulesTest`): the view, overlay and handlers call a
+service of `marketplace-orchestrator`, which composes the ports; a new use case adds its service
+there (`.claude/rules/marketplace-orchestrator.md`).
 
 ## After generation
 
 1. Register new view in MainView tabs
 2. Add i18n keys to `I18nKey` enum
 3. Add translations to `messages_en.properties` and `messages_uk.properties`
-4. Verify compilation: `mvn compile -pl marketplace-app`
+4. Verify compilation: `bash scripts/build-and-test.sh --no-unit --no-integration`
