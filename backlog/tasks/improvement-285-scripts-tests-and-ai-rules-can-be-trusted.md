@@ -109,23 +109,24 @@ join CI.
 ```
 
 ## Resume here
-Written for a session that has neither the earlier chat nor, possibly, the project memory.
+Written on 2026-12-29, before a switch to another account, for a session that has neither the earlier chat nor,
+possibly, the project memory.
 
 ### State
-- Branch `feature/marketplace-features-2`. All finished work is committed, 8 commits ahead of origin, not pushed:
-  `bec4e0e4` (node 1), `1602a079` (node 2), `00c613d6` (node 3), `7d97b1ba` (node 4), `060613a5` (nodes 5 and 12),
-  `e0651461` (node 6), `0c3cb37b` (batches 7.1, 7.2 and 14.1) and the commit after it (batch 7.3).
-- Node 8 is staged, not committed ("Step 8 run", "Step 8 record run", "Step 8 live check").
+- Branch `feature/marketplace-features-2`. Nodes 1 to 10 and 12 are done and committed; nothing is pushed
+  (`git log @{u}..` lists the commits).
 - Last full run: unit 1541, integration 1730, no failure. Last browser run (node 4): 99 of 99.
 - The CI line that checks the command tables has not run yet; the closing CI run proves it.
 
 ### Next
-- Nodes 11, 13 and 14 ("Approach" holds what the owner already chose). "Batch 7.3 run" lists the points of
-  `.claude/rules.md` that wait for the owner.
+- Node 11, no plan written yet; then 13 and 14 ("Approach" holds what the owner already chose). "Batch 7.3 run" lists
+  the points of `.claude/rules.md` that wait for the owner.
 - Closing: a full `bash scripts/ci.sh`, `/code-review` and `/deep-review` once for the whole task (none has run), then
   `.claude/rules/backlog-tasks.md` "Closing a task".
 - To ask before planning node 11 (an observation, not a decision): in step 2 the owner refused script tests and
   ShellCheck in CI ("run by hand when needed"), and node 11 was decided before that.
+- Not settled: "How the owner works" says a plan is reviewed before it is put to the owner, `.claude/rules.md` says on
+  request. The plans of nodes 9 and 10 were shown first and reviewed when the owner asked.
 
 ### How the owner works
 The first five points are in no rules file.
@@ -142,6 +143,9 @@ The first five points are in no rules file.
 - Review findings are recorded in this task; no new task is proposed for them. Nothing is added to improvement-133 or
   improvement-223 unless the owner says so.
 - When an approved Haiku agent refuses or fails, retry once, then ask; the main model does not take over silently.
+- A "yes" to a short question is not approval: the final plan in the Approval Rule form stands in the same message as
+  the question.
+- No hand-kept copy anywhere: what has a source is produced from it, and a copy found goes into a plan (node 14).
 
 ### Prompt of a review agent
 Read-only, run nothing; never read, print or search `.env` files, `.claude/settings.local.json` or token files; write
@@ -163,7 +167,8 @@ end with one `Coverage:` line.
 
 ### Full history (this machine only)
 - Project memory: `/root/.claude/projects/-app/memory/`.
-- Session transcript: `/root/.claude/projects/-app/eaf56410-8b60-40db-9628-a8a6d50aae70.jsonl`.
+- Session transcripts in `/root/.claude/projects/-app/`: `eaf56410-8b60-40db-9628-a8a6d50aae70.jsonl` (up to batch
+  7.3), `b96825ce-b6f5-4a95-9b99-5c47d3fca860.jsonl` (nodes 8 to 10).
 
 ## Step 1 plan
 
