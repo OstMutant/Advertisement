@@ -23,7 +23,8 @@ paths: [".claude/rules/**", ".claude/commands/**", ".claude/skills/**", ".claude
 
 > ## ⛔ A new project-local command/skill file adds its own navigation row in the same operation
 > Whenever a new `.claude/commands/*.md` or `.claude/skills/*/SKILL.md` file is added to this repo,
-> add its row to `.claude/nav/flows.md`'s "Project commands & skills" table in the same change. An
+> add its row to `.claude/nav/flows.md`'s "Project commands & skills" table in the same change.
+> A command file also carries `metadata.good_for` and `metadata.not_good_for` in its frontmatter; after adding it, or changing a command's description or these comments, run `bash .claude/nav/scripts/generate-command-tables.sh`. An
 > undocumented operational mechanism is exactly the kind of adjacent quality gap the standing
 > "surface it unprompted" rule already covers — don't wait for a later audit to catch it.
 

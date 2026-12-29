@@ -1,3 +1,9 @@
+---
+metadata:
+  good_for: 'Reading screenshots out of the HTML report''s embedded archive.'
+  not_good_for: 'Unnamed screenshots, or runs without an HTML report to read them from.'
+---
+
 Find and read named screenshots from the last Playwright test run.
 
 Usage:

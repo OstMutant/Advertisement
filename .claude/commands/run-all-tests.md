@@ -1,3 +1,9 @@
+---
+metadata:
+  good_for: 'The standard local loop against freshly deployed, clean data.'
+  not_good_for: 'Progress detail: the tree shows one step, not sub-suite progress.'
+---
+
 Run all three test suites for daily iteration: unit-tests, integration-tests, and Playwright.
 
 Usage: /run-all-tests [--unit-test <arg>] [--integration-test <arg>] [--sandbox] [--archunit-metrics] [--reset] [--playwright "..."]

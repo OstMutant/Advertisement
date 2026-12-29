@@ -1,3 +1,9 @@
+---
+metadata:
+  good_for: 'Filing a new request without leaving it unranked.'
+  not_good_for: 'Re-opening a settled decision; the ADR index is checked first.'
+---
+
 Scaffold a new tracked task in `backlog/tasks/` from the standard template, then rank it in
 `backlog/BACKLOG.md`'s priority table.
 

@@ -4,7 +4,7 @@ This directory is additive: it complements the existing `CLAUDE.md`/`DECISIONS.m
 `.claude/skills` system, it never replaces or restates any of it. Four files here —
 [adr-index.md](adr-index.md), [context-loading.md](context-loading.md), [flows.md](flows.md),
 [rules-loading.md](rules-loading.md) — each opens with its own purpose statement, not restated
-here — plus the scripts that generate and verify them, nested in `.claude/nav/scripts/` (own
+here — plus the scripts of the layer, nested in `.claude/nav/scripts/` (own
 `README.md`, not restated here either).
 
 ## Flow

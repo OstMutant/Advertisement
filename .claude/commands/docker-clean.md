@@ -1,3 +1,9 @@
+---
+metadata:
+  good_for: 'Starting a full run on fresh containers; manual runs only.'
+  not_good_for: 'Being called by another script or command; it never is.'
+---
+
 Remove the project's Docker containers, and only the volumes and caches the user names, without ever touching the working session's own container.
 
 Usage: /docker-clean [--caches] [--reports] [--data] [--sonar] [--ci-history] [--orphans] [--builder-cache] [--all]

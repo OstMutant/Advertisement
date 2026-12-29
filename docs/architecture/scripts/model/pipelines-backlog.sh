@@ -11,11 +11,13 @@
 
 # ── Pipeline nodes: .claude/commands/*.md + .claude/skills/*/SKILL.md ──────────────────────────
 command_first_line() {
-  # Prefers the frontmatter "description:" field, else the first line.
+  # Prefers the frontmatter "description:" field, else the first line after the frontmatter.
   local file="$1" desc
   if head -1 "$file" 2>/dev/null | grep -q '^---'; then
-    desc="$(awk '/^description:/{sub(/^description: *>?/,""); getline nxt; if ($0=="") print nxt; else print; exit}' "$file")"
+    desc="$(awk 'NR>1 && /^---[[:space:]]*$/{exit} /^description:/{sub(/^description: *>?/,""); getline nxt; if ($0=="") print nxt; else print; exit}' "$file")"
     [ -n "$desc" ] && { echo "$desc" | sed 's/^ *//'; return; }
+    awk 'NR==1{next} !body && /^---[[:space:]]*$/{body=1; next} body && NF {sub(/^#+ */,""); print; exit}' "$file"
+    return
   fi
   head -1 "$file" 2>/dev/null | sed 's/^#* *//'
 }

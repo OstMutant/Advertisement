@@ -3,8 +3,8 @@
 Code-review subagents — [`deep-review-orchestrator`](deep-review-orchestrator.md) dispatches the
 three default reviewer lenses below in a single, parallel response (or only the lenses its prompt
 names; [`code-reduction-reviewer`](code-reduction-reviewer.md) runs only that way, from the
-`/reduce-code` command), then verifies every candidate with its own ad hoc `general-purpose`
-subagents (not named files in this directory, so not pictured below) before returning its result.
+`/reduce-code` command), then verifies every candidate with [`haiku-worker`](../worker/haiku-worker.md)
+subagents (not in this directory, so not pictured below) before returning its result.
 [`dry-kiss-yagni-reviewer`](dry-kiss-yagni-reviewer.md) and [`solid-reviewer`](solid-reviewer.md)
 also name each other in their own "not X, see Y" opening line, but neither one dispatches or reads
 the other — that cross-reference is documentation only, not an execution path, so it stays out of

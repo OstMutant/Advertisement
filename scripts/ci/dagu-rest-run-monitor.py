@@ -7,8 +7,8 @@
 #   emit_agentic_success_block/emit_agentic_error_block produce -- so scripts/activity-monitor.sh's
 #   existing marker parser renders this run's own tree.txt exactly the way it already does for the
 #   7 other wrapped scripts, no separate rendering logic needed here. Meant to be invoked by
-#   scripts/ci/run.sh's own --foreground branch (see .claude/rules/scripts.md's "Local CI Runner"
-#   section) -- ci.sh's own process returns almost immediately after triggering a run, so watching
+#   scripts/ci/run.sh's own --foreground branch (see scripts/ci/README.md, "Live status, logs, and
+#   run history") -- ci.sh's own process returns almost immediately after triggering a run, so watching
 #   its own process exit tells you nothing about the run's real pass/fail outcome; this script
 #   watches the run itself instead, and run.sh exits with its real exit code.
 # Usage: python3 -u scripts/ci/dagu-rest-run-monitor.py [--confirm-start] (run after `bash scripts/ci.sh [flags]` has

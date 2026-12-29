@@ -111,6 +111,16 @@ For `path` and `paths`, keep the full file list: the result's `inspected` is che
      A lens named in `lenses:` with its own certainty channel (code-reduction's `confidence` and
      `recommendation: investigate`) keeps it instead of the previous sentence: its prompt adds "Mark an
      uncertain finding with your own `confidence` and `recommendation` instead of dropping it."
+
+     A default lens (`solid-reviewer`, `dry-kiss-yagni-reviewer`, `precedent-reviewer`) also gets this
+     paragraph verbatim:
+
+     > The scope is the file set, or for a diff the files the diff changes that still exist. Read every
+     > file of the scope from the working tree, for a diff not only the hunks, and for a diff report
+     > only what it introduces or changes. `inspected.read` lists only files of the scope you opened,
+     > each path exactly as this prompt gives it; files outside the scope you open to confirm a finding
+     > (rules, decisions, call sites) are not listed. Every other file of the scope goes in `not_read`
+     > with its reason. `"findings": []` is a valid, expected result when nothing passes your rules.
    - Dispatch every chunk of the scope (under `all`, of the module); step 4 starts only after the
      last chunk's lenses have returned and the completeness check below is empty.
    - Parse each lens's JSON directly; never re-derive it from prose. A lens returns `findings` and
@@ -131,7 +141,7 @@ For `path` and `paths`, keep the full file list: the result's `inspected` is che
 4. **Verify every candidate.**
    - Group candidates by `locations[0].file`; a multi-location candidate belongs to the group of
      its first location only. Dispatch one fresh verifier per group (`Agent`,
-     `subagent_type: "general-purpose"`, `model: "haiku"` — a bounded mechanical check), in waves
+     `subagent_type: "haiku-worker"` — a bounded mechanical check), in waves
      per hard limit 6.
    - Pass each verifier every candidate of its group (full `locations` and `claim`) and this
      instruction:
@@ -222,7 +232,7 @@ New: <auto-report findings, one line each>
 Overlaps: <claim -- tracked in <task file>>, or none
 Doc/code mismatches: <per mismatch: locations, claim, failure_scenario>, or none
 Needs human review: <per finding: locations, claim, failure_scenario>, or none
-Verification: step-4 verification ran on Haiku (model: "haiku").
+Verification: step-4 verification ran on Haiku (haiku-worker).
 
 ```json
 <step-8 payload>

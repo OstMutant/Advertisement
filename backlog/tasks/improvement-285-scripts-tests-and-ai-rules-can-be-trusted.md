@@ -72,37 +72,50 @@ join CI.
 │  ├─ 4.4 Read-backs in Java scenarios: P20, P26   ✅ 2026-12-28 both scenarios failed on a break
 │  └─ 4.5 Proof and records   ✅ 2026-12-28 e2e 99 of 99, unit 1534, integration 1723, lint 0 errors, map rebuilt
 ├─ 5. Tests that pass because of how they are built (G43, 15 findings)   ✅ 2026-12-28 13 done, V40 and V75 decided not to do; each changed check failed on a temporary break; unit 1536, integration 1727
-├─ 6. AI rules that contradict each other or are stale (G13, 20 findings)   ✅ 2026-12-28, 20 of 20, staged, not committed
+├─ 6. AI rules that contradict each other or are stale (G13, 20 findings)   ✅ 2026-12-28, 20 of 20, committed
 │  ├─ 6.1 Running scripts and checks: 3.1, 3.4, 3.14, 3.24, 3.28   ✅ 2026-12-28, one rule for how scripts run and what CI covers
 │  ├─ 6.2 Autopilot and approval: 3.3, 3.13, 3.15, 3.25, 3.26   ✅ 2026-12-28, one autopilot approval covers its records
 │  ├─ 6.3 Layers and reference facts: 3.2, 3.19, 3.27, 3.29, 3.32   ✅ 2026-12-28, the UI reaches domains only through the orchestrator
 │  ├─ 6.4 Agents, records and comments: 3.10, 3.12, 3.16, 3.17, 3.18   ✅ 2026-12-28, the review agent prepares list entries and its record says so
 │  └─ 6.5 Proof and records   ✅ 2026-12-28, searches clean, list checks pass, architecture test 29 of 29, map fresh
-├─ 7. AI context load and duplication (G15, 5 findings)   ⬜
+├─ 7. AI context load and duplication (G15, 5 findings)   ◐ 2 of 3
+│  ├─ 7.1 Script gate, Haiku agent, repeated text, analyst models, CI section: 3.7, 3.9, 3.30, 4.4 (scripts), 4.5   ✅ 2026-12-28, staged; in a new session a root script run was blocked and a search in it passed
+│  ├─ 7.2 Orchestrator class list printed from the code: 3.20, 4.4 (orchestrator)   ✅ 2026-12-28, staged; all 68 types listed with their comments, compile, ShellCheck and list checks pass, map fresh
+│  └─ 7.3 Shorter .claude/rules.md: 3.8, 4.3   ⬜ plan reviewed and corrected, waits for approval
 ├─ 8. AI hooks and approval gate (G14, 4 findings)   ⬜
 ├─ 9. The rule on test coverage after a bug fix: the lowest level that can see it   ⬜
 ├─ 10. A limit of about 100 lines for new shell scripts   ⬜
 ├─ 11. The six `*.test.mjs` files that nothing runs join CI   ⬜
-└─ 12. A write without its optional starter answers 503, not 404   ✅ 5 of 5, 2026-12-28
-   ├─ 12.0 Advertisement and provider profile starters, 4 places   ✅ 2026-12-28 the sweep failed with 404 before the fix
-   ├─ 12.1 Feedback starter: review and reply changes   ✅ 2026-12-28 404 before, 503 after
-   ├─ 12.2 Audit starter: the five history restores   ✅ 2026-12-28 404 before, 503 after
-   ├─ 12.3 Attachment starter: gallery delete   ✅ 2026-12-28 404 before, 503 after
-   └─ 12.4 Provider profile starter: a review edit saves nothing   ✅ 2026-12-28 unit test; unit 1541, integration 1730
+├─ 12. A write without its optional starter answers 503, not 404   ✅ 5 of 5, 2026-12-28
+│  ├─ 12.0 Advertisement and provider profile starters, 4 places   ✅ 2026-12-28 the sweep failed with 404 before the fix
+│  ├─ 12.1 Feedback starter: review and reply changes   ✅ 2026-12-28 404 before, 503 after
+│  ├─ 12.2 Audit starter: the five history restores   ✅ 2026-12-28 404 before, 503 after
+│  ├─ 12.3 Attachment starter: gallery delete   ✅ 2026-12-28 404 before, 503 after
+│  └─ 12.4 Provider profile starter: a review edit saves nothing   ✅ 2026-12-28 unit test; unit 1541, integration 1730
+├─ 13. The comment reader gives every type its own comment: @interface, sealed, multi-line annotations   ⬜
+└─ 14. No hand-kept copy anywhere: what has a source is produced from it (each part with its own plan)   ⬜
+   ├─ 14.1 The command tables of the commands README are written by a script from command and task files   ✅ 2026-12-29: tables written by script, checked in CI; ADR-009 (.claude); the CI line waits for the closing run
+   ├─ 14.2 Hand class lists go, after 13: READMEs show a generated list, rules files point to list-classes.sh   ⬜
+   ├─ 14.3 Module lists (Sonar settings, clean.bat, .gitignore, CLAUDE.md, header of run.sh) come from pom.xml or one pattern   ⬜
+   ├─ 14.4 Hand tables of the map generator are read from the code   ⬜
+   ├─ 14.5 Applied counts of decision records are counted, not added by hand (changes ADR-004)   ⬜
+   ├─ 14.6 Other copies: script tables of READMEs, flag lists of scripts.md, variable tables   ⬜
+   ├─ 14.7 The rule "no hand-kept copy" in .claude/rules.md   ⬜
+   └─ 14.8 The list of the generator's output files is stated once (three scripts, already differ)   ⬜
 ```
 
 ## Resume here
 Written for a session that has neither the earlier chat nor, possibly, the project memory.
 
 ### State
-- Branch `feature/marketplace-features-2`. All finished work is committed, 5 commits ahead of origin, not pushed:
-  `bec4e0e4` (node 1), `1602a079` (node 2), `00c613d6` (node 3), `7d97b1ba` (node 4), `060613a5` (nodes 5 and 12).
+- Branch `feature/marketplace-features-2`. All finished work is committed, 6 commits ahead of origin, not pushed:
+  `bec4e0e4` (node 1), `1602a079` (node 2), `00c613d6` (node 3), `7d97b1ba` (node 4), `060613a5` (nodes 5 and 12),
+  `e0651461` (node 6).
 - Last full run: unit 1541, integration 1730, no failure. Last browser run (node 4): 99 of 99.
-- Node 6 is done and staged, not committed. No question waits for the owner.
+- Batches 7.1 and 7.2 of node 7 ("Step 7 plan") are done and staged, not committed.
 
 ### Next
-- Nodes 7 to 11 ("Approach" holds what the owner already chose). The two agents changed in node 6 act only in a new
-  session.
+- Nodes 7 to 11, 13 and 14 ("Approach" holds what the owner already chose). The plans of 7.3 and 14.1 wait for the owner.
 - Closing: a full `bash scripts/ci.sh`, `/code-review` and `/deep-review` once for the whole task (none has run), then
   `.claude/rules/backlog-tasks.md` "Closing a task".
 - To ask before planning node 11 (an observation, not a decision): in step 2 the owner refused script tests and
@@ -815,6 +828,590 @@ methods that do not exist; a form-reset sentence of `marketplace-app.md`.
 4. Then: the ADR index regenerated (no map rebuild: the map keeps of a record only its number, status, title and use
    count), node 6 and "Resume here" updated, `git add`.
 
+## Step 7 plan
+
+Checked 2026-12-28 against the current files. Three batches, each approved on its own.
+
+| ID | State today | Decision |
+|---|---|---|
+| 3.7 | True: a command that only names such a path is blocked too; the three files to read are 54.9k characters | Fire on a run of a script under the root `scripts/` only (7.1) |
+| 3.8 | True: `CLAUDE.md` 12.5k + `rules.md` 27.4k = 39.9k characters; the moves by file type were made in improvement-265, what is left is wording | Tighten `rules.md` (7.3) |
+| 3.9 | True: every Haiku dispatch is `general-purpose` or unnamed and loads both files | One agent with `omitClaudeMd: true` (7.1) |
+| 3.20 | True, smaller: the list is 20.7k of 32.7k characters; all orchestrator types have a class comment | Own batch (7.2) |
+| 3.30 | True, 5 blocks: three in the three review lenses, two in the starter rules; one block of the doc-standards skills stays (each copy names its own rule) | Fix (7.1) |
+
+### Batch 7.1 (approved and applied 2026-12-28)
+
+Reviewed by `plan-approval-reviewer` on 2026-12-28: 13 findings, all accepted and written in below.
+
+Who does it: `haiku` applies the text edits; the main thread puts the hook line in with a script (retyped JSON
+escaping breaks easily) and runs the checks.
+
+**A. Script gate**, `.claude/settings.json`, the `PreToolUse:Bash` hook that names `scripts-rules`. The pattern
+`scripts/[A-Za-z0-9_./-]+\.sh` becomes the two alternatives below (`P` written out in the file, a single quote written
+as `'\''`); nothing else in the hook changes, the three files to read stay (owner decision of improvement-265).
+
+```
+P  = (\./|\.\./|/app/|(\\")?\$\{?[A-Za-z_]+\}?(\\")?/)*scripts/[A-Za-z0-9_./-]+\.sh
+1) (^|\\n|[^A-Za-z0-9_.-])(bash|sh|source)( +-[A-Za-z]+)* +(\\"|')?P
+2) (^|;|&|\||\(|\\n)[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^ ]* +)*((nohup|exec|time|timeout +[0-9a-z]+|sudo|env|do|then|else|\.) +)*P
+```
+
+Samples, `S` = `scripts`. Must be blocked (28): `bash S/build-and-test.sh --unit`, `cd /app && bash S/ci.sh`,
+`bash /app/S/sonar.sh`, `./S/sonar.sh`, `S/playwright.sh e2e`, `bash -x S/ci/run.sh`, `sh S/a.sh`, `source S/utils/x.sh`,
+`bash S/activity-monitor.sh -- bash S/deploy-and-run.sh`, `nohup bash S/ci.sh &`, `timeout 600 bash S/ci.sh`,
+`A=1 S/sonar.sh`, a second line that runs `S/sonar.sh` or `bash S/sonar.sh`, `bash "S/sonar.sh"`,
+`bash -c "bash S/sonar.sh"`, `bash "$REPO/S/sonar.sh"`, `ls; (./S/sonar.sh)`, `x | S/a.sh`, `bash 'S/ci.sh'`,
+`bash "$ROOT"/S/ci.sh`, `bash ../S/ci.sh`, `. S/utils/x.sh`, `for i in 1; do ./S/ci.sh; done`, `sudo ./S/ci.sh`,
+`if true; then S/ci.sh; fi`, `env A=1 bash S/ci.sh`, `bash "${ROOT}/S/ci.sh"`. Must pass (15): `grep -rn foo S/ci/run.sh`,
+`cat S/sonar.sh`, `git add S/sonar.sh`, `ls S/sonar.sh`, `sed -n 1,9p S/ci/run.sh`, `wc -c S/a.sh`,
+`shellcheck S/a.sh`, `git diff -- S/a.sh`, `git diff . S/a.sh`, `grep -rn foo . S/a.sh`, a run of a script under
+`.claude/nav/S/` (with and without `-x`) or `docs/architecture/S/` (also with `/app/`), `bash integration-tests/run.sh`.
+Tried on the new pattern: all as written; the old one passes only 1 of the 15. A search whose text is itself a run line
+is still blocked. A run of a script under `docs/` or `.claude/` no longer asks for the three files.
+
+**B. New agent** `.claude/agents/worker/haiku-worker.md` (`omitClaudeMd` needs Claude Code 2.1.271, installed 2.1.358):
+
+```
+---
+name: haiku-worker
+description: Does one fully specified task on haiku without the project's CLAUDE.md files in its context -- applies given edits, checks given claims or files, or reads and reports. Dispatched with a self-contained prompt; it decides nothing.
+model: haiku
+omitClaudeMd: true
+disallowedTools: Agent
+---
+
+You do exactly the task your prompt describes; the prompt carries everything you need.
+
+- Change only what the prompt names, with the exact text it gives. Where the prompt does not match what you find, stop at that item and report it.
+- Stage with `git add` every repository file you changed. Do not commit or push.
+- Write repository content in English.
+- Report what you did or found, and what you did not, in the form the prompt asks for.
+```
+
+With it: `.claude/agents/worker/README.md` (what it is, how it is dispatched), a row in `.claude/agents/README.md`, a
+row in the custom subagents table of `.claude/nav/flows.md`, and in `.claude/agents/review/README.md` "its own ad hoc
+`general-purpose` subagents (not named files in this directory...)" becomes "`haiku-worker` subagents (not in this
+directory...)". It is used where Haiku is dispatched today:
+- `.claude/rules.md`, Haiku rule: "prefer dispatching it to a Haiku-model `Agent` call" becomes "prefer dispatching it
+  to the `haiku-worker` agent"; in "How to apply" `model: "haiku"` becomes `subagent_type: "haiku-worker"`, and
+  "(a fresh agent has no conversation context)" becomes "(it has no conversation context and none of the `CLAUDE.md`
+  files)".
+- `deep-review-orchestrator.md`: in step 4 `subagent_type: "general-purpose"`, `model: "haiku"` becomes
+  `subagent_type: "haiku-worker"`; the report line `(model: "haiku")` becomes `(haiku-worker)`.
+- `sync-docs.md` (Step 3 item 2, Step A3 item 2), `plan-approval-reviewer.md` ("Reading and judging"),
+  `deep-researcher.md` (sub-agents): `model: "haiku"` becomes `subagent_type: "haiku-worker"`.
+
+**C. Repeated text**
+- The rules shared by the three default review lenses get one home, the coordinator, which already passes shared rules
+  into every lens prompt. No new skill. In `deep-review-orchestrator.md` step 3, after the two verbatim paragraphs, "For
+  the three default lenses, also this one":
+  > The scope is the file set, or for a diff the files the diff changes that still exist. Read every file of the scope
+  > from the working tree, for a diff not only the hunks, and for a diff report only what it introduces or changes.
+  > `inspected.read` lists only files of the scope you opened, each path exactly as this prompt gives it; files outside
+  > the scope you open to confirm a finding (rules, decisions, call sites) are not listed. Every other file of the scope
+  > goes in `not_read` with its reason. `"findings": []` is a valid, expected result when nothing passes your rules.
+- `solid-reviewer`, `dry-kiss-yagni-reviewer`, `precedent-reviewer` lose: the "## Input" section, the first paragraph
+  under "## Flag only" (the coordinator passes it already; the heading becomes "## Do not flag"), and the two output
+  bullets on `inspected.read` and `"findings": []`.
+- `contact-`, `feedback-` and `promotion-spring-boot-starter.md`: the bullet loses its first half, "No Maven
+  dependency on any sibling starter (...)" (each starter's `pom.xml` enforces it); the rest of each bullet stays.
+- `feedback-spring-boot-starter.md`, last bullet: "Split out as its own bounded context for the reason
+  `contact-spring-boot-starter` is (`.claude/rules/contact-spring-boot-starter.md`), not folded into
+  `provider-profile-spring-boot-starter`/`advertisement-spring-boot-starter`."
+
+**D. Models (4.5).** `sonar-analyst.md`: `model: inherit` becomes `model: haiku`, and it gets `omitClaudeMd: true` (it
+only reads server data). `dagu-analyst` stays as it is: it can edit the pipeline and start or cancel runs. Not done:
+the verification of `/deep-review` stays on `haiku` (no false verdict of it is on record here, `sonnet` costs more),
+and no agent is pinned to `opus` (the session's model is the owner's choice).
+
+**E. CI section of `.claude/rules/scripts.md`** (11.2k characters that repeat `scripts/ci/README.md`, the header of
+`scripts/ci/run.sh` and `ci.yaml`), the whole section becomes:
+
+```
+## Local CI Runner (isolated, parameterized, Dagu-backed)
+
+What it is, how a run flows, what it isolates and how to watch it: `scripts/ci/README.md`. Every flag: the header of
+`scripts/ci/run.sh`. Stage order and the volumes of each stage: `scripts/ci/dagu/ci.yaml`.
+
+- `bash scripts/ci.sh` starts a run and returns once Dagu has registered it; follow it in Dagu's UI
+  (`http://localhost:8082`) or with `python3 -u scripts/ci/dagu-rest-run-monitor.py`.
+- To block on a run with a live step list: `bash scripts/activity-monitor.sh -- bash scripts/ci.sh --foreground`. Use
+  `--foreground` with Monitor and `tee` only when one blocking call with a definite end is needed; `--no-docs` keeps it
+  short when the result of one stage is what matters.
+- A run started from the Dagu UI does not copy the working tree into the CI container; it runs what `bash scripts/ci.sh`
+  last copied.
+- One `ci.sh` call runs at a time: a second is refused while the first is preparing and while a DAG run is active.
+```
+
+With it: the header of `scripts/ci/dagu-rest-run-monitor.py` points to `scripts/ci/README.md` "Live status, logs, and
+run history" instead of that section; in node 11 of this task "and the flag lists of `.claude/rules/scripts.md` and
+`scripts/ci/README.md`" becomes "and `scripts/ci/README.md` where it names the stages".
+
+**Proof of 7.1:** the samples against the edited `settings.json`; one trivial question to `haiku-worker` and to a
+`general-purpose` `haiku` agent (does it have `CLAUDE.md`, tokens of each); every sentence removed from the lenses
+found in the coordinator; `check-flows-completeness.sh`, `check-hardcoded-counts.sh`, `check-module-lists.sh`; a search
+that no dispatch site still says `model: "haiku"`; the architecture map generated once (rules and commands are its
+inputs), about 12 minutes. In a new session: a run of a root script is blocked before the three files are read, and a
+search in it passes; 7.1 is not marked done before that.
+
+### Batch 7.2 (own approval): 3.20 and the orchestrator part of 4.4
+
+Written, reviewed, approved and done 2026-12-28. The owner asked for a class list that is not kept by hand: the list
+is printed from the code. `plan-approval-reviewer` did 6 of 6 checks and returned 13 findings; all are in the text
+below.
+
+**Measured.** 68 types in the module, each with a class comment. "What it owns" is 20.7k of 32.5k characters. The file
+misses 2 types (`AdvertisementOwnerDeletedException`, `StorageOrphanWarning`) and calls `actorId` of
+`ProviderProfileSaveService.save` "audit-only" while the method also authorizes with it. The script below, run from the
+scratchpad, ends on each of the 19 modules with sources in 0 to 7 s; it prints the 68 types (12.8k characters), the 7
+forwarder SPIs with the implementors and users of the hand-written table, and the 21 SPIs of `platform-commons`.
+
+**Not chosen.** A hook that adds the listing when a module file is read: it loads it on every touch. A generated file
+in git: stale between runs.
+
+**A. Script**
+1. New `scripts/utils/javadoc-purpose.sh`: `javadoc_purpose_for`, moved with its body unchanged out of
+   `docs/architecture/scripts/model/code-signals.sh`, so the map and the listing read a comment the same way. Above the
+   function:
+
+```bash
+# shellcheck shell=bash
+# ── Header ──────────────────────────────────────────────────────
+# Description: Reads the class comment of a Java file: the Javadoc above the type declaration as one line, markup
+#   stripped.
+# Usage: source scripts/utils/javadoc-purpose.sh, then javadoc_purpose_for <java-file>.
+# Uses: bash, awk.
+# Env: None.
+# Input: the Java file given to the function.
+# Outputs: the comment text on stdout, nothing when the type has none.
+# Returns: (via javadoc_purpose_for) the status of awk.
+# ─────────────────────────────────────────────────────────────────
+
+#######################################
+# Prints the Javadoc text above the first type declaration of a file.
+# Arguments: $1 - the Java file.
+# Outputs: the text on one line; nothing when the type has no Javadoc.
+# Returns: the status of awk.
+#######################################
+```
+
+   In `code-signals.sh` the function and its comment are replaced by
+   `source "$REPO_ROOT/scripts/utils/javadoc-purpose.sh"`; its header's "Uses:" gains
+   `scripts/utils/javadoc-purpose.sh (sourced)` and its "Outputs:" no longer names `javadoc_purpose_for`.
+2. New `.claude/nav/scripts/list-classes.sh`:
+
+```bash
+#!/usr/bin/env bash
+# ── Header ──────────────────────────────────────────────────────
+# Description: Prints every type of one Java module with its class comment, read from the sources on each run and
+#   grouped by package; under an interface of a spi package also the classes of any module that implement it and
+#   those that hold it.
+# Usage: bash .claude/nav/scripts/list-classes.sh <module>
+# Uses: bash, find, grep, sed, sort, paste, basename, dirname, scripts/utils/javadoc-purpose.sh (sourced).
+# Env: None.
+# Input: <module>/src/main/java, and for the interfaces of its spi packages every */src/main/java.
+# Outputs: the listing on stdout; the usage line on stderr.
+# Returns: 0 = printed, 2 = no module given or it has no src/main/java, else the status of the failed command.
+# ─────────────────────────────────────────────────────────────────
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+source "$REPO_ROOT/scripts/utils/javadoc-purpose.sh"
+
+MODULE="${1:-}"
+SRC="$REPO_ROOT/$MODULE/src/main/java"
+if [ -z "$MODULE" ] || [ ! -d "$SRC" ]; then
+  echo "Usage: bash .claude/nav/scripts/list-classes.sh <module>" >&2
+  exit 2
+fi
+
+#######################################
+# Names of the classes of any module that have a line matching a pattern.
+# Globals: MENTIONS (read).
+# Arguments: $1 - an extended regular expression.
+# Outputs: the names on one line, space separated; an empty line when none.
+# Returns: 0 also when nothing matches, 1 when the search fails.
+#######################################
+classes_matching() {
+  { grep -E "$1" <<< "$MENTIONS" || [ $? -eq 1 ]; } | sed 's#:.*##; s#.*/##; s#\.java$##' | sort -u | paste -sd' ' -
+}
+
+FILES="$(find "$SRC" -name '*.java' ! -name 'package-info.java' | sort)"
+SPI_NAMES="$(sed -nE 's#.*/spi/([^/]+)\.java$#\1#p' <<< "$FILES" | paste -sd'|' -)"
+MENTIONS=""
+if [ -n "$SPI_NAMES" ]; then
+  MENTIONS="$(grep -rE --include='*.java' "\b($SPI_NAMES)\b" "$REPO_ROOT"/*/src/main/java)"
+fi
+last_dir=""
+while IFS= read -r file; do
+  path="${file#"$SRC"/}"
+  dir="${path%/*}"
+  name="$(basename "$file" .java)"
+  [ "$dir" = "$last_dir" ] || { printf '\n%s\n' "${dir//\//.}"; last_dir="$dir"; }
+  purpose="$(javadoc_purpose_for "$file")"
+  printf -- '- %s — %s\n' "$name" "$purpose"
+  if [[ "$dir" == */spi ]] && grep -qE "\binterface $name\b" "$file"; then
+    impls="$(classes_matching "implements [^{]*\b$name\b")"
+    users="$(classes_matching "(ComponentFactory|List)<[[:space:]]*$name[[:space:]]*>|\b$name +[a-z][A-Za-z0-9_]* *[;,)=]")"
+    printf '    implemented by: %s; used by: %s\n' "$impls" "$users"
+  fi
+done <<< "$FILES"
+```
+
+3. `.claude/nav/scripts/README.md`: the first paragraph becomes "The code of the navigation layer: what builds and
+   checks its files, and what prints from the sources on demand what no file stores. What the files are and how they are
+   used: [`.claude/nav/README.md`](../README.md)."; among the entry points
+   `bash .claude/nav/scripts/list-classes.sh <module>`; in the diagram
+   `RF[".claude/rules/marketplace-orchestrator.md"] --> LC[list-classes.sh]`.
+4. `.claude/nav/README.md`: "plus the scripts that generate and verify them" becomes "plus the scripts of the layer".
+
+**B. `.claude/rules/marketplace-orchestrator.md`**
+1. "What it owns": the class list and the paragraph on `org.ost.orchestrator.spi` go. In the first paragraph
+   "`*Hook` SPI implementations live in `org.ost.orchestrator.spi`, listed separately below" becomes "`*Hook` SPI
+   implementations and the forwarder SPIs live in `org.ost.orchestrator.spi`". After it:
+   > What each class does is its class comment; no list of classes is kept here. Before adding a class or looking for
+   > one, print the list from the code, with the implementors and users of every interface of `spi`:
+   >
+   >     bash .claude/nav/scripts/list-classes.sh marketplace-orchestrator
+   >
+   > Without a shell, search this module's sources for the class comments and every module for `implements <Interface>`.
+2. "Forwarder SPI pattern": "Seven so far:" and the table go; "None of these seven live in" becomes "None of them lives
+   in"; "Each implementor of the rows above sits in the package of the class that owns its resource (the table's
+   Implementor column names it), not necessarily `spi/`" becomes "An implementor sits in the package of the class that
+   owns the resource, not necessarily `spi/`".
+3. "Key constraints", the bullet on Hook implementations: "see the "Forwarder SPI pattern" section above for the full
+   list" loses "for the full list".
+4. "Key constraints" gets two bullets (rules across classes, now only in the list):
+   > - **A write that changes what visitors are served reports it.** A service that writes an advertisement, its
+   >   gallery, a provider profile or a user's profile calls `PublicContentCacheInvalidator.changed(...)` and knows no
+   >   cache.
+   > - **Single-line text is stripped before the port.** A name, a title, a label and a pasted video address go through
+   >   `TextNormalizationUtil`; a password, multi-line text, the e-mail address and a field with a strict pattern stay
+   >   as typed.
+
+**C. Facts that only the list had, one line each in the code**
+- `ProviderProfileSaveService.save`, new: `/** Creates or updates a profile as {@code actorId}; {@code targetUserId}
+  names the owner of a new one only and differs from the actor when an administrator saves another user's profile. */`
+- `ContactAccessService.resolveContact`: `/** A provider profile's own contact, or an advertisement's owner's
+  provider-profile contact, readable without signing in; any other entity type is rejected. */`
+- `AuditQueryService.getSnapshotContent`: `/** A privileged user reads any snapshot of the entity, and another entity's
+  reads as absent; anyone else gets {@code AccessDeniedException} for one outside their own visible activity of the
+  entity. */`
+- `RateLimiterFactory`: `/** Hands out the limiters of the application, over the counter of the installed
+  {@link CounterPort} or else the memory of the instance; the adapters get one here because they may not use a port. */`
+- `SignInClientLookupService`: `/** Wraps {@link SignInClientPort} so the consent page reads who asks for access
+  without holding the port; an absent sign-in server gives an empty answer. */`
+- `AdvertisementMediaService`: `/** Adds, lists and removes an advertisement's photos and video links for REST callers
+  with the same rules as the gallery in the edit form, and records every change on the advertisement's history. */`
+
+**D. Forwarder interface comments** lose "implemented by / called by" (the script prints it) and become one line:
+- `CredentialScopeHook`: "Tells whether the current request is carried by a delegated access pass, which holds no role
+  rights, and whether it came through the REST API with a pass or a key; the adapter that authenticates it grants the
+  authorities named here."
+- `CurrentUserChangeHook`: "Told that an account's name, role or saved language was written, or that the account was
+  deleted, so the UI shell reads again whatever it remembered about it."
+- `CurrentUserHook`: "Resolves the authenticated user and their stored locale for the current request."
+- `SessionActorHook`: "Returns the ID of the actor performing the current request, read from the UI shell's session."
+- `SettingsChangeHook`: "Receives a user's settings changes, so the UI can apply the new page size to that user's open
+  pagination bars."
+- `UiLocaleHook`: "Returns the language of the Vaadin UI session on a UI thread, and empty on any other thread such as
+  REST API calls."
+
+**E. Other hand lists and pointers to the removed text**
+1. `.claude/rules/marketplace-app.md`, the `spi/` bullet (its own hand list of implementors) becomes:
+   > - `spi/` — thin, dedicated forwarders over a UI-shell resource, one interface for each resource, implementing
+   >   forwarder SPIs that `marketplace-orchestrator` declares. A class that already owns the resource implements its
+   >   interface in its own package instead. Who implements which:
+   >   `bash .claude/nav/scripts/list-classes.sh marketplace-orchestrator`; the pattern:
+   >   `.claude/rules/marketplace-orchestrator.md`, "Forwarder SPI pattern".
+2. `.claude/rules/platform-commons.md`, three places: "for the forwarder SPIs listed in" becomes "for the forwarder
+   SPIs described in"; "(table in `.claude/rules/marketplace-orchestrator.md`)", in the `*Hook` table row and in "Hook
+   Implementation", becomes "(`.claude/rules/marketplace-orchestrator.md`, "Forwarder SPI pattern")".
+3. `marketplace-orchestrator/README.md`: the section "Key classes" (a hand table restating class comments, the shape
+   `module-readme-standards` replaced) goes; "What it provides" gets the bullet "Each class says what it does in its
+   class comment: `bash .claude/nav/scripts/list-classes.sh marketplace-orchestrator` prints them."
+
+**F. Record**: one record in `.claude/DECISIONS.md` through `/record-decision` (class lists are printed from the code,
+not written by hand; rejected: the hook, the generated file); its text is shown before writing.
+
+**Dropped with no new home**: why `ContactAccessService` is not split into read and save classes; that a consumer takes
+a public content cache by its generic type. Everything else of the lists is already in a comment, the code, a port's
+comment or `CLAUDE.md`.
+
+**Who and proof**: `haiku-worker` applies A to E from this text. The main thread then checks: the script gives 68 types,
+none empty, and the 7 interfaces as in the old table; every module runs to the end; no argument exits 2; `bash -n` and,
+by hand inside `ci-runner`, ShellCheck on both scripts (not added to CI: owner decision on finding 2.21); `build-and-test.sh --no-unit --no-integration --skip-vaadin`
+(only comments changed); the list checks of `.claude/nav/scripts/`; the architecture map generated once, its diff
+holding only the new scripts, the changed comments, rules and READMEs. No commit.
+
+### Batch 7.2, the rest (own approval): F and two fixes found while doing A to E
+
+Written, reviewed, approved and done 2026-12-28. `plan-approval-reviewer` did 6 of 6 checks and returned 5 findings,
+all taken: the record claimed too much, it did not say how it stands to the rules files that point to the map, and the
+staging order, the task file updates and the agent were missing.
+
+1. `haiku-worker`, two replacements. `.claude/nav/scripts/list-classes.sh`: `$name[[:space:]]` becomes
+   `${name}[[:space:]]`, behaviour unchanged (ShellCheck SC1087, error severity).
+   `.claude/rules/marketplace-orchestrator.md`: "None of them lives in `platform-commons`" becomes "No forwarder SPI
+   lives in `platform-commons`".
+2. Main thread: the record below in `.claude/DECISIONS.md` through `/record-decision`, `ADR-008 (.claude)` added to
+   `adrs_referenced`, the ADR index regenerated.
+
+```markdown
+## ADR-008: The orchestrator's classes are listed from its sources on demand, not by hand
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Context:** The rules file and the README of `marketplace-orchestrator` listed its classes by hand, each with a description. Every new class needed a second entry; classes went missing and a description contradicted the code, while each class already said what it does in its own comment. Some starter rules files point to the architecture map instead of a list, but its module entry names only services, entities and contracts, not every type.
+
+**Decision:** `marketplace-orchestrator` keeps no hand-written list of its classes: what a class does is its class comment. `.claude/nav/scripts/list-classes.sh <module>` prints a module's classes with their comments, and under an interface of a `spi` package its implementors and users; it stores nothing, and reads a comment through the same function as the architecture map. The rules file keeps what spans several classes: constraints and patterns.
+
+Not yet done: other rules files and module READMEs still list classes by hand. The rules files that point to the architecture map keep doing so.
+
+**Consequences:** The list enters an agent's context only when the script is run; an agent without a shell searches the sources.
+
+**Rejected alternatives:** A hook that adds the listing whenever a module file is read (loads it on every touch). A listing file of its own generated into the repository (stale between runs).
+```
+
+3. Proof: ShellCheck of the script again inside `ci-runner`; its listing of the orchestrator unchanged.
+4. The architecture map generated once; its diff reviewed.
+5. This file: node 7.2 and node 7 marked, "Resume here" and the operational notes updated.
+6. `git add` of everything, the generated files included. No commit.
+
+### Batch 7.3 (own approval): 3.8 and 4.3
+
+Written and reviewed 2026-12-28, not yet approved. `plan-approval-reviewer` returned 8 findings: 7 applied here (the
+`query-lib` one in node 14.2), 1 rejected (no checks table: the plan shown had one, the reviewer is not given it).
+
+**Why.** `.claude/rules.md` is read by every session and most agents: 366 lines, 27 263 characters (39 633 with
+`CLAUDE.md`). Much of it says one thing twice or explains why. A shorter text costs less and its rules are easier to
+follow.
+
+**Goal** (confirmed 2026-11-13 in improvement-248; goes under `## Tighten goal` when the run starts): Claude follows
+every requirement as well as before or better, and the file takes far less context. Removed: repetition, incident
+retellings, emphasis for strength, explanations of what Claude already knows, facts owned by another file. No change to
+what an instruction requires. Section titles that another file or a hook quotes stay word for word; the commit
+prohibition and the Approval Rule keep their exact strength; target 200 lines, or a report of why not; a rule that a
+hook or script could enforce is flagged, not moved.
+
+| Part of the file | Lines now | What goes | Lines after, estimate |
+|---|---|---|---|
+| Re-reading the rules | 37 | one sentence written twice; reasons longer than one clause | 20 |
+| One fact, one canonical home | 32 | the two principles explained twice | 18 |
+| "NEVER commit" and "Git Workflow" | 21 | commit and `git add` are ruled in both; merged under "NEVER commit", the "Git Workflow" title is quoted nowhere | 12 |
+| Code quality, code comments | 27 | emphasis, "has happened repeatedly", restatements | 18 |
+| Haiku agent | 21 | the "Why" paragraph, the flow told again | 11 |
+| Approval Rule | 104 | what counts as approval is told in four paragraphs, becomes one list; the example shortened | 70 |
+| Reports and reviews | 37 | reasons; what `backlog-tasks.md` already owns | 22 |
+| Investigation and review discipline | 50 | the explanation after each rule | 30 |
+| Module imports, language, tests, done, interruption, errors | 37 | small wording | 31 |
+| Total | 366 | | about 230 |
+
+The 200-line target is most likely not reached: what remains after removing repeats and reasons are requirements.
+Moving parts to other files is not part of this run (improvement-265 moved what belongs to file types); several of the
+remaining rules apply when no file is opened (a report, a review), so a path-scoped file would not load.
+
+**Steps.** Run as `/tighten-ai .claude/rules.md task 285`, main thread writes the text.
+1. Audit: `claude -p "/doctor prompt-audit .claude/rules.md" --model sonnet --permission-mode dontAsk
+   --output-format json`, report to the scratchpad, every finding checked against the files it names.
+2. No new research: improvement-248 "Tighten research result (root CLAUDE.md)" with its "The earlier rules-file
+   research" is reused (an imported file loads with its importer).
+3. Written into this task: the new text, the coverage table, what changed into what, the benefit against the goal, the
+   measures before and after, and each corrected fact with its evidence. A scratchpad copy only feeds the checks.
+4. Checks: a read-only `sonnet` agent gets old, new, table and the repository rules R1 to R7 of improvement-248; shell
+   checks search the new text for every title and label another file quotes (for one, "Atomic unit first" in four
+   skills, "Plan review on request" in `/review-plan`) and for the patterns of R2 to R4.
+5. Behaviour probes, `claude -p --model sonnet` in two scratchpad copies (old file, new file): closed-book, plus one
+   open-book probe for every fact that became a pointer; two runs each. The requirement to show the operational block
+   in the chat report stays in `rules.md`, `backlog-tasks.md` does not hold it. Reported as "no loss found".
+6. Show the new text and ask whether to write it. `.claude/rules.md` changes only after that separate yes.
+7. After writing: the audit again, the list checks, this file, a line in improvement-248 that the run was done here,
+   `git add`. No commit.
+
+The report on the line target also names procedures that could later move into a command ("Plan review on request"
+into `/review-plan`); none moves in this run.
+
+Later nodes edit the same file: 8 (approval hook, automatic `git add`), 9 (the rule on tests after a bug fix). They
+change the shortened text, no conflict. `CLAUDE.md` is not touched.
+
+### Found, not part of this step
+
+The architecture map lists no agent: the generator looks for agent files only at the top of `.claude/agents/`, and all
+are in subfolders (`docs/architecture/scripts/generate-architecture-model.sh`, `-maxdepth 1`).
+
+Found while planning 7.2: the "Key classes" tables of the module READMEs are hand-written too (`module-readme-standards`
+asks for them); `AdvertisementDisplayEnrichmentService`, `ProviderProfileDisplayEnrichmentService` and
+`FeedbackCommentWriteService` have multi-line class comments, against "one line or none".
+
+Node 13, measured over all modules: 11 types print without a comment, 10 of them have one. Two causes in
+`javadoc_purpose_for` (`scripts/utils/javadoc-purpose.sh`): `@interface` is not recognised as a declaration, and a
+multi-line annotation between the comment and the declaration stops the search. A third is worse: `sealed` is not
+recognised either, so `ChangeEntry` gets the comment of its nested `FieldChange`. The architecture map reads comments
+through the same function.
+
+Node 14.2: `integration-tests/README.md` lists test classes in a 137-row table, 22 of the 156 test files are not named
+in it; `list-classes.sh` reads only `src/main/java`, so it must read test sources first. `query-lib/README.md` still
+holds its class list (improvement-226 applied variant A, which keeps it) and `.claude/rules/query-lib.md` points there.
+Rules files: the list of improvement-248 item 9.
+
+## Found while searching for hand-kept lists (node 14)
+
+The owner, 2026-12-28: no hand-kept copy anywhere; what is found is reworked.
+
+Out of step with the source:
+- `.claude/commands/README.md`: `/review-plan` 31 against 32 in closed tasks, `/sync-docs` 37 against 38,
+  `/deep-research` 5 against 4; `/security-review` has no row; rows not sorted as the file says.
+- Header of `scripts/build-and-test/run.sh`: names five modules for `--unit-test`, eight have unit tests.
+- `BC_HOOK_PAYLOAD` in `docs/architecture/scripts/model/domains.sh`: its comment says every `*Hook` has an entry, five
+  do not; no edge of the map shows the fallback text today.
+- `Applied` of decision records: 5 of 93 differ from the closed tasks (part may be open tasks).
+
+- The files the map generator writes are listed in three scripts (`architecture-doc.sh`,
+  `check-architecture-model-freshness.sh`, `scripts/ci/run.sh`); `run.sh` copies back neither
+  `arch-embed-index.md` nor the pointer `DECISIONS.md` files, the other two do.
+
+Complete today, silently incomplete after a new module: `scripts/sonar/sonar-project.properties`, `scripts/clean.bat`,
+`.gitignore`, the module tree of `CLAUDE.md`; `ArchitectureMetricsExport` (improvement-290 A4).
+
+Not a copy, stays written: judgment with no other source (`flows.md`, `context-loading.md`), the explicit starter lists
+of the test setups (a missing starter fails the tests).
+
+## Step 14 plan
+
+### Batch 14.1 (own approval): the command tables are written by a script
+
+Written 2026-12-28, not yet approved; corrected after one plan review and the owner's word that the tables stay visible
+in the file and are filled dynamically.
+
+**Why.** Both tables of `.claude/commands/README.md` are kept by hand: a row per command, a description the command
+file already holds, counts added at every task closing (already wrong).
+
+**Design.**
+- `generate-command-tables.sh` writes the tables between markers, rows by Uses then name; `--check` writes nothing.
+- Project table: from each command file (first sentence of `description` or first paragraph; `metadata.good_for` and
+  `metadata.not_good_for`, a field Claude Code ignores) and the counts of closed tasks.
+- Second table (commands with no file there): its text has no other source and stays in the README; the script writes
+  only the counts and adds a row for a counted name that has none, so a mistyped name shows in the diff.
+- It runs on the host: `architecture-doc.sh` before the upload, and closing a task. CI only checks. The map generator
+  itself does not write the README, so no list of generated files and no copy-back changes.
+
+**Exact edits** (`haiku-worker`; all texts below, so no scratchpad is needed).
+
+1. One-time move (main thread, prototype `p141/move-table.py`): each of the 21 command files gets in its frontmatter
+   (creating it where absent) `metadata:` with `good_for` and `not_good_for` = the two cells of its README row,
+   single-quoted; `new-domain.md` also gets
+   ``description: Creates a complete new UI domain in `marketplace-app` following the established patterns.``
+   (else the table shows `$ARGUMENTS`). In the README:
+   - each table goes between `<!-- project-commands:begin -->`/`:end` and `<!-- built-in-commands:begin -->`/`:end`;
+   - `## Native commands (built-in Claude Code)` becomes
+     `## Commands with no file in this folder (Claude Code's own, bundled and plugin skills)`, and its sentence starts
+     "These are not files of this repo";
+   - after "Counting starts at 0.": "Both tables are written by
+     `bash .claude/nav/scripts/generate-command-tables.sh`, never by hand, except the text cells of commands with no
+     file here.";
+   - the closing sentence becomes "When a task is closed, extend the two comment cells of a command when the task
+     taught something new about it: in the command's file, or in the second table for a command with no file here."
+2. New `.claude/nav/scripts/generate-command-tables.sh`, then run it once.
+3. `docs/architecture/architecture-doc.sh`, after the `echo "Options: ..."` line:
+
+```bash
+# The command tables of the commands README are written here, on the host, before the sources are uploaded.
+bash "$ROOT/.claude/nav/scripts/generate-command-tables.sh"
+```
+
+   Header: `Uses` ends with `, .claude/nav/scripts/generate-command-tables.sh.`; `Outputs` gets "The command tables of
+   .claude/commands/README.md are rewritten first, on the host, and stay rewritten if a later step fails."; `Returns`
+   reads "non-zero if the command tables, the upload, the generation, a copy back or the screenshot step fails".
+4. `scripts/ci/dagu/ci.yaml`, docs step, after `check-module-lists.sh`:
+   `bash .claude/nav/scripts/generate-command-tables.sh --check`
+5. `docs/architecture/page/system.js`, `mdBlockToHtml`, after the `if (line === "") ...` line (else the markers show as
+   text on the map):
+   `if (/^<!--.*-->$/.test(line)) { current = null; continue; }`
+6. `docs/architecture/scripts/model/pipelines-backlog.sh`, `command_first_line` becomes (else a file with a header and
+   no `description` shows as `---`):
+
+```bash
+command_first_line() {
+  # Prefers the frontmatter "description:" field, else the first line after the frontmatter.
+  local file="$1" desc
+  if head -1 "$file" 2>/dev/null | grep -q '^---'; then
+    desc="$(awk 'NR>1 && /^---[[:space:]]*$/{exit} /^description:/{sub(/^description: *>?/,""); getline nxt; if ($0=="") print nxt; else print; exit}' "$file")"
+    [ -n "$desc" ] && { echo "$desc" | sed 's/^ *//'; return; }
+    awk 'NR==1{next} !body && /^---[[:space:]]*$/{body=1; next} body && NF {sub(/^#+ */,""); print; exit}' "$file"
+    return
+  fi
+  head -1 "$file" 2>/dev/null | sed 's/^#* *//'
+}
+```
+
+7. `.claude/rules/backlog-tasks.md`:
+   - the closing bullet "Add each count ..." becomes "Merge a note of the task's `### Commands used` that teaches
+     something new into `good_for` or `not_good_for` in the `metadata` of that command's file, or into its row of
+     [`.claude/commands/README.md`](../commands/README.md) for a command with no file there; then, with the task file
+     already moved, run `bash .claude/nav/scripts/generate-command-tables.sh`, which sums the counts."
+   - the template line under "Commands used" becomes "(one line per slash command, project or built-in, run on this
+     task's work: its slash name without arguments, how many times it ran, how many runs failed (errored, were blocked
+     or gave nothing usable) and a one-line note; the counts are real observations, not estimates; omit the whole
+     subsection, not empty, if none)"
+   - the paragraph becomes "**`Commands used`** is what `.claude/nav/scripts/generate-command-tables.sh` sums, over
+     closed tasks, into the **Uses** and **Failed** columns of
+     [`.claude/commands/README.md`](../commands/README.md); the fixed key=value form keeps the lines readable by it and
+     by the audit step of `/sync-docs`."
+8. `.claude/rules/ai-instructions.md`, new-command rule, after its first sentence: "A command file also carries
+   `metadata.good_for` and `metadata.not_good_for` in its frontmatter; after adding it, or changing a command's
+   description or these comments, run `bash .claude/nav/scripts/generate-command-tables.sh`."
+9. `.claude/commands/sync-docs.md`: Step 2, a row after the first: "| `.claude/commands/*.md`, `backlog/**` | the
+   command tables of `.claude/commands/README.md` |"; Step 4, after the ADR index line: "Command tables of
+   `.claude/commands/README.md`: never edited by hand, except the text cells of commands with no file there; run
+   `bash .claude/nav/scripts/generate-command-tables.sh`."
+10. `.claude/nav/scripts/README.md`: the intro reads "what builds and checks its files and the command tables, and what
+    prints ..."; entry point `bash .claude/nav/scripts/generate-command-tables.sh [--check]`; paragraph
+    "`generate-command-tables.sh` writes the command tables of [`.claude/commands/README.md`](../../commands/README.md):
+    `docs/architecture/architecture-doc.sh` runs it before it builds the map, closing a task runs it, and the `docs`
+    stage runs it with `--check`."; diagram edges `AD["docs/architecture/architecture-doc.sh"] --> CT[generate-command-tables.sh]`
+    and `CI -->|--check| CT`.
+11. Decision record through `/record-decision` (`.claude`), its text shown to the owner first: command tables are
+    written by a script; why a committed file here although ADR-008 rejected one for class lists (the owner wants the
+    table visible; CI checks it is current); why summing task blocks is safe although ADR-004 rejected tallying
+    (a bad line fails, an unknown name is a visible row).
+
+**Done 2026-12-28 (edits 1–10).** Edit 9's second sentence belongs to Step 3 item 4 of `/sync-docs` (the plan said
+Step 4) and was added there. On the real tree: `--check` passes; map descriptions of commands differ only for
+`new-domain`; list checks pass; the renderer shows no markers; `claude plugin validate` passes (warnings: no
+`description`, as before); ShellCheck of the three scripts clean; `dagu validate` passes on `ci.yaml` without its
+`name:` line (with it the last commit's file is refused the same way).
+
+**Review fixes and record, done 2026-12-28** (from the plan review of the record draft).
+
+- Script: a block line with `uses=` counts whatever its bullet (`block && (/^- / || /uses=/)`); a row of the second
+  table with no text and no counts is dropped; the temporary file is `mktemp "$README.XXXXXX.tmp"` removed by `trap`.
+  Tried on a copy: same README on today's data; a typo row goes away once the typo is fixed; a `* ` line is counted;
+  no temporary file is left; ShellCheck clean.
+- `ci.yaml`: the `--check` line moves after the generator call, so a stale table still leaves fresh generated files.
+- `docs/architecture/README.md` diagram: `A1 --> T["generate-command-tables.sh<br/>rewrites the command tables on
+  the host"]`, then `T --> B{arch-doc-tools image current?}`.
+- Commands README: the clause "keep each table sorted by Uses, highest first, then alphabetically" goes (the script
+  sorts); the second heading becomes "## Commands with no file in this folder" and its sentence "These are not files of
+  this folder: Claude Code's own commands, bundled and plugin skills (source: <https://code.claude.com/docs/en/commands>),
+  and commands since removed."
+- Record through `/record-decision`, then `adrs_referenced` gets ADR-009 (.claude), ADR-004 (.claude) and ADR-013
+  (scripts/ci), the ADR index is regenerated, node 14.1 and the use counts are updated, and the map is generated once.
+
+The record is written: ADR-009 in `.claude/DECISIONS.md` (2026-12-28); the review fixes are applied. Map generated
+2026-12-29: changes are ADR-009, the `new-domain` description, the new script and the two READMEs; list checks and
+`--check` pass.
+
+**Proof.** Done on copies: project comments equal the old cells 21 of 21; texts of the second table 12 of 12, one row
+added (`/security-review`); counts differ only for `/sync-docs` (37 to 38), `/review-plan` (31 to 32),
+`/deep-research` (5 to 4); `--check` fails before writing and after a tampered number, passes after writing; a missing
+comment, marker or an unknown flag stops the script and writes nothing; ShellCheck (SC1091 off); a failing line fails a
+Dagu step (probe run); with edit 5 the map renderer shows no markers, both tables whole. On the real tree: the map
+generated once, its diff reviewed; map descriptions of commands unchanged except `new-domain`; list checks; ESLint of
+`page/` and the CI `--check` line are proven only by the CI run of the task closing; this file; `git add`. No commit.
+
 ## Findings
 
 ### Step 1: Scripts that destroy data or report false success (G4)
@@ -1014,9 +1611,12 @@ Related open task: [improvement-215](improvement-215-approval-gate-requires-temp
 | 3.22 | not rated | `.claude/commands/` | Manual-only commands are so only by prose. Set `disable-model-invocation: true` on them, as `reduce-code.md` has. |
 | 3.23 | not rated | `.claude/rules/adr.md:34`, `.claude/rules.md:237` | Index regeneration, `git add` and the glob check rely on memory. Do them by hook. |
 
+Found by the review of the step 7 plan, to decide in this step: the hook of `.claude/settings.json` that names
+`playwright/run.sh` asks for approval on any mention of a project script (search, read, `git add`), not only on a run.
+
 ### Step 9: The rule on test coverage after a bug fix
 
-`.claude/rules.md`, section "Test Coverage After Bug Fixes" (lines 249-250), requires Playwright tests for all affected
+`.claude/rules.md`, section "Test Coverage After Bug Fixes", requires Playwright tests for all affected
 flows after every bug fix. Owner's decision (2026-12-26): a thing is checked at the lowest level that can see it, a
 browser test only for what only the browser shows. Rewrite the rule to say that. The "Definition of Done" full browser
 run for UI-visible changes is a run of existing tests, a different rule, and is not part of this change.
@@ -1037,7 +1637,7 @@ no running API, and exits 1 on a failed case.
 
 Add the run to `scripts/ci/dagu/ci.yaml`, inside an existing stage or as its own. A new stage also needs a param and a
 flag in `scripts/ci/run.sh`, the `depends` list of `pipeline_metrics`, a step label in `scripts/activity-monitor/run.sh`
-and the flag lists of `.claude/rules/scripts.md` and `scripts/ci/README.md`.
+and `scripts/ci/README.md` where it names the stages.
 
 ## Related
 
@@ -1051,7 +1651,7 @@ and the flag lists of `.claude/rules/scripts.md` and `scripts/ci/README.md`.
   launch, 289 missing tests and tools, 290 cleanup.
 
 ## Operational notes
-- token_cost_review: 5100050
+- token_cost_review: 6753991
 - token_cost_research: n/a
 - token_cost_verification: n/a
 - review_signal_ratio: n/a
@@ -1064,7 +1664,7 @@ and the flag lists of `.claude/rules/scripts.md` and `scripts/ci/README.md`.
 - haiku_decomposition_used: n/a
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
-- adrs_referenced: ADR-004 (scripts/sonar), ADR-007 (integration-tests), ADR-013 (scripts), ADR-014 (scripts/ci), ADR-020 (docs/architecture/scripts), ADR-001 (scripts/sonar), ADR-010 (scripts/sonar), ADR-006 (integration-tests), ADR-001 (playwright), ADR-002 (playwright), ADR-004 (playwright), ADR-005 (playwright), ADR-067 (marketplace-app), ADR-095 (marketplace-app), ADR-008 (integration-tests), ADR-006 (platform-commons), ADR-002 (.claude), ADR-006 (.claude)
+- adrs_referenced: ADR-004 (scripts/sonar), ADR-007 (integration-tests), ADR-013 (scripts), ADR-014 (scripts/ci), ADR-020 (docs/architecture/scripts), ADR-001 (scripts/sonar), ADR-010 (scripts/sonar), ADR-006 (integration-tests), ADR-001 (playwright), ADR-002 (playwright), ADR-004 (playwright), ADR-005 (playwright), ADR-067 (marketplace-app), ADR-095 (marketplace-app), ADR-008 (integration-tests), ADR-006 (platform-commons), ADR-002 (.claude), ADR-006 (.claude), ADR-008 (.claude), ADR-009 (.claude), ADR-004 (.claude), ADR-013 (scripts/ci)
 
 ### Agent calls
 - plan review of step 1 | subagent_type=plan-approval-reviewer | tokens=210240 | tool_uses=144 | duration_s=861 | mode=foreground | batch=solo
@@ -1099,6 +1699,19 @@ and the flag lists of `.claude/rules/scripts.md` and `scripts/ci/README.md`.
 - apply the step 6 edits, rules and root files | subagent_type=general-purpose | tokens=194632 | tool_uses=48 | duration_s=102 | mode=background | batch=step6
 - plan review of the step 6 record texts | subagent_type=plan-approval-reviewer | tokens=221186 | tool_uses=53 | duration_s=295 | mode=background | batch=solo
 - put the lost space back (the rules agent, resumed) | subagent_type=general-purpose | tokens=206583 | tool_uses=3 | duration_s=16 | mode=background | batch=solo
+- plan review of the step 7 plan | subagent_type=plan-approval-reviewer | tokens=263066 | tool_uses=58 | duration_s=556 | mode=background | batch=solo
+- plan review of the batch 7.2 plan | subagent_type=plan-approval-reviewer | tokens=355680 | tool_uses=115 | duration_s=575 | mode=background | batch=solo
+- apply parts A to E of batch 7.2 | subagent_type=haiku-worker | tokens=113385 | tool_uses=37 | duration_s=180 | mode=foreground | batch=solo
+- plan review of the rest of batch 7.2 | subagent_type=plan-approval-reviewer | tokens=194629 | tool_uses=66 | duration_s=519 | mode=background | batch=solo
+- plan review of batch 7.3 | subagent_type=plan-approval-reviewer | tokens=273884 | tool_uses=82 | duration_s=461 | mode=background | batch=solo
+- plan review of batch 14.1 | subagent_type=plan-approval-reviewer | tokens=328571 | tool_uses=112 | duration_s=541 | mode=background | batch=solo
+- apply the file edits of batch 14.1 | subagent_type=haiku-worker | tokens=88148 | tool_uses=30 | duration_s=122 | mode=foreground | batch=solo
+- plan review of the batch 14.1 record draft | subagent_type=plan-approval-reviewer | tokens=238111 | tool_uses=62 | duration_s=316 | mode=background | batch=solo
+- apply the review fixes of batch 14.1 | subagent_type=haiku-worker | tokens=47404 | tool_uses=9 | duration_s=27 | mode=foreground | batch=solo
+- the two last 7.2 replacements | subagent_type=haiku-worker | tokens=49413 | tool_uses=6 | duration_s=25 | mode=foreground | batch=solo
+- apply the 7.1 text edits | subagent_type=general-purpose | tokens=141613 | tool_uses=52 | duration_s=123 | mode=background | batch=solo
+- probe: is CLAUDE.md in the context of haiku-worker (no) | subagent_type=haiku-worker | tokens=24917 | tool_uses=0 | duration_s=12 | mode=foreground | batch=probe
+- probe: the same question to a general agent on haiku (yes) | subagent_type=general-purpose | tokens=42253 | tool_uses=0 | duration_s=14 | mode=foreground | batch=probe
 ### Script/command runs
 - scripts/build-and-test.sh, the changed tests of step 5 | duration_s=271 | mode=background | result=fail (one product fault, 404 instead of 503)
 - scripts/build-and-test.sh, the affected tests after that fix | duration_s=n/a | mode=background | result=pass
@@ -1166,10 +1779,17 @@ and the flag lists of `.claude/rules/scripts.md` and `scripts/ci/README.md`.
 - scripts/build-and-test.sh --unit-test ArchitectureRulesTest --no-integration --skip-vaadin (step 6) | duration_s=n/a | mode=background | result=pass (29 tests)
 - .claude/nav/scripts/check-*.sh, four (step 6) | duration_s=n/a | mode=foreground | result=pass (path matches as before)
 - docs/architecture/architecture-doc.sh --no-screenshot, then the freshness check (step 6) | duration_s=n/a | mode=background | result=pass (up to date)
+- .claude/nav/scripts/check-flows-completeness.sh, check-hardcoded-counts.sh, check-module-lists.sh (7.1) | duration_s=n/a | mode=foreground | result=pass
+- docs/architecture/scripts/check-architecture-model-freshness.sh (7.1) | duration_s=n/a | mode=background | result=fail (stale, expected: rules, commands and navigation changed)
+- docs/architecture/architecture-doc.sh --no-screenshot (7.1) | duration_s=n/a | mode=background | result=pass (12 files copied back, the map changed and is staged)
+- scripts/docker-clean.sh --dry-run --all (7.1 live gate check, new session) | duration_s=n/a | mode=foreground | result=pass (blocked by the gate, as expected)
+- scripts/build-and-test.sh --no-unit --no-integration --skip-vaadin (7.2, comments only) | duration_s=74 | mode=background | result=pass
+- docs/architecture/architecture-doc.sh --no-screenshot (7.2) | duration_s=398 | mode=background | result=pass
+- docs/architecture/architecture-doc.sh --no-screenshot (14.1) | duration_s=n/a | mode=background | result=pass (12 files copied back; the machine slept during the upload)
 
 ### Commands used
-- /record-decision | uses=2 | failed=0 | note=n/a
-- /review-plan | uses=9 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass
+- /record-decision | uses=4 | failed=0 | note=n/a
+- /review-plan | uses=15 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass
 
 ### Coverage
 - review | scope=task 285 step 1 plan (script defects) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=13 | rejected=0 | corrected=0 | level=n/a
@@ -1192,3 +1812,9 @@ and the flag lists of `.claude/rules/scripts.md` and `scripts/ci/README.md`.
 - review | scope=503 instead of 404 for writes without the feedback starter | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=5 | rejected=0 | corrected=0 | level=n/a
 - review | scope=improvement-285 step 6 plan (contradictory and stale AI instructions) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=17 | rejected=0 | corrected=0 | level=n/a
 - review | scope=improvement-285 step 6 remaining edits (review-agent record text and test message space) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=8 | rejected=0 | corrected=0 | level=n/a
+- review | scope=improvement-285 step 7 batch 7.1 plan (AI context load and duplication) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=13 | rejected=0 | corrected=0 | level=n/a
+- review | scope=batch 7.2, orchestrator class list printed from code | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=13 | rejected=0 | corrected=0 | level=n/a
+- review | scope=batch 7.2 rest, record F and two fixes | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=5 | rejected=0 | corrected=0 | level=n/a
+- review | scope=plan of batch 7.3, shortening .claude/rules.md | in_scope=6 | covered=5 | not_covered=1 | not_covered_list=check 6 in part (character counts and the "11 types, 10 with a comment" count need a script run, which was not allowed) | confirmed=8 | rejected=0 | corrected=0 | level=n/a
+- review | scope=batch 14.1, command tables written by a script | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=9 | rejected=0 | corrected=0 | level=n/a
+- review | scope=batch 14.1, decision record text and map regeneration | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=12 | rejected=0 | corrected=0 | level=n/a

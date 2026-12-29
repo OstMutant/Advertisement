@@ -41,7 +41,7 @@ public class AuditQueryService {
                 .orElse(List.of());
     }
 
-    /** A privileged user reads any snapshot; anyone else only one that appears in their own visible activity of the entity. */
+    /** A privileged user reads any snapshot of the entity, and another entity's reads as absent; anyone else gets {@code AccessDeniedException} for one outside their own visible activity of the entity. */
     public <T extends AuditableSnapshot> Optional<AuditSnapshotContentDto<T>> getSnapshotContent(
             @NonNull Long actingUserId, @NonNull EntityType entityType, @NonNull Long entityId, @NonNull Long snapshotId, @NonNull Class<T> targetClass) {
         requireReadable(actingUserId, entityType, entityId, snapshotId);

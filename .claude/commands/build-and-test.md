@@ -1,3 +1,9 @@
+---
+metadata:
+  good_for: 'Building without a local Java install; refreshing the shared jar.'
+  not_good_for: 'Deploying or restarting anything that is running.'
+---
+
 Builds the whole reactor inside the shared build-and-test container (works even without a local Java install) — refreshes marketplace-app.jar in the shared maven-cache volume. Optionally runs unit/integration tests too (see scripts/build-and-test/build-and-test.properties for defaults, or pass --unit/--no-unit/--integration/--no-integration). Pass --archunit-metrics to also export marketplace-app's ArchUnit module-coupling metrics (architecture-map.html --with-archunit data) — off by default, several minutes even on a warm build, run this occasionally, not on every call.
 
 Steps:

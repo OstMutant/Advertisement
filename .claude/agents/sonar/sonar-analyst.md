@@ -10,7 +10,8 @@ mcpServers:
       env:
         SONARQUBE_URL: "http://localhost:9099"
         SONARQUBE_TOOLSETS: "quality-gates,issues,measures"
-model: inherit
+model: haiku
+omitClaudeMd: true
 ---
 
 You query the local SonarQube server (project key `advertisement`) via the `sonarqube` MCP tools

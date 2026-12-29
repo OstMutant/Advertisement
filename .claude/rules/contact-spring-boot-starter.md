@@ -39,8 +39,7 @@ Tables: `contact_info` (at most one row per `(entity_type, entity_id)`, enforced
 - `ContactPort`/`ContactInfoDto`/`ContactViewCountDto`/`ContactChannel` live in `platform-commons`'s
   own `contact.spi`/`contact.dto`/`contact.model` packages — matching every other domain with its
   own Maven starter module.
-- No Maven dependency on any sibling starter (enforced by this module's own
-  `maven-enforcer-plugin` `bannedDependencies` rule) — resolution stays entity-type/entity-id
+- Resolution stays entity-type/entity-id
   generic, never a direct call into `provider-profile-spring-boot-starter`/
   `advertisement-spring-boot-starter`.
 - `ContactRepository.save` translates Spring Data JDBC's `OptimisticLockingFailureException` into

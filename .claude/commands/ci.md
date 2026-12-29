@@ -1,3 +1,9 @@
+---
+metadata:
+  good_for: 'One-shot pass of every CI stage, backgrounded by default.'
+  not_good_for: 'Quick single-stage checks; `--foreground` blocks until the stage finishes.'
+---
+
 Run the local, isolated, parameterized CI runner (scripts/ci.sh -> scripts/ci/run.sh).
 
 Usage: /ci [flags] [--metrics]

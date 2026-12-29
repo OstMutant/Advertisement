@@ -27,9 +27,9 @@ report names it as waiting to be closed.
 - Add 1 to `**Applied:**` in every ADR listed in its `adrs_referenced` that the task did not itself
   create, one count per task however many times the ADR is cited (adding `**Applied:** 1` right
   after `**Status:**` where the line is absent), then regenerate `.claude/nav/adr-index.md`.
-- Add each count of the task's `### Commands used` to the Uses and Failed cells of that command in
-  [`.claude/commands/README.md`](../commands/README.md), and merge a note that teaches something new into its Good for /
-  Not so good for cells. The counts are real observations of this task's work, not estimates.
+- Merge a note of the task's `### Commands used` that teaches something new into `good_for` or `not_good_for` in the `metadata` of that command's file, or into its row of
+  [`.claude/commands/README.md`](../commands/README.md) for a command with no file there; then, with the task file
+  already moved, run `bash .claude/nav/scripts/generate-command-tables.sh`, which sums the counts.
 
 ## Task structure tree
 
@@ -85,7 +85,7 @@ Fixed key: value lines, one key per line, `n/a` for anything that doesn't apply 
 
 ### Commands used
 - <command> | uses=<N> | failed=<N> | note=<one line: where it helped or failed, or n/a>
-(one line per slash command, project or built-in, run on this task's work, with how many times, how many runs failed (errored, were blocked or gave nothing usable) and a one-line note; omit the whole subsection, not empty, if none)
+(one line per slash command, project or built-in, run on this task's work: its slash name without arguments, how many times it ran, how many runs failed (errored, were blocked or gave nothing usable) and a one-line note; the counts are real observations, not estimates; omit the whole subsection, not empty, if none)
 
 ### Review angle yield
 - <finder angle name> | survived=<N> | total_candidates=<N> | tokens=<N>
@@ -130,7 +130,7 @@ signal that ADR is a candidate for lower-priority upkeep (not automatic deletion
 are rarely touched specifically because they're settled), while a high count marks one worth
 keeping especially precise and current.
 
-**`Commands used`** feeds the **Uses** column of the command tables in [`.claude/commands/README.md`](../commands/README.md); the counts are added when a task is closed, see "Closing a task". The fixed key=value form keeps the lines aggregable by the audit step of `/sync-docs`.
+**`Commands used`** is what `.claude/nav/scripts/generate-command-tables.sh` sums, over closed tasks, into the **Uses** and **Failed** columns of [`.claude/commands/README.md`](../commands/README.md); the fixed key=value form keeps the lines readable by it and by the audit step of `/sync-docs`.
 
 **Agent calls vs. Script/command runs — different metrics, don't conflate them.** Every Agent-tool
 task-notification carries real `<usage>` data (`subagent_tokens`/`tool_uses`/`duration_ms`) — use

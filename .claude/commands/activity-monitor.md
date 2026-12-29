@@ -1,3 +1,9 @@
+---
+metadata:
+  good_for: 'Watching long runs at token cost proportional to real signal.'
+  not_good_for: 'Pass/fail itself: that is always the wrapped command''s exit code, not narration.'
+---
+
 Wraps a target script/command and renders a live step checklist (✅/⏳/⬜/⚠️/❌) instead of raw
 stdout, so watching a long background run costs tokens proportional to real signal, not log
 volume. Known `AGENTIC_SUCCESS_BLOCK`/`AGENTIC_ERROR_BLOCK` markers are recognised mechanically,

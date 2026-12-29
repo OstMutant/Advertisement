@@ -42,6 +42,7 @@ public class ProviderProfileSaveService {
     private final AssistantWriteLimits                     assistantWriteLimits;
     private final PublicContentCacheInvalidator            publicContentCacheInvalidator;
 
+    /** Creates or updates a profile as {@code actorId}; {@code targetUserId} names the owner of a new one only and differs from the actor when an administrator saves another user's profile. */
     public Long save(@NonNull ProviderProfileSaveDto dto, @NonNull Long targetUserId, @NonNull Long actorId) {
         Long savedId = tx.execute(status -> {
             boolean isNew = dto.id() == null;

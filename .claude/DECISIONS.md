@@ -1,5 +1,44 @@
 # `.claude/` — Architectural Decisions
 
+## ADR-009: The command tables of the commands README are written by a script
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Context:** The tables of `.claude/commands/README.md` were kept by hand: a row per command with a description its own file already held, and use counts added at every task closing, which had drifted from the task files. The owner wants the tables visible in the file and filled from their sources.
+
+**Decision:** `.claude/nav/scripts/generate-command-tables.sh` writes both tables. A project command's row comes from its own file (`description` or first paragraph, `metadata.good_for`, `metadata.not_good_for`); counts come from the `Commands used` blocks of closed tasks. The text of a command with no file in the folder stays in the README, its only source. The script runs on the host; the CI `docs` stage only runs it with `--check`, after the architecture map is generated.
+
+**Consequences:**
+- A README that no longer matches its sources fails the CI `docs` stage.
+- A command file without `good_for` or `not_good_for` stops the script, and with it `architecture-doc.sh` before the map is built.
+- A count line without both numbers stops the script with its file and line, and a mistyped name shows as a row of its own until it is fixed. A block under another heading, or never written, still counts as zero without a message.
+
+**Rejected alternatives:**
+- Printing the table on demand, as the class list is (ADR-008): the table would not be visible in the file; the staleness that record names is caught by the CI check.
+- Writing it from the architecture map generator and copying it back, as the ADR index is (ADR-013 in `scripts/ci`, which dropped a drift check for that): a partly hand-written README copied back from a container would overwrite hand edits, so the stage checks it.
+
+---
+
+## ADR-008: The orchestrator's classes are listed from its sources on demand, not by hand
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Context:** The rules file and the README of `marketplace-orchestrator` listed its classes by hand, each with a description. Every new class needed a second entry; classes went missing and a description contradicted the code, while each class already said what it does in its own comment. Some starter rules files point to the architecture map instead of a list, but its module entry names only services, entities and contracts, not every type.
+
+**Decision:** `marketplace-orchestrator` keeps no hand-written list of its classes: what a class does is its class comment. `.claude/nav/scripts/list-classes.sh <module>` prints a module's classes with their comments, and under an interface of a `spi` package its implementors and users; it stores nothing, and reads a comment through the same function as the architecture map. The rules file keeps what spans several classes: constraints and patterns.
+
+Not yet done: other rules files and module READMEs still list classes by hand. The rules files that point to the architecture map keep doing so.
+
+**Consequences:** The list enters an agent's context only when the script is run; an agent without a shell searches the sources.
+
+**Rejected alternatives:** A hook that adds the listing whenever a module file is read (loads it on every touch). A listing file of its own generated into the repository (stale between runs).
+
+---
+
 ## ADR-007: A plan review runs only on the owner's request, with a work table of evidence that the author spot-checks
 
 **Status:** Accepted

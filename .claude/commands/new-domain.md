@@ -1,3 +1,10 @@
+---
+description: Creates a complete new UI domain in `marketplace-app` following the established patterns.
+metadata:
+  good_for: 'Scaffolding the whole View, Overlay, handlers and query set in one pass.'
+  not_good_for: 'Domains that do not follow the Advertisement and User reference classes, which it copies from.'
+---
+
 Create a complete new UI domain called $ARGUMENTS in marketplace-app following the established patterns.
 
 ## Reference implementations

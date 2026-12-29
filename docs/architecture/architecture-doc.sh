@@ -14,7 +14,8 @@
 # Uses: bash, docker, tar, docs/architecture/scripts/Dockerfile's own arch-doc-tools image (built once,
 #   rebuilt only when the Dockerfile itself changes or --rebuild-image is passed), docs/architecture/scripts/
 #   screenshot-architecture-map.sh (own separate Playwright container), scripts/utils/docker-pull-retry.sh's
-#   docker_pull_missing_bases, scripts/utils/usage-error.sh (usage_error), scripts/utils/agentic-output.sh.
+#   docker_pull_missing_bases, scripts/utils/usage-error.sh (usage_error), scripts/utils/agentic-output.sh,
+#   .claude/nav/scripts/generate-command-tables.sh.
 # Env: None.
 # Input: repo source (every Java module, Liquibase changelog, ADR, backlog file the generator
 #   scans).
@@ -22,11 +23,12 @@
 #   docs/architecture/architecture-map.html, .claude/nav/adr-index.md and every generated pointer DECISIONS.md, all
 #   chmod'd 644 on the host after copy-back; with screenshots enabled, PNG files under the screenshot script's own
 #   output directory. All files are copied out of the container before any of them replaces its host file, so a failed
-#   upload, generation or copy leaves the host files as they were. Progress echoes to stdout bracket every phase (image
-#   build/reuse, container start, upload, generation, copy-back, screenshots). The generation container itself never
-#   persists past this script's own exit.
-# Returns: 0 on success; non-zero if the upload, the generation, a copy back or the screenshot step fails; 2 on an
-#   unknown flag.
+#   upload, generation or copy leaves the host files as they were. The command tables of .claude/commands/README.md
+#   are rewritten first, on the host, and stay rewritten if a later step fails. Progress echoes to stdout bracket every
+#   phase (image build/reuse, container start, upload, generation, copy-back, screenshots). The generation container
+#   itself never persists past this script's own exit.
+# Returns: 0 on success; non-zero if the command tables, the upload, the generation, a copy back or the screenshot step
+#   fails; 2 on an unknown flag.
 # ────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 SECONDS=0
@@ -46,6 +48,8 @@ for arg in "$@"; do
   esac
 done
 echo "Options: no-screenshot=$NO_SCREENSHOT rebuild-image=$REBUILD_IMAGE"
+# The command tables of the commands README are written here, on the host, before the sources are uploaded.
+bash "$ROOT/.claude/nav/scripts/generate-command-tables.sh"
 
 GEN_CONTAINER="arch-doc-gen"
 GEN_IMAGE="arch-doc-tools"

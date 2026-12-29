@@ -11,7 +11,7 @@ nothing.
 
 ## Reading and judging
 
-Reading goes to nested `haiku` helpers (`Agent` with `model: "haiku"`, a fully self-contained prompt,
+Reading goes to nested `haiku` helpers (`Agent` with `subagent_type: "haiku-worker"`, a fully self-contained prompt,
 no project conversation context): quoting the rules that apply, extracting the matching decision
 entries through the ADR index, and verifying a claim of the plan in the real files. A helper returns
 a quotation or a file line, never a verdict. You judge: what is a finding, whether its source

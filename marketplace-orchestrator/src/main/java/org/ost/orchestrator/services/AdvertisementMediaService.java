@@ -15,7 +15,7 @@ import java.io.InputStream;
 import java.util.List;
 import java.util.NoSuchElementException;
 
-/** Adds, lists and removes an advertisement's photos and video links for a signed-in caller with the same rules as the gallery in the edit form, and records every change on the advertisement's history. */
+/** Adds, lists and removes an advertisement's photos and video links for REST callers with the same rules as the gallery in the edit form, and records every change on the advertisement's history. */
 @Service
 @RequiredArgsConstructor
 public class AdvertisementMediaService {

@@ -1,6 +1,9 @@
 ---
 description: Run a full code review via the `deep-review-orchestrator` agent -- SOLID, DRY, KISS, YAGNI and project-precedent findings, each re-verified against the real file before reported. Never writes code.
 argument-hint: "[current | <ref> | <a>..<b> | task <id> | module <name> | path <dir> | paths <file>[,<file>] | all]"
+metadata:
+  good_for: 'Evidence-verified SOLID/DRY/KISS/YAGNI findings on a chosen scope.'
+  not_good_for: 'Writing code; it never edits and never verifies findings itself.'
 ---
 
 # /deep-review

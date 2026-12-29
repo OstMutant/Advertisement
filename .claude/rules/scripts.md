@@ -308,124 +308,14 @@ Containers only by default; every volume or cache scope is a flag named by what 
 
 ## Local CI Runner (isolated, parameterized, Dagu-backed)
 
-Lives in `scripts/ci/` (own `DECISIONS.md`/`README.md`, matching `scripts/sonar/`'s nested-module
-shape, not `playwright/`'s root-level one — this is a tool wrapping other scripts, not a separate
-test-authoring ecosystem). One persistent `ci-runner` container (`scripts/ci/Dockerfile`), built
-from the current source tree and run with the host's `/var/run/docker.sock` mounted
-(Docker-outside-of-Docker) — it creates and tears down its own isolated `ci-*`-named sibling
-containers, never touching the persistent dev stack. `ci-runner` runs Dagu
-(https://github.com/dagucloud/dagu), a single-binary DAG engine with a built-in web UI, orchestrating
-the stage sequence defined in `scripts/ci/dagu/ci.yaml` (`build` once, then `unit`/`integration` in parallel with `e2e`/`api_flows`/`archunit_metrics`/`lint`/`shellcheck`/`manifests`, `sonar` after `unit`+`integration` → `pipeline_metrics` → `docs`; a failed `build` stops the run) — each
-step calls the same existing scripts (`build-and-test.sh`/`deploy-and-run.sh`+`playwright/run.sh`/
-`sonar.sh`) directly, no stage logic reimplemented (`lint` calls `playwright/run.sh --lint`, which
-manages its own `pw-runner`/Node.js environment — `ci-runner` itself never installs Node;
-`shellcheck` runs directly inside `ci-runner`, since the binary is baked into that image's own
-Dockerfile, `--severity=error` only — a warning/info/style finding never fails this gate; `manifests` runs `scripts/k8s/check-manifests.sh`, which installs `kubectl` and `kubeconform` on first use and needs no cluster). `unit`/
-`integration`/`archunit_metrics` pass `--skip-vaadin` and `--no-install` to
-`build-and-test.sh` (skip the Vaadin frontend bundle none of them need and the reactor install, testing against the jars `build` left in the CI's own Maven volume `ci-maven-cache`; `e2e` starts from that jar via `deploy-and-run.sh --reuse-jar` — see
-`.claude/nav/adr-index.md`). See `.claude/nav/adr-index.md` for the DooD (Docker-outside-of-Docker)
-design, the Dagu migration, and the pipeline-metrics/ArchUnit-export follow-up.
+What it is, how a run flows, what it isolates and how to watch it: `scripts/ci/README.md`. Every flag: the header of
+`scripts/ci/run.sh`. Stage order and the volumes of each stage: `scripts/ci/dagu/ci.yaml`.
 
-```bash
-bash scripts/ci.sh                                        # build the image, start the persistent
-                                                            # container, trigger every stage
-                                                            # (listed in the header of scripts/ci/run.sh)
-bash scripts/ci.sh --unit --integration --e2e              # chosen stages only
-bash scripts/ci.sh --all --sonar                            # everything, explicit
-bash scripts/ci.sh --no-docs                                 # skip the doc-freshness stage
-bash scripts/ci.sh --playwright-args "e2e --ux"                # override the e2e stage's
-                                                                 # Playwright args
-bash scripts/ci.sh --keep-e2e-stack                               # leave the isolated e2e stack
-                                                                   # up after the run, for
-                                                                   # debugging (torn down by
-                                                                   # default)
-bash scripts/ci.sh --reset-e2e-stack                                # full --reset (volume wipe)
-                                                                    # before e2e's deploy instead
-                                                                    # of the default --reset-only-db
-                                                                    # -- only needed when the DB
-                                                                    # schema itself changed
-bash scripts/ci.sh --reset-ci-cache                                    # wipe the CI's own build caches
-                                                                        # (ci-maven-cache, ci-vaadin-cache)
-                                                                        # before the build -- off by default;
-                                                                        # the next run downloads them again
-bash scripts/ci.sh --foreground                                     # block and stream this run's
-                                                                      # output instead of only
-                                                                      # starting it
-bash scripts/ci.sh --rebuild                                         # force an image rebuild +
-                                                                       # container recreation even
-                                                                       # when the Dockerfile is
-                                                                       # unchanged
-bash scripts/ci.sh --no-archunit-metrics                                # skip ArchUnit's
-                                                                          # module-coupling export
-                                                                          # (on by default)
-bash scripts/ci.sh --no-lint                                              # skip the ESLint stage
-                                                                            # (on by default)
-bash scripts/ci.sh --no-shellcheck                                          # skip the ShellCheck
-                                                                              # stage (on by default)
-bash scripts/ci.sh --no-manifests                                             # skip the manifest check
-                                                                                # (on by default)
-bash scripts/ci.sh --sync-artifacts                                      # pull architecture-metrics.json/
-                                                                           # pipeline-metrics.json onto
-                                                                           # the host without
-                                                                           # triggering a new run
-                                                                           # (automatic after
-                                                                           # --foreground; manual
-                                                                           # after a backgrounded run)
-```
-
-One `ci.sh` call runs at a time: a second one is refused while the first is preparing, and while a DAG run is active.
-
-**Live status, logs, and run history: `http://localhost:8082`** — Dagu's own web UI, reached
-through a small `alpine/socat` proxy sidecar (`ci-runner-dagu-proxy`) rather than directly, since a
-`--network host` container's bound ports (needed so `ci-runner`'s own DAG steps reach sibling
-`ci-*` containers at plain `localhost:PORT`) aren't reachable from a real browser in this sandbox —
-see `.claude/nav/adr-index.md`. Run status and history live in Dagu's UI (backed by the
-`ci-dagu-home` named volume). `scripts/ci/reports/` holds only
-`pipeline-metrics.json` (synced after a run) and, after `/ci --metrics`, `dagu-metrics.md`. Once the container is running, a DAG run can also
-be triggered directly from that UI ("Start" on the `ci` DAG opens a dialog with a field per
-`scripts/ci/dagu/ci.yaml` param). `bash scripts/ci.sh` replaces `/app` in the
-running container with the current working tree before every run — it wipes `/app` and re-extracts
-the `git ls-files` set (tracked + untracked-not-`.gitignored`), piped through `tar` (wiping first,
-so a file deleted from the working tree doesn't linger and break the compile) — and rebuilds the
-image only when `scripts/ci/Dockerfile` or `scripts/ci/docker-entrypoint.sh`
-changed since the image was built (`--rebuild` forces a rebuild + container recreation anyway) —
-the image's own baked-in `COPY . .` is never trusted as the source of truth, since Docker's layer
-cache can silently serve a stale copy of it. **Triggering a run from the Dagu web UI directly does NOT sync the working
-tree** — it runs against whatever source `bash scripts/ci.sh` last streamed in; a bind mount
-isn't used instead (see `.claude/nav/adr-index.md`). Every CI step gets its own volumes (`ci-maven-cache`, `ci-vaadin-cache`, `ci-test-reports`), build and scanner container names and Postgres port from the top-level `env:` and steps of `scripts/ci/dagu/ci.yaml`, so Maven dependencies, built jars, Node.js and test reports are cached across runs in volumes that manual runs never write to (the volumes start empty, so the first run downloads every dependency) and a manual run can go beside a CI run; buildx/compose/Dagu's own binaries are
-cached via `ci-tools-cache` (downloaded once, reused across image rebuilds — see
-`scripts/ci/docker-entrypoint.sh`). `deploy-and-run.sh` and `playwright/run.sh` accept env-var
-overrides (container/network names, ports, volume names — default to the exact values already in
-use, so normal dev usage is unaffected) for the isolated e2e stack.
-
-**How to run it — `ci.sh` is wrapped by `activity-monitor.sh` like the other covered
-scripts:**
-
-```bash
-bash scripts/activity-monitor.sh -- bash scripts/ci.sh --foreground
-```
-
-One command, one terminal, real per-step `tree.txt` — identical UX to
-`bash scripts/activity-monitor.sh -- bash scripts/deploy-and-run.sh`. Mechanically:
-`--foreground` triggers the Dagu run in the background, then runs
-`scripts/ci/dagu-rest-run-monitor.py` (the one thing in this repo that knows how to poll Dagu's own
-REST API — JSON-over-HTTP is a Python job, not a bash one) and blocks on it; every time a Dagu step
-reaches `succeeded`/a failure-shaped terminal status, that script prints a real
-`AGENTIC_SUCCESS_BLOCK`/`AGENTIC_ERROR_BLOCK` marker to `run.sh`'s own stdout — the exact contract
-`scripts/activity-monitor.sh`'s existing marker parser already reads for every other wrapped script,
-so it renders the checklist itself, no separate tree-drawing code of its own for `ci.sh`.
-`unit`/`integration`/`e2e`/`api_flows`/`archunit_metrics` genuinely run in parallel in Dagu (all depend
-only on `build`; `sonar` follows `unit`+`integration`) — `scripts/activity-monitor/run.sh`'s `SCRIPT_STEP_PARALLEL_GROUPS` renders the parallel ones and `sonar` as `⏳ running` simultaneously while any is still in flight, instead of the normal
-one-step-at-a-time sequence view. Steps backed by one well-known container
-(`unit`/`integration`/`e2e`/`api_flows`/`archunit_metrics`) get the same live `docker inspect`-based
-container-state warning `deploy-and-run.sh`/`playwright.sh` already have.
-
-`bash scripts/ci.sh` (default, no `--foreground`) triggers in the background
-and returns once Dagu has registered the run; check on it later via Dagu's own web UI
-(`http://localhost:8082`) or by running `python3 -u scripts/ci/dagu-rest-run-monitor.py` directly
-(prints the same real per-step transitions, as raw `AGENTIC_*_BLOCK` marker lines rather than a
-rendered tree, when nothing is wrapping it).
-
-Use `--foreground` + Monitor+`tee` on `ci.sh` itself only when a single blocking call with a
-definite end is actually needed (e.g. scripted verification inside a larger multi-step check) —
-`--no-docs` keeps that call short when only a specific stage's pass/fail matters.
+- `bash scripts/ci.sh` starts a run and returns once Dagu has registered it; follow it in Dagu's UI
+  (`http://localhost:8082`) or with `python3 -u scripts/ci/dagu-rest-run-monitor.py`.
+- To block on a run with a live step list: `bash scripts/activity-monitor.sh -- bash scripts/ci.sh --foreground`. Use
+  `--foreground` with Monitor and `tee` only when one blocking call with a definite end is needed; `--no-docs` keeps it
+  short when the result of one stage is what matters.
+- A run started from the Dagu UI does not copy the working tree into the CI container; it runs what `bash scripts/ci.sh`
+  last copied.
+- One `ci.sh` call runs at a time: a second is refused while the first is preparing and while a DAG run is active.

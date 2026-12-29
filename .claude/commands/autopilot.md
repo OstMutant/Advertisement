@@ -1,3 +1,9 @@
+---
+metadata:
+  good_for: 'An already-scoped, concrete task that only needs building.'
+  not_good_for: 'Unscoped work; the standing per-step approval returns for the next task.'
+---
+
 Plan once, approve once, then execute the whole task end-to-end without further check-ins —
 implementation, all relevant tests, docs/ADR, task lifecycle — reporting back only when
 genuinely done (or genuinely blocked).

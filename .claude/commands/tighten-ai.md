@@ -2,6 +2,9 @@
 description: Rewrite AI instructions (commands, rules, skills, agents, CLAUDE.md, or any file or folder of them) to be more concise, precise and strict without losing a requirement -- the goal is written first, the best practices for that kind of structure are researched for that goal, every rewrite comes with a coverage table and a summary of what changed and what benefit it brings against the goal, and is applied file by file only after approval. Never commits.
 argument-hint: "<path of a file or folder> [task <id>]"
 disable-model-invocation: false
+metadata:
+  good_for: 'Shortening commands, rules, skills and agents with a coverage table.'
+  not_good_for: 'Code and documentation; use `/reduce-code`.'
 ---
 
 # /tighten-ai

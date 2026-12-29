@@ -224,6 +224,7 @@ function mdBlockToHtml(text, baseDir) {
       continue;
     }
     if (line === "") { current = null; continue; }
+    if (/^<!--.*-->$/.test(line)) { current = null; continue; }
     const heading = line.match(/^(#{1,6})\s+(.*)$/);
     if (heading) {
       blocks.push({ type: "h", level: heading[1].length, text: heading[2] });

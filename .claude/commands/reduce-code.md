@@ -2,6 +2,9 @@
 description: (In development) Find code and documentation this repository no longer needs to maintain, measure the saving and remove it only in approved batches -- discovery (read-only: a brief built from a fixed template, the deep-review-orchestrator with the code-reduction-reviewer lens, then the deep-researcher on Opus), report, apply <ID>, verify. Never touches marketplace-orchestrator, never commits.
 argument-hint: "[module <name> | path <dir> | topic <description> | all | report | apply <ID>[,<ID>] | verify [<ID>]]"
 disable-model-invocation: true
+metadata:
+  good_for: 'Measured removal of maintained code, one approved batch at a time.'
+  not_good_for: 'The latest diff only, or unmeasured design findings; use `simplify` or `/deep-review`.'
 ---
 
 # /reduce-code

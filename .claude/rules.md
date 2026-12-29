@@ -107,7 +107,7 @@ unconditional rather than triggered by first noticing a choice exists.
 
 > ## ⛔ Well-specified mechanical implementation work defaults to a Haiku-model agent
 > Once a change is fully specified — exact files, exact edits, exact resulting behavior, no open
-> design decisions left — prefer dispatching it to a Haiku-model `Agent` call instead of writing
+> design decisions left — prefer dispatching it to the `haiku-worker` agent instead of writing
 > the code directly in the main thread or reaching for a stronger model. Do the investigation,
 > design, and exact technical plan yourself first (per the Approval Rule's technical layer); only
 > the mechanical "apply this exact change" step is delegated. When a step still requires judgment
@@ -120,10 +120,11 @@ unconditional rather than triggered by first noticing a choice exists.
 > it is mechanical and doesn't need a stronger model's judgment.
 >
 > **How to apply:** after presenting and getting approval for a technical-layer plan with exact
-> file paths and exact changes, dispatch via `Agent` with `model: "haiku"` and a fully
-> self-contained prompt (a fresh agent has no conversation context) — never `subagent_type: "fork"`
-> for this (forks always inherit the parent model, ignoring any model override). Verify the result
-> afterward — review the actual diff, run the relevant tests — same as any other agent's output.
+> file paths and exact changes, dispatch via `Agent` with `subagent_type: "haiku-worker"` and a fully
+> self-contained prompt (it has no conversation context and none of the `CLAUDE.md` files) — never
+> `subagent_type: "fork"` for this (forks always inherit the parent model, ignoring any model
+> override). Verify the result afterward — review the actual diff, run the relevant tests — same as
+> any other agent's output.
 
 ## Approval Rule
 **Every action must be approved by the user before execution; the one exception is writing the plan

@@ -1,3 +1,9 @@
+---
+metadata:
+  good_for: 'Visual and behavioral checks of UI-visible changes, with `--ux` always added.'
+  not_good_for: 'Running without the app; it deploys first when the app is down.'
+---
+
 Run Playwright UI tests for the marketplace app.
 
 Usage: /playwright [scenario ...] [--full]

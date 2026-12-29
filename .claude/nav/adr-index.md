@@ -18,6 +18,8 @@ yet — not zero.
 
 | ADR | Module | Status | Verified | Applied | Title |
 |---|---|---|---|---|---|
+| ADR-009 (.claude) | .claude | Accepted |  | 1 | The command tables of the commands README are written by a script |
+| ADR-008 (.claude) | .claude | Accepted |  | 1 | The orchestrator's classes are listed from its sources on demand, not by hand |
 | ADR-007 (.claude) | .claude | Accepted |  | 1 | A plan review runs only on the owner's request, with a work table of evidence that the author spot-checks |
 | ADR-006 (.claude) | .claude | Accepted |  | 1 | Decision records are edited in place with a dated History; one rules file holds the policy |
 | ADR-005 (.claude) | .claude | Accepted | 2026-12-28 | 1 | `/reduce-code` reuses `deep-review-orchestrator` with a selectable lens instead of its own review pipeline |

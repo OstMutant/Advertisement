@@ -1,3 +1,9 @@
+---
+metadata:
+  good_for: 'Seeing a change live in a production-representative build.'
+  not_good_for: 'Quick iteration: every run rebuilds the jar.'
+---
+
 Build the application and start it in a fresh container using the project deploy script. By default it reuses scripts/build-and-test.sh's shared maven-cache jar and builds no Docker image (see /build-and-test — no duplicate compile step); --from-scratch builds an image.
 
 Steps:

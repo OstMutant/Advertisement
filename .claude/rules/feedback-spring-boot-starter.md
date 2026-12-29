@@ -48,8 +48,7 @@ feedback write/flag/approve)
 - `FeedbackPort`/`FeedbackDto`/`FeedbackSaveDto`/`FeedbackCommentDto`/`FeedbackAggregateDto`/
   `FeedbackModerationStatus` live in `platform-commons`'s own `feedback.spi`/`feedback.dto`/
   `feedback.model` packages.
-- No Maven dependency on any sibling starter (enforced by this module's own
-  `maven-enforcer-plugin` `bannedDependencies` rule) — resolution stays entity-type/entity-id
+- Resolution stays entity-type/entity-id
   generic, never a direct call into `provider-profile-spring-boot-starter`/
   `advertisement-spring-boot-starter`.
 - `FeedbackModerationStatus` has three values: `NEW` (visible by default), `HIDDEN` (pending
@@ -70,8 +69,6 @@ feedback write/flag/approve)
   and the shared 48h edit window.
 - `FeedbackPortImpl` is pure delegation — no business logic inside the port.
 - Creating a review or a reply appends the `SqlPredicate` its caller passes (the orchestrator builds it from `ProviderProfilePort.existsPredicate`) to its own `INSERT`, so neither is written for an owner being deleted.
-- Split out as its own bounded context rather than folded into
-  `provider-profile-spring-boot-starter`/`advertisement-spring-boot-starter`, the same reasoning
-  `contact-spring-boot-starter` is its own module for: the concern is shared across those two
-  domains, and either one owning it would mean the other reaching across the sibling-starter
-  boundary to resolve a fallback.
+- Split out as its own bounded context for the reason `contact-spring-boot-starter` is
+  (`.claude/rules/contact-spring-boot-starter.md`), not folded into
+  `provider-profile-spring-boot-starter`/`advertisement-spring-boot-starter`.

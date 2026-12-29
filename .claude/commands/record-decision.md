@@ -1,3 +1,9 @@
+---
+metadata:
+  good_for: 'Decisions that are expensive to reverse or constrain later work.'
+  not_good_for: 'Bug fixes, layout tweaks and self-evident changes; a commit message suffices.'
+---
+
 Create, change or retire a decision record in the appropriate DECISIONS.md file.
 
 Usage: /record-decision [new|change|retire] <module> — <title, or ADR-NNN and what changed>

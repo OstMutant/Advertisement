@@ -1,8 +1,8 @@
 # .claude/nav/scripts/
 
-Generation/verification logic behind `.claude/nav/adr-index.md` and `.claude/nav/flows.md` — see
-`.claude/nav/README.md` for what those files are and how they're used; this directory is only the
-code that builds/checks them.
+The code of the navigation layer: what builds and checks its files and the command tables, and what prints from the
+sources on demand what no file stores. What the files are and how they are used:
+[`.claude/nav/README.md`](../README.md).
 
 ## Flow
 
@@ -13,6 +13,8 @@ bash .claude/nav/scripts/generate-adr-index.sh
 bash .claude/nav/scripts/check-flows-completeness.sh
 bash .claude/nav/scripts/check-hardcoded-counts.sh
 bash .claude/nav/scripts/check-module-lists.sh
+bash .claude/nav/scripts/generate-command-tables.sh [--check]
+bash .claude/nav/scripts/list-classes.sh <module>
 node .claude/nav/scripts/md-to-decisions-json.js <module> [<module> ...]
 node .claude/nav/scripts/md-to-decisions-json.js --stdout <module>
 node .claude/nav/scripts/md-to-decisions-json.js --extract <module> <ADR-NNN>[,<ADR-NNN>...]
@@ -26,6 +28,10 @@ diffs the committed index against a fresh regeneration — it regenerates it and
 copies the result back to the host, so a run just leaves the fresh file to commit.
 `check-flows-completeness.sh`, `check-hardcoded-counts.sh` and `check-module-lists.sh` are the `docs`
 stage's read-only verifiers.
+
+`generate-command-tables.sh` writes the command tables of [`.claude/commands/README.md`](../../commands/README.md):
+`docs/architecture/architecture-doc.sh` runs it before it builds the map, closing a task runs it, and the `docs`
+stage runs it with `--check`.
 
 `md-to-decisions-json.js` has two distinct real callers, not one flow: its `--stdout` mode is
 called by `docs/architecture/scripts/generate-architecture-model.sh` (a script in a different
@@ -41,4 +47,7 @@ flowchart TD
     GAM["docs/architecture/scripts/generate-architecture-model.sh"] --> G[generate-adr-index.sh]
     RD["/record-decision command"] --> G
     GAM -->|--with-adr-details| M["md-to-decisions-json.js --stdout"]
+    RF[".claude/rules/marketplace-orchestrator.md"] --> LC[list-classes.sh]
+    AD["docs/architecture/architecture-doc.sh"] --> CT[generate-command-tables.sh]
+    CI -->|--check| CT
 ```

@@ -307,6 +307,7 @@ steps:
       ARCHUNIT_FLAG=""
       [ "${params.archunit_metrics}" = "true" ] && ARCHUNIT_FLAG="--with-archunit"
       bash docs/architecture/scripts/generate-architecture-model.sh $SONAR_FLAG $ARCHUNIT_FLAG
+      bash .claude/nav/scripts/generate-command-tables.sh --check
     continue_on:
       failure: true
     preconditions:

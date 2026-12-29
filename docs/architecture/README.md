@@ -66,7 +66,8 @@ when the image already exists.
 
 ```mermaid
 flowchart TD
-    A1[architecture-doc.sh] --> B{arch-doc-tools image current?}
+    A1[architecture-doc.sh] --> T["generate-command-tables.sh<br/>rewrites the command tables on the host"]
+    T --> B{arch-doc-tools image current?}
     A2[architecture-doc.bat] --> A1
     B -->|no| C[build/rebuild image]
     B -->|yes| D[start container, upload repo source]

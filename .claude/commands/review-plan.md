@@ -1,5 +1,8 @@
 ---
 description: Run the `plan-approval-reviewer` agent on the plan shown last in the chat and show its findings with the corrected plan. Never writes code.
+metadata:
+  good_for: 'Findings, the agent''s work table with its spot-check and a corrected plan before the plan is approved.'
+  not_good_for: 'Reviewing code; use `/deep-review`. A run can take tens of minutes even for a small plan.'
 ---
 
 # /review-plan

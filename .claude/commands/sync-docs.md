@@ -1,6 +1,9 @@
 ---
 description: Find every document related to a change -- by the changed files and by the names the change touches -- correct it against the code, and report what was checked and what was not. Diff mode for uncommitted changes, a `<ref>` or a `task <id>`; `--full-audit`, `--module <name>` and `--package <name>` audit every claim regardless of any diff. Changes documentation and code comments only, never code logic, never commits.
 argument-hint: "[<ref> | task <id> | --full-audit | --module <name> | --package <name>]"
+metadata:
+  good_for: 'Keeping documentation in step with a diff; `--full-audit` for periodic drift.'
+  not_good_for: 'Changing code logic; diff mode misses docs that no change touched.'
 ---
 
 # /sync-docs
@@ -56,6 +59,7 @@ target; how each target is checked and corrected is in Step 3.
 | Changed file pattern | Targets |
 |---|---|
 | `**/*.java` (main or test), `**/pom.xml`, `**/db/*changelog/**`, `**/DECISIONS.md`, `backlog/**`, `.claude/commands/*.md`, `.claude/skills/*/SKILL.md`, `.claude/nav/flows.md`, `.claude/rules/*.md`, root `CLAUDE.md` | the generated map: `docs/architecture/data/architecture-model.json`, `docs/architecture/architecture-map.html`, `docs/architecture/data/arch-embed-index.md` |
+| `.claude/commands/*.md`, `backlog/**` | the command tables of `.claude/commands/README.md` |
 | `**/*.java`, `**/pom.xml` | `.claude/rules/<module>.md` and `DECISIONS.md` of each changed module; `backlog/tasks/`; the module's own `README.md` (`module-readme-standards`) |
 | `**/*.java` | that file's class-level and method-level Javadoc (`module-doc-standards`) |
 | `**/pom.xml` | that file's file-level header and its touched `<dependency>`/`<exclusion>`/version-pin comments (`module-doc-standards`) |
@@ -86,7 +90,7 @@ A related document mentions what the change touched without being a target of St
 ### Step 3 — Update
 
 1. Check every target and related document against the code by the rules below.
-2. Each Javadoc, `pom.xml` header and infra header check goes to an Agent dispatch with `model: "haiku"`:
+2. Each Javadoc, `pom.xml` header and infra header check goes to an Agent dispatch with `subagent_type: "haiku-worker"`:
    one agent per module with its changed files, and one agent for a changed file outside any module,
    even for one file. Its prompt
    carries the file list, the checklist to apply (the skill named in Step 2 and the rules below), the
@@ -104,6 +108,8 @@ A related document mentions what the change touched without being a target of St
    - Changelog: the `remarks=` and the `Description:` header are written in the changelog itself, never in a generated document.
    - `DECISIONS.md`: apply `.claude/rules/adr.md` (changing, superseding, retiring, open goals); a record for a new pattern or constraint is added only through `/record-decision`.
    - `.claude/nav/adr-index.md`: run `bash .claude/nav/scripts/generate-adr-index.sh`.
+   - Command tables of `.claude/commands/README.md`: never edited by hand, except the text cells of commands with no file
+     there; run `bash .claude/nav/scripts/generate-command-tables.sh`.
    - `.claude/rules/<module>.md`, and root `CLAUDE.md` whenever the diff touches something it names
      (its module layout, its reference implementations): factual corrections only, such as "What it
      owns" after classes were added or removed and stale package paths; never rewrite prose.
@@ -212,7 +218,7 @@ only with `--full-audit`.
 1. Split the checks across parallel agents by size: one per about 500-1000 lines of `DECISIONS.md`; one
    for all `README.md` files; one for all `.claude/rules/*.md` plus root `CLAUDE.md`; one per module (or
    per few modules of comparable file count) for its `*.java` Javadoc and its infra/tooling files.
-2. Dispatch every agent with `model: "haiku"`, Javadoc prose accuracy included. Its prompt carries the
+2. Dispatch every agent with `subagent_type: "haiku-worker"`, Javadoc prose accuracy included. Its prompt carries the
    file list, the Step A2 checks for that file kind, the output file `/tmp/sync-docs-audit-<agent-name>.md` or
    an equivalent file, with one line per finding (file, line, claim, verdict, evidence), and that it edits nothing. Each agent's output file ends with one line `Coverage: covered=<N> not_covered=<N> not_covered_list=<items with reasons, or none>`; the coordinator sums them into the report's Coverage line.
 3. The coordinator reads each agent's output file, not its reply, for Step A4 and Step A6; Steps A2

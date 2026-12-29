@@ -2,10 +2,10 @@
 # ── Header ──────────────────────────────────────────────────────────────────
 # Description: Per-module signals read from real source: ArchUnit coupling metrics, module domain grouping, entities, key services, contracts, owned tables and the one-line module descriptions taken from the root project instructions.
 # Usage: sourced at top level by generate-architecture-model.sh in the order that script names, never run on its own.
-# Uses: bash, grep, find, awk, python3, run_node.
+# Uses: bash, grep, find, awk, python3, run_node, scripts/utils/javadoc-purpose.sh (sourced).
 # Env: None (reads REPO_ROOT and the variables set by the fragments sourced before it).
 # Input: Java sources and Javadoc, Liquibase changelogs, root CLAUDE.md, the ArchUnit metrics JSON.
-# Outputs: defines ARCHUNIT_METRICS_FILE(_FALLBACK), spi_owns_iface, javadoc_purpose_for and the MODULE_DOMAIN / MODULE_KEYSERVICES / MODULE_CONTRACT / MODULE_ENTITY / MODULE_TABLES / MODULE_DESCRIPTION tables.
+# Outputs: defines ARCHUNIT_METRICS_FILE(_FALLBACK), spi_owns_iface and the MODULE_DOMAIN / MODULE_KEYSERVICES / MODULE_CONTRACT / MODULE_ENTITY / MODULE_TABLES / MODULE_DESCRIPTION tables.
 # Returns: 0 on source; each function returns the status of its last command.
 # ────────────────────────────────────────────────────────────────────────────
 
@@ -30,36 +30,7 @@ sys.exit(0 if owns else 1)
 " "$archunit_file" "$mod" "$iface"
 }
 
-# Javadoc text above a type declaration, markup stripped; empty when the type has none.
-javadoc_purpose_for() {
-  local file="$1"
-  awk '
-    /^[[:space:]]*(public[[:space:]]+)?(final[[:space:]]+)?(abstract[[:space:]]+)?(static[[:space:]]+)?(class|interface|record|enum)[[:space:]]+/ && !found { target=NR; found=1 }
-    { lines[NR] = $0 }
-    END {
-      if (!found) { exit }
-      i = target - 1
-      while (i > 0 && (lines[i] ~ /^[[:space:]]*$/ || lines[i] ~ /^[[:space:]]*@/)) i--
-      if (lines[i] !~ /\*\/[[:space:]]*$/) exit
-      end = i
-      while (i > 0 && lines[i] !~ /^[[:space:]]*\/\*\*/) i--
-      start = i
-      if (lines[start] !~ /^[[:space:]]*\/\*\*/) exit
-      out = ""
-      for (j = start; j <= end; j++) {
-        line = lines[j]
-        gsub(/^[[:space:]]*\/\*\*[[:space:]]*/, "", line)
-        gsub(/[[:space:]]*\*\/[[:space:]]*$/, "", line)
-        gsub(/^[[:space:]]*\*[[:space:]]?/, "", line)
-        if (line != "") {
-          out = (out == "" ? line : out " " line)
-        }
-      }
-      gsub(/\{@code /, "", out); gsub(/\{@link /, "", out); gsub(/\}/, "", out)
-      print out
-    }
-  ' "$file"
-}
+source "$REPO_ROOT/scripts/utils/javadoc-purpose.sh"
 
 # ── Domain grouping + Entities/Key Services/Contract lists per module -- live, same real signals
 # bounded_contexts_json() uses further down (real @Table classes, real *Service classes, real SPI

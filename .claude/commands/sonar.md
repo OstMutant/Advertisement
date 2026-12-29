@@ -1,3 +1,9 @@
+---
+metadata:
+  good_for: 'Quality gate plus a real check for new BUG and CRITICAL issues.'
+  not_good_for: 'Informational-only runs unless `--no-gate` is passed.'
+---
+
 Run SonarQube static analysis for the marketplace app.
 
 Usage: /sonar [--no-gate] [--pull-latest] [--metrics]

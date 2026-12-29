@@ -1,3 +1,9 @@
+---
+metadata:
+  good_for: 'Choosing between variants before approving a larger change.'
+  not_good_for: 'Small or well-understood changes; a plain plan in the main thread is enough.'
+---
+
 Research a task in depth with the `deep-researcher` agent (Opus) -- best practices from the web, the project's own practice, a compared choice, and two plans: one for people and one for AI executors. The researcher works in a topic folder under `backlog/research/` and never edits project files.
 
 Usage: /deep-research <path of a backlog task file, or a short description of what to plan>

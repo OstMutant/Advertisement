@@ -1,3 +1,9 @@
+---
+metadata:
+  good_for: 'Before saving changes that can touch the map; manual runs only.'
+  not_good_for: 'Regular generation runs; machine-specific test and run-log sections are ignored.'
+---
+
 Check that the architecture map files on disk still match what the generator produces.
 
 Usage: /check-architecture-map
