@@ -67,6 +67,10 @@ The single rule governing all documentation.
   does not exist yet (for Java and `pom.xml`: the table "Where comment rationale that got trimmed actually goes"
   in `module-doc-standards`), then gets a one-line reference in the code; it is never just deleted.
 
+## A new shell script stays within about 100 lines
+One that would be longer is split by purpose into smaller files or written in Python or JavaScript. An existing
+script is not rewritten for its length.
+
 ## Well-specified mechanical implementation work defaults to a Haiku-model agent
 - Once a change is fully specified (exact files, edits and resulting behavior, no open design decision), prefer
   dispatching it to `haiku-worker` (cheaper and faster) instead of writing it in the main thread or with a

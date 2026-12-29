@@ -88,7 +88,7 @@ join CI.
 │  ├─ 8.3 Manual-only commands: 3.22   ✅ 2026-12-29: three commands
 │  └─ 8.4 Proof and records   ✅ 2026-12-29: samples kept and passing, two decision records, "Step 8 live check"
 ├─ 9. The rule on test coverage after a bug fix: the lowest level that can see it   ✅ 2026-12-29: the rule says the lowest level that can see it
-├─ 10. A limit of about 100 lines for new shell scripts   ⬜
+├─ 10. A limit of about 100 lines for new shell scripts   ✅ 2026-12-29: a rule in .claude/rules.md
 ├─ 11. The six `*.test.mjs` files that nothing runs join CI   ⬜
 ├─ 12. A write without its optional starter answers 503, not 404   ✅ 5 of 5, 2026-12-28
 │  ├─ 12.0 Advertisement and provider profile starters, 4 places   ✅ 2026-12-28 the sweep failed with 404 before the fix
@@ -120,7 +120,7 @@ Written for a session that has neither the earlier chat nor, possibly, the proje
 - The CI line that checks the command tables has not run yet; the closing CI run proves it.
 
 ### Next
-- Nodes 10, 11, 13 and 14 ("Approach" holds what the owner already chose). "Batch 7.3 run" lists the points of
+- Nodes 11, 13 and 14 ("Approach" holds what the owner already chose). "Batch 7.3 run" lists the points of
   `.claude/rules.md` that wait for the owner.
 - Closing: a full `bash scripts/ci.sh`, `/code-review` and `/deep-review` once for the whole task (none has run), then
   `.claude/rules/backlog-tasks.md` "Closing a task".
@@ -1762,6 +1762,41 @@ template puts them.
 3. improvement-289: "(task 285 writes this rule)" becomes "(the rule is in `.claude/rules.md`)".
 4. `git add`, no commit. No decision record, as the rule itself is the home of the fact. The Definition of Done stays.
 
+## Step 10 plan (after the plan review, approved)
+
+A new shell script is to stay small; today nothing says so.
+
+**Found.** The origin is the Google Shell Style Guide: a script over 100 lines or with complex control flow is rewritten
+in a structured language. The owner chose a limit of about 100 lines for new scripts only (improvement-284, D6). On
+2026-12-29, 32 of 86 tracked `*.sh` files are longer, and no rule, skill or decision record states a limit. The project
+already splits long shell into focused files (`docs/best-practices.md` "single-purpose, composable scripts"; the record
+on the split of the map generator). Home: `.claude/rules.md`, as the language is chosen before the file exists. A rule
+file bound to a path arrives only after a new file is written; `scripts.md` misses the 6 scripts outside any `scripts/`
+folder; a skill is not loaded by itself. The build, CI and Sonar scripts already call `python3`.
+
+**Review** (`plan-approval-reviewer`, 4 findings, all accepted): the rule allows splitting by purpose too, as the
+project does; the shown plan names every follow-up edit, the full paths, the exact node line and the place in
+`rules.md`; the review's operational lines are added.
+
+**Change**, by a `haiku-worker`:
+1. `.claude/rules.md`, a new section right after "Code comments: one line or none, never a task/ticket number":
+
+```markdown
+## A new shell script stays within about 100 lines
+One that would be longer is split by purpose into smaller files or written in Python or JavaScript. An existing
+script is not rewritten for its length.
+```
+
+2. This file: the node 10 line becomes
+   `├─ 10. A limit of about 100 lines for new shell scripts   ✅ 2026-12-29: a rule in .claude/rules.md`; "Resume here"
+   lists nodes 11, 13 and 14; this heading says approved.
+3. After the worker, by the author, as the worker cannot know its own figures: the Agent-call lines of the review and of
+   the worker, the review's Coverage line, the `/review-plan` count, the map generator record in `adrs_referenced`.
+4. `git add`, no commit. No decision record, as the rule itself is the home of the fact; no mechanical check, as none
+   was asked for.
+
+The author's proposal beyond the owner's choice: what a longer script does instead (split or another language).
+
 ## Found while searching for hand-kept lists (node 14)
 
 The owner, 2026-12-28: no hand-kept copy anywhere; what is found is reworked.
@@ -2189,7 +2224,7 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - haiku_decomposition_used: n/a
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
-- adrs_referenced: ADR-003 (.claude), ADR-004 (scripts/sonar), ADR-007 (integration-tests), ADR-013 (scripts), ADR-014 (scripts/ci), ADR-020 (docs/architecture/scripts), ADR-001 (scripts/sonar), ADR-010 (scripts/sonar), ADR-006 (integration-tests), ADR-001 (playwright), ADR-002 (playwright), ADR-004 (playwright), ADR-005 (playwright), ADR-067 (marketplace-app), ADR-095 (marketplace-app), ADR-008 (integration-tests), ADR-006 (platform-commons), ADR-002 (.claude), ADR-006 (.claude), ADR-008 (.claude), ADR-009 (.claude), ADR-004 (.claude), ADR-013 (scripts/ci), ADR-010 (.claude), ADR-011 (.claude)
+- adrs_referenced: ADR-003 (.claude), ADR-004 (scripts/sonar), ADR-007 (integration-tests), ADR-013 (scripts), ADR-014 (scripts/ci), ADR-020 (docs/architecture/scripts), ADR-001 (scripts/sonar), ADR-010 (scripts/sonar), ADR-006 (integration-tests), ADR-001 (playwright), ADR-002 (playwright), ADR-004 (playwright), ADR-005 (playwright), ADR-067 (marketplace-app), ADR-095 (marketplace-app), ADR-008 (integration-tests), ADR-006 (platform-commons), ADR-002 (.claude), ADR-006 (.claude), ADR-008 (.claude), ADR-009 (.claude), ADR-004 (.claude), ADR-013 (scripts/ci), ADR-010 (.claude), ADR-011 (.claude), ADR-038 (docs/architecture/scripts)
 
 ### Agent calls
 - plan review of step 1 | subagent_type=plan-approval-reviewer | tokens=210240 | tool_uses=144 | duration_s=861 | mode=foreground | batch=solo
@@ -2245,6 +2280,8 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - live probe: does an agent report close the gate | subagent_type=haiku-worker | tokens=23672 | tool_uses=0 | duration_s=13 | mode=background | batch=solo
 - review of the step 9 plan | subagent_type=plan-approval-reviewer | tokens=138863 | tool_uses=36 | duration_s=508 | mode=background | batch=solo
 - apply the step 9 rule change | subagent_type=haiku-worker | tokens=49096 | tool_uses=13 | duration_s=33 | mode=foreground | batch=solo
+- review of the step 10 plan | subagent_type=plan-approval-reviewer | tokens=217566 | tool_uses=63 | duration_s=298 | mode=background | batch=solo
+- apply the step 10 rule | subagent_type=haiku-worker | tokens=45592 | tool_uses=11 | duration_s=30 | mode=foreground | batch=solo
 
 ### Script/command runs
 - docs/architecture/scripts/generate-architecture-model.sh, step 8 | duration_s=n/a | mode=background | result=pass
@@ -2329,7 +2366,7 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 ### Commands used
 - /record-decision | uses=7 | failed=0 | note=n/a
 - /update-config | uses=1 | failed=0 | note=its pipe-test-first order caught a broken JSON output before wiring
-- /review-plan | uses=19 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass; step 9: stale places were missed and a wording left the hand-run tests out
+- /review-plan | uses=20 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass; step 9: stale places were missed and a wording left the hand-run tests out; step 10: the rule left splitting a long script out
 - /tighten-ai | uses=1 | failed=0 | note=rules file 366 lines to 240; a second independent pass still found 8 places where shortening changed a requirement
 - /doctor | uses=2 | failed=0 | note=prompt-audit found an inverted rule headline and an example that broke its own rule
 
@@ -2366,3 +2403,4 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - review | scope=improvement-285 step 8 plan (AI hooks and approval gate) | in_scope=6 | covered=5 | not_covered=1 | not_covered_list=check 6 in part (735/591 reply counts: transcripts not allowed; 8 s timings: nothing may be run) | confirmed=14 | rejected=0 | corrected=0 | level=n/a
 - review | scope=ADR-010 draft on the approval gate hooks | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=12 | rejected=0 | corrected=0 | level=n/a
 - review | scope=rule on test level and tests after a bug fix (task 285 node 9) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=5 | rejected=0 | corrected=0 | level=n/a
+- review | scope=task 285 step 10 plan (length limit for new shell scripts) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=4 | rejected=0 | corrected=0 | level=n/a
