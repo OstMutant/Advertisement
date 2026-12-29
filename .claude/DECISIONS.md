@@ -1,5 +1,61 @@
 # `.claude/` — Architectural Decisions
 
+## ADR-011: No hook stages files
+
+**Status:** Accepted
+
+**Applied:** 1
+
+**Context:** `git add` after a file change relies on memory, which suggests running it from a hook.
+
+**Decision:** No hook stages files. Staging stays the agent's own step, which can tell a deliberate temporary
+break from a finished change.
+
+**Consequences:** A forgotten `git add` shows in `git status` before a commit.
+
+**Rejected alternatives:** A PostToolUse hook running `git add`: a deliberate temporary break would be staged,
+and then restored as if it were the good state.
+
+---
+
+## ADR-010: The approval gate opens only on a reply made of known words, and Bash commands are read by their form
+
+**Status:** Accepted
+
+**Verified:** 2026-12-29
+
+**Applied:** 1
+
+**Context:** The hook that skips a second approval prompt opened on any message that began with an approval word,
+so "yes, but explain first" opened it. A file changed through Bash never reached the gate.
+
+**Decision:**
+- A reply opens the gate when it starts with an approval word or with "do it" / "go ahead", has no question mark,
+  and holds nothing else than approval words, joiners, action verbs of a closed list and words that name the work:
+  object words of a closed list, step numbers, command names and code names. Such words follow only "do it" /
+  "go ahead" or a verb listed as carrying proposed work out (run, write, continue), never the opening word itself
+  and never another verb (rewrite, fix, add, delete, merge). A verb added later carries none until it is listed.
+- A Bash command is read by its form (command position, redirects, write calls of inline code). A command
+  recognised as writing into a marker folder is denied, as are `Write`, `Edit` and `NotebookEdit` naming a file
+  there. Without an approval, a recognised write outside `/tmp` and `/dev` asks, and so does a project script run;
+  with one the script run is allowed, which skips the permission prompt for the whole command line (deny and ask
+  rules still apply).
+
+**Consequences:** A reply that is not recognised costs a click per action. A new way of saying yes is added to the
+word lists and to the samples of `test-hooks.py`. A write the guard does not recognise runs without its question,
+and it does not see inside a script file or a started program: it is a reminder, not a security boundary. Claude
+Code also runs the reply hook on turns it starts itself (an agent report, another session's message, a scheduled
+prompt), and no field of the event names that origin: such a turn closes an open gate, and one whose text passes
+the check would open it. Checked (2026-12-29), live and in past transcripts: a yes opens the gate and `так, але …`
+closes it, the questions appear in auto permission mode too, and an agent report and a message typed while Claude is
+working both run the reply hook. So does a scheduled prompt.
+
+**Rejected alternatives:** Up to three free words after a verb, doubt words excluded ("yes, let's do another
+variant" passed). Comparing the working tree around every command (`git status` takes about 8 seconds on this
+Windows drive mount).
+
+---
+
 ## ADR-009: The command tables of the commands README are written by a script
 
 **Status:** Accepted

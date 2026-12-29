@@ -26,6 +26,10 @@ A change can start only after the user has been shown the plan in the required t
 3. **Close the Bash gap:** a hook for Bash commands that write to files, with careful command recognition, or an agreed rule that file changes go only through Write/Edit. Needs design before building.
 4. Check the result with a deliberate test: a "yes" after a message without the template must not open the gate.
 
+**Approach item 3 is done** (2026-12-29, with the hook work of improvement-285): `.claude/hooks/bash-write-guard.py`
+asks before a Bash command that writes a file without an approval, and the reply hook opens the gate only for a whole
+reply that is a clear yes. Items 1, 2 and 4 (the template requirement) remain.
+
 ## Related
 
 - `.claude/rules.md` — Approval Rule and its hook-level mechanic

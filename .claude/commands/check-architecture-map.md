@@ -1,4 +1,5 @@
 ---
+disable-model-invocation: true
 metadata:
   good_for: 'Before saving changes that can touch the map; manual runs only.'
   not_good_for: 'Regular generation runs; machine-specific test and run-log sections are ignored.'

@@ -1,29 +1,41 @@
 #!/usr/bin/env bash
 # ── Header ──────────────────────────────────────────────────────────────────
-# Description: Checks every .claude/rules/*.md file's own "paths:" frontmatter glob against the
-#   real repo file tree and reports any directory elsewhere in the tree sharing the same basename --
+# Description: Checks the "paths:" frontmatter globs of the .claude/rules/*.md files against the
+#   repo's folders and reports any directory elsewhere in the tree sharing the same basename --
 #   Claude Code's path-scoped rule matcher is not anchored to the repo root (see .claude/nav/rules-loading.md), so a bare "name/**" pattern also matches "name" appearing as a
 #   path segment anywhere, not only at the top level.
-# Usage: bash .claude/nav/scripts/check-rule-path-globs.sh
-# Uses: bash, find, grep, sed.
+# Usage: bash .claude/nav/scripts/check-rule-path-globs.sh [RULE_FILE]
+#   (no argument)  every .claude/rules/*.md file
+#   RULE_FILE      that file only
+# Uses: bash, git, awk, grep, sed, sort.
 # Env: None.
-# Input: every .claude/rules/*.md file with a "paths:" frontmatter line; the current repo file
-#   tree (excludes .git, target, node_modules, .m2, pw-report, and .claude/worktrees as build/tool
-#   noise, not real source).
+# Input: the "paths:" frontmatter line of each checked file; the folders of the tracked and new
+#   files (git ignore rules apply, so build, report and log output is left out, as are
+#   .claude/worktrees).
 # Outputs: one report line per unintended match to stdout; a summary count at the end.
-# Returns: 0 always -- informational, not a CI gate.
+# Returns: 0 after a check, whatever it found -- informational, not a CI gate; 2 when RULE_FILE is
+#   not a file; non-zero when the files cannot be listed.
 # ────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$REPO_ROOT"
 
-# One tree walk shared by all rule files.
-ALL_DIRS="$(find . \( -path ./.git -o -path ./.claude/worktrees -o -name target -o -name node_modules -o -name pw-report -o -name .m2 \) -prune -o -type d -print 2>/dev/null | sed 's|^\./||')"
+if [ "$#" -gt 0 ]; then
+    [ -f "$1" ] || { echo "Not a file: $1" >&2; exit 2; }
+    rule_files=("$1")
+else
+    rule_files=(.claude/rules/*.md)
+fi
+
+# Every folder of every tracked or new file, listed once for all rule files.
+ALL_DIRS="$(git ls-files --cached --others --exclude-standard \
+    | awk -F/ '!/^\.claude\/worktrees\// { p = ""; for (i = 1; i < NF; i++) { p = (i == 1) ? $i : p "/" $i; print p } }' \
+    | sort -u)"
 
 total_findings=0
 
-for rule_file in .claude/rules/*.md; do
+for rule_file in "${rule_files[@]}"; do
     [ -f "$rule_file" ] || continue
     grep -q '^paths:' "$rule_file" || continue   # README.md and any future non-scoped file
     globs=$(grep -m1 '^paths:' "$rule_file" | grep -oE '"[^"]+"' | tr -d '"')
@@ -46,5 +58,5 @@ for rule_file in .claude/rules/*.md; do
 done
 
 echo ""
-echo "Checked $(ls .claude/rules/*.md | wc -l | tr -d ' ') rule files, $total_findings with unintended path matches."
+echo "Checked ${#rule_files[@]} rule files, $total_findings with unintended path matches."
 exit 0

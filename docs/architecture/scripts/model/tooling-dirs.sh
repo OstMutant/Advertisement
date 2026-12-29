@@ -86,7 +86,7 @@ declare -A SCRIPT_GROUP_FILE_ORDER=(
 #######################################
 script_group_files_list() {
   local d="$1" f ordered="" found
-  found="$(find "$REPO_ROOT/$d" -maxdepth 1 \( -name '*.sh' -o -name '*.js' -o -name '*.bat' -o -name '*.yml' -o -name '*.yaml' -o -name '*.properties' -o -name '*.md' -o -name 'Dockerfile' \) -printf '%f\n' 2>/dev/null | grep -v '^README\.md$' | sort)"
+  found="$(find "$REPO_ROOT/$d" -maxdepth 1 \( -name '*.sh' -o -name '*.js' -o -name '*.py' -o -name '*.bat' -o -name '*.yml' -o -name '*.yaml' -o -name '*.properties' -o -name '*.md' -o -name 'Dockerfile' \) -printf '%f\n' 2>/dev/null | grep -v '^README\.md$' | sort)"
   if [ -z "${SCRIPT_GROUP_FILE_ORDER[$d]:-}" ]; then
     printf '%s\n' "$found"
     return 0

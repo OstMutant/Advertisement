@@ -1,4 +1,5 @@
 ---
+disable-model-invocation: true
 metadata:
   good_for: 'Starting a full run on fresh containers; manual runs only.'
   not_good_for: 'Being called by another script or command; it never is.'

@@ -169,8 +169,12 @@ Present the layers and the checks table, then **STOP and wait for explicit confi
 All repository content must be in **English**: code comments, Javadoc, README files, commit messages,
 Playwright test descriptions and any other checked-in text.
 
-## Test Coverage After Bug Fixes
-After fixing a bug, cover all affected flows with Playwright tests before marking the task complete.
+## Tests: the lowest level that can see it
+- A thing is checked at the lowest test level that can see it; a browser test is only for what only the browser shows.
+- After fixing a bug, cover every affected flow this way before marking the task complete; each test fails without
+  the fix.
+- Tooling (a script, a hook, a CI definition) with no test file of its own is shown fixed by the failing case now
+  passing; a test written only for that proof is not kept.
 
 ## Reports and reviews
 

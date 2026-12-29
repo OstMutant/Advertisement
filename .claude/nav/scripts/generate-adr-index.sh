@@ -106,9 +106,10 @@ while IFS= read -r -d '' file; do
     state == 1 && /^[[:space:]]*$/ { next }
     state == 1 { title = title " " $0; next }
     state == 2 && /^[[:space:]]*$/ { state = 3; next }
+    state == 2 && /^\*\*(Verified|Applied|Also affects|Changed):\*\*/ { state = 3 }
     state == 2 { status = status " " $0; next }
-    # Four optional metadata lines, in any order, right after the blank line following the Status
-    # paragraph: "**Verified:** YYYY-MM-DD" (last real-code confirmation date, stamped lazily --
+    # Four optional metadata lines, in any order, after the Status line, with or without a blank
+    # line between: "**Verified:** YYYY-MM-DD" (last real-code confirmation date, stamped lazily --
     # see .claude/rules/adr.md), "**Applied:** N" (tasks that applied this decision -- see
     # .claude/rules/backlog-tasks.md) and "**Also affects:** module-a, module-b" (cross-lists this ADR under
     # other modules pages without duplicating its text -- see

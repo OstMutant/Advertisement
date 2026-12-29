@@ -61,24 +61,16 @@ top-level `scripts/` directory `scripts.md` was actually written for. Write glob
 that an unrelated directory elsewhere in the repo sharing the same path segment can't trigger an
 unintended load.
 
-A full mechanical sweep (`bash .claude/nav/scripts/check-rule-path-globs.sh`) confirmed this isn't
-an isolated case — several rule files here have at least one unintended match today:
-`scripts.md` also matches `.claude/nav/scripts/`, `docs/api-collections/scripts/` and
-`backlog/research/tools/scripts/` (besides the `docs/architecture/scripts/` instance above); `attachment-spring-boot-starter.md`,
-`html-sanitizer-lib.md`, `integration-tests.md`, `marketplace-app.md`, `marketplace-mcp.md`,
-`marketplace-orchestrator.md`, `marketplace-rest-api.md`, `platform-commons.md`, `playwright.md`,
-and `query-lib.md` all also match their own module-named subdirectories under
-`scripts/build-and-test/reports/**/surefire/` (per-module Surefire report output) and, for
-`integration-tests`/`playwright`, under `scripts/logs/` too. No
+`bash .claude/nav/scripts/check-rule-path-globs.sh` lists the unintended matches among tracked and
+new files, and a hook runs it for a rule file after Write or Edit. Report and log folders are
+ignored by git, so the check leaves them out, although a module-named folder there loads that
+module's rule too. No
 anchored-glob syntax to avoid this is currently known to exist for the `paths:` field — the
 official docs' own examples (e.g. `src/**/*` described as "all files under `src/`") imply
 root-relative matching is the intent, but the actually-observed behavior in this installed version
-matches anywhere in the tree, and no alternate anchoring prefix is documented. Treat every instance
-above as low-severity (a matching path is a generated report or log folder, or another scripts
-folder — the cost is an unnecessary extra rule file loading into context, not a correctness
-bug) rather than attempting an unverified glob-syntax workaround. Re-run the checker script
-periodically (e.g. whenever a new `.claude/rules/*.md` file is added) rather than assuming this
-list stays complete by hand.
+matches anywhere in the tree, and no alternate anchoring prefix is documented. Treat an unintended
+match as low-severity (the cost is an unnecessary extra rule file loading into context, not a
+correctness bug) rather than attempting an unverified glob-syntax workaround.
 
 Re-checked with a live test: a new file written under `docs/html-sanitizer-lib/` loaded
 `html-sanitizer-lib.md` (glob `html-sanitizer-lib/**`), so the unanchored behavior holds in the

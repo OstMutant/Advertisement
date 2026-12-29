@@ -26,7 +26,7 @@ One group is one step, in the order of the tree; the test map and the browser ch
 Choices the owner already made (2026-12-26):
 
 - All six groups are fixed.
-- A thing is checked at the lowest level that can see it; a browser test only for what only the browser shows (task 285 writes this rule). "Playwright gap" in the report names where a gap was found, not where its test must go.
+- A thing is checked at the lowest level that can see it; a browser test only for what only the browser shows (the rule is in `.claude/rules.md`). "Playwright gap" in the report names where a gap was found, not where its test must go.
 - A new refusal that no test reaches is shown first and fails the build later.
 - The readable page of all tests is made by an own script.
 - A few WebKit scenarios and an automatic accessibility check are added.

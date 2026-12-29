@@ -18,6 +18,8 @@ yet — not zero.
 
 | ADR | Module | Status | Verified | Applied | Title |
 |---|---|---|---|---|---|
+| ADR-011 (.claude) | .claude | Accepted |  | 1 | No hook stages files |
+| ADR-010 (.claude) | .claude | Accepted | 2026-12-29 | 1 | The approval gate opens only on a reply made of known words, and Bash commands are read by their form |
 | ADR-009 (.claude) | .claude | Accepted |  | 1 | The command tables of the commands README are written by a script |
 | ADR-008 (.claude) | .claude | Accepted |  | 1 | The orchestrator's classes are listed from its sources on demand, not by hand |
 | ADR-007 (.claude) | .claude | Accepted |  | 1 | A plan review runs only on the owner's request, with a work table of evidence that the author spot-checks |
@@ -27,40 +29,40 @@ yet — not zero.
 | ADR-004 (.claude) | .claude | Accepted | 2026-12-29 | 2 | Per-task ADR usage tracking, counted in each ADR's own `**Applied:**` line |
 | ADR-002 (.claude) | .claude | Accepted | 2026-12-28 |  | Formalize `/deep-review`'s reasoning layer as real, isolated `.claude/agents/*.md` subagents |
 | ADR-001 (.claude) | .claude | Accepted |  |  | Split module-specific AI guidance into path-scoped `.claude/rules/*.md`; deduplicate memory against canonical rules |
-| ADR-015 (attachment-spring-boot-starter) | attachment-spring-boot-starter | Accepted **Changed:** 2026-11-18 **Verified:** 2026-12-23 |  |  | Server-side attachment content-type validation via Apache Tika |
-| ADR-001 (attachment-spring-boot-starter) | attachment-spring-boot-starter | Accepted **Verified:** 2026-12-23 |  |  | Attachment domain logic extracted from marketplace-app |
+| ADR-015 (attachment-spring-boot-starter) | attachment-spring-boot-starter | Accepted | 2026-12-23 |  | Server-side attachment content-type validation via Apache Tika |
+| ADR-001 (attachment-spring-boot-starter) | attachment-spring-boot-starter | Accepted | 2026-12-23 |  | Attachment domain logic extracted from marketplace-app |
 | ADR-002 (attachment-spring-boot-starter) | attachment-spring-boot-starter | Accepted |  |  | S3 storage merged into this module; storage-s3-starter deleted |
 | ADR-003 (attachment-spring-boot-starter) | attachment-spring-boot-starter | Accepted |  |  | Decoupled from advertisement domain — generic over EntityType |
 | ADR-004 (attachment-spring-boot-starter) | attachment-spring-boot-starter | Accepted |  |  | StorageService internalized; attachment.enabled property removed |
 | ADR-005 (attachment-spring-boot-starter) | attachment-spring-boot-starter | Accepted |  |  | Starter owns `attachmentObjectMapper` with @Qualifier |
 | ADR-006 (attachment-spring-boot-starter) | attachment-spring-boot-starter | Accepted |  |  | Actor-centric public API; user-domain naming purged |
-| ADR-008 (attachment-spring-boot-starter) | attachment-spring-boot-starter | Accepted **Applied:** 1 **Verified:** 2026-12-23 |  |  | IFrame sandbox attribute on all video embeds |
+| ADR-008 (attachment-spring-boot-starter) | attachment-spring-boot-starter | Accepted | 2026-12-23 | 1 | IFrame sandbox attribute on all video embeds |
 | ADR-009 (attachment-spring-boot-starter) | attachment-spring-boot-starter | Superseded by ADR-109 (marketplace-app) |  |  | Vaadin IFrame src patching via Page.executeJs |
 | ADR-014 (attachment-spring-boot-starter) | attachment-spring-boot-starter | Accepted |  |  | `AttachmentVideoUtil` extracted from `AttachmentService`; video/embed classification consolidated onto `AttachmentMediaContentType` |
 | ADR-001 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted |  | 1 | Module structure — single starter, write + read side combined |
-| ADR-002 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted **Verified:** 2026-11-15 |  |  | SQL coupling to domain tables removed via SPI batch pattern |
-| ADR-003 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted **Verified:** 2026-11-15 |  |  | Full decoupling from advertisement domain |
+| ADR-002 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted | 2026-11-15 |  | SQL coupling to domain tables removed via SPI batch pattern |
+| ADR-003 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted | 2026-11-15 |  | Full decoupling from advertisement domain |
 | ADR-004 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted |  |  | Starter owns `auditObjectMapper` with @Qualifier; audit.enabled removed |
-| ADR-005 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted **Verified:** 2026-11-15 |  |  | Actor-centric SPI vocabulary; user-domain types purged |
+| ADR-005 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted | 2026-11-15 |  | Actor-centric SPI vocabulary; user-domain types purged |
 | ADR-006 (audit-spring-boot-starter) | audit-spring-boot-starter | Superseded — see ADR-011's note on `AuditActivityFieldsHook`'s later removal |  |  | AuditActivityFieldsHook SPI — expanded field display in activity feed |
 | ADR-007 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted |  |  | Action badge — two CSS classes (base + modifier) |
 | ADR-008 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted |  |  | Restore semantics — getSnapshotContent is the restore source |
 | ADR-009 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted | 2026-11-15 | 1 | Jackson Id.NAME with the subtypes listed in AuditableSnapshot's @JsonSubTypes |
 | ADR-010 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted — see `platform-commons/DECISIONS.md` ADR-011 for the SPI-side counterpart of the same decision (corrected together, 2026-07-16) |  |  | Audit decoupled from attachment via AuditActivityEnrichHook |
-| ADR-011 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted **Verified:** 2026-11-15 |  |  | SPI consolidation — always-co-implemented pairs merged |
+| ADR-011 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted | 2026-11-15 |  | SPI consolidation — always-co-implemented pairs merged |
 | ADR-014 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted |  |  | changes_summary removed — diff computed dynamically on read |
 | ADR-015 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted |  | 1 | Generic AuditLogProjection — domain-free findRows/findTimeline repository design |
 | ADR-016 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted |  |  | i18n consolidated into marketplace-app; no starter properties files |
-| ADR-017 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted **Verified:** 2026-11-16 |  |  | `audit.changes.*` field-label namespace convention |
-| ADR-018 (audit-spring-boot-starter) | audit-spring-boot-starter | Deprecated **Verified:** 2026-11-15 |  |  | AuditHistoryRowActionsHook — cancelled |
+| ADR-017 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted | 2026-11-16 |  | `audit.changes.*` field-label namespace convention |
+| ADR-018 (audit-spring-boot-starter) | audit-spring-boot-starter | Deprecated | 2026-11-15 |  | AuditHistoryRowActionsHook — cancelled |
 | ADR-019 (audit-spring-boot-starter) | audit-spring-boot-starter | Superseded by ADR-003 (marketplace-orchestrator) |  |  | AuditReadService direct injection in marketplace UI panels is correct |
-| ADR-020 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted **Changed:** 2026-11-15 |  |  | id tiebreaker in SQL window functions for deterministic versioning |
-| ADR-021 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted **Verified:** 2026-11-15 |  |  | withSameTypePrevSnapshot — in-memory same-type diff post-processing |
+| ADR-020 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted |  |  | id tiebreaker in SQL window functions for deterministic versioning |
+| ADR-021 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted | 2026-11-15 |  | withSameTypePrevSnapshot — in-memory same-type diff post-processing |
 | ADR-022 (audit-spring-boot-starter) | audit-spring-boot-starter | Superseded (2026-07-03, snapshot-cleanup — `isRestorable()` and `CategoryChangeSnapshotDto` were removed; every row is restorable now, so plain `items.size()` is correct again and `restorableCount` no longer exists in code) |  |  | restorableCount replaces items.size() for restore button visibility |
-| ADR-023 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted (done 2026-06-23) **Verified:** 2026-11-15 |  |  | Top-level Timeline tab replaces inline timeline tabs |
-| ADR-024 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted (done 2026-06-26) **Verified:** 2026-11-15 |  |  | captureRestore() — dedicated method for restore audit events |
-| ADR-002 (contact-spring-boot-starter) | contact-spring-boot-starter | Accepted **Applied:** 1 |  |  | Only a provider profile owns contact_info; an advertisement shows its owner's contact |
-| ADR-001 (contact-spring-boot-starter) | contact-spring-boot-starter | Accepted **Applied:** 1 **Verified:** 2026-10-27 |  |  | New contact-spring-boot-starter module owns contact_info/contact_view, generic over owning entity |
+| ADR-023 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted (done 2026-06-23) | 2026-11-15 |  | Top-level Timeline tab replaces inline timeline tabs |
+| ADR-024 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted (done 2026-06-26) | 2026-11-15 |  | captureRestore() — dedicated method for restore audit events |
+| ADR-002 (contact-spring-boot-starter) | contact-spring-boot-starter | Accepted |  | 1 | Only a provider profile owns contact_info; an advertisement shows its owner's contact |
+| ADR-001 (contact-spring-boot-starter) | contact-spring-boot-starter | Accepted | 2026-10-27 | 1 | New contact-spring-boot-starter module owns contact_info/contact_view, generic over owning entity |
 | ADR-001 (counter-spring-boot-starter) | counter-spring-boot-starter | Accepted |  | 3 | The limits count in the database, in a module of their own |
 | ADR-001 (counter-spring-boot-starter) | platform-commons | Accepted |  | 3 | The limits count in the database, in a module of their own |
 | ADR-001 (counter-spring-boot-starter) | marketplace-orchestrator | Accepted |  | 3 | The limits count in the database, in a module of their own |
@@ -69,13 +71,13 @@ yet — not zero.
 | ADR-001 (counter-spring-boot-starter) | user-spring-boot-starter | Accepted |  | 3 | The limits count in the database, in a module of their own |
 | ADR-001 (counter-spring-boot-starter) | feedback-spring-boot-starter | Accepted |  | 3 | The limits count in the database, in a module of their own |
 | ADR-001 (counter-spring-boot-starter) | auth-spring-boot-starter | Accepted |  | 3 | The limits count in the database, in a module of their own |
-| ADR-004 (docs/api-collections) | docs/api-collections | Accepted **Changed:** 2026-11-23 **Verified:** 2026-11-02 **Applied:** 3 |  |  | MCP flows are a separate Postman collection run by the shared runner, cover every tool of the server, and log in as the default administrator the application creates at start, and skip the flows that need an administrator when the account is not one |
-| ADR-004 (docs/api-collections) | marketplace-mcp | Accepted **Changed:** 2026-11-23 **Verified:** 2026-11-02 **Applied:** 3 |  |  | MCP flows are a separate Postman collection run by the shared runner, cover every tool of the server, and log in as the default administrator the application creates at start, and skip the flows that need an administrator when the account is not one |
-| ADR-003 (docs/api-collections) | docs/api-collections | Accepted **Applied:** 3 |  |  | The flow runner page is served only behind a property, from the REST module's classpath, and is never switched on by a file a real deployment reuses |
-| ADR-003 (docs/api-collections) | marketplace-rest-api | Accepted **Applied:** 3 |  |  | The flow runner page is served only behind a property, from the REST module's classpath, and is never switched on by a file a real deployment reuses |
-| ADR-003 (docs/api-collections) | marketplace-mcp | Accepted **Applied:** 3 |  |  | The flow runner page is served only behind a property, from the REST module's classpath, and is never switched on by a file a real deployment reuses |
-| ADR-002 (docs/api-collections) | docs/api-collections | Accepted **Changed:** 2026-11-23 **Verified:** 2026-11-02 |  | 6 | API collection flows repeat on an empty or a used database, create what they need, never provoke a limiter, and run by role |
-| ADR-001 (docs/api-collections) | docs/api-collections | Superseded by ADR-002 **Applied:** 1 |  |  | API collection flows repeat without a reset, build unique values per run and never provoke a limiter |
+| ADR-004 (docs/api-collections) | docs/api-collections | Accepted | 2026-11-02 | 3 | MCP flows are a separate Postman collection run by the shared runner, cover every tool of the server, and log in as the default administrator the application creates at start, and skip the flows that need an administrator when the account is not one |
+| ADR-004 (docs/api-collections) | marketplace-mcp | Accepted | 2026-11-02 | 3 | MCP flows are a separate Postman collection run by the shared runner, cover every tool of the server, and log in as the default administrator the application creates at start, and skip the flows that need an administrator when the account is not one |
+| ADR-003 (docs/api-collections) | docs/api-collections | Accepted |  | 3 | The flow runner page is served only behind a property, from the REST module's classpath, and is never switched on by a file a real deployment reuses |
+| ADR-003 (docs/api-collections) | marketplace-rest-api | Accepted |  | 3 | The flow runner page is served only behind a property, from the REST module's classpath, and is never switched on by a file a real deployment reuses |
+| ADR-003 (docs/api-collections) | marketplace-mcp | Accepted |  | 3 | The flow runner page is served only behind a property, from the REST module's classpath, and is never switched on by a file a real deployment reuses |
+| ADR-002 (docs/api-collections) | docs/api-collections | Accepted | 2026-11-02 | 6 | API collection flows repeat on an empty or a used database, create what they need, never provoke a limiter, and run by role |
+| ADR-001 (docs/api-collections) | docs/api-collections | Superseded by ADR-002 |  | 1 | API collection flows repeat without a reset, build unique values per run and never provoke a limiter |
 | ADR-038 (docs/architecture/scripts) | docs/architecture/scripts | Accepted |  | 1 | The generator's page and model code live in separate source files that the generator joins, not in one 4,900-line script |
 | ADR-037 (docs/architecture/scripts) | docs/architecture/scripts | Accepted |  | 2 | The architecture map shows each module's README on its module page, searches client-side with MiniSearch, and loads its four browser libraries from local files next to the page |
 | ADR-036 (docs/architecture/scripts) | docs/architecture/scripts | Accepted |  | 2 | The architecture map draws every diagram with Cytoscape — Mermaid.js is removed from the page |
@@ -103,17 +105,18 @@ yet — not zero.
 | ADR-025 (docs/architecture/scripts) | docs/architecture/scripts | Accepted |  | 1 | Bounded Contexts domain discovery is self-describing (pom.xml property), not a hardcoded module-name pattern |
 | ADR-028 (docs/architecture/scripts) | docs/architecture/scripts | Superseded by ADR-029 — the Mermaid-based Context Map/Shared Dependencies split was replaced by a single Cytoscape-rendered diagram; the `audited via` evidence-repair fix (item 4) remains current |  |  | Bounded Contexts splits into Context Map + Shared Dependencies; per-box item cap; tighter Mermaid spacing; audited-via evidence repaired |
 | ADR-029 (docs/architecture/scripts) | docs/architecture/scripts | Accepted |  |  | Bounded Contexts renders via Cytoscape as 4 category-split diagrams — flat domain nodes, per-edge evidence traced to its real caller |
-| ADR-032 (docs/architecture/scripts) | docs/architecture/scripts | Accepted — point 4's live Mermaid drawing of a README fence is superseded by ADR-036. **Verified:** 2026-08-21 |  |  | Every `SCRIPT_GROUP` script self-documents via a fixed 7-field header, plus a rendered `README.md` per directory — no hand-written prose describing what a script does anywhere in the tool |
+| ADR-032 (docs/architecture/scripts) | docs/architecture/scripts | Accepted — point 4's live Mermaid drawing of a README fence is superseded by ADR-036. | 2026-08-21 |  | Every `SCRIPT_GROUP` script self-documents via a fixed 7-field header, plus a rendered `README.md` per directory — no hand-written prose describing what a script does anywhere in the tool |
 | ADR-001 (html-sanitizer-lib) | html-sanitizer-lib | Accepted |  |  | New shared library module for HTML sanitization — narrow admission criterion |
 | ADR-011 (integration-tests) | integration-tests | Accepted |  | 1 | Level 3 scenario tests derive expected ordering from observed DB timestamps instead of pinning them |
 | ADR-009 (integration-tests) | integration-tests | Accepted |  |  | Widen integration-tests scope to a 3-level test structure (starters / orchestrator / REST API) |
-| ADR-001 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | One module owns every Testcontainers test — domain starters carry zero test code |
+| ADR-001 (integration-tests) | integration-tests | Accepted | 2026-11-15 |  | One module owns every Testcontainers test — domain starters carry zero test code |
 | ADR-002 (integration-tests) | integration-tests | Accepted |  |  | Singleton Testcontainers Postgres container, shared across the whole `mvn test` run |
 | ADR-006 (integration-tests) | integration-tests | Accepted | 2026-12-27 |  | Reusable test "steps" — `RepositoryTestSupport` / `RepositoryTestAutoConfig` / `TestDataCleaner` |
 | ADR-007 (integration-tests) | integration-tests | Accepted | 2026-12-26 |  | `run.sh` auto-detects module staleness instead of a manual skip-`-am` flag |
-| ADR-008 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | Test package-private/private internal logic through its public entry point, never through a same-package trick or a widened production visibility |
-| ADR-010 (integration-tests) | integration-tests | Accepted **Verified:** 2026-11-15 |  |  | `@Tag("testcontainers")` on the shared base class + Surefire `excludedGroups`; `SharedEnvConfig` gains a testable overload |
-| ADR-109 (marketplace-app) | marketplace-app | Accepted **Applied:** 1 **Also affects:** attachment-spring-boot-starter |  |  | Own `media-viewer` web component on a native `<dialog>` for the attachment viewer |
+| ADR-008 (integration-tests) | integration-tests | Accepted | 2026-11-15 |  | Test package-private/private internal logic through its public entry point, never through a same-package trick or a widened production visibility |
+| ADR-010 (integration-tests) | integration-tests | Accepted | 2026-11-15 |  | `@Tag("testcontainers")` on the shared base class + Surefire `excludedGroups`; `SharedEnvConfig` gains a testable overload |
+| ADR-109 (marketplace-app) | marketplace-app | Accepted |  | 1 | Own `media-viewer` web component on a native `<dialog>` for the attachment viewer |
+| ADR-109 (marketplace-app) | attachment-spring-boot-starter | Accepted |  | 1 | Own `media-viewer` web component on a native `<dialog>` for the attachment viewer |
 | ADR-108 (marketplace-app) | marketplace-app | Accepted |  | 3 | A deleted advertisement is restored by a moderator from the history, with its photos found by the moment of deletion |
 | ADR-108 (marketplace-app) | marketplace-orchestrator | Accepted |  | 3 | A deleted advertisement is restored by a moderator from the history, with its photos found by the moment of deletion |
 | ADR-108 (marketplace-app) | advertisement-spring-boot-starter | Accepted |  | 3 | A deleted advertisement is restored by a moderator from the history, with its photos found by the moment of deletion |
@@ -212,7 +215,7 @@ yet — not zero.
 | ADR-018 (marketplace-app) | marketplace-app | Accepted |  | 1 | Top-level Timeline tab |
 | ADR-019 (marketplace-app) | marketplace-app | Accepted (done 2026-06-26) |  |  | Taxon/Category domain extracted as standalone starter |
 | ADR-020 (marketplace-app) | marketplace-app | Accepted (done 2026-07-01) | 2026-11-15 |  | AbstractEntityOverlay<H> — currentFormHandler and save/cancel lifecycle in base class |
-| ADR-021 (marketplace-app) | marketplace-app | Accepted **Applied:** 1 | 2026-11-15 |  | QuillEditor — custom Vaadin web component for rich-text editing |
+| ADR-021 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 | 1 | QuillEditor — custom Vaadin web component for rich-text editing |
 | ADR-022 (marketplace-app) | marketplace-app | Accepted |  |  | isCurrentState — criteria for "Current state" badge vs Restore button |
 | ADR-023 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | TransactionTemplate orchestrator — preferred pattern for multi-step backend operations |
 | ADR-024 (marketplace-app) | marketplace-app | Accepted (done 2026-07-04) |  |  | Jsoup-based, defense-in-depth description length validation |
@@ -236,7 +239,7 @@ yet — not zero.
 | ADR-047 (marketplace-app) | marketplace-app | Accepted — `AdvertisementSaveService` itself later relocated to `marketplace-orchestrator` (see ADR-073); this decision's reasoning still applies to that class in its new location. |  |  | `AdvertisementSaveService.save()` moves the attachment-gallery commit to just before the transaction's own commit; logs loudly if it rolls back after the S3 move anyway |
 | ADR-049 (marketplace-app) | marketplace-app | Accepted (rejection of a proposed change) |  |  | `I18nKey` stays one consolidated enum — domain-split considered and rejected |
 | ADR-051 (marketplace-app) | marketplace-app | Accepted — `UserDeleteService`, `UserActorNameService`, and `AuditDomainHookImpl` (described below as living in `marketplace-app`) all later relocated to `marketplace-orchestrator` (see ADR-073 and `.claude/rules/marketplace-orchestrator.md`); this decision's reasoning still applies to those classes in their new location. | 2026-11-15 | 1 | User deletion — soft-delete, cascade to the user's own ads, retention purge, actor-name annotation |
-| ADR-052 (marketplace-app) | marketplace-app | Accepted **Changed:** 2026-12-23 |  |  | Leaf UI components converted from `@SpringComponent` prototype beans to plain classes |
+| ADR-052 (marketplace-app) | marketplace-app | Accepted |  |  | Leaf UI components converted from `@SpringComponent` prototype beans to plain classes |
 | ADR-057 (marketplace-app) | marketplace-app | Accepted |  |  | `AbstractViewOverlayModeHandler`'s secondary/tertiary-tab machinery removed — dead since the Timeline-tab extraction |
 | ADR-058 (marketplace-app) | marketplace-app | Superseded by ADR-082 (item 1's "cast unavoidable" claim only; items 2-3 — ten-consumer migration, OverlayFormBinder four-beans split — remain current) | 2026-11-15 |  | `UiComponentFactory<T>` bounded to `T extends Configurable<T, ?>`; non-`Configurable` consumers migrated to plain `ComponentFactory<T>` |
 | ADR-059 (marketplace-app) | marketplace-app | Accepted | 2026-11-16 | 3 | F-01 deep links + Open Graph meta tags, Share button, sitemap.xml, and browser History sync |
@@ -258,16 +261,16 @@ yet — not zero.
 | ADR-076 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 | 1 | `OverlayNavigationRegistry` fans out browser History to every deep-linkable overlay; `SitemapController` thins to a `marketplace-orchestrator` `SitemapService` |
 | ADR-077 (marketplace-app) | marketplace-app | Accepted |  |  | Provider Profile catalog gains real date-range filters, mirroring Advertisement's exact mechanism |
 | ADR-011 (marketplace-orchestrator) | marketplace-orchestrator | Accepted | 2026-11-15 | 1 | Moderation queue implemented with SQL-level filter, sort, and pagination |
-| ADR-010 (marketplace-orchestrator) | marketplace-orchestrator | Accepted **Verified:** 2026-10-27 **Applied:** 3 |  |  | `ContactAccessService`/`AdvertisementOwnerProfileLookupService` split, and the `ContactService`→`ContactAccessService` rename |
-| ADR-009 (marketplace-orchestrator) | marketplace-orchestrator | Accepted **Applied:** 1 |  |  | `StaleWriteException` replaces `OptimisticLockingFailureException` as the project-wide stale-write signal |
+| ADR-010 (marketplace-orchestrator) | marketplace-orchestrator | Accepted | 2026-10-27 | 3 | `ContactAccessService`/`AdvertisementOwnerProfileLookupService` split, and the `ContactService`→`ContactAccessService` rename |
+| ADR-009 (marketplace-orchestrator) | marketplace-orchestrator | Accepted |  | 1 | `StaleWriteException` replaces `OptimisticLockingFailureException` as the project-wide stale-write signal |
 | ADR-008 (marketplace-orchestrator) | marketplace-orchestrator | Accepted |  |  | `UserCleanupService`/`UserPurgeEligibilityService` — the scheduled retention-purge referential-integrity check moves here from `user-spring-boot-starter` |
-| ADR-007 (marketplace-orchestrator) | marketplace-orchestrator | Accepted **Changed:** 2026-12-20 **Verified:** 2026-10-19 **Applied:** 3 |  |  | Service-boundary rules (authorization, text normalization) live in `marketplace-orchestrator`, not per-starter or UI-only |
-| ADR-006 (marketplace-orchestrator) | marketplace-orchestrator | Accepted **Changed:** 2026-11-15 |  |  | Stale-id-during-concurrent-delete guard in `AdvertisementSaveService`/`ProviderProfileSaveService` |
+| ADR-007 (marketplace-orchestrator) | marketplace-orchestrator | Accepted | 2026-10-19 | 3 | Service-boundary rules (authorization, text normalization) live in `marketplace-orchestrator`, not per-starter or UI-only |
+| ADR-006 (marketplace-orchestrator) | marketplace-orchestrator | Accepted |  |  | Stale-id-during-concurrent-delete guard in `AdvertisementSaveService`/`ProviderProfileSaveService` |
 | ADR-001 (marketplace-orchestrator) | marketplace-orchestrator | Accepted — the "never depends on a starter jar" consequence is superseded by ADR-004; the module-extraction decision itself stands |  |  | Extract a dedicated Application/BFF module instead of moving orchestration into marketplace-app |
 | ADR-002 (marketplace-orchestrator) | marketplace-orchestrator | Accepted | 2026-11-07 | 3 | `AdvertisementSaveService`'s cascade-cleanup-on-delete folds into the same transaction, not a separate step |
-| ADR-003 (marketplace-orchestrator) | marketplace-orchestrator | Accepted **Changed:** 2026-11-15 |  |  | `marketplace-app` becomes a true BFF client — zero direct domain `*Port` access |
-| ADR-004 (marketplace-orchestrator) | marketplace-orchestrator | Accepted **Changed:** 2026-11-15 |  |  | `*Hook` implementations that only need domain-port access move here; `pom.xml` gains all starter dependencies directly, superseding ADR-001's "never depends on a starter jar" |
-| ADR-005 (marketplace-orchestrator) | marketplace-orchestrator | Accepted **Changed:** 2026-11-16 **Applied:** 2 |  |  | `ActivityEnrichHookImpl` and `AdvertisementAuditEnrichService` move here too, behind the forwarder-SPI pattern |
+| ADR-003 (marketplace-orchestrator) | marketplace-orchestrator | Accepted |  |  | `marketplace-app` becomes a true BFF client — zero direct domain `*Port` access |
+| ADR-004 (marketplace-orchestrator) | marketplace-orchestrator | Accepted |  |  | `*Hook` implementations that only need domain-port access move here; `pom.xml` gains all starter dependencies directly, superseding ADR-001's "never depends on a starter jar" |
+| ADR-005 (marketplace-orchestrator) | marketplace-orchestrator | Accepted |  | 2 | `ActivityEnrichHookImpl` and `AdvertisementAuditEnrichService` move here too, behind the forwarder-SPI pattern |
 | ADR-036 (platform-commons) | platform-commons | Accepted |  | 1 | `TaxonPort` exposes a typed SQL predicate; the default-method allowance stays for calls to the interface's own methods |
 | ADR-036 (platform-commons) | taxon-spring-boot-starter | Accepted |  | 1 | `TaxonPort` exposes a typed SQL predicate; the default-method allowance stays for calls to the interface's own methods |
 | ADR-036 (platform-commons) | advertisement-spring-boot-starter | Accepted |  | 1 | `TaxonPort` exposes a typed SQL predicate; the default-method allowance stays for calls to the interface's own methods |
@@ -281,7 +284,7 @@ yet — not zero.
 | ADR-035 (platform-commons) | provider-profile-spring-boot-starter | Accepted | 2026-11-15 | 3 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
 | ADR-035 (platform-commons) | promotion-spring-boot-starter | Accepted | 2026-11-15 | 3 | Promotion placement is its own starter keyed by entity type, id and reason; each reason has one writer |
 | ADR-034 (platform-commons) | platform-commons | Accepted | 2026-11-15 | 1 | `feedback-spring-boot-starter` reuses `EntityRef` and stays self-contained — no Hook, no columns on `provider_profile`/`advertisement` |
-| ADR-033 (platform-commons) | platform-commons | Accepted **Verified:** 2026-12-23 |  |  | `AttachmentAllowedContentTypes` — single shared whitelist for attachment content types |
+| ADR-033 (platform-commons) | platform-commons | Accepted | 2026-12-23 |  | `AttachmentAllowedContentTypes` — single shared whitelist for attachment content types |
 | ADR-032 (platform-commons) | platform-commons | Superseded by ADR-036 | 2026-11-15 | 2 | `TaxonPort.resolveCategoryAndCityFilter` as a default method — a narrow, bounded exception to "no business logic in platform-commons" |
 | ADR-032 (platform-commons) | advertisement-spring-boot-starter | Superseded by ADR-036 | 2026-11-15 | 2 | `TaxonPort.resolveCategoryAndCityFilter` as a default method — a narrow, bounded exception to "no business logic in platform-commons" |
 | ADR-032 (platform-commons) | provider-profile-spring-boot-starter | Superseded by ADR-036 | 2026-11-15 | 2 | `TaxonPort.resolveCategoryAndCityFilter` as a default method — a narrow, bounded exception to "no business logic in platform-commons" |
@@ -293,12 +296,12 @@ yet — not zero.
 | ADR-002 (platform-commons) | platform-commons | Accepted |  |  | Package semantics — api vs spi vs dto |
 | ADR-003 (platform-commons) | platform-commons | Accepted | 2026-12-03 | 1 | SPI naming convention — Port and Hook suffixes |
 | ADR-004 (platform-commons) | platform-commons | Accepted |  | 1 | Shared kernel — contracts and the small utilities several modules share, no Spring beans |
-| ADR-006 (platform-commons) | platform-commons | Accepted **Applied:** 2 **Verified:** 2026-11-11 |  |  | ComponentFactory<T> — typed wrapper over ObjectProvider<T> |
+| ADR-006 (platform-commons) | platform-commons | Accepted | 2026-11-11 | 2 | ComponentFactory<T> — typed wrapper over ObjectProvider<T> |
 | ADR-008 (platform-commons) | platform-commons | Accepted |  | 1 | AuditableSnapshot uses Id.NAME polymorphism; subtypes listed on the interface |
 | ADR-009 (platform-commons) | platform-commons | Superseded (2026-07-03, snapshot-cleanup) |  |  | AuditableSnapshot.isRestorable() default method |
-| ADR-010 (platform-commons) | platform-commons | Accepted **Verified:** 2026-11-15 |  |  | Attachment lifecycle — SPI ports replace ApplicationEvents |
-| ADR-011 (platform-commons) | platform-commons | Accepted — see `audit-spring-boot-starter/DECISIONS.md` ADR-010 for the same decision from the audit starter's side (corrected together, 2026-07-16 — the two entries had drifted to describe different, both-inaccurate mechanisms with no cross-reference between them) **Verified:** 2026-11-15 |  |  | Audit decoupled from attachment via AuditActivityEnrichHook |
-| ADR-012 (platform-commons) | platform-commons | Accepted **Changed:** 2026-11-15 |  |  | Starters inject hooks as required beans; marketplace uses ObjectProvider |
+| ADR-010 (platform-commons) | platform-commons | Accepted | 2026-11-15 |  | Attachment lifecycle — SPI ports replace ApplicationEvents |
+| ADR-011 (platform-commons) | platform-commons | Accepted — see `audit-spring-boot-starter/DECISIONS.md` ADR-010 for the same decision from the audit starter's side (corrected together, 2026-07-16 — the two entries had drifted to describe different, both-inaccurate mechanisms with no cross-reference between them) | 2026-11-15 |  | Audit decoupled from attachment via AuditActivityEnrichHook |
+| ADR-012 (platform-commons) | platform-commons | Accepted |  |  | Starters inject hooks as required beans; marketplace uses ObjectProvider |
 | ADR-013 (platform-commons) | platform-commons | Accepted |  |  | User-domain knowledge purged; actor-centric naming |
 | ADR-014 (platform-commons) | platform-commons | Deprecated — superseded 2026-06-15 |  |  | Activity decoration via SPI (AuditUiPort + AuditActivityRowHook) |
 | ADR-018 (platform-commons) | platform-commons | Accepted (done 2026-06-26) |  |  | ActionType.RESTORED — explicit enum value for soft-delete restore |
@@ -317,18 +320,18 @@ yet — not zero.
 | ADR-030 (platform-commons) | provider-profile-spring-boot-starter | Accepted | 2026-11-16 |  | `ProviderProfilePort.save()` gains `targetUserId`; category-assignment write and audit capture move to `marketplace-orchestrator` |
 | ADR-030 (platform-commons) | marketplace-orchestrator | Accepted | 2026-11-16 |  | `ProviderProfilePort.save()` gains `targetUserId`; category-assignment write and audit capture move to `marketplace-orchestrator` |
 | ADR-030 (platform-commons) | marketplace-app | Accepted | 2026-11-16 |  | `ProviderProfilePort.save()` gains `targetUserId`; category-assignment write and audit capture move to `marketplace-orchestrator` |
-| ADR-006 (playwright) | playwright | Accepted **Applied:** 1 |  |  | Scenario report — a custom reporter beside the HTML report, pictures linked from its files |
-| ADR-005 (playwright) | playwright | Accepted **Changed:** 2026-12-21 **Verified:** 2026-12-17 |  | 5 | Isolated parallel e2e suite — setup project, own data per test, per-worker accounts with saved sessions |
+| ADR-006 (playwright) | playwright | Accepted |  | 1 | Scenario report — a custom reporter beside the HTML report, pictures linked from its files |
+| ADR-005 (playwright) | playwright | Accepted | 2026-12-17 | 5 | Isolated parallel e2e suite — setup project, own data per test, per-worker accounts with saved sessions |
 | ADR-004 (playwright) | playwright | Accepted |  | 2 | ESLint via eslint-plugin-playwright, delegated to pw-runner not ci-runner |
 | ADR-001 (playwright) | playwright | Accepted | 2026-12-17 | 3 | data-testid convention for elements the tests find without a role |
-| ADR-002 (playwright) | playwright | Accepted **Changed:** 2026-12-16 **Verified:** 2026-12-23 **Applied:** 2 |  |  | No waitForTimeout — wait on a visible control or a Vaadin state attribute |
+| ADR-002 (playwright) | playwright | Accepted | 2026-12-23 | 2 | No waitForTimeout — wait on a visible control or a Vaadin state attribute |
 | ADR-003 (playwright) | playwright | Accepted |  | 1 | --ux flag controls screenshots |
 | ADR-001 (query-lib) | query-lib | Accepted |  |  | Renamed from query-starter to query-lib — plain Java library, no Spring autoconfiguration |
 | ADR-003 (query-lib) | query-lib | Accepted |  | 2 | API scope frozen — no DSL extensions |
 | ADR-004 (query-lib) | query-lib | Accepted |  |  | Null-safe conditions — null filter value skips condition |
 | ADR-005 (query-lib) | query-lib | Accepted |  |  | `SqlOperator.ANY_OF` / `SqlCondition.anyOf(Set<Long>)` — a second `IN`-shaped operator, for id sets specifically |
 | ADR-006 (query-lib) | query-lib | Accepted |  |  | `anyOf`/`inSet` empty-input null (= "no restriction") must never back an access-narrowing predicate |
-| ADR-007 (query-lib) | query-lib | Accepted **Changed:** 2026-11-23 **Applied:** 1 |  |  | `SqlCondition.like()` escapes `%`/`_`/`\` before wrapping and treats a blank text as no condition |
+| ADR-007 (query-lib) | query-lib | Accepted |  | 1 | `SqlCondition.like()` escapes `%`/`_`/`\` before wrapping and treats a blank text as no condition |
 | ADR-021 (scripts) | scripts | Accepted |  | 1 | Each workload admits only its known callers, and the deploy script checks that a stranger is refused |
 | ADR-020 (scripts) | scripts | Accepted |  | 1 | The application scales on CPU and memory, and the heap cap sets the memory target |
 | ADR-019 (scripts) | scripts | Accepted |  | 1 | HTTPS enters the cluster through an Ingress served by Traefik, and Tomcat reads the proxy headers there |
@@ -347,8 +350,8 @@ yet — not zero.
 | ADR-019 (scripts/ci) | scripts/ci | Accepted |  | 2 | The e2e browser runs in a network namespace of its own, with the application and storage addresses forwarded to it |
 | ADR-018 (scripts/ci) | scripts/ci | Accepted |  | 1 | The CI run is sized to fit the Docker machine beside the other local stacks |
 | ADR-017 (scripts/ci) | scripts/ci | Accepted |  | 2 | The build, test and Sonar stages run at a low CPU weight so the e2e and api_flows stacks are served first |
-| ADR-016 (scripts/ci) | scripts/ci | Accepted **Applied:** 1 |  |  | The DAG builds the reactor once; Sonar runs after unit and integration and imports their JaCoCo reports |
-| ADR-015 (scripts/ci) | scripts/ci | Accepted **Applied:** 1 |  |  | The CI uses only its own volumes, container names and ports; one `reset_ci_cache` parameter wipes its build cache |
+| ADR-016 (scripts/ci) | scripts/ci | Accepted |  | 1 | The DAG builds the reactor once; Sonar runs after unit and integration and imports their JaCoCo reports |
+| ADR-015 (scripts/ci) | scripts/ci | Accepted |  | 1 | The CI uses only its own volumes, container names and ports; one `reset_ci_cache` parameter wipes its build cache |
 | ADR-014 (scripts/ci) | scripts/ci | Accepted | 2026-12-26 |  | `ci.sh` refuses concurrent runs and assigns its own Dagu run id, so `--foreground` always watches the run it started |
 | ADR-013 (scripts/ci) | scripts/ci | Accepted | 2026-09-10 |  | The `docs` stage regenerates the ADR index and hands it back, rather than gating the run on drift |
 | ADR-012 (scripts/ci) | scripts/ci | Accepted | 2026-12-02 |  | ci-runner source is streamed into the running container each run; the image is rebuilt only on a real Dockerfile change |
@@ -357,11 +360,11 @@ yet — not zero.
 | ADR-002 (scripts/ci) | scripts/ci | Superseded by ADR-009 — the `progress.txt`-polling mechanism no longer exists in code |  |  | Background by default, live progress via `docker cp`-polled `progress.txt` |
 | ADR-003 (scripts/ci) | scripts/ci | Accepted | 2026-12-02 | 1 | Default stage selection is the most extensive run, not the narrowest |
 | ADR-004 (scripts/ci) | scripts/ci | Superseded by ADR-009 — the `--keep-reports`/report-retention mechanism no longer exists in code |  |  | Report retention — keep the last N runs, prune the rest |
-| ADR-005 (scripts/ci) | scripts/ci | Superseded by ADR-015 -- the volumes, container names and ports are now the CI's own; the two remaining limits are restated there **Applied:** 1 |  |  | Concurrency with normal dev work — genuine isolation, one real resource caveat |
+| ADR-005 (scripts/ci) | scripts/ci | Superseded by ADR-015 -- the volumes, container names and ports are now the CI's own; the two remaining limits are restated there |  | 1 | Concurrency with normal dev work — genuine isolation, one real resource caveat |
 | ADR-008 (scripts/ci) | scripts/ci | Superseded by ADR-009 -- the DAG has separate `unit` and `integration` steps; the reactor is installed once in the `build` step (ADR-016) |  |  | `unit`/`integration` stages merged into one `build_and_test` stage |
 | ADR-009 (scripts/ci) | scripts/ci | Accepted |  | 2 | `progress.txt` polling replaced by a persistent Dagu server; problems only found by running it for real |
 | ADR-010 (scripts/ci) | scripts/ci | Accepted -- the statement that every stage writes into one shared `maven-cache` volume is revised by ADR-015 | 2026-12-10 |  | CI pipeline metrics + ArchUnit export as DAG steps; three more real bugs; a genuine build-speed fix along the way |
-| ADR-011 (scripts/sonar) | scripts/sonar | Accepted **Applied:** 1 |  |  | The SonarQube server and the project `advertisement` are shared between the CI and manual runs by decision |
+| ADR-011 (scripts/sonar) | scripts/sonar | Accepted |  | 1 | The SonarQube server and the project `advertisement` are shared between the CI and manual runs by decision |
 | ADR-010 (scripts/sonar) | scripts/sonar | Accepted | 2026-12-27 |  | JaCoCo coverage wired reactor-wide; Sonar takes coverage only from real test runs |
 | ADR-001 (scripts/sonar) | scripts/sonar | Accepted — the "no pom.xml changes" constraint is partially revised by ADR-010 (`jacoco-maven-plugin` added to root `pom.xml`); every other decision in this entry (Docker-based scanner, no Sonar-specific plugin/properties in `pom.xml`) still holds. |  |  | SonarQube setup via Docker, no pom.xml changes |
 | ADR-003 (scripts/sonar) | scripts/sonar | Accepted |  |  | `sonar.java.libraries` intentionally left empty |

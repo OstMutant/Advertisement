@@ -1,4 +1,5 @@
 ---
+disable-model-invocation: true
 metadata:
   good_for: 'An already-scoped, concrete task that only needs building.'
   not_good_for: 'Unscoped work; the standing per-step approval returns for the next task.'

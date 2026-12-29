@@ -82,8 +82,12 @@ join CI.
 │  ├─ 7.1 Script gate, Haiku agent, repeated text, analyst models, CI section: 3.7, 3.9, 3.30, 4.4 (scripts), 4.5   ✅ 2026-12-28, staged; in a new session a root script run was blocked and a search in it passed
 │  ├─ 7.2 Orchestrator class list printed from the code: 3.20, 4.4 (orchestrator)   ✅ 2026-12-28, staged; all 68 types listed with their comments, compile, ShellCheck and list checks pass, map fresh
 │  └─ 7.3 Shorter .claude/rules.md: 3.8, 4.3   ✅ 2026-12-29: 366 to 243 lines; the 200-line target is not reached
-├─ 8. AI hooks and approval gate (G14, 4 findings)   ⬜
-├─ 9. The rule on test coverage after a bug fix: the lowest level that can see it   ⬜
+├─ 8. AI hooks and approval gate (G14, 4 findings)   ✅ 2026-12-29: built, recorded and checked live
+│  ├─ 8.1 Approval gate: 3.6 and the false questions   ✅ 2026-12-29: two hook scripts wired and checked in a new session
+│  ├─ 8.2 Reminders and automatic steps: 3.5, 3.23 (without auto git add)   ✅ 2026-12-29: reminders reach the model, index and glob check run by hook
+│  ├─ 8.3 Manual-only commands: 3.22   ✅ 2026-12-29: three commands
+│  └─ 8.4 Proof and records   ✅ 2026-12-29: samples kept and passing, two decision records, "Step 8 live check"
+├─ 9. The rule on test coverage after a bug fix: the lowest level that can see it   ✅ 2026-12-29: the rule says the lowest level that can see it
 ├─ 10. A limit of about 100 lines for new shell scripts   ⬜
 ├─ 11. The six `*.test.mjs` files that nothing runs join CI   ⬜
 ├─ 12. A write without its optional starter answers 503, not 404   ✅ 5 of 5, 2026-12-28
@@ -111,11 +115,12 @@ Written for a session that has neither the earlier chat nor, possibly, the proje
 - Branch `feature/marketplace-features-2`. All finished work is committed, 8 commits ahead of origin, not pushed:
   `bec4e0e4` (node 1), `1602a079` (node 2), `00c613d6` (node 3), `7d97b1ba` (node 4), `060613a5` (nodes 5 and 12),
   `e0651461` (node 6), `0c3cb37b` (batches 7.1, 7.2 and 14.1) and the commit after it (batch 7.3).
+- Node 8 is staged, not committed ("Step 8 run", "Step 8 record run", "Step 8 live check").
 - Last full run: unit 1541, integration 1730, no failure. Last browser run (node 4): 99 of 99.
 - The CI line that checks the command tables has not run yet; the closing CI run proves it.
 
 ### Next
-- Nodes 8 to 11, 13 and 14 ("Approach" holds what the owner already chose). "Batch 7.3 run" lists the points of
+- Nodes 10, 11, 13 and 14 ("Approach" holds what the owner already chose). "Batch 7.3 run" lists the points of
   `.claude/rules.md` that wait for the owner.
 - Closing: a full `bash scripts/ci.sh`, `/code-review` and `/deep-review` once for the whole task (none has run), then
   `.claude/rules/backlog-tasks.md` "Closing a task".
@@ -1320,8 +1325,7 @@ Added by the second audit:
 10. Re-reading at every command and phase costs about 7,500 tokens each time (the auditor's estimate from size).
 11. The audit would limit the Haiku dispatch to work larger than its prompt; a recorded decision chose no size limit.
 12. Wording: the emphasis on the script check, "no verdict of your own" as something prose cannot switch off.
-13. "`git add` runs automatically" can read as a hook doing it; "every bug fix needs a Playwright test" covers script
-    bugs too.
+13. "`git add` runs automatically" can read as a hook doing it.
 
 **The new text** is `.claude/rules.md`; the old one is `git show 0c3cb37b:.claude/rules.md`.
 
@@ -1417,6 +1421,347 @@ in it; `list-classes.sh` reads only `src/main/java`, so it must read test source
 holds its class list (improvement-226 applied variant A, which keeps it) and `.claude/rules/query-lib.md` points there.
 Rules files: the list of improvement-248 item 9.
 
+## Step 8 plan (revised 2026-12-29 after a plan review, approved)
+
+The approval check asks again unless a reply is clearly a yes, the reminders and repeated steps happen without memory,
+and commands meant for the owner do not start by themselves.
+
+**Measured (2026-12-29).**
+- The approval pattern accepts any reply that starts with an approval word: `так, але спочатку поясни`,
+  `давай ще подумаємо`, `sure, but why?`. In past sessions 735 owner replies opened the gate.
+- The whole-reply rule of 8.1 accepts 456 of them; 279 would ask. While a reply is not recognised, every gated action
+  asks for its own click.
+- `echo scripts/a.sh; docker run alpine` passes the raw-tool block.
+- `grep -n x scripts/build-and-test.sh` and `git add scripts/ci.sh` ask for approval, though nothing is run.
+- Past Bash commands that write (a count by command text): 760 hold inline python or node code, 280 are direct
+  commands, 58 run a script file from `/tmp`.
+- `git status` takes 8 s on this mount: no tree comparison around each command.
+- Claude never sees the stderr of a hook that exits 0 (Claude Code hooks documentation).
+- `check-rule-path-globs.sh` takes 8 s; 10 of the 11 rule files it reports are due to generated report and log folders.
+
+**8.1 Approval gate (3.6, and the false questions found while reviewing step 7).**
+- New `.claude/hooks/approval-reply.py` replaces the second `UserPromptSubmit` command. It removes the marker on every
+  message and creates it only when the whole reply is an approval word followed by nothing but action verbs from a
+  closed list, each with at most 3 following words, with no `?` and no doubt word (але, проте, однак, спочатку,
+  спершу, чому, що, чи, не, ні, як, поясни, розкажи, зачекай, стоп, ще, but, why, what, how, wait, not, no, first).
+  Must ask: `давай ще подумаємо`, `давай інший варіант`, `давай план`, `давай ревю`, `sure, hold on`, `ok, don't`,
+  `так, але спочатку поясни`, `sure, but why?`. Must pass: `так`, `так, виконуй`, `так, виконуй план 7.3`,
+  `так, затверджую`, `так, запускай повний сі`, `так, починай з пункту 1`. The verb list is widened from the past
+  replies it rejects, never by losing a must-ask sample.
+- New `.claude/hooks/bash-write-guard.py`: without the marker a Bash command that writes into the repository asks. It
+  splits the command with quotes respected and looks at command position: redirects, `sed -i`, `perl -pi`, `tee`,
+  `cp`, `mv`, `rm`, `truncate`, `ln`, `install`, `dd`, `patch`, `find -delete`, `xargs rm`, `curl -o`, `tar -x`,
+  `git apply|checkout|switch|restore|reset|clean|stash|rm|mv|revert|merge|rebase|pull`, and write calls in inline
+  `python` or `node` code. Targets under `/tmp` and `/dev` do not ask; `cd`, `..` and a variable assigned in the same
+  command are resolved. Must pass: `grep -- '->' file`, `grep '<<< FAILURE' log`, `docker rm x`, `ls > /tmp/x 2>&1`,
+  `git diff`. It is a reminder, not a security boundary: a separate script that writes is not seen, and its header says
+  so. On its own error it asks.
+- A Bash command, Write or Edit that writes into the approval marker folders is denied.
+- The question for a project script appears only on a real run: the run pattern of the read gate plus
+  `playwright/run.sh` and `integration-tests/run.sh`.
+- The raw docker/mvn block loses the early exit on any mention of a script and matches at command position with the
+  same prefixes (`env`, `timeout`, `sudo`, a new line, parentheses). Blocked: `echo scripts/a.sh; docker run x`,
+  `timeout 60 mvn test`, `(docker run x)`; passes: `grep 'docker run' f`.
+- The commit gate is not changed: its false match only blocks a search, a looser one could let a commit through.
+
+**8.2 Reminders and automatic steps (3.5, 3.23).** Edits inside `.claude/settings.json`, no new files.
+- The Liquibase reminder is returned as added context, one entry for Write and Edit.
+- After Write or Edit of a `DECISIONS.md` outside a worktree, `generate-adr-index.sh` runs.
+- After Write or Edit of a `.claude/rules/*.md`, `check-rule-path-globs.sh <file>` runs and its findings are returned
+  to Claude. The script takes the optional file and lists folders with
+  `git ls-files --cached --others --exclude-standard`; its header and `.claude/nav/rules-loading.md` follow.
+- `git add` is not automated: it would stage a deliberate temporary break, so `git restore` would bring the broken code
+  back, and it would stage temporary files. This part of 3.23 is not done.
+- Texts: the index block of `adr.md` and the glob block of `ai-instructions.md` get "A hook runs it after Write or
+  Edit; run it yourself after any other change."; the `paths` of `ai-instructions.md` gain `.claude/settings.json` and
+  `.claude/hooks/**`.
+
+**8.3 Manual-only commands (3.22).**
+- `disable-model-invocation: true` in `docker-clean.md`, `check-architecture-map.md` and `autopilot.md` (it switches
+  off per-step approval). Claude runs them only when the owner's message holds `/name` as a separate word with no
+  punctuation attached.
+- `/sync-docs` stays invocable, since `/autopilot` calls it. The `CLAUDE.md` line becomes: "Run manually, not triggered
+  automatically: `/check-architecture-map` before saving changes that can touch the architecture map; `/docker-clean` to
+  remove the project's containers. `/sync-docs` runs after significant changes (new module, new SPI, schema changes), by
+  hand or by `/autopilot`."
+
+**8.4 Proof and records.**
+- Every must-ask and must-pass sample is run against the hooks before wiring, by a temporary script kept out of the
+  repository (script tests stay run by hand, the owner's choice in step 2).
+- `.claude/hooks/README.md` with a Flow section; `*.py` joins the file pattern of
+  `docs/architecture/scripts/model/tooling-dirs.sh`, so the map shows the hooks.
+- Wiring through `update-config`. This session shows whether it applies at once; the new-session rule of
+  `ai-instructions.md` is corrected to what is seen. The owner opens a new session for the live check, which also shows
+  whether a message from an agent or a background task closes the gate.
+- One record through `/record-decision`, draft shown first: an approval is a whole reply without doubt; Bash writes get
+  a reminder prompt by command form (rejected: comparing the tree, 8 s a call); no automatic `git add`.
+- improvement-215: its Bash part is done here, the template requirement stays there.
+
+### Step 8 run (2026-12-29): staged, not committed
+
+Approved by the owner's reply to the revised plan, with "after the changes you check and test, and fix what is wrong".
+
+**Changed against the plan, found by testing.**
+- "Each verb with at most 3 following words" let `так, давай інший варіант` and `так, роби інакше` open the gate. The
+  following words are now a closed list too (plus step numbers, command names and code names), and `давай` takes none;
+  the doubt-word list is not needed.
+- The question for a project script moved into the write guard, which reads command position; the inline
+  question is removed. The read-first block of the script gate is unchanged.
+- A replay of past Bash commands showed inline `open(..., 'w')` on a new line passing as a read (a `$` that matched
+  before a line end): fixed. `mktemp` under `/tmp` no longer asks.
+- A generated PostToolUse command printed broken JSON (a trailing backslash): fixed, and the check parses the output.
+- `*.py` in the map pattern also adds `scripts/ci/dagu_time.py`, which the map had not shown.
+- The hand list of unintended glob matches in `.claude/nav/rules-loading.md` is replaced by the command that prints it.
+
+**Checked.**
+- Approval rule: 38 replies that must ask and 28 that must open, none wrong. Of 735 past replies that opened the old
+  gate, 466 open the new one.
+- Write guard: 128 commands that must ask, 81 that must pass and 9 that must be denied; one differs, correctly
+  (`../scripts/ci.sh` from the root is not a project script). 17181 past commands replayed, no crash.
+- The hook commands of `settings.json`, run as Claude Code runs them: 68 checks, none wrong.
+- Flows, module-list and count checks pass; the command tables are unchanged; the map generator runs, and the
+  committed map is stale until regenerated.
+- This session still runs the old wiring (a probe the new docker block would stop went through): the existing rule
+  that a hook change takes effect in a new session holds.
+
+**Not done.**
+- `git add` by hook (the part of 3.23 left out by the plan).
+- The independent agent review of the new README that `infra-readme-standards` asks for.
+- The live check in a new session, including whether an agent's or a background task's message closes the gate.
+- The decision record: done by "Step 8 record run".
+
+### Step 8 record plan (after the plan review and a full check, approved)
+
+The owner asked for a review of the record draft, then for every finding to be checked, not a sample. All 12
+confirmed against the files, runs and named sources; one sub-point (the reply hook fires when a message is queued)
+rests on a report since closed as fixed, so it is only a live-check item.
+
+Found by the full check, beyond the review:
+- A first fix of finding 2 (a list of altering verbs) still let 57 of 75 verbs followed by an object open the gate,
+  `так, зливай гілку` among them; replaced by a list of the verbs that may carry words.
+- The index generator swallows the fields of a record with no blank line after `Status`: 49 rows of the committed
+  index; `Applied` shows on 168 rows instead of 192 and one cross-listing is lost.
+- The draft left out that `Write`, `Edit` and `NotebookEdit` into a marker folder are denied.
+- The commit gate opens on a turn whose text is `commit`, such as a scheduled prompt: older than this step, not
+  fixed here, not tried live.
+
+In plain words: the draft claimed more than the hooks do, and replies ordering a change still opened the gate. The
+gate gets a stricter and simpler rule, its samples are kept, the decision becomes two records, the index generator
+is mended and the map rebuilt.
+
+**Action 1**
+- **Topic:** In `/app/.claude/hooks/approval-reply.py`, words follow only a verb that carries proposed work out.
+- **Agent:** yes
+- **Model:** haiku
+- **Input:** the script that decides whether the owner's reply opens the approval gate.
+- **As it was:** after `так,` 74 of 75 verbs followed by an object open it; `yes, fix the plan` and `роби ревю` do.
+- **Result:** a new set after `JOINERS`:
+  ```python
+  CARRY = set('''
+      виконуй виконати роби зроби запускай запусти перезапускай проганяй прожени повтори записуй запиши пиши напиши
+      готуй підготуй продовжуй починай почни затверджую погоджую погоджуюсь приймаю згоден згодна закривай закрий
+      познач перевіряй перевір тестуй протестуй вноси внеси бери дістань завантажуй go do proceed run apply start
+      approve confirm continue
+  '''.split())
+  ```
+  `start, takes_words = 1, words[0] in VERBS and words[0] != 'давай'` becomes `start, takes_words = 1, False`;
+  `takes_words = word != 'давай'` becomes `takes_words = word in CARRY`; in the header `("давай" takes none)`
+  becomes `(only a verb that carries the work out takes them)`. Measured on a copy: every must-ask sample asks; 461
+  of 466 past replies open; asking are `виконуй план по 268` (a bare order), `так, додавай ці два тести`,
+  `так, оновлюй план і запускай 6.1`, `так, познач 5.3 і перенеси рядок`, and the sample `виконуй план 8`.
+
+**Action 2**
+- **Topic:** A new file `/app/.claude/hooks/test-hooks.py` keeps the reply and command samples.
+- **Agent:** no
+- **Model:** —
+- **Input:** the samples of the temporary test scripts outside the repository.
+- **As it was:** nothing in the repository checks the two hook scripts.
+- **Result:** run by hand (`python3 -I .claude/hooks/test-hooks.py`), not in CI; non-zero exit on a wrong sample.
+
+**Action 3**
+- **Topic:** `/app/.claude/nav/scripts/generate-adr-index.sh` reads the metadata lines also with no blank line after
+  `Status`.
+- **Agent:** yes
+- **Model:** haiku
+- **Input:** the script that builds the index of decision records.
+- **As it was:** 49 rows show the fields inside `Status`, with `Applied` and `Verified` blank.
+- **Result:** before `state == 2 { status = status " " $0; next }` a line
+  `state == 2 && /^\*\*(Verified|Applied|Also affects|Changed):\*\*/ { state = 3 }`. Tried on a copy: no
+  swallowed row, 362 rows.
+
+**Action 4**
+- **Topic:** `/app/.claude/DECISIONS.md` gets ADR-010 and ADR-011 through `/record-decision`; the index is
+  regenerated.
+- **Agent:** no
+- **Model:** —
+- **Input:** the two drafts below.
+- **As it was:** neither decision is recorded. The approved Step 8 plan said one record; `adr.md` asks for one
+  record per decision.
+- **Result:** both records, a blank line between the fields, both index rows showing `Accepted` and `1`.
+
+> ## ADR-010: The approval gate opens only on a reply made of known words, and Bash commands are read by their form
+>
+> **Status:** Accepted
+>
+> **Applied:** 1
+>
+> **Context:** The hook that skips a second approval prompt opened on any message that began with an approval word,
+> so "yes, but explain first" opened it. A file changed through Bash never reached the gate.
+>
+> **Decision:**
+> - A reply opens the gate when it starts with an approval word or with "do it" / "go ahead", has no question mark,
+>   and holds nothing else than approval words, joiners, action verbs of a closed list and words that name the work:
+>   object words of a closed list, step numbers, command names and code names. Such words follow only "do it" /
+>   "go ahead" or a verb listed as carrying proposed work out (run, write, continue), never the opening word itself
+>   and never another verb (rewrite, fix, add, delete, merge). A verb added later carries none until it is listed.
+> - A Bash command is read by its form (command position, redirects, write calls of inline code). A command
+>   recognised as writing into a marker folder is denied, as are `Write`, `Edit` and `NotebookEdit` naming a file
+>   there. Without an approval, a recognised write outside `/tmp` and `/dev` asks, and so does a project script run;
+>   with one the script run is allowed, which skips the permission prompt for the whole command line (deny and ask
+>   rules still apply).
+>
+> **Consequences:** A reply that is not recognised costs a click per action. A new way of saying yes is added to the
+> word lists and to the samples of `test-hooks.py`. A write the guard does not recognise runs without its question,
+> and it does not see inside a script file or a started program: it is a reminder, not a security boundary. Claude
+> Code also runs the reply hook on turns it starts itself (an agent report, another session's message, a scheduled
+> prompt), and no field of the event names that origin: such a turn closes an open gate, and one whose text passes
+> the check would open it. Open: the wiring is not yet checked in a live session.
+>
+> **Rejected alternatives:** Up to three free words after a verb, doubt words excluded ("yes, let's do another
+> variant" passed). Comparing the working tree around every command (`git status` takes about 8 seconds on this
+> Windows drive mount).
+
+> ## ADR-011: No hook stages files
+>
+> **Status:** Accepted
+>
+> **Applied:** 1
+>
+> **Context:** `git add` after a file change relies on memory, which suggests running it from a hook.
+>
+> **Decision:** No hook stages files. Staging stays the agent's own step, which can tell a deliberate temporary
+> break from a finished change.
+>
+> **Consequences:** A forgotten `git add` shows in `git status` before a commit.
+>
+> **Rejected alternatives:** A PostToolUse hook running `git add`: a deliberate temporary break would be staged,
+> and then restored as if it were the good state.
+
+**Action 5**
+- **Topic:** The architecture map is rebuilt with `bash docs/architecture/scripts/generate-architecture-model.sh`.
+- **Agent:** no
+- **Model:** —
+- **Input:** the repository.
+- **As it was:** the committed map is stale.
+- **Result:** model, map and generated files current (about 5 minutes).
+
+**Action 6:** the task file (`adrs_referenced`, node 8.4, "Step 8 run", "Resume here", the commit gate under
+"Found"), `git add`, no commit. The live check in a new session stays, now also with a message typed while Claude
+is working.
+
+### Step 8 record run (2026-12-29): staged, not committed
+
+- The gate rule is the one of the plan: words follow only a verb that carries proposed work out.
+- `.claude/hooks/test-hooks.py` keeps the samples: 317 checks, none wrong. The hook commands of `settings.json`: 68
+  checks, none wrong. The first run of the latter had one wrong: the index on disk was still the old generator's, so
+  the check that rebuilds it saw a change; rebuilt once, it passes.
+- The index generator: 364 rows, no swallowed field.
+- ADR-010 and ADR-011 written in `.claude/DECISIONS.md`.
+- The architecture map is rebuilt: the hooks folder is on it, and the 49 records show their real status and counts.
+- Added beyond the plan: two words of `.claude/hooks/README.md` ("hook" for "script"), since the folder now holds a
+  test too, and a one-line comment on the new word list.
+
+**Found, not fixed.**
+- The commit gate opens on a turn whose whole text is `commit`, such as a scheduled prompt. Older than this step,
+  not tried live.
+
+## Step 8 live check (new session, 2026-12-29)
+
+**Seen, gate closed** (the first message of the session was no yes):
+- `rm -f` of a missing file and a run of a missing project script: the owner was asked, in auto permission mode too
+  (transcript: `source=user_temporary`, `reasonCode=hook:PreToolUse`).
+- `grep` naming a project script: not asked.
+- A write into the marker folder: denied for Bash and for `Write`.
+- `docker run --help` after a script name, with a `timeout` prefix: blocked.
+- `/autopilot`, `/check-architecture-map`, `/docker-clean` are not in the skill list Claude gets.
+
+**Left**, probe files removed right after:
+1. Reply `так`: the marker appears and the two probes run without a question. After-write hooks: a scratch path shaped
+   like a starter changelog brings the Liquibase reminder; a probe rule file with `paths: ["scripts/**"]` brings the
+   unintended matches; a probe `hook-probe-DECISIONS.md` brings the index message and leaves `adr-index.md` unchanged.
+2. During a 60 s wait the owner types `так, але спочатку поясни`: the marker is gone and the probe asks.
+3. Reply `так` again: a background Haiku agent that only answers; after its report, see whether the marker is left.
+4. Record the results here; the change of ADR-010 is a separate approval, as its text depends on them.
+
+**Run of 1** (the owner replied `так`): the marker was created; the `rm -f` probe passed without a question, the script
+probe and the scratch and root writes were allowed by the hook (`source=hook`). The write under `.claude/rules/` was
+decided by Claude Code's own check instead (`config`, `classifier`), with no question. All three after-write reminders
+reached the model, `adr-index.md` kept its checksum, the probe files are removed.
+
+**Run of 2:** no message was recorded during two waits (60 s, 100 s); not checked yet. Sent as a normal message,
+`так, але спочатку поясни` removed the marker and the `rm -f` probe asked the owner.
+
+**Run of 3** (the owner replied `так`): the report of a background Haiku agent (no tool use, 13 s, 23672 tokens) arrived
+as a turn of its own after the marker had been created, and the marker was gone on the first check of that turn. So an
+agent report closes an open gate, as ADR-010 says.
+
+**Third try of 2** (after `так, повтори`, which opened the gate): a 60 s wait, no message recorded, the gate stayed
+open. Whether a message typed while Claude works closes the gate is not checked.
+
+**Run of 2, from past transcripts:** 8 times a message of the owner arrived mid-turn between two gated calls with no
+other prompt able to change the gate. All 8 show that the reply hook ran (6 closed an open gate, 2 opened a closed
+one), none shows the opposite. Claude Code 2.1.332 to 2.1.357; this session runs 2.1.357. Seen with the previous hook:
+whether Claude Code runs a hook does not depend on its text.
+
+**Run of 4** (approved): the one-shot scheduled prompt arrived at 11:49 and the marker was gone, so the reply hook
+runs on it too. ADR-010 is changed (`Verified`, the open goal closed). The gate hole this shows (a scheduled `так` or
+`commit` would open it) is left as recorded, by the owner's reply.
+
+**Plan of 4** (as approved):
+- After a `так`, one `CronCreate` one-shot about a minute ahead with a prompt that is no yes; when it arrives, see
+  whether the marker is gone.
+- ADR-010 through `/record-decision`: `**Verified:** 2026-12-29`, and "Open: the wiring is not yet checked in a live
+  session." becomes "Checked (2026-12-29), live and in past transcripts: a yes opens the gate and `так, але …` closes
+  it, the questions appear in auto permission mode too, and an agent report and a message typed while Claude is working
+  both run the reply hook.", followed by one sentence on the scheduled prompt as it turns out.
+- This file: nodes 8, 8.1 and 8.4 `✅`, the node 8 lines of "Resume here" follow.
+- The architecture map is rebuilt, as it shows the records. `git add`, no commit.
+
+## Step 9 plan (after the plan review, approved)
+
+The rule demands browser tests after every bug fix. It is to say: check at the lowest level that can see the thing.
+
+**Found.** The rule is stated once, in `.claude/rules.md`; no other file copies it, only closed tasks quote its title.
+It dates from 2026-05-24, when the project had 2 Java test files and 36 browser specs; today 317 and 12. The owner's
+answer of 2026-12-26 (question 14.11, 4) accepts the lowest level as a project rule, not only for bug fixes. External:
+"Push your tests as far down the test pyramid as you can", and a lower-level test for an error only a higher level
+spots (martinfowler.com, "The Practical Test Pyramid"). `docs/best-practices.md` advises minimal tests for scripts,
+and three `*.test.sh` files are run by hand.
+
+**Review** (`plan-approval-reviewer`, 5 findings, all accepted): the node mark gets its date and result; the places
+left stale join the change; the third bullet is reworded, as "no test suite runs" left hand-run tests out (the
+reviewer's "no kept test runs" would also free untested Java code, so it says tooling); what that bullet gives up, a
+tooling bug returning unseen, is told to the owner; the shown plan names the path and the follow-ups where the
+template puts them.
+
+**Change**, by a `haiku-worker`:
+1. `.claude/rules.md`: the section "Test Coverage After Bug Fixes" becomes:
+
+```markdown
+## Tests: the lowest level that can see it
+- A thing is checked at the lowest test level that can see it; a browser test is only for what only the browser shows.
+- After fixing a bug, cover every affected flow this way before marking the task complete; each test fails without
+  the fix.
+- Tooling (a script, a hook, a CI definition) with no test file of its own is shown fixed by the failing case now
+  passing; a test written only for that proof is not kept.
+```
+
+2. This file: node 9 becomes `✅ 2026-12-29: the rule says the lowest level that can see it`; "Resume here" lists nodes
+   10, 11, 13 and 14; this heading says approved; item 13 of "Left for the owner" keeps only its `git add` half; the
+   operational lines of the review and of the worker are added.
+3. improvement-289: "(task 285 writes this rule)" becomes "(the rule is in `.claude/rules.md`)".
+4. `git add`, no commit. No decision record, as the rule itself is the home of the fact. The Definition of Done stays.
+
 ## Found while searching for hand-kept lists (node 14)
 
 The owner, 2026-12-28: no hand-kept copy anywhere; what is found is reworked.
@@ -1432,6 +1777,9 @@ Out of step with the source:
 - The files the map generator writes are listed in three scripts (`architecture-doc.sh`,
   `check-architecture-model-freshness.sh`, `scripts/ci/run.sh`); `run.sh` copies back neither
   `arch-embed-index.md` nor the pointer `DECISIONS.md` files, the other two do.
+
+- `.claude/nav/rules-loading.md` "What lives in `.claude/rules/` today": a hand list of the rule files and their globs;
+  five rule files are missing from it (found 2026-12-29).
 
 Complete today, silently incomplete after a new module: `scripts/sonar/sonar-project.properties`, `scripts/clean.bat`,
 `.gitignore`, the module tree of `CLAUDE.md`; `ArchitectureMetricsExport` (improvement-290 A4).
@@ -1828,7 +2176,7 @@ Approval Rule keep their exact strength ("never", "only", "every"); the target i
 be reached; a rule that a hook or script could enforce is flagged, not moved.
 
 ## Operational notes
-- token_cost_review: 7326709
+- token_cost_review: 7864445
 - token_cost_research: n/a
 - token_cost_verification: n/a
 - review_signal_ratio: n/a
@@ -1841,7 +2189,7 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - haiku_decomposition_used: n/a
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
-- adrs_referenced: ADR-003 (.claude), ADR-004 (scripts/sonar), ADR-007 (integration-tests), ADR-013 (scripts), ADR-014 (scripts/ci), ADR-020 (docs/architecture/scripts), ADR-001 (scripts/sonar), ADR-010 (scripts/sonar), ADR-006 (integration-tests), ADR-001 (playwright), ADR-002 (playwright), ADR-004 (playwright), ADR-005 (playwright), ADR-067 (marketplace-app), ADR-095 (marketplace-app), ADR-008 (integration-tests), ADR-006 (platform-commons), ADR-002 (.claude), ADR-006 (.claude), ADR-008 (.claude), ADR-009 (.claude), ADR-004 (.claude), ADR-013 (scripts/ci)
+- adrs_referenced: ADR-003 (.claude), ADR-004 (scripts/sonar), ADR-007 (integration-tests), ADR-013 (scripts), ADR-014 (scripts/ci), ADR-020 (docs/architecture/scripts), ADR-001 (scripts/sonar), ADR-010 (scripts/sonar), ADR-006 (integration-tests), ADR-001 (playwright), ADR-002 (playwright), ADR-004 (playwright), ADR-005 (playwright), ADR-067 (marketplace-app), ADR-095 (marketplace-app), ADR-008 (integration-tests), ADR-006 (platform-commons), ADR-002 (.claude), ADR-006 (.claude), ADR-008 (.claude), ADR-009 (.claude), ADR-004 (.claude), ADR-013 (scripts/ci), ADR-010 (.claude), ADR-011 (.claude)
 
 ### Agent calls
 - plan review of step 1 | subagent_type=plan-approval-reviewer | tokens=210240 | tool_uses=144 | duration_s=861 | mode=foreground | batch=solo
@@ -1887,12 +2235,19 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - apply the review fixes of batch 14.1 | subagent_type=haiku-worker | tokens=47404 | tool_uses=9 | duration_s=27 | mode=foreground | batch=solo
 - the two last 7.2 replacements | subagent_type=haiku-worker | tokens=49413 | tool_uses=6 | duration_s=25 | mode=foreground | batch=solo
 - apply the 7.1 text edits | subagent_type=general-purpose | tokens=141613 | tool_uses=52 | duration_s=123 | mode=background | batch=solo
+- apply the gate rule and the generator fix of step 8 | subagent_type=haiku-worker | tokens=44639 | tool_uses=8 | duration_s=29 | mode=background | batch=solo
 - probe: is CLAUDE.md in the context of haiku-worker (no) | subagent_type=haiku-worker | tokens=24917 | tool_uses=0 | duration_s=12 | mode=foreground | batch=probe
 - probe: the same question to a general agent on haiku (yes) | subagent_type=general-purpose | tokens=42253 | tool_uses=0 | duration_s=14 | mode=foreground | batch=probe- batch 7.3 review of the new text | subagent_type=general-purpose | tokens=154483 | tool_uses=13 | duration_s=378 | mode=background | batch=solo
 - batch 7.3 review, second pass | subagent_type=general-purpose | tokens=184008 | tool_uses=3 | duration_s=125 | mode=background | batch=solo
 - batch 7.3 plan review on request | subagent_type=plan-approval-reviewer | tokens=234227 | tool_uses=55 | duration_s=433 | mode=background | batch=solo
+- batch 8 plan review on request | subagent_type=plan-approval-reviewer | tokens=319201 | tool_uses=63 | duration_s=480 | mode=background | batch=solo
+- review of the step 8 record draft | subagent_type=plan-approval-reviewer | tokens=218535 | tool_uses=51 | duration_s=411 | mode=foreground | batch=solo
+- live probe: does an agent report close the gate | subagent_type=haiku-worker | tokens=23672 | tool_uses=0 | duration_s=13 | mode=background | batch=solo
+- review of the step 9 plan | subagent_type=plan-approval-reviewer | tokens=138863 | tool_uses=36 | duration_s=508 | mode=background | batch=solo
+- apply the step 9 rule change | subagent_type=haiku-worker | tokens=49096 | tool_uses=13 | duration_s=33 | mode=foreground | batch=solo
 
 ### Script/command runs
+- docs/architecture/scripts/generate-architecture-model.sh, step 8 | duration_s=n/a | mode=background | result=pass
 - scripts/build-and-test.sh, the changed tests of step 5 | duration_s=271 | mode=background | result=fail (one product fault, 404 instead of 503)
 - scripts/build-and-test.sh, the affected tests after that fix | duration_s=n/a | mode=background | result=pass
 - scripts/build-and-test.sh, two runs against temporary breaks | duration_s=n/a | mode=background | result=fail (expected, each break caught)
@@ -1969,10 +2324,12 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - claude -p, behaviour probes of rules.md, two sets of 12 runs (7.3) | duration_s=n/a | mode=background | result=pass (no behaviour difference)
 - claude -p "/doctor prompt-audit .claude/rules.md", after the change (7.3) | duration_s=n/a | mode=background | result=pass (14 findings, all on text the old file had)
 - .claude/nav/scripts/check-*.sh, three, and generate-command-tables.sh --check (7.3) | duration_s=n/a | mode=foreground | result=pass
+- docs/architecture/scripts/generate-architecture-model.sh (step 8 live check) | duration_s=314 | mode=background | result=pass
 
 ### Commands used
-- /record-decision | uses=4 | failed=0 | note=n/a
-- /review-plan | uses=16 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass
+- /record-decision | uses=7 | failed=0 | note=n/a
+- /update-config | uses=1 | failed=0 | note=its pipe-test-first order caught a broken JSON output before wiring
+- /review-plan | uses=19 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass; step 9: stale places were missed and a wording left the hand-run tests out
 - /tighten-ai | uses=1 | failed=0 | note=rules file 366 lines to 240; a second independent pass still found 8 places where shortening changed a requirement
 - /doctor | uses=2 | failed=0 | note=prompt-audit found an inverted rule headline and an example that broke its own rule
 
@@ -2006,3 +2363,6 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - review | scope=rules.md rewrite | in_scope=110 | covered=110 | not_covered=0 | not_covered_list=none | confirmed=41 | rejected=0 | corrected=0 | level=n/a
 - review | scope=rules.md rewrite, second pass | in_scope=110 | covered=110 | not_covered=0 | not_covered_list=none | confirmed=8 | rejected=0 | corrected=0 | level=n/a
 - review | scope=plan to replace .claude/rules.md with the shortened draft | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=10 | rejected=0 | corrected=0 | level=n/a
+- review | scope=improvement-285 step 8 plan (AI hooks and approval gate) | in_scope=6 | covered=5 | not_covered=1 | not_covered_list=check 6 in part (735/591 reply counts: transcripts not allowed; 8 s timings: nothing may be run) | confirmed=14 | rejected=0 | corrected=0 | level=n/a
+- review | scope=ADR-010 draft on the approval gate hooks | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=12 | rejected=0 | corrected=0 | level=n/a
+- review | scope=rule on test level and tests after a bug fix (task 285 node 9) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=5 | rejected=0 | corrected=0 | level=n/a

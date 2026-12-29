@@ -109,7 +109,7 @@ docker-compose -f scripts/deploy-and-run/docker-compose.db.yml -f scripts/deploy
 ## Tooling
 
 Project commands and agents, with their arguments and when to use each: `.claude/commands/README.md` and `.claude/nav/flows.md`.
-- Run manually, not triggered automatically: `/check-architecture-map` before saving changes that can touch the architecture map; `/docker-clean` to remove the project's containers; `/sync-docs` after significant changes (new module, new SPI, schema changes).
+- Run manually, not triggered automatically: `/check-architecture-map` before saving changes that can touch the architecture map; `/docker-clean` to remove the project's containers. `/sync-docs` runs after significant changes (new module, new SPI, schema changes), by hand or by `/autopilot`.
 - `/autopilot` is an explicit per-run opt-out of the standing Approval Rule's per-step gating, not a permanent one.
 - `/reduce-code` (in development) is not in the command list Claude Code loads itself; its file is `.claude/commands/reduce-code.md`.
 - The `deep-review-orchestrator` agent never writes code and never calls `ReportFindings`; the main thread calls it.
