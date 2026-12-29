@@ -113,8 +113,8 @@ Written on 2026-12-29, before a switch to another account, for a session that ha
 possibly, the project memory.
 
 ### State
-- Branch `feature/marketplace-features-2`. Nodes 1 to 10 and 12 are done and committed; nothing is pushed
-  (`git log @{u}..` lists the commits).
+- Branch `feature/marketplace-features-2`. Nodes 1 to 10 and 12 are done and committed (`git log @{u}..` lists what is
+  not pushed).
 - Last full run: unit 1541, integration 1730, no failure. Last browser run (node 4): 99 of 99.
 - The CI line that checks the command tables has not run yet; the closing CI run proves it.
 
