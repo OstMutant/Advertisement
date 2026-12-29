@@ -24,7 +24,7 @@ yet — not zero.
 | ADR-006 (.claude) | .claude | Accepted |  | 1 | Decision records are edited in place with a dated History; one rules file holds the policy |
 | ADR-005 (.claude) | .claude | Accepted | 2026-12-28 | 1 | `/reduce-code` reuses `deep-review-orchestrator` with a selectable lens instead of its own review pipeline |
 | ADR-003 (.claude) | .claude | Accepted | 2026-11-15 |  | `/autopilot` step 2 and `/sync-docs` diff-mode apply the standing per-unit Haiku-dispatch rule, with rework-rate metrics to validate it |
-| ADR-004 (.claude) | .claude | Accepted |  | 2 | Per-task ADR usage tracking, counted in each ADR's own `**Applied:**` line |
+| ADR-004 (.claude) | .claude | Accepted | 2026-12-29 | 2 | Per-task ADR usage tracking, counted in each ADR's own `**Applied:**` line |
 | ADR-002 (.claude) | .claude | Accepted | 2026-12-28 |  | Formalize `/deep-review`'s reasoning layer as real, isolated `.claude/agents/*.md` subagents |
 | ADR-001 (.claude) | .claude | Accepted |  |  | Split module-specific AI guidance into path-scoped `.claude/rules/*.md`; deduplicate memory against canonical rules |
 | ADR-015 (attachment-spring-boot-starter) | attachment-spring-boot-starter | Accepted **Changed:** 2026-11-18 **Verified:** 2026-12-23 |  |  | Server-side attachment content-type validation via Apache Tika |

@@ -78,10 +78,10 @@ join CI.
 │  ├─ 6.3 Layers and reference facts: 3.2, 3.19, 3.27, 3.29, 3.32   ✅ 2026-12-28, the UI reaches domains only through the orchestrator
 │  ├─ 6.4 Agents, records and comments: 3.10, 3.12, 3.16, 3.17, 3.18   ✅ 2026-12-28, the review agent prepares list entries and its record says so
 │  └─ 6.5 Proof and records   ✅ 2026-12-28, searches clean, list checks pass, architecture test 29 of 29, map fresh
-├─ 7. AI context load and duplication (G15, 5 findings)   ◐ 2 of 3
+├─ 7. AI context load and duplication (G15, 5 findings)   ✅ 2026-12-29, 3 of 3
 │  ├─ 7.1 Script gate, Haiku agent, repeated text, analyst models, CI section: 3.7, 3.9, 3.30, 4.4 (scripts), 4.5   ✅ 2026-12-28, staged; in a new session a root script run was blocked and a search in it passed
 │  ├─ 7.2 Orchestrator class list printed from the code: 3.20, 4.4 (orchestrator)   ✅ 2026-12-28, staged; all 68 types listed with their comments, compile, ShellCheck and list checks pass, map fresh
-│  └─ 7.3 Shorter .claude/rules.md: 3.8, 4.3   ⬜ plan reviewed and corrected, waits for approval
+│  └─ 7.3 Shorter .claude/rules.md: 3.8, 4.3   ✅ 2026-12-29: 366 to 243 lines; the 200-line target is not reached
 ├─ 8. AI hooks and approval gate (G14, 4 findings)   ⬜
 ├─ 9. The rule on test coverage after a bug fix: the lowest level that can see it   ⬜
 ├─ 10. A limit of about 100 lines for new shell scripts   ⬜
@@ -93,7 +93,7 @@ join CI.
 │  ├─ 12.3 Attachment starter: gallery delete   ✅ 2026-12-28 404 before, 503 after
 │  └─ 12.4 Provider profile starter: a review edit saves nothing   ✅ 2026-12-28 unit test; unit 1541, integration 1730
 ├─ 13. The comment reader gives every type its own comment: @interface, sealed, multi-line annotations   ⬜
-└─ 14. No hand-kept copy anywhere: what has a source is produced from it (each part with its own plan)   ⬜
+└─ 14. No hand-kept copy anywhere: what has a source is produced from it (each part with its own plan)   ◐ 1 of 8
    ├─ 14.1 The command tables of the commands README are written by a script from command and task files   ✅ 2026-12-29: tables written by script, checked in CI; ADR-009 (.claude); the CI line waits for the closing run
    ├─ 14.2 Hand class lists go, after 13: READMEs show a generated list, rules files point to list-classes.sh   ⬜
    ├─ 14.3 Module lists (Sonar settings, clean.bat, .gitignore, CLAUDE.md, header of run.sh) come from pom.xml or one pattern   ⬜
@@ -108,14 +108,15 @@ join CI.
 Written for a session that has neither the earlier chat nor, possibly, the project memory.
 
 ### State
-- Branch `feature/marketplace-features-2`. All finished work is committed, 6 commits ahead of origin, not pushed:
+- Branch `feature/marketplace-features-2`. All finished work is committed, 8 commits ahead of origin, not pushed:
   `bec4e0e4` (node 1), `1602a079` (node 2), `00c613d6` (node 3), `7d97b1ba` (node 4), `060613a5` (nodes 5 and 12),
-  `e0651461` (node 6).
+  `e0651461` (node 6), `0c3cb37b` (batches 7.1, 7.2 and 14.1) and the commit after it (batch 7.3).
 - Last full run: unit 1541, integration 1730, no failure. Last browser run (node 4): 99 of 99.
-- Batches 7.1 and 7.2 of node 7 ("Step 7 plan") are done and staged, not committed.
+- The CI line that checks the command tables has not run yet; the closing CI run proves it.
 
 ### Next
-- Nodes 7 to 11, 13 and 14 ("Approach" holds what the owner already chose). The plans of 7.3 and 14.1 wait for the owner.
+- Nodes 8 to 11, 13 and 14 ("Approach" holds what the owner already chose). "Batch 7.3 run" lists the points of
+  `.claude/rules.md` that wait for the owner.
 - Closing: a full `bash scripts/ci.sh`, `/code-review` and `/deep-review` once for the whole task (none has run), then
   `.claude/rules/backlog-tasks.md` "Closing a task".
 - To ask before planning node 11 (an observation, not a decision): in step 2 the owner refused script tests and
@@ -1237,6 +1238,165 @@ into `/review-plan`); none moves in this run.
 Later nodes edit the same file: 8 (approval hook, automatic `git add`), 9 (the rule on tests after a bug fix). They
 change the shortened text, no conflict. `CLAUDE.md` is not touched.
 
+### Batch 7.3 run (2026-12-29): done and committed
+
+**Measures.**
+
+| | Old | New |
+|---|---|---|
+| Lines | 366 | 243 |
+| Characters | 27263 | 17504 |
+| Checklist items met, of 13 (item 9 does not apply to an always-loaded file) | 5 | 10 |
+| Named paths and commands that do not exist | 0 | 0 |
+
+Not met after: item 3 (two conflicts wait for the owner), 10 (some paragraphs over 3 lines), 12 (the hard limits sit in
+several sections). The 200-line target is not reached: what is left are requirements, and moving parts to other files
+is not part of this step.
+
+**Benefit against the goal.** 9759 characters less, roughly 2500 tokens (4 characters a token), in
+every session and every agent that loads `CLAUDE.md`.
+
+**What changed into what.**
+- Reasons, repetitions and incident notes removed; a reason stays as one clause where the rule is not obvious.
+- "Git Workflow" merged into "NEVER commit".
+- What counts as approval, told in four places, is one list; the details of the checks table sit under its own item.
+- Emphasis marks removed from the headings except the commit rule; an opening sentence added.
+
+**Facts corrected.**
+1. "and published UI components" removed: no starter has UI code (`CLAUDE.md` guideline 7, no Vaadin in a starter `pom.xml`).
+2. "autopilot's step-5 final report": the report is step 6 of `autopilot.md`; no step number now.
+3. "the standing Haiku-dispatch rule below": that rule is above.
+4. Headline of the failing-test rule said "passes without it", against its own body: now "also fails without it".
+5. The plan example lacked the checks table and the approval question the rule requires: both added.
+6. The `touch /tmp/marker` example removed: the commit marker is created only by a hook on the user's request.
+
+**Checks.**
+- Audit of the old text (`/doctor prompt-audit`, sonnet, 14 findings): findings 1, 2, 3, 4, 5, 12 and 13 are resolved by the
+  new text; 7 in its example only; 8 to 11 wait for the owner; 6 is node 9; 14 is already decided. The audit also advises
+  against cutting explanations, which help a model apply a rule to a new case.
+- Independent review (sonnet, read-only), two passes: 41 and 8 findings, all fixed except the removed emphasis marks,
+  kept by plan. The wording fixes after the second pass and the opening sentence were not reviewed again.
+- Behaviour probes (sonnet, 3 prompts, old and new text, 2 runs each): no loss found on the probed rules (plan format,
+  a directive is not a yes, sub-change plans, deferred findings, final report, closing a task, commit, comments, flaky
+  test, Haiku, done, unused field, failed script, re-reading, files before a script run). A first run was invalid:
+  copies under `/tmp/claude-0` do not load `CLAUDE.md`; rerun from a temporary folder outside `/tmp`.
+- Shell checks: every title other files quote is there; no task or record numbers, no past-state wording.
+
+- Plan review on request (`plan-approval-reviewer`, 2026-12-29): 10 findings, all accepted. In the text: the opening
+  sentence no longer lists sections; "search the decision records", "written there if it does not exist yet" and "in the
+  code" restored; the example table is a placeholder row; the hook sentence no longer copies `settings.json`; "carries
+  one" for comments; dense paragraphs became bullets. In this file: the missing `## Tighten goal` section added. In the
+  plan below: what is approved is spelled out, and ADR-004 of `.claude` is pointed at `backlog-tasks.md`. The example
+  is not shorter than the old one: it now holds the table and the question the rule requires.
+
+**Write step (approved and done 2026-12-29).**
+1. Probes repeated on the final text, 12 valid runs: the same behaviour on every probed rule. One of the two new-text
+   runs left `context-loading.md` and `flows.md` out of its five-line answer on when to re-read; the other run and both
+   runs with file reading named them.
+2. `.claude/rules.md` written, byte for byte the checked draft.
+3. The `.claude` record on usage counting now names `.claude/rules/backlog-tasks.md`, stamped `Verified`; index
+   regenerated.
+4. List checks, command tables check and the check of quoted titles pass.
+5. Audit repeated: 14 findings before, 14 after. Of the first 14, findings 1, 2, 3, 4, 5, 12 and 13 are gone. Every
+   line the second report quotes was already in the old text, so the shortening did not add them; each would change a
+   requirement. Checked against the files: the Definition of Done, `/autopilot` and the comment-header points.
+
+**Left for the owner** (each would change a requirement, so none is in the text).
+1. The two-call bullet: no commit gate is left that Claude satisfies itself. The audit proposes: the gate opens only on
+   the user's commit request, never create its marker.
+2. A design complaint: "offer options, the choice is made from there" against "recommend one, ask only if records and
+   quality cannot settle it".
+3. "Every action needs approval" covers reading and searching if read literally, and "git add runs automatically" is a
+   second exception to "the one exception".
+4. `/autopilot` is not named, though it replaces the per-step approvals.
+
+Added by the second audit:
+5. The Definition of Done names "the module's `DECISIONS.md`"; eight modules have only a generated one.
+6. "Every Definition of Done runs unit and integration": `/autopilot` lets a small change run one layer.
+7. "Report, then stop" against `/autopilot`: flag it and keep going unless it blocks.
+8. Comment headers that `module-doc-standards` requires (`pom.xml`, Liquibase) and a wrapped one-sentence Javadoc are
+   not in the one-line exception.
+9. "No direct imports between sibling modules" is wider than its two bullets (starters import `platform-commons`).
+10. Re-reading at every command and phase costs about 7,500 tokens each time (the auditor's estimate from size).
+11. The audit would limit the Haiku dispatch to work larger than its prompt; a recorded decision chose no size limit.
+12. Wording: the emphasis on the script check, "no verdict of your own" as something prose cannot switch off.
+13. "`git add` runs automatically" can read as a hook doing it; "every bug fix needs a Playwright test" covers script
+    bugs too.
+
+**The new text** is `.claude/rules.md`; the old one is `git show 0c3cb37b:.claude/rules.md`.
+
+**Coverage table** (old lines, requirement, lines of the new text):
+
+| Old lines | Requirement | New lines, or why none |
+|---|---|---|
+| 1-5 | re-read `rules.md` and `CLAUDE.md` at every command or Skill and before each major phase, no exceptions | 4, 6 |
+| 5-7 | not before every tool call | 6 |
+| 9-10 | a module rule file loads by itself, not re-read before every action | 7, 8 |
+| 10-12 | read a module rule file before planning work there | 8, 9 |
+| 12-14 | re-read a rule file changed in the session | 10 |
+| 16-20 | read the script and Playwright rules before the first run; the script hook; no hook for Playwright | 10, 11, 12, 13 |
+| 22-25 | re-read the two nav files for decisions, backlog, choice of command | 14, 16 |
+| 25-28 | check the routing table before dispatching a subagent on decision records | 19, 20 |
+| 30-34 | every direct script call: check the mechanism table first | 17 |
+| 39-42 | every fact in one canonical home, referenced only | 23, 25 |
+| 42-44 | a constraint is not a fact | 26 |
+| 46-48 | a fact of one unit lives in that unit | 27 |
+| 49-53 | a README holds only facts that span units; units first | 30, 31 |
+| 55-61 | every commentable format carries comments; JSON goes to the README, never both | 33, 35 |
+| 63-68 | skills reference the principles and add only their mechanics | 37, 39 |
+| 71-73, 242 | `git commit` only when the user says so | 42 |
+| 72, 241 | `git add` after every change | 43 |
+| 75-79 | two Bash calls for a hook-gated commit step | 47 |
+| 243-248 | review what is staged before every commit, no blind blanket add | 44, 46 |
+| 82-83 | quality over small diff, literal scope, precedent | 51 |
+| 83-88 | surface adjacent quality issues unasked; look on DTO, entity, interface | 52, 54 |
+| 90-92 | clean over minimal or quick | 56 |
+| 95-97 | comments one line or none; headers are the one exception | 60, 61 |
+| 97-101 | rationale elsewhere; no task number, headers included; first pass | 62, 64, 65 |
+| 102-106 | trimmed real facts go to their home first, never deleted | 66, 68 |
+| 109-113 | a fully specified change goes to `haiku-worker` by preference | 71, 72 |
+| 113-116 | plan first; judgment work stays or goes to a stronger model | 74, 75 |
+| 118-127 | dispatch after approval, self-contained, never fork, verify | 77, 79, 80 |
+| 130-133 | every action approved; one exception; edits, commands, every dispatch | 83, 84 |
+| 134-136 | a corrective action needs its own layers and confirmation | 86, 87 |
+| 226-231 | plan in the task file first; new task through `/new-task`; summary; marking done | 89, 90, 91 |
+| 138-143 | two layers and checks, in order; plain-language layer | 94, 95 |
+| 144-145 | literal template; Topic; Agent | 97, 98, 99 |
+| 146-152 | Model and the default | 100, 102 |
+| 153-155 | Input, As it was, Result | 103, 105, 107 |
+| 157-162 | checks table: own check and review findings; what to check against | 109, 110, 111 |
+| 162-164 | investigate unknowns | 114 |
+| 164-168 | only sources really checked; not done stated; no new table for a checked patch | 116, 117 |
+| 170-178 | plan review on request | 138, 146 |
+| 180, 204 | STOP and wait | 148 |
+| 182-186 | approval only from a direct answer; explanations are not approval | 151, 153 |
+| 188-191 | a directive is not a yes | 155 |
+| 193-202 | example of the format (now with the checks table and the question) | 120, 136 |
+| 206-214 | the hook only stops re-prompting | 160 |
+| 216-219 | each sub-change has its own technical plan and question | 156 |
+| 221-224 | a confirmed result approves that fact only | 158 |
+| 235-238 | no sibling imports; marketplace only through contracts | 163, 164, 165 |
+| 238 | "and published UI components" | removed: no starter has UI code (`CLAUDE.md` guideline 7) |
+| 251 | repository content in English | 169 |
+| 254 | Playwright coverage after a bug fix | 173 |
+| 259-268 | too-large findings: propose, approval, no task file per finding | 178, 181, 183 |
+| 271-275 | no file-by-file table; what a report holds | 187, 188 |
+| 278-281 | operational block in chat; Coverage line | 191, 193 |
+| 284-291 | default effort level; visible UI change never low-risk; state the level | 196, 199, 200 |
+| 295-299 | suites green; `/ci` and its stage list | 204, 206 |
+| 300-303 | decision recorded; task closed | 208, 210 |
+| 306-307 | full stop after an interruption | 213 |
+| 310-315 | show error lines; report problems at once | 217, 218 |
+| 319-324 | apply the whole standard | 222 |
+| 326-329 | no own verdict before independent verification | 224 |
+| 331-335 | do the instructed action | 226 |
+| 337-342 | data source over rendering | 229 |
+| 344-348 | no expensive regeneration after bookkeeping | 231 |
+| 350-354 | measure a design complaint, offer options | 233 |
+| 356 | check recorded decisions, recommend, ask only on open choices | 235 |
+| 358-361 | a failing test after a change is the change's fault (headline corrected) | 240 |
+| 363-366 | no workarounds, confirm the cause | 242, 243 |
+
 ### Found, not part of this step
 
 The architecture map lists no agent: the generator looks for agent files only at the top of `.claude/agents/`, and all
@@ -1603,13 +1763,15 @@ always-loaded instructions), 4.4 (shorten the two largest path-loaded rules file
 Decision: fix (2026-12-26).
 Recorded decisions to watch: none
 Related open task: [improvement-215](improvement-215-approval-gate-requires-template.md).
+Also seen 2026-12-29: the commit and script hooks match words in the command text, so a read-only search that
+mentions them is blocked.
 
 | ID | Severity | Where | What to do |
 |---|---|---|---|
 | 3.5 | not rated | `.claude/settings.json:77`, `:86` | The Liquibase reminders print to stderr and exit 0, so they never reach the model. Return them as added context, as the hook at `:35` does. |
 | 3.6 | not rated | `.claude/settings.json:20` | A refusal or question starting with "sure" or "ok" counts as approval, and file writes through Bash skip the gate. Tighten the match and close the Bash gap (also in 215). |
 | 3.22 | not rated | `.claude/commands/` | Manual-only commands are so only by prose. Set `disable-model-invocation: true` on them, as `reduce-code.md` has. |
-| 3.23 | not rated | `.claude/rules/adr.md:34`, `.claude/rules.md:237` | Index regeneration, `git add` and the glob check rely on memory. Do them by hook. |
+| 3.23 | not rated | `.claude/rules/adr.md:34`, `.claude/rules.md` "NEVER commit" | Index regeneration, `git add` and the glob check rely on memory. Do them by hook. |
 
 Found by the review of the step 7 plan, to decide in this step: the hook of `.claude/settings.json` that names
 `playwright/run.sh` asks for approval on any mention of a project script (search, read, `git add`), not only on a run.
@@ -1650,8 +1812,23 @@ and `scripts/ci/README.md` where it names the stages.
 - Neighbour tasks of this series: 286 libraries and infrastructure, 287 photos, forms and history, 288 protection before
   launch, 289 missing tests and tools, 290 cleanup.
 
+## Tighten goal
+
+Run of `/tighten-ai .claude/rules.md task 285`, goal confirmed 2026-11-13 (improvement-248), run approved 2026-12-29.
+
+`.claude/rules.md` is imported by the root `CLAUDE.md` and is loaded in every session and by every dispatched agent. It
+gives Claude only what is true and mandatory for the whole project: the approval and commit rules, the git, language,
+script and task-lifecycle rules, the definition of done, and the investigation discipline. Claude follows every
+requirement as well as before or better, and the file takes far less context. The shortening removes repetition,
+incident retellings, emphasis for strength, explanations of what Claude already knows, and facts owned by another file
+(a reference by name replaces them). It never changes what an instruction requires.
+
+Constraints: every section title that another file or a hook quotes stays word for word; the commit prohibition and the
+Approval Rule keep their exact strength ("never", "only", "every"); the target is 200 lines or a report of why it cannot
+be reached; a rule that a hook or script could enforce is flagged, not moved.
+
 ## Operational notes
-- token_cost_review: 6753991
+- token_cost_review: 7326709
 - token_cost_research: n/a
 - token_cost_verification: n/a
 - review_signal_ratio: n/a
@@ -1664,7 +1841,7 @@ and `scripts/ci/README.md` where it names the stages.
 - haiku_decomposition_used: n/a
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
-- adrs_referenced: ADR-004 (scripts/sonar), ADR-007 (integration-tests), ADR-013 (scripts), ADR-014 (scripts/ci), ADR-020 (docs/architecture/scripts), ADR-001 (scripts/sonar), ADR-010 (scripts/sonar), ADR-006 (integration-tests), ADR-001 (playwright), ADR-002 (playwright), ADR-004 (playwright), ADR-005 (playwright), ADR-067 (marketplace-app), ADR-095 (marketplace-app), ADR-008 (integration-tests), ADR-006 (platform-commons), ADR-002 (.claude), ADR-006 (.claude), ADR-008 (.claude), ADR-009 (.claude), ADR-004 (.claude), ADR-013 (scripts/ci)
+- adrs_referenced: ADR-003 (.claude), ADR-004 (scripts/sonar), ADR-007 (integration-tests), ADR-013 (scripts), ADR-014 (scripts/ci), ADR-020 (docs/architecture/scripts), ADR-001 (scripts/sonar), ADR-010 (scripts/sonar), ADR-006 (integration-tests), ADR-001 (playwright), ADR-002 (playwright), ADR-004 (playwright), ADR-005 (playwright), ADR-067 (marketplace-app), ADR-095 (marketplace-app), ADR-008 (integration-tests), ADR-006 (platform-commons), ADR-002 (.claude), ADR-006 (.claude), ADR-008 (.claude), ADR-009 (.claude), ADR-004 (.claude), ADR-013 (scripts/ci)
 
 ### Agent calls
 - plan review of step 1 | subagent_type=plan-approval-reviewer | tokens=210240 | tool_uses=144 | duration_s=861 | mode=foreground | batch=solo
@@ -1711,7 +1888,10 @@ and `scripts/ci/README.md` where it names the stages.
 - the two last 7.2 replacements | subagent_type=haiku-worker | tokens=49413 | tool_uses=6 | duration_s=25 | mode=foreground | batch=solo
 - apply the 7.1 text edits | subagent_type=general-purpose | tokens=141613 | tool_uses=52 | duration_s=123 | mode=background | batch=solo
 - probe: is CLAUDE.md in the context of haiku-worker (no) | subagent_type=haiku-worker | tokens=24917 | tool_uses=0 | duration_s=12 | mode=foreground | batch=probe
-- probe: the same question to a general agent on haiku (yes) | subagent_type=general-purpose | tokens=42253 | tool_uses=0 | duration_s=14 | mode=foreground | batch=probe
+- probe: the same question to a general agent on haiku (yes) | subagent_type=general-purpose | tokens=42253 | tool_uses=0 | duration_s=14 | mode=foreground | batch=probe- batch 7.3 review of the new text | subagent_type=general-purpose | tokens=154483 | tool_uses=13 | duration_s=378 | mode=background | batch=solo
+- batch 7.3 review, second pass | subagent_type=general-purpose | tokens=184008 | tool_uses=3 | duration_s=125 | mode=background | batch=solo
+- batch 7.3 plan review on request | subagent_type=plan-approval-reviewer | tokens=234227 | tool_uses=55 | duration_s=433 | mode=background | batch=solo
+
 ### Script/command runs
 - scripts/build-and-test.sh, the changed tests of step 5 | duration_s=271 | mode=background | result=fail (one product fault, 404 instead of 503)
 - scripts/build-and-test.sh, the affected tests after that fix | duration_s=n/a | mode=background | result=pass
@@ -1786,10 +1966,15 @@ and `scripts/ci/README.md` where it names the stages.
 - scripts/build-and-test.sh --no-unit --no-integration --skip-vaadin (7.2, comments only) | duration_s=74 | mode=background | result=pass
 - docs/architecture/architecture-doc.sh --no-screenshot (7.2) | duration_s=398 | mode=background | result=pass
 - docs/architecture/architecture-doc.sh --no-screenshot (14.1) | duration_s=n/a | mode=background | result=pass (12 files copied back; the machine slept during the upload)
+- claude -p, behaviour probes of rules.md, two sets of 12 runs (7.3) | duration_s=n/a | mode=background | result=pass (no behaviour difference)
+- claude -p "/doctor prompt-audit .claude/rules.md", after the change (7.3) | duration_s=n/a | mode=background | result=pass (14 findings, all on text the old file had)
+- .claude/nav/scripts/check-*.sh, three, and generate-command-tables.sh --check (7.3) | duration_s=n/a | mode=foreground | result=pass
 
 ### Commands used
 - /record-decision | uses=4 | failed=0 | note=n/a
-- /review-plan | uses=15 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass
+- /review-plan | uses=16 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass
+- /tighten-ai | uses=1 | failed=0 | note=rules file 366 lines to 240; a second independent pass still found 8 places where shortening changed a requirement
+- /doctor | uses=2 | failed=0 | note=prompt-audit found an inverted rule headline and an example that broke its own rule
 
 ### Coverage
 - review | scope=task 285 step 1 plan (script defects) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=13 | rejected=0 | corrected=0 | level=n/a
@@ -1818,3 +2003,6 @@ and `scripts/ci/README.md` where it names the stages.
 - review | scope=plan of batch 7.3, shortening .claude/rules.md | in_scope=6 | covered=5 | not_covered=1 | not_covered_list=check 6 in part (character counts and the "11 types, 10 with a comment" count need a script run, which was not allowed) | confirmed=8 | rejected=0 | corrected=0 | level=n/a
 - review | scope=batch 14.1, command tables written by a script | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=9 | rejected=0 | corrected=0 | level=n/a
 - review | scope=batch 14.1, decision record text and map regeneration | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=12 | rejected=0 | corrected=0 | level=n/a
+- review | scope=rules.md rewrite | in_scope=110 | covered=110 | not_covered=0 | not_covered_list=none | confirmed=41 | rejected=0 | corrected=0 | level=n/a
+- review | scope=rules.md rewrite, second pass | in_scope=110 | covered=110 | not_covered=0 | not_covered_list=none | confirmed=8 | rejected=0 | corrected=0 | level=n/a
+- review | scope=plan to replace .claude/rules.md with the shortened draft | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=10 | rejected=0 | corrected=0 | level=n/a

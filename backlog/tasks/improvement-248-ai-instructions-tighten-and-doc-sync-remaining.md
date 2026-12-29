@@ -67,6 +67,8 @@ Constraints: the section titles that other files name (`Architectural Decisions 
 
 Run of `/tighten-ai .claude/rules.md task 248`, goal confirmed 2026-11-13.
 
+Done 2026-12-29 in improvement-285 (batch 7.3): measures and open points are in its "Batch 7.3 run".
+
 `.claude/rules.md` is imported by the root `CLAUDE.md` and is loaded in every session and by every dispatched agent. It gives Claude only what is true and mandatory for the whole project: the approval and commit rules, the git, language, script and task-lifecycle rules, the definition of done, and the investigation discipline. Claude follows every requirement as well as before or better, and the file takes far less context. The shortening removes repetition, incident retellings, emphasis for strength, explanations of what Claude already knows, and facts owned by another file (a reference by name replaces them). It never changes what an instruction requires.
 
 Constraints: every section title that another file or a hook quotes stays word for word; the commit prohibition and the Approval Rule keep their exact strength ("never", "only", "every"); the target is 200 lines or a report of why it cannot be reached; a rule that a hook or script could enforce is flagged, not moved. Research reused: the root-file topic (an imported file loads together with its importer).

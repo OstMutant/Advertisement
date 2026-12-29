@@ -141,6 +141,8 @@ warranted, this decision's own new metrics are what should justify it later — 
 
 **Status:** Accepted
 
+**Verified:** 2026-12-29
+
 **Applied:** 2
 
 **Context:** `.claude/nav/adr-index.md` already tracks each ADR's existence, module, status, and
@@ -152,7 +154,7 @@ never produced a non-zero count, because the `## Operational notes` block was wr
 task end, from memory, and a blank field read the same as an unused ADR.
 
 **Decision:**
-1. The `## Operational notes` block (`.claude/rules.md`) exists from the moment a task is created
+1. The `## Operational notes` block (`.claude/rules/backlog-tasks.md`) exists from the moment a task is created
    and is updated during the work. Its `adrs_referenced: <ADR-NNN (module), ... or none>` line lists
    every ADR that actually shaped a decision in that task (merely reading one does not count), in
    the exact key shape `adr-index.md`'s first column uses.
