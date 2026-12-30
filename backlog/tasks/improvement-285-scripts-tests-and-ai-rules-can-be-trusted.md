@@ -101,7 +101,7 @@ join CI.
    ├─ 14.1 The command tables of the commands README are written by a script from command and task files   ✅ 2026-12-29: tables written by script, checked in CI; ADR-009 (.claude); the CI line waits for the closing run
    ├─ 14.2 Hand class lists go, after 13: READMEs and rules files point to list-classes.sh   ◐ 1 of 3
    │  ├─ 14.2.1 The class lists of the integration-tests and query-lib READMEs give way to list-classes.sh   ✅ 2026-12-30: both point to the script, which lists test sources with --tests; 7 class comments; ADR-008 (.claude) changed
-   │  ├─ 14.2.2 Rules files: class lists become a pointer to list-classes.sh, one module per batch (11 files)   ◐ 3 of 11
+   │  ├─ 14.2.2 Rules files: class lists become a pointer to list-classes.sh (11 files, in batches)   ◐ 7 of 11
    │  └─ 14.2.3 The type lists of the platform-commons README and of marketplace-app's "Key packages" table   ⬜
    ├─ 14.3 Module lists (Sonar settings, clean.bat, .gitignore, CLAUDE.md, header of run.sh) come from pom.xml or one pattern   ⬜
    ├─ 14.4 Hand tables of the map generator are read from the code   ⬜
@@ -117,12 +117,12 @@ possibly, the project memory.
 
 ### State
 - Branch `feature/marketplace-features-2`. Nodes 1 to 13 are done and committed (`git log @{u}..` lists what is
-  not pushed). Node 14.2.1 and batches 1 to 3 of node 14.2.2 are done.
+  not pushed). Node 14.2.1 and batches 1 to 7 of node 14.2.2 are done.
 - Last full run: unit 1541, integration 1730, no failure. Last browser run (node 4): 99 of 99.
 - The CI line that checks the command tables has not run yet; the closing CI run proves it.
 
 ### Next
-- Node 14.2.2, batch 4 of 11 (the provider-profile rules file, no plan yet), then the other batches, 14.2.3 and the rest of 14 ("Approach" holds what the owner already chose).
+- Node 14.2.2, the last group (the MCP, REST API, integration tests and application rules files, no plan yet), then 14.2.3 and the rest of 14 ("Approach" holds what the owner already chose).
   "Batch 7.3 run" lists the points of `.claude/rules.md` that wait for the owner.
 - Closing: a full `bash scripts/ci.sh`, `/code-review` and `/deep-review` once for the whole task (none has run), then
   `.claude/rules/backlog-tasks.md` "Closing a task".
@@ -2318,6 +2318,10 @@ marketplace-mcp, marketplace-rest-api, integration-tests, marketplace-app. The l
 done" sentence of ADR-008 (.claude) and runs the end checks of item 9: no rule file names a class or method that does
 not exist, the line count of the rule files before and after, `check-rule-path-globs.sh` if a `paths:` line changed.
 
+Changed 2026-12-30 on the owner's wish (small changes, too many approvals): after the first three, the files go in two
+groups with one approval each: the four domain starters, then `marketplace-mcp`, `marketplace-rest-api`,
+`integration-tests` and `marketplace-app` with the end checks.
+
 **Facts of the counter list.** All are in the class comments or on the classes themselves (annotations of
 `CounterAutoConfiguration`, the `implements` clause of `CounterPortImpl`, the exception `CounterService` throws), so no
 comment changes.
@@ -2462,6 +2466,79 @@ batches 1 to 3 and "Next" names batch 4; the operational notes get the agent cal
 the next schema change of this module. ADR-002 (contact-spring-boot-starter) says a reveal on an advertisement is
 "counted per advertisement", but the count query needs a `contact_info` row, which an advertisement never has; whether
 the record or the query is wrong is the owner's question.
+
+### Batch 14.2.2, 4 to 7 of 11: the provider-profile, feedback, taxon and auth rules files (one approval)
+
+Written 2026-12-30; changed the same day by a plan review (1 finding, taken). Approved and applied 2026-12-30.
+
+**Facts of what goes.** Most of them are in the class comments, the port Javadoc, the code and the `remarks` of the tables.
+What is nowhere else moves into a comment or "Key constraints": that the provider-profile starter fills no display field,
+and the refusals of a taxon's update, soft-delete and restore. The refusals of an API key revoke are also in the auth
+README: they move to the `ApiKeyPort` comment and the README sentence goes. One class comment is wrong: `ProviderProfile`
+says it holds a city, but the city is a taxon assignment. The `/mcp` address among the audiences is checked at start with
+its own message. No `remarks` is edited.
+
+**Exact edits** (`haiku-worker`).
+
+A. In each of the four rules files, under "What it owns", everything from the first point to the "Autoconfiguration
+entry point" line (in the auth file with its "Sign-in server" part) becomes the pointer of the earlier batches, with the
+module's own name:
+
+````markdown
+What each class does is its class comment; no list of classes is kept here. Before adding a class or looking for
+one, print the list from the code:
+
+    bash .claude/nav/scripts/list-classes.sh <module>
+
+Without a shell, search this module's sources for the class comments.
+````
+
+B. Under "Schema", the table descriptions become one line of names (the provider-profile file has only the name already):
+- feedback: "Tables: `feedback_content`, `feedback`, `feedback_rating`, `feedback_comment`, `feedback_aggregate`"
+- taxon: "Tables: `taxon`, `taxon_translation`, `taxon_assignment`" (the three points and the index paragraph go too)
+- auth: "Tables: `api_key`, `oauth2_registered_client`, `oauth2_authorization`, `oauth2_authorization_consent`, `oauth2_refresh_token_use`"
+
+C. The provider-profile file, under "Key constraints", after the point about `ProviderProfilePortImpl`, a new point:
+
+````markdown
+- This starter fills no display field of `ProviderProfileDto`; a new one is added to
+  `ProviderProfileDisplayEnrichmentService` in `marketplace-orchestrator`, not here.
+````
+
+D. Class comment of `ProviderProfile`: `/** A provider's catalog profile -- kind and about text, its city and categories being taxon assignments -- created lazily on the actor's first "become a provider" save, at most one row per actor. */`
+
+E. Three method comments of `TaxonPort` (`platform-commons`): update, soft-delete, restore.
+
+````java
+/** Updates all translations of the entry; an incomplete translation throws {@code IllegalArgumentException}, an
+ *  unknown id {@code NoSuchElementException}, a soft-deleted entry {@code TaxonDeletedException} and a
+ *  {@code version} other than the one last read {@link org.ost.platform.core.StaleWriteException}. */
+
+/** Soft-deletes the entry and, with an actor id and the audit starter present, records it; a stale {@code version},
+ *  an unknown id or an already deleted entry throws {@link org.ost.platform.core.StaleWriteException}. */
+
+/** Restores a soft-deleted taxon entry and, when an actor id is given and the audit starter is present, records the
+ *  restore in the audit log; an unknown id throws {@code NoSuchElementException}, an entry that is not deleted
+ *  {@code TaxonNotDeletedException}. */
+````
+
+F. A comment for `ApiKeyPort.revoke` (`platform-commons`), which has none:
+
+````java
+/** Revokes the actor's key; an unknown key or one of another actor throws {@code NoSuchElementException}, an already
+ *  revoked one {@code ApiKeyAlreadyRevokedException}. */
+````
+
+G. `auth-spring-boot-starter/README.md`, under "What it provides": the sentence "`revoke` fails with not-found for an
+unknown or foreign key, and with an already-revoked error (`ApiKeyAlreadyRevokedException`) for a key that is already
+revoked." is deleted; the point ends at "all scoped to a single actor's own keys."
+
+**Proof.** The listing prints every class of the four modules with a comment; the diff of the Java files holds comment
+lines only; then `bash docs/architecture/architecture-doc.sh --no-screenshot` once. No build or tests: no code line
+changes, the closing CI run compiles it. `git add`, no commit.
+
+**Bookkeeping** (main thread, part of this batch). Node 14.2.2 gets "◐ 7 of 11"; in "Resume here" the "State" line names
+batches 1 to 7 and "Next" names the last group; the operational notes get the agent call and the map run.
 
 ## Findings
 
@@ -2719,7 +2796,7 @@ Approval Rule keep their exact strength ("never", "only", "every"); the target i
 be reached; a rule that a hook or script could enforce is flagged, not moved.
 
 ## Operational notes
-- token_cost_review: 9619947
+- token_cost_review: 9890959
 - token_cost_research: n/a
 - token_cost_verification: n/a
 - review_signal_ratio: n/a
@@ -2802,6 +2879,8 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - apply the node 14.2.2 batch 2 edits | subagent_type=haiku-worker | tokens=36050 | tool_uses=5 | duration_s=28 | mode=foreground | batch=solo
 - review of the step 14.2.2 batch 3 plan | subagent_type=plan-approval-reviewer | tokens=250811 | tool_uses=68 | duration_s=320 | mode=background | batch=solo
 - apply the node 14.2.2 batch 3 edits | subagent_type=haiku-worker | tokens=51484 | tool_uses=13 | duration_s=52 | mode=foreground | batch=solo
+- review of the step 14.2.2 batches 4 to 7 plan | subagent_type=plan-approval-reviewer | tokens=271012 | tool_uses=97 | duration_s=498 | mode=background | batch=solo
+- apply the node 14.2.2 batches 4 to 7 edits | subagent_type=haiku-worker | tokens=66389 | tool_uses=23 | duration_s=1276 | mode=foreground | batch=solo
 - apply the step 13 edits | subagent_type=haiku-worker | tokens=48568 | tool_uses=13 | duration_s=30 | mode=foreground | batch=solo
 
 ### Script/command runs
@@ -2890,11 +2969,12 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - docs/architecture/architecture-doc.sh (14.2.1, with screenshots) | duration_s=501 | mode=background | result=pass
 - docs/architecture/architecture-doc.sh --no-screenshot (14.2.2 batch 1) | duration_s=383 | mode=background | result=pass
 - docs/architecture/architecture-doc.sh --no-screenshot (14.2.2 batch 3) | duration_s=381 | mode=background | result=pass
+- docs/architecture/architecture-doc.sh --no-screenshot (14.2.2 batches 4 to 7) | duration_s=n/a | mode=background | result=pass
 
 ### Commands used
 - /record-decision | uses=10 | failed=0 | note=n/a
 - /update-config | uses=1 | failed=0 | note=its pipe-test-first order caught a broken JSON output before wiring
-- /review-plan | uses=27 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass; step 9: stale places were missed and a wording left the hand-run tests out; step 10: the rule left splitting a long script out; step 11: the name covered the pages only while the tested code is shared with the command-line runner, and the stage log would not have named the failing file
+- /review-plan | uses=28 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass; step 9: stale places were missed and a wording left the hand-run tests out; step 10: the rule left splitting a long script out; step 11: the name covered the pages only while the tested code is shared with the command-line runner, and the stage log would not have named the failing file
 - /tighten-ai | uses=1 | failed=0 | note=rules file 366 lines to 240; a second independent pass still found 8 places where shortening changed a requirement
 - /doctor | uses=2 | failed=0 | note=prompt-audit found an inverted rule headline and an example that broke its own rule
 
@@ -2939,3 +3019,4 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - review | scope=node 14.2.2 batch 1, the counter rules file class list becomes a pointer to list-classes.sh | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=3 | rejected=0 | corrected=0 | level=n/a
 - review | scope=node 14.2.2 batch 2, the promotion rules file's class list and table description give way to a pointer and the table name | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=3 | rejected=0 | corrected=0 | level=n/a
 - review | scope=node 14.2.2 batch 3, the contact rules file's class list and table descriptions give way to a pointer, comment fixes | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=3 | rejected=0 | corrected=0 | level=n/a
+- review | scope=node 14.2.2 batches 4 to 7, the provider-profile, feedback, taxon and auth rules files' class lists and table descriptions give way to a pointer and table names, with comment fixes | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=1 | rejected=0 | corrected=0 | level=n/a

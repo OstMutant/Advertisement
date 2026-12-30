@@ -14,8 +14,6 @@ passes to the site, web-chat assistants and the REST API (only in a servlet appl
   every bearer-authenticated request; best-effort `last_used_at` touch on a successful resolve, written at most once a minute.
 - Listing (`listForActor`), revocation (`revoke`), and bulk cleanup (`deleteAllForActor`, called by
   `UserDeleteService` when the owning account is deleted), all scoped to a single actor's own keys.
-  `revoke` fails with not-found for an unknown or foreign key, and with an already-revoked error
-  (`ApiKeyAlreadyRevokedException`) for a key that is already revoked.
 - **SPI implementation:** `SignInClientPort` (called by `marketplace-orchestrator`'s `SignInClientLookupService`) and `ApiKeyPort` (called by `marketplace-orchestrator`'s
   `ApiKeyManagementService`/`UserDeleteService`, which `marketplace-rest-api`'s `ApiKeyController`/
   `ApiKeyAuthenticationProvider` and `marketplace-app`'s account API keys tab go through — this starter

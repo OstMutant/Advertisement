@@ -12,14 +12,12 @@ Java package root: `org.ost.taxon`
 
 ## What it owns
 
-- `Taxon` entity + `TaxonCrudRepository` + `TaxonRepository` — soft-deletable taxonomy entries
-- `TaxonTranslation` entity + `TaxonTranslationRepository` — locale-keyed translations per taxon
-- `TaxonAssignment` entity + `TaxonAssignmentRepository` — many-to-many: (entity_type, entity_id) → taxon_id
-- `TaxonService` — CRUD taxon entries, soft-delete/restore, translation management; `update` and `restore` throw `NoSuchElementException` for an unknown taxon, `update` throws `TaxonDeletedException` (platform-commons) for a soft-deleted one, `restore` throws `TaxonNotDeletedException` (platform-commons) for one that is not deleted, and `softDelete` throws `StaleWriteException` for a stale version or an already deleted taxon
-- `TaxonAssignmentService` — assign/unassign taxons to entities, batched lookup, usage counts; `replaceAssignments` takes the ids per `TaxonType` and, before writing, refuses an unknown taxon id and an id of another type than listed with `IllegalArgumentException`
-- `DefaultTaxonPort` — implements `TaxonPort`; coordinates TaxonService + TaxonAssignmentService
-- `TaxonTranslationData` — internal record for passing translation data to services
-- `TaxonProperties` — configuration properties (defaultLocale)
+What each class does is its class comment; no list of classes is kept here. Before adding a class or looking for
+one, print the list from the code:
+
+    bash .claude/nav/scripts/list-classes.sh taxon-spring-boot-starter
+
+Without a shell, search this module's sources for the class comments.
 
 **Autoconfiguration entry point:** `TaxonAutoConfiguration`
 
@@ -29,12 +27,6 @@ Java package root: `org.ost.taxon`
 
 Liquibase changelog: `db/taxon-changelog/master.xml`  
 Tables: `taxon`, `taxon_translation`, `taxon_assignment`
-
-- `taxon` — core entry: type (VARCHAR), optional stable code, deleted_at/deleted_by for soft-delete, `version` (optimistic locking via `@Version`, see `.claude/nav/adr-index.md`)
-- `taxon_translation` — PK: (taxon_id, locale), stores name + description per locale
-- `taxon_assignment` — PK: (entity_type, entity_id, taxon_id), records which entities carry which taxons
-
-Partial unique index: `uidx_taxon_type_code ON taxon (type, code) WHERE code IS NOT NULL` — only enforced for named entries.
 
 ---
 

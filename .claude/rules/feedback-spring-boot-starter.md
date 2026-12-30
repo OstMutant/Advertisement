@@ -12,18 +12,12 @@ Java package root: `org.ost.feedback`
 
 ## What it owns
 
-- `Feedback` (the link row), `FeedbackContent` (text+moderation+edit-tracking atom with the same shape
-  for a feedback entry and its single reply, one row per owner), `FeedbackRating` (1:1 per feedback),
-  `FeedbackComment` (the single reply), `FeedbackAggregate` (denormalized `avg_rating`/
-  `review_count` per owning entity) entities
-- `FeedbackRepository` — bespoke `JdbcClient` queries across all 5 tables (view joins, moderation
-  status transitions, aggregate upsert, hard-delete cascades); trivial CRUD delegates to
-  `FeedbackCrudRepository`/`FeedbackContentCrudRepository`/`FeedbackCommentCrudRepository`
-- `FeedbackService` — CRUD for feedback entries and their single reply, 48h edit-window
-  enforcement (`checkWithinEditWindow`), daily submission rate limiting via `RateLimiter`
-  (10 feedback/30 comments per day, one atomic `acquire` after the row is inserted, in the same
-  transaction, so only a saved entry is counted and writes sent at once cannot pass the limit), moderation transitions (flag/approve/confirm-violation/reject)
-- `FeedbackPortImpl` — implements `FeedbackPort`; thin delegation to `FeedbackService`
+What each class does is its class comment; no list of classes is kept here. Before adding a class or looking for
+one, print the list from the code:
+
+    bash .claude/nav/scripts/list-classes.sh feedback-spring-boot-starter
+
+Without a shell, search this module's sources for the class comments.
 
 **Autoconfiguration entry point:** `FeedbackAutoConfiguration`
 
@@ -32,14 +26,7 @@ Java package root: `org.ost.feedback`
 ## Schema
 
 Liquibase changelog: `db/feedback-changelog/feedback-changelog-master.xml`
-Tables: `feedback_content` (text+`moderation_status`+`moderation_reason`+edit-tracking atom, pointed
-at by exactly one `feedback.content_id` or `feedback_comment.content_id`, both unique), `feedback` (at most one
-row per `(author_id, entity_type, entity_id)`, enforced by the unique `idx_feedback_author_entity`
-index; immutable after creation — edits touch `feedback_content`/`feedback_rating` instead),
-`feedback_rating` (1:1 with `feedback`), `feedback_comment` (the single reply, at most one per
-`feedback_id`, enforced by a `UNIQUE` constraint on that column), `feedback_aggregate` (one
-denormalized row per owning entity, recomputed and upserted in the same transaction as every
-feedback write/flag/approve)
+Tables: `feedback_content`, `feedback`, `feedback_rating`, `feedback_comment`, `feedback_aggregate`
 
 ---
 

@@ -73,13 +73,18 @@ public interface TaxonPort {
     /** Creates a taxon entry with the given translations and returns its id. */
     Long create(@NonNull TaxonType type, @NonNull Map<Locale, TaxonTranslationDto> translations, Long actorId);
 
-    /** Updates all translations of the entry; a {@code version} other than the one last read throws {@link org.ost.platform.core.StaleWriteException}. */
+    /** Updates all translations of the entry; an incomplete translation throws {@code IllegalArgumentException}, an
+     *  unknown id {@code NoSuchElementException}, a soft-deleted entry {@code TaxonDeletedException} and a
+     *  {@code version} other than the one last read {@link org.ost.platform.core.StaleWriteException}. */
     void update(@NonNull Long id, @NonNull Map<Locale, TaxonTranslationDto> translations, Long actorId, Long version);
 
-    /** Soft-deletes the entry and, with an actor id and the audit starter present, records it; a stale {@code version} throws {@link org.ost.platform.core.StaleWriteException}. */
+    /** Soft-deletes the entry and, with an actor id and the audit starter present, records it; a stale {@code version},
+     *  an unknown id or an already deleted entry throws {@link org.ost.platform.core.StaleWriteException}. */
     void softDelete(@NonNull Long id, Long actorId, Long version);
 
-    /** Restores a soft-deleted taxon entry and, when an actor id is given and the audit starter is present, records the restore in the audit log. */
+    /** Restores a soft-deleted taxon entry and, when an actor id is given and the audit starter is present, records the
+     *  restore in the audit log; an unknown id throws {@code NoSuchElementException}, an entry that is not deleted
+     *  {@code TaxonNotDeletedException}. */
     void restore(@NonNull Long id, Long actorId);
 
     /** Returns the subset of the given ids that exist in the taxon table. */
