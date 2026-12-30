@@ -916,11 +916,11 @@ correction retroactively to `SPI_PURPOSE`.
    declaration (11 got one added; 6 already had one — kept as-is, since in one case
    `AuditDomainHook`'s real Javadoc was *more accurate* than the stale `SPI_PURPOSE` entry
    describing it, direct evidence the duplicated-copy design was already drifting).
-   `spi_javadoc_purpose_for(file)` (new function, `generate-architecture-model.sh`) extracts the
-   Javadoc block immediately preceding `interface X` live via `awk` — walks backward past
-   blank/annotation lines (handles `@FunctionalInterface`) to the nearest `*/`, then to its
-   matching `/**`, strips `*`/`{@code}`/`{@link}` markup. `SPI_PURPOSE` array deleted. Convention
-   documented in `platform-commons/CLAUDE.md`'s "SPI Interface Naming" section (first line states
+   `javadoc_purpose_for(file)` (`scripts/utils/javadoc-purpose.sh`) reads the Javadoc of the type
+   named after the file live via `awk`: it walks back from the declaration to the nearest `/**`,
+   never past `import` or `package`, and strips `*`/`{@code}`/`{@link}` markup. `SPI_PURPOSE` array
+   deleted. Convention documented in `.claude/rules/platform-commons.md`'s "SPI Interface Naming"
+   section (first line states
    `Port: X → Y.` / `Hook: X → Y.` matching the direction table, so both a human reading the
    `.java` file and the generator agree on the same text).
 2. **Liquibase `remarks=` is the new single source for column/table meaning.** All 6 real

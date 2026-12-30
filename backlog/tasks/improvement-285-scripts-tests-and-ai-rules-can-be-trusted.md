@@ -96,7 +96,7 @@ join CI.
 │  ├─ 12.2 Audit starter: the five history restores   ✅ 2026-12-28 404 before, 503 after
 │  ├─ 12.3 Attachment starter: gallery delete   ✅ 2026-12-28 404 before, 503 after
 │  └─ 12.4 Provider profile starter: a review edit saves nothing   ✅ 2026-12-28 unit test; unit 1541, integration 1730
-├─ 13. The comment reader gives every type its own comment: @interface, sealed, multi-line annotations   ⬜
+├─ 13. The comment reader gives every type its own comment: @interface, sealed, multi-line annotations   ✅ 2026-12-30: 70 wrong of 1000 -> 0; ADR-017 text and two instruction files corrected (the line 920 claim of improvement-290 item 6.34 with it)
 └─ 14. No hand-kept copy anywhere: what has a source is produced from it (each part with its own plan)   ◐ 1 of 8
    ├─ 14.1 The command tables of the commands README are written by a script from command and task files   ✅ 2026-12-29: tables written by script, checked in CI; ADR-009 (.claude); the CI line waits for the closing run
    ├─ 14.2 Hand class lists go, after 13: READMEs show a generated list, rules files point to list-classes.sh   ⬜
@@ -113,13 +113,13 @@ Written on 2026-12-29, before a switch to another account, for a session that ha
 possibly, the project memory.
 
 ### State
-- Branch `feature/marketplace-features-2`. Nodes 1 to 12 are done and committed (`git log @{u}..` lists what is
+- Branch `feature/marketplace-features-2`. Nodes 1 to 13 are done and committed (`git log @{u}..` lists what is
   not pushed).
 - Last full run: unit 1541, integration 1730, no failure. Last browser run (node 4): 99 of 99.
 - The CI line that checks the command tables has not run yet; the closing CI run proves it.
 
 ### Next
-- Nodes 13 and 14 ("Approach" holds what the owner already chose).
+- Node 14, 14.2 first ("Approach" holds what the owner already chose).
   "Batch 7.3 run" lists the points of `.claude/rules.md` that wait for the owner.
 - Closing: a full `bash scripts/ci.sh`, `/code-review` and `/deep-review` once for the whole task (none has run), then
   `.claude/rules/backlog-tasks.md` "Closing a task".
@@ -1424,7 +1424,9 @@ through the same function.
 Node 14.2: `integration-tests/README.md` lists test classes in a 137-row table, 22 of the 156 test files are not named
 in it; `list-classes.sh` reads only `src/main/java`, so it must read test sources first. `query-lib/README.md` still
 holds its class list (improvement-226 applied variant A, which keeps it) and `.claude/rules/query-lib.md` points there.
-Rules files: the list of improvement-248 item 9.
+Rules files: the list of improvement-248 item 9. Proposed for 14.2: the four types with no doc comment get one (the
+`//` line above `QueryLongField` becomes `/** */`; three tests of `orchestrator/cache`), or a generated list shows
+them bare.
 
 ## Step 8 plan (revised 2026-12-29 after a plan review, approved)
 
@@ -1910,6 +1912,106 @@ description "runs the tests of the API flows runner code and role templates"; `a
 - ShellCheck passed in both runs. The full run with no flags has not run yet (the closing run).
 - Architecture map rebuilt; the flow, module-list, module-count and command-table checks pass.
 
+## Step 13 plan
+
+Written 2026-12-30; changed the same day by a plan review (4 findings, all taken). Approved and done 2026-12-30;
+ShellCheck not installed here, so it runs with the closing CI run.
+
+**Why.** The comment reader (`javadoc_purpose_for`, `scripts/utils/javadoc-purpose.sh`), shared by `list-classes.sh`
+and the map generator, prints nothing or another type's comment for some types. Node 14.2 shows its output in READMEs.
+
+**Measured** on 2026-12-30 over all 1000 Java files (658 main, 342 test), its output compared with the comment a
+tokenizer finds (throwaway, not kept): 70 wrong.
+
+| Cause | Main | Test |
+|---|---|---|
+| a multi-line annotation between comment and declaration: nothing printed | 3 | 59 |
+| `@interface` not recognised: nothing printed | 7 | 0 |
+| `sealed` not recognised: `ChangeEntry` gets the comment of its nested `FieldChange` | 1 | 0 |
+
+Four more types have no doc comment (`QueryLongField`, which has a `//` one, and three tests of `orchestrator/cache`);
+not the reader's fault, see node 14.2 below.
+
+**Chosen:** two changes in the same awk, with no list of modifiers.
+1. The declaration searched for is that of the type named after the file: a line that is not a comment line and holds
+   `class`, `interface`, `record` or `enum` followed by that name. `@interface`, `sealed` and every modifier match
+   without being named. javac requires a public type to sit in a file of its name (JLS 7.6); no file here differs.
+2. The walk back looks for the doc comment itself: it stops at the first line starting with `/**`, or at `import` /
+   `package` (before a top-level type only comments, annotations and modifiers can follow them, JLS 7.3). Other
+   comments in between do not matter.
+
+Not chosen: counting the parentheses of annotations (more code, trips on parentheses inside strings); a Java or Python
+parser (`list-classes.sh` runs on the host with shell tools only, so it would be a new need); stopping at the nearest
+`*/` (it reads a comment after an annotation, or a block comment, into the description).
+
+Tried on a scratch copy: 0 wrong of 1000, the four print nothing; four made cases read right (a comment after an
+annotation, a block comment between, only a plain comment, a multi-line annotation).
+
+Limits, none present in the repository: a file holding only a type of another name prints nothing; a second doc
+comment between an annotation and the type would be taken instead of the first; `///` doc comments are not read.
+
+**A. `scripts/utils/javadoc-purpose.sh`**
+
+```bash
+# before
+  local file="$1"
+  awk '
+    /^[[:space:]]*(public[[:space:]]+)?(final[[:space:]]+)?(abstract[[:space:]]+)?(static[[:space:]]+)?(class|interface|record|enum)[[:space:]]+/ && !found { target=NR; found=1 }
+# after
+  local file="$1" name="${1##*/}"
+  awk -v name="${name%.java}" '
+    !found && !/^[[:space:]]*[\/*]/ && $0 ~ "(^|[^[:alnum:]_$])(class|interface|record|enum)[[:space:]]+" name "([^[:alnum:]_$]|$)" { target=NR; found=1 }
+```
+
+```bash
+# before
+      i = target - 1
+      while (i > 0 && (lines[i] ~ /^[[:space:]]*$/ || lines[i] ~ /^[[:space:]]*@/)) i--
+      if (lines[i] !~ /\*\/[[:space:]]*$/) exit
+      end = i
+      while (i > 0 && lines[i] !~ /^[[:space:]]*\/\*\*/) i--
+      start = i
+      if (lines[start] !~ /^[[:space:]]*\/\*\*/) exit
+# after
+      i = target - 1
+      while (i > 0 && lines[i] !~ /^[[:space:]]*\/\*\*/ && lines[i] !~ /^(import|package)[[:space:]]/) i--
+      if (lines[i] !~ /^[[:space:]]*\/\*\*/) exit
+      start = end = i
+      while (end < target - 1 && lines[end] !~ /\*\//) end++
+```
+
+Headers of the same file: "Description" says "the Javadoc of the type named after the file, as one line, markup
+stripped"; "Input" says "the Java file given to the function, named after its top-level type"; the function header says
+"Prints the Javadoc text of the type a file is named after."
+
+**B. ADR-017 (docs/architecture/scripts), point 1**, through `/record-decision change` as drift: fixed in place, the
+index regenerated. No `Verified`: other points of the record are stale and listed in improvement-290. The sentences
+from `spi_javadoc_purpose_for(file)` to "Convention documented in `platform-commons/CLAUDE.md`'s" become:
+
+```
+`javadoc_purpose_for(file)` (`scripts/utils/javadoc-purpose.sh`) reads the Javadoc of the type named after the file
+live via `awk`: it walks back from the declaration to the nearest `/**`, never past `import` or `package`, and strips
+`*`/`{@code}`/`{@link}` markup. `SPI_PURPOSE` array deleted. Convention documented in
+`.claude/rules/platform-commons.md`'s
+```
+
+**C. Two instruction files that describe the reader wrongly**
+- `.claude/rules/platform-commons.md`: "(the Javadoc block immediately preceding `interface X`, first paragraph up to
+  any `@`-tag)" becomes "(the whole Javadoc block of the interface, joined into one line)".
+- `.claude/skills/module-doc-standards/SKILL.md`: "The exact mechanical shape (annotations/blank lines allowed between
+  the block and the declaration, first paragraph up to any `@`-tag) is already declared canonically in" becomes "The
+  exact mechanical shape is already declared canonically in".
+
+**D. Map.** `bash docs/architecture/architecture-doc.sh --no-screenshot`: the model embeds the reader's header. None of
+the 11 main types has an entry in the model, so no purpose text there changes.
+
+**Who and proof**
+- `haiku-worker` applies A and C from this text; the main thread does B, the proof and D.
+- The same comparison on the real file: 0 of 1000 wrong. `bash .claude/nav/scripts/list-classes.sh platform-commons`
+  shows `ChangeEntry`, `ValidRange` and `AuditableSnapshot` with their own comments.
+- No test is kept (tooling with no test file of its own). No new decision record: a bug fix.
+- `git add`, no commit; then node 13, "Resume here" and the operational notes.
+
 ## Found while searching for hand-kept lists (node 14)
 
 The owner, 2026-12-28: no hand-kept copy anywhere; what is found is reworked.
@@ -2324,7 +2426,7 @@ Approval Rule keep their exact strength ("never", "only", "every"); the target i
 be reached; a rule that a hook or script could enforce is flagged, not moved.
 
 ## Operational notes
-- token_cost_review: 8114544
+- token_cost_review: 8372479
 - token_cost_research: n/a
 - token_cost_verification: n/a
 - review_signal_ratio: n/a
@@ -2397,6 +2499,8 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - apply the step 10 rule | subagent_type=haiku-worker | tokens=45592 | tool_uses=11 | duration_s=30 | mode=foreground | batch=solo
 - review of the step 11 plan | subagent_type=plan-approval-reviewer | tokens=250099 | tool_uses=66 | duration_s=443 | mode=background | batch=solo
 - apply the step 11 code edits | subagent_type=haiku-worker | tokens=46195 | tool_uses=5 | duration_s=70 | mode=foreground | batch=solo
+- review of the step 13 plan | subagent_type=plan-approval-reviewer | tokens=257935 | tool_uses=164 | duration_s=611 | mode=background | batch=solo
+- apply the step 13 edits | subagent_type=haiku-worker | tokens=48568 | tool_uses=13 | duration_s=30 | mode=foreground | batch=solo
 
 ### Script/command runs
 - docs/architecture/scripts/generate-architecture-model.sh, step 8 | duration_s=n/a | mode=background | result=pass
@@ -2483,9 +2587,9 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - docs/architecture/architecture-doc.sh --no-screenshot (step 11) | duration_s=n/a | mode=background | result=pass
 
 ### Commands used
-- /record-decision | uses=8 | failed=0 | note=n/a
+- /record-decision | uses=9 | failed=0 | note=n/a
 - /update-config | uses=1 | failed=0 | note=its pipe-test-first order caught a broken JSON output before wiring
-- /review-plan | uses=21 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass; step 9: stale places were missed and a wording left the hand-run tests out; step 10: the rule left splitting a long script out; step 11: the name covered the pages only while the tested code is shared with the command-line runner, and the stage log would not have named the failing file
+- /review-plan | uses=22 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass; step 9: stale places were missed and a wording left the hand-run tests out; step 10: the rule left splitting a long script out; step 11: the name covered the pages only while the tested code is shared with the command-line runner, and the stage log would not have named the failing file
 - /tighten-ai | uses=1 | failed=0 | note=rules file 366 lines to 240; a second independent pass still found 8 places where shortening changed a requirement
 - /doctor | uses=2 | failed=0 | note=prompt-audit found an inverted rule headline and an example that broke its own rule
 
@@ -2524,3 +2628,4 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - review | scope=rule on test level and tests after a bug fix (task 285 node 9) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=5 | rejected=0 | corrected=0 | level=n/a
 - review | scope=task 285 step 10 plan (length limit for new shell scripts) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=4 | rejected=0 | corrected=0 | level=n/a
 - review | scope=task 285 step 11 plan (the *.test.mjs files join CI) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=7 | rejected=0 | corrected=0 | level=n/a
+- review | scope=task 285 step 13 plan (class comment reader) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=4 | rejected=0 | corrected=0 | level=n/a

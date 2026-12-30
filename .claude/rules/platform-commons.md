@@ -110,7 +110,7 @@ implemented in `marketplace-app`/`marketplace-orchestrator` — never hardcoded 
 itself.
 
 **Every `*.spi` interface must carry a Javadoc purpose paragraph directly above its declaration.**
-This is the single source of truth for what the interface is for — `docs/architecture/scripts/generate-architecture-model.sh`'s SPI Map reads it live (the Javadoc block immediately preceding `interface X`, first paragraph up to any `@`-tag) and shows it in the interactive diagram's detail popup. Do not also maintain a separate description of the same interface anywhere else (a generator-side lookup table, a wiki page, etc.) — if the purpose changes, edit the Javadoc, not a second copy.
+This is the single source of truth for what the interface is for — `docs/architecture/scripts/generate-architecture-model.sh`'s SPI Map reads it live (the whole Javadoc block of the interface, joined into one line) and shows it in the interactive diagram's detail popup. Do not also maintain a separate description of the same interface anywhere else (a generator-side lookup table, a wiki page, etc.) — if the purpose changes, edit the Javadoc, not a second copy.
 
 ```java
 /**
