@@ -99,7 +99,10 @@ join CI.
 ├─ 13. The comment reader gives every type its own comment: @interface, sealed, multi-line annotations   ✅ 2026-12-30: 70 wrong of 1000 -> 0; ADR-017 text and two instruction files corrected (the line 920 claim of improvement-290 item 6.34 with it)
 └─ 14. No hand-kept copy anywhere: what has a source is produced from it (each part with its own plan)   ◐ 1 of 8
    ├─ 14.1 The command tables of the commands README are written by a script from command and task files   ✅ 2026-12-29: tables written by script, checked in CI; ADR-009 (.claude); the CI line waits for the closing run
-   ├─ 14.2 Hand class lists go, after 13: READMEs show a generated list, rules files point to list-classes.sh   ⬜
+   ├─ 14.2 Hand class lists go, after 13: READMEs and rules files point to list-classes.sh   ◐ 1 of 3
+   │  ├─ 14.2.1 The class lists of the integration-tests and query-lib READMEs give way to list-classes.sh   ✅ 2026-12-30: both point to the script, which lists test sources with --tests; 7 class comments; ADR-008 (.claude) changed
+   │  ├─ 14.2.2 Rules files: class lists become a pointer to list-classes.sh, one module per batch (11 files)   ⬜
+   │  └─ 14.2.3 The type lists of the platform-commons README and of marketplace-app's "Key packages" table   ⬜
    ├─ 14.3 Module lists (Sonar settings, clean.bat, .gitignore, CLAUDE.md, header of run.sh) come from pom.xml or one pattern   ⬜
    ├─ 14.4 Hand tables of the map generator are read from the code   ⬜
    ├─ 14.5 Applied counts of decision records are counted, not added by hand (changes ADR-004)   ⬜
@@ -114,12 +117,12 @@ possibly, the project memory.
 
 ### State
 - Branch `feature/marketplace-features-2`. Nodes 1 to 13 are done and committed (`git log @{u}..` lists what is
-  not pushed).
+  not pushed). Node 14.2.1 is done and staged, not committed.
 - Last full run: unit 1541, integration 1730, no failure. Last browser run (node 4): 99 of 99.
 - The CI line that checks the command tables has not run yet; the closing CI run proves it.
 
 ### Next
-- Node 14, 14.2 first ("Approach" holds what the owner already chose).
+- Node 14.2.2, then 14.2.3 and the rest of 14 ("Approach" holds what the owner already chose).
   "Batch 7.3 run" lists the points of `.claude/rules.md` that wait for the owner.
 - Closing: a full `bash scripts/ci.sh`, `/code-review` and `/deep-review` once for the whole task (none has run), then
   `.claude/rules/backlog-tasks.md` "Closing a task".
@@ -2031,6 +2034,12 @@ Out of step with the source:
 - `.claude/nav/rules-loading.md` "What lives in `.claude/rules/` today": a hand list of the rule files and their globs;
   five rule files are missing from it (found 2026-12-29).
 
+- The `shellcheck` step of `scripts/ci/dagu/ci.yaml` names its folders by hand: 14 tracked scripts outside them are never
+  checked (`.claude/nav/scripts`, `.claude/agents/sonar`, `docs/api-collections`, `docs/architecture/architecture-doc.sh`,
+  `integration-tests/run.sh`; found 2026-12-30). All of them go with 14.3.
+- `query-lib/README.md`'s "SqlCondition factory methods" table is a hand-kept list of methods (found 2026-12-30);
+  not in batch 14.2.1.
+
 Complete today, silently incomplete after a new module: `scripts/sonar/sonar-project.properties`, `scripts/clean.bat`,
 `.gitignore`, the module tree of `CLAUDE.md`; `ArchitectureMetricsExport` (improvement-290 A4).
 
@@ -2169,6 +2178,128 @@ comment, marker or an unknown flag stops the script and writes nothing; ShellChe
 Dagu step (probe run); with edit 5 the map renderer shows no markers, both tables whole. On the real tree: the map
 generated once, its diff reviewed; map descriptions of commands unchanged except `new-domain`; list checks; ESLint of
 `page/` and the CI `--check` line are proven only by the CI run of the task closing; this file; `git add`. No commit.
+
+## Step 14.2 plan
+
+### Batch 14.2.1 (own approval): the class lists of two READMEs give way to list-classes.sh
+
+Written 2026-12-30; it replaces the reviewed plan for script-written tables, since the owner chose to remove the lists.
+Changed the same day by a plan review (8 findings, 7 taken). Approved and applied 2026-12-30, staged.
+
+**Why.** `integration-tests/README.md` (a 137-row table and per-test tables of 15 classes) and `query-lib/README.md`
+keep class lists by hand, a second copy of the class comments. The `integration-tests` one fell behind: 22 of the 156
+test files are not named, and one table names `UserProfileUpdate`, a class that does not exist.
+
+**Design.** `list-classes.sh` gets `--tests` (it reads only main sources today) and each README points to it. A class
+comment names what is under test; the single cases are the test method names, so no comment lists them. Rewritten are
+only the two comments that name a part of their class and the one that takes over an explanation of the README; the
+comments that name only the tested class stay.
+
+Not taken from the review: moving the behaviour that only the table rows describe into class comments (finding 3). Each
+behaviour of the rows it names is a test method name in the class.
+
+Tried on a copy of the script: 156 and 24 `integration-tests` files, 10 `query-lib` classes; a test file under a `spi/`
+folder ends the script with status 1 without the second guard of edit A and passes with it.
+
+**Exact edits** (`haiku-worker`).
+
+A. `.claude/nav/scripts/list-classes.sh`. The lines from `MODULE=` to the closing `fi` become:
+
+```bash
+MODULE="${1:-}"
+case "${2:-}" in
+  "") SOURCES=main ;;
+  --tests) SOURCES=test ;;
+  *) SOURCES="" ;;
+esac
+SRC="$REPO_ROOT/$MODULE/src/$SOURCES/java"
+if [ -z "$MODULE" ] || [ -z "$SOURCES" ] || [ ! -d "$SRC" ]; then
+  echo "Usage: bash .claude/nav/scripts/list-classes.sh <module> [--tests]" >&2
+  exit 2
+fi
+```
+
+And `if [ -n "$SPI_NAMES" ]; then` becomes `if [ "$SOURCES" = main ] && [ -n "$SPI_NAMES" ]; then`.
+
+Header: "grouped by package;" becomes "grouped by package (main sources, with --tests the test sources);"; "Usage" gets
+` [--tests]`; "Input" says "<module>/src/main/java (src/test/java with --tests)"; "Returns" says "2 = no module, an
+unknown second argument or no such source folder".
+
+B. `integration-tests/README.md`: everything from `## Test classes (` up to `## Adding a new scenario` becomes:
+
+````markdown
+## Test classes and helpers (`org.ost.integrationtests`)
+
+What a class does is its class comment, not restated here. From the repository root,
+[`list-classes.sh`](../.claude/nav/scripts/list-classes.sh) prints them:
+
+```bash
+bash .claude/nav/scripts/list-classes.sh integration-tests --tests   # the test sources
+bash .claude/nav/scripts/list-classes.sh integration-tests           # the shared support classes
+```
+
+---
+
+````
+
+Step 6 of "Adding a new scenario" becomes "6. Give the class a one-line comment saying what it checks: the listing above
+prints it."
+
+C. `query-lib/README.md`: everything from `## Package structure` up to `## SQL Usage` becomes:
+
+````markdown
+## Package structure
+
+What a class does is its class comment, not restated here. From the repository root,
+[`list-classes.sh`](../.claude/nav/scripts/list-classes.sh) prints the classes by package:
+
+```bash
+bash .claude/nav/scripts/list-classes.sh query-lib
+```
+
+No UI code lives here; Vaadin query-bar components live in `marketplace-app`.
+
+---
+
+````
+
+`.claude/rules/query-lib.md`: "See `query-lib/README.md`'s "Package structure" for the class list and one-line roles"
+becomes "`bash .claude/nav/scripts/list-classes.sh query-lib` prints the classes and their one-line roles".
+
+D. Class comments, each one line. Replaced in `integration-tests/.../level1/`:
+- `attachment/AttachmentSnapshotRepositoryTest`: `/** {@code AttachmentSnapshotRepository} on a real Postgres: what it writes, reads back and deletes. */`
+- `audit/AuditLogRepositoryTest`: `/** {@code AuditLogRepository} on a real Postgres: the versions, snapshots and timeline pages it reads from the audit log. */`
+- `taxon/TaxonPortTranslationFallbackTest`: `/** The translation {@code TaxonPort} returns for a taxon; the fixtures go through the repositories, since TaxonService refuses an incomplete translation set. */`
+
+The four without one:
+- `marketplace-app/.../ui/query/elements/fields/QueryLongField`: the `//` line above the class becomes `/** Text-backed Long filter, not NumberField (Double-backed, truncates fractions) or IntegerField (32-bit, narrower than BIGSERIAL ids). */`
+- `marketplace-orchestrator/src/test/.../cache/PublicContentCacheConfigTest`: `/** Which changes make each cache of {@link PublicContentCacheConfig} forget: both previews and the sitemap. */`
+- `.../cache/PublicContentCacheInvalidatorTest`: `/** {@link PublicContentCacheInvalidator} tells every cache of a change, inside a transaction only after the commit. */`
+- `.../cache/PublicContentCacheTest`: `/** {@link PublicContentCache} loads an entry once, present or absent, and again after it is invalidated. */`
+
+E. `.claude/nav/scripts/README.md`: the usage line gets ` [--tests]`; the diagram gets
+`RQ[".claude/rules/query-lib.md"] --> LC` and `RM["READMEs of integration-tests and query-lib"] --> LC`.
+
+**Decision record change** (`/record-decision change`, ADR-008 of `.claude`; main thread).
+- Title: "The orchestrator's classes are listed from its sources on demand, not by hand" becomes "A module's classes are
+  listed from its sources on demand, not by hand".
+- Context gets: "The READMEs of `integration-tests` and `query-lib` kept such lists too."
+- Decision: after "what a class does is its class comment." comes "The READMEs of `integration-tests` and `query-lib`
+  keep no class list either and point to the script."; after "prints a module's classes with their comments" comes
+  " (`--tests` prints its test sources instead)".
+- "Not yet done" stays as it is: other rules files and module READMEs still list classes by hand.
+- Rejected alternatives get: "Class tables written into a README by a script from the class comments (a second copy of
+  each comment)."
+- `**Changed:** 2026-12-30`; History: "- 2026-12-30: was only `marketplace-orchestrator` without a hand-written class
+  list; now also the READMEs of `integration-tests` and `query-lib`, and the script lists test sources; reason: the
+  `integration-tests` tables fell behind the code."
+
+**Proof.**
+- The listings give 156 and 24 `integration-tests` files and 10 `query-lib` classes, none without a comment; an unknown
+  second argument exits 2. `marketplace-app` and `marketplace-orchestrator --tests` show the four new comments.
+- The Java diff holds comment lines only; no build here, the full `ci.sh` at the close of the task compiles them.
+- `generate-adr-index.sh`, then `bash docs/architecture/architecture-doc.sh` (the map holds the READMEs).
+- `git add`, no commit; then node 14.2.1, "Resume here", the operational notes.
 
 ## Findings
 
@@ -2426,7 +2557,7 @@ Approval Rule keep their exact strength ("never", "only", "every"); the target i
 be reached; a rule that a hook or script could enforce is flagged, not moved.
 
 ## Operational notes
-- token_cost_review: 8372479
+- token_cost_review: 9002376
 - token_cost_research: n/a
 - token_cost_verification: n/a
 - review_signal_ratio: n/a
@@ -2500,6 +2631,9 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - review of the step 11 plan | subagent_type=plan-approval-reviewer | tokens=250099 | tool_uses=66 | duration_s=443 | mode=background | batch=solo
 - apply the step 11 code edits | subagent_type=haiku-worker | tokens=46195 | tool_uses=5 | duration_s=70 | mode=foreground | batch=solo
 - review of the step 13 plan | subagent_type=plan-approval-reviewer | tokens=257935 | tool_uses=164 | duration_s=611 | mode=background | batch=solo
+- review of the step 14.2 plan | subagent_type=plan-approval-reviewer | tokens=308429 | tool_uses=70 | duration_s=1062 | mode=background | batch=solo
+- review of the step 14.2 removal plan | subagent_type=plan-approval-reviewer | tokens=321468 | tool_uses=58 | duration_s=n/a | mode=background | batch=solo
+- apply the node 14.2.1 edits | subagent_type=haiku-worker | tokens=112779 | tool_uses=26 | duration_s=118 | mode=background | batch=solo
 - apply the step 13 edits | subagent_type=haiku-worker | tokens=48568 | tool_uses=13 | duration_s=30 | mode=foreground | batch=solo
 
 ### Script/command runs
@@ -2585,11 +2719,12 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - scripts/ci.sh --foreground --api-flows-runner-tests, one test case broken on purpose (step 11) | duration_s=n/a | mode=background | result=fail (expected)
 - scripts/ci.sh --foreground --api-flows-runner-tests (step 11) | duration_s=353 | mode=background | result=pass
 - docs/architecture/architecture-doc.sh --no-screenshot (step 11) | duration_s=n/a | mode=background | result=pass
+- docs/architecture/architecture-doc.sh (14.2.1, with screenshots) | duration_s=501 | mode=background | result=pass
 
 ### Commands used
-- /record-decision | uses=9 | failed=0 | note=n/a
+- /record-decision | uses=10 | failed=0 | note=n/a
 - /update-config | uses=1 | failed=0 | note=its pipe-test-first order caught a broken JSON output before wiring
-- /review-plan | uses=22 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass; step 9: stale places were missed and a wording left the hand-run tests out; step 10: the rule left splitting a long script out; step 11: the name covered the pages only while the tested code is shared with the command-line runner, and the stage log would not have named the failing file
+- /review-plan | uses=24 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass; step 9: stale places were missed and a wording left the hand-run tests out; step 10: the rule left splitting a long script out; step 11: the name covered the pages only while the tested code is shared with the command-line runner, and the stage log would not have named the failing file
 - /tighten-ai | uses=1 | failed=0 | note=rules file 366 lines to 240; a second independent pass still found 8 places where shortening changed a requirement
 - /doctor | uses=2 | failed=0 | note=prompt-audit found an inverted rule headline and an example that broke its own rule
 
@@ -2629,3 +2764,5 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - review | scope=task 285 step 10 plan (length limit for new shell scripts) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=4 | rejected=0 | corrected=0 | level=n/a
 - review | scope=task 285 step 11 plan (the *.test.mjs files join CI) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=7 | rejected=0 | corrected=0 | level=n/a
 - review | scope=task 285 step 13 plan (class comment reader) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=4 | rejected=0 | corrected=0 | level=n/a
+- review | scope=node 14.2.1, generated class tables in the integration-tests and query-lib READMEs | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=8 | rejected=0 | corrected=0 | level=n/a
+- review | scope=node 14.2.1, class lists of the integration-tests and query-lib READMEs give way to list-classes.sh | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=8 | rejected=0 | corrected=0 | level=n/a

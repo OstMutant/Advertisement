@@ -13,6 +13,7 @@ import org.ost.platform.core.model.EntityType;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/** {@link PublicContentCache} loads an entry once, present or absent, and again after it is invalidated. */
 class PublicContentCacheTest {
 
     private static final Long ID = 1L;

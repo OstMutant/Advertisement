@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # ── Header ──────────────────────────────────────────────────────
 # Description: Prints every type of one Java module with its class comment, read from the sources on each run and
-#   grouped by package; under an interface of a spi package also the classes of any module that implement it and
-#   those that hold it.
-# Usage: bash .claude/nav/scripts/list-classes.sh <module>
+#   grouped by package (main sources, with --tests the test sources); under an interface of a spi package also the
+#   classes of any module that implement it and those that hold it.
+# Usage: bash .claude/nav/scripts/list-classes.sh <module> [--tests]
 # Uses: bash, find, grep, sed, sort, paste, basename, dirname, scripts/utils/javadoc-purpose.sh (sourced).
 # Env: None.
-# Input: <module>/src/main/java, and for the interfaces of its spi packages every */src/main/java.
+# Input: <module>/src/main/java (src/test/java with --tests), and for the interfaces of its spi packages every
+#   */src/main/java.
 # Outputs: the listing on stdout; the usage line on stderr.
-# Returns: 0 = printed, 2 = no module given or it has no src/main/java, else the status of the failed command.
+# Returns: 0 = printed, 2 = no module, an unknown second argument or no such source folder, else the status of the
+#   failed command.
 # ─────────────────────────────────────────────────────────────────
 set -euo pipefail
 
@@ -16,9 +18,14 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 source "$REPO_ROOT/scripts/utils/javadoc-purpose.sh"
 
 MODULE="${1:-}"
-SRC="$REPO_ROOT/$MODULE/src/main/java"
-if [ -z "$MODULE" ] || [ ! -d "$SRC" ]; then
-  echo "Usage: bash .claude/nav/scripts/list-classes.sh <module>" >&2
+case "${2:-}" in
+  "") SOURCES=main ;;
+  --tests) SOURCES=test ;;
+  *) SOURCES="" ;;
+esac
+SRC="$REPO_ROOT/$MODULE/src/$SOURCES/java"
+if [ -z "$MODULE" ] || [ -z "$SOURCES" ] || [ ! -d "$SRC" ]; then
+  echo "Usage: bash .claude/nav/scripts/list-classes.sh <module> [--tests]" >&2
   exit 2
 fi
 
@@ -36,7 +43,7 @@ classes_matching() {
 FILES="$(find "$SRC" -name '*.java' ! -name 'package-info.java' | sort)"
 SPI_NAMES="$(sed -nE 's#.*/spi/([^/]+)\.java$#\1#p' <<< "$FILES" | paste -sd'|' -)"
 MENTIONS=""
-if [ -n "$SPI_NAMES" ]; then
+if [ "$SOURCES" = main ] && [ -n "$SPI_NAMES" ]; then
   MENTIONS="$(grep -rE --include='*.java' "\b($SPI_NAMES)\b" "$REPO_ROOT"/*/src/main/java)"
 fi
 last_dir=""

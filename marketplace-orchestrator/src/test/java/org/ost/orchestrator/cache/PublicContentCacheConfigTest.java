@@ -9,6 +9,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/** Which changes make each cache of {@link PublicContentCacheConfig} forget: both previews and the sitemap. */
 class PublicContentCacheConfigTest {
 
     private static final Long ID = 1L;

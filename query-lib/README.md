@@ -7,26 +7,14 @@ Vaadin dependency, no domain knowledge.
 
 ## Package structure
 
-```
-org.ost.query.filter
-  SqlFilterBuilder<F>        — translates a filter DTO into a WHERE clause + named params
-  SqlBoundFilter<F, R>       — binds a filter DTO field to a SQL expression and a condition factory
-  SqlFilterBinding<F, R>     — interface: getCondition(F filter) → SqlCondition<R>
-  SqlFilterMapping           — interface: filterProperty() + sqlExpression()
-  SqlCondition<R>            — a single resolved WHERE condition (expression, param, value, operator)
-  SqlOperator                — EQUALS, LIKE_IGNORE_CASE, IN, ANY_OF, GREATER_OR_EQUAL, LESS_OR_EQUAL
+What a class does is its class comment, not restated here. From the repository root,
+[`list-classes.sh`](../.claude/nav/scripts/list-classes.sh) prints the classes by package:
 
-org.ost.query.sort
-  OrderByBuilder             — converts Spring Sort into an ORDER BY clause via a SortField list
-  SortField                  — record pairing a sort property with its SQL expression, optional default direction and tiebreakers
-  PaginationSqlBuilder       — converts a Pageable into a LIMIT :limit OFFSET :offset clause + named params
-  OffsetPageable             — a Pageable carrying an arbitrary row offset (not page*size-derived),
-                               for callers (e.g. Vaadin's CallbackDataProvider) that already have a
-                               raw, possibly non-page-aligned offset
+```bash
+bash .claude/nav/scripts/list-classes.sh query-lib
 ```
 
-That's the entire module — 10 classes, two packages. No UI code lives here; Vaadin query-bar
-components live in `marketplace-app`.
+No UI code lives here; Vaadin query-bar components live in `marketplace-app`.
 
 ---
 

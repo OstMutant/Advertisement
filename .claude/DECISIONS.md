@@ -77,21 +77,26 @@ Windows drive mount).
 
 ---
 
-## ADR-008: The orchestrator's classes are listed from its sources on demand, not by hand
+## ADR-008: A module's classes are listed from its sources on demand, not by hand
 
 **Status:** Accepted
 
+**Changed:** 2026-12-30
+
 **Applied:** 1
 
-**Context:** The rules file and the README of `marketplace-orchestrator` listed its classes by hand, each with a description. Every new class needed a second entry; classes went missing and a description contradicted the code, while each class already said what it does in its own comment. Some starter rules files point to the architecture map instead of a list, but its module entry names only services, entities and contracts, not every type.
+**Context:** The rules file and the README of `marketplace-orchestrator` listed its classes by hand, each with a description. Every new class needed a second entry; classes went missing and a description contradicted the code, while each class already said what it does in its own comment. The READMEs of `integration-tests` and `query-lib` kept such lists too. Some starter rules files point to the architecture map instead of a list, but its module entry names only services, entities and contracts, not every type.
 
-**Decision:** `marketplace-orchestrator` keeps no hand-written list of its classes: what a class does is its class comment. `.claude/nav/scripts/list-classes.sh <module>` prints a module's classes with their comments, and under an interface of a `spi` package its implementors and users; it stores nothing, and reads a comment through the same function as the architecture map. The rules file keeps what spans several classes: constraints and patterns.
+**Decision:** `marketplace-orchestrator` keeps no hand-written list of its classes: what a class does is its class comment. The READMEs of `integration-tests` and `query-lib` keep no class list either and point to the script. `.claude/nav/scripts/list-classes.sh <module>` prints a module's classes with their comments (`--tests` prints its test sources instead), and under an interface of a `spi` package its implementors and users; it stores nothing, and reads a comment through the same function as the architecture map. The rules file keeps what spans several classes: constraints and patterns.
 
 Not yet done: other rules files and module READMEs still list classes by hand. The rules files that point to the architecture map keep doing so.
 
 **Consequences:** The list enters an agent's context only when the script is run; an agent without a shell searches the sources.
 
-**Rejected alternatives:** A hook that adds the listing whenever a module file is read (loads it on every touch). A listing file of its own generated into the repository (stale between runs).
+**Rejected alternatives:** A hook that adds the listing whenever a module file is read (loads it on every touch). A listing file of its own generated into the repository (stale between runs). Class tables written into a README by a script from the class comments (a second copy of each comment).
+
+**History:**
+- 2026-12-30: was only `marketplace-orchestrator` without a hand-written class list; now also the READMEs of `integration-tests` and `query-lib`, and the script lists test sources; reason: the `integration-tests` tables fell behind the code.
 
 ---
 

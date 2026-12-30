@@ -13,6 +13,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+/** {@link PublicContentCacheInvalidator} tells every cache of a change, inside a transaction only after the commit. */
 class PublicContentCacheInvalidatorTest {
 
     @AfterEach

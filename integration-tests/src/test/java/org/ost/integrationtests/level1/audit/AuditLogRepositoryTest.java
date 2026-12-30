@@ -31,7 +31,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Verifies the audit timeline version numbering breaks created_at ties by id, using directly inserted rows with identical timestamps. */
+/** {@code AuditLogRepository} on a real Postgres: the versions, snapshots and timeline pages it reads from the audit log. */
 @SpringBootTest(classes = {
         AuditAutoConfiguration.class,
         AuditLogRepositoryTest.TestConfig.class

@@ -25,7 +25,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Verifies the three-tier translation fallback of {@code TaxonPort.findById} with translations missing for some locales. */
+/** The translation {@code TaxonPort} returns for a taxon; the fixtures go through the repositories, since TaxonService refuses an incomplete translation set. */
 @SpringBootTest(classes = {
         TaxonAutoConfiguration.class,
         RepositoryTestSupport.class

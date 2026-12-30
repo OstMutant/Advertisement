@@ -14,7 +14,7 @@ bash .claude/nav/scripts/check-flows-completeness.sh
 bash .claude/nav/scripts/check-hardcoded-counts.sh
 bash .claude/nav/scripts/check-module-lists.sh
 bash .claude/nav/scripts/generate-command-tables.sh [--check]
-bash .claude/nav/scripts/list-classes.sh <module>
+bash .claude/nav/scripts/list-classes.sh <module> [--tests]
 node .claude/nav/scripts/md-to-decisions-json.js <module> [<module> ...]
 node .claude/nav/scripts/md-to-decisions-json.js --stdout <module>
 node .claude/nav/scripts/md-to-decisions-json.js --extract <module> <ADR-NNN>[,<ADR-NNN>...]
@@ -48,6 +48,8 @@ flowchart TD
     RD["/record-decision command"] --> G
     GAM -->|--with-adr-details| M["md-to-decisions-json.js --stdout"]
     RF[".claude/rules/marketplace-orchestrator.md"] --> LC[list-classes.sh]
+    RQ[".claude/rules/query-lib.md"] --> LC
+    RM["READMEs of integration-tests and query-lib"] --> LC
     AD["docs/architecture/architecture-doc.sh"] --> CT[generate-command-tables.sh]
     CI -->|--check| CT
 ```
