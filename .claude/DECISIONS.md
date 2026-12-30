@@ -87,9 +87,9 @@ Windows drive mount).
 
 **Context:** The rules file and the README of `marketplace-orchestrator` listed its classes by hand, each with a description. Every new class needed a second entry; classes went missing and a description contradicted the code, while each class already said what it does in its own comment. The READMEs of `integration-tests` and `query-lib` kept such lists too. Some starter rules files point to the architecture map instead of a list, but its module entry names only services, entities and contracts, not every type.
 
-**Decision:** `marketplace-orchestrator` keeps no hand-written list of its classes: what a class does is its class comment. The READMEs of `integration-tests` and `query-lib` keep no class list either and point to the script. `.claude/nav/scripts/list-classes.sh <module>` prints a module's classes with their comments (`--tests` prints its test sources instead), and under an interface of a `spi` package its implementors and users; it stores nothing, and reads a comment through the same function as the architecture map. The rules file keeps what spans several classes: constraints and patterns.
+**Decision:** No module's rules file keeps a hand-written list of its classes, and neither do the READMEs of `marketplace-orchestrator`, `integration-tests` and `query-lib`: what a class does is its class comment. Where such a list was, the file points to the script; the rules files of the `advertisement`, `attachment`, `audit` and `user` starters point to the architecture map instead. `.claude/nav/scripts/list-classes.sh <module>` prints a module's classes with their comments (`--tests` prints its test sources instead), and under an interface of a `spi` package its implementors and users; it stores nothing, and reads a comment through the same function as the architecture map. The rules file keeps what spans several classes: constraints and patterns.
 
-Not yet done: other rules files and module READMEs still list classes by hand. The rules files that point to the architecture map keep doing so.
+Not yet done: the type lists of the `platform-commons` README, of the "Key packages" table of the `marketplace-app` README and of the `html-sanitizer-lib` README are still written by hand.
 
 **Consequences:** The list enters an agent's context only when the script is run; an agent without a shell searches the sources.
 
@@ -97,6 +97,7 @@ Not yet done: other rules files and module READMEs still list classes by hand. T
 
 **History:**
 - 2026-12-30: was only `marketplace-orchestrator` without a hand-written class list; now also the READMEs of `integration-tests` and `query-lib`, and the script lists test sources; reason: the `integration-tests` tables fell behind the code.
+- 2026-12-30: was rules files of modules other than `marketplace-orchestrator` still listing classes by hand; now no rules file does; reason: each such list was a second copy of the class comments.
 
 ---
 

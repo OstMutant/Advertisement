@@ -19,8 +19,6 @@ one, print the list from the code:
 
 Without a shell, search this module's sources for the class comments.
 
-**Autoconfiguration entry point:** `FeedbackAutoConfiguration`
-
 ---
 
 ## Schema

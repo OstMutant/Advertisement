@@ -12,8 +12,6 @@ Auto-configures the audit subsystem whenever a `DataSource` is on the classpath;
 
 Classes and roles are generated, not restated here: see the `audit-spring-boot-starter` node of [`architecture-map.html`](../../docs/architecture/architecture-map.html) and [`architecture-model.json`](../../docs/architecture/data/architecture-model.json).
 
-**Autoconfiguration entry point:** `AuditAutoConfiguration`
-
 ---
 
 ## Schema

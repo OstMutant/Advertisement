@@ -14,7 +14,7 @@ Java package root: `org.ost.integrationtests`
 **Level structure, one top-level package per level so the package itself signals which layer a test exercises:**
 - **Level 1** — `org.ost.integrationtests.level1.<domain>` (e.g. `.advertisement`, `.user`) —
   repository tests against a single domain starter, the module's original and still primary
-  purpose. See "What it owns" below for the shared scaffolding every Level 1 test uses.
+  purpose.
 - **Level 2** — `org.ost.integrationtests.level2.orchestrator` — `marketplace-orchestrator`-level
   integration tests, composing multiple domain starters through a real use-case service instead of
   one starter's own repository.
@@ -82,7 +82,7 @@ into any domain starter's own dependency graph.
 this design considered giving `advertisement-spring-boot-starter`'s test a hand-rolled minimal
 `user_information` stub table (just enough columns for an actor row) instead of depending on
 `user-spring-boot-starter` at all. Rejected: a stub schema can silently drift from the real one
-(the same class of risk `POSTGRES_IMAGE` deliberately closes, see `SharedEnvConfig` below) and
+(the same class of risk `POSTGRES_IMAGE` deliberately closes, see the class comment of `SharedEnvConfig`) and
 would mask real cross-module schema-compatibility regressions that a test against the real
 `user-spring-boot-starter` schema would actually catch.
 
@@ -90,76 +90,28 @@ would mask real cross-module schema-compatibility regressions that a test agains
 
 ## What it owns
 
-- `AbstractPostgresIntegrationTest` — shared singleton-container base class. A single Postgres
-  Testcontainers instance, started once via a static initializer (not per test class), shared
-  across every test class in one `mvn test` reactor run via Testcontainers' documented "singleton
-  container" pattern. Uses `@ServiceConnection` (`spring-boot-testcontainers`) so
-  `@SpringBootTest`-based repository tests get their `DataSource` autoconfigured against the
-  container automatically — no manual `@DynamicPropertySource` wiring needed.
-- `SharedEnvConfig` — reads the repo-root `.env` file (walking up from the JVM's working
-  directory, so it resolves whether launched from the repo root, a module subdirectory, or an IDE
-  test runner). `AbstractPostgresIntegrationTest` uses it to source `POSTGRES_IMAGE`, the single
-  source of truth also read natively by `scripts/deploy-and-run/docker-compose.db.yml` — renaming the
-  Postgres version updates both consumers from one place, no drift possible — and `PROJECT_LABEL`,
-  the label the container carries, which `scripts/docker-clean.sh` selects by (a test container left
-  behind by a crashed run is removed with the project's other containers). The repo-root `.env`
-  is intentionally **committed** (not `.gitignore`d) and must only ever hold non-secret, dev-only
-  values — any future addition to it must keep that invariant;
-  production secrets belong in CI/deploy-time environment variables, never in this file.
-- Per-starter `*RepositoryTest` classes (e.g. `level1/advertisement/AdvertisementRepositoryTest`)
-  and plain unit tests for pure logic that would otherwise have no home (e.g. `diff()` on
-  `platform-commons` snapshot DTOs) — organized into sub-packages per domain
-  (`org.ost.integrationtests.level1.advertisement`, etc.) to keep the module navigable as it grows.
-- `support/RepositoryTestSupport` and `support/TestDataCleaner` — reusable "steps", by analogy
-  with Playwright's `_flows/*.flow.js` (see below).
+What each class does is its class comment; no list of classes is kept here. Before adding a class or looking for
+one, print the list from the code, the shared scaffolding by the first line and the test classes by the second:
+
+    bash .claude/nav/scripts/list-classes.sh integration-tests
+    bash .claude/nav/scripts/list-classes.sh integration-tests --tests
+
+Without a shell, search this module's sources for the class comments.
 
 ---
 
 ## Reusable test support (steps/blocks)
 
 Mirrors the Playwright convention: extract to a shared file only once two or more consumers need the same
-helper, keep spec/test-specific logic local otherwise.
+helper, keep spec/test-specific logic local otherwise. Shared support lives under `src/main/java`, so tests import
+it without a test-jar dependency.
 
-- `org.ost.integrationtests.support.RepositoryTestSupport` — a `@TestConfiguration` bean bag: adds
-  `@RepositoryTestAutoConfig` (a composed `@ImportAutoConfiguration` allow-list — see
-  `.claude/nav/adr-index.md` for why an explicit allow-list over `@EnableAutoConfiguration`, and its
-  centralization rationale) + `@EnableJdbcAuditing` (needed
-  because `@SpringBootTest(classes = {...@AutoConfiguration classes...})` does not itself trigger
-  Spring Boot's autoconfiguration cascade — `JdbcClient`, `DataSource`, etc. only appear once the
-  relevant autoconfiguration classes are present among the loaded classes), the
-  `MutableAuditorAware` bean, the `cheapPasswordHashing` post-processor (it swaps the application's `passwordEncoder`
-  bean for bcrypt of the lowest strength, in tests only), and empty `ComponentFactory<AuditPort>` / `ComponentFactory
-  <AttachmentPort>` / `ComponentFactory<AdvertisementPort>` (`@ConditionalOnMissingBean`) beans
-  (representing "audit/attachment/
-  advertisement starter absent from the test classpath", the same shape `AdvertisementService` sees
-  in production when those optional starters aren't installed — not a stub). A test that needs a
-  *different* optional port (e.g. `TaxonPort`) declares its own extra `ComponentFactory` bean
-  locally — this class only covers the ports every repository test has hit so far. Every
-  `*RepositoryTest`/`*TransactionTest` with its own local `TestConfig` (needing extra beans
-  `RepositoryTestSupport` doesn't provide) applies `@RepositoryTestAutoConfig` too, instead of
-  redeclaring the allow-list — see `AttachmentRepositoryTest`/`AttachmentServiceTransactionTest`/
-  `AttachmentSnapshotRepositoryTest`/`AuditLogRepositoryTest` for the pattern.
-- `org.ost.integrationtests.support.PromotionTestSupport` — a `@TestConfiguration` that wires the promotion
-  starter plus the orchestrator beans `FeedbackAccessService` depends on, for level-2 contexts that list
-  orchestrator beans one by one instead of loading `OrchestratorAutoConfiguration`.
-- `org.ost.integrationtests.support.AbstractRestApiScenarioTest` — base class of the Level 3 REST scenario tests (and of the signed-pass tests in `level2/restapi`): cleans the database, builds the real security-chain MockMvc and provides the helpers that register users and issue their keys.
-- `org.ost.integrationtests.support.PassIssuerStub` — a test helper that signs passes with its own RSA key and publishes that key at a loopback stub address; the signed-pass tests of `level2.restapi` and the MCP tests of `level3.mcp` with an issuer set (`McpPassAuthenticationTest`, `McpLazySignInTest`, `PassParityTest`) use it instead of a real issuer.
-- `org.ost.integrationtests.support.CimdStubServer` — a loopback HTTP server that serves client metadata documents, or misbehaves on purpose (a redirect, a slow answer, a status), and counts the requests each path received; the URL client tests of `level1.auth` and the sign-in server's scenario and restart tests of `level3.auth` use it.
-- `org.ost.integrationtests.support.OverlappingTransactions.run(transactionManager, jdbcClient, first, second)` — runs two operations so
-  their transactions overlap: the first stays open until the second is seen blocked on a lock or finished, then commits; the race tests use it to prove a lock-guarded invariant.
-- `org.ost.integrationtests.support.TestDataCleaner.cleanAll(jdbcClient)` — deletes every row from
-  every table this module currently knows about, across every domain, in one FK-safe order. Every
-  `@SpringBootTest` reuses its cached ApplicationContext (and database) across all test methods in
-  the class, so without this, later tests see earlier tests' leftover rows — call it from
-  `@BeforeEach` before creating fixture data. **Always use `cleanAll`, not the lower-level
-  `cleanTables(jdbcClient, "table1", ...)` overload, in `*RepositoryTest` classes** — every
-  `*RepositoryTest` shares one physical singleton container for the whole `mvn test` run (see
-  `.claude/nav/adr-index.md`), so a class that only cleans its own domain's tables sees the rows a
-  *different* domain's test class left behind. Add new tables to `cleanAll` (in FK-safe position)
-  whenever a new domain's `*RepositoryTest` is added.
-- Both live under `src/main/java` (not `src/test/java`) so `*RepositoryTest` classes in
-  `src/test/java` can import them without a test-jar dependency — same placement rationale as
-  `AbstractPostgresIntegrationTest`/`UserTestFixtures`.
+- A Spring test names its auto-configurations: `@SpringBootTest(classes = ...)` starts none by itself. A
+  `*RepositoryTest` or `*TransactionTest` with its own `TestConfig` applies `@RepositoryTestAutoConfig`, never a copy
+  of the list.
+- A test that needs an optional port `RepositoryTestSupport` has no bean for declares its own `ComponentFactory` bean.
+- A `*RepositoryTest` cleans with `TestDataCleaner.cleanAll`, never `cleanTables`: every class shares one container, so
+  rows of another domain stay otherwise. A new domain's tables go into `cleanAll` in FK-safe position.
 
 Usage in `AdvertisementRepositoryTest`:
 ```java
@@ -213,3 +165,6 @@ class AdvertisementRepositoryTest extends AbstractPostgresIntegrationTest {
   `.claude/nav/adr-index.md`.
 - A test named to `run.sh` or `build-and-test.sh` that ran no test fails the run
   (`scripts/utils/require-tests-ran.sh`).
+- The repo-root `.env` is committed and holds only non-secret, dev-only values; production secrets come from the CI or
+  deploy environment.
+- A unit test of pure logic that has no other home (for example of a `platform-commons` DTO) lives here too.

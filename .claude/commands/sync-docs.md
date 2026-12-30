@@ -111,8 +111,8 @@ A related document mentions what the change touched without being a target of St
    - Command tables of `.claude/commands/README.md`: never edited by hand, except the text cells of commands with no file
      there; run `bash .claude/nav/scripts/generate-command-tables.sh`.
    - `.claude/rules/<module>.md`, and root `CLAUDE.md` whenever the diff touches something it names
-     (its module layout, its reference implementations): factual corrections only, such as "What it
-     owns" after classes were added or removed and stale package paths; never rewrite prose.
+     (its module layout, its reference implementations): factual corrections only, such as a stale class name or
+     package path; never rewrite prose, and never add a list of classes.
    - `backlog/tasks/`: create a task for a violation or open goal not yet tracked; close a task (move
      it to `backlog/completed/tasks/`) when the code confirms it resolved; update a task whose scope or
      constraints changed.
@@ -122,7 +122,7 @@ A related document mentions what the change touched without being a target of St
      `docs/architecture/architecture-map.html` instead of embedding a diagram.
    - A module's own `README.md` (`module-readme-standards`) and a script group's own `README.md`
      (`infra-readme-standards`): accuracy only. It uses the section shape its standards skill defines,
-     names every class, endpoint, package or script the diff touched or removed, and holds no stale
+     names every endpoint, package or script the diff touched or removed, holds no list of classes and no stale
      reference. Fix that drift; never rewrite the whole file (Full Audit Mode corrects every claim it
      finds wrong, not only the drift of a diff).
    - Javadoc (`module-doc-standards`): class-level Javadoc is always required, no exception, even for a
@@ -200,7 +200,7 @@ only with `--full-audit`.
   dependency version) against code. When it and the module's `.claude/rules/<module>.md` disagree, code
   decides; report every case where the rules file is the stale one.
 - Each `.claude/rules/<module>.md` and root `CLAUDE.md`: check every concrete claim the same way (names,
-  paths, "What it owns" lists, cross-module dependency claims, config values, naming examples), above
+  paths, cross-module dependency claims, config values, naming examples), above
   all claims about other files or modules.
 - Each `*.java` file, per the pre-write checklist of `module-doc-standards`: a class-level Javadoc exists;
   every method Javadoc describes what its body does, verified by reading it, not its callers; no comment

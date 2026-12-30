@@ -12,35 +12,12 @@ Java package root: `org.ost.mcp`
 
 ## What it owns
 
-- `org.ost.mcp.config` — `McpAutoConfiguration` (`@ComponentScan("org.ost.mcp")`, registered in
-  `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`) and
-  `McpProperties` (`marketplace.mcp.rest-base-url`, default `http://localhost:8080`;
-  `marketplace.mcp.allowed-origins`, default `http://localhost:*` and `http://127.0.0.1:*`),
-  `McpAuthProperties` (`marketplace.auth.issuer` and `internal-base-url`; passes are checked only when `issuer` is set; derives the
-  resource address `<issuer>/mcp` and the key address `<internal-base-url>/oauth2/jwks`), `McpPassDecoderFactory` (the pass decoder),
-  `McpBearerTokenResolver` (resolves a bearer value as a pass only when it contains a dot, so an API key is left to the REST API),
-  `McpChallengeEntryPoint` (the one place that writes the 401 Bearer challenge of `/mcp`: `resource_metadata` plus `scope="marketplace.own"`),
-  `McpPublicOperations` (the tool names whose methods carry both `@McpTool` and `@PublicOperation`, collected once after the singletons are created),
-  `McpLazySignInFilter` (with an issuer set, placed after the bearer-token filter: challenges an anonymous `POST /mcp` whose JSON-RPC body calls a tool
-  outside the public operations; a `Mcp-Method`/`Mcp-Name` header that differs from the body is a 400),
-  `McpSecurityConfig` — the module's own `@Order(3)` `SecurityFilterChain` for `/mcp` and for the metadata document
-  `/.well-known/oauth-protected-resource/mcp` (stateless, no CSRF, permits all; with an issuer set a pass is validated and a bad one gets
-  401 with a Bearer challenge naming `resource_metadata`, the document served by Spring's resource-server DSL) — and `McpOriginFilter`, added to that
-  chain before `CsrfFilter`: no `Origin` passes, a disallowed `Origin` gets 403 (SDK
-  `DefaultServerTransportSecurityValidator`); never derive the allowed origin from `Host`.
-- `org.ost.mcp.rest` — `RestApiClient` (GET, POST, PUT, PATCH and DELETE against `marketplace.mcp.rest-base-url` through a
-  `RestClient`: an optional JSON body, an optional `If-Match`, a multipart upload and a plain-text GET; it never throws on a non-2xx answer, and turns a transport failure into a logged 502 answer without retrying),
-  `CallerAuthorization` (reads the caller's `Authorization` header off the current request), `RestPath` (builds a REST path with its
-  query string), `JsonBody` (serializes a request body and names the accepted content types), `FilePart` (one file of a multipart upload)
-  and `RestAnswer` (status, body and headers of one REST response).
-- `org.ost.mcp.tools` — one tool for every operation of the REST API, grouped in one class per REST controller, with
-  these exceptions: `AccountTools` and `UserTools` both wrap `UserApiController`, `InfrastructureTools` wraps
-  `HealthController` and `SitemapController`, and `listAdvertisementMedia` sits in `AdvertisementTools` although it wraps
-  `AdvertisementMediaApiController`. The classes are `AccountTools`, `AdvertisementMediaTools`, `AdvertisementTools`, `ApiKeyTools`,
-  `AuditTools`, `ContactTools`, `FeedbackTools`, `InfrastructureTools`, `ModerationTools`, `ProviderProfileTools`, `TaxonTools` and
-  `UserTools`; `PublicOperation`, the marker of a tool an anonymous caller may run; `ToolDescriptions`, the sentences shared by tool descriptions; and `ToolResults`, which turns a
-  `RestAnswer` into a tool result (paging fields, one item with its etag, a list, the parsed body, the outcome of a write, plain text,
-  or a readable error).
+What each class does is its class comment; no list of classes is kept here. Before adding a class or looking for
+one, print the list from the code:
+
+    bash .claude/nav/scripts/list-classes.sh marketplace-mcp
+
+Without a shell, search this module's sources for the class comments.
 
 ---
 
@@ -65,8 +42,11 @@ Java package root: `org.ost.mcp`
 - `/mcp` is secured by this module's own chain, never by an exemption in `marketplace-app`; it must stay
   disjoint from the REST API's `/api/**` chains and the application's catch-all chain, and its well-known path must not be matched by an earlier chain.
 - A tool is named after the REST operation's `operationId` it wraps — those names are stable by
-  contract in `marketplace-rest-api`.
+  contract in `marketplace-rest-api`. Tools are grouped in one class per REST controller; a class that departs from this
+  says so in its comment.
 - A tool does what the REST operation does, with the same body, headers and rules (maximum symmetry): a new REST operation gets a
   tool of the same name, and the tool names are guarded two ways, `ToolNamesTest` (the set of names) and the end-to-end test in
   `integration-tests` (the tools are exactly the operation ids of the live OpenAPI). The tool forwards the caller's `Authorization`
   header unchanged, so `issueApiKey` works on a connection made with Basic authentication and answers HTTP 401 on a Bearer key, as REST does.
+- The allowed origins of `/mcp` come from `marketplace.mcp.allowed-origins`; never derive one from the request's `Host`.
+- `RestApiClient` never retries a call: after a transport failure a change may already have been made.

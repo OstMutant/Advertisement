@@ -99,10 +99,10 @@ join CI.
 ├─ 13. The comment reader gives every type its own comment: @interface, sealed, multi-line annotations   ✅ 2026-12-30: 70 wrong of 1000 -> 0; ADR-017 text and two instruction files corrected (the line 920 claim of improvement-290 item 6.34 with it)
 └─ 14. No hand-kept copy anywhere: what has a source is produced from it (each part with its own plan)   ◐ 1 of 8
    ├─ 14.1 The command tables of the commands README are written by a script from command and task files   ✅ 2026-12-29: tables written by script, checked in CI; ADR-009 (.claude); the CI line waits for the closing run
-   ├─ 14.2 Hand class lists go, after 13: READMEs and rules files point to list-classes.sh   ◐ 1 of 3
+   ├─ 14.2 Hand class lists go, after 13: READMEs and rules files point to list-classes.sh   ◐ 2 of 3
    │  ├─ 14.2.1 The class lists of the integration-tests and query-lib READMEs give way to list-classes.sh   ✅ 2026-12-30: both point to the script, which lists test sources with --tests; 7 class comments; ADR-008 (.claude) changed
-   │  ├─ 14.2.2 Rules files: class lists become a pointer to list-classes.sh (11 files, in batches)   ◐ 7 of 11
-   │  └─ 14.2.3 The type lists of the platform-commons README and of marketplace-app's "Key packages" table   ⬜
+   │  ├─ 14.2.2 Rules files: class lists become a pointer to list-classes.sh (11 files, in batches)   ✅ 2026-12-30: no rules file keeps a hand list; rules files 2696 → 2523 lines; ADR-008 (.claude) changed
+   │  └─ 14.2.3 The type lists of the platform-commons README and of marketplace-app's "Key packages" table, and the class block of the html-sanitizer-lib README   ⬜
    ├─ 14.3 Module lists (Sonar settings, clean.bat, .gitignore, CLAUDE.md, header of run.sh) come from pom.xml or one pattern   ⬜
    ├─ 14.4 Hand tables of the map generator are read from the code   ⬜
    ├─ 14.5 Applied counts of decision records are counted, not added by hand (changes ADR-004)   ⬜
@@ -117,12 +117,12 @@ possibly, the project memory.
 
 ### State
 - Branch `feature/marketplace-features-2`. Nodes 1 to 13 are done and committed (`git log @{u}..` lists what is
-  not pushed). Node 14.2.1 and batches 1 to 7 of node 14.2.2 are done.
+  not pushed). Nodes 14.2.1 and 14.2.2 are done.
 - Last full run: unit 1541, integration 1730, no failure. Last browser run (node 4): 99 of 99.
 - The CI line that checks the command tables has not run yet; the closing CI run proves it.
 
 ### Next
-- Node 14.2.2, the last group (the MCP, REST API, integration tests and application rules files, no plan yet), then 14.2.3 and the rest of 14 ("Approach" holds what the owner already chose).
+- Node 14.2.3, then the rest of 14 ("Approach" holds what the owner already chose).
   "Batch 7.3 run" lists the points of `.claude/rules.md` that wait for the owner.
 - Closing: a full `bash scripts/ci.sh`, `/code-review` and `/deep-review` once for the whole task (none has run), then
   `.claude/rules/backlog-tasks.md` "Closing a task".
@@ -2540,6 +2540,173 @@ changes, the closing CI run compiles it. `git add`, no commit.
 **Bookkeeping** (main thread, part of this batch). Node 14.2.2 gets "◐ 7 of 11"; in "Resume here" the "State" line names
 batches 1 to 7 and "Next" names the last group; the operational notes get the agent call and the map run.
 
+### Batch 14.2.2, 8 to 11 of 11: the MCP, REST API, integration tests and application rules files, and the end checks
+
+Written 2026-12-30; changed the same day by a plan review (8 findings, all taken). Approved and applied 2026-12-30.
+
+**Facts of what goes.** The roles of the classes are in the class and method comments, the endpoint annotations, the code
+and the `pom.xml` comments. What is nowhere else is a rule, and each moves to "Key constraints". No Java file changes.
+
+**Correction of batches 4 to 7.** The bare line "Autoconfiguration entry point" stayed in the provider-profile, feedback,
+taxon and auth rules files, against their plan; the check of that diff missed it. Step E removes it.
+
+**Exact edits** (A to F and H `haiku-worker`; G and the checks main thread).
+
+"The pointer" below, with the module's own name for `<module>`:
+
+````markdown
+What each class does is its class comment; no list of classes is kept here. Before adding a class or looking for
+one, print the list from the code:
+
+    bash .claude/nav/scripts/list-classes.sh <module>
+
+Without a shell, search this module's sources for the class comments.
+````
+
+A. `.claude/rules/marketplace-mcp.md`. The three points under "What it owns" become the pointer. Under "Key constraints":
+- the point that starts "A tool is named after" gets the sentence "Tools are grouped in one class per REST controller; a
+  class that departs from this says so in its comment.";
+- two new points at the end:
+
+````markdown
+- The allowed origins of `/mcp` come from `marketplace.mcp.allowed-origins`; never derive one from the request's `Host`.
+- `RestApiClient` never retries a call: after a transport failure a change may already have been made.
+````
+
+B. `.claude/rules/marketplace-rest-api.md`. Under "What it owns", everything from the first point to the
+"Autoconfiguration entry point" line, that line included, becomes the pointer; the "OpenAPI/Swagger" paragraph stays.
+New points at the end of "Key constraints":
+
+````markdown
+- A request or response record that no other class needs is a public static record inside its controller; the error
+  bodies live in `org.ost.restapi.api.error`, because the advice there serves every controller.
+- `ETagUtil` is the only place that turns a `version` into an `ETag` or reads it from `If-Match`; `id` and `version` are
+  never body fields a caller writes, only the path and the header.
+- A snapshot restore requires `If-Match` and is delegated to `SnapshotRestoreService` of `marketplace-orchestrator`.
+- A paged list endpoint builds its response with `org.ost.restapi.api.paging`, and a `?sort=` allow-list holds `Fields.*`
+  constants of the DTO the list query returns. The taxon list is reference data: it returns the whole set, with no paging.
+- A `/history` endpoint answers through `ActivityHistorySupport`, so no resource controller maps history itself; every
+  response with audit changes, the global timeline included, passes them through its `plainChanges`, so only field and
+  media entries go out.
+- A `PATCH` endpoint applies the merge patch to its write record with `MergePatchSupport` and saves the merged record
+  through the same path as `PUT` where the resource has one.
+````
+
+C. `.claude/rules/integration-tests.md`.
+- In "Rejected alternative" the words "see `SharedEnvConfig` below" become "see the class comment of `SharedEnvConfig`".
+- In the "Level 1" point the sentence 'See "What it owns" below for the shared scaffolding every Level 1 test uses.' goes.
+- The points under "What it owns" become:
+
+````markdown
+What each class does is its class comment; no list of classes is kept here. Before adding a class or looking for
+one, print the list from the code, the shared scaffolding by the first line and the test classes by the second:
+
+    bash .claude/nav/scripts/list-classes.sh integration-tests
+    bash .claude/nav/scripts/list-classes.sh integration-tests --tests
+
+Without a shell, search this module's sources for the class comments.
+````
+
+- Under "Reusable test support (steps/blocks)", everything before "Usage in `AdvertisementRepositoryTest`:" becomes:
+
+````markdown
+Mirrors the Playwright convention: extract to a shared file only once two or more consumers need the same
+helper, keep spec/test-specific logic local otherwise. Shared support lives under `src/main/java`, so tests import
+it without a test-jar dependency.
+
+- A Spring test names its auto-configurations: `@SpringBootTest(classes = ...)` starts none by itself. A
+  `*RepositoryTest` or `*TransactionTest` with its own `TestConfig` applies `@RepositoryTestAutoConfig`, never a copy
+  of the list.
+- A test that needs an optional port `RepositoryTestSupport` has no bean for declares its own `ComponentFactory` bean.
+- A `*RepositoryTest` cleans with `TestDataCleaner.cleanAll`, never `cleanTables`: every class shares one container, so
+  rows of another domain stay otherwise. A new domain's tables go into `cleanAll` in FK-safe position.
+````
+
+- New points at the end of "Key constraints":
+
+````markdown
+- The repo-root `.env` is committed and holds only non-secret, dev-only values; production secrets come from the CI or
+  deploy environment.
+- A unit test of pure logic that has no other home (for example of a `platform-commons` DTO) lives here too.
+````
+
+D. `.claude/rules/marketplace-app.md`, "Package structure": the lines from `config/` to `ui/views/services/` become:
+
+````markdown
+What each class does is its class comment; no list of classes is kept here. Before adding a class or looking for
+one, print the list from the code:
+
+    bash .claude/nav/scripts/list-classes.sh marketplace-app
+
+Without a shell, search this module's sources for the class comments.
+
+Where a class goes:
+
+- `config/` — app-level Spring configuration, by sub-domain (`config/db/`, `config/ui/`, `config/seo/`,
+  `config/health/`, `config/auth/` with the sign-in server's login chain and the site's own OIDC client)
+- `services/auth/` — authentication and the current user
+- `services/i18n/` — translation keys, the translation service, locale and date formatting
+- `services/security/` — role and ownership checks for the UI, delegating to `marketplace-orchestrator`
+- `spi/` — thin, dedicated forwarders over a UI-shell resource, one interface for each resource, implementing
+  forwarder SPIs that `marketplace-orchestrator` declares. A class that already owns the resource implements its
+  interface in its own package instead. Who implements which:
+  `bash .claude/nav/scripts/list-classes.sh marketplace-orchestrator`; the pattern:
+  `.claude/rules/marketplace-orchestrator.md`, "Forwarder SPI pattern".
+- `ui/core/` — the base contracts and defaults of UI components and their factories
+- `ui/auth/` — the pages of the sign-in server: templates under `templates/auth/`, styles under
+  `static/auth-assets/`, `auth.*` message keys
+- `ui/dto/` — shared UI DTOs
+- `ui/mappers/` — UI-form ↔ DTO mappers
+- `ui/query/` — query-bar infrastructure (`filter/`, `sort/`, `elements/`, `utils/`)
+- `ui/views/components/` — reusable Vaadin UI components (`audit/`, `attachment/`, `fields/` for the field wrappers)
+- `ui/views/main/` — the main view, the header with its account, settings and dialog parts, and one folder for each tab
+  under `tabs/`
+- `ui/views/rules/` — behaviour interfaces that views share
+- `ui/views/utils/` — pure static utilities only (`*Util` classes)
+- `ui/views/services/` — UI-layer Spring services; `*Binding` beans live in the same subpackage as the service they support
+````
+
+E. The line "**Autoconfiguration entry point:** …" and the empty line before it go from the advertisement, attachment,
+audit, user, provider-profile, feedback, taxon and auth starter rules files.
+
+F. `.claude/commands/sync-docs.md`, so a sync run does not write the lists back, and `.claude/nav/flows.md`:
+- 'factual corrections only, such as "What it owns" after classes were added or removed and stale package paths; never
+  rewrite prose.' becomes "factual corrections only, such as a stale class name or package path; never rewrite prose,
+  and never add a list of classes.";
+- in the line on checking every concrete claim, '"What it owns" lists, ' goes;
+- in the line on a module's and a script group's `README.md`, "names every class, endpoint, package or script the diff
+  touched or removed, and holds no stale reference." becomes "names every endpoint, package or script the diff touched
+  or removed, holds no list of classes and no stale reference.";
+- `.claude/nav/flows.md`, the `module-readme-standards` row: "`Key classes`" becomes "`Data flow`", the section the
+  skill has now.
+
+G. ADR-008 (.claude) through `/record-decision change`, then `bash .claude/nav/scripts/generate-adr-index.sh`.
+- The first two sentences of "Decision" become: "No module's rules file keeps a hand-written list of its classes, and
+  neither do the READMEs of `marketplace-orchestrator`, `integration-tests` and `query-lib`: what a class does is its
+  class comment. Where such a list was, the file points to the script; the rules files of the `advertisement`,
+  `attachment`, `audit` and `user` starters point to the architecture map instead."
+- "Not yet done: …" (both sentences) becomes: 'Not yet done: the type lists of the `platform-commons` README, of the
+  "Key packages" table of the `marketplace-app` README and of the `html-sanitizer-lib` README are still written by hand.'
+- New "History" line: "- 2026-12-30: was rules files of modules other than `marketplace-orchestrator` still listing
+  classes by hand; now no rules file does; reason: each such list was a second copy of the class comments."
+
+H. `.claude/rules/java-class-patterns.md`, the "Sorting" point, found by the review: "`OrderByBuilder.build(sort, aliasMap)`"
+becomes "`OrderByBuilder.build(sort, List<SortField>)`", the signature the code has.
+
+**Checks and proof.**
+- A search of all sources for every class and method named in backticks in the rules files (it compares names, not
+  signatures). Run before the edits: what
+  it does not find is counter-examples, placeholders and names of libraries or tools, nothing to fix. Run again after.
+- Line count of the rules files: 2696 before node 14.2.2, 2654 now; counted again after.
+- No `paths:` line changes. The edit hook still runs `check-rule-path-globs.sh` on each edited rules file; today it
+  reports only the known match of `scripts.md`, which is not edited. No Java file, README or ADR title changes, so no map
+  rebuild. `git add`, no commit.
+
+**Bookkeeping** (main thread, part of this batch). Node 14.2.2 gets "✅" with the two line counts, node 14.2 "◐ 2 of 3",
+node 14.2.3 gets the class block of the `html-sanitizer-lib` README added to its title;
+in "Resume here" the "State" line names node 14.2.2 and "Next" names node 14.2.3; the operational notes get the agent
+call and the command.
+
 ## Findings
 
 ### Step 1: Scripts that destroy data or report false success (G4)
@@ -2796,7 +2963,7 @@ Approval Rule keep their exact strength ("never", "only", "every"); the target i
 be reached; a rule that a hook or script could enforce is flagged, not moved.
 
 ## Operational notes
-- token_cost_review: 9890959
+- token_cost_review: 10420848
 - token_cost_research: n/a
 - token_cost_verification: n/a
 - review_signal_ratio: n/a
@@ -2882,6 +3049,9 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - review of the step 14.2.2 batches 4 to 7 plan | subagent_type=plan-approval-reviewer | tokens=271012 | tool_uses=97 | duration_s=498 | mode=background | batch=solo
 - apply the node 14.2.2 batches 4 to 7 edits | subagent_type=haiku-worker | tokens=66389 | tool_uses=23 | duration_s=1276 | mode=foreground | batch=solo
 - apply the step 13 edits | subagent_type=haiku-worker | tokens=48568 | tool_uses=13 | duration_s=30 | mode=foreground | batch=solo
+- review of the step 14.2.2 batches 8 to 11 plan | subagent_type=plan-approval-reviewer | tokens=185369 | tool_uses=193 | duration_s=n/a | mode=background | batch=solo
+- the same review, sent back to finish check 6 | subagent_type=plan-approval-reviewer | tokens=344520 | tool_uses=107 | duration_s=409 | mode=background | batch=solo
+- apply the node 14.2.2 batches 8 to 11 edits | subagent_type=haiku-worker | tokens=71314 | tool_uses=22 | duration_s=91 | mode=foreground | batch=solo
 
 ### Script/command runs
 - docs/architecture/scripts/generate-architecture-model.sh, step 8 | duration_s=n/a | mode=background | result=pass
@@ -2972,9 +3142,9 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - docs/architecture/architecture-doc.sh --no-screenshot (14.2.2 batches 4 to 7) | duration_s=n/a | mode=background | result=pass
 
 ### Commands used
-- /record-decision | uses=10 | failed=0 | note=n/a
+- /record-decision | uses=11 | failed=0 | note=n/a
 - /update-config | uses=1 | failed=0 | note=its pipe-test-first order caught a broken JSON output before wiring
-- /review-plan | uses=28 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass; step 9: stale places were missed and a wording left the hand-run tests out; step 10: the rule left splitting a long script out; step 11: the name covered the pages only while the tested code is shared with the command-line runner, and the stage log would not have named the failing file
+- /review-plan | uses=29 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass; step 9: stale places were missed and a wording left the hand-run tests out; step 10: the rule left splitting a long script out; step 11: the name covered the pages only while the tested code is shared with the command-line runner, and the stage log would not have named the failing file
 - /tighten-ai | uses=1 | failed=0 | note=rules file 366 lines to 240; a second independent pass still found 8 places where shortening changed a requirement
 - /doctor | uses=2 | failed=0 | note=prompt-audit found an inverted rule headline and an example that broke its own rule
 
@@ -3020,3 +3190,4 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - review | scope=node 14.2.2 batch 2, the promotion rules file's class list and table description give way to a pointer and the table name | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=3 | rejected=0 | corrected=0 | level=n/a
 - review | scope=node 14.2.2 batch 3, the contact rules file's class list and table descriptions give way to a pointer, comment fixes | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=3 | rejected=0 | corrected=0 | level=n/a
 - review | scope=node 14.2.2 batches 4 to 7, the provider-profile, feedback, taxon and auth rules files' class lists and table descriptions give way to a pointer and table names, with comment fixes | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=1 | rejected=0 | corrected=0 | level=n/a
+- review | scope=improvement-285 node 14.2.2 last group (class lists out of rules files) | in_scope=6 | covered=5 | not_covered=1 | not_covered_list=check 6 in part (the 2696 line-count baseline needs git history and nothing may be run) | confirmed=8 | rejected=0 | corrected=0 | level=n/a

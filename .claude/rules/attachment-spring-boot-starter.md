@@ -17,8 +17,6 @@ see the `attachment-spring-boot-starter` node on the module page of
 [`architecture-map.html`](../../docs/architecture/architecture-map.html) and in
 [`architecture-model.json`](../../docs/architecture/data/architecture-model.json), not restated here.
 
-**Autoconfiguration entry point:** `AttachmentAutoConfiguration`
-
 ---
 
 ## Schema

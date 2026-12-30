@@ -56,7 +56,7 @@ Import: `lombok.experimental.FieldNameConstants`.
 - Repository = `@Repository` class with `@RequiredArgsConstructor` + `@SuppressWarnings("java:S1192")`. Holds a `*CrudRepository` field for CRUD and a `JdbcClient` field for custom SQL.
 - `RowMapper<T>` declared as a `private static final` constant in the repository class.
 - Dynamic filtering: `SqlFilterBuilder<F>` declared as a `private static final` constant; built with `SqlBoundFilter.of(filterProperty, sqlExpression, conditionFn)` entries.
-- Sorting: `OrderByBuilder.build(sort, aliasMap)` returns the `ORDER BY` clause or an empty string.
+- Sorting: `OrderByBuilder.build(sort, List<SortField>)` returns the `ORDER BY` clause or an empty string.
 - Hand-rolled `INSERT` / `findById` SQL is removed whenever it duplicates what `CrudRepository.save` / `.findById` already provides.
 - Starters that ship their own repositories must declare `@EnableJdbcRepositories(basePackages = "...")` in their `@AutoConfiguration`, because the marketplace `@SpringBootApplication` scan only covers `org.ost.marketplace`.
 - No `TABLE`/`ALIAS`-style name constants; write the table name literally in the SQL.
