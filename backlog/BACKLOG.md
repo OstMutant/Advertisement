@@ -36,6 +36,7 @@ Priority: **Top** is taken next, **Before public launch** before any public traf
 | Top | 🔵 | [improvement-275](tasks/improvement-275-one-way-to-write-dates-annotations-and-one-clock.md) — One way to write dates: auditing annotations driven by one `Clock`, no `DEFAULT NOW()` and no `NOW()` in SQL (the counters stay on the database clock) |
 | Later | 🔵 | [improvement-282](tasks/improvement-282-one-place-for-text-normalization-sanitizer-and-e-mail-in-the-orchestrator-and-the-sanitizer-module-removed.md) — One place for text normalization: the HTML sanitizer and the e-mail rule in the orchestrator, and the sanitizer module removed |
 | Later | 🔵 | [improvement-276](tasks/improvement-276-stale-lists-after-changes-by-other-users.md) — Stale lists after changes by other users: "already deleted" and "already restored" messages, pagination under concurrent changes, refresh on tab show (design first) |
+| Later | 🟢 | [improvement-291](tasks/improvement-291-architecture-map-opens-every-readme-formatted.md) — The architecture map opens every README formatted |
 | Nice to have | — | [improvement-133](tasks/improvement-133-deferred-oversized-review-findings.md) — Collection of valid but oversized review findings |
 | Idea | — | [improvement-223](tasks/improvement-223-improvement-ideas-collection.md) — Collection of improvement ideas, an entry is taken only by the owner |
 | Later | 🔵 | [improvement-237](tasks/improvement-237-purchase-reason-and-payment-module.md) — A purchase as a reason for promoting, and the payment module |

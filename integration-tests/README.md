@@ -73,18 +73,6 @@ vars are required — the sandbox-only `--sandbox` workarounds (also documented 
 
 ---
 
-## Test classes and helpers (`org.ost.integrationtests`)
-
-What a class does is its class comment, not restated here. From the repository root,
-[`list-classes.sh`](../.claude/nav/scripts/list-classes.sh) prints them:
-
-```bash
-bash .claude/nav/scripts/list-classes.sh integration-tests --tests   # the test sources
-bash .claude/nav/scripts/list-classes.sh integration-tests           # the shared support classes
-```
-
----
-
 ## Adding a new scenario
 
 1. Decide the kind: Testcontainers repository test (needs real SQL correctness) or plain unit test
@@ -97,5 +85,4 @@ bash .claude/nav/scripts/list-classes.sh integration-tests           # the share
 4. Place it in `src/test/java/org/ost/integrationtests/level<N>/<domain>/` (the level package says which layer it exercises).
 5. Run with `bash integration-tests/run.sh <ClassName> --sandbox` (drop `--sandbox` on a
    normal developer machine).
-6. Give the class a one-line comment saying what it checks: the listing above
-   prints it.
+6. Give the class a one-line comment saying what it checks.

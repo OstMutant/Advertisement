@@ -5,21 +5,6 @@ Vaadin dependency, no domain knowledge.
 
 ---
 
-## Package structure
-
-```
-org.ost.sanitizer
-  HtmlSanitizer   — sanitize(html, maxVisibleTextLength): strips disallowed markup via OWASP's
-                    Sanitizers.FORMATTING/LINKS/BLOCKS policy (plus <pre>), then rejects input
-                    whose Jsoup-parsed visible text exceeds the caller-supplied max length
-  HtmlSanitizer   — sanitizeRequired(html, maxVisibleTextLength): same as sanitize, then rejects a
-                    result with no visible characters
-```
-
-That's the entire module — one class, one package.
-
----
-
 ## Admission criterion
 
 This module exists for logic that is genuinely duplicated across ≥2 starters *and* doesn't fit

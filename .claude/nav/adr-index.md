@@ -20,8 +20,8 @@ yet — not zero.
 |---|---|---|---|---|---|
 | ADR-011 (.claude) | .claude | Accepted |  | 1 | No hook stages files |
 | ADR-010 (.claude) | .claude | Accepted | 2026-12-29 | 1 | The approval gate opens only on a reply made of known words, and Bash commands are read by their form |
-| ADR-009 (.claude) | .claude | Accepted |  | 1 | The command tables of the commands README are written by a script |
-| ADR-008 (.claude) | .claude | Accepted |  | 1 | A module's classes are listed from its sources on demand, not by hand |
+| ADR-009 (.claude) | .claude | Accepted | 2026-12-30 | 1 | The command tables of the commands README are written by a script |
+| ADR-008 (.claude) | .claude | Accepted |  | 1 | A module's classes are not listed by hand; each class comment says what it does |
 | ADR-007 (.claude) | .claude | Accepted |  | 1 | A plan review runs only on the owner's request, with a work table of evidence that the author spot-checks |
 | ADR-006 (.claude) | .claude | Accepted |  | 1 | Decision records are edited in place with a dated History; one rules file holds the policy |
 | ADR-005 (.claude) | .claude | Accepted | 2026-12-28 | 1 | `/reduce-code` reuses `deep-review-orchestrator` with a selectable lens instead of its own review pipeline |
@@ -293,8 +293,8 @@ yet — not zero.
 | ADR-031 (platform-commons) | marketplace-orchestrator | Accepted |  |  | Provider profile city storage unified to `taxon_assignment`, matching Advertisement — scalar shape kept, not converted to a list |
 | ADR-031 (platform-commons) | marketplace-app | Accepted |  |  | Provider profile city storage unified to `taxon_assignment`, matching Advertisement — scalar shape kept, not converted to a list |
 | ADR-001 (platform-commons) | platform-commons | Accepted | 2026-12-03 | 1 | Package restructure — core / audit / attachment / user / advertisement |
-| ADR-002 (platform-commons) | platform-commons | Accepted |  |  | Package semantics — api vs spi vs dto |
-| ADR-003 (platform-commons) | platform-commons | Accepted | 2026-12-03 | 1 | SPI naming convention — Port and Hook suffixes |
+| ADR-002 (platform-commons) | platform-commons | Accepted | 2026-12-30 |  | Package semantics — api vs spi vs dto |
+| ADR-003 (platform-commons) | platform-commons | Accepted | 2026-12-30 | 1 | SPI naming convention — Port and Hook suffixes |
 | ADR-004 (platform-commons) | platform-commons | Accepted |  | 1 | Shared kernel — contracts and the small utilities several modules share, no Spring beans |
 | ADR-006 (platform-commons) | platform-commons | Accepted | 2026-11-11 | 2 | ComponentFactory<T> — typed wrapper over ObjectProvider<T> |
 | ADR-008 (platform-commons) | platform-commons | Accepted |  | 1 | AuditableSnapshot uses Id.NAME polymorphism; subtypes listed on the interface |

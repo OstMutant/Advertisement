@@ -15,6 +15,7 @@ public class HtmlSanitizer {
             .and(Sanitizers.BLOCKS)
             .and(new HtmlPolicyBuilder().allowElements("pre").toFactory());
 
+    /** Strips markup other than formatting, links, blocks and {@code <pre>}, then refuses a text whose visible part is longer than the maximum; null or blank input comes back as it is. */
     public static String sanitize(String html, int maxVisibleTextLength) {
         if (html == null || html.isBlank()) return html;
         String sanitized = HTML_SANITIZER.sanitize(html);

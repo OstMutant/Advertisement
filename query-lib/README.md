@@ -3,17 +3,6 @@
 A lightweight SQL filter/sort/pagination helper library. No Spring Boot autoconfiguration, no
 Vaadin dependency, no domain knowledge.
 
----
-
-## Package structure
-
-What a class does is its class comment, not restated here. From the repository root,
-[`list-classes.sh`](../.claude/nav/scripts/list-classes.sh) prints the classes by package:
-
-```bash
-bash .claude/nav/scripts/list-classes.sh query-lib
-```
-
 No UI code lives here; Vaadin query-bar components live in `marketplace-app`.
 
 ---

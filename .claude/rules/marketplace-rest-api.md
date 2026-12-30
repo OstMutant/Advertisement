@@ -17,11 +17,7 @@ Java package root: `org.ost.restapi`
 ## What it owns
 
 What each class does is its class comment; no list of classes is kept here. Before adding a class or looking for
-one, print the list from the code:
-
-    bash .claude/nav/scripts/list-classes.sh marketplace-rest-api
-
-Without a shell, search this module's sources for the class comments.
+one, search this module's sources for the class comments.
 
 **OpenAPI/Swagger:** `springdoc-openapi-starter-webmvc-ui` generates the spec live from these
 controllers/DTOs — `GET /v3/api-docs` (spec JSON), `GET /swagger-ui/index.html` (interactive UI).

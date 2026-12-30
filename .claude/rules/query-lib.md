@@ -5,8 +5,7 @@ paths: ["query-lib/**"]
 ## query-lib API
 
 Plain Java SQL helper library. No Spring Boot autoconfiguration, no domain knowledge.
-`bash .claude/nav/scripts/list-classes.sh query-lib` prints the classes and their one-line roles — not restated
-here; this file covers only the usage constraints below.
+What each class does is its class comment; this file covers only the usage constraints below.
 
 ---
 

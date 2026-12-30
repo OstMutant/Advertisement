@@ -13,11 +13,7 @@ Java package root: `org.ost.feedback`
 ## What it owns
 
 What each class does is its class comment; no list of classes is kept here. Before adding a class or looking for
-one, print the list from the code:
-
-    bash .claude/nav/scripts/list-classes.sh feedback-spring-boot-starter
-
-Without a shell, search this module's sources for the class comments.
+one, search this module's sources for the class comments.
 
 ---
 

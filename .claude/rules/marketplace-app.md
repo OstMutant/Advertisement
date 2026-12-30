@@ -331,11 +331,7 @@ Translation keys — single consolidated enum:
 
 ### Package structure
 What each class does is its class comment; no list of classes is kept here. Before adding a class or looking for
-one, print the list from the code:
-
-    bash .claude/nav/scripts/list-classes.sh marketplace-app
-
-Without a shell, search this module's sources for the class comments.
+one, search this module's sources for the class comments.
 
 Where a class goes:
 
@@ -346,9 +342,8 @@ Where a class goes:
 - `services/security/` — role and ownership checks for the UI, delegating to `marketplace-orchestrator`
 - `spi/` — thin, dedicated forwarders over a UI-shell resource, one interface for each resource, implementing
   forwarder SPIs that `marketplace-orchestrator` declares. A class that already owns the resource implements its
-  interface in its own package instead. Who implements which:
-  `bash .claude/nav/scripts/list-classes.sh marketplace-orchestrator`; the pattern:
-  `.claude/rules/marketplace-orchestrator.md`, "Forwarder SPI pattern".
+  interface in its own package instead. Who implements which: search the modules for `implements <Interface>`; the
+  pattern: `.claude/rules/marketplace-orchestrator.md`, "Forwarder SPI pattern".
 - `ui/core/` — the base contracts and defaults of UI components and their factories
 - `ui/auth/` — the pages of the sign-in server: templates under `templates/auth/`, styles under
   `static/auth-assets/`, `auth.*` message keys

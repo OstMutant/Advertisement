@@ -97,18 +97,20 @@ join CI.
 │  ├─ 12.3 Attachment starter: gallery delete   ✅ 2026-12-28 404 before, 503 after
 │  └─ 12.4 Provider profile starter: a review edit saves nothing   ✅ 2026-12-28 unit test; unit 1541, integration 1730
 ├─ 13. The comment reader gives every type its own comment: @interface, sealed, multi-line annotations   ✅ 2026-12-30: 70 wrong of 1000 -> 0; ADR-017 text and two instruction files corrected (the line 920 claim of improvement-290 item 6.34 with it)
-└─ 14. No hand-kept copy anywhere: what has a source is produced from it (each part with its own plan)   ◐ 1 of 8
+└─ 14. No hand-kept copy anywhere: what has a source is produced from it (each part with its own plan)   ◐ 2 of 9
    ├─ 14.1 The command tables of the commands README are written by a script from command and task files   ✅ 2026-12-29: tables written by script, checked in CI; ADR-009 (.claude); the CI line waits for the closing run
-   ├─ 14.2 Hand class lists go, after 13: READMEs and rules files point to list-classes.sh   ◐ 2 of 3
+   ├─ 14.2 Hand class lists go, after 13: READMEs and rules files point to list-classes.sh   ✅ 2026-12-30: no README or rules file keeps a hand class list
    │  ├─ 14.2.1 The class lists of the integration-tests and query-lib READMEs give way to list-classes.sh   ✅ 2026-12-30: both point to the script, which lists test sources with --tests; 7 class comments; ADR-008 (.claude) changed
    │  ├─ 14.2.2 Rules files: class lists become a pointer to list-classes.sh (11 files, in batches)   ✅ 2026-12-30: no rules file keeps a hand list; rules files 2696 → 2523 lines; ADR-008 (.claude) changed
-   │  └─ 14.2.3 The type lists of the platform-commons README and of marketplace-app's "Key packages" table, and the class block of the html-sanitizer-lib README   ⬜
+   │  ├─ 14.2.3 The type lists of the platform-commons README and of marketplace-app's "Key packages" table, and the class block of the html-sanitizer-lib README   ✅ 2026-12-30: all three point to the script; one method comment; ADR-008 (.claude), ADR-002 and ADR-003 (platform-commons) changed
+   │  └─ 14.2.4 The class-listing script and every pointer to it go (the owner's word of 2026-12-30)   ✅ 2026-12-30: script and pointers removed, ADR-008 changed, map rebuilt
    ├─ 14.3 Module lists (Sonar settings, clean.bat, .gitignore, CLAUDE.md, header of run.sh) come from pom.xml or one pattern   ⬜
    ├─ 14.4 Hand tables of the map generator are read from the code   ⬜
    ├─ 14.5 Applied counts of decision records are counted, not added by hand (changes ADR-004)   ⬜
    ├─ 14.6 Other copies: script tables of READMEs, flag lists of scripts.md, variable tables   ⬜
    ├─ 14.7 The rule "no hand-kept copy" in .claude/rules.md   ⬜
-   └─ 14.8 The list of the generator's output files is stated once (three scripts, already differ)   ⬜
+   ├─ 14.8 The list of the generator's output files is stated once (three scripts, already differ)   ⬜
+   └─ 14.9 Module READMEs follow the README standard, "Data flow" above all (the owner's word of 2026-12-30)   ⬜
 ```
 
 ## Resume here
@@ -117,12 +119,13 @@ possibly, the project memory.
 
 ### State
 - Branch `feature/marketplace-features-2`. Nodes 1 to 13 are done and committed (`git log @{u}..` lists what is
-  not pushed). Nodes 14.2.1 and 14.2.2 are done.
+  not pushed). Node 14.2 is done.
 - Last full run: unit 1541, integration 1730, no failure. Last browser run (node 4): 99 of 99.
 - The CI line that checks the command tables has not run yet; the closing CI run proves it.
 
 ### Next
-- Node 14.2.3, then the rest of 14 ("Approach" holds what the owner already chose).
+- Batch 14.3 + 14.8 (its plan waits for the owner), then 14.9 and the rest of 14 ("Approach" holds what the owner
+  already chose).
   "Batch 7.3 run" lists the points of `.claude/rules.md` that wait for the owner.
 - Closing: a full `bash scripts/ci.sh`, `/code-review` and `/deep-review` once for the whole task (none has run), then
   `.claude/rules/backlog-tasks.md` "Closing a task".
@@ -2707,6 +2710,187 @@ node 14.2.3 gets the class block of the `html-sanitizer-lib` README added to its
 in "Resume here" the "State" line names node 14.2.2 and "Next" names node 14.2.3; the operational notes get the agent
 call and the command.
 
+### Batch 14.2.3 (own approval): the type lists of three READMEs give way to list-classes.sh
+
+Written 2026-12-30. Changed the same day by a plan review (6 findings, all taken; 4 and 6 as notes for 14.6). Approved and applied 2026-12-30.
+
+**Why.** These are the type lists ADR-008 still names as not done. The one in `platform-commons/README.md` fell behind: 35 of 115 types
+are not named, the `contact`, `feedback` and `promotion` contracts among them.
+
+**Design.** As in 14.2.1: each list gives way to the command that prints it. A fact that only a list held goes to the
+comment of its method first. Sentences beside the lists that the code contradicts, or that the same README says twice,
+are corrected. The type names in "Data flow" and "Dependencies" of other READMEs stay: the README standard asks for them.
+The feature list of the `auth` starter README stays too: it says what behaviour no listing of class comments prints.
+
+**Exact edits** (`haiku-worker`).
+
+A. `platform-commons/README.md`: everything from `## What it provides` up to `## Dependencies` becomes:
+
+````markdown
+## What it provides
+
+The contracts of every domain, one package per domain under `org.ost.platform`, and in `core` the types shared by all
+of them. What a type does is its class comment, not restated here. From the repository root,
+[`list-classes.sh`](../.claude/nav/scripts/list-classes.sh) prints the types by package, and under each SPI interface
+the classes that implement it and that use it:
+
+```bash
+bash .claude/nav/scripts/list-classes.sh platform-commons
+```
+
+## Package structure
+
+A domain package is split by the role of its types: `<domain>.spi` (the `*Port` and `*Hook` interfaces modules call
+each other through), `<domain>.dto` (data carriers crossing module boundaries) and `<domain>.model` (narrow domain value
+types, enums, exceptions and constants); a domain has only the ones it needs. `audit.api` (the contract the snapshot
+classes implement) and `attachment.util` (a shared utility) are further sub-packages, and `counter` keeps its types
+beside its `spi`. This split, not a single flat package per domain, lets a consumer depend on just the DTO shapes without
+pulling in SPI contracts it doesn't need.
+
+````
+
+B. `marketplace-app/README.md`.
+- In the first paragraph the sentence from "Depends on" to "composes cross-domain use cases." goes ("Dependencies" says it).
+- `## Key packages` with its table, up to `## UI patterns`, becomes:
+
+````markdown
+## Key packages
+
+What a class does is its class comment, not restated here. From the repository root,
+[`list-classes.sh`](../.claude/nav/scripts/list-classes.sh) prints the classes by package:
+
+```bash
+bash .claude/nav/scripts/list-classes.sh marketplace-app
+```
+
+Which package a new class goes into: "Package structure" in
+[`.claude/rules/marketplace-app.md`](../.claude/rules/marketplace-app.md).
+
+````
+
+- `- Vaadin 25, Spring Boot 4, Spring Security, Spring Boot Actuator` becomes
+  ``- Vaadin, Spring Boot, Spring Security, Spring Boot Actuator (versions in the root [`pom.xml`](../pom.xml))``.
+
+C. `html-sanitizer-lib/README.md`: from `## Package structure` up to the `---` before `## Admission criterion` becomes:
+
+````markdown
+## Package structure
+
+What a class or method does is its own comment, not restated here. From the repository root,
+[`list-classes.sh`](../.claude/nav/scripts/list-classes.sh) prints the classes by package:
+
+```bash
+bash .claude/nav/scripts/list-classes.sh html-sanitizer-lib
+```
+
+````
+
+D. `HtmlSanitizer.sanitize` (no comment today) gets
+`/** Strips markup other than formatting, links, blocks and {@code <pre>}, then refuses a text whose visible part is longer than the maximum; null or blank input comes back as it is. */`
+
+E. `.claude/rules/html-sanitizer-lib.md`: the paragraph under the heading (method names and the three services that call
+them) becomes: "Plain Java library, no Spring Boot autoconfiguration, no domain knowledge — mirrors `query-lib`'s shape.
+It is the one shared sanitizer of rich-text input for the starters; what its methods do is their comments."
+
+F. `.claude/rules/platform-commons.md`.
+- "What is a Port?": the three lines from "A `*Port` interface is" to "classes." become "A `*Port` interface is the SPI
+  shape a domain starter implements for other modules to call (`marketplace-orchestrator` or another starter, never
+  `marketplace-app`), e.g. `AdvertisementPort`, `UserPort`. The caller depends only on the interface, never on the
+  starter's own classes."
+- The `*Port` table row: "marketplace → starter | marketplace calls the starter (commands, queries)" becomes
+  "`marketplace-orchestrator` or a starter → the implementing starter | the caller asks the starter (commands, queries)";
+  the ten example names become "`AuditPort`, `UserPort`", the rest of the cell stays.
+- "`*.api`" bullet: becomes "`*.api` — contracts a data class implements so a starter can read it (`AuditableSnapshot`,
+  implemented by the snapshot DTOs). Only `audit.*` has an `api` package." The two other "`*.api` markers" become
+  "`*.api` interfaces".
+
+**Decision record changes** (`/record-decision change`; main thread).
+- ADR-008 of `.claude`: in Decision "neither do the READMEs of `marketplace-orchestrator`, `integration-tests` and
+  `query-lib`" becomes "neither do the READMEs of `marketplace-orchestrator`, `integration-tests`, `query-lib`,
+  `platform-commons`, `marketplace-app` and `html-sanitizer-lib`"; the "Not yet done" paragraph goes. History:
+  "- 2026-12-30: was the type lists of the `platform-commons`, `marketplace-app` and `html-sanitizer-lib` READMEs still
+  written by hand; now they point to the script; reason: the `platform-commons` one fell behind the code."
+- ADR-002 of `platform-commons` (the wording drifted, the decision did not; `Verified: 2026-12-30`): the `*.api` bullet
+  becomes "contracts a data class implements so a starter can read it. Only `audit.*` has an `api` package."; "`*.api`
+  markers" becomes "`*.api` interfaces"; in Context "passive marker types" becomes "passive data contracts".
+- ADR-003 of `platform-commons` (same case; `Verified: 2026-12-30`): the rows become "`*Port` | `marketplace-orchestrator`
+  or a starter → the implementing starter | Service facade: the caller issues commands/queries to the starter" and
+  "`*Hook` | starter → `marketplace-orchestrator` or `marketplace-app` | Starter calls back for domain data or events";
+  the two "Current ... interfaces" lists become "Which interfaces exist is not listed here: `bash
+  .claude/nav/scripts/list-classes.sh platform-commons` prints each with its implementors and users."
+
+**Noted for 14.6** (found by the plan review, not changed here): the type list by package in ADR-001 of
+`platform-commons`; ADR-001 of `html-sanitizer-lib` names two of the three services that use the sanitizer; the feature
+list with class paths in the `auth` starter README; "marketplace → starter" or "marker interface" in passing in ADR
+texts of `platform-commons`, `marketplace-app` and `audit-spring-boot-starter`.
+
+**Proof.**
+- The listings of the three modules give 115, 225 and 1 types, none without a comment.
+- A second `haiku-worker` with no context reads the removed text (`git diff`), the class and method comments in the
+  sources and the three new READMEs, and reports a fact that no comment or remaining section holds, and a sentence that
+  repeats a class comment (the independent check of `module-readme-standards`).
+- The Java diff is one comment line; no build here, the full `ci.sh` at the close compiles it.
+- `generate-adr-index.sh`, then `bash docs/architecture/architecture-doc.sh` (the map holds these READMEs and the port
+  glossary of the rules file).
+- `git add`, no commit; then node 14.2.3, node 14.2, node 14 (2 of 8), "Resume here", the operational notes.
+
+### Batch 14.2.4 (own approval): the class-listing script and every pointer to it go
+
+Written 2026-12-30 from the owner's decision (the command is not needed, it goes with the pointers to it), corrected
+after one plan review (8 findings, 7 taken; not taken: asking again whether every README stays in the map). Approved
+2026-12-30.
+
+- `.claude/nav/scripts/list-classes.sh` is deleted, its `--tests` mode with it. 13 rules files say to search the
+  sources instead; 6 module READMEs and the README of the scripts folder lose the command and what it left empty.
+- ADR-008 (`.claude`) changes; ADR-009 (`.claude`) and ADR-003 (`platform-commons`) lose their reference to it.
+- Lost: one command that lists every type and every test class of a module, and the implementors of the
+  orchestrator's own forwarder interfaces.
+
+### Node 14.9 (own plan before the work): module READMEs follow the README standard
+
+The owner's word of 2026-12-30: the rule about "Data flow" is followed strictly. The 19 module READMEs read against
+`module-readme-standards` (form only, no flow checked against the code):
+- "Data flow" is in 13 (11 starters, REST API, MCP). Not in `marketplace-orchestrator`, which has a real flow, nor in
+  `marketplace-app`, `platform-commons`, `query-lib`, `html-sanitizer-lib`, `integration-tests` (the standard lets a
+  module that is not a starter use other sections).
+- `auth`: the sign-in server has no "Data flow", and "What it provides" describes it class by class.
+- `attachment`, `feedback`: "Data flow" tells what single methods do.
+- `marketplace-rest-api`: "Data flow" mixes the path of a request with limit values and property names.
+- "Schema" of `auth`, `audit`, `provider-profile`, `taxon` describes tables and columns, whose one home is the
+  `remarks` of the changelog.
+
+The order of the standard: class comments first, then each README, then an independent check by a fresh agent. Class
+names stay in "Data flow": the standard asks for the classes in their real order.
+
+### Batch 14.3 + 14.8 (one approval, not yet approved): lists kept by hand in scripts and tooling
+
+Written 2026-12-30, grouped at the owner's request. Exact edits:
+
+1. `scripts/sonar/sonar-project.properties`: `sonar.coverage.jacoco.xmlReportPaths=jacoco-reports/*.xml` replaces the
+   six named reports (CRLF kept). The build writes nine; `attachment-spring-boot-starter`, `html-sanitizer-lib` and
+   `platform-commons` are not imported today. ADR-010 (`scripts/sonar`): "lists the reports it imports" becomes "takes
+   every report of that folder by one pattern" (drift: `Verified`, no `History`).
+2. `scripts/clean.bat`: the 19 named `target` folders become a loop over the folders that hold a `pom.xml` (ASCII).
+3. `.gitignore`: the 19 module `target` lines become `/*/target/`.
+4. `.claude/nav/scripts/check-module-lists.sh`: also fails when the "Module Layout" tree of `CLAUDE.md` misses a module
+   of `pom.xml`; header and messages say so.
+5. `scripts/build-and-test/run.sh` header and `.claude/rules/scripts.md`: the unit modules are no longer named
+   ("every module that has unit tests"); four and five are named today, eight have them.
+6. `scripts/ci/dagu/ci.yaml` `shellcheck` step: `find . -name '*.sh'` without `node_modules` and `target` replaces the
+   five named folders; the 13 scripts outside them pass at error severity today.
+7. New `docs/architecture/scripts/generated-files.sh` prints the files the map generator writes (model, embed index,
+   map, ADR index, pointer `DECISIONS.md` by their marker). `architecture-doc.sh`,
+   `check-architecture-model-freshness.sh` and `scripts/ci/run.sh` read it; `ci.sh` then copies back the embed index and
+   the pointer files too.
+8. `.claude/nav/rules-loading.md` "What lives in `.claude/rules/` today" (part of node 14.6): the hand list of rule
+   files goes (five are missing); one sentence says each file's `paths:` names what loads it.
+9. Memory note on Sonar coverage of `platform-commons`: removed after check 3 below.
+
+Checks: (1) `check-module-lists.sh` passes, and fails on a scratch copy with one module taken out of the tree;
+(2) `bash -n` and shellcheck on the changed scripts, in the CI container; (3) one `bash scripts/sonar.sh --no-gate`:
+the log imports nine reports; (4) the map is rebuilt, which runs the new list. Not checked here: `clean.bat` (needs
+Windows) and the copy-back of `ci.sh` (the full CI run at the closing of the task).
+
 ## Findings
 
 ### Step 1: Scripts that destroy data or report false success (G4)
@@ -2963,9 +3147,9 @@ Approval Rule keep their exact strength ("never", "only", "every"); the target i
 be reached; a rule that a hook or script could enforce is flagged, not moved.
 
 ## Operational notes
-- token_cost_review: 10420848
+- token_cost_review: 10885860
 - token_cost_research: n/a
-- token_cost_verification: n/a
+- token_cost_verification: 88930
 - review_signal_ratio: n/a
 - context_loading_task_type: Bug fix, single module
 - context_loading_consulted: yes
@@ -2976,7 +3160,7 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - haiku_decomposition_used: n/a
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
-- adrs_referenced: ADR-003 (.claude), ADR-004 (scripts/sonar), ADR-007 (integration-tests), ADR-013 (scripts), ADR-014 (scripts/ci), ADR-020 (docs/architecture/scripts), ADR-001 (scripts/sonar), ADR-010 (scripts/sonar), ADR-006 (integration-tests), ADR-001 (playwright), ADR-002 (playwright), ADR-004 (playwright), ADR-005 (playwright), ADR-067 (marketplace-app), ADR-095 (marketplace-app), ADR-008 (integration-tests), ADR-006 (platform-commons), ADR-002 (.claude), ADR-006 (.claude), ADR-008 (.claude), ADR-009 (.claude), ADR-004 (.claude), ADR-013 (scripts/ci), ADR-010 (.claude), ADR-011 (.claude), ADR-038 (docs/architecture/scripts), ADR-003 (scripts/ci), ADR-010 (scripts/ci), ADR-009 (scripts/ci), ADR-035 (platform-commons), ADR-002 (contact-spring-boot-starter)
+- adrs_referenced: ADR-002 (platform-commons), ADR-003 (platform-commons), ADR-003 (.claude), ADR-004 (scripts/sonar), ADR-007 (integration-tests), ADR-013 (scripts), ADR-014 (scripts/ci), ADR-020 (docs/architecture/scripts), ADR-001 (scripts/sonar), ADR-010 (scripts/sonar), ADR-006 (integration-tests), ADR-001 (playwright), ADR-002 (playwright), ADR-004 (playwright), ADR-005 (playwright), ADR-067 (marketplace-app), ADR-095 (marketplace-app), ADR-008 (integration-tests), ADR-006 (platform-commons), ADR-002 (.claude), ADR-006 (.claude), ADR-008 (.claude), ADR-009 (.claude), ADR-004 (.claude), ADR-013 (scripts/ci), ADR-010 (.claude), ADR-011 (.claude), ADR-038 (docs/architecture/scripts), ADR-003 (scripts/ci), ADR-010 (scripts/ci), ADR-009 (scripts/ci), ADR-035 (platform-commons), ADR-002 (contact-spring-boot-starter)
 
 ### Agent calls
 - plan review of step 1 | subagent_type=plan-approval-reviewer | tokens=210240 | tool_uses=144 | duration_s=861 | mode=foreground | batch=solo
@@ -3052,6 +3236,11 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - review of the step 14.2.2 batches 8 to 11 plan | subagent_type=plan-approval-reviewer | tokens=185369 | tool_uses=193 | duration_s=n/a | mode=background | batch=solo
 - the same review, sent back to finish check 6 | subagent_type=plan-approval-reviewer | tokens=344520 | tool_uses=107 | duration_s=409 | mode=background | batch=solo
 - apply the node 14.2.2 batches 8 to 11 edits | subagent_type=haiku-worker | tokens=71314 | tool_uses=22 | duration_s=91 | mode=foreground | batch=solo
+- review of the step 14.2.3 plan | subagent_type=plan-approval-reviewer | tokens=239210 | tool_uses=51 | duration_s=551 | mode=background | batch=solo
+- apply the node 14.2.3 edits | subagent_type=haiku-worker | tokens=78446 | tool_uses=18 | duration_s=103 | mode=foreground | batch=solo
+- independent check of the node 14.2.3 READMEs | subagent_type=haiku-worker | tokens=88930 | tool_uses=12 | duration_s=n/a | mode=foreground | batch=solo
+- review of the step 14.2.4 decisions | subagent_type=plan-approval-reviewer | tokens=225802 | tool_uses=136 | duration_s=62 | mode=background | batch=solo
+- apply the node 14.2.4 edits | subagent_type=haiku-worker | tokens=125764 | tool_uses=49 | duration_s=112 | mode=background | batch=solo
 
 ### Script/command runs
 - docs/architecture/scripts/generate-architecture-model.sh, step 8 | duration_s=n/a | mode=background | result=pass
@@ -3140,11 +3329,12 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - docs/architecture/architecture-doc.sh --no-screenshot (14.2.2 batch 1) | duration_s=383 | mode=background | result=pass
 - docs/architecture/architecture-doc.sh --no-screenshot (14.2.2 batch 3) | duration_s=381 | mode=background | result=pass
 - docs/architecture/architecture-doc.sh --no-screenshot (14.2.2 batches 4 to 7) | duration_s=n/a | mode=background | result=pass
+- docs/architecture/architecture-doc.sh (14.2.3, with screenshots) | duration_s=n/a | mode=background | result=pass
 
 ### Commands used
-- /record-decision | uses=11 | failed=0 | note=n/a
+- /record-decision | uses=13 | failed=0 | note=n/a
 - /update-config | uses=1 | failed=0 | note=its pipe-test-first order caught a broken JSON output before wiring
-- /review-plan | uses=29 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass; step 9: stale places were missed and a wording left the hand-run tests out; step 10: the rule left splitting a long script out; step 11: the name covered the pages only while the tested code is shared with the command-line runner, and the stage log would not have named the failing file
+- /review-plan | uses=30 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass; step 9: stale places were missed and a wording left the hand-run tests out; step 10: the rule left splitting a long script out; step 11: the name covered the pages only while the tested code is shared with the command-line runner, and the stage log would not have named the failing file
 - /tighten-ai | uses=1 | failed=0 | note=rules file 366 lines to 240; a second independent pass still found 8 places where shortening changed a requirement
 - /doctor | uses=2 | failed=0 | note=prompt-audit found an inverted rule headline and an example that broke its own rule
 
@@ -3191,3 +3381,5 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - review | scope=node 14.2.2 batch 3, the contact rules file's class list and table descriptions give way to a pointer, comment fixes | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=3 | rejected=0 | corrected=0 | level=n/a
 - review | scope=node 14.2.2 batches 4 to 7, the provider-profile, feedback, taxon and auth rules files' class lists and table descriptions give way to a pointer and table names, with comment fixes | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=1 | rejected=0 | corrected=0 | level=n/a
 - review | scope=improvement-285 node 14.2.2 last group (class lists out of rules files) | in_scope=6 | covered=5 | not_covered=1 | not_covered_list=check 6 in part (the 2696 line-count baseline needs git history and nothing may be run) | confirmed=8 | rejected=0 | corrected=0 | level=n/a
+- review | scope=improvement-285 node 14.2.3, type lists of three READMEs give way to list-classes.sh | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=6 | rejected=0 | corrected=0 | level=n/a
+- review | scope=remove the class-listing command, bring module READMEs to the README standard, format READMEs in the architecture map | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=8 | rejected=0 | corrected=0 | level=n/a

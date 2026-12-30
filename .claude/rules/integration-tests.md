@@ -91,12 +91,8 @@ would mask real cross-module schema-compatibility regressions that a test agains
 ## What it owns
 
 What each class does is its class comment; no list of classes is kept here. Before adding a class or looking for
-one, print the list from the code, the shared scaffolding by the first line and the test classes by the second:
-
-    bash .claude/nav/scripts/list-classes.sh integration-tests
-    bash .claude/nav/scripts/list-classes.sh integration-tests --tests
-
-Without a shell, search this module's sources for the class comments.
+one, search this module's sources for the class comments: the shared scaffolding is under `src/main`, the test
+classes under `src/test`.
 
 ---
 

@@ -1,7 +1,7 @@
 # .claude/nav/scripts/
 
-The code of the navigation layer: what builds and checks its files and the command tables, and what prints from the
-sources on demand what no file stores. What the files are and how they are used:
+The code of the navigation layer: what builds and checks its files and the command tables. What the files are and how
+they are used:
 [`.claude/nav/README.md`](../README.md).
 
 ## Flow
@@ -14,7 +14,6 @@ bash .claude/nav/scripts/check-flows-completeness.sh
 bash .claude/nav/scripts/check-hardcoded-counts.sh
 bash .claude/nav/scripts/check-module-lists.sh
 bash .claude/nav/scripts/generate-command-tables.sh [--check]
-bash .claude/nav/scripts/list-classes.sh <module> [--tests]
 node .claude/nav/scripts/md-to-decisions-json.js <module> [<module> ...]
 node .claude/nav/scripts/md-to-decisions-json.js --stdout <module>
 node .claude/nav/scripts/md-to-decisions-json.js --extract <module> <ADR-NNN>[,<ADR-NNN>...]
@@ -47,7 +46,6 @@ flowchart TD
     GAM["docs/architecture/scripts/generate-architecture-model.sh"] --> G[generate-adr-index.sh]
     RD["/record-decision command"] --> G
     GAM -->|--with-adr-details| M["md-to-decisions-json.js --stdout"]
-    RR["module rules files and READMEs"] --> LC[list-classes.sh]
     AD["docs/architecture/architecture-doc.sh"] --> CT[generate-command-tables.sh]
     CI -->|--check| CT
 ```

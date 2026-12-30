@@ -10,8 +10,8 @@ hand-authored -- a marker wrapping more than one bold-led paragraph (e.g.
 
 | Key | Source | Description |
 |---|---|---|
-| `hook-glossary` | `.claude/rules/platform-commons.md:45` | What is a Hook? |
+| `hook-glossary` | `.claude/rules/platform-commons.md:44` | What is a Hook? |
 | `port-glossary` | `.claude/rules/platform-commons.md:38` | What is a Port? |
 | `spi-glossary` | `.claude/rules/platform-commons.md:28` | What is SPI? |
-| `spi-implementation-rules` | `.claude/rules/platform-commons.md:128` | Port Implementation (`*PortImpl`, `Default*Port`):; Hook Implementation (`*HookImpl`): |
-| `why-port-hook-glossary` | `.claude/rules/platform-commons.md:53` | Why use Port/Hook? |
+| `spi-implementation-rules` | `.claude/rules/platform-commons.md:127` | Port Implementation (`*PortImpl`, `Default*Port`):; Hook Implementation (`*HookImpl`): |
+| `why-port-hook-glossary` | `.claude/rules/platform-commons.md:52` | Why use Port/Hook? |

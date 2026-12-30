@@ -19,11 +19,8 @@ lookup services live in one flat `org.ost.orchestrator.services` (no per-domain 
 `*Hook` SPI implementations and the forwarder SPIs live in `org.ost.orchestrator.spi`; `org.ost.orchestrator.cache` holds everything about caching public content; `org.ost.orchestrator.config` holds the autoconfiguration and the settings it binds; `org.ost.orchestrator.util` holds plain classes that are not services (no Spring annotation, their instances, if any, are declared in `OrchestratorAutoConfiguration`); `org.ost.orchestrator.exception` holds the exception types that the services of this module throw (plain classes, no Spring annotation).
 
 What each class does is its class comment; no list of classes is kept here. Before adding a class or looking for
-one, print the list from the code, with the implementors and users of every interface of `spi`:
-
-    bash .claude/nav/scripts/list-classes.sh marketplace-orchestrator
-
-Without a shell, search this module's sources for the class comments and every module for `implements <Interface>`.
+one, search this module's sources for the class comments, and every module for `implements <Interface>` to find who
+implements an interface of `spi`.
 
 ### Forwarder SPI pattern
 

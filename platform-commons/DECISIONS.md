@@ -303,18 +303,19 @@ all i18n and UI contracts live in `marketplace-app`; storage lives in `attachmen
 ## ADR-002: Package semantics — api vs spi vs dto
 **Status:** Accepted
 
+**Verified:** 2026-12-30
+
 **Context:** Without a clear split, a reader opening `audit.spi` could find both callable service
-facades and passive marker types — two very different things demanding different implementation strategies.
+facades and passive data contracts — two very different things demanding different implementation strategies.
 
 **Decision:** Each sub-package has a distinct role:
-- `*.api` — contracts that **marketplace places on its own classes** so the starter can read them
-  (marker interfaces, annotations). Only `audit.*` has an `api` package.
+- `*.api` — contracts a data class implements so a starter can read it. Only `audit.*` has an `api` package.
 - `*.spi` — **extension-point interfaces** declaring a callback boundary between modules.
 - `*.dto` — **pure data carriers** with no behavior, named with `Dto` suffix.
 
 **Consequences:**
 - Do not add behavior to `*.dto` classes.
-- Do not add Spring annotations to `*.api` markers.
+- Do not add Spring annotations to `*.api` interfaces.
 - Do not put data records in `*.spi`.
 
 ---
@@ -323,7 +324,7 @@ facades and passive marker types — two very different things demanding differe
 **Status:** Accepted
 
 **Applied:** 1
-**Verified:** 2026-12-03
+**Verified:** 2026-12-30
 
 **Context:** The initial 7-suffix convention (`*Extension`, `*Consumer`, `*Provider`, `*Resolver`,
 `*Checker`, `*Binding`) created too many distinctions with no practical difference in implementation
@@ -333,14 +334,11 @@ strategy.
 
 | Suffix | Caller → Implementor | Semantic role |
 |--------|---------------------|---------------|
-| `*Port` | marketplace → starter | Service facade: marketplace issues commands/queries to the starter |
-| `*Hook` | starter → marketplace | Starter calls back for domain data, events, or UI contributions |
+| `*Port` | `marketplace-orchestrator` or a starter → the implementing starter | Service facade: the caller issues commands/queries to the starter |
+| `*Hook` | starter → `marketplace-orchestrator` or `marketplace-app` | Starter calls back for domain data or events |
 
-Current `*Port` interfaces: `AuditPort`, `AttachmentPort`, `AttachmentAuditPort`, `UserPort`,
-`UserAccountPort`, `UserAuthorizationPort`, `UserPreferencesPort`, `UserIdentityPort`, `AdvertisementPort`, `TaxonPort`,
-`ProviderProfilePort`, `ApiKeyPort`, `ContactPort`, `FeedbackPort`, `PromotionPlacementPort`.
-Current `*Hook` interfaces: `CurrentActorHook`, `AuditDomainHook`, `AuditActivityEnrichHook`,
-`UserSettingsChangedHook`.
+Which interfaces exist is not listed here: they are the `*Port` and `*Hook` interfaces of `platform-commons`; the
+SPI page of the architecture map shows their implementors and callers.
 
 **Consequences:**
 - New suffixes require a DECISIONS.md entry. Existing suffixes must not be repurposed.

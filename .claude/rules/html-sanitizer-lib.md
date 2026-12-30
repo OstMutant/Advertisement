@@ -4,12 +4,8 @@ paths: ["html-sanitizer-lib/**"]
 
 ## html-sanitizer-lib
 
-Plain Java library, no Spring Boot autoconfiguration, no domain knowledge — mirrors `query-lib`'s
-shape. Provides `HtmlSanitizer.sanitize(html, maxVisibleTextLength)` and
-`HtmlSanitizer.sanitizeRequired(html, maxVisibleTextLength)` (`org.ost.sanitizer.HtmlSanitizer`), used by
-`advertisement-spring-boot-starter`'s `AdvertisementService`, `feedback-spring-boot-starter`'s
-`FeedbackService` and `provider-profile-spring-boot-starter`'s `ProviderProfileService` to
-sanitize rich-text input and enforce a visible-text-length cap, as a single shared implementation.
+Plain Java library, no Spring Boot autoconfiguration, no domain knowledge — mirrors `query-lib`'s shape.
+It is the one shared sanitizer of rich-text input for the starters; what its methods do is their comments.
 
 ---
 

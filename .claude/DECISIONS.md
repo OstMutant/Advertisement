@@ -60,6 +60,8 @@ Windows drive mount).
 
 **Status:** Accepted
 
+**Verified:** 2026-12-30
+
 **Applied:** 1
 
 **Context:** The tables of `.claude/commands/README.md` were kept by hand: a row per command with a description its own file already held, and use counts added at every task closing, which had drifted from the task files. The owner wants the tables visible in the file and filled from their sources.
@@ -72,12 +74,12 @@ Windows drive mount).
 - A count line without both numbers stops the script with its file and line, and a mistyped name shows as a row of its own until it is fixed. A block under another heading, or never written, still counts as zero without a message.
 
 **Rejected alternatives:**
-- Printing the table on demand, as the class list is (ADR-008): the table would not be visible in the file; the staleness that record names is caught by the CI check.
+- Printing the table on demand: the table would not be visible in the file; a stale generated table is caught by the CI check.
 - Writing it from the architecture map generator and copying it back, as the ADR index is (ADR-013 in `scripts/ci`, which dropped a drift check for that): a partly hand-written README copied back from a container would overwrite hand edits, so the stage checks it.
 
 ---
 
-## ADR-008: A module's classes are listed from its sources on demand, not by hand
+## ADR-008: A module's classes are not listed by hand; each class comment says what it does
 
 **Status:** Accepted
 
@@ -87,17 +89,17 @@ Windows drive mount).
 
 **Context:** The rules file and the README of `marketplace-orchestrator` listed its classes by hand, each with a description. Every new class needed a second entry; classes went missing and a description contradicted the code, while each class already said what it does in its own comment. The READMEs of `integration-tests` and `query-lib` kept such lists too. Some starter rules files point to the architecture map instead of a list, but its module entry names only services, entities and contracts, not every type.
 
-**Decision:** No module's rules file keeps a hand-written list of its classes, and neither do the READMEs of `marketplace-orchestrator`, `integration-tests` and `query-lib`: what a class does is its class comment. Where such a list was, the file points to the script; the rules files of the `advertisement`, `attachment`, `audit` and `user` starters point to the architecture map instead. `.claude/nav/scripts/list-classes.sh <module>` prints a module's classes with their comments (`--tests` prints its test sources instead), and under an interface of a `spi` package its implementors and users; it stores nothing, and reads a comment through the same function as the architecture map. The rules file keeps what spans several classes: constraints and patterns.
+**Decision:** No module's rules file keeps a hand-written list of its classes, and neither do the READMEs of `marketplace-orchestrator`, `integration-tests`, `query-lib`, `platform-commons`, `marketplace-app` and `html-sanitizer-lib`: what a class does is its class comment. No script prints such a list either: a reader or an agent searches the sources. The rules files of the `advertisement`, `attachment`, `audit` and `user` starters point to the architecture map instead. The rules file keeps what spans several classes: constraints and patterns.
 
-Not yet done: the type lists of the `platform-commons` README, of the "Key packages" table of the `marketplace-app` README and of the `html-sanitizer-lib` README are still written by hand.
+**Consequences:** Finding every type of a module, or who implements an interface, is a search of the sources.
 
-**Consequences:** The list enters an agent's context only when the script is run; an agent without a shell searches the sources.
-
-**Rejected alternatives:** A hook that adds the listing whenever a module file is read (loads it on every touch). A listing file of its own generated into the repository (stale between runs). Class tables written into a README by a script from the class comments (a second copy of each comment).
+**Rejected alternatives:** A hook that adds the listing whenever a module file is read (loads it on every touch). A listing file of its own generated into the repository (stale between runs). Class tables written into a README by a script from the class comments (a second copy of each comment). A script that prints the list on demand (the owner does not need it).
 
 **History:**
 - 2026-12-30: was only `marketplace-orchestrator` without a hand-written class list; now also the READMEs of `integration-tests` and `query-lib`, and the script lists test sources; reason: the `integration-tests` tables fell behind the code.
 - 2026-12-30: was rules files of modules other than `marketplace-orchestrator` still listing classes by hand; now no rules file does; reason: each such list was a second copy of the class comments.
+- 2026-12-30: was the type lists of the `platform-commons`, `marketplace-app` and `html-sanitizer-lib` READMEs still written by hand; now they point to the script; reason: the `platform-commons` one fell behind the code.
+- 2026-12-30: was the files pointed to `list-classes.sh`; now the script and the pointers are gone; reason: the owner does not need the command.
 
 ---
 

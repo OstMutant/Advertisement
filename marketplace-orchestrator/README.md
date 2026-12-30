@@ -23,7 +23,6 @@ allowed to perform directly against multiple domain `*Port`s.
   module free of any Vaadin/UI-shell dependency.
 - **No SPI/Port implementation of its own** — this module composes results from the domain
   starters' own `*Port`s, it never implements one.
-- Each class says what it does in its class comment: `bash .claude/nav/scripts/list-classes.sh marketplace-orchestrator` prints them.
 
 ## Dependencies
 
