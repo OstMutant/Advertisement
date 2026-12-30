@@ -12,24 +12,19 @@ Java package root: `org.ost.promotion`
 
 ## What it owns
 
-- `PromotionPlacementRepository` — bespoke `JdbcClient` queries over `promotion_placement` (the promoted
-  rows of an entity type for every reason known to this version, delete the rows of a reason missing
-  from a set, insert the missing ones, delete one row); there is no trivial save or find, so no entity class and no
-  `CrudRepository`
-- `PromotionPlacementService` — reads and the three writes, each write in one transaction
-- `PromotionPlacementPortImpl` — implements `PromotionPlacementPort`; thin delegation to
-  `PromotionPlacementService`
+What each class does is its class comment; no list of classes is kept here. Before adding a class or looking for
+one, print the list from the code:
 
-**Autoconfiguration entry point:** `PromotionAutoConfiguration`
+    bash .claude/nav/scripts/list-classes.sh promotion-spring-boot-starter
+
+Without a shell, search this module's sources for the class comments.
 
 ---
 
 ## Schema
 
 Liquibase changelog: `db/promotion-changelog/promotion-changelog-master.xml`
-Table: `promotion_placement` (one row per promoted entity and reason, enforced by the unique
-`idx_promotion_placement_entity_reason` index; a row exists while the entry is promoted, and its writer
-removes the row when it no longer is)
+Table: `promotion_placement`
 
 ---
 
@@ -42,6 +37,8 @@ removes the row when it no longer is)
 - Each reason has exactly one writer; every write is scoped to one reason, so replacing the rows of
   one reason never touches another's. An empty set given to a replace removes every row of that
   reason, so callers do not guard against it.
+- A placement has no period: the writer of its reason adds the row while the entry is promoted and removes it when it
+  stops.
 - `PromotionAutoConfiguration` declares `@EnableJdbcRepositories` like every starter that ships a
   repository, although there is no `CrudRepository` here: the shared test auto-configuration always
   loads Spring Data JDBC and needs the base package.
