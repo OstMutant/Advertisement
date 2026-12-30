@@ -12,25 +12,19 @@ Java package root: `org.ost.contact`
 
 ## What it owns
 
-- `ContactInfo` entity (`contact_info` — phone/telegram/viber for an owning entity) +
-  `ContactView` entity (`contact_view` — append-only reveal/click log; the monthly count reads only rows whose revealed value equals the channel's current value, and rows older than the retention are purged on a schedule)
-- `ContactRepository` — bespoke `JdbcClient` queries (`findByEntity`, `recordView`,
-  `countViewsThisMonth`, `deleteViewsOlderThan`, `deleteByEntity`); trivial CRUD delegates to
-  `ContactInfoCrudRepository`/`ContactViewCrudRepository`
-- `ContactService` — `find`/`save` (upsert keyed by `(entityType, entityId)`, there is no
-  caller-known `id` to key on directly), `recordView`, `countViewsThisMonth`, `cleanup` (purge by age), `delete`
-- `ContactPortImpl` — implements `ContactPort`; thin delegation to `ContactService`
+What each class does is its class comment; no list of classes is kept here. Before adding a class or looking for
+one, print the list from the code:
 
-**Autoconfiguration entry point:** `ContactAutoConfiguration`
+    bash .claude/nav/scripts/list-classes.sh contact-spring-boot-starter
+
+Without a shell, search this module's sources for the class comments.
 
 ---
 
 ## Schema
 
 Liquibase changelog: `db/contact-changelog/contact-changelog-master.xml`
-Tables: `contact_info` (at most one row per `(entity_type, entity_id)`, enforced by the unique
-`idx_contact_info_entity` index), `contact_view` (append-only, one row per reveal/click, read via a
-`GROUP BY channel` monthly aggregate counting only rows whose `revealed_value` equals the channel's current value in `contact_info` — `idx_contact_view_entity`; rows older than the retention are purged on a schedule)
+Tables: `contact_info`, `contact_view`
 
 ---
 
@@ -44,6 +38,9 @@ Tables: `contact_info` (at most one row per `(entity_type, entity_id)`, enforced
   `advertisement-spring-boot-starter`.
 - `ContactRepository.save` translates Spring Data JDBC's `OptimisticLockingFailureException` into
   `StaleWriteException` on a stale `version`.
+- A reveal is counted only while its `revealed_value` equals that channel's current value in the `contact_info` row of
+  the same entity, so a reveal recorded against an advertisement is stored but not counted; a caller of `recordView`
+  passes the value it showed.
 - `ContactPortImpl` is pure delegation — no business logic inside the port.
 - Split out as its own bounded context rather than folded into
   `provider-profile-spring-boot-starter`/`advertisement-spring-boot-starter` (the same reasoning

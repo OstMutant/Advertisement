@@ -101,7 +101,7 @@ join CI.
    ├─ 14.1 The command tables of the commands README are written by a script from command and task files   ✅ 2026-12-29: tables written by script, checked in CI; ADR-009 (.claude); the CI line waits for the closing run
    ├─ 14.2 Hand class lists go, after 13: READMEs and rules files point to list-classes.sh   ◐ 1 of 3
    │  ├─ 14.2.1 The class lists of the integration-tests and query-lib READMEs give way to list-classes.sh   ✅ 2026-12-30: both point to the script, which lists test sources with --tests; 7 class comments; ADR-008 (.claude) changed
-   │  ├─ 14.2.2 Rules files: class lists become a pointer to list-classes.sh, one module per batch (11 files)   ◐ 2 of 11
+   │  ├─ 14.2.2 Rules files: class lists become a pointer to list-classes.sh, one module per batch (11 files)   ◐ 3 of 11
    │  └─ 14.2.3 The type lists of the platform-commons README and of marketplace-app's "Key packages" table   ⬜
    ├─ 14.3 Module lists (Sonar settings, clean.bat, .gitignore, CLAUDE.md, header of run.sh) come from pom.xml or one pattern   ⬜
    ├─ 14.4 Hand tables of the map generator are read from the code   ⬜
@@ -117,12 +117,12 @@ possibly, the project memory.
 
 ### State
 - Branch `feature/marketplace-features-2`. Nodes 1 to 13 are done and committed (`git log @{u}..` lists what is
-  not pushed). Node 14.2.1 and batches 1 and 2 of node 14.2.2 are done.
+  not pushed). Node 14.2.1 and batches 1 to 3 of node 14.2.2 are done.
 - Last full run: unit 1541, integration 1730, no failure. Last browser run (node 4): 99 of 99.
 - The CI line that checks the command tables has not run yet; the closing CI run proves it.
 
 ### Next
-- Node 14.2.2, batch 3 of 11 (the contact rules file, no plan yet), then the other batches, 14.2.3 and the rest of 14 ("Approach" holds what the owner already chose).
+- Node 14.2.2, batch 4 of 11 (the provider-profile rules file, no plan yet), then the other batches, 14.2.3 and the rest of 14 ("Approach" holds what the owner already chose).
   "Batch 7.3 run" lists the points of `.claude/rules.md` that wait for the owner.
 - Closing: a full `bash scripts/ci.sh`, `/code-review` and `/deep-review` once for the whole task (none has run), then
   `.claude/rules/backlog-tasks.md` "Closing a task".
@@ -2394,6 +2394,75 @@ rebuild: the map does not hold the rules files. `git add`, no commit.
 **Bookkeeping** (main thread, part of this batch). Node 14.2.2 gets "◐ 2 of 11"; in "Resume here" the "State" line names
 batches 1 and 2 and "Next" names batch 3; the operational notes get the agent call.
 
+### Batch 14.2.2, 3 of 11: the contact rules file (own approval)
+
+Written 2026-12-30; changed the same day by a plan review (3 findings, all taken). Approved and applied 2026-12-30.
+
+**Facts of what goes.** The classes and their roles are in the class comments, except two: `ContactInfo` does not say it
+holds phone, Telegram and Viber, and `ContactView` says "only inserted" although the retention cleanup deletes old rows.
+What the methods do is in their names and Javadoc; the Javadoc of `ContactPort.countViewsThisMonth` lacks that only
+reveals of the current value are counted, so F adds it. Why `save` looks the row up first is in the module README. The
+tables are described by their `remarks` and indexes. The counting rule binds every caller of `recordView`, whose value
+parameter may be null, so it goes under "Key constraints" too. No `remarks` is edited.
+
+**Exact edits** (`haiku-worker`).
+
+A. `.claude/rules/contact-spring-boot-starter.md`, under "What it owns": the four points and the "Autoconfiguration
+entry point" line become:
+
+````markdown
+What each class does is its class comment; no list of classes is kept here. Before adding a class or looking for
+one, print the list from the code:
+
+    bash .claude/nav/scripts/list-classes.sh contact-spring-boot-starter
+
+Without a shell, search this module's sources for the class comments.
+````
+
+B. The same file, under "Schema": the text from "Tables:" to the end of the section becomes the one line
+"Tables: `contact_info`, `contact_view`".
+
+C. The same file, under "Key constraints", after the point about `ContactRepository.save`, a new point:
+
+````markdown
+- A reveal is counted only while its `revealed_value` equals that channel's current value in the `contact_info` row of
+  the same entity, so a reveal recorded against an advertisement is stored but not counted; a caller of `recordView`
+  passes the value it showed.
+````
+
+D. Class comment of `ContactInfo`: `/** The phone, Telegram and Viber of an owning entity: at most one row per entity (a PROVIDER_PROFILE), no FK, resolved only via ContactPort. */`
+
+E. Class comment of `ContactView`: `/** One reveal/click event of a contact channel: never updated, and deleted only by the retention cleanup. */`
+
+F. Three comments of `ContactPort` (`platform-commons`).
+
+````java
+/**
+ * Owns contact_info (phone/telegram/viber attached to an owning entity; only PROVIDER_PROFILE owns contacts) and
+ * contact_view (reveal/click events, never updated, deleted only by the retention cleanup), generic over the owning
+ * entity. No knowledge of provider-profile or advertisement internals. Implementation lives in
+ * contact-spring-boot-starter.
+ */
+
+/** Reveal counts per channel for the current calendar month, counting only reveals that showed the current value
+ *  in the same entity's {@code contact_info}; a channel with none is omitted. */
+
+/** Deletes the {@code contact_info} row for this entity, if any; the {@code contact_view} history is not touched. */
+````
+
+**Proof.** The listing prints every class of the module with a comment; the diff of the Java files holds comment lines
+only; then `bash docs/architecture/architecture-doc.sh --no-screenshot` (the map shows the entity comments). No build or
+tests: no code line changes, the closing CI run compiles it. `git add`, no commit.
+
+**Bookkeeping** (main thread, part of this batch). Node 14.2.2 gets "◐ 3 of 11"; in "Resume here" the "State" line names
+batches 1 to 3 and "Next" names batch 4; the operational notes get the agent call and the map run.
+
+**Found, not part of this step.** The `remarks` of `contact_view` and of its `created_at` column say "only inserted" and
+"write-only" although the retention cleanup deletes old rows. An edited `remarks` costs a database reset, so it waits for
+the next schema change of this module. ADR-002 (contact-spring-boot-starter) says a reveal on an advertisement is
+"counted per advertisement", but the count query needs a `contact_info` row, which an advertisement never has; whether
+the record or the query is wrong is the owner's question.
+
 ## Findings
 
 ### Step 1: Scripts that destroy data or report false success (G4)
@@ -2650,7 +2719,7 @@ Approval Rule keep their exact strength ("never", "only", "every"); the target i
 be reached; a rule that a hook or script could enforce is flagged, not moved.
 
 ## Operational notes
-- token_cost_review: 9369136
+- token_cost_review: 9619947
 - token_cost_research: n/a
 - token_cost_verification: n/a
 - review_signal_ratio: n/a
@@ -2663,7 +2732,7 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - haiku_decomposition_used: n/a
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
-- adrs_referenced: ADR-003 (.claude), ADR-004 (scripts/sonar), ADR-007 (integration-tests), ADR-013 (scripts), ADR-014 (scripts/ci), ADR-020 (docs/architecture/scripts), ADR-001 (scripts/sonar), ADR-010 (scripts/sonar), ADR-006 (integration-tests), ADR-001 (playwright), ADR-002 (playwright), ADR-004 (playwright), ADR-005 (playwright), ADR-067 (marketplace-app), ADR-095 (marketplace-app), ADR-008 (integration-tests), ADR-006 (platform-commons), ADR-002 (.claude), ADR-006 (.claude), ADR-008 (.claude), ADR-009 (.claude), ADR-004 (.claude), ADR-013 (scripts/ci), ADR-010 (.claude), ADR-011 (.claude), ADR-038 (docs/architecture/scripts), ADR-003 (scripts/ci), ADR-010 (scripts/ci), ADR-009 (scripts/ci), ADR-035 (platform-commons)
+- adrs_referenced: ADR-003 (.claude), ADR-004 (scripts/sonar), ADR-007 (integration-tests), ADR-013 (scripts), ADR-014 (scripts/ci), ADR-020 (docs/architecture/scripts), ADR-001 (scripts/sonar), ADR-010 (scripts/sonar), ADR-006 (integration-tests), ADR-001 (playwright), ADR-002 (playwright), ADR-004 (playwright), ADR-005 (playwright), ADR-067 (marketplace-app), ADR-095 (marketplace-app), ADR-008 (integration-tests), ADR-006 (platform-commons), ADR-002 (.claude), ADR-006 (.claude), ADR-008 (.claude), ADR-009 (.claude), ADR-004 (.claude), ADR-013 (scripts/ci), ADR-010 (.claude), ADR-011 (.claude), ADR-038 (docs/architecture/scripts), ADR-003 (scripts/ci), ADR-010 (scripts/ci), ADR-009 (scripts/ci), ADR-035 (platform-commons), ADR-002 (contact-spring-boot-starter)
 
 ### Agent calls
 - plan review of step 1 | subagent_type=plan-approval-reviewer | tokens=210240 | tool_uses=144 | duration_s=861 | mode=foreground | batch=solo
@@ -2731,6 +2800,8 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - apply the node 14.2.2 batch 1 edits | subagent_type=haiku-worker | tokens=46573 | tool_uses=5 | duration_s=29 | mode=foreground | batch=solo
 - review of the step 14.2.2 batch 2 plan | subagent_type=plan-approval-reviewer | tokens=221228 | tool_uses=50 | duration_s=532 | mode=background | batch=solo
 - apply the node 14.2.2 batch 2 edits | subagent_type=haiku-worker | tokens=36050 | tool_uses=5 | duration_s=28 | mode=foreground | batch=solo
+- review of the step 14.2.2 batch 3 plan | subagent_type=plan-approval-reviewer | tokens=250811 | tool_uses=68 | duration_s=320 | mode=background | batch=solo
+- apply the node 14.2.2 batch 3 edits | subagent_type=haiku-worker | tokens=51484 | tool_uses=13 | duration_s=52 | mode=foreground | batch=solo
 - apply the step 13 edits | subagent_type=haiku-worker | tokens=48568 | tool_uses=13 | duration_s=30 | mode=foreground | batch=solo
 
 ### Script/command runs
@@ -2818,11 +2889,12 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - docs/architecture/architecture-doc.sh --no-screenshot (step 11) | duration_s=n/a | mode=background | result=pass
 - docs/architecture/architecture-doc.sh (14.2.1, with screenshots) | duration_s=501 | mode=background | result=pass
 - docs/architecture/architecture-doc.sh --no-screenshot (14.2.2 batch 1) | duration_s=383 | mode=background | result=pass
+- docs/architecture/architecture-doc.sh --no-screenshot (14.2.2 batch 3) | duration_s=381 | mode=background | result=pass
 
 ### Commands used
 - /record-decision | uses=10 | failed=0 | note=n/a
 - /update-config | uses=1 | failed=0 | note=its pipe-test-first order caught a broken JSON output before wiring
-- /review-plan | uses=26 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass; step 9: stale places were missed and a wording left the hand-run tests out; step 10: the rule left splitting a long script out; step 11: the name covered the pages only while the tested code is shared with the command-line runner, and the stage log would not have named the failing file
+- /review-plan | uses=27 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass; step 9: stale places were missed and a wording left the hand-run tests out; step 10: the rule left splitting a long script out; step 11: the name covered the pages only while the tested code is shared with the command-line runner, and the stage log would not have named the failing file
 - /tighten-ai | uses=1 | failed=0 | note=rules file 366 lines to 240; a second independent pass still found 8 places where shortening changed a requirement
 - /doctor | uses=2 | failed=0 | note=prompt-audit found an inverted rule headline and an example that broke its own rule
 
@@ -2866,3 +2938,4 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - review | scope=node 14.2.1, class lists of the integration-tests and query-lib READMEs give way to list-classes.sh | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=8 | rejected=0 | corrected=0 | level=n/a
 - review | scope=node 14.2.2 batch 1, the counter rules file class list becomes a pointer to list-classes.sh | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=3 | rejected=0 | corrected=0 | level=n/a
 - review | scope=node 14.2.2 batch 2, the promotion rules file's class list and table description give way to a pointer and the table name | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=3 | rejected=0 | corrected=0 | level=n/a
+- review | scope=node 14.2.2 batch 3, the contact rules file's class list and table descriptions give way to a pointer, comment fixes | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=3 | rejected=0 | corrected=0 | level=n/a
