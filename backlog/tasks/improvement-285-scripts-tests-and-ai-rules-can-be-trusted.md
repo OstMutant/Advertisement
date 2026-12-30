@@ -101,7 +101,7 @@ join CI.
    ├─ 14.1 The command tables of the commands README are written by a script from command and task files   ✅ 2026-12-29: tables written by script, checked in CI; ADR-009 (.claude); the CI line waits for the closing run
    ├─ 14.2 Hand class lists go, after 13: READMEs and rules files point to list-classes.sh   ◐ 1 of 3
    │  ├─ 14.2.1 The class lists of the integration-tests and query-lib READMEs give way to list-classes.sh   ✅ 2026-12-30: both point to the script, which lists test sources with --tests; 7 class comments; ADR-008 (.claude) changed
-   │  ├─ 14.2.2 Rules files: class lists become a pointer to list-classes.sh, one module per batch (11 files)   ⬜
+   │  ├─ 14.2.2 Rules files: class lists become a pointer to list-classes.sh, one module per batch (11 files)   ◐ 1 of 11
    │  └─ 14.2.3 The type lists of the platform-commons README and of marketplace-app's "Key packages" table   ⬜
    ├─ 14.3 Module lists (Sonar settings, clean.bat, .gitignore, CLAUDE.md, header of run.sh) come from pom.xml or one pattern   ⬜
    ├─ 14.4 Hand tables of the map generator are read from the code   ⬜
@@ -117,12 +117,12 @@ possibly, the project memory.
 
 ### State
 - Branch `feature/marketplace-features-2`. Nodes 1 to 13 are done and committed (`git log @{u}..` lists what is
-  not pushed). Node 14.2.1 is done and staged, not committed.
+  not pushed). Node 14.2.1 and batch 1 of node 14.2.2 are done.
 - Last full run: unit 1541, integration 1730, no failure. Last browser run (node 4): 99 of 99.
 - The CI line that checks the command tables has not run yet; the closing CI run proves it.
 
 ### Next
-- Node 14.2.2, then 14.2.3 and the rest of 14 ("Approach" holds what the owner already chose).
+- Node 14.2.2, batch 2 of 11 (the promotion rules file, no plan yet), then the other batches, 14.2.3 and the rest of 14 ("Approach" holds what the owner already chose).
   "Batch 7.3 run" lists the points of `.claude/rules.md` that wait for the owner.
 - Closing: a full `bash scripts/ci.sh`, `/code-review` and `/deep-review` once for the whole task (none has run), then
   `.claude/rules/backlog-tasks.md` "Closing a task".
@@ -2184,7 +2184,7 @@ generated once, its diff reviewed; map descriptions of commands unchanged except
 ### Batch 14.2.1 (own approval): the class lists of two READMEs give way to list-classes.sh
 
 Written 2026-12-30; it replaces the reviewed plan for script-written tables, since the owner chose to remove the lists.
-Changed the same day by a plan review (8 findings, 7 taken). Approved and applied 2026-12-30, staged.
+Changed the same day by a plan review (8 findings, 7 taken). Approved and applied 2026-12-30, committed.
 
 **Why.** `integration-tests/README.md` (a 137-row table and per-test tables of 15 classes) and `query-lib/README.md`
 keep class lists by hand, a second copy of the class comments. The `integration-tests` one fell behind: 22 of the 156
@@ -2300,6 +2300,57 @@ E. `.claude/nav/scripts/README.md`: the usage line gets ` [--tests]`; the diagra
 - The Java diff holds comment lines only; no build here, the full `ci.sh` at the close of the task compiles them.
 - `generate-adr-index.sh`, then `bash docs/architecture/architecture-doc.sh` (the map holds the READMEs).
 - `git add`, no commit; then node 14.2.1, "Resume here", the operational notes.
+
+### Batch 14.2.2, 1 of 11: the counter rules file (own approval)
+
+Written 2026-12-30; changed the same day by a plan review (3 findings, all taken). Approved and applied 2026-12-30.
+
+**Node design.** Item 9 of improvement-248 moved into node 14.2 whole, so a module batch covers every hand description
+of its rules file:
+- a class list gives way to the pointer the orchestrator rules file has;
+- a description of what a method does: what the method's comment lacks goes there;
+- a description of a table: what its Liquibase `remarks` lack goes there; the table names under "Schema" stay, as in the
+  already slimmed files;
+- a rule that spans classes and a "why" stay under "Key constraints".
+
+One module per batch, small ones first: counter, promotion, contact, provider-profile, feedback, taxon, auth,
+marketplace-mcp, marketplace-rest-api, integration-tests, marketplace-app. The last batch also updates the "Not yet
+done" sentence of ADR-008 (.claude) and runs the end checks of item 9: no rule file names a class or method that does
+not exist, the line count of the rule files before and after, `check-rule-path-globs.sh` if a `paths:` line changed.
+
+**Facts of the counter list.** All are in the class comments or on the classes themselves (annotations of
+`CounterAutoConfiguration`, the `implements` clause of `CounterPortImpl`, the exception `CounterService` throws), so no
+comment changes.
+
+**Exact edits** (`haiku-worker`).
+
+A. `.claude/rules/counter-spring-boot-starter.md`: the four points under "What it owns" become:
+
+````markdown
+What each class does is its class comment; no list of classes is kept here. Before adding a class or looking for
+one, print the list from the code:
+
+    bash .claude/nav/scripts/list-classes.sh counter-spring-boot-starter
+
+Without a shell, search this module's sources for the class comments.
+````
+
+B. `.claude/nav/scripts/README.md`: the three diagram lines that name who points to `list-classes.sh` (`RF`, `RQ`,
+`RM`) become one, so the diagram stays true for every later batch and keeps the script's node:
+
+```
+    RR["module rules files and READMEs"] --> LC[list-classes.sh]
+```
+
+**Proof.** The listing prints every class of the module with a comment; the diff holds that block and the diagram
+lines; then `bash docs/architecture/architecture-doc.sh --no-screenshot` (the map holds the scripts README). `git add`,
+no commit.
+
+**Bookkeeping** (main thread, part of this batch). Node 14.2.2 gets "◐ 1 of 11", "Resume here" names batch 2, the
+operational notes get the agent call.
+
+**Found, not part of this step.** The counter and promotion starters declare `@EnableJdbcRepositories` for a package
+with no Spring Data repository (found 2026-12-30; whether it is needed was not checked).
 
 ## Findings
 
@@ -2557,7 +2608,7 @@ Approval Rule keep their exact strength ("never", "only", "every"); the target i
 be reached; a rule that a hook or script could enforce is flagged, not moved.
 
 ## Operational notes
-- token_cost_review: 9002376
+- token_cost_review: 9147908
 - token_cost_research: n/a
 - token_cost_verification: n/a
 - review_signal_ratio: n/a
@@ -2634,6 +2685,8 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - review of the step 14.2 plan | subagent_type=plan-approval-reviewer | tokens=308429 | tool_uses=70 | duration_s=1062 | mode=background | batch=solo
 - review of the step 14.2 removal plan | subagent_type=plan-approval-reviewer | tokens=321468 | tool_uses=58 | duration_s=n/a | mode=background | batch=solo
 - apply the node 14.2.1 edits | subagent_type=haiku-worker | tokens=112779 | tool_uses=26 | duration_s=118 | mode=background | batch=solo
+- review of the step 14.2.2 batch 1 plan | subagent_type=plan-approval-reviewer | tokens=145532 | tool_uses=74 | duration_s=n/a | mode=background | batch=solo
+- apply the node 14.2.2 batch 1 edits | subagent_type=haiku-worker | tokens=46573 | tool_uses=5 | duration_s=29 | mode=foreground | batch=solo
 - apply the step 13 edits | subagent_type=haiku-worker | tokens=48568 | tool_uses=13 | duration_s=30 | mode=foreground | batch=solo
 
 ### Script/command runs
@@ -2720,11 +2773,12 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - scripts/ci.sh --foreground --api-flows-runner-tests (step 11) | duration_s=353 | mode=background | result=pass
 - docs/architecture/architecture-doc.sh --no-screenshot (step 11) | duration_s=n/a | mode=background | result=pass
 - docs/architecture/architecture-doc.sh (14.2.1, with screenshots) | duration_s=501 | mode=background | result=pass
+- docs/architecture/architecture-doc.sh --no-screenshot (14.2.2 batch 1) | duration_s=383 | mode=background | result=pass
 
 ### Commands used
 - /record-decision | uses=10 | failed=0 | note=n/a
 - /update-config | uses=1 | failed=0 | note=its pipe-test-first order caught a broken JSON output before wiring
-- /review-plan | uses=24 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass; step 9: stale places were missed and a wording left the hand-run tests out; step 10: the rule left splitting a long script out; step 11: the name covered the pages only while the tested code is shared with the command-line runner, and the stage log would not have named the failing file
+- /review-plan | uses=25 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass; step 9: stale places were missed and a wording left the hand-run tests out; step 10: the rule left splitting a long script out; step 11: the name covered the pages only while the tested code is shared with the command-line runner, and the stage log would not have named the failing file
 - /tighten-ai | uses=1 | failed=0 | note=rules file 366 lines to 240; a second independent pass still found 8 places where shortening changed a requirement
 - /doctor | uses=2 | failed=0 | note=prompt-audit found an inverted rule headline and an example that broke its own rule
 
@@ -2766,3 +2820,4 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - review | scope=task 285 step 13 plan (class comment reader) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=4 | rejected=0 | corrected=0 | level=n/a
 - review | scope=node 14.2.1, generated class tables in the integration-tests and query-lib READMEs | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=8 | rejected=0 | corrected=0 | level=n/a
 - review | scope=node 14.2.1, class lists of the integration-tests and query-lib READMEs give way to list-classes.sh | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=8 | rejected=0 | corrected=0 | level=n/a
+- review | scope=node 14.2.2 batch 1, the counter rules file class list becomes a pointer to list-classes.sh | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=3 | rejected=0 | corrected=0 | level=n/a

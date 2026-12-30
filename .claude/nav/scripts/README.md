@@ -47,9 +47,7 @@ flowchart TD
     GAM["docs/architecture/scripts/generate-architecture-model.sh"] --> G[generate-adr-index.sh]
     RD["/record-decision command"] --> G
     GAM -->|--with-adr-details| M["md-to-decisions-json.js --stdout"]
-    RF[".claude/rules/marketplace-orchestrator.md"] --> LC[list-classes.sh]
-    RQ[".claude/rules/query-lib.md"] --> LC
-    RM["READMEs of integration-tests and query-lib"] --> LC
+    RR["module rules files and READMEs"] --> LC[list-classes.sh]
     AD["docs/architecture/architecture-doc.sh"] --> CT[generate-command-tables.sh]
     CI -->|--check| CT
 ```
