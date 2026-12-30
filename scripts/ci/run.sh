@@ -16,15 +16,17 @@
 #   already use (build-and-test.sh, deploy-and-run.sh, playwright/run.sh, sonar.sh).
 # Usage: bash scripts/ci/run.sh [flags]
 #   (no flags)               -- most extensive run: unit + integration + e2e + api_flows + sonar +
-#                                archunit_metrics + lint + shellcheck + manifests + docs
+#                                archunit_metrics + lint + shellcheck + manifests + api_flows_runner_tests + docs
 #   --unit                   -- run the unit stage
 #   --integration            -- run the integration stage (always applies the Testcontainers
 #                                sandbox workaround internally -- see .claude/nav/adr-index.md)
 #   --e2e                    -- run the e2e stage
 #   --api-flows              -- run the API collection flows (REST and MCP, once per role) on their own stack
 #   --sonar                  -- run the sonar stage
-#   --all                    -- unit + integration + e2e + api_flows (no sonar)
-#   --docs-only              -- skip unit/integration/e2e/api_flows/sonar/archunit_metrics/lint/shellcheck/manifests
+#   --api-flows-runner-tests -- run docs/api-collections/scripts/*.test.mjs: the tests of the API flows runner code,
+#                                shared by its pages and the command line, and of the role templates; no app or database
+#   --all                    -- unit + integration + e2e + api_flows + api_flows_runner_tests (no sonar)
+#   --docs-only              -- skip unit/integration/e2e/api_flows/sonar/archunit_metrics/lint/shellcheck/manifests/api_flows_runner_tests
 #                                entirely (build then straight to pipeline_metrics/docs) -- the
 #                                fastest real path for testing the docs stage/sync_artifacts
 #                                alone, minutes not dozens of minutes
@@ -137,6 +139,7 @@ STAGE_UNIT=""
 STAGE_INTEGRATION=""
 STAGE_E2E=""
 STAGE_API_FLOWS=""
+STAGE_API_FLOWS_RUNNER_TESTS=""
 STAGE_SONAR=""
 STAGE_DOCS=1
 TEARDOWN_AFTER="true"
@@ -265,9 +268,10 @@ for arg in "$@"; do
     --e2e)               STAGE_E2E=1; ANY_STAGE_FLAG=1 ;;
     --api-flows)          STAGE_API_FLOWS=1; ANY_STAGE_FLAG=1 ;;
     --sonar)              STAGE_SONAR=1; ANY_STAGE_FLAG=1 ;;
+    --api-flows-runner-tests) STAGE_API_FLOWS_RUNNER_TESTS=1; ANY_STAGE_FLAG=1 ;;
     --docs-only)           ANY_STAGE_FLAG=1; ARCHUNIT_METRICS="false"; LINT="false"; SHELLCHECK="false"; MANIFESTS="false" ;;
     --no-docs)             STAGE_DOCS="" ;;
-    --all)                 STAGE_UNIT=1; STAGE_INTEGRATION=1; STAGE_E2E=1; STAGE_API_FLOWS=1; ANY_STAGE_FLAG=1 ;;
+    --all)                 STAGE_UNIT=1; STAGE_INTEGRATION=1; STAGE_E2E=1; STAGE_API_FLOWS=1; STAGE_API_FLOWS_RUNNER_TESTS=1; ANY_STAGE_FLAG=1 ;;
     --teardown-e2e-after)  TEARDOWN_AFTER="true" ;;
     --keep-e2e-stack)      TEARDOWN_AFTER="false" ;;
     --reset-e2e-stack)     RESET_E2E_STACK="true" ;;
@@ -316,6 +320,7 @@ if [ -z "$ANY_STAGE_FLAG" ]; then
   STAGE_INTEGRATION=1
   STAGE_E2E=1
   STAGE_API_FLOWS=1
+  STAGE_API_FLOWS_RUNNER_TESTS=1
   STAGE_SONAR=1
 fi
 
@@ -508,6 +513,7 @@ DAGU_PARAMS=(
   "lint=$LINT"
   "shellcheck=$SHELLCHECK"
   "manifests=$MANIFESTS"
+  "api_flows_runner_tests=$(bool "$STAGE_API_FLOWS_RUNNER_TESTS")"
   "docs=$(bool "$STAGE_DOCS")"
   "teardown_e2e_after=$TEARDOWN_AFTER"
   "reset_e2e_stack=$RESET_E2E_STACK"

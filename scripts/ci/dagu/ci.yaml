@@ -1,6 +1,6 @@
 # ── Header ──────────────────────────────────────────────────────────────────
 # Description: The "ci" DAG -- build (reactor compile+install, reused by every later stage) ->
-#   unit/integration/e2e/api_flows/archunit_metrics/lint/shellcheck/manifests in parallel, sonar after
+#   unit/integration/e2e/api_flows/archunit_metrics/lint/shellcheck/manifests/api_flows_runner_tests in parallel, sonar after
 #   unit+integration -> pipeline_metrics -> docs.
 #   The api_flows stage runs the API collection flows once per role for the REST and the MCP
 #   collection on its own isolated stack. Loaded by Dagu's server from $DAGU_DAGS_DIR, where
@@ -9,9 +9,9 @@
 #   .claude/nav/adr-index.md).
 # Usage: triggered via scripts/ci/run.sh, or the "Start" button on Dagu's web UI -- never edited
 #   to change a single run's behavior, use the params below instead.
-# Uses: bash, docker, python3 (pipeline-metrics.py), shellcheck, find, xargs, cat, rm, touch, mkdir, scripts/utils/docker-pull-retry.sh
+# Uses: bash, docker, python3 (pipeline-metrics.py), shellcheck, find, xargs, cat, rm, touch, mkdir, basename, echo, scripts/utils/docker-pull-retry.sh
 #   (the build step), and the project scripts each step calls: build-and-test.sh, deploy-and-run.sh, playwright/run.sh, sonar.sh, the API collection
-#   runner, scripts/k8s/check-manifests.sh (when the Kubernetes layer is present), .claude/nav/scripts/check-*.sh and
+#   runner and its run-node.sh, scripts/k8s/check-manifests.sh (when the Kubernetes layer is present), .claude/nav/scripts/check-*.sh and
 #   generate-architecture-model.sh.
 # Env: MAVEN_CACHE_VOLUME=ci-maven-cache, VAADIN_CACHE_VOLUME=ci-vaadin-cache, TEST_REPORTS_VOLUME=ci-test-reports,
 #   SONAR_SCANNER_CONTAINER=sonar-scanner-ci and SONAR_BUILD_CONTAINER_NAME=advertisement-build-only-ci-sonar, set for
@@ -19,7 +19,7 @@
 #   step's own `run:` block sets whatever other env vars the script it calls needs. CI_LOW_PRIORITY_CPU_SHARES=128 is the
 #   relative CPU weight (Docker's default is 1024) that the build, unit, integration, archunit_metrics and sonar steps pass
 #   to their containers, so those throughput stages yield to the timing-sensitive e2e and api_flows stacks when the CPU is busy.
-# Input: params (unit/integration/e2e/api_flows/sonar/archunit_metrics/lint/shellcheck/manifests/docs -- all boolean,
+# Input: params (unit/integration/e2e/api_flows/sonar/archunit_metrics/lint/shellcheck/manifests/api_flows_runner_tests/docs -- all boolean,
 #   gate the matching step via preconditions; teardown_e2e_after -- boolean, default true, tear
 #   down e2e's stack after the run; reset_e2e_stack -- boolean, default false, use a full --reset
 #   (wipes DB + SeaweedFS together) instead of e2e's default --reset-only-db before deploying
@@ -92,6 +92,9 @@ params:
     type: boolean
     default: true
   - name: manifests
+    type: boolean
+    default: true
+  - name: api_flows_runner_tests
     type: boolean
     default: true
   - name: docs
@@ -285,9 +288,27 @@ steps:
       - condition: "${params.manifests}"
         expected: "true"
 
+  # Tests of the API flows runner code, shared by its pages and the command line; no application or database needed.
+  - id: api_flows_runner_tests
+    depends: build
+    run: |
+      FAILED=0
+      for file in docs/api-collections/scripts/*.test.mjs; do
+        test_file="$(basename "$file")"
+        echo "== $test_file"
+        bash docs/api-collections/scripts/run-node.sh "$test_file" || FAILED=1
+      done
+      exit $FAILED
+    continue_on:
+      failure: true
+      skipped: true
+    preconditions:
+      - condition: "${params.api_flows_runner_tests}"
+        expected: "true"
+
   # These two metrics files exist only inside ci-runner, so scripts/ci/run.sh copies them to the host after the run (docker cp from a step resolves in the container).
   - id: pipeline_metrics
-    depends: [unit, integration, e2e, api_flows, sonar, archunit_metrics, lint, shellcheck, manifests]
+    depends: [unit, integration, e2e, api_flows, sonar, archunit_metrics, lint, shellcheck, manifests, api_flows_runner_tests]
     run: |
       mkdir -p scripts/ci/reports
       python3 scripts/ci/dagu/pipeline-metrics.py > scripts/ci/reports/pipeline-metrics.json

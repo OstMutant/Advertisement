@@ -358,12 +358,12 @@ yet — not zero.
 | ADR-011 (scripts/ci) | scripts/ci | Accepted |  |  | `run.sh`'s ci-runner startup wait checks the container's own ID, not its mutable name |
 | ADR-001 (scripts/ci) | scripts/ci | Accepted | 2026-11-15 |  | ci-runner container via Docker-outside-of-Docker, not Docker-in-Docker |
 | ADR-002 (scripts/ci) | scripts/ci | Superseded by ADR-009 — the `progress.txt`-polling mechanism no longer exists in code |  |  | Background by default, live progress via `docker cp`-polled `progress.txt` |
-| ADR-003 (scripts/ci) | scripts/ci | Accepted | 2026-12-02 | 1 | Default stage selection is the most extensive run, not the narrowest |
+| ADR-003 (scripts/ci) | scripts/ci | Accepted | 2026-12-29 | 1 | Default stage selection is the most extensive run, not the narrowest |
 | ADR-004 (scripts/ci) | scripts/ci | Superseded by ADR-009 — the `--keep-reports`/report-retention mechanism no longer exists in code |  |  | Report retention — keep the last N runs, prune the rest |
 | ADR-005 (scripts/ci) | scripts/ci | Superseded by ADR-015 -- the volumes, container names and ports are now the CI's own; the two remaining limits are restated there |  | 1 | Concurrency with normal dev work — genuine isolation, one real resource caveat |
 | ADR-008 (scripts/ci) | scripts/ci | Superseded by ADR-009 -- the DAG has separate `unit` and `integration` steps; the reactor is installed once in the `build` step (ADR-016) |  |  | `unit`/`integration` stages merged into one `build_and_test` stage |
-| ADR-009 (scripts/ci) | scripts/ci | Accepted |  | 2 | `progress.txt` polling replaced by a persistent Dagu server; problems only found by running it for real |
-| ADR-010 (scripts/ci) | scripts/ci | Accepted -- the statement that every stage writes into one shared `maven-cache` volume is revised by ADR-015 | 2026-12-10 |  | CI pipeline metrics + ArchUnit export as DAG steps; three more real bugs; a genuine build-speed fix along the way |
+| ADR-009 (scripts/ci) | scripts/ci | Accepted | 2026-12-29 | 2 | `progress.txt` polling replaced by a persistent Dagu server; problems only found by running it for real |
+| ADR-010 (scripts/ci) | scripts/ci | Accepted -- the statement that every stage writes into one shared `maven-cache` volume is revised by ADR-015 | 2026-12-29 |  | CI pipeline metrics + ArchUnit export as DAG steps; three more real bugs; a genuine build-speed fix along the way |
 | ADR-011 (scripts/sonar) | scripts/sonar | Accepted |  | 1 | The SonarQube server and the project `advertisement` are shared between the CI and manual runs by decision |
 | ADR-010 (scripts/sonar) | scripts/sonar | Accepted | 2026-12-27 |  | JaCoCo coverage wired reactor-wide; Sonar takes coverage only from real test runs |
 | ADR-001 (scripts/sonar) | scripts/sonar | Accepted — the "no pom.xml changes" constraint is partially revised by ADR-010 (`jacoco-maven-plugin` added to root `pom.xml`); every other decision in this entry (Docker-based scanner, no Sonar-specific plugin/properties in `pom.xml`) still holds. |  |  | SonarQube setup via Docker, no pom.xml changes |

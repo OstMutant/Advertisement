@@ -470,9 +470,11 @@ within one 5s cycle of that stage finishing, not after the whole run.
 ## ADR-003: Default stage selection is the most extensive run, not the narrowest
 **Status:** Accepted
 
-**Applied:** 1
+**Changed:** 2026-12-29
 
-**Verified:** 2026-12-02
+**Verified:** 2026-12-29
+
+**Applied:** 1
 
 **Context:** The original design required at least one explicit stage flag (`--unit`, `--e2e`,
 etc.) and errored with no flags at all ("No stage selected"). In practice, the most useful default
@@ -480,15 +482,19 @@ for "just run the CI checks" is the most thorough one, not an error — mirrorin
 `playwright.sh e2e --full --ux` (not the bare, narrower default) is what actually gets reached for
 when someone wants a real answer to "did I break anything."
 
-**Decision:** No stage flag at all now means `--unit --integration --e2e --api-flows --sonar` plus `archunit_metrics`, `lint`, `shellcheck`, `manifests` and `docs`, and the e2e
+**Decision:** No stage flag at all means every stage, listed in the header of `scripts/ci/run.sh`, and the e2e
 stage's own Playwright invocation defaults to `"e2e --full --ux"` (overridable via
 `--playwright-args "..."`) rather than Playwright's own bare default. Explicit stage flags (e.g.
 `bash scripts/ci.sh --unit`) still scope the run to only what's asked, unchanged.
+`api_flows_runner_tests` runs by default like the rest and is switched on by its own flag, not off by a `--no-` one.
 
 **Consequences:** A bare `bash scripts/ci.sh` invocation is now a genuinely long run (~15-20
 minutes including the full Playwright suite and a SonarQube pass) — acceptable specifically because
 of ADR-002's background-by-default behavior; this default would be a poor choice if the tool still
 blocked the caller.
+
+**History:**
+- 2026-12-29: was flags by name for the test, e2e and Sonar stages only; now also for `api_flows_runner_tests`; reason: the owner finds a switch-on flag clearer than a `--no-` one
 
 ---
 
@@ -600,6 +606,8 @@ with `--unit`/`--no-unit` and `--integration`/`--no-integration` set accordingly
 
 **Changed:** 2026-12-02
 
+**Verified:** 2026-12-29
+
 **Applied:** 2
 
 **Context:** ADR-002's `docker cp`-polled `progress.txt` gives no live per-stage view, no clickable
@@ -615,8 +623,7 @@ process — `scripts/ci/run.sh` rebuilds the image only when the Dockerfile or i
 is passed) and keeps the running container otherwise, then syncs the working tree into it and fires a DAG run
 inside it via `docker exec`, instead of waiting on the whole container to exit. `scripts/ci/entrypoint.sh` (the
 in-container orchestrator `progress.txt` polling depended on) is deleted; `scripts/ci/dagu/ci.yaml`
-defines the same stage sequence as a real DAG (`build` first; then `unit`, `integration`, `e2e`,
-`api_flows`, `archunit_metrics`, `lint`, `shellcheck` and `manifests` in parallel, each depending on `build`; `sonar` depends on `unit` and
+defines the same stage sequence as a real DAG (`build` first; then the check stages in parallel, each depending on `build`; `sonar` depends on `unit` and
 `integration`; `pipeline_metrics` depends on all of those; `docs` depends on `pipeline_metrics`), each step calling the exact same existing scripts
 (`build-and-test.sh`/`deploy-and-run.sh`+`playwright/run.sh`/`sonar.sh`) `entrypoint.sh` used to —
 Dagu replaces only the orchestration/UI layer, none of the actual build/test logic.
@@ -704,7 +711,7 @@ build-speed fix along the way
 
 **Status:** Accepted -- the statement that every stage writes into one shared `maven-cache` volume is revised by ADR-015
 
-**Verified:** 2026-12-10
+**Verified:** 2026-12-29
 
 **Context:** Follow-up to ADR-009, same day. Wanted real CI-run data (per-step status/duration)
 and the existing ArchUnit module-coupling export both feeding into
@@ -714,7 +721,7 @@ command.
 
 **Decision:** `scripts/ci/dagu/ci.yaml` gets a new `archunit_metrics` param (default `false`) +
 step, parallel to `unit`/`integration`/`e2e`/`sonar`, and a new `pipeline_metrics` step that runs
-after all eight stages and before `docs`. `scripts/ci/dagu/pipeline-metrics.py` (a real file, not inline
+after all check stages and before `docs`. `scripts/ci/dagu/pipeline-metrics.py` (a real file, not inline
 YAML) queries Dagu's own local API (`GET /api/v1/dag-runs/{name}/{run-id}`, `$DAG_NAME`/
 `$DAG_RUN_ID` auto-injected into every step) for the run's own per-step data.
 `generate-architecture-model.sh` gets `--with-ci-metrics` + `ci_pipeline_metrics_json()` (passive

@@ -89,7 +89,7 @@ join CI.
 │  └─ 8.4 Proof and records   ✅ 2026-12-29: samples kept and passing, two decision records, "Step 8 live check"
 ├─ 9. The rule on test coverage after a bug fix: the lowest level that can see it   ✅ 2026-12-29: the rule says the lowest level that can see it
 ├─ 10. A limit of about 100 lines for new shell scripts   ✅ 2026-12-29: a rule in .claude/rules.md
-├─ 11. The six `*.test.mjs` files that nothing runs join CI   ⬜
+├─ 11. The six `*.test.mjs` files that nothing runs join CI   ✅ 2026-12-29: stage `api_flows_runner_tests`; 52 of 52, red on a broken case
 ├─ 12. A write without its optional starter answers 503, not 404   ✅ 5 of 5, 2026-12-28
 │  ├─ 12.0 Advertisement and provider profile starters, 4 places   ✅ 2026-12-28 the sweep failed with 404 before the fix
 │  ├─ 12.1 Feedback starter: review and reply changes   ✅ 2026-12-28 404 before, 503 after
@@ -113,18 +113,16 @@ Written on 2026-12-29, before a switch to another account, for a session that ha
 possibly, the project memory.
 
 ### State
-- Branch `feature/marketplace-features-2`. Nodes 1 to 10 and 12 are done and committed (`git log @{u}..` lists what is
+- Branch `feature/marketplace-features-2`. Nodes 1 to 12 are done and committed (`git log @{u}..` lists what is
   not pushed).
 - Last full run: unit 1541, integration 1730, no failure. Last browser run (node 4): 99 of 99.
 - The CI line that checks the command tables has not run yet; the closing CI run proves it.
 
 ### Next
-- Node 11, no plan written yet; then 13 and 14 ("Approach" holds what the owner already chose). "Batch 7.3 run" lists
-  the points of `.claude/rules.md` that wait for the owner.
+- Nodes 13 and 14 ("Approach" holds what the owner already chose).
+  "Batch 7.3 run" lists the points of `.claude/rules.md` that wait for the owner.
 - Closing: a full `bash scripts/ci.sh`, `/code-review` and `/deep-review` once for the whole task (none has run), then
   `.claude/rules/backlog-tasks.md` "Closing a task".
-- To ask before planning node 11 (an observation, not a decision): in step 2 the owner refused script tests and
-  ShellCheck in CI ("run by hand when needed"), and node 11 was decided before that.
 - Not settled: "How the owner works" says a plan is reviewed before it is put to the owner, `.claude/rules.md` says on
   request. The plans of nodes 9 and 10 were shown first and reviewed when the owner asked.
 
@@ -164,6 +162,8 @@ end with one `Coverage:` line.
 - The check of the "created" history row in `playwright/e2e/_flows/audit.flow.js` cannot fail ("Found while working on
   step 4").
 - `AdvertisementAuditEnrichServiceTest` imports `AttachmentAuditPort` and does not use it.
+- A failed CI step shows in the step list as `Dagu step \`: `dagu-rest-run-monitor.py` puts quotes around the step name,
+  and the step list cuts the message at the first of them ("Step 11 run").
 
 ### Full history (this machine only)
 - Project memory: `/root/.claude/projects/-app/memory/`.
@@ -1802,6 +1802,114 @@ script is not rewritten for its length.
 
 The author's proposal beyond the owner's choice: what a longer script does instead (split or another language).
 
+## Step 11 plan
+
+Written 2026-12-29, after the owner confirmed that the tests join CI (asked again because step 2 refused script tests
+and ShellCheck in CI); changed the same day by the owner's remarks (no `--no-...` flag, switched on by name, box in CI
+ticked by default, a readable name) and by a plan review: 7 findings, all taken except the part of one that missed the
+checks table (it was shown; the reviewer is not given it). Approved 2026-12-29.
+
+**Why.** Nothing runs the six tests.
+
+**What they test:** the runner code of the API flows, shared by the two pages and the command-line runner that the
+`api_flows` stage executes; only the role templates code is page-only. Two of the six also read both Postman collections.
+
+**Measured** on 2026-12-29: all six pass, 52 of 52 cases, 6.8 s together; one disposable Node container per file, no
+application, no database.
+
+**Chosen:** a stage of its own, `api_flows_runner_tests`, behaving like `--unit`. The name says what is tested: the
+owner refused `runner_tests` as unreadable, and "page tests" is narrower than the code tested.
+
+| Run | `api_flows_runner_tests` |
+|---|---|
+| `bash scripts/ci.sh`, no flags | runs |
+| Dagu "Start", box left as it is | runs |
+| other stages named, such as `--unit` | off |
+| `--api-flows-runner-tests` or `--all` | runs |
+
+A switch-on flag for a cheap stage that is on by default departs from an addendum of ADR-010 (scripts/ci), which gave
+such a stage a `--no-` flag; the owner chose it, and block E records it so it is not turned back for symmetry.
+
+Not chosen: inside `api_flows` (deploys a whole stack, and a failure would not tell the runner code from the API) or
+inside `lint` or `shellcheck` (other concerns).
+
+**A. `scripts/ci/dagu/ci.yaml`**
+- New step after `manifests`:
+
+```yaml
+  # Tests of the API flows runner code, shared by its pages and the command line; no application or database needed.
+  - id: api_flows_runner_tests
+    depends: build
+    run: |
+      FAILED=0
+      for file in docs/api-collections/scripts/*.test.mjs; do
+        test_file="$(basename "$file")"
+        echo "== $test_file"
+        bash docs/api-collections/scripts/run-node.sh "$test_file" || FAILED=1
+      done
+      exit $FAILED
+    continue_on:
+      failure: true
+      skipped: true
+    preconditions:
+      - condition: "${params.api_flows_runner_tests}"
+        expected: "true"
+```
+
+- `params`: `api_flows_runner_tests`, boolean, default `true`, after `manifests`. `pipeline_metrics` `depends` gets
+  `api_flows_runner_tests`.
+- Header: `/api_flows_runner_tests` added to the parallel stages of "Description" and to the boolean params of "Input";
+  "Uses:" gains `basename`, `echo` and the collection folder's `run-node.sh`.
+
+**B. `scripts/ci/run.sh`**
+- `STAGE_API_FLOWS_RUNNER_TESTS=""`; `--api-flows-runner-tests` sets it and `ANY_STAGE_FLAG`; `--all` and the "no stage
+  flag" block set it too; Dagu param `api_flows_runner_tests=$(bool "$STAGE_API_FLOWS_RUNNER_TESTS")`.
+- Header: after `--sonar`:
+
+```
+#   --api-flows-runner-tests -- run docs/api-collections/scripts/*.test.mjs: the tests of the API flows runner code,
+#                                shared by its pages and the command line, and of the role templates; no app or database
+```
+
+  `api_flows_runner_tests` joins the stage lists of "(no flags)", `--all` and `--docs-only`.
+
+**C. `scripts/activity-monitor/run.sh`**: step `ci.sh:api_flows_runner_tests`, label "API flows runner tests",
+description "runs the tests of the API flows runner code and role templates"; `api_flows_runner_tests` after
+`manifests` in the step sequence, in the parallel group and in the comment above that group.
+
+**D. `docs/api-collections/scripts/README.md`**, the `*.test.mjs` paragraph gains: "CI runs all of them in the
+`api_flows_runner_tests` stage of [`ci.yaml`](../../../scripts/ci/dagu/ci.yaml)."
+
+**E. Records** (`/record-decision change scripts/ci`), then `.claude/nav/adr-index.md` regenerated
+- ADR-003: "now means `--unit --integration --e2e --api-flows --sonar` plus `archunit_metrics`, `lint`, `shellcheck`,
+  `manifests` and `docs`" becomes "means every stage, listed in the header of `scripts/ci/run.sh`"; a sentence is added:
+  "`api_flows_runner_tests` runs by default like the rest and is switched on by its own flag, not off by a `--no-` one."
+  `Changed`, and `History`: "was flags by name for the test, e2e and Sonar stages only; now also for
+  `api_flows_runner_tests`; reason: the owner finds a switch-on flag clearer than a `--no-` one".
+- ADR-009: "then `unit`, `integration`, `e2e`, `api_flows`, `archunit_metrics`, `lint`, `shellcheck` and `manifests` in
+  parallel, each depending on `build`" becomes "then the check stages in parallel, each depending on `build`";
+  `Verified`.
+- ADR-010: "runs after all eight stages" becomes "runs after all check stages"; `Verified`.
+
+**Who and proof**
+- `haiku-worker` applies A to D from this text; the main thread does the records and the proof.
+- `bash scripts/activity-monitor/run.test.sh` passes.
+- With the real work staged, one case of `runner-429.test.mjs` is broken on purpose and run with
+  `bash scripts/activity-monitor.sh -- bash scripts/ci.sh --foreground --api-flows-runner-tests --no-docs --no-lint
+  --no-manifests --no-archunit-metrics`: the tree shows "API flows runner tests" failed, and the step log names every
+  file, the broken one among them. The file is restored with `git restore`; the same run is green. ShellCheck stays on:
+  it covers the two edited scripts. The closing full run shows the stage in a run with no flags.
+- `bash docs/architecture/architecture-doc.sh --no-screenshot` (the generator reads the changed headers).
+- `git add`, no commit; then node 11, "Resume here" and the operational notes are updated.
+
+### Step 11 run (2026-12-29): staged, not committed
+- A to D applied by `haiku-worker` as written; E applied to the three records, the ADR index regenerated.
+- `run.test.sh` 49 of 49.
+- With one case of `runner-429.test.mjs` broken: the run exits 1, "API flows runner tests" is failed, the step log names
+  all six files and the failing case, and the files after it still run. Restored: the run exits 0, 52 of 52 cases.
+- ShellCheck passed in both runs. The full run with no flags has not run yet (the closing run).
+- Architecture map rebuilt; the flow, module-list, module-count and command-table checks pass.
+
 ## Found while searching for hand-kept lists (node 14)
 
 The owner, 2026-12-28: no hand-kept copy anywhere; what is found is reworked.
@@ -2216,7 +2324,7 @@ Approval Rule keep their exact strength ("never", "only", "every"); the target i
 be reached; a rule that a hook or script could enforce is flagged, not moved.
 
 ## Operational notes
-- token_cost_review: 7864445
+- token_cost_review: 8114544
 - token_cost_research: n/a
 - token_cost_verification: n/a
 - review_signal_ratio: n/a
@@ -2229,7 +2337,7 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - haiku_decomposition_used: n/a
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
-- adrs_referenced: ADR-003 (.claude), ADR-004 (scripts/sonar), ADR-007 (integration-tests), ADR-013 (scripts), ADR-014 (scripts/ci), ADR-020 (docs/architecture/scripts), ADR-001 (scripts/sonar), ADR-010 (scripts/sonar), ADR-006 (integration-tests), ADR-001 (playwright), ADR-002 (playwright), ADR-004 (playwright), ADR-005 (playwright), ADR-067 (marketplace-app), ADR-095 (marketplace-app), ADR-008 (integration-tests), ADR-006 (platform-commons), ADR-002 (.claude), ADR-006 (.claude), ADR-008 (.claude), ADR-009 (.claude), ADR-004 (.claude), ADR-013 (scripts/ci), ADR-010 (.claude), ADR-011 (.claude), ADR-038 (docs/architecture/scripts)
+- adrs_referenced: ADR-003 (.claude), ADR-004 (scripts/sonar), ADR-007 (integration-tests), ADR-013 (scripts), ADR-014 (scripts/ci), ADR-020 (docs/architecture/scripts), ADR-001 (scripts/sonar), ADR-010 (scripts/sonar), ADR-006 (integration-tests), ADR-001 (playwright), ADR-002 (playwright), ADR-004 (playwright), ADR-005 (playwright), ADR-067 (marketplace-app), ADR-095 (marketplace-app), ADR-008 (integration-tests), ADR-006 (platform-commons), ADR-002 (.claude), ADR-006 (.claude), ADR-008 (.claude), ADR-009 (.claude), ADR-004 (.claude), ADR-013 (scripts/ci), ADR-010 (.claude), ADR-011 (.claude), ADR-038 (docs/architecture/scripts), ADR-003 (scripts/ci), ADR-010 (scripts/ci), ADR-009 (scripts/ci)
 
 ### Agent calls
 - plan review of step 1 | subagent_type=plan-approval-reviewer | tokens=210240 | tool_uses=144 | duration_s=861 | mode=foreground | batch=solo
@@ -2287,6 +2395,8 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - apply the step 9 rule change | subagent_type=haiku-worker | tokens=49096 | tool_uses=13 | duration_s=33 | mode=foreground | batch=solo
 - review of the step 10 plan | subagent_type=plan-approval-reviewer | tokens=217566 | tool_uses=63 | duration_s=298 | mode=background | batch=solo
 - apply the step 10 rule | subagent_type=haiku-worker | tokens=45592 | tool_uses=11 | duration_s=30 | mode=foreground | batch=solo
+- review of the step 11 plan | subagent_type=plan-approval-reviewer | tokens=250099 | tool_uses=66 | duration_s=443 | mode=background | batch=solo
+- apply the step 11 code edits | subagent_type=haiku-worker | tokens=46195 | tool_uses=5 | duration_s=70 | mode=foreground | batch=solo
 
 ### Script/command runs
 - docs/architecture/scripts/generate-architecture-model.sh, step 8 | duration_s=n/a | mode=background | result=pass
@@ -2367,11 +2477,15 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - claude -p "/doctor prompt-audit .claude/rules.md", after the change (7.3) | duration_s=n/a | mode=background | result=pass (14 findings, all on text the old file had)
 - .claude/nav/scripts/check-*.sh, three, and generate-command-tables.sh --check (7.3) | duration_s=n/a | mode=foreground | result=pass
 - docs/architecture/scripts/generate-architecture-model.sh (step 8 live check) | duration_s=314 | mode=background | result=pass
+- scripts/activity-monitor/run.test.sh (step 11) | duration_s=n/a | mode=background | result=pass
+- scripts/ci.sh --foreground --api-flows-runner-tests, one test case broken on purpose (step 11) | duration_s=n/a | mode=background | result=fail (expected)
+- scripts/ci.sh --foreground --api-flows-runner-tests (step 11) | duration_s=353 | mode=background | result=pass
+- docs/architecture/architecture-doc.sh --no-screenshot (step 11) | duration_s=n/a | mode=background | result=pass
 
 ### Commands used
-- /record-decision | uses=7 | failed=0 | note=n/a
+- /record-decision | uses=8 | failed=0 | note=n/a
 - /update-config | uses=1 | failed=0 | note=its pipe-test-first order caught a broken JSON output before wiring
-- /review-plan | uses=20 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass; step 9: stale places were missed and a wording left the hand-run tests out; step 10: the rule left splitting a long script out
+- /review-plan | uses=21 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass; step 9: stale places were missed and a wording left the hand-run tests out; step 10: the rule left splitting a long script out; step 11: the name covered the pages only while the tested code is shared with the command-line runner, and the stage log would not have named the failing file
 - /tighten-ai | uses=1 | failed=0 | note=rules file 366 lines to 240; a second independent pass still found 8 places where shortening changed a requirement
 - /doctor | uses=2 | failed=0 | note=prompt-audit found an inverted rule headline and an example that broke its own rule
 
@@ -2409,3 +2523,4 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - review | scope=ADR-010 draft on the approval gate hooks | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=12 | rejected=0 | corrected=0 | level=n/a
 - review | scope=rule on test level and tests after a bug fix (task 285 node 9) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=5 | rejected=0 | corrected=0 | level=n/a
 - review | scope=task 285 step 10 plan (length limit for new shell scripts) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=4 | rejected=0 | corrected=0 | level=n/a
+- review | scope=task 285 step 11 plan (the *.test.mjs files join CI) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=7 | rejected=0 | corrected=0 | level=n/a
