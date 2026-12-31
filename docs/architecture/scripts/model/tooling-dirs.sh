@@ -1,49 +1,28 @@
 # shellcheck shell=bash
 # ── Header ──────────────────────────────────────────────────────────────────
-# Description: Which non-Maven tooling directories become script-group nodes, which trees are walked for the Tooling & Pipelines screen, and the helpers that read each one's DECISIONS.md, README and root markdown files, plus the local-services table.
+# Description: Which folder trees are walked for the Tooling & Pipelines screen, and the helpers that read each folder's DECISIONS.md, README and root markdown files.
 # Usage: sourced at top level by generate-architecture-model.sh in the order that script names, never run on its own.
 # Uses: bash, find, grep, run_node (host node, or the node container).
 # Env: None (reads REPO_ROOT and the variables set by the fragments sourced before it).
 # Input: Every module's and tooling directory's DECISIONS.md and README.md, the root markdown files, INFRASTRUCTURE.md.
-# Outputs: defines the SCRIPT_GROUP_* / SCRIPT_TREE_* / FULL_DECISIONS_* configuration and script_group_files_list, decisions_json_for, readme_json_for, root_md_json_for, services_json.
+# Outputs: defines the SCRIPT_TREE_* configuration and script_group_files_list, decisions_json_for, readme_json_for, root_md_json_for, services_json.
 # Returns: 0 on source; each function returns the status of its last command.
 # ────────────────────────────────────────────────────────────────────────────
 
-# Embeds each hand-authored DECISIONS.md into its module node, parsed by .claude/nav/scripts/md-to-decisions-json.js.
-#
-# FULL_DECISIONS_MODULES itself is computed dynamically further down (right after
-# POINTER_DECISIONS_MODULES, which already detects "has real content" per Maven module) rather
-# than hand-typed here, so a new module with a real DECISIONS.md is included automatically. Only
-# the non-Maven tooling directories below stay a fixed list -- they aren't in pom.xml's <modules>,
-# so there's no dynamic source to derive them from.
-FULL_DECISIONS_NON_MODULE_DIRS=(scripts docs/architecture/scripts scripts/ci scripts/sonar playwright)
-FULL_DECISIONS_MODULES=()
+# Embeds each hand-written DECISIONS.md into its node, parsed by .claude/nav/scripts/md-to-decisions-json.js.
 
-# Non-Maven tooling directories rendered as SCRIPT_GROUP nodes; "category" is each card's group heading.
-# Directories without a DECISIONS.md degrade to a files-only node; scripts, playwright and .claude are
-# SCRIPT_TREE_ROOTS below, so they are not listed here.
-declare -A SCRIPT_GROUP_CATEGORY=(
-  [docs/architecture]="Build architecture page"
-  [docs/architecture/scripts]="Build architecture page"
-  [docs/architecture/data]="Build architecture page"
-)
-SCRIPT_GROUP_DIRS=(docs/architecture docs/architecture/scripts docs/architecture/data)
-
-# Top-level roots of the unified, arbitrary-depth drill-down tree (see emit_script_tree_node()
-# below) -- each root carries its own display category, so the same recursive mechanism feeds both
-# the "Scripts" card (scripts/, playwright/) and the "AI Tooling" card (.claude/) on the Tooling &
-# Pipelines screen. playwright/ is a physically separate top-level directory, not nested under
-# scripts/, but is treated as one child card of the root "Scripts" card
-# (docs/architecture/scripts/DECISIONS.md).
+# Folder trees of the Tooling & Pipelines screen: each root carries the category of its pipeline group.
 declare -A SCRIPT_TREE_ROOT_CATEGORY=(
   [scripts]="Scripts"
   [playwright]="Scripts"
+  [docs/api-collections]="Scripts"
   [.claude]="AI Tooling"
+  [docs/architecture]="Build architecture page"
 )
-SCRIPT_TREE_ROOTS=(scripts playwright .claude)
+SCRIPT_TREE_ROOTS=(scripts playwright docs/api-collections .claude docs/architecture)
 
-# Generated/report output and git worktree checkouts (full copies of the repo tree) never become their own card/tree node.
-SCRIPT_TREE_EXCLUDE_DIRS=(reports pw-report report logs node_modules worktrees)
+# Report output, third-party files and git worktree checkouts never become a tree node.
+SCRIPT_TREE_EXCLUDE_DIRS=(reports pw-report report logs node_modules worktrees vendor architecture-map-screenshots)
 
 # Directories whose real subdirectories are never recursed into, even though they exist on disk --
 # .claude/skills/<name>/ is never a folder-card of its own: each skill's own SKILL.md is already
@@ -52,55 +31,24 @@ SCRIPT_TREE_EXCLUDE_DIRS=(reports pw-report report logs node_modules worktrees)
 # no README. The .claude/skills card itself still renders normally (its own top-level README.md).
 SCRIPT_TREE_LEAF_DIRS=(.claude/skills)
 
-# Explicit "what matters first" ordering per directory -- entry points and generators before the
-# CI gates that verify their output, dev-only tooling last. Falls back to alphabetical (find |
-# sort) for any directory not listed here. Applies uniformly to SCRIPT_GROUP_DIRS's flat dirs and
-# to every level of the SCRIPT_TREE_ROOTS tree (looked up by the node's own directory path).
-declare -A SCRIPT_GROUP_FILE_ORDER=(
-  [.claude/nav/scripts]="generate-adr-index.sh check-hardcoded-counts.sh check-flows-completeness.sh check-module-lists.sh check-rule-path-globs.sh md-to-decisions-json.js"
-  [docs/architecture]="architecture-doc.sh architecture-doc.bat"
-  [docs/architecture/scripts]="generate-architecture-model.sh liquibase-schema-to-json.js check-architecture-model-freshness.sh screenshot-architecture-map.sh Dockerfile"
-  [docs/architecture/data]="arch-embed-index.md runtime-notes.md"
-  [scripts]="build-and-test.sh deploy-and-run.sh ci.sh run-all-tests.sh playwright.sh sonar.sh reset.sh k8s.sh run-local.bat build-and-test.bat deploy-and-run.bat ci.bat run-all-tests.bat playwright.bat sonar.bat claude.bat clean.bat collect-code.bat"
-  [scripts/sonar]="run.sh docker-compose.sonar.yml sonar-project.properties"
-  [scripts/build-and-test]="run.sh build.sh build-and-test.properties Dockerfile"
-  [scripts/deploy-and-run]="run.sh reset.sh docker-compose.db.yml docker-compose.seaweedfs.yml docker-compose.app.yml"
-  [scripts/run-all-tests]="run.sh"
-  [scripts/k8s]="run.sh kind-cluster.yaml"
-  [scripts/k8s/services]="kustomization.yaml postgres.yaml seaweedfs.yaml seaweedfs-bucket-job.yaml"
-  [scripts/k8s/base]="kustomization.yaml app-environment.yaml migration-job.yaml app.yaml ingress.yaml"
-  [scripts/k8s/overlays/dev]="kustomization.yaml access.yaml"
-  [scripts/ci]="run.sh Dockerfile docker-entrypoint.sh dagu-rest-run-monitor.py"
-  [scripts/ci/dagu]="ci.yaml pipeline-metrics.py"
-  [playwright/e2e]="_helpers.js 01-marketplace-empty-flow.spec.js 02-marketplace-authentication-flow.spec.js 03-marketplace-promotion-flow.spec.js 04-provider-profile-flow.spec.js 05-marketplace-advertisement-flow.spec.js 06-seed-filter-sort-pagination.spec.js 07-marketplace-delete-flow.spec.js 08-accessibility.spec.js 09-rest-api-swagger.spec.js 10-rest-api-flow.spec.js 11-api-flow-runner.spec.js 12-actuator.spec.js"
-  [playwright/e2e/_flows]="auth.flow.js signup.flow.js advertisement.flow.js advertisement-filter.flow.js filter.flow.js category.flow.js city.flow.js attachment.flow.js audit.flow.js timeline.flow.js entity-activity.flow.js delete.flow.js user-management.flow.js settings.flow.js language-switch.flow.js seed.flow.js"
-)
 #######################################
-# Lists the files of one script-group directory: those named in SCRIPT_GROUP_FILE_ORDER first, in that
-# order, then every other matching file alphabetically; README.md is left out, other *.md files are
-# listed so that a markdown-only directory is not an empty card.
-# Globals: reads REPO_ROOT, SCRIPT_GROUP_FILE_ORDER.
+# Lists the files of one script-group directory: `run.sh` first, then every other matching file by name;
+# README.md is left out, other *.md files are listed so that a markdown-only directory is not an empty card.
+# Globals: reads REPO_ROOT, GENERATED_MAP.
 # Arguments: $1 - the directory, relative to the repository root.
 # Outputs: one file name per line.
 # Returns: the status of its last command.
 #######################################
 script_group_files_list() {
-  local d="$1" f ordered="" found
-  found="$(find "$REPO_ROOT/$d" -maxdepth 1 \( -name '*.sh' -o -name '*.js' -o -name '*.py' -o -name '*.bat' -o -name '*.yml' -o -name '*.yaml' -o -name '*.properties' -o -name '*.md' -o -name 'Dockerfile' \) -printf '%f\n' 2>/dev/null | grep -v '^README\.md$' | sort)"
-  if [ -z "${SCRIPT_GROUP_FILE_ORDER[$d]:-}" ]; then
-    printf '%s\n' "$found"
-    return 0
-  fi
-  for f in ${SCRIPT_GROUP_FILE_ORDER[$d]}; do
-    [ -f "$REPO_ROOT/$d/$f" ] && ordered="$ordered$f"$'\n'
-  done
-  printf '%s' "$ordered"
-  printf '%s\n' "$found" | grep -vxF -f <(printf '%s' "$ordered") || true
+  local d="$1" found
+  found="$(find "$REPO_ROOT/$d" -maxdepth 1 \( -name '*.sh' -o -name '*.js' -o -name '*.mjs' -o -name '*.css' -o -name '*.html' -o -name '*.py' -o -name '*.bat' -o -name '*.yml' -o -name '*.yaml' -o -name '*.properties' -o -name '*.md' -o -name 'Dockerfile' \) ! -path "$REPO_ROOT/$GENERATED_MAP" -printf '%f\n' 2>/dev/null | grep -v '^README\.md$' | sort)"
+  printf '%s\n' "$found" | grep -x 'run\.sh' || true
+  printf '%s\n' "$found" | grep -vx 'run\.sh' || true
 }
 #######################################
 # Gives a module's DECISIONS.md as JSON, or null without --with-adr-details, without the file or for a
-# module not listed in FULL_DECISIONS_MODULES.
-# Globals: reads REPO_ROOT, WITH_ADR_DETAILS, FULL_DECISIONS_MODULES.
+# generated pointer file.
+# Globals: reads REPO_ROOT, WITH_ADR_DETAILS.
 # Arguments: $1 - the module directory.
 # Outputs: the JSON or null on stdout.
 # Returns: the status of its last command.
@@ -115,9 +63,7 @@ decisions_json_for() {
   # field is null, showing a source-file link instead of the full body.
   [ -n "$WITH_ADR_DETAILS" ] || { echo "null"; return; }
   [ -f "$REPO_ROOT/$module/DECISIONS.md" ] || { echo "null"; return; }
-  local found=false
-  for m in "${FULL_DECISIONS_MODULES[@]}"; do [ "$m" = "$module" ] && found=true; done
-  $found || { echo "null"; return; }
+  ! is_pointer_file "$REPO_ROOT/$module/DECISIONS.md" || { echo "null"; return; }
   run_node "$REPO_ROOT/.claude/nav/scripts/md-to-decisions-json.js" --stdout "$module"
 }
 

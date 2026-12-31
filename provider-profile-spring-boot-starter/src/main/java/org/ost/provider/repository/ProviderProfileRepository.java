@@ -191,6 +191,7 @@ public class ProviderProfileRepository {
                 .list());
     }
 
+    /** Writes created_via with its own statement, so an ordinary save never changes it. */
     public void updateCreationChannel(@NonNull Long id, @NonNull CreationChannel channel) {
         int updated = jdbcClient.sql("UPDATE provider_profile SET created_via = :channel WHERE id = :id")
                 .paramSource(new MapSqlParameterSource()

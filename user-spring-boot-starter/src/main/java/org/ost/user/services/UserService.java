@@ -95,6 +95,7 @@ public class UserService {
         return repository.countByFilter(filter).intValue();
     }
 
+    /** Reads the account as active first, so one already deleted is not updated. */
     @Transactional
     public void save(@NonNull UserProfileDto dto, @NonNull Long actingUserId) {
         log.info("User profile update: id={}", dto.id());
@@ -112,6 +113,7 @@ public class UserService {
                         actingUserId)));
     }
 
+    /** Reads the account as active, so a soft-deleted one is not deleted again. */
     @Transactional
     public void delete(@NonNull Long userId, @NonNull Long actingUserId) {
         log.info("User delete: id={}", userId);

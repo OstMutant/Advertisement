@@ -4,7 +4,7 @@
 # Usage: sourced at top level by generate-architecture-model.sh in the order that script names, never run on its own.
 # Uses: bash, find, sed, python3.
 # Env: None (reads REPO_ROOT and the variables set by the fragments sourced before it).
-# Input: The header blocks of the files under the SCRIPT_GROUP_DIRS and SCRIPT_TREE_ROOTS directories.
+# Input: The header blocks of the files under the SCRIPT_TREE_ROOTS directories.
 # Outputs: defines script_headers_json, emit_script_tree_node.
 # Returns: 0 on source; each function returns the status of its last command.
 # ────────────────────────────────────────────────────────────────────────────
@@ -97,8 +97,6 @@ print(json.dumps(out))
 # counterexample: architecture-doc.sh has no architecture-doc/ subfolder at all).
 emit_script_tree_node() {
   local d="$1" category="${2:-}"
-  local desc=""
-  [ -f "$REPO_ROOT/.claude/rules/$d.md" ] && desc="$(sed -n '5{s/^#* *//;p}' "$REPO_ROOT/.claude/rules/$d.md")"
 
   local files_list files_json decisions_field readme_field headers_field evidence_file
   files_list="$(script_group_files_list "$d")"
@@ -144,7 +142,6 @@ emit_script_tree_node() {
   echo "      \"disposition\": \"KEEP\","
   echo "      \"confidence\": \"extracted\","
   echo "      \"evidence\": [{\"file\": \"$(json_escape "$evidence_file")\", \"line\": 1}],"
-  echo "      \"description\": \"$(json_escape "$desc")\","
   echo "      \"files\": $files_json,"
   echo "      \"decisions\": $decisions_field,"
   echo "      \"readme\": $readme_field,"

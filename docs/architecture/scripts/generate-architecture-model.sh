@@ -13,7 +13,7 @@
 #   --with-archunit    include the ArchUnit module-coupling export that build-and-test.sh --archunit-metrics wrote (never runs it)
 #   --with-ci-metrics  include the per-step status and duration of the last CI run (scripts/ci/reports/pipeline-metrics.json)
 # Uses: bash (.claude/nav/scripts/generate-adr-index.sh), node (liquibase-schema-to-json.js, md-to-decisions-json.js),
-#   python3 (JaCoCo/Surefire parsing always; Sonar/ArchUnit only with --with-sonar/--with-archunit),
+#   python3 (JaCoCo/Surefire parsing always; Sonar/ArchUnit only with --with-sonar/--with-archunit; java-interface-methods.py for the relationship payloads),
 #   curl and scripts/sonar.sh (only with --with-sonar), docker (a Node container when no local node).
 # Env: None.
 # Input: scripts/build-and-test/reports/jacoco/*.xml, scripts/build-and-test/reports/surefire/*/
@@ -21,19 +21,20 @@
 #   scripts/build-and-test/reports/advertisement-build-only-integration and
 #   scripts/build-and-test/reports/advertisement-build-only-ci-sonar, the CI stage folders),
 #   scripts/logs/** and scripts/ci/reports/ (run logs and CI metrics), marketplace-app/target/architecture-metrics.json
-#   (only with --with-archunit), SonarQube's server data (only with --with-sonar), pom.xml (the root module list and each module's architecture.boundedContext role), Java source + Javadoc, Liquibase changelogs, every module's DECISIONS.md,
+#   (only with --with-archunit), SonarQube's server data (only with --with-sonar), pom.xml (the root module list, each module's architecture.boundedContext role and "Description:" header line), Java source + Javadoc, Liquibase changelogs, every module's DECISIONS.md,
 #   .claude/nav/adr-index.md, .claude/commands, .claude/skills, .claude/agents,
-#   backlog/, every CLAUDE.md (the root one also for the module descriptions), root README.md, INFRASTRUCTURE.md, docs/best-practices.md, .claude/rules/*.md (including html/markdown embedded sections marked
+#   backlog/, every CLAUDE.md, root README.md, INFRASTRUCTURE.md, docs/best-practices.md, .claude/rules/*.md (including html/markdown embedded sections marked
 #   with <!-- #arch-embed:KEY --> ... <!-- /#arch-embed -->), and the browser libraries the page
 #   loads from docs/architecture/vendor/, which must stay next to architecture-map.html (cytoscape 3.28.1, dagre 0.8.5, cytoscape-dagre 2.5.0, minisearch 7.2.0, all MIT, each with its
 #   own LICENSE file; to update one, replace its file there), and the page CSS and JavaScript from
 #   docs/architecture/page/ (style.css plus the *.js files, joined in the order page/order.txt names them; eslint.config.js there only configures the lint run).
 #   The model-building code comes from docs/architecture/scripts/model/*.sh, sourced in the order the generator names them.
+#   The paths of the written files come from docs/architecture/scripts/generated-files.sh.
 # Outputs: .claude/nav/adr-index.md (regenerated in place), docs/architecture/data/architecture-model.json,
 #   docs/architecture/architecture-map.html, docs/architecture/data/arch-embed-index.md. The JSON, HTML and arch-embed
 #   index are built aside and moved into place only on full success (atomic -- interrupted runs never leave
 #   partial/empty files).
-# Returns: 0 on success, non-zero if any generation step fails, among them a failed file search, a module whose pom.xml has no architecture.boundedContext role or an unknown one,
+# Returns: 0 on success, non-zero if any generation step fails, among them a failed file search, a module whose pom.xml has no architecture.boundedContext role or an unknown one or no "Description:" header line, an EntityType that belongs to no domain, an interface whose methods cannot be read,
 #   an arch-embed key found in two files, a Database ERD column named
 #   like a reference (entity_id, author_id, actor_id, created_by, *_actor_id, *_taxon_id) that has no foreign
 #   key and no "References <table>(<column>), no FK" marker in its remarks=.
@@ -49,9 +50,10 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 # Regenerate the ADR index first; the model and map read it.
 bash "$REPO_ROOT/.claude/nav/scripts/generate-adr-index.sh"
 
-OUTPUT="$REPO_ROOT/docs/architecture/data/architecture-model.json"
-HTML_OUTPUT="$REPO_ROOT/docs/architecture/architecture-map.html"
-ARCH_EMBED_INDEX="$REPO_ROOT/docs/architecture/data/arch-embed-index.md"
+source "$REPO_ROOT/docs/architecture/scripts/generated-files.sh"
+OUTPUT="$REPO_ROOT/$GENERATED_JSON"
+HTML_OUTPUT="$REPO_ROOT/$GENERATED_MAP"
+ARCH_EMBED_INDEX="$REPO_ROOT/$GENERATED_EMBED_INDEX"
 
 # Atomic write: build the .json/.html into temp siblings and mv into place only on full success,
 # so an interrupted run never leaves a partial or empty committed file.
@@ -62,8 +64,7 @@ HTML_OUTPUT="$(mktemp "${HTML_OUTPUT}.XXXXXX.tmp")"
 trap 'rm -f "$OUTPUT" "$HTML_OUTPUT"; rm -rf "${LIST_DIR:-}"' EXIT
 # abort_generation (model/helpers.sh) sends TERM from any subshell.
 trap 'exit 1' TERM
-ADR_INDEX="$REPO_ROOT/.claude/nav/adr-index.md"
-ROOT_CLAUDE_MD="$REPO_ROOT/CLAUDE.md"
+ADR_INDEX="$REPO_ROOT/$GENERATED_ADR_INDEX"
 
 MODEL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/model" && pwd)"
 # shellcheck source=/dev/null
@@ -197,44 +198,7 @@ db_erd_out="$(db_erd_json)"
     emit_pipeline_md_node "agent:$name" "AGENT" "$rel" "$(command_first_line "$file")"
   done < "$list"
 
-  # SCRIPT_GROUP nodes -- non-Maven tooling directories, most (not all -- see .claude/nav/scripts above)
-  # with their own DECISIONS.md
-  for d in "${SCRIPT_GROUP_DIRS[@]}"; do
-    desc=""
-    [ -f "$REPO_ROOT/.claude/rules/$d.md" ] && desc="$(sed -n '5{s/^#* *//;p}' "$REPO_ROOT/.claude/rules/$d.md")"
-    files_list="$(script_group_files_list "$d")"
-    files_json="$(json_str_array "$files_list")"
-    decisions_field="$(decisions_json_for "$d")"
-    readme_field="$(readme_json_for "$d")"
-    headers_field="$(script_headers_json "$d" "$files_list")"
-    evidence_file="$d/DECISIONS.md"
-    [ -f "$REPO_ROOT/$d/DECISIONS.md" ] || evidence_file="$d"
-    echo "    ,"
-    echo "    {"
-    echo "      \"id\": \"$(json_escape "$d")\","
-    echo "      \"type\": \"SCRIPT_GROUP\","
-    echo "      \"category\": \"${SCRIPT_GROUP_CATEGORY[$d]}\","
-    echo "      \"provenance\": \"OBSERVED\","
-    echo "      \"lifecycle\": \"ACTIVE\","
-    echo "      \"disposition\": \"KEEP\","
-    echo "      \"confidence\": \"extracted\","
-    echo "      \"evidence\": [{\"file\": \"$(json_escape "$evidence_file")\", \"line\": 1}],"
-    echo "      \"description\": \"$(json_escape "$desc")\","
-    echo "      \"files\": $files_json,"
-    echo "      \"decisions\": $decisions_field,"
-    echo "      \"readme\": $readme_field,"
-    echo "      \"headers\": $headers_field,"
-    echo "      \"edges\": {}"
-    echo "    }"
-  done
-
-  # SCRIPT_GROUP tree roots -- scripts/, playwright/, and .claude/, each an arbitrary-depth
-  # drill-down rooted at that directory (docs/architecture/scripts/DECISIONS.md: the unified
-  # "Scripts" card; .claude/ feeds the "AI Tooling" card the same way). Each top-level root still
-  # emits as a normal top-level SCRIPT_GROUP node (its own SCRIPT_TREE_ROOT_CATEGORY entry, so
-  # PIPELINE_GROUPS' tree cards can filter for it) -- only the *nested* levels additionally carry a
-  # "children" array of the same SCRIPT_GROUP shape, since a plain file listing at any depth already
-  # reuses files/headers/readme exactly like a flat SCRIPT_GROUP dir does.
+  # Folder trees: each root is a top-level SCRIPT_GROUP node of its category, nested folders are its children.
   for d in "${SCRIPT_TREE_ROOTS[@]}"; do
     echo "    ,"
     emit_script_tree_node "$d" "${SCRIPT_TREE_ROOT_CATEGORY[$d]}"

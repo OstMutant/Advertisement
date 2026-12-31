@@ -6,20 +6,21 @@
 #   regenerates in place, diffs those two, then restores all of them -- the restore is guarded so an
 #   interrupted run can never overwrite an intact committed file with a truncated backup.
 # Usage: bash docs/architecture/scripts/check-architecture-model-freshness.sh
-# Uses: bash, sed, diff, head, grep, mktemp; calls generate-architecture-model.sh as a subprocess.
+# Uses: bash, sed, diff, head, grep, mktemp; calls generate-architecture-model.sh as a subprocess, and
+#   generated-files.sh for the files it writes.
 # Env: None.
 # Input: the committed architecture-model.json + architecture-map.html, plus everything
 #   generate-architecture-model.sh itself reads.
-# Outputs: an ERROR line naming which file is stale, or that the generator failed; every file the generator writes
-#   (model, map, arch-embed-index.md, adr-index.md, the pointer DECISIONS.md files) is left as it was found, the
-#   restored ones with mode 644.
+# Outputs: an ERROR line naming which file is stale, or that the generator failed; every file generated-files.sh
+#   lists is left as it was found, the restored ones with mode 644.
 # Returns: 0 = up to date; 1 = stale (or the files don't exist yet); 2 = the generator failed, so freshness is unknown.
 # ────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-JSON="$REPO_ROOT/docs/architecture/data/architecture-model.json"
-HTML="$REPO_ROOT/docs/architecture/architecture-map.html"
+source "$REPO_ROOT/docs/architecture/scripts/generated-files.sh"
+JSON="$REPO_ROOT/$GENERATED_JSON"
+HTML="$REPO_ROOT/$GENERATED_MAP"
 
 if [ ! -f "$JSON" ] || [ ! -f "$HTML" ]; then
   echo "ERROR: architecture-model.json / architecture-map.html don't exist yet."
@@ -27,30 +28,25 @@ if [ ! -f "$JSON" ] || [ ! -f "$HTML" ]; then
   exit 1
 fi
 
-# A generated pointer DECISIONS.md carries the generator's marker on its first line.
-is_pointer_file() { [ -f "$1" ] && head -1 "$1" | grep -q '(generated index)$'; }
-
-GENERATED=("$JSON" "$HTML" "$REPO_ROOT/docs/architecture/data/arch-embed-index.md" "$REPO_ROOT/.claude/nav/adr-index.md")
-for f in "$REPO_ROOT"/*/DECISIONS.md; do
-  if is_pointer_file "$f"; then GENERATED+=("$f"); fi
-done
+GENERATED_LIST="$(bash "$REPO_ROOT/docs/architecture/scripts/generated-files.sh")"
+mapfile -t GENERATED <<< "$GENERATED_LIST"
 BACKUP_DIR="$(mktemp -d)"
-for i in "${!GENERATED[@]}"; do
-  if [ -f "${GENERATED[$i]}" ]; then cp "${GENERATED[$i]}" "$BACKUP_DIR/$i"; fi
+for f in "${GENERATED[@]}"; do
+  mkdir -p "$BACKUP_DIR/$(dirname "$f")"
+  if [ -f "$REPO_ROOT/$f" ]; then cp "$REPO_ROOT/$f" "$BACKUP_DIR/$f"; fi
 done
 declare -A HAD_DECISIONS=()
 for f in "$REPO_ROOT"/*/DECISIONS.md; do HAD_DECISIONS["$f"]=1; done
 
 # Restores a committed file only from a non-empty backup, so an interrupted check never corrupts it.
 restore_committed() {
-  local i f
-  for i in "${!GENERATED[@]}"; do
-    f="${GENERATED[$i]}"
-    if [ -s "$BACKUP_DIR/$i" ]; then
-      mv -f "$BACKUP_DIR/$i" "$f"
-      chmod 644 "$f"  # the moved file must stay world-readable for the working-tree sync
-    elif [ ! -e "$BACKUP_DIR/$i" ]; then
-      rm -f "$f"  # it did not exist before the check
+  local f
+  for f in "${GENERATED[@]}"; do
+    if [ -s "$BACKUP_DIR/$f" ]; then
+      mv -f "$BACKUP_DIR/$f" "$REPO_ROOT/$f"
+      chmod 644 "$REPO_ROOT/$f"  # the moved file must stay world-readable for the working-tree sync
+    elif [ ! -e "$BACKUP_DIR/$f" ]; then
+      rm -f "$REPO_ROOT/$f"  # it did not exist before the check
     fi
   done
   for f in "$REPO_ROOT"/*/DECISIONS.md; do
@@ -59,8 +55,8 @@ restore_committed() {
   rm -rf "$BACKUP_DIR"
 }
 trap restore_committed EXIT
-BACKUP_JSON="$BACKUP_DIR/0"
-BACKUP_HTML="$BACKUP_DIR/1"
+BACKUP_JSON="$BACKUP_DIR/$GENERATED_JSON"
+BACKUP_HTML="$BACKUP_DIR/$GENERATED_MAP"
 
 if ! bash "$REPO_ROOT/docs/architecture/scripts/generate-architecture-model.sh" > /dev/null; then
   echo "ERROR: the generator failed, so freshness is unknown -- see its output above." >&2

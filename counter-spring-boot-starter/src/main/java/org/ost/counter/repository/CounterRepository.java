@@ -38,7 +38,7 @@ public class CounterRepository {
                 .orElse(0);
     }
 
-    /** Adds one in a single statement while the count is below the maximum or the window is over; true when a row was added or changed. */
+    /** Adds one in a single statement while the count is below the maximum or the window is over; a concurrent call waits on the row and reads the committed count; true when a row was added or changed. */
     public boolean tryIncrement(@NonNull String name, @NonNull String keyHash, @NonNull Duration window, int maximum) {
         return jdbcClient.sql(UPSERT + " WHERE rate_limit_counter.expires_at <= now() OR rate_limit_counter.attempts < :maximum")
                 .param("name", name)

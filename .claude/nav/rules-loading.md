@@ -24,32 +24,8 @@ paths: ["<module-directory>/**"]
 
 ## What lives in `.claude/rules/` today
 
-One file per module or topic. Guidance loads only once a file it covers is actually touched, so it
-does not load eagerly. Root `CLAUDE.md` keeps a one-line, always-loaded pointer to each file.
-
-- [`adr.md`](../rules/adr.md) — `**/DECISIONS.md`
-- [`advertisement-spring-boot-starter.md`](../rules/advertisement-spring-boot-starter.md) — `advertisement-spring-boot-starter/**`
-- [`auth-spring-boot-starter.md`](../rules/auth-spring-boot-starter.md) — `auth-spring-boot-starter/**`
-- [`attachment-spring-boot-starter.md`](../rules/attachment-spring-boot-starter.md) — `attachment-spring-boot-starter/**`
-- [`audit-spring-boot-starter.md`](../rules/audit-spring-boot-starter.md) — `audit-spring-boot-starter/**`
-- [`backlog-tasks.md`](../rules/backlog-tasks.md) — `backlog/tasks/**`, `backlog/completed/tasks/**`, `backlog/BACKLOG.md`, `backlog/completed/BACKLOG-ARCHIVE.md`
-- [`contact-spring-boot-starter.md`](../rules/contact-spring-boot-starter.md) — `contact-spring-boot-starter/**`
-- [`counter-spring-boot-starter.md`](../rules/counter-spring-boot-starter.md) — `counter-spring-boot-starter/**`
-- [`feedback-spring-boot-starter.md`](../rules/feedback-spring-boot-starter.md) — `feedback-spring-boot-starter/**`
-- [`html-sanitizer-lib.md`](../rules/html-sanitizer-lib.md) — `html-sanitizer-lib/**`
-- [`integration-tests.md`](../rules/integration-tests.md) — `integration-tests/**`
-- [`marketplace-app.md`](../rules/marketplace-app.md) — `marketplace-app/**`
-- [`marketplace-mcp.md`](../rules/marketplace-mcp.md) — `marketplace-mcp/**`
-- [`marketplace-orchestrator.md`](../rules/marketplace-orchestrator.md) — `marketplace-orchestrator/**`
-- [`marketplace-rest-api.md`](../rules/marketplace-rest-api.md) — `marketplace-rest-api/**`
-- [`platform-commons.md`](../rules/platform-commons.md) — `platform-commons/**`
-- [`playwright.md`](../rules/playwright.md) — `playwright/**`
-- [`provider-profile-spring-boot-starter.md`](../rules/provider-profile-spring-boot-starter.md) — `provider-profile-spring-boot-starter/**`
-- [`promotion-spring-boot-starter.md`](../rules/promotion-spring-boot-starter.md) — `promotion-spring-boot-starter/**`
-- [`query-lib.md`](../rules/query-lib.md) — `query-lib/**`
-- [`scripts.md`](../rules/scripts.md) — `scripts/**` (see "Important" below — the glob matches more broadly than just the top-level `scripts/` directory)
-- [`taxon-spring-boot-starter.md`](../rules/taxon-spring-boot-starter.md) — `taxon-spring-boot-starter/**`
-- [`user-spring-boot-starter.md`](../rules/user-spring-boot-starter.md) — `user-spring-boot-starter/**`
+One file per module or topic; the `paths:` frontmatter of each file names what loads it. Guidance loads only once a
+file it covers is actually touched, so it does not load eagerly.
 
 ## Important — glob matching is not anchored to the repo root
 

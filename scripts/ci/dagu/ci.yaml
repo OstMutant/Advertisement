@@ -40,7 +40,7 @@
 #   step, which has no precondition of its own -- not gated by the docs param, only by its
 #   upstream stages finishing or skipping. Both files are synced onto the host by
 #   scripts/ci/run.sh, not by this DAG itself -- see .claude/nav/adr-index.md for why. The docs step
-#   regenerates architecture-model.json, architecture-map.html and .claude/nav/adr-index.md in the
+#   regenerates the files docs/architecture/scripts/generated-files.sh lists in the
 #   container (scripts/ci/run.sh syncs them to the host). A failing role run of the
 #   api_flows stage fails that step; the stage always removes its own stack (ci-api-* names, ports 25435,
 #   29001, 29334 and 28081) when it ends.
@@ -263,7 +263,7 @@ steps:
   - id: shellcheck
     depends: build
     run: |
-      find scripts playwright docs/architecture/scripts backlog/research/tools/scripts .claude/commands -name '*.sh' -not -path '*/node_modules/*' -print0 \
+      find . -name '*.sh' -not -path '*/node_modules/*' -not -path '*/target/*' -print0 \
         | xargs -0 shellcheck --severity=error
     continue_on:
       failure: true

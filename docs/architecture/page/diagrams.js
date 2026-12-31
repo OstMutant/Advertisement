@@ -1,3 +1,12 @@
+/* ── Header ─────────────────────────────────────────────────────────────────────────────
+ * Description: The Diagrams screen, its list and each diagram, and render(), which draws the screen of the current view.
+ * Usage: None, a fragment of the page's one script, joined in the order of order.txt.
+ * Uses: the screen functions of the other fragments.
+ * Env: None.
+ * Input: MODEL.diagramGroups, the current view.
+ * Outputs: HTML in the content area.
+ * Returns: N/A.
+ * ──────────────────────────────────────────────────────────────────────────────────── */
 // ── Diagrams screen: all diagrams render live -- no markdown counterpart for any of them. ───────
 function renderDiagrams() {
   if (!view.groupKey) {

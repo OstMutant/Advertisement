@@ -324,6 +324,8 @@ as this decision.
 
 **Status:** Accepted
 
+**Changed:** 2026-12-30
+
 **Context:** Root `CLAUDE.md`'s `@import` mechanism loads every `@`-imported file
 (`.claude/rules.md` plus 13 module `CLAUDE.md` files) unconditionally into every session's
 context regardless of which module the task actually touches — confirmed directly, not assumed:
@@ -346,8 +348,8 @@ detail.
    (arch-embed markers, Scripts/Playwright card descriptions) — fixed in the same change, verified
    via a full regeneration + a node-by-node description diff against the last real run showing
    zero unintended differences.
-3. Root `CLAUDE.md` keeps a one-line-per-module pointer (no longer `@`-imported) so module purpose
-   stays discoverable without eager-loading the full detail.
+3. Root `CLAUDE.md` keeps no list of modules or rule files: the root `pom.xml` lists the modules,
+   each module's `pom.xml` header says what it is, and its rule file loads by path.
 4. Rules with no natural file-path trigger (the Approval Rule, the commit-permission rule, the
    re-read-before-action rule, and a further set of investigation/review-discipline rules migrated
    from memory) stay in the eager `.claude/rules.md` — a path-scoped file would silently not load
@@ -366,3 +368,7 @@ detail.
   loading when it mattered.
 - Migrate the stale `private/claude/memory/` mirror instead of the real, live memory path —
   rejected: that mirror is gitignored/untracked and unrelated to what the harness actually loads.
+
+**History:**
+- 2026-12-30: was a one-line-per-module pointer in `CLAUDE.md`; now none; reason: the list was kept by hand and the
+  owner does not need it.

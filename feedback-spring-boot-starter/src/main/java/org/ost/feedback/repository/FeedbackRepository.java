@@ -238,6 +238,7 @@ public class FeedbackRepository {
                 .single();
     }
 
+    /** A stale version is reported as StaleWriteException. */
     public FeedbackContent saveContent(@NonNull FeedbackContent content) {
         try {
             return feedbackContentCrud.save(content);

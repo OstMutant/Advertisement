@@ -1,32 +1,27 @@
 # marketplace-app
 
-The main Vaadin application — all UI lives here.
+The main application: the Vaadin UI and the only Spring Boot entry point.
 
 ## Responsibilities
 
-- All Vaadin views, panels, overlays, and UI components
-- Authentication flow (signup, logout, and the site's sign-in through the sign-in server's own login and consent pages)
-- Advertisement, User, Timeline, and Reference Data (taxon) views
-- Audit history and activity feed rendering
-- Attachment gallery and media viewer UI
-- I18n (English + Ukrainian) via `I18nKey` enum and `I18nService`
-- Security access evaluation (`AccessEvaluator`, in `marketplace-app`) plus role/ownership checks
-  (`RoleChecker`, `OwnershipChecker` — these live in `user-spring-boot-starter`, not here)
+- The public catalogs of advertisements and provider profiles, account and settings pages, and the pages of
+  moderators and administrators.
+- Sign-in, sign-up and sign-out, and the login and consent pages of the sign-in server.
+- The interface texts in English and Ukrainian.
+- Application configuration: security, health, search-engine metadata, database.
 
-## Key packages
+## Data flow
 
-Which package a new class goes into: "Package structure" in
-[`.claude/rules/marketplace-app.md`](../.claude/rules/marketplace-app.md).
+A view or overlay calls a `marketplace-orchestrator` service, which reaches the domain starters; the view shows the
+DTOs it gets back. The orchestrator's forwarder interfaces for translations, locale and session are implemented here.
 
-## UI patterns
-
-Prototype beans use `Configurable<T, Parameters>` + `UiComponentFactory`. See [`.claude/rules/marketplace-app.md`](../.claude/rules/marketplace-app.md) for full pattern rules.
+Package placement and UI patterns: [`.claude/rules/marketplace-app.md`](../.claude/rules/marketplace-app.md).
 
 ## Dependencies
 
 - `marketplace-orchestrator` — the application/BFF layer; pulls in every domain starter and
   composes cross-domain use cases, so marketplace-app never depends on a starter directly
-- `platform-commons` — SPI contracts and DTOs
+- `platform-commons` — DTOs and shared types; never its `*Port` and `*Hook` interfaces (enforced by the architecture
+  tests).
 - `marketplace-rest-api` — the external REST API adapter, bundled into the application
 - `marketplace-mcp` — the MCP server adapter, bundled together with the REST API
-- Vaadin, Spring Boot, Spring Security, Spring Boot Actuator (versions in the root [`pom.xml`](../pom.xml))

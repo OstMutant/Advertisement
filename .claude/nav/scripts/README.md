@@ -45,6 +45,7 @@ flowchart TD
     CI --> GAM
     GAM["docs/architecture/scripts/generate-architecture-model.sh"] --> G[generate-adr-index.sh]
     RD["/record-decision command"] --> G
+    G --> L["docs/architecture/scripts/generated-files.sh"]
     GAM -->|--with-adr-details| M["md-to-decisions-json.js --stdout"]
     AD["docs/architecture/architecture-doc.sh"] --> CT[generate-command-tables.sh]
     CI -->|--check| CT

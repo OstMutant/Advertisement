@@ -1,9 +1,10 @@
 # Integration Tests
 
-Testcontainers-based repository tests (real Postgres, real Liquibase schema, real SQL) and plain
-unit tests for pure logic (`diff()`, sanitizers, translation resolvers) that would otherwise have
-no home — the fast inner test loop for this project. All Testcontainers-based tests for **every**
-domain starter live here; domain starters themselves carry zero test code for this purpose. See [`.claude/rules/integration-tests.md`](../.claude/rules/integration-tests.md) for the architecture rationale and [`DECISIONS.md`](DECISIONS.md) for the decisions behind it.
+Testcontainers-based tests (real Postgres, real Liquibase schema, real SQL) of the domain starters, the orchestrator
+and the REST and MCP adapters, and plain unit tests for pure logic that would otherwise have no home — the fast inner
+test loop for this project. Domain starters themselves carry no Testcontainers test. See
+[`.claude/rules/integration-tests.md`](../.claude/rules/integration-tests.md) for the architecture rationale and
+[`DECISIONS.md`](DECISIONS.md) for the decisions behind it.
 
 This does **not** replace Playwright ([`playwright/`](../playwright/)) — it's an addition to the safety net for
 a different, cheaper-to-verify class of bug (SQL correctness, pure-logic regressions), not a
@@ -21,17 +22,10 @@ substitute for the full e2e run before any deploy.
 ### Linux / WSL
 
 ```bash
-bash integration-tests/run.sh                             # all tests
-bash integration-tests/run.sh smoke                       # just PostgresContainerSmokeTest
-bash integration-tests/run.sh AdvertisementRepositoryTest # one class by name
-bash integration-tests/run.sh --sandbox smoke             # + this sandbox's Docker workarounds
-bash integration-tests/run.sh --no-check TaxonRepositoryTest  # skip the staleness check below
+bash integration-tests/run.sh
 ```
 
-[`run.sh`](run.sh) rebuilds the modules the tests compile against only when something they are built from
-changed, so no manual flag is needed; `--no-check` skips that check and tests against whatever is already in
-`~/.m2`, only for reproducing the behavior of an older build. A named test that ran no test fails the run.
-See [`.claude/rules/integration-tests.md`](../.claude/rules/integration-tests.md) for the full rule.
+What it does and which arguments it takes: the header of [`run.sh`](run.sh).
 
 ### Windows
 
@@ -56,22 +50,6 @@ Run any `*Test` class directly via the gutter icon — no script needed. `Shared
 the repo-root `.env` correctly even when IntelliJ sets the module directory (not the reactor root)
 as the working directory (see [`.claude/nav/adr-index.md`](../.claude/nav/adr-index.md)). On a normal developer machine, no env
 vars are required — the sandbox-only `--sandbox` workarounds (also documented there) do not apply.
-
-## What `run.sh` does
-
-1. Applies `--sandbox` workarounds if passed (`TESTCONTAINERS_RYUK_DISABLED=true`,
-   `INTEGRATION_TESTS_POSTGRES_FIXED_PORT=25436` unless the caller set a port) — omit on a normal developer
-   machine. Since Ryuk is disabled, also removes a Testcontainers container leaked on that port by a prior
-   crashed run; containers on other ports belong to other runs and stay.
-2. Installs the modules the tests compile against when their fingerprint differs from the last install.
-3. Runs `./mvnw -pl integration-tests test` (those JARs come from `~/.m2`, no `-am`), optionally scoped to
-   named test classes via `-Dtest=<ClassName> -Dsurefire.failIfNoSpecifiedTests=false`, and fails a named
-   class that ran no test.
-4. Streams full Maven/Testcontainers output live.
-5. Writes `scripts/logs/integration-tests/run.log` (full output) and
-   `integration-tests/reports/surefire/` (one `.txt`/`.xml` report per test class of this run).
-
----
 
 ## Adding a new scenario
 

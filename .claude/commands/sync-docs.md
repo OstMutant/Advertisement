@@ -58,7 +58,7 @@ target; how each target is checked and corrected is in Step 3.
 
 | Changed file pattern | Targets |
 |---|---|
-| `**/*.java` (main or test), `**/pom.xml`, `**/db/*changelog/**`, `**/DECISIONS.md`, `backlog/**`, `.claude/commands/*.md`, `.claude/skills/*/SKILL.md`, `.claude/nav/flows.md`, `.claude/rules/*.md`, root `CLAUDE.md` | the generated map: `docs/architecture/data/architecture-model.json`, `docs/architecture/architecture-map.html`, `docs/architecture/data/arch-embed-index.md` |
+| `**/*.java` (main or test), `**/pom.xml`, `**/db/*changelog/**`, `**/DECISIONS.md`, `backlog/**`, `.claude/commands/*.md`, `.claude/skills/*/SKILL.md`, `.claude/nav/flows.md`, `.claude/rules/*.md`, root `CLAUDE.md` | the generated map: the files `docs/architecture/scripts/generated-files.sh` lists |
 | `.claude/commands/*.md`, `backlog/**` | the command tables of `.claude/commands/README.md` |
 | `**/*.java`, `**/pom.xml` | `.claude/rules/<module>.md` and `DECISIONS.md` of each changed module; `backlog/tasks/`; the module's own `README.md` (`module-readme-standards`) |
 | `**/*.java` | that file's class-level and method-level Javadoc (`module-doc-standards`) |
@@ -111,7 +111,7 @@ A related document mentions what the change touched without being a target of St
    - Command tables of `.claude/commands/README.md`: never edited by hand, except the text cells of commands with no file
      there; run `bash .claude/nav/scripts/generate-command-tables.sh`.
    - `.claude/rules/<module>.md`, and root `CLAUDE.md` whenever the diff touches something it names
-     (its module layout, its reference implementations): factual corrections only, such as a stale class name or
+     (its reference implementations): factual corrections only, such as a stale class name or
      package path; never rewrite prose, and never add a list of classes.
    - `backlog/tasks/`: create a task for a violation or open goal not yet tracked; close a task (move
      it to `backlog/completed/tasks/`) when the code confirms it resolved; update a task whose scope or

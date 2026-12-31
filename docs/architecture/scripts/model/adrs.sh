@@ -62,18 +62,10 @@ POINTER_DECISIONS_MODULES=()
 for m in "${MODULES[@]}"; do
   f="$REPO_ROOT/$m/DECISIONS.md"
   # Regenerate when the file is missing or is a previous generated pointer (marker on line 1).
-  if [ ! -f "$f" ] || head -1 "$f" | grep -q '(generated index)$'; then
+  if [ ! -f "$f" ] || is_pointer_file "$f"; then
     POINTER_DECISIONS_MODULES+=("$m")
   fi
 done
-
-# FULL_DECISIONS_MODULES: Maven modules not in POINTER_DECISIONS_MODULES, plus the non-Maven tooling dirs.
-for m in "${MODULES[@]}"; do
-  is_pointer=false
-  for p in "${POINTER_DECISIONS_MODULES[@]}"; do [ "$p" = "$m" ] && is_pointer=true; done
-  $is_pointer || FULL_DECISIONS_MODULES+=("$m")
-done
-FULL_DECISIONS_MODULES+=("${FULL_DECISIONS_NON_MODULE_DIRS[@]}")
 
 generate_pointer_decisions_md() {
   local module="$1" items home id title content

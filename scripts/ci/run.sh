@@ -30,8 +30,8 @@
 #                                entirely (build then straight to pipeline_metrics/docs) -- the
 #                                fastest real path for testing the docs stage/sync_artifacts
 #                                alone, minutes not dozens of minutes
-#   --no-docs                -- skip the docs stage (regenerates architecture-model.json/
-#                                architecture-map.html inside the container -- see ci.yaml)
+#   --no-docs                -- skip the docs stage (regenerates the generated architecture files
+#                                inside the container -- see ci.yaml)
 #   --playwright-args <arg>  -- override the e2e stage's Playwright args (default
 #                                "e2e --full --ux")
 #   --reset-e2e-stack        -- deploy e2e's stack with a full --reset (DB/SeaweedFS volume wipe,
@@ -64,8 +64,8 @@
 #                                         Kubernetes schemas, no cluster involved, see
 #                                         scripts/k8s/check-manifests.sh)
 #   --sync-artifacts                 -- pull whatever architecture-metrics.json/
-#                                        pipeline-metrics.json/architecture-model.json/
-#                                        architecture-map.html/Playwright report/unit+integration
+#                                        pipeline-metrics.json/the generated architecture files
+#                                        (docs/architecture/scripts/generated-files.sh)/Playwright report/unit+integration
 #                                        Surefire+logs/Sonar report+log the run has produced onto
 #                                        the host, without triggering a new run (automatic after
 #                                        --foreground; needed manually after a background run, or
@@ -89,8 +89,8 @@
 #   UI, reachable at http://localhost:8082 through the ci-runner-dagu-proxy sidecar (ci-runner
 #   itself runs --network host, whose bound ports aren't reachable from a real browser in this
 #   sandbox -- see .claude/nav/adr-index.md). With --foreground or --sync-artifacts, also refreshes onto the
-#   host: docs/architecture/data/architecture-model.json, docs/architecture/architecture-map.html
-#   and .claude/nav/adr-index.md (a failed copy of any of them fails the sync, as does one of the
+#   host: every file docs/architecture/scripts/generated-files.sh lists in the container (a failed listing or
+#   copy of any of them fails the sync, as does one of the
 #   Sonar report when the sonar stage was selected), and best-effort scripts/build-and-test/reports/
 #   architecture-metrics.json and scripts/ci/reports/pipeline-metrics.json (a missing one does not fail the sync),
 #   plus (whenever the matching stage ran) playwright/pw-report/, scripts/logs/playwright/
@@ -103,7 +103,7 @@
 #   failure, another call holding the lock, a ci-runner that cannot say whether a run is alive, a background
 #   run that does not register, Dagu-startup
 #   failure, a failed streaming of the working tree into the container, a failed docker cp of
-#   architecture-model.json/architecture-map.html/adr-index.md back to the host (with --foreground
+#   a generated architecture file back to the host (with --foreground
 #   or --sync-artifacts), a ci DAG run already being in progress (refused: concurrent runs collide
 #   on the shared e2e ci-* stack), or (--foreground only) a failed DAG stage --
 #   the failed DAG stage and the failed docker cp are reported distinctly ("A ci DAG stage failed" vs "Every ci DAG stage passed,
@@ -198,16 +198,13 @@ sync_artifacts() {
   docker cp "$CONTAINER:/app/scripts/ci/reports/pipeline-metrics.json" \
     "$ROOT/scripts/ci/reports/pipeline-metrics.json" 2>/dev/null
 
-  local docs_synced=0
+  local docs_synced=0 generated f
   docker exec "$CONTAINER" sh -c ': > /tmp/ci-sync-diag.log' 2>/dev/null
-  docker_cp_diag "$CONTAINER:/app/docs/architecture/data/architecture-model.json" \
-    "$ROOT/docs/architecture/data/architecture-model.json" "architecture-model.json" || docs_synced=1
-  docker_cp_diag "$CONTAINER:/app/docs/architecture/architecture-map.html" \
-    "$ROOT/docs/architecture/architecture-map.html" "architecture-map.html" || docs_synced=1
-
-  # adr-index.md is regenerated in-container by the docs stage; copy it back too -- docker cp's own exit code is the check, a failed copy sets docs_synced.
-  docker_cp_diag "$CONTAINER:/app/.claude/nav/adr-index.md" \
-    "$ROOT/.claude/nav/adr-index.md" "adr-index.md" || docs_synced=1
+  # The docs stage regenerates these in the container; the container lists them, so a new pointer file comes too.
+  generated="$(docker exec "$CONTAINER" bash /app/docs/architecture/scripts/generated-files.sh)" || docs_synced=1
+  for f in $generated; do
+    docker_cp_diag "$CONTAINER:/app/$f" "$ROOT/$f" "$f" || docs_synced=1
+  done
 
   # Pulls test-result artifacts out of the shared test-reports volume via a throwaway container; best-effort, errors suppressed.
   local VOL_READER="ci-artifact-reader"
@@ -300,16 +297,16 @@ fi
 
 if [ -n "$SYNC_ARTIFACTS_ONLY" ]; then
   if sync_artifacts; then
-    echo "Synced architecture-metrics.json/pipeline-metrics.json/architecture-model.json/" \
-         "architecture-map.html, plus whichever of Playwright report/unit+integration" \
+    echo "Synced architecture-metrics.json/pipeline-metrics.json and the generated architecture" \
+         "files, plus whichever of Playwright report/unit+integration" \
          "Surefire+logs/Sonar report+log the run produced, from $CONTAINER and the" \
          "test-reports volume onto the host."
     emit_agentic_success_block "sync-artifacts"
     exit 0
   else
     echo "Synced whatever else was available, but failed to copy" \
-         "architecture-model.json/architecture-map.html from $CONTAINER onto the host."
-    emit_agentic_error_block "transient" "true" "sync-artifacts" "docker cp of architecture-model.json/architecture-map.html/adr-index.md failed -- is $CONTAINER running?"
+         "the generated architecture files from $CONTAINER onto the host."
+    emit_agentic_error_block "transient" "true" "sync-artifacts" "docker cp of the generated architecture files failed -- is $CONTAINER running?"
     exit 1
   fi
 fi
@@ -549,7 +546,7 @@ if [ -n "$FOREGROUND" ]; then
     # Every DAG stage passed; only copying artifacts back to the host failed.
     EXIT_CODE=1
     echo "===== FAILED (artifact sync)${DAGU_RUN_ID:+ -- Dagu run $DAGU_RUN_ID} ====="
-    emit_agentic_error_block "transient" "true" "ci-run" "Every ci DAG stage passed${DAGU_RUN_ID:+ (Dagu run $DAGU_RUN_ID)}, but copying architecture-model.json/architecture-map.html/adr-index.md${STAGE_SONAR:+/report.html} from $CONTAINER back to the host failed -- see the docker cp errors above; re-run 'bash scripts/ci/run.sh --sync-artifacts' to retry just that."
+    emit_agentic_error_block "transient" "true" "ci-run" "Every ci DAG stage passed${DAGU_RUN_ID:+ (Dagu run $DAGU_RUN_ID)}, but copying the generated architecture files${STAGE_SONAR:+ and report.html} from $CONTAINER back to the host failed -- see the docker cp errors above; re-run 'bash scripts/ci/run.sh --sync-artifacts' to retry just that."
   else
     EXIT_CODE=0
     echo "===== PASSED${DAGU_RUN_ID:+ (Dagu run $DAGU_RUN_ID)} ====="

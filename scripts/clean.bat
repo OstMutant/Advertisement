@@ -22,8 +22,8 @@ REM   --sonar        scripts\sonar\report + scripts\logs\sonar (contents)
 REM   Flags combine -- e.g. `--unit --integration` cleans only those two.
 REM Uses: cmd.exe (rmdir/del only, no external tools).
 REM Env: None.
-REM Input: repo source -- a fixed list of module target/ dirs, frontend-generated paths, and
-REM   report directories.
+REM Input: repo source -- the target/ dir of every top-level folder that holds a pom.xml,
+REM   frontend-generated paths, and report directories.
 REM Outputs: deletes each listed path if present, printing "Removed <path>" for each one actually
 REM   removed. Also creates scripts\logs if missing.
 REM Returns: 0 always.
@@ -64,30 +64,10 @@ if not defined ANY_FLAG (
 
 if defined DO_BUILD (
     echo Cleaning Maven build artifacts...
-    for %%d in (
-        marketplace-app\target
-        platform-commons\target
-        attachment-spring-boot-starter\target
-        audit-spring-boot-starter\target
-        query-lib\target
-        user-spring-boot-starter\target
-        advertisement-spring-boot-starter\target
-        taxon-spring-boot-starter\target
-        provider-profile-spring-boot-starter\target
-        auth-spring-boot-starter\target
-        contact-spring-boot-starter\target
-        feedback-spring-boot-starter\target
-        promotion-spring-boot-starter\target
-        counter-spring-boot-starter\target
-        html-sanitizer-lib\target
-        marketplace-orchestrator\target
-        marketplace-rest-api\target
-        marketplace-mcp\target
-        integration-tests\target
-    ) do (
-        if exist "%ROOT%%%d" (
-            rmdir /s /q "%ROOT%%%d"
-            echo   Removed %%d
+    for /d %%d in ("%ROOT%*") do (
+        if exist "%%~fd\pom.xml" if exist "%%~fd\target" (
+            rmdir /s /q "%%~fd\target"
+            echo   Removed %%~nxd\target
         )
     )
 

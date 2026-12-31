@@ -12,7 +12,7 @@
 #   docs/architecture/vendor/ folder it loads its libraries from.
 # Outputs: docs/architecture/scripts/architecture-map-screenshots/{01-system,02-diagrams-list,
 #   03-diagram-module-deps,04-module-detail,04b-back-to-diagram-via-breadcrumb,05-diagram-spi,
-#   06-diagram-spi-zoomed,07-pipelines,08-backlog,09-diagram-erd,09b-erd-graph,10-readme-flow-system,
+#   06-diagram-spi-zoomed,07-pipelines,07b-scripts,07c-api-collections,07d-flow-runner-page,07e-build-architecture-page,07f-architecture-page,08-backlog,09-diagram-erd,09b-erd-graph,10-readme-flow-system,
 #   11-readme-flow-tooling,11b-flow-block}.png (gitignored, ephemeral verification artifacts; every
 #   run first deletes the existing PNGs in that folder); the Playwright driver
 #   /tmp/arch-map-shot.js on the host; the arch-map-shot container carries the project label (one without it
@@ -181,6 +181,35 @@ async function goSystem(page) {
     if (screen === 'Tooling') await page.locator('.flow-block').first().screenshot({ path: '/tmp/shot/11b-flow-block.png' });
   }
 
+  // Every folder node opens at the path the search uses for it.
+  await goSystem(page);
+  const unopened = await page.evaluate(() => {
+    const failed = [];
+    const walk = n => {
+      const loc = treeLocation(n.id);
+      navigate({ screen: 'pipelines', groupId: loc.groupId, path: loc.path });
+      const roots = TREE_ROOTS[loc.groupId];
+      const reached = loc.path.length ? scriptTreeNodeAt(loc.path, roots) : byId[roots[0]];
+      if (!reached || reached.id !== n.id) failed.push(n.id);
+      (n.children || []).forEach(walk);
+    };
+    Object.values(TREE_ROOTS).flat().forEach(r => walk(byId[r]));
+    return failed;
+  });
+  if (unopened.length) jsErrors.push('folders that do not open: ' + unopened.join(', '));
+
+  // Folder cards: the tree roots and the new folders.
+  for (const [name, groupId, path] of [
+    ['07b-scripts', 'scripts-tree', []],
+    ['07c-api-collections', 'scripts-tree', ['docs/api-collections']],
+    ['07d-flow-runner-page', 'scripts-tree', ['docs/api-collections', 'flow-runner', 'page']],
+    ['07e-build-architecture-page', 'build-architecture-page', []],
+    ['07f-architecture-page', 'build-architecture-page', ['page']]]) {
+    await page.evaluate(([groupId, path]) => navigate({ screen: 'pipelines', groupId, path }), [groupId, path]);
+    await page.waitForTimeout(300);
+    await shot(page, name);
+  }
+
   await browser.close();
   if (jsErrors.length) { console.error('JS errors during run:\n' + jsErrors.join('\n')); process.exit(1); }
   console.log('done');
@@ -190,7 +219,7 @@ JS_EOF
 docker cp /tmp/arch-map-shot.js "$CONTAINER:/tmp/shot/shot.js"
 docker exec "$CONTAINER" sh -c "cd /tmp/shot && node shot.js"
 
-SHOT_NAMES=(01-system 02-diagrams-list 03-diagram-module-deps 04-module-detail 04b-back-to-diagram-via-breadcrumb 05-diagram-spi 06-diagram-spi-zoomed 07-pipelines 08-backlog 09-diagram-erd 09b-erd-graph 10-readme-flow-system 11-readme-flow-tooling 11b-flow-block)
+SHOT_NAMES=(01-system 02-diagrams-list 03-diagram-module-deps 04-module-detail 04b-back-to-diagram-via-breadcrumb 05-diagram-spi 06-diagram-spi-zoomed 07-pipelines 07b-scripts 07c-api-collections 07d-flow-runner-page 07e-build-architecture-page 07f-architecture-page 08-backlog 09-diagram-erd 09b-erd-graph 10-readme-flow-system 11-readme-flow-tooling 11b-flow-block)
 rm -f "$OUT_DIR"/*.png
 for f in "${SHOT_NAMES[@]}"; do
   docker cp "$CONTAINER:/tmp/shot/$f.png" "$OUT_DIR/$f.png"

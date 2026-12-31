@@ -17,7 +17,7 @@
 ## ADR-010: JaCoCo coverage wired reactor-wide; Sonar takes coverage only from real test runs
 **Status:** Accepted
 
-**Changed:** 2026-12-27
+**Changed:** 2026-12-30
 
 **Verified:** 2026-12-27
 
@@ -49,7 +49,7 @@ switches this off, as the CI does); otherwise `build-and-test.sh --unit --integr
 scan itself (not `--no-unit --no-integration`). Coverage data does not exist until tests run, so a
 scan that skipped them for speed could never carry real numbers; a scan that has to run them is
 noticeably slower, an accepted trade-off. `sonar.coverage.jacoco.xmlReportPaths` in
-`sonar-project.properties` lists the reports it imports (Sonar's XML importer safely merges
+`sonar-project.properties` takes every report of that folder by one pattern (Sonar's XML importer safely merges
 overlapping coverage per file+line when a class appears in more than one report).
 `sonar.coverage.exclusions` widened from the narrow `ui/query/elements/**` carve-out to the whole
 `marketplace-app/.../ui/**` tree — the Vaadin UI layer is deliberately verified via Playwright, so
@@ -67,6 +67,8 @@ whether Sonar ever runs.
   with the starters' coverage attributed by `report-aggregate`; now the last passed run of the same sources is reused
   and the JaCoCo CLI attributes the coverage; reason: the scan repeated a test run that had just passed (146 s with
   reuse, 565 s without), and `report-aggregate` produced an empty report in a scoped `-pl` run.
+- 2026-12-30: was six reports named one by one; now one pattern over the report folder; reason: three modules'
+  own test reports were not imported.
 
 ---
 

@@ -4,12 +4,12 @@
 #   headings/Status lines and the optional Verified/Applied/Also-affects/Changed metadata lines
 #   beneath them (Changed is parsed and ignored by the table) -- purely mechanical, no manual metadata. See .claude/nav/adr-index.md.
 # Usage: bash .claude/nav/scripts/generate-adr-index.sh [OUTPUT_PATH]
-#   OUTPUT_PATH  where to write the index (default .claude/nav/adr-index.md) -- the freshness
+#   OUTPUT_PATH  where to write the index (default GENERATED_ADR_INDEX of generated-files.sh) -- the freshness
 #                check passes a throwaway temp path here so it never rewrites the committed file.
 # Uses: bash, awk, find, sort, mktemp.
 # Env: None.
 # Input: every DECISIONS.md file in the repo (only files using the "## ADR-NNN:" numbering
-#   convention are indexed).
+#   convention are indexed), docs/architecture/scripts/generated-files.sh (the default output path).
 # Outputs: writes OUTPUT_PATH atomically -- generated into a temp sibling, moved into place only
 #   on full success, so an interrupted run never leaves a partial or empty file, then chmod 644 (the
 #   temp sibling is mktemp-created 0600; the committed index must stay world-readable so CI's
@@ -26,7 +26,8 @@ unset LC_ALL
 export LC_COLLATE=C
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-OUTPUT="${1:-$REPO_ROOT/.claude/nav/adr-index.md}"
+source "$REPO_ROOT/docs/architecture/scripts/generated-files.sh"
+OUTPUT="${1:-$REPO_ROOT/$GENERATED_ADR_INDEX}"
 WORK="$(mktemp "${OUTPUT}.XXXXXX.tmp")"
 FILE_LIST="$(mktemp)"
 trap 'rm -f "$WORK" "$FILE_LIST"' EXIT

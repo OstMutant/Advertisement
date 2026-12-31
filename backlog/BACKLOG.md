@@ -20,6 +20,7 @@ Priority: **Top** is taken next, **Before public launch** before any public traf
 | Priority | Tier | Task |
 |---|---|---|
 | Top | 🟡 | [improvement-285](tasks/improvement-285-scripts-tests-and-ai-rules-can-be-trusted.md) — Scripts, tests and AI rules can be trusted |
+| Top | 🔵 | [improvement-292](tasks/improvement-292-architecture-map-becomes-the-project-portal.md) — The architecture map becomes the project portal, with the state of runs and running services |
 | Top | 🟡 | [improvement-286](tasks/improvement-286-libraries-page-header-and-infrastructure-holes.md) — Libraries, page security header and infrastructure holes |
 | Top | 🟡 | [improvement-287](tasks/improvement-287-photos-form-text-and-history-are-not-lost.md) — Photos, form text and history are not lost |
 | Top | 🟡 | [improvement-288](tasks/improvement-288-protection-before-the-public-launch.md) — Protection before the public launch: limits, sign-in, privacy, REST and MCP, database |
@@ -56,7 +57,7 @@ Priority: **Top** is taken next, **Before public launch** before any public traf
 | Nice to have | — | [improvement-172](tasks/improvement-172-fault-injection-regression-tests-s3-db-sequencing.md) — Fault-injection tests for the S3-versus-database sequencing |
 | Nice to have | — | [improvement-142](tasks/improvement-142-architecture-map-bounded-contexts-follow-ups.md) — Architecture map: Bounded Contexts follow-ups |
 | Nice to have | — | [improvement-185](tasks/improvement-185-full-javadoc-integration-architecture-map.md) — Full Javadoc in the architecture map |
-| Nice to have | — | [improvement-226](tasks/improvement-226-query-lib-reductions-from-optimize-run.md) — Remove about 56 lines `query-lib` does not need (six decisions open) |
+| Nice to have | — | [improvement-226](tasks/improvement-226-query-lib-reductions-from-optimize-run.md) — Remove about 56 lines `query-lib` does not need (decisions open) |
 | Nice to have | — | [improvement-215](tasks/improvement-215-approval-gate-requires-template.md) — Approval gate: the plan template and file writes through `Bash` |
 | Nice to have | — | [improvement-129](tasks/improvement-129-marketplace-feed-modernization.md) — The advertisement list as a vertical content feed |
 | Nice to have | — | [improvement-258](tasks/improvement-258-mcp-prompts-and-resources-carry-the-site-filters-and-the-creation-checklists-pilot.md) — Pilot of MCP prompts and resources with the site filters |

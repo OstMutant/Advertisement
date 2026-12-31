@@ -5,25 +5,7 @@
 /.idea/runConfigurations/Application.xml
 
 # Maven build output
-/marketplace-app/target/
-/platform-commons/target/
-/attachment-spring-boot-starter/target/
-/audit-spring-boot-starter/target/
-/user-spring-boot-starter/target/
-/advertisement-spring-boot-starter/target/
-/query-lib/target/
-/html-sanitizer-lib/target/
-/taxon-spring-boot-starter/target/
-/integration-tests/target/
-/provider-profile-spring-boot-starter/target/
-/marketplace-orchestrator/target/
-/auth-spring-boot-starter/target/
-/marketplace-rest-api/target/
-/marketplace-mcp/target/
-/feedback-spring-boot-starter/target/
-/promotion-spring-boot-starter/target/
-/counter-spring-boot-starter/target/
-/contact-spring-boot-starter/target/
+/*/target/
 
 # Vaadin frontend generated files
 /marketplace-app/src/main/frontend/generated/

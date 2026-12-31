@@ -59,8 +59,8 @@ inventing a second wiring approach for one module).
   `marketplace-orchestrator`, so `Module Dependencies`/`Bounded Contexts` show the same converged
   shape — see `.claude/nav/adr-index.md` for the dependency decision). This is a Maven-classpath-assembly
   concern only, not a license to touch starter internals — **no class in this module imports a
-  starter's concrete class, ever.** Every domain access still goes through `ComponentFactory<XPort>`
-  against a `platform-commons` interface — enforced at the code level (not the Maven level) by
+  starter's concrete class, ever.** Every domain access still goes through a `platform-commons` `*Port`
+  interface — enforced at the code level (not the Maven level) by
   `ArchitectureRulesTest.marketplace_must_not_import_starter_internals`, which bans importing any
   starter's `util`/`services`/`repository` package regardless of what's on the classpath.
 - **≤2 domain `*Port` types per class, via `ComponentFactory` only.** Enforced by

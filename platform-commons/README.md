@@ -6,7 +6,8 @@ any of them. No business logic lives here — only the shapes other modules agre
 
 ## What it provides
 
-The contracts of every domain, one package per domain under `org.ost.platform`, and in `core` the types shared by all of them.
+The contracts of every domain, one package per domain under `org.ost.platform`, and in `core` the types of no single
+domain.
 
 ## Package structure
 
@@ -14,15 +15,10 @@ A domain package is split by the role of its types: `<domain>.spi` (the `*Port` 
 each other through), `<domain>.dto` (data carriers crossing module boundaries) and `<domain>.model` (narrow domain value
 types, enums, exceptions and constants); a domain has only the ones it needs. `audit.api` (the contract the snapshot
 classes implement) and `attachment.util` (a shared utility) are further sub-packages, and `counter` keeps its types
-beside its `spi`. This split, not a single flat package per domain, lets a consumer depend on just the DTO shapes without
-pulling in SPI contracts it doesn't need.
+beside its `spi`. This split, not a single flat package per domain, lets an architecture rule keep the `spi` packages
+out of `marketplace-app` and `marketplace-rest-api` while they use the DTOs.
 
 ## Dependencies
 
-- None on any sibling `org.ost.*` module — this is the one module every starter,
-  `marketplace-orchestrator`, and `marketplace-app` can safely depend on without risking a cycle.
-- Jackson (`jackson-annotations`/`jackson-databind`), `jakarta.validation-api`, Lombok (optional),
-  `spring-data-commons` — DTO serialization/validation/paging types; Caffeine for
-  `InMemoryCounter`; `spring-boot-autoconfigure` in `provided` scope, only for
-  `CleanupProperties`' `@ConfigurationProperties` binding. Never a Spring Boot starter dependency,
-  since this module is never itself autoconfigured.
+- None on any sibling `org.ost.*` module, so any module can depend on it without a cycle.
+- No Spring Boot starter outside test scope, since this module is never itself autoconfigured.

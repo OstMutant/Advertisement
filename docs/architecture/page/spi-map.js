@@ -1,3 +1,13 @@
+/* ── Header ─────────────────────────────────────────────────────────────────────────────
+ * Description: The SPI Map diagram, its call and implementation tables and Markdown export, and the overview and
+ *   implementation-rule texts of the Diagrams screen.
+ * Usage: None, a fragment of the page's one script, joined in the order of order.txt.
+ * Uses: helpers of the other fragments.
+ * Env: None.
+ * Input: MODEL.spiMap, MODEL.archEmbeds.
+ * Outputs: HTML and graphs in the content area; a downloaded Markdown file.
+ * Returns: N/A.
+ * ──────────────────────────────────────────────────────────────────────────────────── */
 function spiMapNodesForSubsystem(subsystem) {
   const ifaceIds = new Set(MODEL.spiMap.details.filter(d => d.subsystem === subsystem).map(d => d.interface));
   const edges = MODEL.spiMap.edges.filter(e => ifaceIds.has(e.source) || ifaceIds.has(e.target));

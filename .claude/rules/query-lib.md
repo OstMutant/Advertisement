@@ -29,8 +29,7 @@ private static final SqlFilterBuilder<AdvertisementFilterDto> FILTER = new SqlFi
 
 #### SqlCondition factory methods
 
-See `query-lib/README.md`'s "SqlCondition factory methods" table for the full operator list —
-not restated here.
+The operators are the factory methods of `SqlCondition`; no list of them is kept.
 
 #### Sorting with a `SortField` list
 

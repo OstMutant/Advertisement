@@ -195,6 +195,7 @@ table still couldn't be determined without a further, separate hardcoded assumpt
 ## ADR-033: "AI Tooling" generalized into a `.claude`-rooted tree, same mechanism as "Scripts"; README becomes the sole canonical file list, chip-row is last-resort only
 
 **Status:** Accepted
+**Changed:** 2026-12-31
 
 **Context:** ADR-010 gave "AI Tooling" a flat category (`scripts/ai`, since renamed
 `.claude/nav/scripts`) rendered as two hardcoded tables (Commands, Skills) plus a single flat
@@ -211,11 +212,10 @@ showed this duplicate); and `mdBlockToHtml()`/`mdInlineToHtml()` never supported
 inert bracket text, not a clickable link.
 
 **Decision:**
-1. `SCRIPT_TREE_ROOTS`/`renderScriptTree()` (previously hardcoded to the "scripts"+"playwright"
-   pair feeding only the "Scripts" card) generalized to a `groupId`-keyed `TREE_ROOTS` map, each
-   entry naming its own primary root + sibling roots; `.claude` added as a second tree, category
-   "AI Tooling", feeding the same drill-down renderer as "Scripts". `.claude/nav/scripts`
-   (previously its own flat `SCRIPT_GROUP_DIRS` entry) is now reached as a nested child of the
+1. `renderScriptTree()` draws every Tooling & Pipelines group from `TREE_ROOTS`, which the page builds from
+   the model: the top-level folder nodes of the group's category. A root is named only in the generator's
+   `SCRIPT_TREE_ROOT_CATEGORY`; `.claude` ("AI Tooling") and `docs/architecture` ("Build architecture page")
+   are trees like `scripts/`. `.claude/nav/scripts` is now reached as a nested child of the
    `.claude` tree instead. `SCRIPT_TREE_LEAF_DIRS` (new) stops recursion at `.claude/skills`
    specifically — each skill's own `SKILL.md` is already that unit's complete, self-contained
    description, so a per-skill folder-card would only ever show an empty page.
@@ -228,7 +228,7 @@ inert bracket text, not a clickable link.
    name and link its own files in context; showing both was the exact duplicate this decision
    exists to remove.
 4. `mdInlineToHtml()`/`mdBlockToHtml()` gained real `[text](url)` markdown-link support (resolved
-   against the source file's own directory, or used as-is when the target already contains `/`) —
+   against the source file's own directory, a leading `/` means the repository root) —
    applies to every existing embedded-markdown render (root `README.md`/`INFRASTRUCTURE.md`, every
    `SCRIPT_GROUP` README, ADR popup body), not new for this change alone.
 
@@ -242,6 +242,12 @@ inert bracket text, not a clickable link.
   folder-cards at the AI Tooling root (`commands`/`nav`/`rules`/`skills`), 0 folder-cards inside
   `skills` (recursion correctly stopped), 13 real clickable links on `commands` (was 1 before the
   markdown-link fix), 0 console/page errors, no duplicate chip-row on `nav`/`rules`/root.
+
+**History:**
+- 2026-12-31: was a `TREE_ROOTS` map typed in the page and the `docs/architecture` folders listed one by one;
+  now the page reads the roots from the model and `docs/architecture` is a tree; reason: both were hand
+  copies, and `docs/architecture/page` and `scripts/model` had no card; links with `/` were read from the
+  root, which broke them.
 
 ---
 
@@ -519,6 +525,8 @@ reference, never body text.
 
 **Status:** Accepted
 
+**Verified:** 2026-12-31
+
 **Context:** Showing an ADR's real content without leaving the tool needed more than a plain file
 link — a real click-to-view experience. A raw `.md` opened via `file://` renders as `text/plain`
 (confirmed directly), so neither `#fragment` anchors nor the Text Fragments API scroll to anything;
@@ -533,7 +541,8 @@ correctness depend on which browser opens it.
 
 **Decision:**
 1. **ADR content embeds directly into `architecture-model.json`**, not a separate file. For every
-   module in `FULL_DECISIONS_MODULES`, the parsed `{title, adrs:[{id, title, status, body}],
+   folder that has a card on the map and a hand-written `DECISIONS.md` (a generated pointer file is skipped),
+   the parsed `{title, adrs:[{id, title, status, body}],
    extra:[{heading, body}]}` object is embedded as a `"decisions"` field directly on that module's
    node — inlined into `architecture-map.html`'s own `const MODEL = ...` `<script>` block at
    generation time, the same mechanism every other MODEL field uses. No runtime file load of any
@@ -1059,7 +1068,7 @@ copy, no CSS patch needed.
 
 **Status:** Accepted
 
-**Verified:** 2026-11-19
+**Verified:** 2026-12-31
 
 **Context:** User asked to mechanize `bounded-contexts.md`'s actual content (not just its
 rendering, which ADR-029 already fixed), maximally, marking anything uncertain rather than
@@ -1145,11 +1154,8 @@ Markdown" button, and no "(live)" marker on the Diagrams list card.
 - `renderBoundedContextsExtrasHtml()`'s Domain Contents now groups each domain's items into four
   labeled rows (Entities / Services / Tables / Ports) instead of one flattened comma list — a
   reader can tell what kind of thing each name is without having to already know the codebase.
-- `BC_LABEL_PAYLOAD` (bash) — a small map from relationship *label* to a real "what crosses"
-  description, checked directly against the real `Port` method signatures it describes
-  (`AuditPort.capture*()` all take `AuditableSnapshot`; `AttachmentPort.getMediaSummaries()`
-  returns `AttachmentMediaSummaryDto`; `TaxonPort.replaceAssignments()` takes the taxon ids per
-  `TaxonType`) — not guessed. Rendered as a new "What crosses" column in the Relationships table.
+- `BC_LABEL_PAYLOAD` (bash): the "What crosses" text per relationship label in the Relationships table; which
+  texts are read from the sources is in ADR-029 item 4.
 - Added a "Legend" section (box = bounded context, solid line = real relationship, dashed line =
   "decouples" compile-time-only dependency) — same shape 01/02/04 already have.
 - `exportBoundedContextsMarkdown()` added, wired into the shared toolbar's existing conditional —
@@ -1284,6 +1290,8 @@ acted on:
 
 **Status:** Accepted
 
+**Verified:** 2026-12-31
+
 **Context:** Two related requests. First: `ensure_sonar_fresh()`/`sonar_metrics_json()`/
 `archunit_metrics_json()` ran unconditionally on every generator invocation, so a plain run could
 trigger a multi-minute SonarQube rescan with no way to opt out — confirmed by reading the call
@@ -1329,7 +1337,7 @@ mixed the two concerns under one parent for no real reason.
    of reorg risks at every depth change, not just once.
 5. The `scripts/ai` `SCRIPT_GROUP` node's `evidence` field (used for the "view full file" link)
    is now computed conditionally — `"$d/DECISIONS.md"` only when that file actually exists,
-   `"$d"` (the directory itself) otherwise — rather than assuming every `SCRIPT_GROUP_DIRS` entry
+   `"$d"` (the directory itself) otherwise — rather than assuming every `SCRIPT_GROUP` folder
    owns a `DECISIONS.md`, which stopped being true the moment `scripts/ai` lost its own.
 
 **Consequences:**
@@ -1577,9 +1585,10 @@ cosmetic, confirmed here by inspecting the regenerated model directly (19 relati
 
 ---
 
-## ADR-029: Bounded Contexts renders via Cytoscape as 4 category-split diagrams — flat domain nodes, per-edge evidence traced to its real caller
+## ADR-029: Bounded Contexts renders via Cytoscape as category-split diagrams — flat domain nodes, per-edge evidence traced to its real caller
 
 **Status:** Accepted
+**Changed:** 2026-12-31
 
 **Context:** Restoring interactivity for the Bounded Contexts diagram (after ADR-016 dropped it —
 see that entry for the original dagre compound-cycle diagnosis) needed to both match the polish of
@@ -1619,29 +1628,22 @@ real callers: `audit-spring-boot-starter` and `attachment-spring-boot-starter`, 
    `UiLabelHook`/`SessionActorHook`. `UserSettingsChangedHook` is unaccounted for either way — its
    real implementor, `SettingsPaginationService`, lives outside the `spi/` package this search
    covers, a known gap.
-3. **Split into 4 diagram tabs by relationship category**, since one combined canvas mixed 4
-   genuinely different kinds of fact into one arrow+label visual: "Service Calls (BFF)" (real
-   forward-direction Port calls — `Orchestrator -> {6 domains}`, `UI -> Orchestrator`, plus one
-   documented `UI -> User` exception), "Hook Callbacks" (reverse-direction dependency-inversion
-   edges — `Audit -> UI`, `Audit -> Orchestrator`, `Attachment -> Orchestrator`, `Orchestrator ->
-   UI` — a different mechanism than orchestration, not a BFF violation), "Cross-Starter Exceptions"
-   (`ProviderProfile -> Taxon`, one real documented starter-to-starter exception bypassing the
-   orchestrator, tech debt per `provider-profile-spring-boot-starter/CLAUDE.md`), and "Derived
-   Facts" (non-call classification data — `audited via`, `can have`). `BC_CATEGORY_ORDER`/
+3. **Split into diagram tabs by relationship category**, since one combined canvas mixed different
+   kinds of fact into one arrow+label visual: "Service Calls (BFF)" (real forward-direction Port calls),
+   "Hook Callbacks" (reverse-direction dependency inversion, not a BFF violation) and "Derived Facts"
+   (classification data, not calls: `audited via`, `can have`). `BC_CATEGORY_ORDER`/
    `BC_CATEGORY_LABEL`/`BC_CATEGORY_DESC`/`BC_LABEL_CATEGORY` (bash, mirroring SPI Map's
    `SPI_SUBSYSTEM_*` per-subsystem split) drive `buildContextMapGraph(category)`/
    `renderContextMapGraph(category)`/`renderBoundedContextsExtrasHtml(category)`, all filtering to
    the active tab's edges and the domains actually touched by them. Domain Contents also filters
    per active category (computed from `involvedIds`, the same domain set the canvas itself draws);
-   Overview/Legend stay unfiltered across all 4 tabs. `exportBoundedContextsMarkdown()` stays one
+   Overview/Legend stay unfiltered across all tabs. `exportBoundedContextsMarkdown()` stays one
    unfiltered document (all relationships) with a `Category` column.
-4. **Per-edge payload text, not one fixed string per label.** `BC_HOOK_PAYLOAD` (keyed by real
-   interface name — `AuditDomainHook`, `AuditActivityEnrichHook`, `CurrentActorHook`, `UiLabelHook`,
-   `SessionActorHook` — each mapped to its own real method signature) feeds an optional
-   `payload_override` argument into `add_rel()`, since the 4 Hook Callback edges carry genuinely
-   different real types and one shared label-level text was wrong for 3 of them. Every other
-   relationship category still uses one fixed `BC_LABEL_PAYLOAD[label]` text, accurate at that
-   granularity.
+4. **Per-edge payload text, not one fixed string per label.** Each Hook Callback edge carries the method
+   signatures of its `*Hook` interface, and `audited via` / `can have` name the methods of `AuditPort` /
+   `AttachmentPort` that carry the type; all are read from the sources on every run
+   (`java-interface-methods.py`), so a new hook or method needs no entry anywhere. Only `calls` and
+   `decouples` keep a fixed `BC_LABEL_PAYLOAD[label]` text.
 5. **Table/diagram UX:** Relationships table drops the `Confidence` column (every row was
    `"extracted"` — a constant column conveys nothing; stated once in the section header instead).
    `Label`/column headers carry a `title` tooltip explaining what each relationship kind means.
@@ -1670,17 +1672,17 @@ re-verify against ADR-016's original diagnosis before assuming dagre still handl
 reasoning above is specific to today's flat, no-nested-children shape, not a blanket "dagre handles
 cycles fine now" conclusion.
 
-**Found but not yet fixed:** `spi_call_flow_examples_json()` (hand-typed narrative call traces
-carried over from a retired markdown file) has drifted stale in all 3 entries after the Hook-
-relocation/orchestrator-extraction work — e.g. "Enrich Audit Activity" still cites
-`AuditActivityFieldsHook.fields()`/`AdvertisementActivityFieldsHookImpl` (both deleted). Rewriting
-all 3 accurately needs its own scoped pass (verify each full call chain from scratch).
+**History:**
+- 2026-12-31: was a per-hook payload table typed in the generator and four categories in the text; now the
+  signatures are read from the interface sources and the categories are those of the code; reason: the table
+  had fallen behind, five interfaces had no entry.
 
 ---
 
 ## ADR-032: Every `SCRIPT_GROUP` script self-documents via a fixed 7-field header, plus a rendered `README.md` per directory — no hand-written prose describing what a script does anywhere in the tool
 
 **Status:** Accepted — point 4's live Mermaid drawing of a README fence is superseded by ADR-036.
+**Changed:** 2026-12-31
 **Verified:** 2026-08-21
 
 **Context:** Nothing in the tool described what a script in `scripts/` actually does, what it
@@ -1708,9 +1710,7 @@ generator-side mechanism.
 2. **`script_headers_json(dir, files)`** (bash, Python3 for the parsing) takes the same file list
    already computed for a `SCRIPT_GROUP` node — never re-globs separately, so "files shown" and
    "headers parsed" can't drift from each other — reads each file's header block, and embeds a
-   `headers` array directly on that node. The file glob itself also matches `*.bat`/`*.yml`/
-   `*.yaml`/`*.properties`/`Dockerfile`, not just `*.sh`/`*.js` — mechanical, self-extends to any
-   future file type without a generator edit.
+   `headers` array directly on that node. The file types listed are those of `script_group_files_list()`.
 3. **`readme_json_for()`** reads `<dir>/README.md` (if present) into a `readme` field on the same
    node — always embedded (unlike `decisions_json_for()`, gated behind `--with-adr-details`, since
    a README is orders of magnitude smaller than a full ADR history). `renderScriptGroupSection()`
@@ -1725,9 +1725,8 @@ generator-side mechanism.
    collides with the surrounding screen chrome), fenced ` ``` ` code blocks, and a
    `` ```mermaid `` fence renders as a live diagram (`<pre class="mermaid">`, `mermaid.run()`)
    instead of inert source text.
-5. **`SCRIPT_GROUP_FILE_ORDER`** lets a directory declare its own file display order (real entry
-   points first, e.g. `run.sh`/`run.bat`, before supporting config files) — the same "start from
-   what you'd actually run" order its own `README.md` uses.
+5. **File order of a folder card:** `run.sh` first when the folder has one, then by name; no per-folder
+   order is kept.
 
 **Non-obvious gotchas, worth keeping:**
 - A script's header must sit **immediately** after the shebang/`@echo off` — nothing between,
@@ -1747,6 +1746,10 @@ convention appears with a fully rendered "Script headers" block automatically �
 needed. `scripts/sonar/`'s 4 files (`run.sh`/`run.bat`/`docker-compose.sonar.yml`/
 `sonar-project.properties`) and `scripts/sonar/README.md` are the first full rollout under this
 convention; rolling it onto every other script in the repo is a separate, not-yet-done pass.
+
+**History:**
+- 2026-12-31: was a hand-kept order per folder (`SCRIPT_GROUP_FILE_ORDER`); now `run.sh` first, then by name;
+  reason: the table repeated the folder listing and missed 22 files.
 
 ---
 

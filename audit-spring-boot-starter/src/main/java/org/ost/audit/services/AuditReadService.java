@@ -102,6 +102,7 @@ public class AuditReadService {
                 row.snapshot().diff(row.prevSnapshot()), row.actorId(), row.snapshot(), row.prevSnapshot());
     }
 
+    /** Gives each row, as its previous snapshot, the one of the nearest older row of the same class within the given list. */
     private List<AuditLogProjection> withSameTypePrevSnapshot(List<AuditLogProjection> rows) {
         Map<Class<?>, AuditableSnapshot> lastByType = new HashMap<>();
         List<AuditLogProjection> result = new ArrayList<>(rows.size());

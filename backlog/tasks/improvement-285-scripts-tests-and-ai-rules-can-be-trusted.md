@@ -97,20 +97,22 @@ join CI.
 │  ├─ 12.3 Attachment starter: gallery delete   ✅ 2026-12-28 404 before, 503 after
 │  └─ 12.4 Provider profile starter: a review edit saves nothing   ✅ 2026-12-28 unit test; unit 1541, integration 1730
 ├─ 13. The comment reader gives every type its own comment: @interface, sealed, multi-line annotations   ✅ 2026-12-30: 70 wrong of 1000 -> 0; ADR-017 text and two instruction files corrected (the line 920 claim of improvement-290 item 6.34 with it)
-└─ 14. No hand-kept copy anywhere: what has a source is produced from it (each part with its own plan)   ◐ 2 of 9
+└─ 14. No hand-kept copy anywhere: what has a source is produced from it (each part with its own plan)   ◐ 7 of 9
    ├─ 14.1 The command tables of the commands README are written by a script from command and task files   ✅ 2026-12-29: tables written by script, checked in CI; ADR-009 (.claude); the CI line waits for the closing run
    ├─ 14.2 Hand class lists go, after 13: READMEs and rules files point to list-classes.sh   ✅ 2026-12-30: no README or rules file keeps a hand class list
    │  ├─ 14.2.1 The class lists of the integration-tests and query-lib READMEs give way to list-classes.sh   ✅ 2026-12-30: both point to the script, which lists test sources with --tests; 7 class comments; ADR-008 (.claude) changed
    │  ├─ 14.2.2 Rules files: class lists become a pointer to list-classes.sh (11 files, in batches)   ✅ 2026-12-30: no rules file keeps a hand list; rules files 2696 → 2523 lines; ADR-008 (.claude) changed
    │  ├─ 14.2.3 The type lists of the platform-commons README and of marketplace-app's "Key packages" table, and the class block of the html-sanitizer-lib README   ✅ 2026-12-30: all three point to the script; one method comment; ADR-008 (.claude), ADR-002 and ADR-003 (platform-commons) changed
    │  └─ 14.2.4 The class-listing script and every pointer to it go (the owner's word of 2026-12-30)   ✅ 2026-12-30: script and pointers removed, ADR-008 changed, map rebuilt
-   ├─ 14.3 Module lists (Sonar settings, clean.bat, .gitignore, CLAUDE.md, header of run.sh) come from pom.xml or one pattern   ⬜
-   ├─ 14.4 Hand tables of the map generator are read from the code   ⬜
+   ├─ 14.3 Module lists (Sonar settings, clean.bat, .gitignore, CLAUDE.md, header of run.sh) come from pom.xml or one pattern   ✅ 2026-12-30: Sonar imports 9 reports (was 6); CLAUDE.md keeps no module or rules list; ADR-001 (.claude) and ADR-010 (scripts/sonar) changed
+   ├─ 14.4 Hand tables of the map generator are read from the code   ✅ 2026-12-31: entity types, interface methods, script folders, file order and page fragments come from the sources; the API testing folder has its own card; records of two folders open; six records of docs/architecture/scripts brought up to date; map rebuilt, no folder fails to open, lint 0 errors
    ├─ 14.5 Applied counts of decision records are counted, not added by hand (changes ADR-004)   ⬜
-   ├─ 14.6 Other copies: script tables of READMEs, flag lists of scripts.md, variable tables   ⬜
-   ├─ 14.7 The rule "no hand-kept copy" in .claude/rules.md   ⬜
-   ├─ 14.8 The list of the generator's output files is stated once (three scripts, already differ)   ⬜
-   └─ 14.9 Module READMEs follow the README standard, "Data flow" above all (the owner's word of 2026-12-30)   ⬜
+   ├─ 14.6 Other copies: script tables of READMEs, flag lists of scripts.md, variable tables; the description each pom.xml holds twice   ⬜
+   ├─ 14.7 The rule "no hand-kept copy" in .claude/rules.md   ✅ 2026-12-30: two bullets under "One fact, one canonical home"
+   ├─ 14.8 The list of the generator's output files is stated once (three scripts, already differ)   ✅ 2026-12-30: generated-files.sh; ci.sh copies every listed file back
+   └─ 14.9 Module READMEs follow the README standard, "Data flow" above all (the owner's word of 2026-12-30)   ✅ 2026-12-31: every module README in the standard's form
+      ├─ 14.9.1 `contact`, `counter`, `promotion`: README, method comments, the unused `query-lib` of `contact`   ✅ 2026-12-31: three READMEs in the standard's form, one method comment, `query-lib` gone from `contact`; unit 1541, integration 1730
+      └─ 14.9.2 The other modules, in the form 14.9.1 sets   ✅ 2026-12-31: the other READMEs in that form, the 46 corrections of the check applied, map rebuilt; unit 1541, integration 1730
 ```
 
 ## Resume here
@@ -119,13 +121,13 @@ possibly, the project memory.
 
 ### State
 - Branch `feature/marketplace-features-2`. Nodes 1 to 13 are done and committed (`git log @{u}..` lists what is
-  not pushed). Node 14.2 is done.
+  not pushed). Node 14.2 is done and committed; 14.3, 14.4, 14.7, 14.8 and 14.9 are done, staged and not committed.
 - Last full run: unit 1541, integration 1730, no failure. Last browser run (node 4): 99 of 99.
 - The CI line that checks the command tables has not run yet; the closing CI run proves it.
 
 ### Next
-- Batch 14.3 + 14.8 (its plan waits for the owner), then 14.9 and the rest of 14 ("Approach" holds what the owner
-  already chose).
+- Nodes 14.5 and 14.6, each with its own plan ("Approach" holds what the owner already chose).
+  After this task closes comes improvement-292.
   "Batch 7.3 run" lists the points of `.claude/rules.md` that wait for the owner.
 - Closing: a full `bash scripts/ci.sh`, `/code-review` and `/deep-review` once for the whole task (none has run), then
   `.claude/rules/backlog-tasks.md` "Closing a task".
@@ -161,7 +163,6 @@ end with one `Coverage:` line.
 - A unit test failure in one module stops the unit tests of the modules after it.
 - Temporary breaks in product code: stage the real work first, then `git restore` only the broken files.
 - A hook blocks a shell command that holds both `git` and the word for committing or pushing, even inside file text.
-- Tests of `platform-commons` logic go to `integration-tests`; its own tests add no Sonar coverage.
 
 ### Outside every node, not changed
 - Revealing a contact without the contact starter answers 404; node 12 leaves it, as it reads a value.
@@ -2862,34 +2863,1355 @@ The owner's word of 2026-12-30: the rule about "Data flow" is followed strictly.
 The order of the standard: class comments first, then each README, then an independent check by a fresh agent. Class
 names stay in "Data flow": the standard asks for the classes in their real order.
 
-### Batch 14.3 + 14.8 (one approval, not yet approved): lists kept by hand in scripts and tooling
+Found for 14.9.2: the `advertisement` README says the category and city restriction is skipped when the taxon starter is
+absent; `AdvertisementService.resolveTaxonPredicate` calls `ComponentFactory.get()`, which throws.
 
-Written 2026-12-30, grouped at the owner's request. Exact edits:
+### Batch 14.9.1 (own approval): READMEs of `contact`, `counter` and `promotion`
 
-1. `scripts/sonar/sonar-project.properties`: `sonar.coverage.jacoco.xmlReportPaths=jacoco-reports/*.xml` replaces the
-   six named reports (CRLF kept). The build writes nine; `attachment-spring-boot-starter`, `html-sanitizer-lib` and
-   `platform-commons` are not imported today. ADR-010 (`scripts/sonar`): "lists the reports it imports" becomes "takes
-   every report of that folder by one pattern" (drift: `Verified`, no `History`).
-2. `scripts/clean.bat`: the 19 named `target` folders become a loop over the folders that hold a `pom.xml` (ASCII).
+Changed after a plan review (7 findings, all taken).
+
+**Design.** "Data flow" keeps only the path: entry, classes in order, the table where it ends. "What it provides" keeps
+capabilities. What a method does is already in the `*Port` and `Counter` contracts of `platform-commons`, so it leaves
+the README and is not written again on the implementation. The reason a starter is its own module is in its decision
+record. `contact` declares `query-lib` and imports nothing from it: the dependency goes.
+
+**Exact edits** (`haiku-worker`).
+
+A. `contact-spring-boot-starter/README.md`. The first paragraph becomes: "Auto-configures contact data and reveal
+analytics for an owning entity." The sections "What it provides" and "Data flow" become:
+
+````markdown
+## What it provides
+
+- One contact row per owning entity: read, saved and deleted.
+- Reveals of contacts, recorded and counted per channel for the current month, and removed after the retention window.
+- **SPI implementation:** `ContactPort` (`platform-commons`), consumed by `marketplace-orchestrator`.
+
+## Data flow
+
+A `ContactPort` call goes to `ContactPortImpl`, then `ContactService`, then `ContactRepository`:
+- `find` reads `contact_info`, `delete` removes from it, `countViewsThisMonth` reads `contact_view` and `contact_info`.
+- `save` reads the row of the entity, then writes `contact_info` through `ContactInfoCrudRepository`.
+- `recordView` writes a `contact_view` row through `ContactViewCrudRepository`.
+
+The cleanup starts without the port: the scheduler of `ContactAutoConfiguration` → `ContactService.cleanup` →
+`ContactRepository` → `contact_view`.
+````
+
+In "Dependencies" the `platform-commons` line becomes "- `platform-commons` —
+`ContactPort`/`ContactInfoDto`/`ContactViewCountDto`/`ContactChannel` (`contact.*`) is this module's own compile-time
+contract; from `core` it takes `EntityType`, the generic entity key, and `StaleWriteException`." and the `query-lib`
+line goes. The `query-lib` dependency goes from the module's `pom.xml`.
+
+B. `counter-spring-boot-starter/README.md`, the same two sections become:
+
+````markdown
+## What it provides
+
+- One table, `rate_limit_counter`; its columns are explained in the `remarks` of
+  [`01-counter-schema.xml`](src/main/resources/db/counter-changelog/changes/01-counter-schema.xml).
+- **SPI implementation:** `CounterPort` (`platform-commons`), called through `RateLimiter.of`.
+- Cleanup of expired counters on the shared `app.cleanup` schedule.
+
+## Data flow
+
+`CounterPort.counter` goes to `CounterPortImpl`, then `CounterService`, which creates a `DatabaseCounter` for the
+limit. Each call of that counter goes through `KeyHash` to `CounterRepository` and `rate_limit_counter`.
+
+The cleanup starts without the port: the scheduler of `CounterAutoConfiguration` → `CounterCleanupService` →
+`CounterRepository` → `rate_limit_counter`.
+````
+
+The comment of `CounterRepository.tryIncrement` gets the one fact no contract or comment holds: `/** Adds one in a single
+statement while the count is below the maximum or the window is over; a concurrent call waits on the row and reads the
+committed count; true when a row was added or changed. */`
+
+C. `promotion-spring-boot-starter/README.md`. The first paragraph becomes: "Auto-configures promotion placements: the
+reasons for which entries are lifted out of the catalog, with no column on any domain table." The same two sections
+become:
+
+````markdown
+## What it provides
+
+- Which entries are promoted and for what reason, kept in one table for every entity type.
+- Reading the promoted entries of a type, and replacing, adding and removing the entries of one reason.
+- **SPI implementation:** `PromotionPlacementPort` (`platform-commons`), consumed by `marketplace-orchestrator`.
+
+## Data flow
+
+A `PromotionPlacementPort` call goes to `PromotionPlacementPortImpl`, then `PromotionPlacementService`, then
+`PromotionPlacementRepository`, which reads or writes `promotion_placement`.
+````
+
+**Proof.**
+- `bash scripts/build-and-test.sh --unit --integration` (`contact` builds and runs without `query-lib`).
+- A second `haiku-worker` with no context reads the diff, the sources of the three modules, their contracts in
+  `platform-commons` (`contact`, `counter`, `promotion`, `core/RateLimiter`) and the three READMEs, and reports a removed
+  fact that no comment or section holds, and a README sentence that repeats a comment.
+- `bash docs/architecture/architecture-doc.sh` (the map holds these READMEs); `git add`, no commit.
+- Nodes 14.9.1, "Resume here" and the operational notes are updated.
+
+### Batch 14.9.2 (own approval): READMEs of the other modules
+
+**Plain-language:** the description page of every remaining module gets the same shape as the first three: what the
+module is, what it offers, how a request travels through it, what it depends on. Details that belong to one piece of
+code stay in that code, the few that lived only in a description move next to the code, and the wrong statements go.
+
+**Topic:** the `README.md` of the eight other starters under `/app` and of `marketplace-rest-api`, `marketplace-mcp`,
+`marketplace-orchestrator`, `marketplace-app`, `platform-commons`, `query-lib`, `html-sanitizer-lib`,
+`integration-tests`, with the comments and other edits listed below.
+**Agent:** yes. **Model:** `haiku` applies the texts and comments; `sonnet` checks the result afterwards.
+**Input:** the module descriptions as they are now, and the code comments that already hold their details.
+**As it was:** the descriptions retell single methods, repeat limits, database columns and library lists that have
+their own place, and some statements are wrong:
+- `advertisement`: says the category and city restriction is skipped without the taxon starter; the list fails.
+- `attachment`: says the application reaches `AttachmentPort` itself; it goes through the orchestrator.
+- `audit`: says only the orchestrator calls `AuditPort` (the user and taxon starters do too), and that
+  `marketplace-app` supplies media data (the orchestrator does).
+- `feedback`: says a confirmed violation stays hidden permanently; an approval restores it.
+- `marketplace-orchestrator`: no "Data flow", and a hand-written count of starters.
+- `marketplace-app`: the list of views lacks provider profiles and moderation.
+- `integration-tests`: the introduction names starter tests only; orchestrator, REST and MCP tests live there too.
+- `query-lib`: the example uses string literals its own rule forbids, and the operator table is kept by hand.
+- the counter table's description names a "shared switch" that does not exist.
+
+**Result:** the texts below. Side effects: the changed `remarks` is expected to change the checksum of
+`01-counter-schema`. The next local Compose deploy wipes and recreates the development database and file storage by
+itself (`scripts/deploy-and-run.sh`). An existing local cluster has no such step: its migration Job is expected to
+fail until the cluster is deleted before the next `bash scripts/k8s.sh` (`kind delete cluster --name advertisement`,
+its data is lost). In improvement-226 the README variant A is already done (2026-10-24); this batch takes the open
+decision 2 as variant B and does its step 6b.
+
+**After the edits:** `bash scripts/build-and-test.sh --unit --integration`; the check of the descriptions by a
+separate agent (no lost fact, nothing wrong, nothing repeated from a comment); `bash docs/architecture/architecture-doc.sh`;
+node 14.9.2, "Resume here" and the operational notes are updated; `git add`, no commit. A correction the check asks
+for is a new approval.
+
+#### Comments added or extended (one line each)
+
+| File | Place | Comment |
+|---|---|---|
+| `AdvertisementRepository` | above `updateCreationChannel` | `/** Writes created_via with its own statement, so an ordinary save never changes it. */` |
+| `ProviderProfileRepository` | above `updateCreationChannel` | the same line |
+| `AuditReadService` | above `withSameTypePrevSnapshot` | `/** Each row's previous snapshot is the nearest older one of the same class, which need not be the row just before it. */` |
+| `FeedbackRepository` | above `saveContent` | `/** A stale version is reported as StaleWriteException. */` |
+| `FeedbackPort` | above `findByEntity` | `/** One page of the entity's entries, newest first, whatever their moderation status. */` |
+| `DefaultTaxonPort` | above `resolveTranslation` | `/** The requested locale, then the default locale, then any translation. */` |
+| `UserService` | above `save` | `/** Reads the account as active, so a soft-deleted one is not updated. */` |
+| `UserService` | above `delete` | `/** Reads the account as active, so a soft-deleted one is not deleted again. */` |
+| `ToolResults` | above `paged` | `/** A failed answer becomes an error result; otherwise the items with totalCount and hasMore from the headers, and the next page number. */` |
+| `McpProperties` | class comment, replaced | `/** Binds the marketplace.mcp.* prefix: the REST API base URL and the browser origins allowed to call /mcp, where a {@code *} after the colon matches any port. */` |
+| `OrderByBuilder` | class comment, replaced | `/** Builds a SQL ORDER BY clause from a Spring Data {@link Sort} and a {@link SortField} list carrying stable tiebreakers; a property no field names is skipped. */` |
+| `PaginationSqlBuilder` | class comment, replaced | `/** Builds a SQL LIMIT/OFFSET clause from a Spring Data {@link Pageable}, adding its named parameters; empty for an unpaged request. */` |
+| `platform-commons/pom.xml` | above `spring-boot-autoconfigure` | `<!-- Only for the @ConfigurationProperties binding of CleanupProperties. -->` |
+| `platform-commons/pom.xml` | above `caffeine` | `<!-- The store of InMemoryCounter, the counter used when no counter starter is installed. -->` |
+
+#### Other edits
+
+- `counter-spring-boot-starter/src/main/resources/db/counter-changelog/changes/01-counter-schema.xml`, table
+  `remarks`: the words "shared by every instance of the application when the shared switch is on" become
+  "shared by every instance of the application".
+- `.claude/rules/query-lib.md`, under "SqlCondition factory methods", the two lines that point to the README table
+  become: "The operators are the factory methods of `SqlCondition`; no list of them is kept."
+- `.claude/rules/marketplace-orchestrator.md`: "Every domain access still goes through `ComponentFactory<XPort>`
+  against a `platform-commons` interface" becomes "Every domain access still goes through a `platform-commons`
+  `*Port` interface" (mandatory starters' ports are injected directly, as the next bullet of that file says).
+- `backlog/tasks/improvement-226-query-lib-reductions-from-optimize-run.md`: under the heading of step 6b the line
+  "Done as variant B by improvement-285 node 14.9.2, with the factory-table line of step 7; steps 1-4, if run later,
+  check the new README."; at decision 2 the words "**Answered: B.**"; in the Priority line and in "Current state"
+  "the six decisions" becomes "the open decisions".
+- `backlog/BACKLOG.md`, the row of improvement-226: "(six decisions open)" becomes "(decisions open)".
+
+**Found, not in this batch:** `AuditDomainHook` declares `resolveNames` and `findExisting`, which nothing calls
+through the interface (the audit starter calls only `castIfKnown`), and its Javadoc says the starter delegates all
+three. A code change; recorded here only.
+
+#### `advertisement-spring-boot-starter/README.md`
+
+~~~~markdown
+# advertisement-spring-boot-starter
+
+Auto-configures advertisements: the `advertisement` table and everything done with it.
+
+## What it provides
+
+- Advertisement create, read, update and soft delete with optimistic locking, and restore.
+- Filtered, sorted and paged lists, with an optional category and city restriction.
+- Sanitizing of the HTML description and a cap on its visible length.
+- How each advertisement was created (site or API).
+- Scheduled removal of rows soft-deleted past the retention window.
+- For account deletion: which accounts still own an advertisement, and clearing their other references.
+- **SPI implementation:** `AdvertisementPort` (`platform-commons`), consumed by `marketplace-orchestrator`.
+
+## Data flow
+
+An `AdvertisementPort` call goes to `AdvertisementPortImpl`, then `AdvertisementService`, then
+`AdvertisementRepository`, which reads or writes `advertisement`; a save goes on to `AdvertisementCrudRepository`.
+For a list that carries a category or city, the service first takes the restriction from `TaxonPort`, and the
+repository appends it to its page and count statements.
+
+The cleanup starts without the port: the scheduler of `AdvertisementAutoConfiguration` →
+`AdvertisementService.cleanup` → `AdvertisementRepository` → `advertisement`.
+
+## Dependencies
+
+- `platform-commons` — `AdvertisementPort` and its DTOs, `EntityType`, `CleanupProperties`, and `TaxonPort` for the
+  category and city restriction: without the taxon starter a list still works, but one that asks for the restriction
+  fails with `OptionalComponentUnavailableException`.
+- `query-lib` — the filter, sort and pagination clauses.
+- `html-sanitizer-lib` — the description.
+- No Maven dependency on any sibling starter (enforced by this module's own `maven-enforcer-plugin` rule).
+~~~~
+
+#### `attachment-spring-boot-starter/README.md`
+
+~~~~markdown
+# attachment-spring-boot-starter
+
+Auto-configures attachments — files and video links of any entity — with S3-compatible storage.
+
+## What it provides
+
+- Upload of files and of YouTube or allow-listed Vimeo links, also into a temporary batch that is committed or
+  discarded.
+- Soft delete, and restore of an entity's attachments to an earlier set.
+- The main attachment and the count of each entity, for lists, computed on demand.
+- A history of each entity's file names, for restore and the audit timeline.
+- Scheduled removal of abandoned uploads, expired rows and stored objects that have no row.
+- **SPI implementations:** `AttachmentPort`, `AttachmentAuditPort` (`platform-commons`), consumed by
+  `marketplace-orchestrator`.
+
+## Data flow
+
+A port call goes to `DefaultAttachmentPort` or `AttachmentAuditPortImpl`, then `AttachmentService` or
+`AttachmentSnapshotService`:
+
+- A file upload goes through `AttachmentContentTypeValidator`, `StorageService` (`S3StorageService`) and
+  `AttachmentRepository` to `attachment`; a video link takes `AttachmentVideoUtil` instead of the storage. A
+  temporary upload stays in the storage with no row until it is committed.
+- The history goes from `AttachmentSnapshotService` through `AttachmentSnapshotRepository` to `attachment_snapshot`;
+  which calls of `AttachmentService` take a snapshot is said in its class comment.
+- Delete and restore change `attachment` rows only.
+
+The cleanup starts without the port: the scheduler of `AttachmentAutoConfiguration` → `AttachmentCleanupService` →
+`AttachmentRepository`, `AttachmentSnapshotRepository` and `StorageService`.
+
+## Dependencies
+
+- `platform-commons` — the attachment ports, their DTOs and the allowed content types (`attachment.*`);
+  `CurrentActorHook`, `CleanupProperties` and the entity types of `core`.
+- No Maven dependency on any sibling starter (enforced by this module's own `maven-enforcer-plugin` rule).
+~~~~
+
+#### `audit-spring-boot-starter/README.md`
+
+~~~~markdown
+# audit-spring-boot-starter
+
+Auto-configures the audit trail: the changes callers record are kept as snapshots and served back as history.
+
+## What it provides
+
+- An immutable entry for each create, update, delete or restore that a caller records.
+- The history of one entity, a filtered, sorted and paged timeline across entities, and the stored snapshots for
+  restore.
+- Scheduled removal of entries past the retention window.
+- **SPI implementation:** `AuditPort` (`platform-commons`), consumed by `marketplace-orchestrator` and by the
+  starters that record their own changes.
+
+## Data flow
+
+An `AuditPort` call goes to `DefaultAuditPort`:
+
+- A write goes to `AuditLogRepository`, which inserts into `audit_log`.
+- The history of an entity and the timeline go to `AuditReadService`, then `AuditLogRepository`, and the result then
+  passes the `AuditActivityEnrichHook` implementations; a count, the last snapshot and the newest entry ids stop
+  before them.
+- A snapshot for restore goes to `AuditLogRepository`, then `AuditDomainHook`.
+
+The cleanup starts without the port: the scheduler of `AuditAutoConfiguration` → `AuditCleanupService` →
+`AuditLogRepository` → `audit_log`.
+
+## Dependencies
+
+- `platform-commons` — `AuditPort`, the hooks the starter calls, `AuditableSnapshot` and the audit DTOs,
+  `CleanupProperties`.
+- `query-lib` — the filter and sort of the timeline.
+- No Maven dependency on any sibling starter (enforced by this module's own `maven-enforcer-plugin` rule): what only
+  a domain knows comes through the hooks, implemented by `marketplace-orchestrator`.
+~~~~
+
+#### `auth-spring-boot-starter/README.md`
+
+~~~~markdown
+# auth-spring-boot-starter
+
+Auto-configures the credential domain: the API keys of `marketplace-rest-api` callers, and the sign-in server, an
+OAuth 2.0 authorization server that issues signed passes to the site, web-chat assistants and the REST API.
+
+## What it provides
+
+- API keys of one account: issue (the raw key is returned once, only its hash is kept), resolve, list, revoke and
+  delete all.
+- The sign-in server (`org.ost.auth.server`), on when `marketplace.auth.server.enabled` is true: authorization code
+  with PKCE and consent, open registration of clients and client metadata documents, signed passes with refresh.
+- The site's own confidential client, so the site signs in through the server it runs.
+- What the consent page shows about a pending authorization.
+- Limits per client address on what can be done without signing in.
+- Scheduled removal of stale sign-in rows.
+- **SPI implementations:** `ApiKeyPort`, `SignInClientPort` (`platform-commons`), consumed by
+  `marketplace-orchestrator`.
+
+## Data flow
+
+API keys: an `ApiKeyPort` call goes to `ApiKeyPortImpl`, then `ApiKeyService` with `ApiKeyHasher`, then
+`ApiKeyRepository` and `api_key`.
+
+Sign-in server: a protocol request enters the chain of `AuthorizationServerConfig`, behind `OpenEntranceLimitFilter`.
+
+- The client is found by `CimdRegisteredClientRepository`: an id that is a URL goes through `CimdClientResolver`,
+  `CimdDocumentFetcher` (with `CimdDnsResolver` and `CimdAddressPolicy`) and `ClientSettingsPolicy`; any other id
+  comes from the stored table.
+- A registration passes `ClientSettingsPolicy`.
+- An authorization request is read by `DefaultScopeAuthorizationRequestConverter` and checked by
+  `LocalhostRedirectUriValidator` and `AuthorizationRequestValidator` (`AllowedResources`).
+- A token is made with `ResourceAudienceTokenCustomizer` and `PublicClientRefreshTokenGenerator`; a refresh goes
+  through `PublicClientRefreshAuthenticationProvider` and `RefreshTokenReuseGuard`, which records the used token
+  through `RefreshTokenUseRepository`.
+
+Without a protocol request: the consent page's `SignInClientPort` call goes to `SignInClientPortImpl` and
+`SignInClientService`; at start the site's client goes through `SiteClientRegistrar` to the stored clients; the scheduler of
+`AuthorizationServerCleanupConfig` → `AuthorizationServerCleanupService` → `AuthorizationServerCleanupRepository`.
+
+## Dependencies
+
+- `platform-commons` — `ApiKeyPort` and `SignInClientPort` with their types, `AuthServerSessionKeys` (shared with the
+  application's login chain), `RateLimiter` and `CleanupProperties`.
+- No Maven dependency on any sibling starter (enforced by this module's own `maven-enforcer-plugin` rule).
+~~~~
+
+#### `feedback-spring-boot-starter/README.md`
+
+~~~~markdown
+# feedback-spring-boot-starter
+
+Auto-configures rating and text feedback on an owning entity (today a provider profile), with its moderation.
+
+## What it provides
+
+- One entry per author and entity, editable within an edit window, and at most one reply to it.
+- A rating aggregate per entity, kept with every write, and the entities of a type that reach given thresholds.
+- Daily limits on entries and replies.
+- Moderation: flag, approve, confirm and reject, and one paged queue of entries and replies.
+- Removal of all feedback of one owning entity.
+- **SPI implementation:** `FeedbackPort` (`platform-commons`), consumed by `marketplace-orchestrator`.
+
+## Data flow
+
+A `FeedbackPort` call goes to `FeedbackPortImpl`, then `FeedbackService`, then `FeedbackRepository`, which reads and
+writes the feedback tables (plain saves go through its `*CrudRepository` classes).
+
+- A saved text passes `HtmlSanitizer` first; a new entry or reply is then counted by a `RateLimiter`.
+- A write that changes a rating or its visibility ends with `feedback_aggregate` recomputed in the same transaction.
+- The moderation queue's filter by author name asks `UserPort` for the ids.
+
+## Dependencies
+
+- `platform-commons` — `FeedbackPort` and its types (`feedback.*`), `EntityType`, `StaleWriteException`,
+  `RateLimiter`, and `UserPort` for the author filter: with no user starter that filter finds nothing.
+- `html-sanitizer-lib` — the texts of entries and replies.
+- `query-lib` — pagination.
+- No Maven dependency on any sibling starter (enforced by this module's own `maven-enforcer-plugin` rule).
+~~~~
+
+#### `provider-profile-spring-boot-starter/README.md`
+
+~~~~markdown
+# provider-profile-spring-boot-starter
+
+Auto-configures provider profiles: at most one per account, shown on the public Providers catalog.
+
+## What it provides
+
+- One profile per account, created on its first save, with optimistic locking and a real delete.
+- Filtered, sorted and paged lists for the catalog, with a category and city restriction, limited and ordered by a
+  scope the caller gives.
+- Only a privileged actor can turn a profile into a `SUPPORT` one.
+- Lookups for account deletion and reference checks, and a predicate that locks a profile inside another module's
+  statement.
+- How each profile was created (site or API).
+- **SPI implementation:** `ProviderProfilePort` (`platform-commons`), consumed by `marketplace-orchestrator`.
+
+## Data flow
+
+A `ProviderProfilePort` call goes to `ProviderProfilePortImpl`, then `ProviderProfileService`, then
+`ProviderProfileRepository`, which reads or writes `provider_profile`; a save goes on to
+`ProviderProfileCrudRepository`. For a list that carries a category or city, the service first takes the restriction
+from `TaxonPort`, and the repository applies it together with the caller's scope.
+
+## Dependencies
+
+- `platform-commons` — `ProviderProfilePort` and its types, and `TaxonPort` for the category and city restriction
+  (read only): without the taxon starter a list still works, but one that asks for the restriction fails with
+  `OptionalComponentUnavailableException`.
+- `query-lib` — the filter, sort and pagination clauses.
+- `html-sanitizer-lib` — the `about` text.
+- No Maven dependency on any sibling starter (enforced by this module's own `maven-enforcer-plugin` rule).
+~~~~
+
+#### `taxon-spring-boot-starter/README.md`
+
+~~~~markdown
+# taxon-spring-boot-starter
+
+Auto-configures the taxonomy: the category and city catalog, and the assignment of its entries to entities of other
+domains.
+
+## What it provides
+
+- Catalog entries with names and descriptions per locale: create, update, soft delete, restore, sorted and paged
+  lists.
+- One assignment mechanism for any entity type, with usage counts.
+- A category and city restriction that another domain appends to its own statement.
+- **SPI implementation:** `TaxonPort` (`platform-commons`), consumed by `marketplace-orchestrator`,
+  `advertisement-spring-boot-starter` and `provider-profile-spring-boot-starter`.
+
+## Data flow
+
+A `TaxonPort` call goes to `DefaultTaxonPort`, which calls `TaxonService` for the catalog and
+`TaxonAssignmentService` for assignments, and builds the localised DTOs from what they return.
+
+- A catalog write goes through `TaxonRepository` (a plain save goes on to `TaxonCrudRepository`) to `taxon`; create
+  and update also write `taxon_translation` through `TaxonTranslationRepository`. The change is then recorded through
+  `AuditPort` when the actor is known.
+- An assignment write checks the ids and types in `TaxonRepository`, then goes to `TaxonAssignmentRepository` and
+  `taxon_assignment`.
+- The category and city restriction is built by `TaxonAssignmentRepository` and not run here.
+
+## Dependencies
+
+- `platform-commons` — `TaxonPort` and its types, `EntityType`, and `AuditPort` (without the audit starter a write is
+  not recorded).
+- `query-lib` — the clauses of the catalog lists.
+- PostgreSQL ICU collations `uk-x-icu` and `und-x-icu` — the name sort of a list needs them; the `postgres` image of
+  the repo-root [`.env`](../.env) has them, a managed database has to be checked for them.
+- No Maven dependency on any sibling starter (enforced by this module's own `maven-enforcer-plugin` rule).
+~~~~
+
+#### `user-spring-boot-starter/README.md`
+
+~~~~markdown
+# user-spring-boot-starter
+
+Auto-configures accounts and what Spring Security needs to sign them in: registration, profiles, roles, per-account
+settings and external identities.
+
+## What it provides
+
+- Registration, and the one configured administrator of an empty database.
+- Profile updates and soft delete, with the last active administrator protected.
+- The deleted accounts past a retention window, and their permanent removal.
+- Password sign-in support: `UserDetailsService`, password encoder and authentication manager.
+- Per-account settings and language.
+- External identities: the issuer and subject of an account.
+- Role and ownership checks.
+- **SPI implementations:** `UserPort`, `UserAccountPort`, `UserAuthorizationPort`, `UserPreferencesPort`,
+  `UserIdentityPort` (`platform-commons`), consumed by `marketplace-orchestrator`; the starter calls
+  `UserSettingsChangedHook`.
+
+## Data flow
+
+Each `User*Port` has its own `*PortImpl`.
+
+- Accounts: `UserPortImpl` and `UserAccountPortImpl` → `UserService` → `UserRepository` (plain saves go on to
+  `UserCrudRepository` or `UserEditableFieldsCrudRepository`) → `user_information`. A save, delete or registration is
+  then recorded through `AuditPort`; a registration also creates the settings row, a delete also removes the external
+  identities, a purge removes both.
+- Settings: `UserPreferencesPortImpl` → `UserPreferencesService` → `UserPreferencesRepository` → `user_preferences`;
+  a settings save then goes to `UserSettingsChangedHook` and `AuditPort`.
+- Identities: `UserIdentityPortImpl` → `UserIdentityService` → `UserExternalIdentityRepository` →
+  `user_external_identity`.
+- Authorization: `UserAuthorizationPortImpl` → `RoleChecker` or `OwnershipChecker`, with no database access.
+- Password sign-in: the `UserDetailsService` bean of `UserAutoConfiguration` → `UserService` → `UserRepository`,
+  giving a `UserPrincipal`.
+
+## Dependencies
+
+- `platform-commons` — the user ports, `UserSettingsChangedHook` and the user types, `AuditPort` (without the audit
+  starter nothing is recorded) and `RateLimiter`.
+- `query-lib` — the filter and sort of the account list.
+- No Maven dependency on any sibling starter (enforced by this module's own `maven-enforcer-plugin` rule).
+~~~~
+
+#### `marketplace-rest-api/README.md`
+
+~~~~markdown
+# marketplace-rest-api
+
+The external REST API of the marketplace: the `marketplace-orchestrator` use cases over plain HTTP, beside the Vaadin
+UI. No persistence and no Vaadin.
+
+## What it provides
+
+- Advertisements and provider profiles: reads and writes, partial update, history and restore; promoted profiles are
+  marked and listed first.
+- Advertisement galleries.
+- The category and city catalog.
+- Accounts: self-registration, the caller's own account, settings and language, account management by an
+  administrator.
+- API keys of the caller.
+- Contact channels, revealing one, and view counts.
+- Reviews of provider profiles, their replies, reports and the moderation queue.
+- The global audit timeline.
+- Bearer authentication by API key or signed pass, with public reads.
+- Optimistic concurrency through `ETag` and `If-Match`.
+- `/health` and `/sitemap.xml`.
+- An OpenAPI specification and Swagger UI built from the controllers; the rules and limits of each operation are
+  described there.
+- A developer-only page that runs the Postman flows of [`docs/api-collections`](../docs/api-collections) against the
+  running application, served only when `marketplace.dev-tools.enabled` is true.
+
+## Data flow
+
+A request under `/api` passes one of the security chains of `ApiSecurityConfig`:
+
+- `POST /api/api-keys` takes HTTP Basic, behind `BasicLoginRateLimitFilter`.
+- Every other request takes a bearer value, checked by `ApiKeyAuthenticationProvider` (an API key) or by the pass
+  decoder and `JwtActorAuthenticationConverter` (a signed pass), or none where the operation is public; an
+  authenticated write also passes `ApiWriteRateLimitFilter` and `DelegatedWriteAuthorizationManager`.
+
+The controller of the resource then calls its `marketplace-orchestrator` service and answers with the result; a
+failure goes through `ApiExceptionHandler`.
+
+`/health`, `/sitemap.xml` and the flow runner pages that `DevToolsConfig` serves are outside these chains.
+
+## Dependencies
+
+- `marketplace-orchestrator` — every controller goes through its services, never a domain port.
+- `platform-commons` — the DTOs and shared types the requests and responses are built from.
+- No dependency on any starter's code (enforced by the architecture tests).
+~~~~
+
+#### `marketplace-mcp/README.md`
+
+~~~~markdown
+# marketplace-mcp
+
+The MCP (Model Context Protocol) server adapter of the marketplace: AI agents work with it through its public REST
+API, not through a second path into the domain. A pure HTTP client of that API: no persistence, no Vaadin, no project
+dependency.
+
+## What it provides
+
+- An MCP server over Streamable HTTP at `/mcp`, auto-configured in any application that has this module on its
+  classpath.
+- One tool for each operation of the REST API, named after the operation.
+- Its own security chain for `/mcp`: the `Origin` of a browser is checked, and with `marketplace.auth.issuer` set a
+  signed pass is validated here and sign-in is asked only where the REST API would refuse.
+
+To try the tools in a browser, see [The MCP page](../docs/api-collections/README.md#the-mcp-page).
+
+To use the tools from Claude Code, create an API key (`POST /api/api-keys`), put it in the environment variable
+`MARKETPLACE_MCP_KEY` (for example under `env` in the git-ignored `.claude/settings.local.json`) and approve the
+`marketplace` server from the project's [`.mcp.json`](../.mcp.json) on the first start; `/mcp` shows whether it is connected.
+`claude mcp add` is not suitable: the entry it writes to the user configuration can be lost when the session ends.
+
+## Data flow
+
+A request to `/mcp` passes `McpOriginFilter`; with an issuer set, a signed pass is then validated and
+`McpLazySignInFilter` asks an anonymous caller of a non-public tool to sign in. The called `*Tools` class builds the
+path with `RestPath`, `RestApiClient` sends it to the REST API with the caller's `Authorization` header
+(`CallerAuthorization`), and `ToolResults` turns the `RestAnswer` into the tool result. Authentication, permissions,
+validation and audit are decided by `marketplace-rest-api`, as for any REST caller; this module holds no credential.
+
+## Dependencies
+
+- No project module (enforced by this module's [`ArchitectureTest`](src/test/java/org/ost/mcp/ArchitectureTest.java)):
+  the only link to the rest of the system is HTTP.
+~~~~
+
+#### `marketplace-orchestrator/README.md`
+
+~~~~markdown
+# marketplace-orchestrator
+
+The application/BFF composition layer between the two UI-shell adapters (`marketplace-app`'s
+Vaadin UI, `marketplace-rest-api`'s external REST API) and the domain starters. Owns cross-domain
+use-case orchestration a single starter must not perform itself, and that neither adapter is
+allowed to perform directly against multiple domain `*Port`s.
+
+## What it provides
+
+- Saving and deleting advertisements and provider profiles together with their assignments and audit record, and the
+  advertisement's gallery.
+- The category and city catalog, accounts and settings, API keys, contacts, reviews with moderation, history and the
+  timeline, for both adapters.
+- The rules of who may do what.
+- Promotion: which provider profiles are promoted, kept in step with reviews.
+- The sitemap and the Open Graph data, cached and dropped when an entity changes.
+- The implementations of the hooks the starters call.
+- **No `*Port` implementation of its own** — it composes the starters' ports.
+
+## Data flow
+
+A call from `marketplace-app` or `marketplace-rest-api` goes to a service of `services`, which reaches each domain
+through its `*Port` and returns the composed result. Saving or deleting an advertisement or a provider profile checks
+the caller's rights and runs its domain writes and the audit record in one transaction, then tells the public content
+caches which entity changed. Starters call back through the `*Hook` implementations of `spi`. What only an adapter
+knows (translations, the locale, the session, the credential of the request) is asked through a forwarder interface of
+`spi` that the adapter implements.
+
+## Dependencies
+
+- `platform-commons` — the ports, hooks and DTOs it composes.
+- Every domain starter, at `runtime` scope, so the compiler never offers a starter class; this module puts the
+  starters on the application's classpath.
+- No `JdbcClient` or repository access and no Vaadin (enforced by the architecture tests).
+~~~~
+
+#### `marketplace-app/README.md`
+
+~~~~markdown
+# marketplace-app
+
+The main application: the Vaadin UI and the only Spring Boot entry point.
+
+## Responsibilities
+
+- The public catalogs of advertisements and provider profiles, account and settings pages, and the pages of
+  moderators and administrators.
+- Sign-in, sign-up and sign-out, and the login and consent pages of the sign-in server.
+- The interface texts in English and Ukrainian.
+- Application configuration: security, health, search-engine metadata, database.
+
+## Data flow
+
+A view or overlay calls a `marketplace-orchestrator` service, which reaches the domain starters; the view shows the
+DTOs it gets back. The forwarder interfaces of the orchestrator (translations, locale, session) are implemented here.
+
+Package placement and UI patterns: [`.claude/rules/marketplace-app.md`](../.claude/rules/marketplace-app.md).
+
+## Dependencies
+
+- `marketplace-orchestrator` — the application/BFF layer; pulls in every domain starter and
+  composes cross-domain use cases, so marketplace-app never depends on a starter directly
+- `platform-commons` — SPI contracts and DTOs
+- `marketplace-rest-api` — the external REST API adapter, bundled into the application
+- `marketplace-mcp` — the MCP server adapter, bundled together with the REST API
+~~~~
+
+#### `platform-commons/README.md`: the section `## Dependencies` becomes
+
+~~~~markdown
+## Dependencies
+
+- None on any sibling `org.ost.*` module — this is the one module every starter,
+  `marketplace-orchestrator`, and `marketplace-app` can safely depend on without risking a cycle.
+- No Spring Boot starter dependency, since this module is never itself autoconfigured.
+~~~~
+
+#### `query-lib/README.md`
+
+~~~~markdown
+# query-lib
+
+A lightweight SQL filter/sort/pagination helper library. No Spring Boot autoconfiguration, no
+Vaadin dependency, no domain knowledge.
+
+## SQL Usage
+
+A repository declares its filter and sort fields once and builds the clauses per query:
+
+```java
+private static final SqlFilterBuilder<AdvertisementFilterDto> FILTER = new SqlFilterBuilder<>(List.of(
+        SqlBoundFilter.of(title,          "a.title",      (m, v) -> like(m, v.getTitle())),
+        SqlBoundFilter.of(createdAtStart, "a.created_at", (m, v) -> after(m, v.getCreatedAtStart()))
+));
+
+private static final List<SortField> SORT_FIELDS = List.of(
+        SortField.of(AdvertisementInfoDto.Fields.id,        "a.id"),
+        SortField.of(AdvertisementInfoDto.Fields.createdAt, "a.created_at",
+                SortField.of(AdvertisementInfoDto.Fields.id, "a.id")));
+
+public List<AdvertisementInfoDto> findByFilter(AdvertisementFilterDto filter, Pageable pageable) {
+    var params = new MapSqlParameterSource();
+    String sql = "SELECT ... FROM advertisement a "
+            + FILTER.build(params, filter, "WHERE ")
+            + OrderByBuilder.build(pageable.getSort(), SORT_FIELDS)
+            + PaginationSqlBuilder.pageLimit(params, pageable);
+    return jdbcClient.sql(sql).paramSource(params).query(ROW_MAPPER).list();
+}
+```
+
+`title` and `createdAtStart` are `Fields` constants of the filter DTO, statically imported. `SqlFilterBuilder` runs
+each `SqlBoundFilter`, whose lambda returns a `SqlCondition` rendered by its `SqlOperator`; a raw row offset goes in
+as an `OffsetPageable`. The usage constraints are in
+[`.claude/rules/query-lib.md`](../.claude/rules/query-lib.md).
+
+## Dependencies
+
+- No dependency on any domain module: nothing of `org.ost.platform` is imported
+  (see [`.claude/nav/adr-index.md`](../.claude/nav/adr-index.md)).
+~~~~
+
+#### `html-sanitizer-lib/README.md`
+
+~~~~markdown
+# html-sanitizer-lib
+
+A shared HTML sanitizer + visible-text-length validator. No Spring Boot autoconfiguration, no
+Vaadin dependency, no domain knowledge.
+
+What may be added here: [`.claude/rules/html-sanitizer-lib.md`](../.claude/rules/html-sanitizer-lib.md).
+
+## Dependencies
+
+- No dependency on any project module.
+~~~~
+
+#### `integration-tests/README.md`: three replacements
+
+1. The first paragraph, up to "domain starters themselves carry zero test code for this purpose.", becomes:
+
+~~~~markdown
+Testcontainers-based tests (real Postgres, real Liquibase schema, real SQL) of the domain starters, the orchestrator
+and the REST and MCP adapters, and plain unit tests for pure logic that would otherwise have no home — the fast inner
+test loop for this project. Domain starters themselves carry zero test code for this purpose.
+~~~~
+
+2. Under `### Linux / WSL`, the code block and the paragraph after it become:
+
+~~~~markdown
+```bash
+bash integration-tests/run.sh
+```
+
+What it does and which arguments it takes: the header of [`run.sh`](run.sh).
+~~~~
+
+3. The section `## What `run.sh` does`, with the `---` line after it, is deleted.
+
+### Batch 14.3 + 14.7 + 14.8 (one approval, approved after a third review): no list kept by hand
+
+Written 2026-12-30 from the owner's words (derived beats hand-kept; the root `README.md` is the showcase and may hold
+anything; the module tree of `CLAUDE.md` goes) and two plan reviews, compared: both found the plan too thin for Haiku,
+lists repeated in headers and messages, a README, a false sentence and stale notes; only the first found the freshness
+check reading its backups by position and the Sonar record changing in content; only the second found `/record-decision`
+reading the list in `CLAUDE.md`, two descriptions per `pom.xml`, a silent empty description and checks that ran none of
+several changes. Dropped as moot: the module check on `CLAUDE.md` and the moved `integration-tests` text.
+
+Plain edits (`haiku-worker`):
+1. `scripts/sonar/sonar-project.properties` (CRLF): `sonar.coverage.jacoco.xmlReportPaths=jacoco-reports/*.xml`.
+2. `scripts/clean.bat` (ASCII): the named folders become
+   `for /d %%d in ("%ROOT%*") do ( if exist "%%d\pom.xml" if exist "%%d\target" ( rmdir /s /q "%%d\target" & echo   Removed %%~nxd\target ) )`
+   over several lines; header "a fixed list of module target/ dirs" becomes "the target/ dir of every top-level folder
+   that holds a pom.xml".
 3. `.gitignore`: the 19 module `target` lines become `/*/target/`.
-4. `.claude/nav/scripts/check-module-lists.sh`: also fails when the "Module Layout" tree of `CLAUDE.md` misses a module
-   of `pom.xml`; header and messages say so.
-5. `scripts/build-and-test/run.sh` header and `.claude/rules/scripts.md`: the unit modules are no longer named
-   ("every module that has unit tests"); four and five are named today, eight have them.
-6. `scripts/ci/dagu/ci.yaml` `shellcheck` step: `find . -name '*.sh'` without `node_modules` and `target` replaces the
-   five named folders; the 13 scripts outside them pass at error severity today.
-7. New `docs/architecture/scripts/generated-files.sh` prints the files the map generator writes (model, embed index,
-   map, ADR index, pointer `DECISIONS.md` by their marker). `architecture-doc.sh`,
-   `check-architecture-model-freshness.sh` and `scripts/ci/run.sh` read it; `ci.sh` then copies back the embed index and
-   the pointer files too.
-8. `.claude/nav/rules-loading.md` "What lives in `.claude/rules/` today" (part of node 14.6): the hand list of rule
-   files goes (five are missing); one sentence says each file's `paths:` names what loads it.
-9. Memory note on Sonar coverage of `platform-commons`: removed after check 3 below.
+4. `CLAUDE.md`: "the module map," leaves line 3; the tree block goes and one sentence stands: "The modules are listed in
+   the root `pom.xml`; each module's `pom.xml` header says what it is."; the list of rules files becomes "Each module's
+   rules file in `.claude/rules/` loads when a matching file is read, written or edited (`.claude/nav/rules-loading.md`).";
+   the note naming eight modules becomes "A module with no `DECISIONS.md` of its own has a generated, pointer-only one
+   (`.claude/nav/adr-index.md` \"Pointer-only files\"); never hand-edit it."
+5. `.claude/commands/record-decision.md`: "named in the root `CLAUDE.md` ..." becomes "listed under \"Pointer-only
+   files\" in `.claude/nav/adr-index.md`". `.claude/commands/sync-docs.md`: "its module layout, " goes.
+6. `.claude/nav/README.md`, the whole bullet: "**No `module-index.md`.** The root `pom.xml` lists the modules, each
+   module's `pom.xml` header says what it is, and a module's own `.claude/rules/<module>.md` loads as soon as a file in
+   it is read; an index would be one more hand-kept copy of those headers."
+7. `.claude/nav/rules-loading.md`: the list and the sentence on `CLAUDE.md` pointers go; "One file per module or topic;
+   the `paths:` frontmatter of each file names what loads it." stands.
+8. `scripts/build-and-test/run.sh` header and `.claude/rules/scripts.md`: no unit module is named ("every module that
+   has unit tests").
+9. `scripts/ci/dagu/ci.yaml` `shellcheck`: `find . -name '*.sh' -not -path '*/node_modules/*' -not -path '*/target/*' -print0 | xargs -0 shellcheck --severity=error`.
+10. `.claude/rules.md`, end of "One fact, one canonical home": "In documents, instructions, scripts and settings, a
+    list, count or table that only repeats a source in the repository is produced from that source or is not written; a
+    check that compares a hand copy with the source does not replace this." and "The root `README.md` is the showcase of
+    the project and is the exception."
 
-Checks: (1) `check-module-lists.sh` passes, and fails on a scratch copy with one module taken out of the tree;
-(2) `bash -n` and shellcheck on the changed scripts, in the CI container; (3) one `bash scripts/sonar.sh --no-gate`:
-the log imports nine reports; (4) the map is rebuilt, which runs the new list. Not checked here: `clean.bat` (needs
-Windows) and the copy-back of `ci.sh` (the full CI run at the closing of the task).
+Code and records (main thread):
+11. The map takes each module description from the `Description:` header line of its `pom.xml` (all 19 have one) instead
+    of the `CLAUDE.md` tree (`model/code-signals.sh`), stops on a module without one; headers and the page subtitle that
+    name `CLAUDE.md` follow.
+12. New `docs/architecture/scripts/generated-files.sh`: sourced, it names the four generated paths; run, it prints them
+    and the pointer `DECISIONS.md` files. The two generators write by it; `architecture-doc.sh` (its two `tar` excludes
+    take their names from it),
+    `check-architecture-model-freshness.sh` (backups found by path) and `scripts/ci/run.sh` (listing inside the
+    container) read it; comments and messages that repeat the paths point to it, the generated-map row of `.claude/commands/sync-docs.md`
+    too; the two folder READMEs show it; `model/README.md` says where module descriptions come from and that a module
+    without one stops the run. `ci.sh` then also overwrites `arch-embed-index.md` and the pointer files on the host.
+13. Through `/record-decision change`: `.claude` ADR-001 point 3 becomes "Root `CLAUDE.md` keeps no list of modules or
+    rule files: the root `pom.xml` lists the modules, each module's `pom.xml` header says what it is, and its rule file
+    loads by path." (History: was a one-line-per-module pointer in `CLAUDE.md`; now none; reason: the list was kept by hand and the owner
+    does not need it);
+    `scripts/sonar` ADR-010 "lists the reports it imports" becomes "takes every report of that folder by one pattern"
+    (History: was six named reports; reason: three modules' own reports were not imported).
+14. Memory: `project_sonar_coverage_platform_commons.md` is deleted, `project_commit_hook_words.md` is created (the hook
+    fact alone), line 6 of `MEMORY.md` points to it. The "Working facts" line on `platform-commons` tests and Sonar
+    coverage goes whole. Nodes 14.3, 14.6, 14.7, 14.8, "Resume here" and the operational notes are updated.
+
+Checks: `check-module-lists.sh`, `check-flows-completeness.sh`, `check-hardcoded-counts.sh`; the new `shellcheck`
+command over all scripts; `git check-ignore` for every module's `target`; the map rebuilt by `architecture-doc.sh` with
+a description on every module; `check-architecture-model-freshness.sh`; one Sonar scan importing nine reports. Shown failing:
+the map run with one `pom.xml` header taken out (restored after), and `git check-ignore` of a made-up
+`new-module/target/x`. Not
+checked here: `clean.bat` (Windows) and the copy-back of `ci.sh` (the closing CI run).
+
+Noted for 14.6: each module `pom.xml` holds its description twice (header line and `<description>`).
+
+### Batch 14.3 + 14.7 + 14.8 run (2026-12-30): staged, not committed
+
+- Plain edits by `haiku-worker` (12 files, diff read); code, records and memory in the main thread. ADR-010 keeps its
+  clause on the XML importer merging overlapping reports.
+- Shown failing: with the header of `query-lib/pom.xml` removed the map run stopped with "no Description header in
+  query-lib/pom.xml" and copied nothing back; `git check-ignore` ignores a made-up `new-module/target/x`.
+- Passed: the three list checks; the map rebuilt, 19 of 19 descriptions equal to the `pom.xml` header; the freshness
+  check, tree unchanged after it; a `ci.sh` run with ShellCheck, and its copy-back of all 12 listed files (so the
+  copy-back needs no closing run); a Sonar scan importing 9 reports, gate passed, unit 1541 and integration 1730 with no
+  failure.
+- Not checked: `clean.bat` (Windows).
+
+### Batch 14.4 (own approval): the map's hand tables are read from the code
+
+**Plain.** The architecture map holds tables typed by hand that repeat the code, and some have fallen behind: the
+method names of the callback interfaces (five interfaces have no entry, one entry names one method of three), the
+file order of the script folders (22 files are not in it), the folders of the map (two folders of the map's own tool
+have no card). They are read from the code. Tables that are the map's own wording stay. Records of two script folders
+that could not be opened from the map become openable. The API testing folder gets its own card beside the other
+tests. Links inside READMEs and records that lead nowhere today start working, and no folder card hides its files.
+
+All paths below are under `docs/architecture/`.
+
+**1. New `scripts/java-interface-methods.py`**
+
+```python
+#!/usr/bin/env python3
+# ── Header ────────────────────────────────────────────────────────────
+# Description: Prints the methods of one Java interface, one "return-type name(parameter-types)" line each.
+# Usage: python3 java-interface-methods.py <Interface.java>
+# Uses: python3 (standard library only).
+# Env: None.
+# Input: the source file of one Java interface.
+# Outputs: one line per method on stdout.
+# Returns: 0; non-zero when the file cannot be read, holds no interface or holds a method it cannot read.
+# ──────────────────────────────────────────────────────────────────────
+import re
+import sys
+
+
+def split_top(text):
+    """Splits a parameter list on the commas that are outside generic brackets."""
+    parts, depth, current = [], 0, ''
+    for ch in text:
+        depth += {'<': 1, '>': -1}.get(ch, 0)
+        if ch == ',' and depth == 0:
+            parts.append(current)
+            current = ''
+        else:
+            current += ch
+    return [p.strip() for p in parts + [current] if p.strip()]
+
+
+with open(sys.argv[1], encoding='utf-8') as source_file:
+    src = source_file.read()
+src = re.sub(r'//[^\n]*|/\*.*?\*/', '', src, flags=re.S)
+src = re.sub(r'@(?!interface)[\w.]+(\([^()]*\))?', '', src)
+body = src[src.index('{', src.index(' interface ')) + 1:src.rindex('}')]
+while re.search(r'\{[^{}]*\}', body):
+    body = re.sub(r'\{[^{}]*\}', ';', body)
+for chunk in body.split(';'):
+    declaration = ' '.join(chunk.split())
+    nested_type = re.match(r'(?:(?:public|static|sealed|non-sealed) )*(?:record|class|enum|interface) ', declaration)
+    if '(' not in declaration or '=' in declaration or nested_type:
+        continue
+    match = re.match(r'(?:(?:public|default|static|abstract) )*(?:<(?:[^<>]|<[^<>]*>)*> )?(.+?) (\w+) ?\((.*)\)(?: throws [\w.<>, ]+)?$', declaration)
+    if not match:
+        sys.exit(f'{sys.argv[1]}: unreadable method: {declaration}')
+    returns, name, params = match.groups()
+    types = [p.rsplit(' ', 1)[0] for p in split_top(params)]
+    print(f"{returns} {name}({', '.join(types)})")
+```
+
+**2. `scripts/model/domains.sh`**
+
+- `BC_ENTITY_TYPE_DOMAIN` with its comment gives way to:
+
+```bash
+#######################################
+# Gives the domain an EntityType value belongs to: the longest starter domain its name starts with.
+# Globals: reads BC_DOMAIN_ORDER_STARTERS.
+# Arguments: $1 - the enum value, e.g. USER_SETTINGS.
+# Outputs: the domain id on stdout.
+# Returns: non-zero when no domain matches.
+#######################################
+bc_domain_of_entity_type() {
+  local part name="" d best=""
+  local -a parts
+  IFS=_ read -ra parts <<< "${1,,}"
+  for part in "${parts[@]}"; do name="$name${part^}"; done
+  for d in "${BC_DOMAIN_ORDER_STARTERS[@]}"; do
+    [[ "$name" == "$d"* ]] && [ "${#d}" -gt "${#best}" ] && best="$d"
+  done
+  [ -n "$best" ] && echo "$best"
+}
+```
+
+- `BC_HOOK_PAYLOAD` with its comment is removed.
+- `BC_LABEL_PAYLOAD` keeps only `decouples` and `calls`; its comment becomes one line: `# What crosses a relationship
+  with no single signature; the other labels are read from the sources.`
+- The comment above `BC_CATEGORY_ORDER` becomes one line: `# One diagram tab per relationship category;
+  BC_LABEL_CATEGORY maps every drawn relationship label to one of them.`
+- Header `Outputs`: `the BC_* domain, label and category tables and bc_domain_of_entity_type`.
+
+**3. `scripts/model/bounded-contexts.sh`**
+
+- Before the "audited via" loop, in the same function:
+
+```bash
+  local signatures="$REPO_ROOT/docs/architecture/scripts/java-interface-methods.py"
+  local join='NR>1{printf ", "} {printf "%s", $0}'
+  local platform_src="$REPO_ROOT/$bc_shared_mod/src/main/java/org/ost/platform"
+  local audit_payload media_payload hook_payload
+  audit_payload="$(python3 "$signatures" "$platform_src/audit/spi/AuditPort.java" \
+    | grep '(.*AuditableSnapshot' | sed 's/(.*//;s/.* //' | awk "$join")" \
+    || abort_generation "could not read the AuditPort methods that take AuditableSnapshot"
+  media_payload="$(python3 "$signatures" "$platform_src/attachment/spi/AttachmentPort.java" \
+    | grep '^[^(]*AttachmentMediaSummaryDto' | sed 's/(.*//;s/.* //' | awk "$join")" \
+    || abort_generation "could not read the AttachmentPort methods that return AttachmentMediaSummaryDto"
+```
+
+- "audited via" and "can have": `dom="$(bc_domain_of_entity_type "$etype")" || abort_generation "EntityType.$etype
+  belongs to no domain"` in place of the table lookup and its `continue`; `add_rel` gets a seventh argument,
+  `"AuditableSnapshot (AuditPort.$audit_payload)"` and `"AttachmentMediaSummaryDto (AttachmentPort.$media_payload)"`.
+- Hook loop: after `hook_iface` is set,
+  `hook_payload="$(python3 "$signatures" "$hif" | awk "$join")" || abort_generation "could not read the methods of
+  $hook_iface"`; the seventh argument of its `add_rel` becomes `"$hook_iface: $hook_payload"`.
+- The second paragraph of the comment above `rel_key` becomes one line: `# rel_payload holds the per-edge text passed
+  as $7; a label without one takes BC_LABEL_PAYLOAD[label].`
+- Header: `Uses: bash, grep, find, sed, awk, python3 (java-interface-methods.py).`; `Input` adds the `AuditPort`,
+  `AttachmentPort` and `*Hook` sources.
+
+**4. The pointer-file test, one copy:** `scripts/generated-files.sh` gets, above its "run" branch,
+
+```bash
+# A generated pointer DECISIONS.md carries the generator's marker on its first line.
+is_pointer_file() { [ -f "$1" ] && head -1 "$1" | grep -q '(generated index)$'; }
+```
+
+its loop uses it, its header `Description` adds "and the test for a generated pointer file", `Outputs` adds
+`is_pointer_file`. `scripts/model/adrs.sh` uses it (`if [ ! -f "$f" ] || is_pointer_file "$f"; then`);
+`scripts/check-architecture-model-freshness.sh` loses its own definition.
+
+**5. Records shown per folder** (`scripts/model/tooling-dirs.sh`, `adrs.sh`)
+
+- `FULL_DECISIONS_NON_MODULE_DIRS`, `FULL_DECISIONS_MODULES`, the comment block above them and the lines of `adrs.sh`
+  that fill the second are removed; in their place one line: `# Embeds each hand-written DECISIONS.md into its node,
+  parsed by .claude/nav/scripts/md-to-decisions-json.js.`
+- In `decisions_json_for` the membership loop gives way to
+  `! is_pointer_file "$REPO_ROOT/$module/DECISIONS.md" || { echo "null"; return; }`; its header says "without the file
+  or for a generated pointer file", `Globals: reads REPO_ROOT, WITH_ADR_DETAILS`.
+
+**6. File order** (`scripts/model/tooling-dirs.sh`): `SCRIPT_GROUP_FILE_ORDER` with its comment is removed;
+`script_group_files_list` becomes (header: "`run.sh` first, then every other matching file by name";
+`Globals: reads REPO_ROOT, GENERATED_MAP`):
+
+```bash
+script_group_files_list() {
+  local d="$1" found
+  found="$(find "$REPO_ROOT/$d" -maxdepth 1 \( -name '*.sh' -o -name '*.js' -o -name '*.mjs' -o -name '*.css' -o -name '*.html' -o -name '*.py' -o -name '*.bat' -o -name '*.yml' -o -name '*.yaml' -o -name '*.properties' -o -name '*.md' -o -name 'Dockerfile' \) ! -path "$REPO_ROOT/$GENERATED_MAP" -printf '%f\n' 2>/dev/null | grep -v '^README\.md$' | sort)"
+  printf '%s\n' "$found" | grep -x 'run\.sh' || true
+  printf '%s\n' "$found" | grep -vx 'run\.sh' || true
+}
+```
+
+**7. `docs/architecture` is a folder tree like `scripts/`** (its subfolders are found, not listed)
+
+- `scripts/model/tooling-dirs.sh`: `SCRIPT_GROUP_CATEGORY` and `SCRIPT_GROUP_DIRS` with their comment are removed, and
+
+```bash
+# Folder trees of the Tooling & Pipelines screen: each root carries the category of its pipeline group.
+declare -A SCRIPT_TREE_ROOT_CATEGORY=(
+  [scripts]="Scripts"
+  [playwright]="Scripts"
+  [docs/api-collections]="Scripts"
+  [.claude]="AI Tooling"
+  [docs/architecture]="Build architecture page"
+)
+SCRIPT_TREE_ROOTS=(scripts playwright docs/api-collections .claude docs/architecture)
+
+# Report output, third-party files and git worktree checkouts never become a tree node.
+SCRIPT_TREE_EXCLUDE_DIRS=(reports pw-report report logs node_modules worktrees vendor architecture-map-screenshots)
+```
+
+  Header `Description`: "Which folder trees are walked for the Tooling & Pipelines screen, and the helpers that
+  read each folder's DECISIONS.md, README and root markdown files"; `Outputs` names `SCRIPT_TREE_*`, not
+  `SCRIPT_GROUP_*` or `FULL_DECISIONS_*`.
+- `script_group_files_list` (item 6) also lists `*.mjs` (the collection scripts, all with headers), `*.css`
+  (`flow-runner/page/css` would be an empty card) and `*.html` (the two flow runner pages). The generated map is left
+  out, so the model does not depend on whether that file exists. `flow-runner` stays a card with one child, as on
+  disk.
+- `scripts/model/script-headers.sh`, `emit_script_tree_node`: the local `desc` and the `"description"` field go (no
+  page code reads it for a folder once item 8 is done).
+- `scripts/generate-architecture-model.sh`: the `SCRIPT_GROUP_DIRS` loop with its comment is removed; the comment
+  above the tree-root loop becomes one line: `# Folder trees: each root is a top-level SCRIPT_GROUP node of its
+  category, nested folders are its children.`
+- `scripts/model/script-headers.sh`, header `Input`: "the SCRIPT_TREE_ROOTS directories".
+
+**8. Page**
+
+- `page/core.js`:
+
+```js
+// Index every node, nested folder nodes included.
+const byId = {};
+const indexNode = n => { byId[n.id] = n; (n.children || []).forEach(indexNode); };
+MODEL.nodes.forEach(indexNode);
+```
+
+  The comment above `PIPELINE_GROUPS` becomes one line: `// Tooling & Pipelines card groups; a group's category is the
+  category of its tree roots in the generator (SCRIPT_TREE_ROOT_CATEGORY).` The `desc` of `build-architecture-page`
+  becomes `"docs/architecture — this page and its generator; every graph is drawn with Cytoscape.js and
+  cytoscape-dagre"`. Typed folder lists leave the texts: the `desc` of `ai-tooling` ends "and the rest of .claude/";
+  the `desc` of `scripts-tree` becomes "Developer scripts and test suites. Drill into any folder for its own README
+  and per-file headers."
+
+```js
+// Tree roots per pipeline group, in model order; the first root's children render at the group root.
+const TREE_ROOTS = Object.fromEntries(PIPELINE_GROUP_ORDER.map(id =>
+  [id, scriptGroupNodes.filter(n => n.category === PIPELINE_GROUPS[id].category && n.children).map(n => n.id)]));
+```
+
+- `page/pipelines.js`:
+  - every group opens a tree: from the comment `// ai-tooling and scripts-tree are both tree-shaped` to the end of
+    that function the code becomes `// Every group is a folder tree; groupId says which roots drive it.` and
+    `renderScriptTree(g, view.groupId);` (the special `build-architecture-page` branch and its two typed folder cards
+    go);
+  - `scriptTreeNodeAt`: `let node = roots.includes(pathSegs[0]) ? scriptGroupNodes.find(n => n.id === pathSegs[0]) :
+    null;` (else `scripts` of the new tree would open the root `scripts/`); its comment becomes `// The node a path
+    leads to: a first segment naming a root starts there, any other is a child of the first root; null when it no
+    longer resolves.`;
+  - the comment above `renderScriptTree` becomes `// One folder level of a group's tree: cards for the child folders
+    (at the root also the further roots), then the level's files.`;
+  - `renderScriptGroupSection(n)` loses the parameter `skipHeading` (the only caller passed `true`): the two branches
+    and their comment become `// The file links are the last resort, for a folder with no README of its own.` and
+    `if (!n.readme && chipFiles.length) { html += <the chip row>; }`; the caller's comment becomes `// File headers and
+    README of the current level, below the folder cards.`;
+  - the comment above the script headers becomes `// Each file's own header, one block per file in the order of
+    n.files.`;
+  - the card of a further root shows the folder name like the others: `.map(r => ({ label: r.split("/").pop(), path:
+    [r] }))`;
+  - the screen text "… available in this repo — sourced from .claude/commands, .claude/skills, .claude/agents, and
+    scripts/**. Click …" becomes "… available in this repo, read from the repository's own files. Click …".
+- `page/search.js`:
+
+```js
+// The pipeline group and the path inside it of a folder node.
+function treeLocation(nodeId) {
+  for (const [groupId, roots] of Object.entries(TREE_ROOTS)) {
+    const root = roots.find(r => nodeId === r || nodeId.startsWith(r + "/"));
+    if (!root) continue;
+    const rest = nodeId === root ? [] : nodeId.slice(root.length + 1).split("/");
+    return { groupId, path: root === roots[0] ? rest : [root, ...rest] };
+  }
+}
+```
+
+  and the list of roots for indexing becomes `Object.values(TREE_ROOTS).flat()`.
+- `page/db-erd-and-contexts.js`:
+
+```js
+// Category column of the Markdown export: the title of each Bounded Contexts diagram, by its category.
+const BC_CATEGORY_LABEL_JS = Object.fromEntries(
+  MODEL.diagramGroups.find(g => g.key === "bounded-contexts").diagrams.map(d => [d.category, d.title]));
+```
+
+  the last sentence of the comment above `BC_LABEL_MEANING` becomes "Keys are the generator's relationship labels.";
+  in the export text "across 3 tabs by category (Service Calls / Hook Callbacks / Derived Facts)" becomes
+  "across one tab per category (${Object.values(BC_CATEGORY_LABEL_JS).join(" / ")})"; in the Overview "drawn as 7
+  identical edges" becomes "drawn as identical edges".
+- `page/system.js`, links (182 links in 47 files resolve only from their own file's folder, none only from the root):
+
+```js
+// The repository path of a link written in a file of baseDir; a leading "/" means the repository root.
+function repoPath(url, baseDir) {
+  const parts = url.startsWith("/") || !baseDir ? [] : baseDir.split("/");
+  url.split("/").forEach(part => {
+    if (part === "..") parts.pop();
+    else if (part && part !== ".") parts.push(part);
+  });
+  return parts.join("/");
+}
+```
+
+  In `mdInlineToHtml`, `const relPath = repoPath(url, baseDir);`; the comment block above it becomes one line: `//
+  Inline Markdown to HTML; baseDir is the repository folder of the source text, "" for the root.`
+- The two callers without the right folder pass it: `page/module.js` best practices `mdBlockToHtml(…, "docs")`;
+  `page/backlog.js` `mdInlineToHtml(item.description, item.file.split("/").slice(0, -1).join("/"))` (11 of its 14
+  links then resolve, none today).
+- `page/system.js`, System screen card: the number counts every folder card, not only the roots:
+  `const folderCount = nodes => nodes.reduce((sum, n) => sum + 1 + folderCount(n.children || []), 0);` and the text
+  "${folderCount(scriptGroupNodes)} script folders".
+- The 12 page fragments with no file header (`core`, `adrs`, `backlog`, `db-erd-and-contexts`, `diagram-engine`,
+  `diagrams`, `module`, `pipelines`, `search`, `spi-map`, `start`, `system`) get the 7-field header of
+  `infra-doc-standards`, so the `page` card shows them; written in the main thread from each file's code.
+- `page/adrs.js`: the comment above `openAdrPopupForAdr` becomes `// The popup shows a record's full text when it was
+  embedded (--with-adr-details), otherwise a link to its DECISIONS.md.`
+
+**9. Screenshot check** (`scripts/screenshot-architecture-map.sh`), before `await browser.close();`:
+
+```js
+  // Every folder node opens at the path the search uses for it.
+  await goSystem(page);
+  const unopened = await page.evaluate(() => {
+    const failed = [];
+    const walk = n => {
+      const loc = treeLocation(n.id);
+      navigate({ screen: 'pipelines', groupId: loc.groupId, path: loc.path });
+      const roots = TREE_ROOTS[loc.groupId];
+      const reached = loc.path.length ? scriptTreeNodeAt(loc.path, roots) : byId[roots[0]];
+      if (!reached || reached.id !== n.id) failed.push(n.id);
+      (n.children || []).forEach(walk);
+    };
+    Object.values(TREE_ROOTS).flat().forEach(r => walk(byId[r]));
+    return failed;
+  });
+  if (unopened.length) jsErrors.push('folders that do not open: ' + unopened.join(', '));
+
+  // Folder cards: the tree roots and the new folders.
+  for (const [name, groupId, path] of [
+    ['07b-scripts', 'scripts-tree', []],
+    ['07c-api-collections', 'scripts-tree', ['docs/api-collections']],
+    ['07d-flow-runner-page', 'scripts-tree', ['docs/api-collections', 'flow-runner', 'page']],
+    ['07e-build-architecture-page', 'build-architecture-page', []],
+    ['07f-architecture-page', 'build-architecture-page', ['page']]]) {
+    await page.evaluate(([groupId, path]) => navigate({ screen: 'pipelines', groupId, path }), [groupId, path]);
+    await page.waitForTimeout(300);
+    await shot(page, name);
+  }
+```
+
+  `SHOT_NAMES` gets the five names; the header `Outputs` follows.
+
+**10. `scripts/model/spi-map.sh`**
+
+- `SPI_SUBSYSTEM_PREFERRED_ORDER`, `SPI_SUBSYSTEM_DISCOVERED`, the two loops and their comment are removed:
+  `mapfile -t SPI_SUBSYSTEM_ORDER < "$spi_list"` (tabs by name).
+- `SPI_SUBSYSTEM_LABEL` keeps `apikey`, `taxon`, `providerprofile`, `core`; the four others equal the derived title.
+- The `UiLabelHook|SessionActorHook` line of `spi_kind_for` is removed (the loop reads only `platform-commons`, both
+  interfaces live in the orchestrator, so it never matches).
+
+**11. Documents**
+
+- `scripts/model/README.md`, "What the model finds by itself", three bullets:
+  "**Relationship payloads.** The "What crosses" text of a hook callback is the method signatures of its `*Hook`
+  interface; for `audited via` and `can have` it names the `AuditPort` and `AttachmentPort` methods that carry the
+  type. An interface whose methods cannot be read stops the run."
+  "**Entity types.** An `EntityType` value belongs to the longest starter domain its name starts with; a value with
+  none stops the run."
+  "**Folder trees.** Every folder under a tree root is a node; with `--with-adr-details` a node folder's hand-written
+  `DECISIONS.md` is embedded. A folder lists `run.sh` first, then its files by name."
+- `scripts/README.md`: [`java-interface-methods.py`] linked beside `liquibase-schema-to-json.js` in the sentence, and
+  `A --> J[java-interface-methods.py]` in the diagram.
+- `page/README.md`: `style.css` and `order.txt` become links.
+- `scripts/generate-architecture-model.sh` header: `Uses` names it under `python3`; `Returns` adds "an EntityType that
+  belongs to no domain, an interface whose methods cannot be read".
+
+**12. Records** (`/record-decision change`, then `generate-adr-index.sh`), all in `docs/architecture/scripts`
+
+- ADR-029: in the title "4 category-split diagrams" becomes "category-split diagrams"; `Changed: 2026-12-31`.
+  Item 3 begins "**Split into diagram tabs by relationship category**, since one combined canvas mixed different
+  kinds of fact into one arrow+label visual: "Service Calls (BFF)" (real forward-direction Port calls), "Hook
+  Callbacks" (reverse-direction dependency inversion, not a BFF violation) and "Derived Facts" (classification data,
+  not calls: `audited via`, `can have`)." and keeps the rest from "`BC_CATEGORY_ORDER`" on, with "across all 4 tabs"
+  as "across all tabs". Item 4 becomes "**Per-edge payload text, not one fixed string per label.** Each Hook Callback
+  edge carries the method signatures of its `*Hook` interface, and `audited via` / `can have` name the methods of
+  `AuditPort` / `AttachmentPort` that carry the type; all are read from the sources on every run
+  (`java-interface-methods.py`), so a new hook or method needs no entry anywhere. Only `calls` and `decouples` keep a
+  fixed `BC_LABEL_PAYLOAD[label]` text." The "Found but not yet fixed" paragraph is removed. History: "2026-12-31:
+  was a per-hook payload table typed in the generator and four categories in the text; now the signatures are read
+  from the interface sources and the categories are those of the code; reason: the table had fallen behind, five
+  interfaces had no entry."
+- ADR-032: item 5 becomes "**File order of a folder card:** `run.sh` first when the folder has one, then by name; no
+  per-folder order is kept."; `Changed: 2026-12-31`; History: "2026-12-31: was a hand-kept order per folder
+  (`SCRIPT_GROUP_FILE_ORDER`); now `run.sh` first, then by name; reason: the table repeated the folder listing and
+  missed 22 files."
+- ADR-033: item 1 begins "`renderScriptTree()` draws every Tooling & Pipelines group from `TREE_ROOTS`, which the page
+  builds from the model: the top-level folder nodes of the group's category. A root is named only in the generator's
+  `SCRIPT_TREE_ROOT_CATEGORY`; `.claude` ("AI Tooling") and `docs/architecture` ("Build architecture page") are trees
+  like `scripts/`." and keeps the rest from "`.claude/nav/scripts`" on, without "(previously its own flat
+  `SCRIPT_GROUP_DIRS` entry)"; in item 4 "or used as-is when the target already contains `/`" becomes "a leading `/`
+  means the repository root"; `Changed: 2026-12-31`; History: "2026-12-31:
+  was a `TREE_ROOTS` map typed in the page and the `docs/architecture` folders listed one by one; now the page reads
+  the roots from the model and `docs/architecture` is a tree; reason: both were hand copies, and
+  `docs/architecture/page` and `scripts/model` had no card; links with `/` were read from the root, which broke them."
+- ADR-032 also: in item 2 the typed file pattern sentence becomes "The file types listed are those of
+  `script_group_files_list()`."
+- ADR-021, item 5: "every `SCRIPT_GROUP_DIRS` entry" becomes "every `SCRIPT_GROUP` folder"; `Verified: 2026-12-31`.
+- ADR-007, item 1: "For every module in `FULL_DECISIONS_MODULES`" becomes "For every folder that has a card on the map
+  and a hand-written `DECISIONS.md` (a generated pointer file is skipped)"; `Verified: 2026-12-31`.
+- ADR-019: the `BC_LABEL_PAYLOAD` bullet becomes "`BC_LABEL_PAYLOAD` (bash): the "What crosses" text per relationship
+  label in the Relationships table; which texts are read from the sources is in ADR-029 item 4."; `Verified:
+  2026-12-31`.
+
+**Stays, the map's own wording or choice:** `BC_CATEGORY_ORDER`, `_LABEL`, `_DESC`, `BC_LABEL_CATEGORY`,
+`BC_LABEL_MEANING`, `SPI_SUBSYSTEM_NOTE`, the four subsystem labels, `SCRIPT_TREE_ROOT_CATEGORY` and `_ROOTS`,
+`SCRIPT_TREE_LEAF_DIRS`, `PIPELINE_GROUPS` and `_ORDER`, the glossaries, `SEARCH_KIND_LABELS`, `GRAPH_TYPE_KEYS`,
+`diagram_groups_json`. `SCRIPT_TREE_EXCLUDE_DIRS` repeats `.gitignore` names and stays: the map is built from a copy
+without `.git` (`architecture-doc.sh`), so git cannot be asked.
+
+**Found, not in this batch:** ADR-014 and ADR-017 (`docs/architecture/scripts`) still name
+`spi_call_flow_examples_json()`, which the generator no longer has. The CI `docs` step does not pass
+`--with-ci-metrics`, so the map CI builds has no "Last CI run" block. A folder card does not list its records; they
+open from search or the ADR list.
+
+**Run:** `haiku-worker` applies 1–11 except the file headers; headers, records, checks and bookkeeping in the main
+thread. No commit.
+
+**Checks**
+1. The current `data/architecture-model.json` is copied to the scratchpad before the edits.
+2. `bash docs/architecture/architecture-doc.sh` (rebuilds, then screenshots and fails on a JavaScript error or a
+   folder that does not open); old and new model compared. Expected differences: payload texts, the order of the SPI
+   tabs and of folder files, the `docs/architecture` tree with `page` and `scripts/model`, the `docs/api-collections`
+   tree, `*.css` files of other folders, no `description` on folder nodes, the new script file and the changed
+   sources; anything else stops the batch.
+3. `decisions_json_for .claude` and `docs/api-collections` with `WITH_ADR_DETAILS=1`: `null` before, the records
+   after.
+4. `bc_domain_of_entity_type NEW_THING` returns non-zero; a sample interface with `throws` and a nested record is read
+   correctly.
+5. `bash playwright/run.sh --lint`; the SPI, pipelines, tooling and folder card screenshots are looked at.
+6. Every relative link of the rendered READMEs and records, put through `repoPath`, leads to an existing file.
+7. ShellCheck is not available in this container; it runs with the full `/ci` at closing.
+
+### Batch 14.9.2 corrections (own approval): what the check of the 16 READMEs found
+
+The check found 42 statements that are wrong, incomplete or lost, in 13 modules; each was compared with the code and
+holds. "→" gives the new text; each README is re-wrapped at 120 columns. `advertisement`, `taxon` and
+`html-sanitizer` READMEs stay.
+
+**`attachment-spring-boot-starter/README.md`**
+- A1 "A temporary upload stays in the storage with no row until it is committed." → "A temporary file stays under
+  `temp/` in the storage with no row until it is committed; a temporary video link is stored nowhere until then."
+- A2 "A history of each entity's file names, for restore and the audit timeline." → "A history of each entity's
+  attachment URLs and file-name changes, for restore and the audit timeline."
+- A3 after the cleanup flow: "The starter does not enable scheduling itself: the task runs only where another module
+  or the application does."
+
+**`audit-spring-boot-starter`**
+- AU1 comment of `withSameTypePrevSnapshot` → `/** Gives each row, as its previous snapshot, the one of the nearest
+  older row of the same class within the given list. */`
+- AU2 README, last bullet: "…implemented by `marketplace-orchestrator`." → "…implemented by
+  `marketplace-orchestrator`; an `AuditDomainHook` bean is required for the starter to start, the enrich hooks are
+  optional."
+- AU3 after the cleanup flow: the sentence of A3.
+
+**`auth-spring-boot-starter/README.md`**
+- AT1 → "API keys of an account: issue (the raw key is returned once; only its hash and its first characters are
+  kept), resolve a raw key to its account, list, revoke and delete all."
+- AT2, AT3 → "The sign-in server (`org.ost.auth.server`), on in a servlet application when
+  `marketplace.auth.server.enabled` is true: authorization code, with PKCE and consent for every self-registered or
+  URL client, open registration of clients and client metadata documents, signed passes, which those clients
+  refresh."
+- AT4 → "Limits per client address on client registrations and metadata-document fetches."
+- AT5 "`RateLimiter` and `CleanupProperties`." → "`RateLimiter` (counted through `CounterPort` when a counter starter
+  is installed, in memory otherwise) and `CleanupProperties`."
+- AT6 "an id that is a URL goes through" → "an id that is a URL, when no cached answer covers it, goes through"
+
+**`feedback-spring-boot-starter/README.md`**
+- FB1 "`query-lib` — pagination." → "`query-lib` — the filter and sort of the moderation queue, and pagination."
+- FB2 "A rating aggregate per entity, kept with every write," → "A rating aggregate per entity, kept up to date by
+  every write that changes which ratings are visible,"
+- FB3 the `feedback_aggregate` bullet ends "…in the same transaction; removing all of an entity's feedback deletes
+  its row."
+- FB4 "`RateLimiter`," → "`RateLimiter` (counted through `CounterPort` when a counter starter is installed, in memory
+  otherwise),"
+- FB5 new bullet: "A create may carry the caller's existence predicate, appended to the insert, so nothing is written
+  for an owner being deleted."
+
+**`provider-profile-spring-boot-starter/README.md`**
+- PP1 "`ProviderProfileRepository`, which reads or writes `provider_profile`;" → "`ProviderProfileRepository` for
+  `provider_profile`;"
+
+**`user-spring-boot-starter/README.md`**
+- US1 "consumed by `marketplace-orchestrator`;" → "consumed by `marketplace-orchestrator`, `UserPort` also by
+  `feedback-spring-boot-starter`;"
+- US2 "and `RateLimiter`." → "and `RateLimiter` (counted through `CounterPort` when a counter starter is installed, in
+  memory otherwise)."
+
+**`marketplace-rest-api/README.md`**
+- RA1 "promoted profiles are marked and listed first." → "promoted profiles are marked, and the default order lists
+  them first."
+- RA2 "the rules and limits of each operation are described there." → "the rules of each operation are described
+  there."
+- RA3 → "Bearer authentication by API key or, when an issuer is configured, a signed pass; reading advertisements,
+  provider profiles and the category and city catalog needs none, except their history and contact view counts."
+- RA4 "an authenticated write also passes `ApiWriteRateLimitFilter` and `DelegatedWriteAuthorizationManager`." → "an
+  authenticated write also passes `ApiWriteRateLimitFilter`, and one that is not open to everyone is authorized by
+  `DelegatedWriteAuthorizationManager`."
+- RA5 "a failure goes through `ApiExceptionHandler`." → "a failure there goes through `ApiExceptionHandler`, while
+  the chains answer their own refusals."
+- RA6 "every controller goes through its services" → "every controller that reads or changes data goes through its
+  services"
+- RA7 → "No compile dependency on any starter: they arrive only at `runtime` scope through
+  `marketplace-orchestrator`."
+
+**`marketplace-mcp`**
+- M1 README "sign-in is asked only where the REST API would refuse." → the sentence reads "…a signed pass is
+  validated here and an anonymous call of a tool whose operation is not public is asked to sign in."
+- M2 "Authentication, permissions, validation and audit are decided by `marketplace-rest-api`" → "Permissions and
+  audit are decided by `marketplace-rest-api`"
+- M3 "The called `*Tools` class builds the path with `RestPath`, `RestApiClient` sends it" → "The called `*Tools`
+  class passes the path, built with `RestPath` where it has parameters, to `RestApiClient`, which sends it"
+- M4 comment of `McpSecurityConfig`: "no CSRF protection and every request permitted" → "no CSRF protection, as no
+  request is authenticated by a cookie, and every request permitted"
+
+**`marketplace-orchestrator/README.md`**
+- O1 "No `JdbcClient` or repository access and no Vaadin (enforced by the architecture tests)." → "No `JdbcClient` or
+  repository access (enforced by the architecture tests) and no Vaadin dependency."
+- O2 new paragraph in Data flow: "Two flows start with no adapter call: the scheduled purge of deleted accounts
+  (`UserCleanupService`) and the recount of promotions when the application is ready (`PromotionRefreshService`)."
+- O3 "The sitemap and the Open Graph data, cached and dropped when an entity changes." → "The sitemap and the Open
+  Graph data, cached; a change of an advertisement, a provider profile or a user's profile drops what it makes
+  stale."
+- O4 the second sentence of the intro → "Owns cross-domain use-case orchestration a single starter must not perform
+  itself; neither adapter calls a domain `*Port` at all."
+
+**`marketplace-app/README.md`**
+- AP1 "`platform-commons` — SPI contracts and DTOs" → "`platform-commons` — DTOs and shared types; never its `*Port`
+  and `*Hook` interfaces (enforced by the architecture tests)."
+- AP2 "The forwarder interfaces of the orchestrator (translations, locale, session) are implemented here." → "The
+  orchestrator's forwarder interfaces for translations, locale and session are implemented here."
+
+**`platform-commons`**
+- PC1 README → "None on any sibling `org.ost.*` module, so any module can depend on it without a cycle." and "No
+  Spring Boot starter outside test scope, since this module is never itself autoconfigured."
+- PC2 "lets a consumer depend on just the DTO shapes without pulling in SPI contracts it doesn't need." → "lets an
+  architecture rule keep the `spi` packages out of `marketplace-app` and `marketplace-rest-api` while they use the
+  DTOs."; "types shared by all of them" → "types of no single domain".
+- PC3 `pom.xml`: `<!-- Validation constraints on the shared DTOs. -->` above `jakarta.validation-api`,
+  `<!-- Sort and Pageable in the port signatures. -->` above `spring-data-commons`.
+
+**`query-lib`, `integration-tests`**
+- Q1 comment of `PaginationSqlBuilder`: "empty for an unpaged request" → "empty for a null or unpaged request"
+- IT1 "Domain starters themselves carry zero test code for this purpose." → "Domain starters themselves carry no
+  Testcontainers test."
+
+**Comments found wrong beside the READMEs** (same kind of error, outside the batch's own lines)
+- X1 `AuditDomainHook` Javadoc: the line "Injected via {@code ObjectProvider} — gracefully absent when not
+  registered." is removed; the hook is required.
+- X2 `AuthLimitProperties` comment → `/** Limits per client address on client registrations and metadata-document
+  fetches, under marketplace.auth.limits. */`
+- X3 `UserService.save` comment (added by this batch) → `/** Reads the account as active first, so one already
+  deleted is not updated. */`
+- X4 `platform-commons/pom.xml`: "`UserSettingsDto`, serialized via Spring Boot's own auto-configured ObjectMapper" →
+  "serialized via the \"userSettingsObjectMapper\" bean".
+
+**Found, not in this batch** (behaviour, recorded only)
+- `UserService.save` that keeps the role `ADMIN` takes no lock and `softDelete` leaves `version` alone, so a delete
+  that happens during such a save does not stop it (read from the code, not reproduced).
+- The history of a user who is not shown all rows compares each row with that user's own previous one, not with the
+  entity's (may be intended).
+
+**Run:** `haiku-worker` applies the edits; diff read. `build-and-test.sh` without tests (only comments, `pom.xml`
+comments and READMEs change; unit 1541 and integration 1730 passed on the same code), then the map rebuild the batch
+still owes, bookkeeping. No commit.
 
 ## Findings
 
@@ -3147,9 +4469,9 @@ Approval Rule keep their exact strength ("never", "only", "every"); the target i
 be reached; a rule that a hook or script could enforce is flagged, not moved.
 
 ## Operational notes
-- token_cost_review: 10885860
+- token_cost_review: 12691494
 - token_cost_research: n/a
-- token_cost_verification: 88930
+- token_cost_verification: 533621
 - review_signal_ratio: n/a
 - context_loading_task_type: Bug fix, single module
 - context_loading_consulted: yes
@@ -3160,7 +4482,7 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - haiku_decomposition_used: n/a
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
-- adrs_referenced: ADR-002 (platform-commons), ADR-003 (platform-commons), ADR-003 (.claude), ADR-004 (scripts/sonar), ADR-007 (integration-tests), ADR-013 (scripts), ADR-014 (scripts/ci), ADR-020 (docs/architecture/scripts), ADR-001 (scripts/sonar), ADR-010 (scripts/sonar), ADR-006 (integration-tests), ADR-001 (playwright), ADR-002 (playwright), ADR-004 (playwright), ADR-005 (playwright), ADR-067 (marketplace-app), ADR-095 (marketplace-app), ADR-008 (integration-tests), ADR-006 (platform-commons), ADR-002 (.claude), ADR-006 (.claude), ADR-008 (.claude), ADR-009 (.claude), ADR-004 (.claude), ADR-013 (scripts/ci), ADR-010 (.claude), ADR-011 (.claude), ADR-038 (docs/architecture/scripts), ADR-003 (scripts/ci), ADR-010 (scripts/ci), ADR-009 (scripts/ci), ADR-035 (platform-commons), ADR-002 (contact-spring-boot-starter)
+- adrs_referenced: ADR-002 (platform-commons), ADR-003 (platform-commons), ADR-003 (.claude), ADR-004 (scripts/sonar), ADR-007 (integration-tests), ADR-013 (scripts), ADR-014 (scripts/ci), ADR-020 (docs/architecture/scripts), ADR-001 (scripts/sonar), ADR-010 (scripts/sonar), ADR-006 (integration-tests), ADR-001 (playwright), ADR-002 (playwright), ADR-004 (playwright), ADR-005 (playwright), ADR-067 (marketplace-app), ADR-095 (marketplace-app), ADR-008 (integration-tests), ADR-006 (platform-commons), ADR-002 (.claude), ADR-006 (.claude), ADR-008 (.claude), ADR-009 (.claude), ADR-004 (.claude), ADR-013 (scripts/ci), ADR-010 (.claude), ADR-011 (.claude), ADR-038 (docs/architecture/scripts), ADR-003 (scripts/ci), ADR-010 (scripts/ci), ADR-009 (scripts/ci), ADR-035 (platform-commons), ADR-002 (contact-spring-boot-starter), ADR-001 (.claude), ADR-029 (docs/architecture/scripts), ADR-032 (docs/architecture/scripts), ADR-033 (docs/architecture/scripts), ADR-021 (docs/architecture/scripts), ADR-007 (docs/architecture/scripts), ADR-019 (docs/architecture/scripts)
 
 ### Agent calls
 - plan review of step 1 | subagent_type=plan-approval-reviewer | tokens=210240 | tool_uses=144 | duration_s=861 | mode=foreground | batch=solo
@@ -3241,6 +4563,20 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - independent check of the node 14.2.3 READMEs | subagent_type=haiku-worker | tokens=88930 | tool_uses=12 | duration_s=n/a | mode=foreground | batch=solo
 - review of the step 14.2.4 decisions | subagent_type=plan-approval-reviewer | tokens=225802 | tool_uses=136 | duration_s=62 | mode=background | batch=solo
 - apply the node 14.2.4 edits | subagent_type=haiku-worker | tokens=125764 | tool_uses=49 | duration_s=112 | mode=background | batch=solo
+- review of the batch 14.3 + 14.8 plan | subagent_type=plan-approval-reviewer | tokens=289090 | tool_uses=122 | duration_s=n/a | mode=background | batch=solo
+- review of the corrected batch 14.3 + 14.7 + 14.8 plan | subagent_type=plan-approval-reviewer | tokens=307807 | tool_uses=122 | duration_s=461 | mode=background | batch=solo
+- review of the final batch 14.3 + 14.7 + 14.8 plan | subagent_type=plan-approval-reviewer | tokens=283330 | tool_uses=150 | duration_s=672 | mode=background | batch=solo
+- apply the batch 14.3 + 14.7 + 14.8 plain edits | subagent_type=haiku-worker | tokens=107947 | tool_uses=31 | duration_s=77 | mode=background | batch=solo
+- review of the batch 14.9.1 plan | subagent_type=plan-approval-reviewer | tokens=214644 | tool_uses=83 | duration_s=386 | mode=background | batch=solo
+- apply the batch 14.9.1 edits | subagent_type=haiku-worker | tokens=47526 | tool_uses=14 | duration_s=56 | mode=foreground | batch=solo
+- check the batch 14.9.1 READMEs for lost facts | subagent_type=haiku-worker | tokens=94084 | tool_uses=10 | duration_s=123 | mode=background | batch=solo
+- review of the batch 14.9.2 plan | subagent_type=plan-approval-reviewer | tokens=201187 | tool_uses=156 | duration_s=1347 | mode=background | batch=solo
+- apply the batch 14.9.2 edits | subagent_type=haiku-worker | tokens=82172 | tool_uses=50 | duration_s=127 | mode=background | batch=solo
+- apply the batch 14.9.2 corrections | subagent_type=haiku-worker | tokens=159931 | tool_uses=75 | duration_s=369 | mode=background | batch=solo
+- check the batch 14.9.2 READMEs | subagent_type=general-purpose | tokens=350607 | tool_uses=151 | duration_s=1174 | mode=background | batch=solo
+- review of the batch 14.4 plan | subagent_type=plan-approval-reviewer | tokens=260761 | tool_uses=182 | duration_s=751 | mode=background | batch=solo
+- review of the final 14.4 and 14.9.2 plan | subagent_type=plan-approval-reviewer | tokens=248815 | tool_uses=171 | duration_s=13519 | mode=background | batch=solo
+- apply the batch 14.4 edits | subagent_type=haiku-worker | tokens=182997 | tool_uses=50 | duration_s=n/a | mode=background | batch=solo
 
 ### Script/command runs
 - docs/architecture/scripts/generate-architecture-model.sh, step 8 | duration_s=n/a | mode=background | result=pass
@@ -3330,11 +4666,24 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - docs/architecture/architecture-doc.sh --no-screenshot (14.2.2 batch 3) | duration_s=381 | mode=background | result=pass
 - docs/architecture/architecture-doc.sh --no-screenshot (14.2.2 batches 4 to 7) | duration_s=n/a | mode=background | result=pass
 - docs/architecture/architecture-doc.sh (14.2.3, with screenshots) | duration_s=n/a | mode=background | result=pass
+- docs/architecture/architecture-doc.sh --no-screenshot (batch 14.3, one pom.xml header removed on purpose) | duration_s=n/a | mode=foreground | result=fail
+- docs/architecture/architecture-doc.sh --no-screenshot (batch 14.3) | duration_s=n/a | mode=foreground | result=pass
+- docs/architecture/scripts/check-architecture-model-freshness.sh (batch 14.8) | duration_s=n/a | mode=foreground | result=pass
+- scripts/ci.sh --api-flows-runner-tests --no-docs --no-lint --no-manifests --no-archunit-metrics --foreground | duration_s=n/a | mode=background | result=pass
+- scripts/sonar.sh --no-gate | duration_s=n/a | mode=background | result=pass
+- scripts/build-and-test.sh --unit --integration (batch 14.9.1) | duration_s=558 | mode=background | result=pass
+- docs/architecture/architecture-doc.sh (batch 14.9.1, with screenshots) | duration_s=544 | mode=background | result=pass
+- scripts/build-and-test.sh --unit --integration (batch 14.9.2) | duration_s=521 | mode=background | result=pass
+- scripts/build-and-test.sh (batch 14.9.2 corrections) | duration_s=438 | mode=background | result=pass (1541 unit, 1730 integration tests)
+- docs/architecture/architecture-doc.sh (batch 14.9.2 corrections, with screenshots) | duration_s=n/a | mode=background | result=pass
+- docs/architecture/architecture-doc.sh (batch 14.4, with screenshots) | duration_s=n/a | mode=background | result=pass (19 screenshots, no JS error, no folder fails to open)
+- docs/architecture/architecture-doc.sh --no-screenshot (batch 14.4, after the records) | duration_s=n/a | mode=background | result=pass
+- playwright/run.sh --lint (batch 14.4) | duration_s=26 | mode=foreground | result=pass (0 errors, 1 warning)
 
 ### Commands used
-- /record-decision | uses=13 | failed=0 | note=n/a
+- /record-decision | uses=15 | failed=0 | note=n/a
 - /update-config | uses=1 | failed=0 | note=its pipe-test-first order caught a broken JSON output before wiring
-- /review-plan | uses=30 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass; step 9: stale places were missed and a wording left the hand-run tests out; step 10: the rule left splitting a long script out; step 11: the name covered the pages only while the tested code is shared with the command-line runner, and the stage log would not have named the failing file
+- /review-plan | uses=33 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass; step 9: stale places were missed and a wording left the hand-run tests out; step 10: the rule left splitting a long script out; step 11: the name covered the pages only while the tested code is shared with the command-line runner, and the stage log would not have named the failing file
 - /tighten-ai | uses=1 | failed=0 | note=rules file 366 lines to 240; a second independent pass still found 8 places where shortening changed a requirement
 - /doctor | uses=2 | failed=0 | note=prompt-audit found an inverted rule headline and an example that broke its own rule
 
@@ -3383,3 +4732,12 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - review | scope=improvement-285 node 14.2.2 last group (class lists out of rules files) | in_scope=6 | covered=5 | not_covered=1 | not_covered_list=check 6 in part (the 2696 line-count baseline needs git history and nothing may be run) | confirmed=8 | rejected=0 | corrected=0 | level=n/a
 - review | scope=improvement-285 node 14.2.3, type lists of three READMEs give way to list-classes.sh | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=6 | rejected=0 | corrected=0 | level=n/a
 - review | scope=remove the class-listing command, bring module READMEs to the README standard, format READMEs in the architecture map | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=8 | rejected=0 | corrected=0 | level=n/a
+- review | scope=improvement-285 batch 14.3 + 14.8, hand-kept lists in scripts and tooling | in_scope=6 | covered=5 | not_covered=1 | not_covered_list=check 6 in part (the ShellCheck pass claim needs a run) | confirmed=12 | rejected=0 | corrected=0 | level=n/a
+- review | scope=improvement-285 batch 14.3 + 14.7 + 14.8, hand-kept lists | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=10 | rejected=0 | corrected=0 | level=n/a
+- review | scope=improvement-285 batch 14.3 + 14.7 + 14.8, no list kept by hand | in_scope=6 | covered=5 | not_covered=1 | not_covered_list=check 5 in part (scripts/sonar/run.sh and README not read: only files the plan names may be read in that folder) | confirmed=9 | rejected=0 | corrected=0 | level=n/a
+- review | scope=README batch 14.9.1 for contact, counter, promotion | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=7 | rejected=0 | corrected=0 | level=n/a
+- review | scope=three module READMEs (contact, counter, promotion) and their staged diff | in_scope=3 | covered=3 | not_covered=0 | not_covered_list=none | confirmed=6 | rejected=0 | corrected=0 | level=n/a
+- review | scope=batch 14.9.2 READMEs of the other modules | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=13 | rejected=0 | corrected=0 | level=n/a
+- review | scope=README batch 14.9.2 | in_scope=16 | covered=16 | not_covered=0 | not_covered_list=none | confirmed=42 | rejected=0 | corrected=0 | level=n/a
+- review | scope=improvement-285 batch 14.4, map hand tables read from the code | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=11 | rejected=0 | corrected=0 | level=n/a
+- review | scope=batch 14.4 and 14.9.2 corrections, map card layout | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=9 | rejected=0 | corrected=0 | level=n/a

@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-What holds for the whole project in every session: the stack, the module map, the architecture and coding rules, and where the detailed guidance lives.
+What holds for the whole project in every session: the stack, the architecture and coding rules, and where the detailed guidance lives.
 
 @.claude/rules.md
 
@@ -17,38 +17,14 @@ What holds for the whole project in every session: the stack, the module map, th
 
 ## Module Layout
 
-```
-advertisement-parent (root pom)
-├── query-lib                         — SQL filter/sort helper library (SqlFilterBuilder, OrderByBuilder)
-├── html-sanitizer-lib                 — shared HTML sanitizer + visible-text-length validator library
-├── platform-commons                  — shared kernel: DTOs, domain events, SPI interfaces
-├── audit-spring-boot-starter         — audit subsystem: write + read side (auto-configured starter)
-├── attachment-spring-boot-starter    — photo/attachment module + S3 storage (auto-configured starter)
-├── user-spring-boot-starter          — User domain: entity, service, security, UserPortImpl (auto-configured starter)
-├── advertisement-spring-boot-starter — Advertisement domain: entity, service, AdvertisementPortImpl (auto-configured starter)
-├── taxon-spring-boot-starter         — Taxonomy domain: taxon/category/tag management, TaxonPort (auto-configured starter)
-├── provider-profile-spring-boot-starter — Provider profile domain: MASTER/SHOP/SUPPORT catalog entries, ProviderProfilePort (auto-configured starter)
-├── auth-spring-boot-starter           — credential domain: API keys (entity, hasher, ApiKeyPortImpl) and the sign-in server, an OAuth 2.0 authorization server (auto-configured starter)
-├── contact-spring-boot-starter        — Contact domain: phone/deep-link reveal for any EntityRef-owning entity, ContactPortImpl (auto-configured starter)
-├── feedback-spring-boot-starter       — Feedback domain: rating+text feedback and its aggregate for any EntityRef-owning entity, FeedbackPortImpl (auto-configured starter)
-├── promotion-spring-boot-starter      — Promotion domain: promotion placements (why an entity is lifted out of the catalog) for any EntityRef-owning entity, PromotionPlacementPortImpl (auto-configured starter)
-├── counter-spring-boot-starter        — Counter domain: the database store of the counters behind the limits of the application, CounterPortImpl (auto-configured starter)
-├── integration-tests                 — Testcontainers repository tests + fixtures for every starter (test-only, never shipped)
-├── marketplace-orchestrator           — application/BFF layer: cross-domain use-case orchestration between marketplace-app and the domain starters
-├── marketplace-rest-api               — external REST API adapter: non-Vaadin HTTP delivery channel over marketplace-orchestrator, sibling to marketplace-app
-├── marketplace-mcp                    — MCP server adapter: wraps the REST API for AI agents over HTTP with the caller's own API key or signed pass, no project dependencies
-└── marketplace-app                   — main Vaadin application (all UI)
-```
+The modules are listed in the root `pom.xml`; each module's `pom.xml` header says what it is.
 
 - `integration-tests` is the only home of Testcontainers-based repository tests and their fixtures; domain starters never carry test code for this purpose.
 - `integration-tests` may depend on whichever modules it tests only because it is never shipped or deployed. It needs a reachable Docker daemon and never runs inside the Docker build stage of `scripts/deploy-and-run.sh`.
 - `platform-commons` contracts: one package per domain under `platform-commons/src/main/java/org/ost/platform/`, shared ones under `core`.
 - Field-name-to-label mapping of the audit timeline lives in `marketplace-app`'s `AuditTimelineRowRenderer`, not in a per-domain hook.
 
-Module rules files in `.claude/rules/`, each loaded when a matching file is read, written or edited (`.claude/nav/rules-loading.md`):
-- `platform-commons.md` (package semantics, SPI naming), `marketplace-orchestrator.md`, `marketplace-rest-api.md`, `marketplace-mcp.md`, `marketplace-app.md` (UI component patterns), `query-lib.md` (SQL API), `html-sanitizer-lib.md`, `integration-tests.md`.
-- `audit-spring-boot-starter.md`, `attachment-spring-boot-starter.md`, `user-spring-boot-starter.md`, `advertisement-spring-boot-starter.md`, `taxon-spring-boot-starter.md`, `provider-profile-spring-boot-starter.md`, `auth-spring-boot-starter.md`, `contact-spring-boot-starter.md`, `feedback-spring-boot-starter.md`, `promotion-spring-boot-starter.md`, `counter-spring-boot-starter.md`.
-- `playwright.md` (UI verification with Playwright), `scripts.md` (deployment, SonarQube, unit and integration test scripts, Playwright runs, the local CI runner).
+Each module's rules file in `.claude/rules/` loads when a matching file is read, written or edited (`.claude/nav/rules-loading.md`).
 
 ---
 
@@ -120,9 +96,7 @@ Project commands and agents, with their arguments and when to use each: `.claude
 
 Significant decisions are recorded in the `<folder>/DECISIONS.md` of the module or tooling folder they concern; `.claude/nav/adr-index.md` is the generated index of every decision (navigation layer: `.claude/nav/README.md`).
 
-Note: `user-spring-boot-starter`, `advertisement-spring-boot-starter`, `provider-profile-spring-boot-starter`, `auth-spring-boot-starter`, `marketplace-rest-api`, `marketplace-mcp`, `feedback-spring-boot-starter` and `promotion-spring-boot-starter` have no hand-authored `DECISIONS.md` of their own.
-- Their key decisions are recorded in `marketplace-app/DECISIONS.md` and `platform-commons/DECISIONS.md` instead, except `marketplace-mcp`, whose cross-listed decisions are recorded in `marketplace-app/DECISIONS.md` and `docs/api-collections/DECISIONS.md`.
-- Each of these modules has a generated, pointer-only `DECISIONS.md` (`bash docs/architecture/scripts/generate-architecture-model.sh`) listing whichever ADRs cross-reference it via the home ADR's own `**Also affects:**` tag; never hand-edit these files directly.
+A module with no `DECISIONS.md` of its own has a generated, pointer-only one (`.claude/nav/adr-index.md` "Pointer-only files"); never hand-edit it.
 
 **Rules:**
 - Record any new substantial architectural or technical decision there immediately, before the conversation ends, via `/record-decision`; never hand-write a `DECISIONS.md` entry directly (its worthiness gate and format checks are the point).

@@ -1,3 +1,13 @@
+/* ── Header ─────────────────────────────────────────────────────────────────────────────
+ * Description: Draws a graph with Cytoscape from nodes and edges and turns the flowchart blocks of the READMEs into
+ *   that shape.
+ * Usage: None, a fragment of the page's one script, joined in the order of order.txt.
+ * Uses: cytoscape, cytoscape-dagre.
+ * Env: None.
+ * Input: nodes and edges from the caller, the flowchart source held by each flow block on the page.
+ * Outputs: graphs drawn into their containers.
+ * Returns: N/A.
+ * ──────────────────────────────────────────────────────────────────────────────────── */
 const GRAPH_TYPE_KEYS = ["01-module-dependencies", "02-spi-map", "bounded-contexts"];
 
 // Parses the Mermaid flowchart dialect this repository uses -- graph/flowchart header, subgraph,

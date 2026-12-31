@@ -11,7 +11,7 @@ Default mode: `new`.
 Example: /record-decision platform-commons — Split audit.api from audit.spi
 Example: /record-decision change platform-commons — ADR-NNN now splits audit.api from audit.spi by contract
 
-The `DECISIONS.md` of the module or tooling folder concerned: list them with `find . -maxdepth 4 -iname DECISIONS.md -not -path '*/node_modules/*' -not -path '*/target/*'`; modules without their own file are named in the root `CLAUDE.md` "Architectural Decisions Log".
+The `DECISIONS.md` of the module or tooling folder concerned: list them with `find . -maxdepth 4 -iname DECISIONS.md -not -path '*/node_modules/*' -not -path '*/target/*'`; modules without their own file are listed under "Pointer-only files" in `.claude/nav/adr-index.md`.
 
 ## Before writing
 

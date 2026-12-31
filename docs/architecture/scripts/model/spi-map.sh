@@ -15,27 +15,9 @@ for spi_f in "$REPO_ROOT/$bc_shared_mod"/src/main/java/org/ost/platform/*/spi/*.
   [ -f "$spi_f" ] || continue
   sed -n 's/^package *org\.ost\.platform\.\([a-z]*\)\.spi;.*/\1/p' "$spi_f" || exit 1
 done | sort -u > "$spi_list" || abort_generation "could not read the SPI packages"
-mapfile -t SPI_SUBSYSTEM_DISCOVERED < "$spi_list"
-# Preferred display order for subsystems we curate a specific position/label for; anything
-# discovered above but not listed here is appended at the end automatically, so a new subsystem
-# still gets its own tab (with an auto-generated label, see spi_subsystem_label_for below) instead
-# of silently disappearing.
-declare -a SPI_SUBSYSTEM_PREFERRED_ORDER=(audit attachment user apikey advertisement taxon providerprofile core)
-declare -a SPI_SUBSYSTEM_ORDER=()
-for spi_s in "${SPI_SUBSYSTEM_PREFERRED_ORDER[@]}"; do
-  for spi_d in "${SPI_SUBSYSTEM_DISCOVERED[@]}"; do [ "$spi_s" = "$spi_d" ] && SPI_SUBSYSTEM_ORDER+=("$spi_s"); done
-done
-for spi_d in "${SPI_SUBSYSTEM_DISCOVERED[@]}"; do
-  spi_found=false
-  for spi_s in "${SPI_SUBSYSTEM_ORDER[@]}"; do [ "$spi_s" = "$spi_d" ] && spi_found=true; done
-  $spi_found || SPI_SUBSYSTEM_ORDER+=("$spi_d")
-done
+mapfile -t SPI_SUBSYSTEM_ORDER < "$spi_list"
 declare -A SPI_SUBSYSTEM_LABEL=(
-  [audit]="Audit Subsystem"
-  [attachment]="Attachment Subsystem"
-  [user]="User Subsystem"
   [apikey]="API-Key Subsystem"
-  [advertisement]="Advertisement Subsystem"
   [taxon]="Taxon (Reference Data) Subsystem"
   [providerprofile]="Provider Profile Subsystem"
   [core]="Core / Platform"
@@ -97,7 +79,6 @@ declare -A SPI_SUBSYSTEM_NOTE=(
 )
 spi_kind_for() {
   case "$1" in
-    UiLabelHook|SessionActorHook) echo "Hook (marketplace-orchestrator -> marketplace-app)" ;;
     *Port) echo "Port (marketplace -> starter)" ;;
     *Hook) echo "Hook (starter -> marketplace)" ;;
     *) echo "type contract" ;;

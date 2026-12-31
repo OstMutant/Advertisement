@@ -3,7 +3,7 @@
 # Description: Regenerates the architecture documentation model in a fresh, disposable container built
 #   from docs/architecture/scripts/Dockerfile, then screenshots architecture-map.html unless --no-screenshot.
 #   Repo source is tar-piped in and results are docker-cp'd out, so the host needs no Node/Python.
-#   The generator's own output files are excluded from the upload and chmod'd 644 afterward.
+#   The map and the model are excluded from the upload; every copied file is chmod'd 644.
 # Usage: bash docs/architecture/architecture-doc.sh [--no-screenshot] [--rebuild-image]
 #   (no flags)        regenerate the architecture model, then screenshot every screen of
 #                      architecture-map.html
@@ -15,14 +15,12 @@
 #   rebuilt only when the Dockerfile itself changes or --rebuild-image is passed), docs/architecture/scripts/
 #   screenshot-architecture-map.sh (own separate Playwright container), scripts/utils/docker-pull-retry.sh's
 #   docker_pull_missing_bases, scripts/utils/usage-error.sh (usage_error), scripts/utils/agentic-output.sh,
-#   .claude/nav/scripts/generate-command-tables.sh.
+#   .claude/nav/scripts/generate-command-tables.sh, docs/architecture/scripts/generated-files.sh.
 # Env: None.
 # Input: repo source (every Java module, Liquibase changelog, ADR, backlog file the generator
 #   scans).
-# Outputs: docs/architecture/data/architecture-model.json and arch-embed-index.md,
-#   docs/architecture/architecture-map.html, .claude/nav/adr-index.md and every generated pointer DECISIONS.md, all
-#   chmod'd 644 on the host after copy-back; with screenshots enabled, PNG files under the screenshot script's own
-#   output directory. All files are copied out of the container before any of them replaces its host file, so a failed
+# Outputs: every file docs/architecture/scripts/generated-files.sh lists, all chmod'd 644 on the host after
+#   copy-back; with screenshots enabled, PNG files under the screenshot script's own output directory. All files are copied out of the container before any of them replaces its host file, so a failed
 #   upload, generation or copy leaves the host files as they were. The command tables of .claude/commands/README.md
 #   are rewritten first, on the host, and stay rewritten if a later step fails. Progress echoes to stdout bracket every
 #   phase (image build/reuse, container start, upload, generation, copy-back, screenshots). The generation container
@@ -38,6 +36,7 @@ ROOT="$(cd "$DIR/../.." && pwd)"
 source "$ROOT/scripts/utils/docker-pull-retry.sh"
 source "$ROOT/scripts/utils/agentic-output.sh"
 source "$ROOT/scripts/utils/usage-error.sh"
+source "$DIR/scripts/generated-files.sh"
 NO_SCREENSHOT=false
 REBUILD_IMAGE=false
 for arg in "$@"; do
@@ -100,8 +99,8 @@ echo "Uploading repo source into $GEN_CONTAINER..."
 UPLOAD_STATUS=(0 0)
 tar -czf - --exclude='*/target' --exclude='.git' \
   --exclude='marketplace-app/src/main/frontend/generated' \
-  --exclude='docs/architecture/architecture-map.html' \
-  --exclude='docs/architecture/data/architecture-model.json' \
+  --exclude="$GENERATED_MAP" \
+  --exclude="$GENERATED_JSON" \
   -C "$ROOT" . \
   | docker exec -i "$GEN_CONTAINER" bash -c "cd /repo && tar -xzf -" \
   || UPLOAD_STATUS=("${PIPESTATUS[@]}")
@@ -118,13 +117,8 @@ echo "Generation pipeline exited with code $GEN_EXIT."
 [ "$GEN_EXIT" -eq 0 ] || exit "$GEN_EXIT"
 
 echo "Copying generated files back to host..."
-# A pointer DECISIONS.md is one whose first line carries the generator's own marker.
-POINTER_LIST="$(docker exec "$GEN_CONTAINER" bash -c \
-  'cd /repo && for f in */DECISIONS.md; do if head -1 "$f" | grep -q "(generated index)$"; then echo "$f"; fi; done')"
-POINTERS=()
-[ -z "$POINTER_LIST" ] || mapfile -t POINTERS <<< "$POINTER_LIST"
-OUTPUT_FILES=(docs/architecture/data/architecture-model.json docs/architecture/data/arch-embed-index.md
-  docs/architecture/architecture-map.html .claude/nav/adr-index.md "${POINTERS[@]}")
+OUTPUT_LIST="$(docker exec "$GEN_CONTAINER" bash /repo/docs/architecture/scripts/generated-files.sh)"
+mapfile -t OUTPUT_FILES <<< "$OUTPUT_LIST"
 for f in "${OUTPUT_FILES[@]}"; do
   mkdir -p "$STAGE/$(dirname "$f")"
   docker cp "$GEN_CONTAINER:/repo/$f" "$STAGE/$f" || { echo "ERROR: could not copy $f out of $GEN_CONTAINER; no host file was changed."; exit 1; }

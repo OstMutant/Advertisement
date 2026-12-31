@@ -1,12 +1,12 @@
 # shellcheck shell=bash
 # ── Header ──────────────────────────────────────────────────────────────────
-# Description: Per-module signals read from real source: ArchUnit coupling metrics, module domain grouping, entities, key services, contracts, owned tables and the one-line module descriptions taken from the root project instructions.
+# Description: Per-module signals read from real source: ArchUnit coupling metrics, module domain grouping, entities, key services, contracts, owned tables and the one-line module descriptions taken from the header of each module's pom.xml.
 # Usage: sourced at top level by generate-architecture-model.sh in the order that script names, never run on its own.
-# Uses: bash, grep, find, awk, python3, run_node, scripts/utils/javadoc-purpose.sh (sourced).
+# Uses: bash, grep, find, awk, sed, python3, run_node, scripts/utils/javadoc-purpose.sh (sourced).
 # Env: None (reads REPO_ROOT and the variables set by the fragments sourced before it).
-# Input: Java sources and Javadoc, Liquibase changelogs, root CLAUDE.md, the ArchUnit metrics JSON.
+# Input: Java sources and Javadoc, each module's pom.xml, Liquibase changelogs, the ArchUnit metrics JSON.
 # Outputs: defines ARCHUNIT_METRICS_FILE(_FALLBACK), spi_owns_iface and the MODULE_DOMAIN / MODULE_KEYSERVICES / MODULE_CONTRACT / MODULE_ENTITY / MODULE_TABLES / MODULE_DESCRIPTION tables.
-# Returns: 0 on source; each function returns the status of its last command.
+# Returns: 0 on source, the generator stops on a module pom.xml with no "Description:" header line; each function returns the status of its last command.
 # ────────────────────────────────────────────────────────────────────────────
 
 # Optional ArchUnit metrics from a prior run's output; never triggered here.
@@ -97,16 +97,10 @@ while IFS=$'\t' read -r tbl_module tbl_name; do
   MODULE_TABLES["$tbl_module"]="${MODULE_TABLES[$tbl_module]:-}$tbl_name"$'\n'
 done < "$tbl_list"
 
-# ── One-line module descriptions, reused from root CLAUDE.md's "Module Layout" ASCII tree ──────
-# (already a clean, one-line-per-module, consistently-formatted description -- no need to write a
-# second copy).
+# ── One-line module descriptions, each from the "Description:" header line of the module's pom.xml ──
 declare -A MODULE_DESCRIPTION
-if [ -f "$ROOT_CLAUDE_MD" ]; then
-  while IFS= read -r line; do
-    line="${line%$'\r'}"
-    if [[ "$line" =~ ^[├└]──\ ([a-z0-9-]+)[[:space:]]+—\ (.+)$ ]]; then
-      MODULE_DESCRIPTION["${BASH_REMATCH[1]}"]="${BASH_REMATCH[2]}"
-    fi
-  done < "$ROOT_CLAUDE_MD"
-fi
+for bc_m in "${MODULES[@]}"; do
+  MODULE_DESCRIPTION["$bc_m"]="$(sed -n '/^<!-- Description: /{s/^<!-- Description: \(.*\) -->\r\?$/\1/p;q}' "$REPO_ROOT/$bc_m/pom.xml")"
+  [ -n "${MODULE_DESCRIPTION[$bc_m]}" ] || abort_generation "no Description header in $bc_m/pom.xml"
+done
 

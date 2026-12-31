@@ -37,6 +37,10 @@ The single rule governing all documentation.
 - Both principles are declared only here; a skill or command references them by name and adds only its own
   mechanics (`module-doc-standards`, `module-readme-standards` for Java and `pom.xml`; `infra-doc-standards`,
   `infra-readme-standards` for scripts and tooling).
+- In documents, instructions, scripts and settings, a list, count or table that only repeats a source in the
+  repository is produced from that source or is not written; a check that compares a hand copy with the source does
+  not replace this.
+- The root `README.md` is the showcase of the project and is the exception.
 
 ## ⛔ NEVER commit without explicit user request
 - `git commit` is forbidden unless the user says "зроби коміт", "commit" or equivalent. No exceptions.

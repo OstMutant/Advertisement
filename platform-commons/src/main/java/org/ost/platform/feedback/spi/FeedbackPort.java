@@ -27,6 +27,7 @@ import java.util.Set;
  */
 public interface FeedbackPort {
 
+    /** One page of the entity's entries, newest first, whatever their moderation status. */
     List<FeedbackDto> findByEntity(@NonNull EntityType entityType, @NonNull Long entityId, int page, int size);
 
     int count(@NonNull EntityType entityType, @NonNull Long entityId);
