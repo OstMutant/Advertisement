@@ -24,9 +24,10 @@ report names it as waiting to be closed.
 - Move the file to `backlog/completed/tasks/`.
 - Remove its row from `backlog/BACKLOG.md` and add a one-line `✅ Done (date): ...` entry to
   `backlog/completed/BACKLOG-ARCHIVE.md` under the relevant wave, in the same operation.
-- Add 1 to `**Applied:**` in every ADR listed in its `adrs_referenced` that the task did not itself
-  create, one count per task however many times the ADR is cited (adding `**Applied:** 1` right
-  after `**Status:**` where the line is absent), then regenerate `.claude/nav/adr-index.md`.
+- Add 1 to `**Applied:**` in every ADR of its `adrs_referenced` line not marked `new` (a `new` one got its 1 when it
+  was created), one count per task however many times the ADR is cited (adding `**Applied:** 1` right after
+  `**Status:**` where the line is absent), then regenerate `.claude/nav/adr-index.md`. Only creation writes the number
+  and only this step raises it.
 - Merge a note of the task's `### Commands used` that teaches something new into `good_for` or `not_good_for` in the `metadata` of that command's file, or into its row of
   [`.claude/commands/README.md`](../commands/README.md) for a command with no file there; then, with the task file
   already moved, run `bash .claude/nav/scripts/generate-command-tables.sh`, which sums the counts.
@@ -73,7 +74,7 @@ Fixed key: value lines, one key per line, `n/a` for anything that doesn't apply 
 - haiku_decomposition_used: <yes/no/n/a — did this run's implementation phase (autopilot step 2) or /sync-docs diff-mode's parallelization dispatch Haiku per the eligibility criteria in those commands, or n/a if neither applies>
 - haiku_decomposition_dispatch_count: <N Haiku dispatches used for this purpose, or n/a>
 - haiku_decomposition_rework_needed: <N dispatches whose output needed a correction after verification> / <N total such dispatches>, or n/a
-- adrs_referenced: <ADR-NNN (module), ADR-MMM (module), ... every ADR that actually shaped a decision or was followed in this task, in that exact key shape, or none — merely reading an ADR does not count>
+- adrs_referenced: <ADR-NNN (module), ADR-MMM (module) new, ... every ADR that actually shaped a decision or was followed in this task, in that exact key shape, `new` after one this task created, or none — merely reading an ADR does not count>
 
 ### Agent calls
 - <purpose> | subagent_type=<X> | tokens=<N> | tool_uses=<N> | duration_s=<N> | mode=<foreground|background> | batch=<parallel-group-id or solo>
@@ -123,7 +124,7 @@ because it was caught and fixed quickly.
 
 **`adrs_referenced`** exists to answer, over time, which ADRs are actually load-bearing — applied
 in real work — versus ones nobody has used since they were written. `/record-decision` appends the
-ADR it creates to the current task's line itself and writes `**Applied:** 1` into that new ADR;
+ADR it creates, marked `new`, to the current task's line itself and writes `**Applied:** 1` into that new ADR;
 closing a task adds the other counts, see "Closing a task". `.claude/nav/scripts/generate-adr-index.sh` only
 collects that line into an `Applied` column on the generated index (blank when absent, never 0); a consistently-zero count across many tasks is a
 signal that ADR is a candidate for lower-priority upkeep (not automatic deletion — some decisions

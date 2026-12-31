@@ -40,6 +40,8 @@ The single rule governing all documentation.
 - In documents, instructions, scripts and settings, a list, count or table that only repeats a source in the
   repository is produced from that source or is not written; a check that compares a hand copy with the source does
   not replace this.
+- Exception: a tally of past events is kept by hand where a decision record says why it is not computed and names
+  the steps that write it.
 - The root `README.md` is the showcase of the project and is the exception.
 
 ## ⛔ NEVER commit without explicit user request

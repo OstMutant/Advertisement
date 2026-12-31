@@ -205,7 +205,9 @@ warranted, this decision's own new metrics are what should justify it later — 
 
 **Status:** Accepted
 
-**Verified:** 2026-12-29
+**Changed:** 2026-12-31
+
+**Verified:** 2026-12-31
 
 **Applied:** 2
 
@@ -221,20 +223,26 @@ task end, from memory, and a blank field read the same as an unused ADR.
 1. The `## Operational notes` block (`.claude/rules/backlog-tasks.md`) exists from the moment a task is created
    and is updated during the work. Its `adrs_referenced: <ADR-NNN (module), ... or none>` line lists
    every ADR that actually shaped a decision in that task (merely reading one does not count), in
-   the exact key shape `adr-index.md`'s first column uses.
+   the exact key shape `adr-index.md`'s first column uses. A record the task itself creates is followed
+   by the word `new`.
 2. The counter lives in the ADR: an optional `**Applied:** N` line after `**Status:**`.
    `/record-decision` writes `**Applied:** 1` into a new ADR (its creating task is the first to
    apply it). Whoever closes a task adds 1 to the `**Applied:**` of every ADR in its
-   `adrs_referenced`, except an ADR that task itself created; where the line is absent it is added
-   as `**Applied:** 1`. One count per task, however often the ADR is cited.
+   `adrs_referenced`, except one marked `new`; where the line is absent it is added as
+   `**Applied:** 1`. One count per task, however often the ADR is cited. Nothing else writes or raises
+   the number.
 3. `generate-adr-index.sh` only collects `**Applied:**` into the index's `Applied` column — blank
    when the line is absent, never 0 — and the architecture-map generator shows the same value, so
    the map fills in gradually and truthfully. Tasks closed before this decision are not backfilled.
 
 **Rejected alternatives:** Tallying `adrs_referenced` across task files inside
 `generate-adr-index.sh` — depends on a free-form field being filled in correctly, and a typo
-silently counts as zero. A separate usage log or second index file — a second source of truth next
-to the existing index.
+silently counts as zero. Counting by script from the task files also misses a record created outside
+any task. A separate usage log or second index file — a second source of truth next to the existing
+index.
+
+**History:**
+- 2026-12-31: was the close skipping the records the task created, which had to be recalled; now the list marks them `new` and nothing else writes the number; reason: three records counted one task twice.
 
 ## ADR-002: Formalize `/deep-review`'s reasoning layer as real, isolated `.claude/agents/*.md` subagents
 

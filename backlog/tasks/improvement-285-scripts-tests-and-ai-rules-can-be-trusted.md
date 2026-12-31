@@ -97,7 +97,7 @@ join CI.
 │  ├─ 12.3 Attachment starter: gallery delete   ✅ 2026-12-28 404 before, 503 after
 │  └─ 12.4 Provider profile starter: a review edit saves nothing   ✅ 2026-12-28 unit test; unit 1541, integration 1730
 ├─ 13. The comment reader gives every type its own comment: @interface, sealed, multi-line annotations   ✅ 2026-12-30: 70 wrong of 1000 -> 0; ADR-017 text and two instruction files corrected (the line 920 claim of improvement-290 item 6.34 with it)
-└─ 14. No hand-kept copy anywhere: what has a source is produced from it (each part with its own plan)   ◐ 7 of 9
+└─ 14. No hand-kept copy anywhere: what has a source is produced from it (each part with its own plan)   ◐ 8 of 9
    ├─ 14.1 The command tables of the commands README are written by a script from command and task files   ✅ 2026-12-29: tables written by script, checked in CI; ADR-009 (.claude); the CI line waits for the closing run
    ├─ 14.2 Hand class lists go, after 13: READMEs and rules files point to list-classes.sh   ✅ 2026-12-30: no README or rules file keeps a hand class list
    │  ├─ 14.2.1 The class lists of the integration-tests and query-lib READMEs give way to list-classes.sh   ✅ 2026-12-30: both point to the script, which lists test sources with --tests; 7 class comments; ADR-008 (.claude) changed
@@ -106,8 +106,8 @@ join CI.
    │  └─ 14.2.4 The class-listing script and every pointer to it go (the owner's word of 2026-12-30)   ✅ 2026-12-30: script and pointers removed, ADR-008 changed, map rebuilt
    ├─ 14.3 Module lists (Sonar settings, clean.bat, .gitignore, CLAUDE.md, header of run.sh) come from pom.xml or one pattern   ✅ 2026-12-30: Sonar imports 9 reports (was 6); CLAUDE.md keeps no module or rules list; ADR-001 (.claude) and ADR-010 (scripts/sonar) changed
    ├─ 14.4 Hand tables of the map generator are read from the code   ✅ 2026-12-31: entity types, interface methods, script folders, file order and page fragments come from the sources; the API testing folder has its own card; records of two folders open; six records of docs/architecture/scripts brought up to date; map rebuilt, no folder fails to open, lint 0 errors
-   ├─ 14.5 Applied counts of decision records are counted, not added by hand (changes ADR-004)   ⬜
-   ├─ 14.6 Other copies: script tables of READMEs, flag lists of scripts.md, variable tables; the description each pom.xml holds twice   ⬜
+   ├─ 14.5 A task marks the records it creates, so closing does not count them twice (changes ADR-004)   ✅ 2026-12-31: `new` mark in `adrs_referenced`, an exception for kept tallies in `.claude/rules.md`, ADR-004 changed
+   ├─ 14.6 Other copies: script tables of READMEs, flag lists of scripts.md, variable tables; the description each pom.xml holds twice; for the owner: the `token_cost_*` sums of the operational notes are hand tallies no record covers   ⬜
    ├─ 14.7 The rule "no hand-kept copy" in .claude/rules.md   ✅ 2026-12-30: two bullets under "One fact, one canonical home"
    ├─ 14.8 The list of the generator's output files is stated once (three scripts, already differ)   ✅ 2026-12-30: generated-files.sh; ci.sh copies every listed file back
    └─ 14.9 Module READMEs follow the README standard, "Data flow" above all (the owner's word of 2026-12-30)   ✅ 2026-12-31: every module README in the standard's form
@@ -121,12 +121,12 @@ possibly, the project memory.
 
 ### State
 - Branch `feature/marketplace-features-2`. Nodes 1 to 13 are done and committed (`git log @{u}..` lists what is
-  not pushed). Node 14.2 is done and committed; 14.3, 14.4, 14.7, 14.8 and 14.9 are done, staged and not committed.
+  not pushed). Nodes 14.2, 14.3, 14.4, 14.7, 14.8 and 14.9 are done and committed; node 14.5 is done, staged and not committed.
 - Last full run: unit 1541, integration 1730, no failure. Last browser run (node 4): 99 of 99.
 - The CI line that checks the command tables has not run yet; the closing CI run proves it.
 
 ### Next
-- Nodes 14.5 and 14.6, each with its own plan ("Approach" holds what the owner already chose).
+- Node 14.6 with its own plan ("Approach" holds what the owner already chose).
   After this task closes comes improvement-292.
   "Batch 7.3 run" lists the points of `.claude/rules.md` that wait for the owner.
 - Closing: a full `bash scripts/ci.sh`, `/code-review` and `/deep-review` once for the whole task (none has run), then
@@ -4213,6 +4213,53 @@ holds. "→" gives the new text; each README is re-wrapped at 120 columns. `adve
 comments and READMEs change; unit 1541 and integration 1730 passed on the same code), then the map rebuild the batch
 still owes, bookkeeping. No commit.
 
+### Batch 14.5 (approved and applied 2026-12-31): records a task creates are marked, and a kept tally is a stated exception
+
+The owner (2026-12-31): old numbers are not reworked; new records are marked; the rules get an abstract sentence so
+that the close rule and the rule against hand copies no longer conflict.
+
+**Why the number is kept.** improvement-207 first had the index generator tally the task files: every count was 0, no
+task had the line yet. improvement-209 moved the number into the record, raised at close, 1 at creation because the
+creating task is the first to apply it. `ADR-004` rejects the tally because a misspelt name silently counts as zero.
+This plan's own reading, not recorded before: a tally also misses a record created outside any task.
+
+**Cause of the wrong numbers.** Closing skips the records the task created, but the list does not show which they are
+(`ADR-019` of the CI, `ADR-037` of the map); `ADR-010` of the orchestrator got a 1 mid-task and another at close.
+
+1. `.claude/rules.md` "One fact, one canonical home", a new bullet after the one on a list, count or table:
+   "- Exception: a tally of past events is kept by hand where a decision record says why it is not computed and names
+   the steps that write it."
+2. `.claude/commands/record-decision.md`:
+   - "Procedure `new`" step 6: "Append the new `ADR-NNN (module)` key, followed by the word `new`, to the
+     `adrs_referenced:` line of the current task's `## Operational notes` (replace `none`; skip only when no task file
+     is in play)";
+   - "Procedure `change`" step 6: "Append the key to the `adrs_referenced:` line, without `new`, unless the line holds
+     it already".
+3. `.claude/rules/backlog-tasks.md`:
+   - "Closing a task": "Add 1 to `**Applied:**` in every ADR of its `adrs_referenced` line not marked `new` (a `new`
+     one got its 1 when it was created), one count per task however many times the ADR is cited (adding
+     `**Applied:** 1` right after `**Status:**` where the line is absent), then regenerate `.claude/nav/adr-index.md`.
+     Only creation writes the number and only this step raises it.";
+   - template line: "- adrs_referenced: <ADR-NNN (module), ADR-MMM (module) new, ... every ADR that actually shaped a
+     decision or was followed in this task, in that exact key shape, `new` after one this task created, or none —
+     merely reading an ADR does not count>";
+   - `adrs_referenced` paragraph: "appends the ADR it creates, marked `new`, to the current task's line itself".
+4. `.claude/nav/scripts/generate-adr-index.sh`, the index header: the restated close rule becomes "`**Applied:** N`
+   (how many tasks have applied this decision; when it is written: `.claude/rules/backlog-tasks.md` \"Closing a
+   task\")". Then the index is regenerated.
+5. `.claude/DECISIONS.md` `ADR-004`, through `/record-decision change` (it shows old and new text and asks again):
+   - point 1 gets "A record the task itself creates is followed by the word `new`.";
+   - point 2: "except an ADR that task itself created" becomes "except one marked `new`", and it ends with "Nothing
+     else writes or raises the number.";
+   - rejected alternatives get "Counting by script from the task files also misses a record created outside any task.";
+   - History: "2026-12-31: was the close skipping the records the task created, which had to be recalled; now the list
+     marks them `new` and nothing else writes the number; reason: three records counted one task twice."
+6. This task file: `ADR-008` to `ADR-011 (.claude)` get `new` in `adrs_referenced`; node 14.5 is retitled "A task marks
+   the records it creates, so closing does not count them twice (changes ADR-004)" and marked done, node 14 becomes
+   8 of 9, "Resume here" is rewritten; under node 14.6, noted for the owner: the `token_cost_*` sums are hand tallies
+   no record covers; the operational notes get both plan reviews (tokens 193722 and 242849; 48 and 87 tool uses;
+   1485 s and 418 s; background; their Coverage lines; two more `/review-plan`).
+
 ## Findings
 
 ### Step 1: Scripts that destroy data or report false success (G4)
@@ -4469,7 +4516,7 @@ Approval Rule keep their exact strength ("never", "only", "every"); the target i
 be reached; a rule that a hook or script could enforce is flagged, not moved.
 
 ## Operational notes
-- token_cost_review: 12691494
+- token_cost_review: 13128065
 - token_cost_research: n/a
 - token_cost_verification: 533621
 - review_signal_ratio: n/a
@@ -4482,7 +4529,7 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - haiku_decomposition_used: n/a
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
-- adrs_referenced: ADR-002 (platform-commons), ADR-003 (platform-commons), ADR-003 (.claude), ADR-004 (scripts/sonar), ADR-007 (integration-tests), ADR-013 (scripts), ADR-014 (scripts/ci), ADR-020 (docs/architecture/scripts), ADR-001 (scripts/sonar), ADR-010 (scripts/sonar), ADR-006 (integration-tests), ADR-001 (playwright), ADR-002 (playwright), ADR-004 (playwright), ADR-005 (playwright), ADR-067 (marketplace-app), ADR-095 (marketplace-app), ADR-008 (integration-tests), ADR-006 (platform-commons), ADR-002 (.claude), ADR-006 (.claude), ADR-008 (.claude), ADR-009 (.claude), ADR-004 (.claude), ADR-013 (scripts/ci), ADR-010 (.claude), ADR-011 (.claude), ADR-038 (docs/architecture/scripts), ADR-003 (scripts/ci), ADR-010 (scripts/ci), ADR-009 (scripts/ci), ADR-035 (platform-commons), ADR-002 (contact-spring-boot-starter), ADR-001 (.claude), ADR-029 (docs/architecture/scripts), ADR-032 (docs/architecture/scripts), ADR-033 (docs/architecture/scripts), ADR-021 (docs/architecture/scripts), ADR-007 (docs/architecture/scripts), ADR-019 (docs/architecture/scripts)
+- adrs_referenced: ADR-002 (platform-commons), ADR-003 (platform-commons), ADR-003 (.claude), ADR-004 (scripts/sonar), ADR-007 (integration-tests), ADR-013 (scripts), ADR-014 (scripts/ci), ADR-020 (docs/architecture/scripts), ADR-001 (scripts/sonar), ADR-010 (scripts/sonar), ADR-006 (integration-tests), ADR-001 (playwright), ADR-002 (playwright), ADR-004 (playwright), ADR-005 (playwright), ADR-067 (marketplace-app), ADR-095 (marketplace-app), ADR-008 (integration-tests), ADR-006 (platform-commons), ADR-002 (.claude), ADR-006 (.claude), ADR-008 (.claude) new, ADR-009 (.claude) new, ADR-004 (.claude), ADR-013 (scripts/ci), ADR-010 (.claude) new, ADR-011 (.claude) new, ADR-038 (docs/architecture/scripts), ADR-003 (scripts/ci), ADR-010 (scripts/ci), ADR-009 (scripts/ci), ADR-035 (platform-commons), ADR-002 (contact-spring-boot-starter), ADR-001 (.claude), ADR-029 (docs/architecture/scripts), ADR-032 (docs/architecture/scripts), ADR-033 (docs/architecture/scripts), ADR-021 (docs/architecture/scripts), ADR-007 (docs/architecture/scripts), ADR-019 (docs/architecture/scripts)
 
 ### Agent calls
 - plan review of step 1 | subagent_type=plan-approval-reviewer | tokens=210240 | tool_uses=144 | duration_s=861 | mode=foreground | batch=solo
@@ -4577,6 +4624,10 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - review of the batch 14.4 plan | subagent_type=plan-approval-reviewer | tokens=260761 | tool_uses=182 | duration_s=751 | mode=background | batch=solo
 - review of the final 14.4 and 14.9.2 plan | subagent_type=plan-approval-reviewer | tokens=248815 | tool_uses=171 | duration_s=13519 | mode=background | batch=solo
 - apply the batch 14.4 edits | subagent_type=haiku-worker | tokens=182997 | tool_uses=50 | duration_s=n/a | mode=background | batch=solo
+- node 14.5 plan review, first variant (only closing writes Applied) | subagent_type=plan-approval-reviewer | tokens=193722 | tool_uses=48 | duration_s=1485 | mode=background | batch=solo
+- node 14.5 plan review, final variant (the new mark) | subagent_type=plan-approval-reviewer | tokens=242849 | tool_uses=87 | duration_s=418 | mode=background | batch=solo
+- node 14.5 edits (rules, command, index script, adrs_referenced marks) | subagent_type=haiku-worker | tokens=67669 | tool_uses=16 | duration_s=63 | mode=foreground | batch=solo
+- node 14.5 task file state | subagent_type=haiku-worker | tokens=50501 | tool_uses=22 | duration_s=52 | mode=foreground | batch=solo
 
 ### Script/command runs
 - docs/architecture/scripts/generate-architecture-model.sh, step 8 | duration_s=n/a | mode=background | result=pass
@@ -4681,9 +4732,9 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - playwright/run.sh --lint (batch 14.4) | duration_s=26 | mode=foreground | result=pass (0 errors, 1 warning)
 
 ### Commands used
-- /record-decision | uses=15 | failed=0 | note=n/a
+- /record-decision | uses=16 | failed=0 | note=n/a
 - /update-config | uses=1 | failed=0 | note=its pipe-test-first order caught a broken JSON output before wiring
-- /review-plan | uses=33 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass; step 9: stale places were missed and a wording left the hand-run tests out; step 10: the rule left splitting a long script out; step 11: the name covered the pages only while the tested code is shared with the command-line runner, and the stage log would not have named the failing file
+- /review-plan | uses=35 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass; step 9: stale places were missed and a wording left the hand-run tests out; step 10: the rule left splitting a long script out; step 11: the name covered the pages only while the tested code is shared with the command-line runner, and the stage log would not have named the failing file
 - /tighten-ai | uses=1 | failed=0 | note=rules file 366 lines to 240; a second independent pass still found 8 places where shortening changed a requirement
 - /doctor | uses=2 | failed=0 | note=prompt-audit found an inverted rule headline and an example that broke its own rule
 
@@ -4741,3 +4792,5 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - review | scope=README batch 14.9.2 | in_scope=16 | covered=16 | not_covered=0 | not_covered_list=none | confirmed=42 | rejected=0 | corrected=0 | level=n/a
 - review | scope=improvement-285 batch 14.4, map hand tables read from the code | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=11 | rejected=0 | corrected=0 | level=n/a
 - review | scope=batch 14.4 and 14.9.2 corrections, map card layout | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=9 | rejected=0 | corrected=0 | level=n/a
+- review | scope=Applied count, new record not counted twice (node 14.5) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=5 | rejected=0 | corrected=0 | level=n/a
+- review | scope=improvement-285 node 14.5, records a task creates are marked in its list, plus the exception in rules.md | in_scope=6 | covered=5 | not_covered=1 | not_covered_list=check 6 in part (the "mid-task" history of one record and the reason attributed to improvement-209 are in no file read; git history not read) | confirmed=6 | rejected=0 | corrected=0 | level=n/a

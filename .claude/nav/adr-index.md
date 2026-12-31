@@ -7,10 +7,9 @@ rerun the script after any `DECISIONS.md` change instead. Only files using the
 optional lines may follow `**Status:**`, in any order: `**Verified:** YYYY-MM-DD` (the
 last time anyone actually confirmed this entry's claim still matches the real code — stamped
 lazily, whenever it happens to be confirmed as a side effect of other work, never a dedicated
-audit pass), `**Applied:** N` (how many tasks have actually applied this decision — the ADR's
-creating task counts as the first; whoever closes a task adds 1 to each ADR in its
-`adrs_referenced` line) and `**Also affects:** module-a, module-b` (cross-lists an ADR under
-other modules too — one extra row per affected module, same ADR, same file) and
+audit pass), `**Applied:** N` (how many tasks have applied this decision; when it is written:
+`.claude/rules/backlog-tasks.md` "Closing a task") and `**Also affects:** module-a, module-b` (cross-lists
+an ADR under other modules too — one extra row per affected module, same ADR, same file) and
 `**Changed:** YYYY-MM-DD` (the date of the last change of the decision's content — parsed and
 ignored by this table, read from the `DECISIONS.md` entry itself). A blank
 `Verified` or `Applied` cell means the line is absent — never confirmed / never applied
@@ -26,7 +25,7 @@ yet — not zero.
 | ADR-006 (.claude) | .claude | Accepted |  | 1 | Decision records are edited in place with a dated History; one rules file holds the policy |
 | ADR-005 (.claude) | .claude | Accepted | 2026-12-28 | 1 | `/reduce-code` reuses `deep-review-orchestrator` with a selectable lens instead of its own review pipeline |
 | ADR-003 (.claude) | .claude | Accepted | 2026-11-15 |  | `/autopilot` step 2 and `/sync-docs` diff-mode apply the standing per-unit Haiku-dispatch rule, with rework-rate metrics to validate it |
-| ADR-004 (.claude) | .claude | Accepted | 2026-12-29 | 2 | Per-task ADR usage tracking, counted in each ADR's own `**Applied:**` line |
+| ADR-004 (.claude) | .claude | Accepted | 2026-12-31 | 2 | Per-task ADR usage tracking, counted in each ADR's own `**Applied:**` line |
 | ADR-002 (.claude) | .claude | Accepted | 2026-12-28 |  | Formalize `/deep-review`'s reasoning layer as real, isolated `.claude/agents/*.md` subagents |
 | ADR-001 (.claude) | .claude | Accepted |  |  | Split module-specific AI guidance into path-scoped `.claude/rules/*.md`; deduplicate memory against canonical rules |
 | ADR-015 (attachment-spring-boot-starter) | attachment-spring-boot-starter | Accepted | 2026-12-23 |  | Server-side attachment content-type validation via Apache Tika |
