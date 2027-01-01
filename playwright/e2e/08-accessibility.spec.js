@@ -8,12 +8,12 @@
  *   --ux` (runs alone or with any other spec), or as part of the full e2e suite
  *   (`bash playwright/run.sh e2e --ux`).
  * Uses: @playwright/test, ./_flows/category.flow (findTaxons, openReferenceDataTab, categoryManagementView),
- *   ./_flows/seed.flow (postViaApi, createTaxon), ./_flows/timeline.flow (timelineRows),
+ *   ./_flows/seed.flow (createAdvertisementViaApi, createTaxon), ./_flows/timeline.flow (timelineRows),
  *   ./_flows/user-management.flow (userGridRows).
  * Env: None.
  * Input: ./_fixtures (test, expect, pageAs, adminAccount, adminKey, unique), ./_helpers (screenshot),
  *   ./_flows/category.flow
- *   (findTaxons, openReferenceDataTab, categoryManagementView), ./_flows/seed.flow (postViaApi, createTaxon),
+ *   (findTaxons, openReferenceDataTab, categoryManagementView), ./_flows/seed.flow (createAdvertisementViaApi, createTaxon),
  *   ./_flows/timeline.flow (timelineRows), ./_flows/user-management.flow (userGridRows).
  * Outputs: Playwright HTML report entries (one per test), PNG screenshots attached to the report
  *   when PW_SCREENSHOTS is set. Creates the worker's own administrator account, one advertisement and one
@@ -24,7 +24,7 @@
 const { test, expect } = require('./_fixtures');
 const { screenshot } = require('./_helpers');
 const { findTaxons, openReferenceDataTab, categoryManagementView } = require('./_flows/category.flow');
-const { postViaApi, createTaxon } = require('./_flows/seed.flow');
+const { createAdvertisementViaApi, createTaxon } = require('./_flows/seed.flow');
 const { timelineRows } = require('./_flows/timeline.flow');
 const { userGridRows } = require('./_flows/user-management.flow');
 
@@ -48,7 +48,7 @@ async function assertNoUnlabeledIconButtons(page, screenshotName) {
 
 test.describe('Accessibility — buttons with only an icon have an accessible name', () => {
   test('administrator walks through the main tabs — no icon-only button without an accessible name on the Advertisements, Users, Timeline and Reference Data tabs or in the Reference Data filter panel', async ({ pageAs, adminAccount, adminKey, request, unique }) => {
-    await postViaApi(request, adminKey, '/api/advertisements', { title: unique('Accessibility Ad'), description: 'Seeded for the accessibility check.', adKind: 'OFFER' });
+    await createAdvertisementViaApi(request, adminKey, { title: unique('Accessibility Ad'), description: 'Seeded for the accessibility check.', adKind: 'OFFER' });
     const category = await createTaxon(request, adminKey, unique, 'CATEGORY', 'Accessibility');
     const page = await pageAs(adminAccount);
 

@@ -26,7 +26,7 @@ Steps:
    synthesize it into the plan instead of re-deriving it from scratch; otherwise research the
    codebase first (read the relevant files, find the pattern to mirror, check for prior art).
    Either way, write the complete plan into the relevant `backlog/tasks/<n>.md` file per the
-   Approval Rule (plain-language layer first, technical layer second), then present a short
+   Approval Rule, in the form of `.claude/rules/plan-approval.md`, then present a short
    summary from that file in chat, ending with a literal question. Send a `PushNotification` at
    this point too — the plan is ready and the user may have stepped away while it was being
    drafted. **Then stop and wait for an explicit answer to that exact question.** This is the one

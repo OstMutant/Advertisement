@@ -477,7 +477,7 @@ async function runCreateAdvertisementFlow(page, expect, { title, description, sc
   const card = cardByTitle(page, title);
 
   await test.step('Look at the card — it shows the description and three media files', async () => {
-    await verifyCardInList(page, expect, card, description, 3);
+    await verifyCardInList(page, expect, card, description, CREATED_MEDIA_COUNT);
   });
 
   if (categories.length > 0) {
@@ -857,12 +857,12 @@ async function runRestoreAdvertisementFlow(page, expect, { currentTitle, restore
     await activityOverlay(page).waitFor({ state: 'hidden', timeout: 8000 });
     await closeNotification(page);
 
-    // After restore: history overlay closes itself, revealing the still-open edit form populated with v1 values + 3 media items
+    // After restore: history overlay closes itself, revealing the still-open edit form populated with v1 values + CREATED_MEDIA_COUNT media items
     const titleInput = overlay.getByTestId('advertisement-overlay-field-title').getByRole('textbox');
     await expect(titleInput).toHaveValue(restoredTitle, { timeout: 8000 });
     const descInput = quillEditor(overlay.getByTestId('advertisement-overlay-field-description'));
     await expect(descInput).toContainText(restoredDescription);
-    await expect(galleryItem(overlay)).toHaveCount(3, { timeout: 10000 });
+    await expect(galleryItem(overlay)).toHaveCount(CREATED_MEDIA_COUNT, { timeout: 10000 });
     await screenshot(page, `${screenshotPrefix}-restored-in-form`);
   });
 
@@ -895,7 +895,7 @@ async function runRestoreAdvertisementFlow(page, expect, { currentTitle, restore
 
   await test.step('Look at the list — the card shows the restored text and three media files', async () => {
     await closeOverlayToList(page, overlay);
-    await verifyCardInList(page, expect, restoredCard, restoredDescription, 3, `${screenshotPrefix}-list-restored`);
+    await verifyCardInList(page, expect, restoredCard, restoredDescription, CREATED_MEDIA_COUNT, `${screenshotPrefix}-list-restored`);
   });
 
   await openLightboxAndNavigate(page, expect, restoredCard, screenshotPrefix);

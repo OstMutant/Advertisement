@@ -18,7 +18,7 @@ yet — not zero.
 | ADR | Module | Status | Verified | Applied | Title |
 |---|---|---|---|---|---|
 | ADR-011 (.claude) | .claude | Accepted |  | 1 | No hook stages files |
-| ADR-010 (.claude) | .claude | Accepted | 2026-12-29 | 1 | The approval gate opens only on a reply made of known words, and Bash commands are read by their form |
+| ADR-010 (.claude) | .claude | Accepted | 2027-01-01 | 1 | The approval gate opens only on a reply made of known words, and Bash commands are read by their form |
 | ADR-009 (.claude) | .claude | Accepted | 2026-12-31 | 1 | The tables of the commands and scripts READMEs are written by scripts |
 | ADR-008 (.claude) | .claude | Accepted |  | 1 | A module's classes are not listed by hand; each class comment says what it does |
 | ADR-007 (.claude) | .claude | Accepted |  | 1 | A plan review runs only on the owner's request, with a work table of evidence that the author spot-checks |
@@ -351,7 +351,7 @@ yet — not zero.
 | ADR-017 (scripts/ci) | scripts/ci | Accepted |  | 2 | The build, test and Sonar stages run at a low CPU weight so the e2e and api_flows stacks are served first |
 | ADR-016 (scripts/ci) | scripts/ci | Accepted |  | 1 | The DAG builds the reactor once; Sonar runs after unit and integration and imports their JaCoCo reports |
 | ADR-015 (scripts/ci) | scripts/ci | Accepted |  | 1 | The CI uses only its own volumes, container names and ports; one `reset_ci_cache` parameter wipes its build cache |
-| ADR-014 (scripts/ci) | scripts/ci | Accepted | 2026-12-26 |  | `ci.sh` refuses concurrent runs and assigns its own Dagu run id, so `--foreground` always watches the run it started |
+| ADR-014 (scripts/ci) | scripts/ci | Accepted | 2027-01-01 |  | `ci.sh` refuses concurrent runs and assigns its own Dagu run id, so `--foreground` always watches the run it started |
 | ADR-013 (scripts/ci) | scripts/ci | Accepted | 2026-09-10 |  | The `docs` stage regenerates the ADR index and hands it back, rather than gating the run on drift |
 | ADR-012 (scripts/ci) | scripts/ci | Accepted | 2026-12-02 |  | ci-runner source is streamed into the running container each run; the image is rebuilt only on a real Dockerfile change |
 | ADR-011 (scripts/ci) | scripts/ci | Accepted |  |  | `run.sh`'s ci-runner startup wait checks the container's own ID, not its mutable name |

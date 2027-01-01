@@ -70,10 +70,11 @@
 #                                        Surefire+logs/Sonar report+log the run has produced onto
 #                                        the host, without triggering a new run (automatic after
 #                                        --foreground; needed manually after a background run, or
-#                                        after triggering a run directly from Dagu's own web UI)
+#                                        after triggering a run directly from Dagu's own web UI).
+#                                        Refused while another ci.sh call or a DAG run is active; never builds the image.
 # Uses: bash, docker, sed, grep, awk, tr, seq, sleep, date, stat, sort, tail, mktemp, rm, dirname,
 #   basename, xargs, scripts/utils/agentic-output.sh
-#   (emit_agentic_success_block/emit_agentic_error_block), scripts/utils/project-label.sh,
+#   (emit_agentic_success_block/emit_agentic_error_block), scripts/utils/usage-error.sh (usage_error), scripts/utils/project-label.sh,
 #   scripts/utils/session-id.sh, scripts/utils/sync-source.sh, scripts/utils/docker-pull-retry.sh
 #   (docker_pull_missing_bases, docker_pull_missing_retry), python3
 #   (scripts/ci/dagu-rest-run-monitor.py: confirms that a background run registered, or with --foreground
@@ -124,6 +125,7 @@
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 SECONDS=0
 source "$ROOT/scripts/utils/agentic-output.sh"
+source "$ROOT/scripts/utils/usage-error.sh"
 source "$ROOT/scripts/utils/project-label.sh"
 source "$ROOT/scripts/utils/session-id.sh"
 source "$ROOT/scripts/utils/docker-pull-retry.sh"
@@ -282,38 +284,13 @@ for arg in "$@"; do
     --no-manifests)        MANIFESTS="false" ;;
     --sync-artifacts)      SYNC_ARTIFACTS_ONLY=1 ;;
     --playwright-args)     NEXT=playwright-args ;;
-    *)
-      echo "Unknown flag: $arg"
-      echo "See usage at the top of scripts/ci/run.sh"
-      emit_agentic_error_block "validation" "true" "arg-parsing" "Unknown flag: $arg -- fix the invocation and retry."
-      exit 1
-      ;;
+    *) usage_error scripts/ci/run.sh "Unknown flag: $arg" ;;
   esac
 done
-if [ -n "$NEXT" ]; then
-  echo "Missing value for --$NEXT"
-  emit_agentic_error_block "validation" "true" "arg-parsing" "Missing value for --$NEXT -- fix the invocation and retry."
-  exit 1
-fi
-
-if [ -n "$SYNC_ARTIFACTS_ONLY" ]; then
-  if sync_artifacts; then
-    echo "Synced architecture-metrics.json/pipeline-metrics.json and the generated architecture" \
-         "files, plus whichever of Playwright report/unit+integration" \
-         "Surefire+logs/Sonar report+log the run produced, from $CONTAINER and the" \
-         "test-reports volume onto the host."
-    emit_agentic_success_block "sync-artifacts"
-    exit 0
-  else
-    echo "Synced whatever else was available, but failed to copy" \
-         "the generated architecture files from $CONTAINER onto the host."
-    emit_agentic_error_block "transient" "true" "sync-artifacts" "docker cp of the generated architecture files failed -- is $CONTAINER running?"
-    exit 1
-  fi
-fi
+[ -z "$NEXT" ] || usage_error scripts/ci/run.sh "Missing value for --$NEXT"
 
 # No explicit stage flag at all -> default to the most extensive run.
-if [ -z "$ANY_STAGE_FLAG" ]; then
+if [ -z "$ANY_STAGE_FLAG" ] && [ -z "$SYNC_ARTIFACTS_ONLY" ]; then
   STAGE_UNIT=1
   STAGE_INTEGRATION=1
   STAGE_E2E=1
@@ -330,9 +307,9 @@ DOCKERFILE_MTIME="$(stat -c %Y "$ROOT/scripts/ci/Dockerfile" "$ROOT/scripts/ci/d
 DOCKERFILE_MTIME="${DOCKERFILE_MTIME:-0}"
 
 NEED_BUILD=""
-if [ -n "$REBUILD" ] \
+if [ -z "$SYNC_ARTIFACTS_ONLY" ] && { [ -n "$REBUILD" ] \
    || ! docker image inspect "$IMAGE" >/dev/null 2>&1 \
-   || [ "$DOCKERFILE_MTIME" -gt "$IMAGE_CREATED_EPOCH" ]; then
+   || [ "$DOCKERFILE_MTIME" -gt "$IMAGE_CREATED_EPOCH" ]; }; then
   NEED_BUILD=1
 fi
 
@@ -391,6 +368,22 @@ if ! acquire_run_lock; then
   exit 1
 fi
 refuse_if_run_active
+
+if [ -n "$SYNC_ARTIFACTS_ONLY" ]; then
+  if sync_artifacts; then
+    echo "Synced architecture-metrics.json/pipeline-metrics.json and the generated architecture" \
+         "files, plus whichever of Playwright report/unit+integration" \
+         "Surefire+logs/Sonar report+log the run produced, from $CONTAINER and the" \
+         "test-reports volume onto the host."
+    emit_agentic_success_block "sync-artifacts"
+    exit 0
+  else
+    echo "Synced whatever else was available, but failed to copy" \
+         "the generated architecture files from $CONTAINER onto the host."
+    emit_agentic_error_block "transient" "true" "sync-artifacts" "docker cp of the generated architecture files failed -- is $CONTAINER running?"
+    exit 1
+  fi
+fi
 
 NEED_CONTAINER=""
 if [ -n "$NEED_BUILD" ] \

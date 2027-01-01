@@ -33,14 +33,6 @@
           {
             "type": "command",
             "command": "python3 -I \"${CLAUDE_PROJECT_DIR:-/app}/.claude/hooks/bash-write-guard.py\" || echo '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"The write guard failed; confirm this command.\"}}'"
-          },
-          {
-            "type": "command",
-            "command": "input=$(cat); cmd=$(printf '%s' \"$input\" | sed -E 's/^.*\"command\":\"((\\\\.|[^\"\\\\])*)\".*$/\\1/'); AT='(^|;|&|\\||\\(|`|\\\\n|-c +\\\\\")[[:space:]]*(([A-Za-z_][A-Za-z0-9_]*=[^ ]* +)|(nohup|exec|time|sudo|env|do|then|else|xargs|timeout( +-[A-Za-z-]+( +[A-Z0-9]+)?)* +[0-9a-z.]+) +)*'; printf '%s\\n' \"$cmd\" | grep -qE \"$AT(docker[[:space:]]+(build|run)\\\\b|([./A-Za-z0-9_-]*/)?(mvnw|mvn)\\\\b[^;&|]*\\\\b(compile|test|clean|package)\\\\b)\" && { echo 'BLOCKED: raw docker build/run and mvn compile/test/clean/package are not allowed; use a project script (scripts/deploy-and-run.sh, scripts/ci.sh, scripts/build-and-test.sh), see the Scripts rules' >&2; exit 2; }; printf '%s\\n' \"$cmd\" | grep -qE \"$AT(([./A-Za-z0-9_-]*/)?(mvnw|mvn)|docker)\\\\b\" && echo '{\"systemMessage\":\"Raw mvn/mvnw/docker command detected -- check the Scripts rules (.claude/rules/scripts.md, section Scripts) before running this directly.\",\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"This Bash command invokes mvn/mvnw/docker directly rather than via scripts/*.sh. Re-check the Scripts rules (.claude/rules/scripts.md, section Scripts) for whether a project script should be used instead before proceeding.\"}}'; exit 0"
-          },
-          {
-            "type": "command",
-            "command": "input=$(cat); cmd=$(echo \"$input\" | sed -E 's/^.*\"command\":\"((\\\\.|[^\"\\\\])*)\".*$/\\1/'); echo \"$cmd\" | grep -qE '(^|\\\\n|[^A-Za-z0-9_.-])(bash|sh|source)( +-[A-Za-z]+)* +(\\\\\"|'\\'')?(\\./|\\.\\./|/app/|(\\\\\")?\\$\\{?[A-Za-z_]+\\}?(\\\\\")?/)*scripts/[A-Za-z0-9_./-]+\\.sh|(^|;|&|\\||\\(|\\\\n)[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^ ]* +)*((nohup|exec|time|timeout +[0-9a-z]+|sudo|env|do|then|else|\\.) +)*(\\./|\\.\\./|/app/|(\\\\\")?\\$\\{?[A-Za-z_]+\\}?(\\\\\")?/)*scripts/[A-Za-z0-9_./-]+\\.sh' || exit 0; sid=$(echo \"$input\" | grep -o '\"session_id\":\"[^\"]*\"' | head -1 | sed 's/\"session_id\":\"//;s/\"$//'); if [ -f \"/tmp/claude-nav-check/$sid/context-loading\" ] && [ -f \"/tmp/claude-nav-check/$sid/flows\" ] && [ -f \"/tmp/claude-nav-check/$sid/scripts-rules\" ]; then exit 0; fi; echo 'scripts/*.sh invocation BLOCKED -- Read .claude/nav/context-loading.md, .claude/nav/flows.md and .claude/rules/scripts.md first (per rules.md), then retry' >&2; exit 2"
           }
         ]
       },

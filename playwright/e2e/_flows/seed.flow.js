@@ -1,13 +1,13 @@
 /* ── Header ──────────────────────────────────────────────────────────────────
  * Description: REST-based data-seeding helpers (via the external API, no browser needed) -- an API key
- *   for an account, generic authenticated POST and GET, and creators for users, taxons, advertisements and
- *   provider profiles, used to populate test data for the e2e specs and fixtures.
+ *   for an account, generic authenticated POST, GET and write (with If-Match), and creators for users, taxons,
+ *   advertisements and provider profiles, used to populate test data for the e2e specs and fixtures.
  * Usage: None -- a library only, required by spec files and ./_fixtures.js (see Input).
  * Uses: Playwright's APIRequestContext only.
  * Env: None.
  * Input: required by _fixtures.js and the specs that seed data over REST.
- * Outputs: exports issueApiKeyViaApi, postViaApi, getViaApi, createProviderProfileViaApi, seedUsersViaApi,
- *   seedTaxonsViaApi, createTaxon, seedAdvertisementsViaApi.
+ * Outputs: exports issueApiKeyViaApi, postViaApi, getViaApi, writeViaApi, createProviderProfileViaApi, seedUsersViaApi,
+ *   seedTaxonsViaApi, createTaxon, createAdvertisementViaApi, seedAdvertisementsViaApi.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
 
@@ -60,6 +60,26 @@ async function postViaApi(request, apiKey, path, data) {
 async function getViaApi(request, apiKey, path) {
   const response = await request.get(path, { headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : undefined });
   if (!response.ok()) throw new Error(`GET ${path} failed: ${response.status()} ${await response.text()}`);
+  return response;
+}
+
+/**
+ * Writes one resource: reads its current ETag with GET, then sends the method with If-Match set to that ETag.
+ * @param {import('@playwright/test').APIRequestContext} request
+ * @param {string} apiKey the caller's raw API key.
+ * @param {string} method upper-case HTTP method, such as 'PUT', 'PATCH' or 'DELETE'.
+ * @param {string} path
+ * @param {{data?: Object, headers?: Object}} [options] request body and extra headers.
+ * @returns {Promise<import('@playwright/test').APIResponse>} the successful response
+ */
+async function writeViaApi(request, apiKey, method, path, { data, headers } = {}) {
+  const current = await getViaApi(request, apiKey, path);
+  const response = await request.fetch(path, {
+    method,
+    headers: { Authorization: `Bearer ${apiKey}`, 'If-Match': current.headers()['etag'], ...headers },
+    data,
+  });
+  if (!response.ok()) throw new Error(`${method} ${path} failed: ${response.status()} ${await response.text()}`);
   return response;
 }
 
@@ -130,6 +150,17 @@ async function createTaxon(request, adminKey, unique, type, labelEn, labelUk = l
 }
 
 /**
+ * Creates one advertisement via POST /api/advertisements, with adKind OFFER unless the fields set another.
+ * @param {import('@playwright/test').APIRequestContext} request
+ * @param {string} apiKey the owner's raw API key.
+ * @param {Object} fields the advertisement request fields.
+ * @returns {Promise<Object>} the parsed JSON response body
+ */
+async function createAdvertisementViaApi(request, apiKey, fields) {
+  return postViaApi(request, apiKey, '/api/advertisements', { adKind: 'OFFER', ...fields });
+}
+
+/**
  * Creates many advertisements sequentially via POST /api/advertisements -- sequential (not
  * parallel) so each ad's created_at strictly increases in input order, matching the old
  * serial UI-based seeding's ordering guarantee that filter/sort tests rely on.
@@ -141,7 +172,7 @@ async function createTaxon(request, adminKey, unique, type, labelEn, labelUk = l
 async function seedAdvertisementsViaApi(request, apiKey, ads) {
   const ids = [];
   for (const ad of ads) {
-    ids.push((await postViaApi(request, apiKey, '/api/advertisements', {
+    ids.push((await createAdvertisementViaApi(request, apiKey, {
       title: ad.title,
       description: ad.description,
       adKind: ad.adKind,
@@ -153,5 +184,6 @@ async function seedAdvertisementsViaApi(request, apiKey, ads) {
 }
 
 module.exports = {
-  issueApiKeyViaApi, postViaApi, getViaApi, createProviderProfileViaApi, seedUsersViaApi, seedTaxonsViaApi, createTaxon, seedAdvertisementsViaApi,
+  issueApiKeyViaApi, postViaApi, getViaApi, writeViaApi, createProviderProfileViaApi, seedUsersViaApi, seedTaxonsViaApi, createTaxon,
+  createAdvertisementViaApi, seedAdvertisementsViaApi,
 };

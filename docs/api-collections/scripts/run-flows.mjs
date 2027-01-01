@@ -67,9 +67,9 @@ Config fields:
 Note: runs create users and API keys in the app; use a dev database.
 
 Exit codes:
-  0  no step failed
+  0  at least one step passed and none failed
   1  at least one step failed
-  2  usage, config or read error, or no steps selected`;
+  2  usage, config or read error, no steps selected, or no step ran`;
 
 function parseArgs(argv) {
   const options = { baseUrl: undefined, configFile: DEFAULT_CONFIG, flows: [], role: undefined, eachRole: false, variables: {}, json: false, help: false };

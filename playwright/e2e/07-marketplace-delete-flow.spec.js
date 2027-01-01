@@ -28,7 +28,7 @@
  *   ./_flows/advertisement-filter.flow, ./_flows/advertisement.flow (runCreateAdvertisementFlow,
  *   cardByTitle, verifyCardInList), ./_flows/category.flow (assertCardHasCategories),
  *   ./_flows/city.flow (assertCardHasCity), ./_flows/seed.flow (issueApiKeyViaApi, seedTaxonsViaApi,
- *   postViaApi, createTaxon),
+ *   postViaApi, writeViaApi, createAdvertisementViaApi, createTaxon),
  *   ./_flows/timeline.flow (openTimelineOfActor, timelineRows).
  * Outputs: Playwright HTML report entries (one per test/test.step), PNG screenshots attached to
  *   the report when PW_SCREENSHOTS is set. Creates one uniquely named category and city, one uniquely
@@ -41,7 +41,7 @@
  * ──────────────────────────────────────────────────────────────────────────── */
 const { test, expect } = require('./_fixtures');
 const { screenshot, closeNotification, paginationCount, notification, avatarPngBuffer, YT_URL } = require('./_helpers');
-const { issueApiKeyViaApi, seedTaxonsViaApi, postViaApi, createTaxon } = require('./_flows/seed.flow');
+const { issueApiKeyViaApi, seedTaxonsViaApi, postViaApi, writeViaApi, createAdvertisementViaApi, createTaxon } = require('./_flows/seed.flow');
 const { runNavigateToUsersTabFlow, runFilterUserByEmailFlow, clearUserFilter, waitForFilteredUser, userGridRow, userGridButton } = require('./_flows/user-management.flow');
 const { cancelDeleteDialog, confirmDeleteDialog } = require('./_flows/delete.flow');
 
@@ -61,23 +61,15 @@ const RESTORE_SUCCESS = /advertisement restored|оголошення відно�
 
 /** Deletes an advertisement through the REST API as its owner, with the current version from its ETag. */
 async function deleteViaApi(request, apiKey, id) {
-  const headers = { Authorization: `Bearer ${apiKey}` };
-  const read = await request.get(`/api/advertisements/${id}`, { headers });
-  expect(read.ok()).toBeTruthy();
-  const removed = await request.delete(`/api/advertisements/${id}`, { headers: { ...headers, 'If-Match': read.headers().etag } });
+  const removed = await writeViaApi(request, apiKey, 'DELETE', `/api/advertisements/${id}`);
   expect(removed.status()).toBe(204);
 }
 
 /** Changes the title of an advertisement through the REST API as its owner, with the current version from its ETag. */
 async function editTitleViaApi(request, apiKey, id, title) {
-  const headers = { Authorization: `Bearer ${apiKey}` };
-  const read = await request.get(`/api/advertisements/${id}`, { headers });
-  expect(read.ok()).toBeTruthy();
-  const saved = await request.put(`/api/advertisements/${id}`, {
-    headers: { ...headers, 'If-Match': read.headers().etag },
+  await writeViaApi(request, apiKey, 'PUT', `/api/advertisements/${id}`, {
     data: { title, description: 'Edited through the API during the e2e delete flow test.', adKind: 'OFFER' },
   });
-  expect(saved.ok()).toBeTruthy();
 }
 
 test.describe('Delete flow', () => {
@@ -141,7 +133,7 @@ test.describe('Delete flow', () => {
     const city = await createTaxon(request, adminKey, unique, 'CITY', 'Restore city');
     const title = unique('Ad To Restore');
     const description = 'This advertisement is deleted and restored during the e2e delete flow test.';
-    const created = await postViaApi(request, ownerKey, '/api/advertisements', {
+    const created = await createAdvertisementViaApi(request, ownerKey, {
       title, description, adKind: 'OFFER', categoryIds: [category.id], cityTaxonId: city.id,
     });
     for (const suffix of ['a', 'b']) {
@@ -211,7 +203,7 @@ test.describe('Delete flow', () => {
     const ownerKey = await issueApiKeyViaApi(request, owner);
     const base = unique('Deleted twice');
     const editedTitle = `${base} edited`;
-    const created = await postViaApi(request, ownerKey, '/api/advertisements', {
+    const created = await createAdvertisementViaApi(request, ownerKey, {
       title: base,
       description: 'Deleted and restored twice during the e2e delete flow test.',
       adKind: 'OFFER',

@@ -137,7 +137,7 @@ while IFS= read -r -d '' file; do
   ' "$file" >> "$WORK"
   rows_after=$(wc -l < "$WORK")
   if [ "$rows_after" -eq "$rows_before" ]; then
-    if head -n 1 "$file" | grep -q '(generated index)'; then
+    if is_pointer_file "$file"; then
       pointers="$pointers- \`$rel\`\n"
     else
       gaps="$gaps- \`$rel\` — no \`## ADR-NNN:\` heading found (non-standard format); not indexed\n"

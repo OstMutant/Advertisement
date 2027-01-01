@@ -15,7 +15,11 @@ python3 -I .claude/hooks/bash-write-guard.py < event.json
 
 The two hooks meet in one file per session, the approval marker: the reply hook writes it and the Bash hook reads
 it, as does the inline gate of the `Write`, `Edit`, `NotebookEdit`, `Agent` and `Skill` calls. A hook script that
-fails must not open the gate, so the wiring closes it or asks instead.
+fails must not open the gate, so the wiring closes it or asks instead; while the Bash hook fails, its own denials
+do not apply and its call asks the owner.
+
+The Bash hook also reads the reading markers of a session in `/tmp/claude-nav-check/`, which the inline `Read` hook
+of [`settings.json`](../settings.json) writes when a rule file is read.
 
 ```mermaid
 flowchart TD
@@ -26,7 +30,11 @@ flowchart TD
     T[Bash command] --> G[bash-write-guard.py]
     G --> D{writes into a<br/>marker folder?}
     D -->|yes| F[denied]
-    D -->|no| W{writes outside /tmp<br/>or runs a project script?}
+    D -->|no| B{raw docker build or run,<br/>or a Maven build goal?}
+    B -->|yes| F
+    B -->|no| S{project script before<br/>the rule files were read?}
+    S -->|yes| F
+    S -->|no| W{writes outside /tmp<br/>or runs a project script?}
     W -->|no| N[normal permission flow]
     W -->|yes| K{marker present?}
     M --> K

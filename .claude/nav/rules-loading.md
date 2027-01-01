@@ -1,7 +1,7 @@
 # `.claude/rules/` — path-scoped rule files
 
 Each file in `.claude/rules/` loads into context only when a tool call reads, writes or edits a
-file matching that file's own `paths:` frontmatter glob. This is a different mechanism from root
+file matching that file's own `paths:` frontmatter glob; a file without a `paths:` line (`plan-approval.md`) loads in every session instead. This is a different mechanism from root
 `CLAUDE.md`'s `@import` lines (and `.claude/rules.md`, which root `CLAUDE.md` also `@`-imports): an
 `@import` is unconditional — the whole file loads every session regardless of which module the task
 touches. A path-scoped file there loads conditionally — only the module(s) actually relevant to the
@@ -25,7 +25,7 @@ paths: ["<module-directory>/**"]
 ## What lives in `.claude/rules/` today
 
 One file per module or topic; the `paths:` frontmatter of each file names what loads it. Guidance loads only once a
-file it covers is actually touched, so it does not load eagerly.
+file it covers is actually touched, so it does not load eagerly. A file without a `paths:` line (`plan-approval.md`) is the exception: it loads in every session; the statements above apply to files that have `paths:`.
 
 ## Important — glob matching is not anchored to the repo root
 

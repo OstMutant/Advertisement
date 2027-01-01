@@ -159,12 +159,7 @@ class ContactScenarioTest extends AbstractRestApiScenarioTest {
     private long createProviderProfile(RegisteredUser owner) throws Exception {
         String profileBody = """
                 {"kind":"MASTER","about":"Experienced plumber","phone":"%s","telegram":"%s"}""".formatted(PHONE, TELEGRAM);
-        String profileResponse = mockMvc.perform(post("/api/provider-profiles")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + owner.rawApiKey())
-                        .contentType(MediaType.APPLICATION_JSON).content(profileBody))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return JsonScenarioUtils.extractId(profileResponse);
+        return createProviderProfile(owner, profileBody);
     }
 
     /** Creates one advertisement titled "Original" as the given owner and returns its id. */

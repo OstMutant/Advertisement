@@ -194,12 +194,7 @@ class PromotedProviderProfileScenarioTest extends AbstractRestApiScenarioTest {
         RegisteredUser owner = registerUserAndIssueApiKey(ownerPrefix);
         String body = categoryId == null ? PROFILE_BODY : """
                 {"kind":"MASTER","about":"Experienced plumber","phone":"+380501234567","categoryIds":[%d]}""".formatted(categoryId);
-        String profile = mockMvc.perform(post(PROFILES)
-                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        long profileId = JsonScenarioUtils.extractId(profile);
+        long profileId = createProviderProfile(owner, body);
         long firstReviewId = 0;
         for (int i = 0; i < reviews; i++) {
             RegisteredUser reviewer = registerUserAndIssueApiKey(ownerPrefix + "Reviewer" + i);

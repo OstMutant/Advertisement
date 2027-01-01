@@ -800,12 +800,7 @@ class FeedbackMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     /** Creates a MASTER provider profile as the given owner and returns its id. */
     private long createProviderProfile(RegisteredUser owner) throws Exception {
-        String profileResponse = mockMvc.perform(post("/api/provider-profiles")
-                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
-                        .contentType(MediaType.APPLICATION_JSON).content(PROFILE_BODY))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return JsonScenarioUtils.extractId(profileResponse);
+        return createProviderProfile(owner, PROFILE_BODY);
     }
 
     /** Posts a valid review as the given reviewer, asserts it was created and returns the response body. */

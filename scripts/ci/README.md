@@ -23,20 +23,22 @@ directly from Dagu's own web UI, bypassing [`run.sh`](run.sh) entirely for that 
 flowchart TD
     B[run.sh]
     B --> B1{flags recognized?}
-    B1 -->|no| Z0[print error, exit 1]
+    B1 -->|no| Z0[usage error, exit 2]
     B1 -->|yes| C{--sync-artifacts only?}
-    C -->|yes| C1[sync_artifacts: docker cp metrics, docs files, adr-index, test reports and sonar report onto host] --> C2{sync succeeded?}
-    C2 -->|yes| Z1[exit 0]
-    C2 -->|no| Z6[exit 1]
+    C -->|yes| LK{no other ci.sh call running?}
     C -->|no| D{Dockerfile/entrypoint changed, image missing, or --rebuild?}
     D -->|yes| E[docker build Dockerfile] --> E1{build succeeded?}
     E1 -->|no| Z4[exit non-zero]
-    E1 -->|yes| LK{no other ci.sh call running?}
+    E1 -->|yes| LK
     D -->|no| LK
     LK -->|no| Z9[exit 1, refuse to start]
     LK -->|yes| A1{a ci DAG run already active?}
     A1 -->|yes| Z7[exit 1, refuse to start]
-    A1 -->|no| H{image rebuilt, or ci-runner or proxy not running?}
+    A1 -->|no| SY{--sync-artifacts only?}
+    SY -->|yes| C1[sync_artifacts: docker cp metrics, docs files, adr-index, test reports and sonar report onto host] --> C2{sync succeeded?}
+    C2 -->|yes| Z1[exit 0]
+    C2 -->|no| Z6[exit 1]
+    SY -->|no| H{image rebuilt, or ci-runner or proxy not running?}
     H -->|yes| F[recreate ci-runner container]
     F --> F1[wait for Dagu's web UI, typical 120s then extended while the container is busy]
     F1 --> F2{web UI came up?}

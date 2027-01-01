@@ -122,14 +122,18 @@ join CI.
 ├─ 15. The places of `.claude/rules.md` that contradict each other or reality (left for the owner since node 7.3)   ✅ 2026-12-31: points answered in "Node 15 plan"
 └─ 16. Closing of the task ("Closing plan")   ◐ 1 of 9
    ├─ 16.1 One `/code-review` and one `/deep-review` of the whole task   ✅ 2027-01-01: 45 findings, "Closing reviews"
-   ├─ 16.2 Findings, group 1: protections and scripts   ⬜ plan written, not approved
-   ├─ 16.3 Findings, group 2: tests   ⬜
+   ├─ 16.2 Findings, group 1: protections and scripts   ◐ code and records done 2027-01-01; hooks not proven in a new session
+   ├─ 16.3 Findings, group 2: tests   ✅ 2027-01-01
    ├─ 16.4 Findings, group 3: instructions and READMEs   ⬜
    ├─ 16.5 Findings, group 4: task files of the backlog   ⬜ (D9 is done)
    ├─ 16.6 Findings, group 5: small code cleanup   ⬜
    ├─ 16.7 `/sync-docs task improvement-285`   ⬜
    ├─ 16.8 One full CI run   ⬜
    └─ 16.9 The task is closed   ⬜
+17. The plan shown for approval is readable (the owner, 2027-01-01)   ✅ 2027-01-01: 3 of 3, staged
+   ├─ 17.1 Template: effort in `Model`, `Input` folded into an `As it was | Result` table, terms explained   ✅ 2027-01-01: in `.claude/rules.md`, staged
+   ├─ 17.2 The plan form and the approval rules move to `.claude/rules/plan-approval.md`   ✅ 2027-01-01: moved, pointers updated, ADR-001 (.claude) changed
+   └─ 17.3 Checks as rows under their item, column `As it will be`, things named in full   ✅ 2027-01-01: applied, ADR-007 (.claude) changed
 ```
 
 ## Resume here
@@ -4688,7 +4692,7 @@ D12 goes against node 12.1 of this task ("the present reads stay"): the owner's 
 Bookkeeping of step 1: the operational notes of both reviews, and the Haiku call that added the item 8 sentence to
 `.claude/rules.md` (tokens=39643, tool_uses=2, duration_s=22, foreground).
 
-### Closing group 1 plan: protections and scripts (not approved)
+### Closing group 1 plan: protections and scripts (approved 2027-01-01)
 
 Findings D1 to D5, H2, C1 to C4, C6. Owner, 2027-01-01: prepare this plan.
 
@@ -4732,6 +4736,30 @@ same reading of a command; its text is shown before it is written.
 
 **Proof:** new samples of `test-hooks.py` fail before and pass after; each script case is shown failing before and
 passing after; C2 is shown during the closing CI run. **Bookkeeping:** tree, operational notes; no commit.
+
+**Corrections after the plan review (9 findings, all accepted; they overrule the text above; approved 2027-01-01)**
+- C2 changes ADR-014 (scripts/ci), which says `--sync-artifacts` takes no lock: `/record-decision change`, text shown
+  before it is written.
+- `parse`: the skipped `((` and `[[` spans still have their `$(...)` and backticks parsed; asking and denied samples
+  `if [[ -n $(rm f) ]]`, `if [[ -n $(mvn test) ]]`.
+- The guard reads the inner command of `docker exec` for raw use and project scripts only, not for writes; samples.
+- Told to the owner: a failing guard asks instead of blocking raw builds; `playwright/run.sh` and
+  `integration-tests/run.sh` need the three reads.
+- Proof: the false blocks are shown by piping an event into the present inline command before it goes; a sample reads
+  the raw-use note; H2: `ensure_sonar_token` with a missing compose file under `/tmp` returns 1 before and 3 after;
+  D3: `reset.sh --container 'a"b'` (the unknown-flag case never reaches `refuse`).
+- Also edited: `.claude/rules.md` re-read section (the gate covers the two other runners too), the `Uses` header of
+  `reset.sh`, the prose of `.claude/hooks/README.md` about the markers.
+- `git branch` flags are read with `short_flags()` (`-dr`, `-qD`); `awk` with `system(...)` or `print | "cmd"` asks.
+- Order: replace the guard, run `test-hooks.py` on the live files, then remove the two inline hooks.
+
+**Done 2027-01-01 (parts A to C), all staged:** `test-hooks.py` 360 checks, 0 wrong on the new guard, 30 wrong on the
+old one; each script case failed before and passed after (unknown flag 1 → 2, quotes in the JSON message, `--help`,
+missing images 1 → 3, the table generator). Found on the way and fixed: the moved `--sync-artifacts` block would have
+got the default "every stage", so a missing Sonar report would have failed the copy. Agent: `haiku-worker`, effort
+low, 98368 tokens, 32 tool uses, 128 s. Part D written after the owner saw the texts (ADR-010 `.claude`,
+ADR-014 scripts/ci). Open: the two inline hooks are gone from `settings.json` but a running session keeps them, so a new session has to
+show that `echo "a; mvn test"` passes; `--sync-artifacts` is shown in the closing CI run.
 
 **Notes for the implementation** (from reading the code on 2027-01-01; nothing was run)
 
@@ -4789,6 +4817,100 @@ Draft of the ADR-010 (`.claude`) change, shown to the owner before it is written
 of raw `docker build|run` and Maven build goals and the gate that wants the script rules read before a project script
 use the same reading of a command."; History: "was two text matches of their own in `settings.json`; now the guard's
 reading; reason: three readings of one command disagreed".
+
+## Step 17.2 plan (reviewed by `plan-approval-reviewer`: 9 findings, all applied; approved and applied 2027-01-01)
+
+The owner chose a separate rules file over restructuring `.claude/rules.md` or a skill.
+
+New file `.claude/rules/plan-approval.md`, no `paths:` line (loads in every session). Title: "The plan shown for
+approval: its form, how to fill it, what counts as a yes". Sections, in order:
+1. the paragraph "For a multi-step change ..." of `rules.md`, unchanged;
+2. "The form": an empty copyable form (`**Plain-language:**`, `Topic`, `Agent`, `Model`, table `As it was | Result`,
+   table `Checked | Result`, `Do you approve <what exactly>?`);
+3. "Filling the form": one bullet per field, the wording of the present template and "Checks" bullets, "this file"
+   becoming `.claude/rules.md`;
+4. "Example": the present one, its question becoming "Do you approve renaming the method?";
+5. "What counts as approval": the present bullets, "its own plan with the technical layer (...)" becoming "its own plan
+   (exact file, method, behavior)";
+6. "Plan review on request": the present bullets, unchanged.
+
+Other edits:
+- `.claude/rules.md`: "Approval Rule" keeps its first two paragraphs and gets "Present the plan in the form of
+  `.claude/rules/plan-approval.md`, which also says what counts as approval, then **STOP and wait for explicit
+  confirmation** before executing."; "states its own plain-language and technical layers" becomes "states its own plan
+  in that form"; "its technical-layer plan" (Haiku rule) becomes "its plan"; the re-read section gets "Before a plan
+  is put up, `Read` `.claude/rules/plan-approval.md` too."
+- `.claude/commands/review-plan.md` lines 11 and 19: the "Plan review on request" section of
+  `.claude/rules/plan-approval.md`.
+- `.claude/commands/deep-review.md` line 47, `reduce-code.md` line 109, `deep-research.md` line 43: the form of
+  `.claude/rules/plan-approval.md`.
+- `.claude/commands/autopilot.md` line 29: "(plain-language layer first, technical layer second)" becomes "in the form
+  of `.claude/rules/plan-approval.md`".
+- `.claude/nav/flows.md` lines 15 and 47: the flow is in `.claude/rules/plan-approval.md`.
+- `.claude/README.md` lines 12-13 and `.claude/nav/rules-loading.md` lines 3 and 27-28: a rules file without `paths:`
+  loads in every session, `plan-approval.md` is one.
+- `backlog/tasks/improvement-215-approval-gate-requires-template.md` lines 4, 10, 35: the template is in
+  `.claude/rules/plan-approval.md`; the old field list in line 10 goes.
+- `.claude/DECISIONS.md` ADR-001 point 4, through `/record-decision`: the Approval Rule stays eagerly loaded, its plan
+  form in `.claude/rules/plan-approval.md`; `History` line; ADR index regenerated.
+
+## Step 17.3 plan (reviewed by `plan-approval-reviewer`: 3 findings, all applied; approved and applied 2027-01-01)
+
+`.claude/rules/plan-approval.md`, "The form", the fenced block from the first table to the question becomes:
+
+```
+| As it was | As it will be |
+|---|---|
+| **1.** <the file or place, what it holds, how it is now> | <the same file or place, what changes, the benefit> |
+| | ↳ ✅ <what was checked and what it showed> |
+| | ↳ ⚠️ **NOT CHECKED:** <what>. **Impact <high or low>:** <why> |
+
+**Whole plan:**
+- ✅ <source or review: what it showed>
+
+Do you approve <what exactly>?
+```
+
+"Filling the form": the bullets from "As it was" to "Checked" become (the three sub-bullets about how to check stay
+under the last one; their last sentence ends "needs no new checks"):
+
+- **As it was** and **As it will be:** one table. Each item is one numbered row: in As it was the file or place by its
+  full path, what it holds and how things are now (a side effect or follow-up step is named here); in As it will be
+  the same file or place, what changes, in the order of As it was, and the benefit. An exact new text, value, method
+  signature or SQL that does not fit a cell follows under the table.
+- **Every cell and line** is coherent, concrete and short, in words a non-technical person can follow: a term is
+  explained where it appears, with an example where it helps, and a thing is named in full each time, with the words
+  that say which one it is ("the quotes in the database container's name", not "the quotes"), even when an earlier
+  cell has named it.
+- **Checks:** one row per source directly under the item it concerns, the first cell empty, the second starting with
+  `↳`: `✅` what was checked and what it showed or changed, or `⚠️ **NOT CHECKED:**` what was not, then
+  `**Impact high**` or `**Impact low**` and why. A check of no single item, such as a review, goes into the "Whole
+  plan" list with the same marks. Both hold the author's own checks and the findings of a review the owner asked for.
+
+"Example": the part from its first table to the end becomes:
+
+> | As it was | As it will be |
+> |---|---|
+> | **1.** The file `/full/path/File.java` builds the activity tab, the page that lists who did what. Its method (a named piece of code) `getMediaActivity` takes only the user's id, so it cannot see the entries already on the activity tab and the tab shows the wrong reviewer. | In the file `/full/path/File.java` the method `getMediaActivity` is renamed to `merge` and also takes the entries already on the activity tab, so the tab shows the reviewer who really approved the change. |
+> | | ↳ ✅ The file `/full/path/File.java` was read: the method `getMediaActivity` takes only the user's id. |
+> | | ↳ ⚠️ **NOT CHECKED:** the activity tab was not opened in a browser. **Impact low:** a test of the method covers the reviewer's name. |
+>
+> New signature: `merge(Long userId, List<ActivityItemDto> baseItems)`
+>
+> **Whole plan:**
+> - ✅ The index of decision records: no decision about the activity tab's method.
+>
+> Do you approve renaming the method?
+
+"Plan review on request", the fourth bullet: "Fix the plan by the findings, show them under the items they concern or
+in the "Whole plan" list (a rejected one with its reason), then the corrected plan and one question: whether the owner
+approves it."
+
+`.claude/commands/review-plan.md` step 3: "Then show the agent's findings in the checks table" becomes "Then show
+each of the agent's findings under the item it concerns or in the "Whole plan" list".
+
+`.claude/DECISIONS.md` ADR-007 Decision 4, through `/record-decision`: "in the checks table" becomes "with the checks
+of the plan", with a `History` line; ADR index regenerated.
 
 ## Findings
 
@@ -5019,6 +5141,55 @@ Add the run to `scripts/ci/dagu/ci.yaml`, inside an existing stage or as its own
 flag in `scripts/ci/run.sh`, the `depends` list of `pipeline_metrics`, a step label in `scripts/activity-monitor/run.sh`
 and `scripts/ci/README.md` where it names the stages.
 
+### Closing group 2 plan: tests (approved 2027-01-01)
+
+Findings D6, H5, H8, H9, H10, C7. Only test code changes; what the tests check stays the same. Agent: `haiku-worker`,
+effort low, with the edits below.
+
+1. H5. `integration-tests/src/main/java/org/ost/integrationtests/support/AbstractRestApiScenarioTest.java` gets
+   `protected String postProviderProfile(RegisteredUser owner, String body)` (POST, expect 201, response body) and
+   `protected long createProviderProfile(RegisteredUser owner, String body)` (its id). In `level3/restapi`, the private
+   copies use them: Feedback, FeedbackMatrix, Moderation, ModerationMatrix, ContactScenario, PublicEndpoints,
+   ProviderProfileAuthorization keep their one-argument method as one line; ContactMatrix and ProviderProfileMatrix
+   drop `createProfile(owner, body)`; ProviderProfilePagination and AuditTimelineMatrix call `postProviderProfile`.
+   `level2/restapi/RestAssistantLimitTest` stays: it sends a delegated pass through its own `perform`.
+2. H8. `playwright/e2e/_flows/seed.flow.js` gets `writeViaApi(request, apiKey, method, path, { data, headers })`: GET
+   the version, send the write with it, throw with method, path, status and body on failure, return the response. Used
+   by specs 04 (three places), 06 (three), 07 (two) and `_fixtures.js`. Spec 10 stays: it tests that protocol itself.
+3. H9. The same file gets `createAdvertisementViaApi(request, apiKey, fields)`: `adKind` `OFFER` unless given, returns
+   the response body. Used by `seedAdvertisementsViaApi` and specs 01, 03 (two), 04, 05, 06, 07 (two), 08.
+4. H10. `playwright/e2e/_helpers.js` gets `isoDayFromNow(offset)`; used by `_flows/filter.flow.js`, spec 03 (three)
+   and spec 01.
+5. D6. `playwright/e2e/_flows/advertisement.flow.js`: the card check, the check after a restore and its comment use
+   `CREATED_MEDIA_COUNT`; the large-view slide number 3 is a position and stays.
+6. C7. `marketplace-orchestrator/.../AttachmentMediaServiceTest.java`: the class comment reads as one sentence with
+   commas.
+
+The headers of the edited helper files follow. **Proof:** `bash scripts/build-and-test.sh --unit --integration` with
+the same test counts as before, ESLint (`bash playwright/run.sh --lint`), `bash scripts/deploy-and-run.sh` and
+`bash scripts/playwright.sh e2e --full --ux` green. **Bookkeeping:** tree, operational notes, `git add`; no commit.
+
+**Corrections after the plan review (7 findings, all accepted; they overrule the text above; approved 2027-01-01)**
+- H5: also `PromotedProviderProfileScenarioTest` (about line 197) calls `createProviderProfile(owner, body)`.
+- H5: both base methods `throws Exception`; the request is `post("/api/provider-profiles")` with
+  `Authorization: bearer(owner)`, `APPLICATION_JSON`, `status().isCreated()`. In ContactMatrix and
+  ProviderProfileMatrix every `createProfile(` call becomes `createProviderProfile(`. Unused imports are removed.
+- H8: the signature is `writeViaApi(request, apiKey, method, path, { data, headers } = {})`; the version is read with
+  `getViaApi(request, apiKey, path)`; the write is `request.fetch(path, { method, headers: { Authorization,
+  'If-Match', ...headers }, data })`. Reads that are anonymous today will carry the owner's key.
+- H8: every exact status check stays on the returned response (204 in specs 04 and 07, 200 in spec 04); only the
+  `ok()` checks go.
+- D6: lines 480, 865 and 898 and the comment at 860 use the constant; the slide position and `rowsBeforeRestore = 3`
+  stay.
+- C7, the comment: `/** Tests that AttachmentMediaService passes stripped video addresses to AttachmentPort, answers
+  no snapshot media when the attachment audit port is absent, and fails a write lookup as unavailable without the
+  attachment port. */`
+- In every edited spec and flow file the `require` line and the header list follow; names no longer used are dropped.
+
+**Done 2027-01-01, staged:** unit 1541 and integration 1730 green (same counts), ESLint 0 errors, app redeployed,
+Playwright `e2e --full --ux` 93 passed, 6 skipped (spec 11: dev tools are off on the local stack; the CI run covers
+it). Agent: `haiku-worker`, effort low, 130709 tokens, 94 tool uses, 229 s.
+
 ### Closing reviews (2027-01-01)
 
 `/deep-review task improvement-285`: 320 of 320 files, 38 confirmed, 5 rejected. Numbers below: 1 to 20 are "D1" to
@@ -5184,9 +5355,14 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - haiku_decomposition_used: n/a
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
-- adrs_referenced: ADR-002 (platform-commons), ADR-003 (platform-commons), ADR-003 (.claude), ADR-004 (scripts/sonar), ADR-007 (integration-tests), ADR-013 (scripts), ADR-014 (scripts/ci), ADR-020 (docs/architecture/scripts), ADR-001 (scripts/sonar), ADR-010 (scripts/sonar), ADR-006 (integration-tests), ADR-001 (playwright), ADR-002 (playwright), ADR-004 (playwright), ADR-005 (playwright), ADR-067 (marketplace-app), ADR-095 (marketplace-app), ADR-008 (integration-tests), ADR-006 (platform-commons), ADR-002 (.claude), ADR-006 (.claude), ADR-008 (.claude) new, ADR-009 (.claude) new, ADR-004 (.claude), ADR-013 (scripts/ci), ADR-010 (.claude) new, ADR-011 (.claude) new, ADR-038 (docs/architecture/scripts), ADR-003 (scripts/ci), ADR-010 (scripts/ci), ADR-009 (scripts/ci), ADR-035 (platform-commons), ADR-002 (contact-spring-boot-starter), ADR-001 (.claude), ADR-029 (docs/architecture/scripts), ADR-032 (docs/architecture/scripts), ADR-033 (docs/architecture/scripts), ADR-021 (docs/architecture/scripts), ADR-007 (docs/architecture/scripts), ADR-019 (docs/architecture/scripts), ADR-001 (platform-commons)
+- adrs_referenced: ADR-002 (platform-commons), ADR-003 (platform-commons), ADR-003 (.claude), ADR-004 (scripts/sonar), ADR-007 (integration-tests), ADR-013 (scripts), ADR-014 (scripts/ci), ADR-020 (docs/architecture/scripts), ADR-001 (scripts/sonar), ADR-010 (scripts/sonar), ADR-006 (integration-tests), ADR-001 (playwright), ADR-002 (playwright), ADR-004 (playwright), ADR-005 (playwright), ADR-067 (marketplace-app), ADR-095 (marketplace-app), ADR-008 (integration-tests), ADR-006 (platform-commons), ADR-002 (.claude), ADR-006 (.claude), ADR-008 (.claude) new, ADR-009 (.claude) new, ADR-004 (.claude), ADR-013 (scripts/ci), ADR-010 (.claude) new, ADR-011 (.claude) new, ADR-038 (docs/architecture/scripts), ADR-003 (scripts/ci), ADR-010 (scripts/ci), ADR-009 (scripts/ci), ADR-035 (platform-commons), ADR-002 (contact-spring-boot-starter), ADR-001 (.claude), ADR-029 (docs/architecture/scripts), ADR-032 (docs/architecture/scripts), ADR-033 (docs/architecture/scripts), ADR-021 (docs/architecture/scripts), ADR-007 (docs/architecture/scripts), ADR-019 (docs/architecture/scripts), ADR-001 (platform-commons), ADR-007 (.claude)
 
 ### Agent calls
+- plan review of closing group 1 | kind=review | subagent_type=plan-approval-reviewer | tokens=208239 | tool_uses=45 | duration_s=4545 | mode=foreground | batch=solo
+- new plan table layout, step 17.3 | kind=edit | subagent_type=haiku-worker | tokens=47359 | tool_uses=7 | duration_s=198 | mode=foreground | batch=solo
+- plan review of step 17.3 | kind=review | subagent_type=plan-approval-reviewer | tokens=114076 | tool_uses=9 | duration_s=n/a | mode=foreground | batch=solo
+- move of the plan form, step 17.2 | kind=edit | subagent_type=haiku-worker | tokens=65679 | tool_uses=7 | duration_s=94 | mode=foreground | batch=solo
+- plan review of step 17.2 | kind=review | subagent_type=plan-approval-reviewer | tokens=149966 | tool_uses=27 | duration_s=157 | mode=foreground | batch=solo
 - plan review of step 1 | subagent_type=plan-approval-reviewer | tokens=210240 | tool_uses=144 | duration_s=861 | mode=foreground | batch=solo
 - plan review of step 2 | subagent_type=plan-approval-reviewer | tokens=335749 | tool_uses=84 | duration_s=925 | mode=background | batch=solo
 - second review of the step 2 plan | subagent_type=plan-approval-reviewer | tokens=270266 | tool_uses=45 | duration_s=535 | mode=background | batch=solo
@@ -5568,6 +5744,9 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - precedent | survived=20 | total_candidates=21 | tokens=6203699
 
 ### Coverage
+- review | scope=closing group 1 plan (protections and scripts) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=9 | rejected=0 | corrected=0 | level=n/a
+- review | scope=plan form: checks as rows of the plan table | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=3 | rejected=0 | corrected=0 | level=n/a
+- review | scope=move the Approval Rule plan form into a rules file without paths | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=9 | rejected=0 | corrected=0 | level=n/a
 - review | scope=task 285 step 1 plan (script defects) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=13 | rejected=0 | corrected=0 | level=n/a
 - review | scope=task 285 step 2 plan (shell script warnings and stray script issues) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=14 | rejected=0 | corrected=0 | level=n/a
 - review | scope=task 285 step 2 plan, current text | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=4 | rejected=0 | corrected=0 | level=n/a
@@ -5626,3 +5805,7 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - review | scope=improvement-285 node 14.6, the last hand-kept copies | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=11 | rejected=0 | corrected=0 | level=n/a
 - review | scope=node 15 plan, points of .claude/rules.md left for the owner | in_scope=10 | covered=10 | not_covered=0 | not_covered_list=none | confirmed=10 | rejected=0 | corrected=0 | level=n/a
 - review | scope=task improvement-285 | in_scope=320 | covered=320 | not_covered=0 | not_covered_list=none | confirmed=38 | rejected=5 | corrected=0 | level=default
+
+Group 2 plan review, 2027-01-01:
+- plan-approval-reviewer, group 2 test plan | tokens=219013 | tool_uses=53 | duration_s=162 | mode=foreground
+- Coverage: review | scope=closing group 2 plan (tests) of improvement-285 | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=7 | rejected=0 | corrected=0 | level=n/a

@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
 # ── Header ──────────────────────────────────────────────────────────────────
 # Description: Runs the two hook scripts of this folder on samples: replies that must open the approval
-#   gate and replies that must not, and Bash commands the write guard must ask about, pass, deny or allow.
+#   gate and replies that must not, Bash commands the write guard must ask about, pass, deny or allow, a
+#   project script run before the rule files were read, and the note on raw Maven or docker use.
 #   Nothing in a sample is executed: the guard only reads the command text.
 # Usage: python3 -I .claude/hooks/test-hooks.py ; run by hand after a change of a hook or of a word list.
 # Uses: python3 standard library; runs approval-reply.py and bash-write-guard.py as subprocesses.
 # Env: None.
 # Input: None.
 # Outputs: one line per wrong sample, then the counts; creates and removes its own session markers in
-#   /tmp/claude-approved.
+#   /tmp/claude-approved and /tmp/claude-nav-check.
 # Returns: 0 when every sample answers as expected, 1 otherwise.
 # ────────────────────────────────────────────────────────────────────────────
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -22,6 +24,7 @@ ROOT = str(HOOKS.parent.parent)
 MARKERS = Path('/tmp/claude-approved')
 SESSION = f'test-hooks-{os.getpid()}'
 MARKER = MARKERS / SESSION
+READS = Path('/tmp/claude-nav-check') / SESSION
 
 REPLIES_THAT_OPEN = [
     'так', 'Так.', 'так!', 'ok', 'yes', 'go ahead', 'yes, do it', 'давай', 'так давай', 'роби', 'виконуй',
@@ -81,7 +84,11 @@ COMMANDS_THAT_ASK = [
     f'for i in 1; do ./{S}/ci.sh; done', f'sudo ./{S}/ci.sh', f'if true; then {S}/ci.sh; fi',
     f'env A=1 bash {S}/ci.sh', f'bash "${{ROOT}}/{S}/ci.sh"', 'bash integration-tests/run.sh',
     'bash playwright/run.sh e2e', 'cd integration-tests && ./run.sh', f'cd {S} && ./ci.sh',
-    f'bash .claude/worktrees/x/{S}/ci.sh',
+    f'bash .claude/worktrees/x/{S}/ci.sh', f'docker exec c bash {S}/ci.sh', 'function f { rm x; }; f',
+    'awk \'{print > "f"}\' a', 'awk \'{printf("%s", $1) >> f}\' a', 'awk \'BEGIN{system("rm f")}\'',
+    'awk \'{print | "sh"}\' a', 'git diff --output=f', 'git log --output f', 'git worktree add /app/x',
+    'git branch -D x', 'git branch -dr origin/x', 'git branch -qD x', 'git branch --delete x',
+    'if [[ -n $(rm f) ]]; then :; fi', '(( x = $(rm f) ))',
 ]
 COMMANDS_THAT_PASS = [
     'ls', 'cat f', 'grep -n x f', "grep -- '->' file", "grep '<<< FAILURE' log", 'docker rm x',
@@ -108,6 +115,11 @@ COMMANDS_THAT_PASS = [
     f'bash /app/docs/architecture/{S}/a.sh', 'bash /tmp/x.sh', f'bash /tmp/copy/{S}/a.sh', 'git commit -m x',
     f'bash ../{S}/ci.sh', 'd=$(mktemp -d); echo x > $d/f',
     'd=$(mktemp -d /tmp/a.XXXX) && curl -o "$d/c.yaml" http://h/c && rm -rf "$d"',
+    'grep -E "(docker build|docker run)" f', 'echo "a; mvn test"', "cat <<'EOF'\nmvn test\nEOF",
+    'if (( a > 1 )); then :; fi', 'while (( i > 0 )); do :; done', 'if [[ $a > $b ]]; then :; fi',
+    'for (( i=10; i>0; i-- )); do :; done', 'awk \'{print $1 > "/dev/stderr"}\' f',
+    "awk '{if ($1 > 5) print $1}' f", 'git branch -a', 'git branch --merged', 'git worktree list',
+    'git diff --output=/tmp/x', 'docker compose run x', 'mvn -v',
 ]
 COMMANDS_DENIED = [
     'touch /tmp/claude-approved/abc', 'mkdir -p /tmp/claude-commit-approved', 'echo 1 > /tmp/claude-approved/abc',
@@ -115,6 +127,9 @@ COMMANDS_DENIED = [
     'd=/tmp/claude-approved; touch $d/x',
     'python3 -c "import pathlib; pathlib.Path(\'/tmp/claude-approved/x\').touch()"',
     'python3 -c \'import os; os.system("touch /tmp/claude-approved/x")\'', 'rm /tmp/claude-approved/abc',
+    'nice mvn clean package', 'if mvn test; then :; fi', "bash -c 'mvn test'", 'docker build .',
+    'docker run x', './mvnw -q package', 'if [[ -n $(mvn test) ]]; then :; fi', 'docker exec c sh -c "mvn test"',
+    'docker exec -w /app c mvn test', 'ls | xargs mvn test',
 ]
 APPROVED_COMMANDS = [
     ('echo x > a.txt', 'no answer'), ('rm f', 'no answer'), (f'bash {S}/ci.sh', 'allow'), ('ls', 'no answer'),
@@ -142,12 +157,23 @@ def decision(command, approved=False):
                                          'tool_input': {'command': command.replace('/app', ROOT)}})
     if result.returncode:
         return 'crash'
-    return json.loads(result.stdout)['hookSpecificOutput']['permissionDecision'] if result.stdout.strip() else 'no answer'
+    output = json.loads(result.stdout)['hookSpecificOutput'] if result.stdout.strip() else {}
+    return output.get('permissionDecision', 'no answer')
+
+
+def noted(command):
+    result = run('bash-write-guard.py', {'session_id': SESSION, 'cwd': ROOT, 'tool_input': {'command': command}})
+    return 'noted' if 'additionalContext' in result.stdout else 'silent'
 
 
 def main():
     checks = [(f'reply {r!r}', 'opens', 'opens' if opens(r) else 'stays closed') for r in REPLIES_THAT_OPEN]
     checks += [(f'reply {r!r}', 'stays closed', 'opens' if opens(r) else 'stays closed') for r in REPLIES_THAT_DO_NOT]
+    checks.append(('a script before the rules were read', 'deny', decision(f'bash {S}/ci.sh', approved=True)))
+    checks += [('a note on docker ps', 'noted', noted('docker ps')), ('no note on ls', 'silent', noted('ls'))]
+    READS.mkdir(parents=True, exist_ok=True)
+    for name in ('context-loading', 'flows', 'scripts-rules'):
+        (READS / name).touch()
     for expected, commands in (('ask', COMMANDS_THAT_ASK), ('no answer', COMMANDS_THAT_PASS), ('deny', COMMANDS_DENIED)):
         checks += [(f'command {c!r}', expected, decision(c)) for c in commands]
     checks += [(f'approved command {c!r}', expected, decision(c, approved=True)) for c, expected in APPROVED_COMMANDS]
@@ -160,6 +186,7 @@ def main():
     bad_session = run('approval-reply.py', {'session_id': '../x', 'prompt': 'так'})
     checks.append(('a session id with a path', 'fails', 'fails' if bad_session.returncode else 'passes'))
     MARKER.unlink(missing_ok=True)
+    shutil.rmtree(READS)
 
     wrong = [c for c in checks if c[1] != c[2]]
     for name, expected, got in wrong:

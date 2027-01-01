@@ -40,7 +40,7 @@ Steps:
    trouble. Stay silent on routine steps.
 8. When the researcher returns, read its reply (`PLAN READY` or `PLAN BLOCKED`). For `PLAN BLOCKED` show
    the reason and leave the folder in place. For `PLAN READY` read `plan-human.md` and present it to
-   the user in the Approval Rule format (the plain-language layer from the human plan with the cost,
+   the user in the form of `.claude/rules/plan-approval.md` (the plain-language layer from the human plan with the cost,
    the risks and the differences from the project up front, then the machine plan's summary:
    number of steps, executor models, estimated cost), then ask for approval.
 9. After approval: file the task or update the task file so that it holds the human plan as its

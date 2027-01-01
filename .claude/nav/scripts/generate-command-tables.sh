@@ -105,6 +105,7 @@ counts="$(awk -v known="$known" '
 
 declare -A uses=() failed=()
 while IFS=$'\t' read -r name used fails; do
+  [ -n "$name" ] || continue
   uses[$name]=$used
   failed[$name]=$fails
 done <<< "$counts"

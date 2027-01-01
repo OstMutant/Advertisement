@@ -169,6 +169,9 @@ ensure_sonar_token "$COMPOSE_FILE" "$TOKEN_FILE" "$SONAR_URL" || TOKEN_STATUS=$?
 if [ "$TOKEN_STATUS" -eq 2 ]; then
   emit_agentic_error_block "transient" "true" "sonar-server" "The SonarQube server did not report UP in time -- see the message above."
   exit 1
+elif [ "$TOKEN_STATUS" -eq 3 ]; then
+  emit_agentic_error_block "transient" "true" "sonar-images" "The SonarQube images could not be listed or pulled -- see the message above."
+  exit 1
 elif [ "$TOKEN_STATUS" -ne 0 ]; then
   emit_agentic_error_block "permission" "false" "token-generation" "Failed to generate a new SonarQube token via admin/admin credentials -- an authorisation problem, not a transient one."
   exit 1

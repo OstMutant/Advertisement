@@ -4,12 +4,13 @@ The rules of this project that hold in every session.
 - At the start of every `/command` or Skill invocation, and before each major phase of a long task
   (implementation, verification, documentation, final report), `Read` this file and `/app/CLAUDE.md` again,
   not from memory. No exceptions at these moments; not needed before every tool call.
+- Before a plan is put up, `Read` `.claude/rules/plan-approval.md` too.
 - A module rule file in `.claude/rules/` loads by itself when a file it covers is read, written or edited, so
   it is not re-read before every action. When a task will cross, or turns out to cross, into a module whose
   files are not touched yet, read its rule file before planning the work there.
 - Re-`Read` any rule file changed during this session, by anyone.
 - Before the session's first script run read `.claude/rules/scripts.md`, `.claude/nav/context-loading.md` and
-  `.claude/nav/flows.md` (a hook blocks `scripts/*.sh` until then), and before a Playwright run
+  `.claude/nav/flows.md` (a hook blocks a project script run until then), and before a Playwright run
   `.claude/rules/playwright.md` (no hook checks this).
 - When the task touches `DECISIONS.md`, the backlog or a choice between commands or skills, re-`Read`
   `context-loading.md` (what to read) and `flows.md` (which command or skill handles it) at those same moments
@@ -84,7 +85,7 @@ script is not rewritten for its length.
 - Do the investigation, design and exact technical plan yourself first; the agent only applies it. A step that
   needs judgment, has an ambiguity or whose diff cannot be stated up front is done directly or with a stronger
   model.
-- For a fully specified change, once its technical-layer plan with exact file paths and changes is approved, call
+- For a fully specified change, once its plan with exact file paths and changes is approved, call
   `Agent` with `subagent_type: "haiku-worker"` and a self-contained prompt (it has no conversation context and no
   `CLAUDE.md` files); never `"fork"`, which runs on the parent's model.
 - Verify the result as any agent's output: read the diff, run the relevant tests.
@@ -94,83 +95,13 @@ script is not rewritten for its length.
 writing the plan into an existing task file and `git add` of a finished file change.** This covers every edit that
 touches a file, every `Skill` or slash command, every `Agent` dispatch (a code review, a script run, any subagent
 call), not only multi-step plans, and also a corrective action that fixes a mistake inside an approved step: it
-states its own plain-language and technical layers and waits for its own confirmation.
+states its own plan in the form named below and waits for its own confirmation.
 
 `/autopilot` replaces, for one run, the per-step approvals, the stop of "Error Reporting" and the full-suite line of
 the Definition of Done with what its command file says.
 
-For a multi-step change, first write the complete current plan into its `backlog/tasks/` file (a new one through
-`/new-task`), never only in chat; update it whenever the plan changes; then present a short summary from that
-file, not the whole task told again. Marking work done follows `.claude/rules/backlog-tasks.md` "Task structure
-tree".
-
-Before any action that needs approval, present the plan in this order:
-1. **Plain-language layer:** why, and what the outcome will be, in words a non-technical reader can follow; no
-   file paths or method signatures.
-2. **Technical layer**, as this literal template, every field labeled exactly:
-   - **Topic:** one line, what is done and where: the file or place in plain words, with its full path.
-   - **Agent:** yes or no, whether the action is dispatched to an `Agent` call at all.
-   - **Model:** the model name (e.g. `haiku`, `sonnet`) when Agent is yes, otherwise `—`. Default to yes and
-     `haiku` whenever the Haiku rule above is satisfied; direct execution only under its exception, never because
-     the change feels small or its content is already in context.
-   - **Input:** what the action starts from, in words a non-technical person can follow: what the file or place
-     is for and holds now, with its full path.
-   - **As it was:** how things are now, in such words; the exact current text only where it helps; any side
-     effect or follow-up step is named here.
-   - **Result:** what will be there afterwards, in such words, with the exact new text, value, method signature
-     or SQL.
-3. **Checks**, before the question: one short table `Checked | Result`, one line per source (OK, or what was
-   found and what changed). It holds the author's own check and the findings of a review the owner asked for.
-   - Before a plan, patch or proposal is put up, check it against the module rules and this file, the decision
-     records (through the ADR index), the project's best practices and, where the topic has established external
-     guidance, named external sources; fix what fails.
-   - Investigate every point marked unknown until it is answered before the plan is put up; one only the owner
-     can answer is named, with why.
-   - List only sources read or searched in this work, never from memory; leave out one that does not apply;
-     state a check that could not be done as not done. Applying an already approved and checked patch needs no
-     new table.
-
-Example:
-> **Plain-language:** The activity tab shows the wrong reviewer, so admins can't tell who approved a change.
-> The correct name will show.
->
-> **Topic:** In `/full/path/File.java`, the method that loads the media activity gets a new name and one more input.
-> **Agent:** yes
-> **Model:** haiku
-> **Input:** `/full/path/File.java`, the class that builds the activity tab; it loads one user's activity items.
-> **As it was:** the method is called `getMediaActivity` and takes only the user's id.
-> **Result:** `merge(Long userId, List<ActivityItemDto> baseItems)`, the same method renamed, with the base items
-> passed in.
->
-> | Checked | Result |
-> |---|---|
-> | (one row per source actually read or searched) | OK, or what was found and changed |
->
-> Do you approve this plan?
-
-**Plan review on request.**
-- A plan is shown with the question whether the owner approves it; a literal "yes" approves it as it stands.
-- When the owner asks for a review ("do the review", `/review-plan`; the request approves the dispatch), the
-  `plan-approval-reviewer` agent gets the request and the plan, not the author's conclusions.
-- Its report has a work table with evidence (a quoted line or file line, or the web query and URLs): spot-check
-  the quoted lines and show the table.
-- Fix the plan by the findings, show them in the checks table (a rejected one with its reason), then the corrected
-  plan and one question: whether the owner approves it.
-- A materially changed plan is reviewed again only when the owner asks.
-
-Present the layers and the checks table, then **STOP and wait for explicit confirmation** before executing.
-
-**What counts as approval.**
-- Only a direct answer to a direct question you literally asked; never inferred from tone, detail or
-  instructiveness. Without a question and a "yes" to it, approval is not granted.
-- A message that confirms understanding, clarifies scope or explains why is not approval, however specific or
-  directive.
-- A directive ("do X", "make it like Y") in reply to your question is not a "yes": ask it again if needed.
-- A broad approved task does not approve its sub-changes: each needs its own plan with the technical layer (exact
-  file, method, behavior) and its own question.
-- Confirming a result (a test passed, a fix looks right) approves that fact only, never the follow-up step
-  (bookkeeping, moving a file, updating an index): ask separately.
-- The approval hook of `.claude/settings.json` only skips a re-prompt; it changes no rule here.
+Present the plan in the form of `.claude/rules/plan-approval.md`, which also says what counts as approval,
+then **STOP and wait for explicit confirmation** before executing.
 
 ## Module Import Rules
 **No direct imports between sibling modules.** `platform-commons` and the shared libraries are not siblings; a

@@ -48,7 +48,7 @@
  * Uses: @playwright/test.
  * Env: PW_FULL -- when unset/falsy, the 'Max-boundary users' describe block is skipped entirely.
  * Input: ./_fixtures (test, expect, unique, runId, createUser, adminAccount, moderatorAccount, pageAs, request),
- *   ./_helpers (screenshot, closeNotification, notification, visibleOverlay, accountOverlay, breadcrumbBack, dismissNotification),
+ *   ./_helpers (screenshot, closeNotification, notification, visibleOverlay, accountOverlay, breadcrumbBack, dismissNotification, isoDayFromNow),
  *   ./_flows/auth.flow, ./_flows/language-switch.flow,
  *   ./_flows/user-management.flow, ./_flows/timeline.flow, ./_flows/filter.flow,
  *   ./_flows/signup.flow, ./_flows/seed.flow, ./_flows/advertisement.flow,
@@ -61,7 +61,7 @@
  *   non-zero otherwise.
  * ──────────────────────────────────────────────────────────────────────────── */
 const { test, expect } = require('./_fixtures');
-const { screenshot, closeNotification, notification, visibleOverlay, accountOverlay, breadcrumbBack, dismissNotification } = require('./_helpers');
+const { screenshot, closeNotification, notification, visibleOverlay, accountOverlay, breadcrumbBack, dismissNotification, isoDayFromNow } = require('./_helpers');
 const { runLoginFlow, runLogoutFlow } = require('./_flows/auth.flow');
 const { runSwitchToUkrainianLoggedInFlow } = require('./_flows/language-switch.flow');
 const { runNavigateToUsersTabFlow, runPromoteUserFlow, runOpenUserEditViaListFlow, runOpenUserEditViaViewFlow, runFillUserRoleFlow, runSaveUserEditFlow, clearUserFilter, closeUserOverlay, closeUserOverlayFromEdit, runVerifyOuterLinkClosesToListFlow, userGridRow } = require('./_flows/user-management.flow');
@@ -69,7 +69,7 @@ const { openTimelineTab, openTimelineFilter, closeTimelineFilter, fillEntityType
 const { applyFilter, clickSort, goToNextPage, setDateRange } = require('./_flows/filter.flow');
 const { setPageSize } = require('./_flows/settings.flow');
 const { runSignUpFlow } = require('./_flows/signup.flow');
-const { issueApiKeyViaApi, postViaApi, seedTaxonsViaApi } = require('./_flows/seed.flow');
+const { issueApiKeyViaApi, createAdvertisementViaApi, seedTaxonsViaApi } = require('./_flows/seed.flow');
 const { cardByTitle, openCardOverlay, switchToEditMode, openActivityTab, closeOverlayToList, advertisementOverlay } = require('./_flows/advertisement.flow');
 const { runOpenFilterPanelFlow, runFillTitleFilterFlow, runApplyFilterFlow } = require('./_flows/advertisement-filter.flow');
 const { openReferenceDataTab, findTaxons, clearTaxonFilter, assertViewOverlayHasDeletedCategory, assertActivityDiffHasStruckThroughCategory, taxonLocaleContent, categoryOverlay, categoryManagementView } = require('./_flows/category.flow');
@@ -662,7 +662,7 @@ test.describe('Promotion flow', () => {
     const owner = await createUser();
     const adTitle = unique('Strikethrough Test Ad');
     const ownerKey = await issueApiKeyViaApi(request, owner);
-    await postViaApi(request, ownerKey, '/api/advertisements', {
+    await createAdvertisementViaApi(request, ownerKey, {
       title: adTitle,
       description: 'Category strikethrough test advertisement.',
       adKind: 'OFFER',
@@ -756,7 +756,7 @@ test.describe('Promotion flow', () => {
     const ownerKey = await issueApiKeyViaApi(request, owner);
     const page = await pageAs(adminAccount);
     const markupTitle = `${unique('Markup Title')} <img src=x onerror=window.__xssFired=true>`;
-    await postViaApi(request, ownerKey, '/api/advertisements', {
+    await createAdvertisementViaApi(request, ownerKey, {
       title: markupTitle,
       description: 'Markup title advertisement.',
       adKind: 'OFFER',
@@ -854,8 +854,7 @@ test.describe('Promotion flow', () => {
     await test.step('Set a created period in the past — nothing is found', async () => {
       await findTaxons(page, 'city', prefix);
       const block = 'city-query-block';
-      const day = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
-      await setDateRange(page, block, 'created', day(-30), day(-20));
+      await setDateRange(page, block, 'created', isoDayFromNow(-30), isoDayFromNow(-20));
       await applyFilter(page, block);
       await expect(view.getByText('Nothing found', { exact: true })).toBeVisible();
       await screenshot(page, 'past-created-period-finds-nothing', view.getByText('Nothing found', { exact: true }));
@@ -863,8 +862,7 @@ test.describe('Promotion flow', () => {
 
     await test.step('Set a created period around today — all 20 active cities are found', async () => {
       const block = 'city-query-block';
-      const day = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
-      await setDateRange(page, block, 'created', day(-1), day(1));
+      await setDateRange(page, block, 'created', isoDayFromNow(-1), isoDayFromNow(1));
       await applyFilter(page, block);
       await expect(view.getByText('1–20 of 20 records')).toBeVisible();
       await screenshot(page, 'created-period-around-today-finds-all-cities', view.getByText('1–20 of 20 records'));
@@ -872,8 +870,7 @@ test.describe('Promotion flow', () => {
 
     await test.step('Set a created period that starts after it ends — it is not applied and all 20 cities stay', async () => {
       const block = 'city-query-block';
-      const day = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
-      await setDateRange(page, block, 'created', day(1), day(-5));
+      await setDateRange(page, block, 'created', isoDayFromNow(1), isoDayFromNow(-5));
       await applyFilter(page, block);
       await expect(view.getByText('1–20 of 20 records')).toBeVisible();
       await screenshot(page, 'created-period-start-after-end-is-not-applied', view.getByText('1–20 of 20 records'));

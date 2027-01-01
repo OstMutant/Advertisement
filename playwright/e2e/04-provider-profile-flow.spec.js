@@ -71,7 +71,7 @@ const { runOpenFilterPanelFlow, runFillTitleFilterFlow, runApplyFilterFlow } = r
 const { verifyDateRangeFilters, openQueryPanel, queryStatusBar, queryBlock, getRow, sortIconOf, applyFilter, clearFilter, fillText, fillRole, goToNextPage, goToPrevPage, goToFirstPage, goToLastPage, assertSortStatusLine } = require('./_flows/filter.flow');
 const { setPageSize, changePageSizes, getPageSizes } = require('./_flows/settings.flow');
 const { selectInMultiSelectComboBox } = require('./_flows/category.flow');
-const { issueApiKeyViaApi, postViaApi, createProviderProfileViaApi, createTaxon } = require('./_flows/seed.flow');
+const { issueApiKeyViaApi, postViaApi, writeViaApi, createProviderProfileViaApi, createAdvertisementViaApi, createTaxon } = require('./_flows/seed.flow');
 
 /**
  * The provider profile catalog overlay, inside the given scope.
@@ -136,10 +136,7 @@ const ANY_KIND = /^(Shop|Master|Support)$/;
 
 // Soft-deletes a taxon through the REST API, sending the version it was last read at.
 async function softDeleteTaxon(request, adminKey, taxonId) {
-  const headers = { Authorization: `Bearer ${adminKey}` };
-  const current = await request.get(`/api/taxons/${taxonId}`, { headers });
-  expect(current.ok()).toBeTruthy();
-  const deleted = await request.delete(`/api/taxons/${taxonId}`, { headers: { ...headers, 'If-Match': current.headers()['etag'] } });
+  const deleted = await writeViaApi(request, adminKey, 'DELETE', `/api/taxons/${taxonId}`);
   expect(deleted.status()).toBe(204);
 }
 
@@ -224,9 +221,7 @@ async function seedCatalogProfiles(request, adminKey, createUser, unique) {
     kind: 'SHOP', about: 'Retail shop for electronics and accessories.', categories: [electronics], city: kyiv,
   }), { name: `${marker} shop two` });
 
-  const current = await request.get(`/api/provider-profiles/${master.profileId}`);
-  const reEdit = await request.put(`/api/provider-profiles/${master.profileId}`, {
-    headers: { ...bearer(master.key), 'If-Match': current.headers()['etag'] },
+  const reEdit = await writeViaApi(request, master.key, 'PUT', `/api/provider-profiles/${master.profileId}`, {
     data: { ...master.body, about: 'Master craftsman offering on-site vehicle repair, now also on weekends.' },
   });
   expect(reEdit.status()).toBe(200);
@@ -599,7 +594,7 @@ test.describe('Provider Profile flow', () => {
       viber: '+380509876543',
     }));
     const adTitle = unique('Contact Reveal Fixture Ad');
-    await postViaApi(request, key, '/api/advertisements', {
+    await createAdvertisementViaApi(request, key, {
       title: adTitle,
       description: 'Fixture ad for the advertisement-side contact reveal test.',
       adKind: 'OFFER',
@@ -1708,8 +1703,7 @@ test.describe('Provider Profile flow', () => {
       await expect(feedbackCard).toBeVisible();
 
       const profilePath = `/api/provider-profiles/${master.profileId}`;
-      const current = await request.get(profilePath);
-      const deleted = await request.delete(profilePath, { headers: { ...bearer(master.key), 'If-Match': current.headers()['etag'] } });
+      const deleted = await writeViaApi(request, master.key, 'DELETE', profilePath);
       expect(deleted.status()).toBe(204);
 
       await feedbackCard.getByRole('button', { name: master.owner.name }).first().click();

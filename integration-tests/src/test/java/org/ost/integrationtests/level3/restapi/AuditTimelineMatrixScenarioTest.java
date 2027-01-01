@@ -8,7 +8,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -99,12 +98,8 @@ class AuditTimelineMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void timeline_providerProfileCreated_listsCreatedEntryWithValues() throws Exception {
         RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
-        String created = mockMvc.perform(post("/api/provider-profiles")
-                        .header(HttpHeaders.AUTHORIZATION, bearer(admin))
-                        .contentType(MediaType.APPLICATION_JSON).content("""
-                                {"kind":"MASTER","about":"Experienced plumber","phone":"+380501234567","telegram":"ivan_master"}"""))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
+        String created = postProviderProfile(admin, """
+                {"kind":"MASTER","about":"Experienced plumber","phone":"+380501234567","telegram":"ivan_master"}""");
 
         mockMvc.perform(get(TIMELINE)
                         .param("actorIds", String.valueOf(admin.id()))

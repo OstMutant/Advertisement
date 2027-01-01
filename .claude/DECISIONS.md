@@ -22,7 +22,9 @@ and then restored as if it were the good state.
 
 **Status:** Accepted
 
-**Verified:** 2026-12-29
+**Changed:** 2027-01-01
+
+**Verified:** 2027-01-01
 
 **Applied:** 1
 
@@ -40,8 +42,10 @@ so "yes, but explain first" opened it. A file changed through Bash never reached
   there. Without an approval, a recognised write outside `/tmp` and `/dev` asks, and so does a project script run;
   with one the script run is allowed, which skips the permission prompt for the whole command line (deny and ask
   rules still apply).
+- The block of raw `docker build|run` and Maven build goals, and the gate that wants the script rules read before a
+  project script, use the same reading of a command.
 
-**Consequences:** A reply that is not recognised costs a click per action. A new way of saying yes is added to the
+**Consequences:** While the guard fails, its call asks the owner and these two denials do not apply. A reply that is not recognised costs a click per action. A new way of saying yes is added to the
 word lists and to the samples of `test-hooks.py`. A write the guard does not recognise runs without its question,
 and it does not see inside a script file or a started program: it is a reminder, not a security boundary. Claude
 Code also runs the reply hook on turns it starts itself (an agent report, another session's message, a scheduled
@@ -53,6 +57,10 @@ working both run the reply hook. So does a scheduled prompt.
 **Rejected alternatives:** Up to three free words after a verb, doubt words excluded ("yes, let's do another
 variant" passed). Comparing the working tree around every command (`git status` takes about 8 seconds on this
 Windows drive mount).
+
+**History:**
+- 2027-01-01: the raw-tool block and the reading gate were two text matches of their own in `settings.json`; now they
+  are the guard's; reason: three readings of one command disagreed.
 
 ---
 
@@ -113,6 +121,8 @@ Windows drive mount).
 
 **Status:** Accepted
 
+**Changed:** 2027-01-01
+
 **Applied:** 1
 
 **Context:** A plan is shown to the owner with one question before anything is executed. The owner wants an independent check of a plan against the project rules, the decision records and best practices, run when the owner asks and not on every plan. The first version of the reviewing agent did not read the decision index or the best-practices file and searched no web source, yet reported a clean review, and a "not found" finding once rested on a truncated search. A first design also let the dispatch of the agent through the approval gate with a hook that matched text over the whole tool input, so any call containing that text passed.
@@ -121,11 +131,15 @@ Windows drive mount).
 1. The author shows the plan and asks whether the owner approves it. A review runs only when the owner asks for it, in words or with `/review-plan`, as often as the owner asks. The owner's request is the approval of the dispatch; no hook exempts it from the approval gate.
 2. The reviewing agent gets the request and the plan only, never the author's conclusions, and edits nothing. It runs six mandatory checks: rules, decision precedent (the decision index), best practices (the project file and at least one fetched web source), completeness, side effects and claims.
 3. Its report opens with a work table with evidence for each check. A check without evidence is reported as not done and counts as not covered. A claim that something is not found counts only after a search that was not truncated.
-4. The author spot-checks the quoted lines, shows the table, and sends the agent back for any mandatory check that is not done or whose evidence does not hold. Then the author shows the findings in the checks table, the corrected plan and one question. A changed plan is reviewed again only when the owner asks.
+4. The author spot-checks the quoted lines, shows the table, and sends the agent back for any mandatory check that is not done or whose evidence does not hold. Then the author shows the findings with the checks of the plan, the corrected plan and one question. A changed plan is reviewed again only when the owner asks.
 
 **Consequences:** Each requested review costs one agent run, plus a second run when the agent is sent back. The harness may ask for permission once per dispatch, because a request for a review does not set the approval marker.
 
 **Rejected alternatives:** A review of every plan without being asked (cost on plans nobody doubts). A hook exception that lets the dispatch through without a prompt (not needed once the owner's request is the approval; the text match over the tool input let any call carrying the phrase through; and a hook change is only proved in a new session). Accepting the agent's summary without its evidence (the first version reported clean reviews with checks skipped).
+
+**History:**
+- 2027-01-01: was findings shown in the checks table; now shown with the checks of the plan; reason: the owner wants
+  each check under the plan item it concerns, so there is no separate checks table.
 
 ---
 
@@ -338,7 +352,7 @@ as this decision.
 
 **Status:** Accepted
 
-**Changed:** 2026-12-30
+**Changed:** 2027-01-01
 
 **Context:** Root `CLAUDE.md`'s `@import` mechanism loads every `@`-imported file
 (`.claude/rules.md` plus 13 module `CLAUDE.md` files) unconditionally into every session's
@@ -368,7 +382,8 @@ detail.
    re-read-before-action rule, and a further set of investigation/review-discipline rules migrated
    from memory) stay in the eager `.claude/rules.md` — a path-scoped file would silently not load
    for a decision that never touches a matching file, an empirically confirmed real risk, not a
-   hypothetical one.
+   hypothetical one. The form of the plan and what counts as approval live in
+   `.claude/rules/plan-approval.md`, which has no `paths:` line and so loads in every session too.
 5. Memory deduplicated in parallel: 55 → 16 files. Each file individually classified (duplicate /
    partial-nuance / unique / stale) against the full canonical text and disposed of accordingly
    (deleted, migrated with nuance preserved, rewritten, or kept as genuinely personal/session-
@@ -386,3 +401,6 @@ detail.
 **History:**
 - 2026-12-30: was a one-line-per-module pointer in `CLAUDE.md`; now none; reason: the list was kept by hand and the
   owner does not need it.
+- 2027-01-01: was the whole Approval Rule in `.claude/rules.md`; now the requirement stays there and the plan form
+  and what counts as approval are in `.claude/rules/plan-approval.md`; reason: the owner wants the form apart, an
+  empty form first and the filling rules under it.

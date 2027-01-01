@@ -281,12 +281,7 @@ class ModerationMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     /** Creates a MASTER provider profile as the given owner and returns its id. */
     private long createProviderProfile(RegisteredUser owner) throws Exception {
-        String profileResponse = mockMvc.perform(post("/api/provider-profiles")
-                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
-                        .contentType(MediaType.APPLICATION_JSON).content(PROFILE_BODY))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return JsonScenarioUtils.extractId(profileResponse);
+        return createProviderProfile(owner, PROFILE_BODY);
     }
 
     /** Posts a valid review on the owner's new profile as the reviewer and returns the review's id. */

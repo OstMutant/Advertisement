@@ -71,7 +71,7 @@ const { closeEntityActivity, activityRow, activityVersion, activityChanges, acti
 const { openTimelineOfActor, assertTimelineHasRows, timelineRows, feedChanges, feedChangesItem } = require('./_flows/timeline.flow');
 const { lightbox, lightboxClose, lightboxSlide, lightboxThumb, lightboxThumbs, lightboxIframe, lightboxVideo, lightboxPlay } = require('./_flows/attachment.flow');
 const { waitForVaadin } = require('./_flows/filter.flow');
-const { issueApiKeyViaApi, postViaApi, seedTaxonsViaApi, createTaxon } = require('./_flows/seed.flow');
+const { issueApiKeyViaApi, createAdvertisementViaApi, seedTaxonsViaApi, createTaxon } = require('./_flows/seed.flow');
 const { assertViewOverlayHasCategories } = require('./_flows/category.flow');
 
 const LONG_TEST_TIMEOUT = 5 * 60 * 1000;
@@ -83,7 +83,7 @@ async function waitForOverlay(page, timeout = 10000) {
 /** Creates one advertisement as the given account through the REST API and returns its id. */
 async function createAdViaApi(request, owner, { title, description, categoryIds, cityTaxonId }) {
   const ownerKey = await issueApiKeyViaApi(request, owner);
-  const body = await postViaApi(request, ownerKey, '/api/advertisements', {
+  const body = await createAdvertisementViaApi(request, ownerKey, {
     title, description, adKind: 'OFFER',
     ...(categoryIds && { categoryIds }),
     ...(cityTaxonId && { cityTaxonId }),

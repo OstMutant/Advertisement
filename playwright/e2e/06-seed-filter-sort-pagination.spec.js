@@ -56,7 +56,7 @@ async function switchToTab(page, tabName, items) {
   await items.first().waitFor({ timeout: 8000 });
 }
 
-const { issueApiKeyViaApi, postViaApi, getViaApi, seedUsersViaApi, seedTaxonsViaApi, seedAdvertisementsViaApi } = require('./_flows/seed.flow');
+const { issueApiKeyViaApi, postViaApi, getViaApi, writeViaApi, createAdvertisementViaApi, seedUsersViaApi, seedTaxonsViaApi, seedAdvertisementsViaApi } = require('./_flows/seed.flow');
 const {
   openQueryPanel, clearFilter, applyFilter,
   resetDefaultSorts,
@@ -138,7 +138,7 @@ async function createPlainAds(request, apiKey, titlePrefix, count) {
   const ids = [];
   for (let i = 1; i <= count; i++) {
     const body = { title: `${titlePrefix} ${pad(i)}`, description: `Description for ${titlePrefix} ${i}.`, adKind: 'OFFER' };
-    ids.push((await postViaApi(request, apiKey, '/api/advertisements', body)).id);
+    ids.push((await createAdvertisementViaApi(request, apiKey, body)).id);
   }
   return ids;
 }
@@ -170,12 +170,10 @@ test.describe('Seed data and query validation', () => {
     }));
     const adIds = await seedAdvertisementsViaApi(request, adminKey, ads);
     // A later change of the second advertisement makes the update order differ from the creation order.
-    const second = await getViaApi(request, adminKey, `/api/advertisements/${adIds[1]}`);
-    const changed = await request.patch(`/api/advertisements/${adIds[1]}`, {
-      headers: { Authorization: `Bearer ${adminKey}`, 'If-Match': second.headers()['etag'], 'Content-Type': 'application/merge-patch+json' },
+    const changed = await writeViaApi(request, adminKey, 'PATCH', `/api/advertisements/${adIds[1]}`, {
+      headers: { 'Content-Type': 'application/merge-patch+json' },
       data: { description: 'Changed after the seeding, for the sort by update date.' },
     });
-    expect(changed.ok()).toBe(true);
 
     const page = await pageAs(adminAccount);
 
@@ -285,12 +283,9 @@ test.describe('Seed data and query validation', () => {
     const ids = await registerUsers(request, Array.from({ length: SEED_COUNT }, (_, i) => seedUser(label, slug, 'User', i + 1)));
     await createUser({ role: 'ADMIN', name: `${label} Admin` });
     // A later change of the second user makes the update order differ from the creation order.
-    const second = await getViaApi(request, adminKey, `/api/users/${ids[1]}`);
-    const renamed = await request.put(`/api/users/${ids[1]}`, {
-      headers: { Authorization: `Bearer ${adminKey}`, 'If-Match': second.headers()['etag'] },
+    const renamed = await writeViaApi(request, adminKey, 'PUT', `/api/users/${ids[1]}`, {
       data: { name: `${label} User 02 edited`, role: 'USER' },
     });
-    expect(renamed.ok()).toBe(true);
 
     const page = await pageAs(adminAccount);
     const ownUsers = { field: 'Email', value: emailPrefix };
@@ -624,12 +619,9 @@ test.describe('Seed data and query validation', () => {
 
     const actorKey = await issueApiKeyViaApi(request, actor);
     const [firstAdId] = await createPlainAds(request, actorKey, `${label} Timeline Ad`, TIMELINE_ADS);
-    const current = await request.get(`/api/advertisements/${firstAdId}`);
-    const update = await request.put(`/api/advertisements/${firstAdId}`, {
-      headers: { Authorization: `Bearer ${actorKey}`, 'If-Match': current.headers()['etag'] },
+    const update = await writeViaApi(request, actorKey, 'PUT', `/api/advertisements/${firstAdId}`, {
       data: { title: `${label} Timeline Ad 01 updated`, description: 'Updated for the timeline check.', adKind: 'OFFER' },
     });
-    expect(update.ok()).toBe(true);
 
     const page = await pageAs(adminAccount);
 

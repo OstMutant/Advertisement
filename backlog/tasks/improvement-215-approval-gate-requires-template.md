@@ -1,13 +1,13 @@
 # improvement-215: Approval gate must require the plan template, not only an affirmative reply
 
 **Type:** improvement — working process and safety of changes
-**Module:** `.claude/settings.json` (hooks `UserPromptSubmit` and `PreToolUse`), `.claude/rules.md` (Approval Rule)
+**Module:** `.claude/settings.json` (hooks `UserPromptSubmit` and `PreToolUse`), `.claude/rules.md` (Approval Rule), `.claude/rules/plan-approval.md`
 **Priority:** low — Nice to have, lowest group (moved down from Top 2026-10-28, not critical for now)
 **When:** independent; do before further feature phases
 
 ## Current state
 
-Verified against `.claude/settings.json`, 2026-10-18. The `UserPromptSubmit` hook creates `/tmp/claude-approved/<session>` when the user's message begins with an affirmative word ("так", "давай", "ок", "yes", "go ahead" and similar) and removes it on any other message. The `PreToolUse` hook on `Write|Edit|NotebookEdit|Agent|Skill` only tests whether that marker exists and then allows the call. It does not see the assistant's message, so it cannot check that a plan was shown, that it used the template the Approval Rule in `.claude/rules.md` requires (plain-language layer, then **Summary**, **Agent**, **Model**, **Input**, **Result**, ending with a direct question), or that the "yes" answers that plan. File changes made through `Bash` (Python scripts, `sed -i`, `cp`, `cat >`) are not covered by the approval hook at all; the Bash hooks only guard commits, direct docker/mvn use and script invocations.
+Verified against `.claude/settings.json`, 2026-10-18. The `UserPromptSubmit` hook creates `/tmp/claude-approved/<session>` when the user's message begins with an affirmative word ("так", "давай", "ок", "yes", "go ahead" and similar) and removes it on any other message. The `PreToolUse` hook on `Write|Edit|NotebookEdit|Agent|Skill` only tests whether that marker exists and then allows the call. It does not see the assistant's message, so it cannot check that a plan was shown, that it used the template `.claude/rules/plan-approval.md` requires, or that the "yes" answers that plan. File changes made through `Bash` (Python scripts, `sed -i`, `cp`, `cat >`) are not covered by the approval hook at all; the Bash hooks only guard commits, direct docker/mvn use and script invocations.
 
 In practice a plain "так починаємо" was accepted as approval for a whole implementation phase although the plan had been written in the task file in another structure and summarised in chat without the template.
 
@@ -32,7 +32,7 @@ reply that is a clear yes. Items 1, 2 and 4 (the template requirement) remain.
 
 ## Related
 
-- `.claude/rules.md` — Approval Rule and its hook-level mechanic
+- `.claude/rules/plan-approval.md` and `.claude/rules.md` — Approval Rule and its hook-level mechanic
 - [improvement-273](improvement-273-ai-workflow-ideas-acceptance-by-plan-criteria-measurement-json-handoff-progress-check.md) — idea: approval bound to a hash of the plan; check whether a file write through `Bash` bypasses the approval hook
 - [improvement-213](../completed/tasks/improvement-213-rest-api-revision-parity-with-ui.md) — phase 2 was started on a plain "yes" without the template
 

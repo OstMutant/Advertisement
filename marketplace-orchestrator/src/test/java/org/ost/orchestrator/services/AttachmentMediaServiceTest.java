@@ -22,7 +22,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Tests that AttachmentMediaService passes stripped video addresses to AttachmentPort answers no snapshot media when the attachment audit port is absent, and fails a write lookup as unavailable without the attachment port. */
+/** Tests that AttachmentMediaService passes stripped video addresses to AttachmentPort, answers no snapshot media when the attachment audit port is absent, and fails a write lookup as unavailable without the attachment port. */
 @ExtendWith(MockitoExtension.class)
 class AttachmentMediaServiceTest {
 

@@ -16,7 +16,8 @@
 #   sonar.forceAuthentication=false on every call; writes a regenerated token into <token_file> if
 #   the existing one was invalid or missing; progress messages to stdout; read_sonar_token prints
 #   the token read from <token_file>.
-# Returns: 0 on success; 1 if admin/admin token generation itself failed; 2 if the server did not report UP in time.
+# Returns: 0 on success; 1 if admin/admin token generation itself failed; 2 if the server did not report UP in time;
+#   3 if the images could not be listed or pulled.
 # ────────────────────────────────────────────────────────────────────────────
 source "$(dirname "${BASH_SOURCE[0]}")/docker-pull-retry.sh"
 
@@ -58,12 +59,13 @@ pull_compose_images() {
 #   `down -v` when the embedded database cannot migrate; sets sonar.forceAuthentication=false; writes
 #   a regenerated token into $2; "ERROR: failed to generate SonarQube token..." if admin/admin
 #   token generation itself fails.
-# Returns: 0 on success, 1 if the images or a token could not be had, 2 if the server did not report UP in time.
+# Returns: 0 on success, 1 if a token could not be had, 2 if the server did not report UP in time,
+#   3 if the images could not be listed or pulled.
 #######################################
 ensure_sonar_token() {
   local compose_file="$1" token_file="$2" sonar_url="$3"
 
-  pull_compose_images "$compose_file" || return 1
+  pull_compose_images "$compose_file" || return 3
   docker compose -f "$compose_file" up -d
 
   echo "Waiting for SonarQube to be ready..."
@@ -85,7 +87,7 @@ ensure_sonar_token() {
       if echo "$migrate_result" | grep -q '"state":"NOT_SUPPORTED"'; then
         echo "Migration not supported on the embedded database — wiping local scan history and starting fresh on the new image..."
         docker compose -f "$compose_file" down -v
-        pull_compose_images "$compose_file" || return 1
+        pull_compose_images "$compose_file" || return 3
         docker compose -f "$compose_file" up -d
       fi
     fi

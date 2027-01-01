@@ -80,9 +80,9 @@
 
 **Status:** Accepted
 
-**Changed:** 2026-12-26
+**Changed:** 2027-01-01
 
-**Verified:** 2026-12-26
+**Verified:** 2027-01-01
 
 **Context:** Investigating (2026-09-10) odd behavior while running `ci.sh --foreground` a second
 time during a verification run, with an earlier `ci` DAG run still in its e2e stage, surfaced
@@ -105,7 +105,8 @@ happened.
 - Only one call prepares at a time: after the image build and before anything destructive, `run.sh` takes
   a lock, a container `ci-runner-lock` whose input the script holds, so it disappears when the script ends or
   is killed. Under that lock the active-run check runs before the container removal and the source sync, and
-  again before `dagu start`. `--sync-artifacts` takes no lock.
+  again before `dagu start`. `--sync-artifacts` takes the same lock and the same active-run check, and never
+  builds the image.
 - Refuses to start while a run is genuinely alive, checked via `docker exec "$CONTAINER" dagu ps
   -d ci` (the live process store) rather than the REST `statusLabel` â€” a run killed together with
   its container is left showing `running` in persisted history until Dagu reconciles it, and
@@ -139,6 +140,8 @@ Incidental to this fix: `scripts/ci/Dockerfile`'s `DAGU_VERSION` bumped 2.16.2 â
 - 2026-12-26: was the active-run check alone; now also a lock around the preparation, with that check before
   anything destructive; reason: a second call wiped and re-copied the sources, and could remove the
   container, before refusing.
+- 2027-01-01: `--sync-artifacts` took no lock; now it takes the lock and the active-run check; reason: it copied
+  reports while a run was still writing them.
 
 ---
 

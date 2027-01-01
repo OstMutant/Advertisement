@@ -12,7 +12,7 @@
  * Input: None.
  * Outputs: exports test, expect, TEST_USERS, YT_URL, stubYoutubeEmbed, accountOverlay, waitForOverlayClosed,
  *   closeOverlay, visibleOverlay, breadcrumb, breadcrumbBack, closeButton, cancelButton, notification, paginationCount, closeNotification, dismissNotification, assertInSitemap, screenshot, writeAvatarPng, avatarPngBuffer, assertCardHasText, assertOverlayHasText,
- *   assertComputedColor, assertRightAligned, assertAbsent, assertVerticalOrder, isBehindIngress, overlayCardHeader, categoryChips, cityChips. TEST_USERS holds only
+ *   assertComputedColor, assertRightAligned, assertAbsent, assertVerticalOrder, isBehindIngress, overlayCardHeader, categoryChips, cityChips, isoDayFromNow. TEST_USERS holds only
  *   adminEn -- admin.en@example.com, ADMIN, en, password "password" (ADMIN_EMAIL and ADMIN_PASSWORD
  *   override the e-mail and password) -- the administrator the application creates once on an empty
  *   database, logged in by the setup project; every other account is created by the fixtures in ./_fixtures.
@@ -27,6 +27,11 @@ const { test, expect } = require('@playwright/test');
 const TEST_USERS = {
   adminEn: { name: 'Administrator', email: process.env.ADMIN_EMAIL || 'admin.en@example.com', role: 'ADMIN', locale: 'en', password: process.env.ADMIN_PASSWORD || 'password' },
 };
+
+// ── Date helpers ──────────────────────────────────────────────────────────────
+
+// The ISO calendar date (UTC) the given number of days from now; a negative offset is in the past.
+const isoDayFromNow = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
 
 // ── Media constants ───────────────────────────────────────────────────────────
 
@@ -413,4 +418,5 @@ module.exports = {
   assertAbsent, assertVerticalOrder,
   isBehindIngress,
   visibleOverlay, breadcrumb, breadcrumbBack, overlayCardHeader, categoryChips, cityChips,
+  isoDayFromNow,
 };

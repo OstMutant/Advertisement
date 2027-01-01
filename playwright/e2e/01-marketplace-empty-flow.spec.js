@@ -15,8 +15,8 @@
  *   bash playwright/run.sh e2e --ux.
  * Uses: @playwright/test (test, expect) via ./_fixtures.
  * Env: None.
- * Input: ./_fixtures (test, expect, unique, createUser), ./_flows/seed.flow (issueApiKeyViaApi, postViaApi),
- *   ./_helpers (screenshot, paginationCount), ./_flows/language-switch.flow (runOpenDefaultLocaleFlow,
+ * Input: ./_fixtures (test, expect, unique, createUser), ./_flows/seed.flow (issueApiKeyViaApi, createAdvertisementViaApi),
+ *   ./_helpers (screenshot, paginationCount, isoDayFromNow), ./_flows/language-switch.flow (runOpenDefaultLocaleFlow,
  *   runSwitchToUkrainianFlow, runSwitchToEnglishFlow), ./_flows/advertisement-filter.flow
  *   (runOpenFilterPanelFlow, runFillTitleFilterFlow, runApplyFilterFlow, runVerifyFilterStatusFlow,
  *   runClearFilterFlow, runCloseFilterPanelFlow). Holds on any database for an anonymous visitor.
@@ -26,16 +26,16 @@
  *   passes, non-zero otherwise.
  * ──────────────────────────────────────────────────────────────────────────── */
 const { test, expect } = require('./_fixtures');
-const { screenshot, paginationCount } = require('./_helpers');
+const { screenshot, paginationCount, isoDayFromNow } = require('./_helpers');
 const { runOpenDefaultLocaleFlow, runSwitchToUkrainianFlow, runSwitchToEnglishFlow } = require('./_flows/language-switch.flow');
 const { runOpenFilterPanelFlow, runFillTitleFilterFlow, runApplyFilterFlow, runVerifyFilterStatusFlow, runClearFilterFlow, runCloseFilterPanelFlow } = require('./_flows/advertisement-filter.flow');
 const { setDateRange, queryStatusBar } = require('./_flows/filter.flow');
-const { issueApiKeyViaApi, postViaApi } = require('./_flows/seed.flow');
+const { issueApiKeyViaApi, createAdvertisementViaApi } = require('./_flows/seed.flow');
 
 // The list holds a card, so "no Edit, no Delete" is checked on real content.
 async function seedAdvertisement(request, createUser, unique) {
   const key = await issueApiKeyViaApi(request, await createUser());
-  await postViaApi(request, key, '/api/advertisements', { title: unique('Visitor Ad'), description: 'Seeded for the visitor checks.', adKind: 'OFFER' });
+  await createAdvertisementViaApi(request, key, { title: unique('Visitor Ad'), description: 'Seeded for the visitor checks.', adKind: 'OFFER' });
 }
 
 test.describe('Visitor without sign-in', () => {
@@ -108,7 +108,7 @@ test.describe('Visitor without sign-in', () => {
     });
 
     await test.step('Set the start of the created date to today — the date field has no outline', async () => {
-      await setDateRange(page, 'advertisement-query-block', 'created', new Date().toISOString().slice(0, 10), undefined);
+      await setDateRange(page, 'advertisement-query-block', 'created', isoDayFromNow(0), undefined);
       const dateSubField = page.getByTestId('advertisement-query-block').getByTestId('query-created-start');
       const dateOutline = await dateSubField.evaluate(el => getComputedStyle(el).outlineStyle);
       expect(dateOutline).toBe('none');

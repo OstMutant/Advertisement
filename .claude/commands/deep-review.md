@@ -44,7 +44,7 @@ commands that dispatch it directly.
    it unchanged, an empty `[]` included; if the block does not parse as JSON, print the parse
    error and do not call it.
 5. **Prepared entries.** When the result has entries for the standing list of deferred findings, ask
-   one question in the Approval Rule format of `.claude/rules.md`: append them to that file? Only a
+   one question in the form of `.claude/rules/plan-approval.md`: append them to that file? Only a
    direct yes writes; on any other answer the final report lists them as pending.
 6. **Print the final report** below and stop.
 

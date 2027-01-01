@@ -16,6 +16,7 @@
 # Uses: bash, docker, docker compose (only if the default DB container does not exist, via
 #   scripts/utils/ensure-docker-plugins.sh's ensure_docker_compose),
 #   scripts/utils/agentic-output.sh (emit_agentic_success_block/emit_agentic_error_block),
+#   scripts/utils/usage-error.sh (usage_error),
 #   scripts/utils/docker-pull-retry.sh (docker_pull_missing_retry), scripts/utils/wait-for-db.sh
 #   (wait_for_db_ready), scripts/utils/env-file.sh (load_env_defaults), scripts/utils/project-label.sh.
 # Env: DB_CONTAINER (see Usage above), DB_NAME (experiments), DB_USER
@@ -37,6 +38,7 @@ SECONDS=0
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$ROOT/scripts/utils/agentic-output.sh"
+source "$ROOT/scripts/utils/usage-error.sh"
 source "$ROOT/scripts/utils/docker-pull-retry.sh"
 source "$ROOT/scripts/utils/wait-for-db.sh"
 
@@ -54,7 +56,7 @@ DEFAULT_CONTAINER=advertisement-db
 
 refuse() {
   echo "ERROR: $2" >&2
-  emit_agentic_error_block "validation" "false" "reset" "$2"
+  emit_agentic_error_block "validation" "false" "reset" "${2//\"/}"
   exit "$1"
 }
 
@@ -62,11 +64,11 @@ CONTAINER="${DB_CONTAINER:-$DEFAULT_CONTAINER}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --container)
-      [ -n "${2:-}" ] || refuse 2 "--container needs a container name."
+      [ -n "${2:-}" ] || usage_error scripts/deploy-and-run/reset.sh "--container needs a container name."
       CONTAINER="$2"
       shift 2
       ;;
-    *) refuse 2 "Unknown flag: $1 -- see usage at the top of scripts/deploy-and-run/reset.sh." ;;
+    *) usage_error scripts/deploy-and-run/reset.sh "Unknown flag: $1" ;;
   esac
 done
 

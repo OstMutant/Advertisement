@@ -3,7 +3,6 @@ package org.ost.integrationtests.level3.restapi;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.ost.integrationtests.support.AbstractRestApiScenarioTest;
-import org.ost.integrationtests.support.JsonScenarioUtils;
 import org.ost.integrationtests.support.Level3ScenarioTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -203,13 +202,8 @@ class ProviderProfileAuthorizationScenarioTest extends AbstractRestApiScenarioTe
 
     /** Creates a MASTER provider profile as the given owner and returns its id. */
     private long createProviderProfile(RegisteredUser owner) throws Exception {
-        String profileResponse = mockMvc.perform(post("/api/provider-profiles")
-                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
-                        .contentType(MediaType.APPLICATION_JSON).content("""
-                                {"kind":"MASTER","about":"Experienced plumber"}"""))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return JsonScenarioUtils.extractId(profileResponse);
+        return createProviderProfile(owner, """
+                {"kind":"MASTER","about":"Experienced plumber"}""");
     }
 
     /** Returns the history list as the viewer sees it, newest entry first. */

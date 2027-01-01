@@ -3,16 +3,19 @@
 # Description: PreToolUse hook for Bash. Without the approval marker of the session it asks before a
 #   command that writes a file outside /tmp and /dev or runs a project script (scripts/**/*.sh,
 #   playwright/run.sh, integration-tests/run.sh); with the marker it allows a project script run.
-#   It denies a command that writes into an approval marker folder. It reads command position,
-#   redirects and the write calls of inline python or node code. It is a reminder, not a security
-#   boundary: it does not see inside a script file the command runs or a program it starts.
+#   It denies a command that writes into an approval marker folder, a raw docker build or run, a Maven
+#   build goal, and a project script run before the rule files were read; other raw Maven or docker use
+#   gets a note. It reads command position, redirects, the write calls of inline python or node code and
+#   of awk programs, and the command of a docker exec. It is a reminder, not a security boundary: it
+#   does not see inside a script file the command runs or a program it starts.
 # Usage: run by Claude Code with the hook event as JSON on stdin; no arguments.
 # Uses: python3 standard library.
 # Env: HOME, to resolve a home-relative target.
-# Input: the hook event on stdin (session_id, cwd, tool_input.command) and the marker
-#   /tmp/claude-approved/<session_id>.
-# Outputs: a permission decision as JSON on stdout (deny, ask or allow); nothing when the command
-#   takes the normal permission flow.
+# Input: the hook event on stdin (session_id, cwd, tool_input.command), the marker
+#   /tmp/claude-approved/<session_id> and the reading markers
+#   /tmp/claude-nav-check/<session_id>/{context-loading,flows,scripts-rules}.
+# Outputs: a permission decision (deny, ask or allow), the note on raw Maven or docker use, or both, as
+#   JSON on stdout; nothing when the command takes the normal permission flow without a note.
 # Returns: 0; non-zero for an unreadable event, after which the caller asks.
 # ────────────────────────────────────────────────────────────────────────────
 import json
@@ -23,6 +26,20 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MARKERS = '/tmp/claude-approved'
 MARKER_DIRS = (MARKERS, '/tmp/claude-commit-approved')
+READ_MARKERS = '/tmp/claude-nav-check'
+REQUIRED_READS = ('context-loading', 'flows', 'scripts-rules')
+RAW_TOOLS = ('mvn', 'mvnw', 'docker')
+MAVEN_GOAL = re.compile(r'\b(compile|test|clean|package)\b')
+DOCKER_EXEC_VALUE_FLAGS = ('-e', '--env', '--env-file', '-u', '--user', '-w', '--workdir', '--detach-keys')
+BLOCKED_RAW = ('BLOCKED: raw docker build/run and mvn compile/test/clean/package are not allowed; use a project '
+               'script (scripts/deploy-and-run.sh, scripts/ci.sh, scripts/build-and-test.sh), see the Scripts rules')
+UNREAD_RULES = ('scripts/*.sh invocation BLOCKED -- Read .claude/nav/context-loading.md, .claude/nav/flows.md and '
+                '.claude/rules/scripts.md first (per rules.md), then retry')
+RAW_NOTE = ('Raw mvn/mvnw/docker command detected -- check the Scripts rules (.claude/rules/scripts.md, section '
+            'Scripts) before running this directly.')
+RAW_CONTEXT = ('This Bash command invokes mvn/mvnw/docker directly rather than via scripts/*.sh. Re-check the '
+               'Scripts rules (.claude/rules/scripts.md, section Scripts) for whether a project script should be '
+               'used instead before proceeding.')
 PROJECT_SCRIPT = re.compile(r'(scripts/[A-Za-z0-9_./-]+|playwright/run|integration-tests/run)\.sh')
 UNKNOWN = '\x01'
 QUOTED_DOLLAR = '\x02'
@@ -133,6 +150,25 @@ def substituted_value(text, i):
     return '/tmp/' + UNKNOWN if match else UNKNOWN
 
 
+def substitutions(text, items):
+    """Parses the command substitutions of a test or arithmetic span, which is not read as a command."""
+    i = 0
+    while i < len(text):
+        if text[i] == "'":
+            end = text.find("'", i + 1)
+            i = len(text) if end < 0 else end + 1
+        elif text[i] == '\\':
+            i += 2
+        elif text[i] == '`' or text.startswith('$(', i) and not text.startswith('$((', i):
+            i = substitution(text, i, items)
+        else:
+            i += 1
+
+
+def opens_command(words):
+    return all(w in PREFIXES or w == 'for' for w in words)
+
+
 def read_word(text, i, items):
     """Reads one shell word from i; returns its dequoted value and the index after it."""
     value = []
@@ -229,9 +265,11 @@ def parse(text):
         elif c in ';&|':
             flush()
             i += 2 if two in ('&&', '||', ';;', '|&') else 1
-        elif two == '((' and not command.words:
+        elif two == '((' and opens_command(command.words):
             end = text.find('))', i + 2)
-            i = len(text) if end < 0 else end + 2
+            end = len(text) if end < 0 else end
+            substitutions(text[i + 2:end], items)
+            i = end + 2
         elif c in '()':
             flush()
             items.append(c)
@@ -239,9 +277,11 @@ def parse(text):
         else:
             word, i = read_word(text, i, items)
             word_end = i
-            if word == '[[' and not command.words:
+            if word == '[[' and opens_command(command.words):
                 end = text.find(']]', i)
-                i = len(text) if end < 0 else end + 2
+                end = len(text) if end < 0 else end
+                substitutions(text[i:end], items)
+                i = end + 2
             command.words.append(word)
     flush()
     return items
@@ -416,6 +456,30 @@ def opens_for_writing(code):
     return False
 
 
+def awk_outputs(program):
+    """Files an awk program redirects print output to; UNKNOWN for a computed target or a started command."""
+    strings = []
+
+    def keep(match):
+        strings.append(match.group(1))
+        return f'\x03{len(strings) - 1}\x03'
+
+    code = re.sub(r'#.*', '', re.sub(r'"((?:\\.|[^"\\\n])*)"', keep, program))
+    outputs = [UNKNOWN] if re.search(r'\bsystem\s*\(', code) else []
+    count = 1
+    while count:
+        code, count = re.subn(r'\([^()]*\)', ' ', code)
+    for statement in re.split(r'[;{}\n]', code):
+        printed = re.search(r'\bprintf?\b(.*)', statement)
+        redirect = printed and re.search(r'(>>?|(?<!\|)\|&?(?!\|))\s*(\S*)', printed.group(1))
+        if not redirect:
+            continue
+        literal = re.fullmatch(r'\x03(\d+)\x03', redirect.group(2))
+        to_file = redirect.group(1).startswith('>') and literal
+        outputs.append(strings[int(literal.group(1))] if to_file else UNKNOWN)
+    return outputs
+
+
 class Analysis:
     def __init__(self, cwd):
         self.cwd = cwd
@@ -425,6 +489,8 @@ class Analysis:
         self.writes = []
         self.denied = False
         self.runs_script = False
+        self.raw_used = False
+        self.raw_blocked = False
         self.depth = 0
 
     def expand(self, word):
@@ -507,6 +573,12 @@ class Analysis:
         if not words:
             return
         name, args = os.path.basename(words[0]), words[1:]
+        if name in RAW_TOOLS:
+            self.raw_used = True
+            if name == 'docker':
+                self.raw_blocked = self.raw_blocked or args[:1] in (['build'], ['run'])
+            else:
+                self.raw_blocked = self.raw_blocked or any(MAVEN_GOAL.search(a) for a in args)
         if self.is_project_script(words[0]):
             self.runs_script = True
         if name in ('cd', 'pushd'):
@@ -527,12 +599,17 @@ class Analysis:
             self.run_xargs(args)
         elif name == 'git':
             self.run_git(args)
+        elif name == 'docker' and args[:1] == ['exec']:
+            self.run_docker_exec(args[1:])
         else:
             for word, base in self.written_by(name, args):
                 self.target(word, f'{name} to', base)
 
     def without_prefixes(self, words):
-        while words and os.path.basename(words[0]) in PREFIXES:
+        while words and (os.path.basename(words[0]) in PREFIXES or words[0] == 'function'):
+            if words[0] == 'function':
+                words = words[2:]
+                continue
             prefix, words = os.path.basename(words[0]), words[1:]
             while words and (words[0].startswith('-') or ASSIGNMENT.match(words[0])):
                 flag, words = words[0], words[1:]
@@ -576,6 +653,9 @@ class Analysis:
             targets = edited_files(args, 'eE')
         elif name in ('awk', 'gawk') and option_value(args, '-i', '--include') == 'inplace':
             targets = operands(args, ('-i', '-f', '-v', '-F'))[1:]
+        elif name in ('awk', 'gawk') and option_value(args, '-f', '--file') is None:
+            program = operands(args, ('-i', '-v', '-F'))[:1]
+            targets = awk_outputs(program[0]) if program else []
         elif name in ('sort', 'shuf'):
             targets = [v for v in [option_value(args, '-o', '--output')] if v]
         elif name == 'patch' and '--dry-run' not in args:
@@ -652,6 +732,18 @@ class Analysis:
             inner = [w.replace(placeholder, UNKNOWN) for w in inner] if placeholder else inner + [UNKNOWN]
             self.run(inner, [])
 
+    def run_docker_exec(self, args):
+        """Reads the command run in a container for raw tools and project scripts, not for writes."""
+        i = 0
+        while i < len(args) and args[i].startswith('-'):
+            i += 2 if args[i] in DOCKER_EXEC_VALUE_FLAGS else 1
+        inner = Analysis(self.cwd)
+        inner.depth = self.depth
+        inner.run(args[i + 1:], [])
+        self.raw_used = self.raw_used or inner.raw_used
+        self.raw_blocked = self.raw_blocked or inner.raw_blocked
+        self.runs_script = self.runs_script or inner.runs_script
+
     def run_git(self, args):
         i, where = 0, self.cwd
         while i < len(args) and args[i].startswith('-'):
@@ -664,7 +756,15 @@ class Analysis:
                 where = self.resolve(args[i].split('=', 1)[1], where)
             i += 1
         subcommand, rest = (args[i], args[i + 1:]) if i < len(args) else ('', [])
-        if subcommand not in GIT_WRITES:
+        if subcommand in ('diff', 'log', 'show', 'format-patch'):
+            output = option_value(rest, None, '--output')
+            if output:
+                self.target(output, f'git {subcommand} to', where)
+            return
+        changes_branch = subcommand == 'branch' and (set(short_flags(rest)) & set('dDmM')
+                                                     or set(rest) & {'--delete', '--move'})
+        changes_worktree = subcommand == 'worktree' and rest[:1] in (['add'], ['move'], ['remove'])
+        if subcommand not in GIT_WRITES and not changes_branch and not changes_worktree:
             return
         if subcommand == 'stash' and rest[:1] in (['list'], ['show']):
             return
@@ -717,12 +817,23 @@ class Analysis:
 
 
 def decide(event):
+    """The decision as (kind, reason) or None, and whether the command uses Maven or docker directly."""
     analysis = Analysis(event.get('cwd') or ROOT)
     analysis.shell(event['tool_input']['command'])
     session = event.get('session_id', '')
-    approved = re.fullmatch(r'[A-Za-z0-9_-]+', session) is not None and os.path.exists(f'{MARKERS}/{session}')
+    known = re.fullmatch(r'[A-Za-z0-9_-]+', session) is not None
+    approved = known and os.path.exists(f'{MARKERS}/{session}')
+    read = known and all(os.path.exists(f'{READ_MARKERS}/{session}/{name}') for name in REQUIRED_READS)
+    return verdict(analysis, approved, read), analysis.raw_used
+
+
+def verdict(analysis, approved, read):
     if analysis.denied:
         return 'deny', 'Only the reply of the owner opens the approval gate: no command writes into a marker folder.'
+    if analysis.raw_blocked:
+        return 'deny', BLOCKED_RAW
+    if analysis.runs_script and not read:
+        return 'deny', UNREAD_RULES
     if analysis.runs_script:
         if approved:
             return 'allow', 'Approval Rule: already approved -- holds until the next new (non-approval) user message.'
@@ -733,10 +844,14 @@ def decide(event):
 
 
 def main():
-    decision = decide(json.load(sys.stdin))
+    decision, raw_used = decide(json.load(sys.stdin))
+    output = {'hookEventName': 'PreToolUse'}
     if decision:
-        print(json.dumps({'hookSpecificOutput': {'hookEventName': 'PreToolUse', 'permissionDecision': decision[0],
-                                                 'permissionDecisionReason': decision[1]}}))
+        output.update(permissionDecision=decision[0], permissionDecisionReason=decision[1])
+    if raw_used:
+        output['additionalContext'] = RAW_CONTEXT
+    if decision or raw_used:
+        print(json.dumps({'hookSpecificOutput': output, **({'systemMessage': RAW_NOTE} if raw_used else {})}))
 
 
 if __name__ == '__main__':

@@ -6,7 +6,7 @@
  *   ad-kind, date range), sort-icon cycling, pagination navigation, and higher-level verification
  *   helpers that assert a full sort/date-range/pagination scenario end to end.
  * Usage: None -- a library only, required by spec files (see Input).
- * Uses: @playwright/test (expect), ../_helpers (screenshot, paginationCount).
+ * Uses: @playwright/test (expect), ../_helpers (screenshot, paginationCount, isoDayFromNow).
  * Env: None.
  * Input: required by 01-marketplace-empty-flow.spec.js (setDateRange),
  *   03-marketplace-promotion-flow.spec.js (applyFilter, clickSort, goToNextPage, setDateRange),
@@ -25,7 +25,7 @@
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
 const { expect } = require('@playwright/test');
-const { screenshot, paginationCount } = require('../_helpers');
+const { screenshot, paginationCount, isoDayFromNow } = require('../_helpers');
 
 // ── panel helpers ─────────────────────────────────────────────────────────────
 
@@ -476,10 +476,9 @@ async function assertFirstValues(values, expected) {
  * @returns {Promise<void>}
  */
 async function verifyDateRangeFilters(page, block, prefix, minCount, { scopeFilter } = {}) {
-  const dayFromNow = offset => new Date(Date.now() + offset * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   // A day on each side keeps rows seeded around midnight inside the range.
-  const from = dayFromNow(-1);
-  const to = dayFromNow(1);
+  const from = isoDayFromNow(-1);
+  const to = isoDayFromNow(1);
   const scope = async () => {
     if (scopeFilter) await fillText(page, block, scopeFilter.field, scopeFilter.value);
   };

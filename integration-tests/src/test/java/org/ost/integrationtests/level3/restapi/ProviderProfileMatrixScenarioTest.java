@@ -3,7 +3,6 @@ package org.ost.integrationtests.level3.restapi;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.ost.integrationtests.support.AbstractRestApiScenarioTest;
-import org.ost.integrationtests.support.JsonScenarioUtils;
 import org.ost.integrationtests.support.Level3ScenarioTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -183,7 +182,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void owner_createsSecondProfile_isConflict() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        createProfile(owner, VALID_BODY);
+        createProviderProfile(owner, VALID_BODY);
 
         mockMvc.perform(post(PROFILES)
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner))
@@ -213,7 +212,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void anonymous_onHistory_isUnauthorized() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
 
         mockMvc.perform(get(profileUrl + "/history"))
                 .andExpect(status().isUnauthorized());
@@ -222,7 +221,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void owner_seesHistory_isOk() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
 
         assertThat(historyEntries(owner, profileUrl + "/history")).isNotEmpty();
     }
@@ -231,7 +230,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     void stranger_seesEmptyHistory_isOk() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
 
         mockMvc.perform(get(profileUrl + "/history").header(HttpHeaders.AUTHORIZATION, bearer(stranger)))
                 .andExpect(status().isOk())
@@ -242,7 +241,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     void admin_seesHistory_isOk() throws Exception {
         RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
 
         assertThat(historyEntries(admin, profileUrl + "/history")).isNotEmpty();
     }
@@ -252,7 +251,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
         RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = moderatorOf(admin);
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
 
         assertThat(historyEntries(moderator, profileUrl + "/history")).isNotEmpty();
     }
@@ -271,7 +270,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void anonymous_onHistorySnapshot_isUnauthorized() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
         long oldest = oldestSnapshotId(owner, profileUrl);
 
         mockMvc.perform(get(profileUrl + "/history/" + oldest))
@@ -281,7 +280,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void owner_readsSnapshot_isOk() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
         long oldest = oldestSnapshotId(owner, profileUrl);
 
         mockMvc.perform(get(profileUrl + "/history/" + oldest).header(HttpHeaders.AUTHORIZATION, bearer(owner)))
@@ -292,7 +291,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     void admin_readsSnapshot_isOk() throws Exception {
         RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
         long oldest = oldestSnapshotId(owner, profileUrl);
 
         mockMvc.perform(get(profileUrl + "/history/" + oldest).header(HttpHeaders.AUTHORIZATION, bearer(admin)))
@@ -304,7 +303,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
         RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = moderatorOf(admin);
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
         long oldest = oldestSnapshotId(owner, profileUrl);
 
         mockMvc.perform(get(profileUrl + "/history/" + oldest).header(HttpHeaders.AUTHORIZATION, bearer(moderator)))
@@ -316,7 +315,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void anonymous_onUpdate_isUnauthorized() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
 
         mockMvc.perform(put(profileUrl)
                         .header(HttpHeaders.IF_MATCH, etagOf(owner, profileUrl))
@@ -329,7 +328,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
         RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = moderatorOf(admin);
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
         String etagBefore = etagOf(owner, profileUrl);
 
         mockMvc.perform(put(profileUrl)
@@ -344,7 +343,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     void administrator_updatesForeignProfile_isOk() throws Exception {
         RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
 
         mockMvc.perform(put(profileUrl)
                         .header(HttpHeaders.AUTHORIZATION, bearer(admin))
@@ -356,7 +355,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void update_missingKind_isBadRequest() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
 
         mockMvc.perform(put(profileUrl)
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner))
@@ -370,7 +369,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void update_aboutLongerThanLimit_isBadRequest() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
 
         mockMvc.perform(put(profileUrl)
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner))
@@ -384,7 +383,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void update_invalidPhone_isBadRequest() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
 
         mockMvc.perform(put(profileUrl)
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner))
@@ -421,7 +420,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void update_missingIfMatch_isBadRequest() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
 
         // missing If-Match must be a bad request
         mockMvc.perform(put(profileUrl)
@@ -435,7 +434,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void anonymous_onPatch_isUnauthorized() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
 
         mockMvc.perform(patch(profileUrl)
                         .header(HttpHeaders.IF_MATCH, etagOf(owner, profileUrl))
@@ -527,7 +526,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void patch_nullTelegram_clearsThatChannelOnly() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
 
         patchAs(owner, profileUrl, etagOf(owner, profileUrl), """
                 {"telegram":null}""")
@@ -542,7 +541,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void patch_viber_addsThatChannelAndKeepsTheOthers() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
 
         patchAs(owner, profileUrl, etagOf(owner, profileUrl), """
                 {"viber":"+380509876543"}""")
@@ -556,7 +555,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void patch_plainJsonContentType_isOk() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
 
         mockMvc.perform(patch(profileUrl)
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner))
@@ -571,7 +570,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     void stranger_onPatch_isForbidden() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
         RegisteredUser stranger = registerUserAndIssueApiKey("Stranger");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
 
         patchAs(stranger, profileUrl, etagOf(owner, profileUrl), """
                 {"about":"Hijacked"}""")
@@ -582,7 +581,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     void admin_patchesProfile_isOk() throws Exception {
         RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
 
         patchAs(admin, profileUrl, etagOf(owner, profileUrl), """
                 {"about":"Patched"}""")
@@ -594,7 +593,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
         RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = moderatorOf(admin);
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
         String etagBefore = etagOf(owner, profileUrl);
 
         patchAs(moderator, profileUrl, etagBefore, """
@@ -616,7 +615,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void patch_oldEtagAfterSuccessfulPatch_isPreconditionFailed() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
         String oldEtag = etagOf(owner, profileUrl);
 
         patchAs(owner, profileUrl, oldEtag, """
@@ -631,7 +630,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void patch_missingIfMatch_isBadRequest() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
 
         // missing If-Match must be a bad request
         mockMvc.perform(patch(profileUrl)
@@ -644,7 +643,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void patch_nullKind_isBadRequest() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
 
         patchAs(owner, profileUrl, etagOf(owner, profileUrl), """
                 {"kind":null}""")
@@ -655,7 +654,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void patch_invalidPhone_isBadRequest() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
 
         patchAs(owner, profileUrl, etagOf(owner, profileUrl), """
                 {"phone":"not-a-phone"}""")
@@ -666,7 +665,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void patch_unknownMember_isBadRequest() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
 
         patchAs(owner, profileUrl, etagOf(owner, profileUrl), """
                 {"cityTaxonID":5}""")
@@ -676,7 +675,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void patch_textPlainContentType_isUnsupportedMediaType() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
 
         String acceptPatch = mockMvc.perform(patch(profileUrl)
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner))
@@ -700,7 +699,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void patch_addsExactlyOneHistoryEntry_withTheMergedState() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
         int entriesBefore = historyEntries(owner, profileUrl + "/history").size();
 
         patchAs(owner, profileUrl, etagOf(owner, profileUrl), """
@@ -813,7 +812,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void anonymous_onDelete_isUnauthorized() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
 
         mockMvc.perform(delete(profileUrl)
                         .header(HttpHeaders.IF_MATCH, etagOf(owner, profileUrl)))
@@ -823,7 +822,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void owner_deletesProfile_isNoContent() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
 
         mockMvc.perform(delete(profileUrl)
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner))
@@ -835,7 +834,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     void admin_deletesProfile_isNoContent() throws Exception {
         RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
 
         mockMvc.perform(delete(profileUrl)
                         .header(HttpHeaders.AUTHORIZATION, bearer(admin))
@@ -848,7 +847,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
         RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = moderatorOf(admin);
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
         String etagBefore = etagOf(owner, profileUrl);
 
         mockMvc.perform(delete(profileUrl)
@@ -882,7 +881,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void delete_missingIfMatch_isBadRequest() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
 
         // missing If-Match must be a bad request
         mockMvc.perform(delete(profileUrl)
@@ -906,18 +905,9 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
     }
 
     /** Creates one provider profile from the given body as the owner and returns its id. */
-    private long createProfile(RegisteredUser owner, String body) throws Exception {
-        String createResponse = mockMvc.perform(post(PROFILES)
-                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return JsonScenarioUtils.extractId(createResponse);
-    }
-
     /** Creates a provider profile as the owner, applies one update to it and returns its URL. */
     private String updatedProfile(RegisteredUser owner) throws Exception {
-        String profileUrl = PROFILES + "/" + createProfile(owner, VALID_BODY);
+        String profileUrl = PROFILES + "/" + createProviderProfile(owner, VALID_BODY);
         mockMvc.perform(put(profileUrl)
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner))
                         .header(HttpHeaders.IF_MATCH, etagOf(owner, profileUrl))
@@ -928,7 +918,7 @@ class ProviderProfileMatrixScenarioTest extends AbstractRestApiScenarioTest {
 
     /** Creates a MASTER profile with one category, a city, a phone and a telegram handle as the owner and returns its URL. */
     private String createRichProfile(RegisteredUser owner, long categoryId, long cityTaxonId) throws Exception {
-        return PROFILES + "/" + createProfile(owner, """
+        return PROFILES + "/" + createProviderProfile(owner, """
                 {"kind":"MASTER","about":"Experienced plumber","categoryIds":[%d],"cityTaxonId":%d,"phone":"+380501234567","telegram":"ivan_master"}"""
                 .formatted(categoryId, cityTaxonId));
     }
