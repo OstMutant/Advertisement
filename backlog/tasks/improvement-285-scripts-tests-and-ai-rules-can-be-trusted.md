@@ -137,9 +137,8 @@ Rewritten on 2027-01-01, before the owner moved to another account, for a sessio
 possibly, the project memory. Read this section, then "Closing plan" and "Closing group 1 plan".
 
 ### State
-- Branch `feature/marketplace-features-2`, 5 commits not pushed (`git log @{u}..`). Nodes 1 to 15 are done. Nodes 14.6
-  and 15 and everything written about the closing are staged, not committed (`git diff --cached`). The owner has not
-  asked for a commit.
+- Branch `feature/marketplace-features-2`. Nodes 1 to 15 are done and committed; `git log @{u}..` lists what is not
+  pushed.
 - The untracked `.claude/hooks/__pycache__/` is left over from a hook run: do not add it (group 5 ignores it).
 - Both reviews of the whole task ran once and are done: "Closing reviews" under "Findings". None of them is fixed yet.
 - The group 1 plan was shown to the owner with its approval question and got no answer. Ask again: an approval is not
