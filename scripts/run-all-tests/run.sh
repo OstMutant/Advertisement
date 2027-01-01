@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ── Header ──────────────────────────────────────────────────────────────────
-# Description: Daily-iteration test loop -- runs scripts/build-and-test.sh --unit --integration
+# Description: Deploys the application and runs the unit, integration and browser tests.
+#   Daily-iteration test loop -- runs scripts/build-and-test.sh --unit --integration
 #   --skip-vaadin (whole reactor installed once, skipping the Vaadin frontend bundle neither test
 #   suite touches, unit+integration tests against it) in parallel with a
 #   deploy-and-run.sh + playwright.sh sequence (deploy-and-run.sh first, so playwright always tests

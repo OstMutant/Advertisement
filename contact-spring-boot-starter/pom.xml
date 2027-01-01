@@ -15,7 +15,6 @@
 
     <artifactId>contact-spring-boot-starter</artifactId>
     <name>Contact Spring Boot Starter</name>
-    <description>Contact domain module — owns ContactInfo/ContactView entities, repositories, and ContactPort implementation</description>
 
     <properties>
         <architecture.boundedContext>starter</architecture.boundedContext>

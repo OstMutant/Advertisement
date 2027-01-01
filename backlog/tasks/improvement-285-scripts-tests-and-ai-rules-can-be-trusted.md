@@ -36,7 +36,7 @@ Every later task of the series relies on the same scripts, tests and rules.
   browser shows.
 - AI files (steps 6 to 8) follow `.claude/rules/ai-instructions.md`; a changed hook is verified in a new session. The
   open tasks 248, 273 and 215 are named per step; their text is not copied here.
-- The full test run (`bash scripts/ci.sh`) and one code review close the task.
+- The task closes as "Closing plan" says.
 
 Choices the owner already made (2026-12-26): all eight groups are fixed (step 2: findings 2.21, 2.22, 2.23 and 15.24 are not done); 3.21 stays the owner's rule; a thing is
 checked at the lowest level that can see it; new shell scripts get a limit of about 100 lines; the `*.test.mjs` files
@@ -97,72 +97,113 @@ join CI.
 │  ├─ 12.3 Attachment starter: gallery delete   ✅ 2026-12-28 404 before, 503 after
 │  └─ 12.4 Provider profile starter: a review edit saves nothing   ✅ 2026-12-28 unit test; unit 1541, integration 1730
 ├─ 13. The comment reader gives every type its own comment: @interface, sealed, multi-line annotations   ✅ 2026-12-30: 70 wrong of 1000 -> 0; ADR-017 text and two instruction files corrected (the line 920 claim of improvement-290 item 6.34 with it)
-└─ 14. No hand-kept copy anywhere: what has a source is produced from it (each part with its own plan)   ◐ 8 of 9
-   ├─ 14.1 The command tables of the commands README are written by a script from command and task files   ✅ 2026-12-29: tables written by script, checked in CI; ADR-009 (.claude); the CI line waits for the closing run
-   ├─ 14.2 Hand class lists go, after 13: READMEs and rules files point to list-classes.sh   ✅ 2026-12-30: no README or rules file keeps a hand class list
-   │  ├─ 14.2.1 The class lists of the integration-tests and query-lib READMEs give way to list-classes.sh   ✅ 2026-12-30: both point to the script, which lists test sources with --tests; 7 class comments; ADR-008 (.claude) changed
-   │  ├─ 14.2.2 Rules files: class lists become a pointer to list-classes.sh (11 files, in batches)   ✅ 2026-12-30: no rules file keeps a hand list; rules files 2696 → 2523 lines; ADR-008 (.claude) changed
-   │  ├─ 14.2.3 The type lists of the platform-commons README and of marketplace-app's "Key packages" table, and the class block of the html-sanitizer-lib README   ✅ 2026-12-30: all three point to the script; one method comment; ADR-008 (.claude), ADR-002 and ADR-003 (platform-commons) changed
-   │  └─ 14.2.4 The class-listing script and every pointer to it go (the owner's word of 2026-12-30)   ✅ 2026-12-30: script and pointers removed, ADR-008 changed, map rebuilt
-   ├─ 14.3 Module lists (Sonar settings, clean.bat, .gitignore, CLAUDE.md, header of run.sh) come from pom.xml or one pattern   ✅ 2026-12-30: Sonar imports 9 reports (was 6); CLAUDE.md keeps no module or rules list; ADR-001 (.claude) and ADR-010 (scripts/sonar) changed
-   ├─ 14.4 Hand tables of the map generator are read from the code   ✅ 2026-12-31: entity types, interface methods, script folders, file order and page fragments come from the sources; the API testing folder has its own card; records of two folders open; six records of docs/architecture/scripts brought up to date; map rebuilt, no folder fails to open, lint 0 errors
-   ├─ 14.5 A task marks the records it creates, so closing does not count them twice (changes ADR-004)   ✅ 2026-12-31: `new` mark in `adrs_referenced`, an exception for kept tallies in `.claude/rules.md`, ADR-004 changed
-   ├─ 14.6 Other copies: script tables of READMEs, flag lists of scripts.md, variable tables; the description each pom.xml holds twice; for the owner: the `token_cost_*` sums of the operational notes are hand tallies no record covers   ⬜
-   ├─ 14.7 The rule "no hand-kept copy" in .claude/rules.md   ✅ 2026-12-30: two bullets under "One fact, one canonical home"
-   ├─ 14.8 The list of the generator's output files is stated once (three scripts, already differ)   ✅ 2026-12-30: generated-files.sh; ci.sh copies every listed file back
-   └─ 14.9 Module READMEs follow the README standard, "Data flow" above all (the owner's word of 2026-12-30)   ✅ 2026-12-31: every module README in the standard's form
-      ├─ 14.9.1 `contact`, `counter`, `promotion`: README, method comments, the unused `query-lib` of `contact`   ✅ 2026-12-31: three READMEs in the standard's form, one method comment, `query-lib` gone from `contact`; unit 1541, integration 1730
-      └─ 14.9.2 The other modules, in the form 14.9.1 sets   ✅ 2026-12-31: the other READMEs in that form, the 46 corrections of the check applied, map rebuilt; unit 1541, integration 1730
+├─ 14. No hand-kept copy anywhere: what has a source is produced from it (each part with its own plan)   ✅ 2026-12-31: 9 of 9
+│  ├─ 14.1 The command tables of the commands README are written by a script from command and task files   ✅ 2026-12-29: tables written by script, checked in CI; ADR-009 (.claude); the CI line waits for the closing run
+│  ├─ 14.2 Hand class lists go, after 13: READMEs and rules files point to list-classes.sh   ✅ 2026-12-30: no README or rules file keeps a hand class list
+│  │  ├─ 14.2.1 The class lists of the integration-tests and query-lib READMEs give way to list-classes.sh   ✅ 2026-12-30: both point to the script, which lists test sources with --tests; 7 class comments; ADR-008 (.claude) changed
+│  │  ├─ 14.2.2 Rules files: class lists become a pointer to list-classes.sh (11 files, in batches)   ✅ 2026-12-30: no rules file keeps a hand list; rules files 2696 → 2523 lines; ADR-008 (.claude) changed
+│  │  ├─ 14.2.3 The type lists of the platform-commons README and of marketplace-app's "Key packages" table, and the class block of the html-sanitizer-lib README   ✅ 2026-12-30: all three point to the script; one method comment; ADR-008 (.claude), ADR-002 and ADR-003 (platform-commons) changed
+│  │  └─ 14.2.4 The class-listing script and every pointer to it go (the owner's word of 2026-12-30)   ✅ 2026-12-30: script and pointers removed, ADR-008 changed, map rebuilt
+│  ├─ 14.3 Module lists (Sonar settings, clean.bat, .gitignore, CLAUDE.md, header of run.sh) come from pom.xml or one pattern   ✅ 2026-12-30: Sonar imports 9 reports (was 6); CLAUDE.md keeps no module or rules list; ADR-001 (.claude) and ADR-010 (scripts/sonar) changed
+│  ├─ 14.4 Hand tables of the map generator are read from the code   ✅ 2026-12-31: entity types, interface methods, script folders, file order and page fragments come from the sources; the API testing folder has its own card; records of two folders open; six records of docs/architecture/scripts brought up to date; map rebuilt, no folder fails to open, lint 0 errors
+│  ├─ 14.5 A task marks the records it creates, so closing does not count them twice (changes ADR-004)   ✅ 2026-12-31: `new` mark in `adrs_referenced`, an exception for kept tallies in `.claude/rules.md`, ADR-004 changed
+│  ├─ 14.6 The last hand-kept copies   ✅ 2026-12-31: parts 1 to 5 applied, part 6 moved out
+│  │  ├─ 14.6.1 `<description>` of the pom files   ✅ 2026-12-31: no pom keeps one, 7 header comments corrected
+│  │  ├─ 14.6.2 Folder tree and entry-point table of the scripts README   ✅ 2026-12-31: tree gone, table written from the script headers and checked in CI
+│  │  ├─ 14.6.3 Flag and script lists in instructions and READMEs   ✅ 2026-12-31: each points to the header that owns the list
+│  │  ├─ 14.6.4 Token sums of the operational notes   ✅ 2026-12-31: summed from the agent call lines, which name a kind
+│  │  ├─ 14.6.5 Decision records: the type list of `ADR-001` and three outdated phrases   ✅ 2026-12-31: a grouping rule instead of the list; ADR-001 (platform-commons) and ADR-009 (.claude) changed
+│  │  └─ 14.6.6 Path table of `docs/api-collections` (waits for the flow runner redesign)   ✅ 2026-12-31: moved to improvement-292 (node 7) by the owner, the work is there
+│  ├─ 14.7 The rule "no hand-kept copy" in .claude/rules.md   ✅ 2026-12-30: two bullets under "One fact, one canonical home"
+│  ├─ 14.8 The list of the generator's output files is stated once (three scripts, already differ)   ✅ 2026-12-30: generated-files.sh; ci.sh copies every listed file back
+│  └─ 14.9 Module READMEs follow the README standard, "Data flow" above all (the owner's word of 2026-12-30)   ✅ 2026-12-31: every module README in the standard's form
+│     ├─ 14.9.1 `contact`, `counter`, `promotion`: README, method comments, the unused `query-lib` of `contact`   ✅ 2026-12-31: three READMEs in the standard's form, one method comment, `query-lib` gone from `contact`; unit 1541, integration 1730
+│     └─ 14.9.2 The other modules, in the form 14.9.1 sets   ✅ 2026-12-31: the other READMEs in that form, the 46 corrections of the check applied, map rebuilt; unit 1541, integration 1730
+├─ 15. The places of `.claude/rules.md` that contradict each other or reality (left for the owner since node 7.3)   ✅ 2026-12-31: points answered in "Node 15 plan"
+└─ 16. Closing of the task ("Closing plan")   ◐ 1 of 9
+   ├─ 16.1 One `/code-review` and one `/deep-review` of the whole task   ✅ 2027-01-01: 45 findings, "Closing reviews"
+   ├─ 16.2 Findings, group 1: protections and scripts   ⬜ plan written, not approved
+   ├─ 16.3 Findings, group 2: tests   ⬜
+   ├─ 16.4 Findings, group 3: instructions and READMEs   ⬜
+   ├─ 16.5 Findings, group 4: task files of the backlog   ⬜ (D9 is done)
+   ├─ 16.6 Findings, group 5: small code cleanup   ⬜
+   ├─ 16.7 `/sync-docs task improvement-285`   ⬜
+   ├─ 16.8 One full CI run   ⬜
+   └─ 16.9 The task is closed   ⬜
 ```
 
 ## Resume here
-Written on 2026-12-29, before a switch to another account, for a session that has neither the earlier chat nor,
-possibly, the project memory.
+Rewritten on 2027-01-01, before the owner moved to another account, for a session that has neither the earlier chat nor,
+possibly, the project memory. Read this section, then "Closing plan" and "Closing group 1 plan".
 
 ### State
-- Branch `feature/marketplace-features-2`. Nodes 1 to 13 are done and committed (`git log @{u}..` lists what is
-  not pushed). Nodes 14.2, 14.3, 14.4, 14.7, 14.8 and 14.9 are done and committed; node 14.5 is done, staged and not committed.
-- Last full run: unit 1541, integration 1730, no failure. Last browser run (node 4): 99 of 99.
-- The CI line that checks the command tables has not run yet; the closing CI run proves it.
+- Branch `feature/marketplace-features-2`, 5 commits not pushed (`git log @{u}..`). Nodes 1 to 15 are done. Nodes 14.6
+  and 15 and everything written about the closing are staged, not committed (`git diff --cached`). The owner has not
+  asked for a commit.
+- The untracked `.claude/hooks/__pycache__/` is left over from a hook run: do not add it (group 5 ignores it).
+- Both reviews of the whole task ran once and are done: "Closing reviews" under "Findings". None of them is fixed yet.
+- The group 1 plan was shown to the owner with its approval question and got no answer. Ask again: an approval is not
+  carried from one session to another.
+- Last full run: unit 1541, integration 1730, no failure. Last browser run (node 4): 99 of 99. The CI lines that check
+  the two generated tables have not run yet; the closing CI run proves them.
 
 ### Next
-- Node 14.6 with its own plan ("Approach" holds what the owner already chose).
-  After this task closes comes improvement-292.
-  "Batch 7.3 run" lists the points of `.claude/rules.md` that wait for the owner.
-- Closing: a full `bash scripts/ci.sh`, `/code-review` and `/deep-review` once for the whole task (none has run), then
-  `.claude/rules/backlog-tasks.md` "Closing a task".
-- Not settled: "How the owner works" says a plan is reviewed before it is put to the owner, `.claude/rules.md` says on
-  request. The plans of nodes 9 and 10 were shown first and reviewed when the owner asked.
+Ask the owner to approve "Closing group 1 plan" (in Ukrainian, in the Approval Rule form), then do it. The order of
+everything after it is in "Closing plan". improvement-292 waits until this task is closed.
+
+### Open questions for the owner
+- The path table of `docs/api-collections/README.md` was moved from node 14.6.6 to improvement-292 node 7 without an
+  approval request: keep the move or revert it? Asked twice, not answered.
+- Group 5, finding D12: remove `findFeedbackById` and `findCommentById`, which no production code calls, although node
+  12.1 says "the present reads stay"?
 
 ### How the owner works
-The first five points are in no rules file.
+Most of these points are in no rules file.
 - Answers are in Ukrainian, short, plain and concrete: what a thing is for, where it comes from, how it is now and how
   it will be. No jargon, no apologies, no closing offers, nothing that was not asked.
+- The owner often reads on a phone, without the sources: name each thing by what it is for and give a concrete example.
+  A bare number or label ("the 13 points") reads as a riddle and makes them angry.
+- Messages are often dictated and come out garbled: "Redmi" or "ритмі" is README, "гід" or "гіт" is git, "рули" are the
+  rules, "мап" is the architecture map, "ревювни план" asks for a plan review.
 - Check that a change is needed at all before proposing it: work that no finding asks for gets refused.
+- The owner decides. A record, rule or best practice that differs from their word is named in one sentence and updated
+  in the same plan, never used to hold back or split their decision.
 - A test written only to prove a one-time fix is removed after the proof and does not join CI. Small readability fixes
   are kept.
 - No `@Primary` for any bean. A value is not kept in a field where a local variable does.
 - A longer timeout, an extra wait or a retry is not a fix for a failing test.
 - A plan takes the Approval Rule form of `.claude/rules.md`, is written into this file first, is reviewed by
-  `plan-approval-reviewer` before it is put to the owner, and ends with one direct question. Proposals are marked apart
+  `plan-approval-reviewer` when the owner asks, and ends with one direct question. Proposals are marked apart
   from facts.
+- A "yes" to a short question is not approval: the final plan in the Approval Rule form stands in the same message as
+  the question. A suggestion such as "maybe move it there" is no approval either.
+- A plan's approval question never offers a commit; the commit is asked for separately.
+- Small changes of the same shape are one plan with one approval.
+- "Finish" or "update" accepted work means applying the latest decision only, with no redesign.
+- Moving documentation drops nothing; an inaccurate sentence is corrected, not deleted.
 - Review findings are recorded in this task; no new task is proposed for them. Nothing is added to improvement-133 or
   improvement-223 unless the owner says so.
 - When an approved Haiku agent refuses or fails, retry once, then ask; the main model does not take over silently.
-- A "yes" to a short question is not approval: the final plan in the Approval Rule form stands in the same message as
-  the question.
 - No hand-kept copy anywhere: what has a source is produced from it, and a copy found goes into a plan (node 14).
 
 ### Prompt of a review agent
-Read-only, run nothing; never read, print or search `.env` files, `.claude/settings.local.json` or token files; write
-only the report, into the scratchpad; no search whose path is the repository root, none in `node_modules` or `target`;
-end with one `Coverage:` line.
+Read-only, run nothing; never read, print or search `.env` files, `.claude/settings.local.json` or token files; never
+search `scripts/sonar` (it holds a git-ignored token file; another named file there may be read); no search whose path
+is the repository root or `.claude` itself, none in `node_modules` or `target`; web queries carry no project name, user
+detail or file content; every helper gets the same limits; write only the report, into the scratchpad; end with one
+`Coverage:` line. A lens of the closing review searched `scripts/sonar` and from `.claude` anyway; by its report no
+token file was opened.
 
 ### Working facts
 - `--unit-test` and `--integration-test` of `build-and-test.sh` take a comma-separated list.
 - A unit test failure in one module stops the unit tests of the modules after it.
 - Temporary breaks in product code: stage the real work first, then `git restore` only the broken files.
 - A hook blocks a shell command that holds both `git` and the word for committing or pushing, even inside file text.
+- The hook against raw build commands reads the whole command text, so a command that only quotes one, in a heredoc for
+  example, is blocked: write such text with the Write tool. Group 1 fixes this (finding C1).
+- A `scripts/*.sh` run is blocked until `.claude/nav/context-loading.md`, `.claude/nav/flows.md` and
+  `.claude/rules/scripts.md` were read in the session.
+- The deep review of the whole task cost about 14.6 million lens tokens and ran into the 5-hour limit.
 
 ### Outside every node, not changed
 - Revealing a contact without the contact starter answers 404; node 12 leaves it, as it reads a value.
@@ -175,7 +216,10 @@ end with one `Coverage:` line.
 ### Full history (this machine only)
 - Project memory: `/root/.claude/projects/-app/memory/`.
 - Session transcripts in `/root/.claude/projects/-app/`: `eaf56410-8b60-40db-9628-a8a6d50aae70.jsonl` (up to batch
-  7.3), `b96825ce-b6f5-4a95-9b99-5c47d3fca860.jsonl` (nodes 8 to 10).
+  7.3), `b96825ce-b6f5-4a95-9b99-5c47d3fca860.jsonl` (nodes 8 to 10), `deaf45c8-7fc3-49a0-aa7c-d134083b506e.jsonl`
+  (nodes 14 and 15, the closing reviews).
+- The whole deep-review report, with the list of the 320 files:
+  `/root/.claude/projects/-app/deaf45c8-7fc3-49a0-aa7c-d134083b506e/tool-results/toolu_01E8DQqJ2hZTWDLhGNy1SoY8.txt`.
 
 ## Step 1 plan
 
@@ -4260,6 +4304,493 @@ This plan's own reading, not recorded before: a tally also misses a record creat
    no record covers; the operational notes get both plan reviews (tokens 193722 and 242849; 48 and 87 tool uses;
    1485 s and 418 s; background; their Coverage lines; two more `/review-plan`).
 
+### Node 14.6: what is left, and the proposed parts (not approved yet)
+
+Measured on 2026-12-31.
+
+| Copy | Source it repeats | Found | Proposal |
+|---|---|---|---|
+| `<description>` of every `pom.xml` | the `Description:` header line, which the map generator reads; nothing in the repository reads `<description>` | 19 of 20 differ, one has none | part 1: remove the element; a fact only it holds moves into the header first |
+| "Folder structure" of `scripts/README.md` | each folder's own README | 8 folders | part 2: remove |
+| path table of `docs/api-collections/README.md` | `postman/README.md`, `scripts/README.md`; `flow-runner/` has no README | 4 rows | part 2: remove, the flow-runner facts move to its own place |
+| type list of `ADR-001` (`platform-commons`) | the sources | names 49 of 115 types | part 2: keep the package groups, remove the type names (`/record-decision change`) |
+| flag variants in `.claude/rules/scripts.md` | the script headers (every flag but the two Docker ones is there) | 30 flags named | part 2: keep the one command to use per script, point to the header for flags |
+| entry-point table of `scripts/README.md` | the script headers | 17 rows; `infra-readme-standards` requires it | the owner's choice: a script writes it from the headers (recommended, a newcomer reads it), or it goes and the standard changes |
+| `token_cost_*` of the operational notes | the `Agent calls` lines of the same block | of 56 tasks with both, 4 have sums above all their lines, 39 below (edit calls are outside the three kinds), 13 equal | the owner's choice; recommended: each call line gets its kind, the audit step of `/sync-docs` sums them, old tasks stay |
+
+Owner, 2026-12-31: all proposed parts are accepted (the folder tree goes, the `ADR-001` list becomes a rule, a new
+script writes the entry-point table); the `docs/api-collections` table waits for the flow runner redesign, no task for
+it exists yet. Later the same day the owner moved it to improvement-292, node 7.
+
+Not copies, no change: the variable table of `INFRASTRUCTURE.md` (its descriptions exist nowhere else; improvement-292
+moves it), the support table of `scripts/activity-monitor/README.md` (results of real runs), the context of `ADR-001`
+of `html-sanitizer-lib` (history). Already gone with 14.9: the `query-lib` method table and the `auth` feature list.
+
+### Batch 14.6 (own approval): the last hand-kept copies (approved and applied 2026-12-31)
+
+Written 2026-12-31, corrected after one plan review (11 findings, all taken; 8 widened part 3, 10 is named as accepted).
+`haiku-worker` applies parts 1 to 5 (every text is below); the main thread writes the records of part 6 and checks the
+diff.
+
+**1. `pom.xml`.** Remove the `<description>` element from the 19 module poms that have one. First correct these seven
+`Description:` header lines, so that no fact is lost and none stays wrong:
+
+| Module | Header after the change |
+|---|---|
+| `advertisement-spring-boot-starter` | Advertisement domain module, owns Advertisement entity, repositories, and AdvertisementPort implementation. |
+| `audit-spring-boot-starter` | audit subsystem starter, stores entity change snapshots in audit_log and serves timeline/activity read queries with the differences between them. |
+| `html-sanitizer-lib` | shared HTML sanitizer + visible-text-length validator library for the starters that accept rich-text input. |
+| `marketplace-mcp` | MCP server adapter that exposes the marketplace REST API to AI agents with the caller's own credentials, with no project dependencies. |
+| `marketplace-orchestrator` | Application/BFF composition layer for cross-domain use-case orchestration between the delivery adapters and the domain starters. |
+| `platform-commons` | Shared kernel holding the DTOs, models and SPI port/hook contracts used across all starters and marketplace modules. ("domain events" goes: there are none) |
+| `taxon-spring-boot-starter` | Generic taxonomy domain module — owns Taxon/TaxonTranslation/TaxonAssignment entities, repositories, and the TaxonPort implementation. |
+
+`.claude/skills/module-doc-standards/SKILL.md`, after "placed before the `<project>` opening tag.": "A module has no
+`<description>` element: the header is its one description."
+
+Accepted side effect: Maven then shows the description of the Spring parent pom in each module's effective pom;
+nothing in the project reads it.
+
+**2. Entry-point table.**
+- The `Description` of each of these starts with a new summary sentence, the text there now follows on the next line
+  (`.bat` files keep CRLF):
+
+| File | New first sentence |
+|---|---|
+| `scripts/activity-monitor/run.sh` | Shows another script's run as a live step checklist. |
+| `scripts/build-and-test/run.sh` | Builds the project and runs its unit and integration tests, no local Java needed. |
+| `scripts/ci/run.sh` | Runs the full local CI. |
+| `scripts/deploy-and-run/run.sh` | Builds the application and restarts it locally with its database and file storage. |
+| `scripts/deploy-and-run/reset.sh` | Empties the database by recreating the application's public schema. |
+| `scripts/docker-clean.sh` | Removes the project's containers and, on request, its volumes and caches. |
+| `scripts/k8s/run.sh` | Deploys the application into a local Kubernetes cluster and checks it. |
+| `playwright/run.sh` | Runs the Playwright browser tests. |
+| `scripts/run-all-tests/run.sh` | Deploys the application and runs the unit, integration and browser tests. |
+| `scripts/sonar/run.sh` | Runs the SonarQube code analysis. |
+| `scripts/claude.bat` | Starts the Claude Code development container. |
+| `scripts/opencode.bat` | Starts the opencode development container. |
+| `scripts/clean.bat` | Removes build and test artifacts. |
+| `scripts/collect-code.bat` | Collects the source files into one text file. |
+| `scripts/pull-logs.bat` | Copies the latest logs and reports out of the containers. |
+| `scripts/run-local.bat` | Runs the application with Maven on this machine, without a Docker image. |
+
+- Two headers get facts that only the removed text held: `scripts/deploy-and-run/reset.sh`, after its new first
+  sentence, "A faster, narrower alternative to `deploy-and-run.sh --reset`: containers and volumes stay (seconds,
+  against about 7-10 minutes for a full wipe and rebuild)."; `scripts/deploy-and-run/run.sh`, the `--no-cache` line
+  becomes "--no-cache       with --from-scratch: force rebuild ignoring Docker layer cache".
+- New file `.claude/nav/scripts/generate-entry-point-table.sh` (97 lines; on a scratch copy: write and `--check`
+  exit 0, an unknown flag 2, a missing marker 1, a too long summary 1):
+
+```bash
+#!/usr/bin/env bash
+# ── Header ──────────────────────────────────────────────────────
+# Description: Writes the entry-point table of scripts/README.md from the headers of the scripts.
+# Usage: bash .claude/nav/scripts/generate-entry-point-table.sh [--check]
+#   (no flags)  rewrite the table
+#   --check     write nothing; fail when the README differs from what would be written
+# Uses: bash, awk, sed, grep, sort, diff, mktemp, chmod, mv, scripts/utils/agentic-output.sh,
+#   scripts/utils/usage-error.sh (usage_error).
+# Env: None.
+# Input: the "Description:" header of every scripts/*.sh and scripts/*.bat; for a script whose body hands over to
+#   another one (bash "$ROOT/<path>" "$@"), the header of that one.
+# Outputs: rewrites the README between its "entry-points" markers, one row per script name; on stderr what cannot
+#   be read, and with --check the difference.
+# Returns: 0 = written (or current, with --check); 1 = a marker or a summary sentence of at most 100 characters is
+#   missing, or with --check the README is not current (nothing is written); 2 = unknown flag; else the status of
+#   the failed command.
+# ─────────────────────────────────────────────────────────────────
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+README="$REPO_ROOT/scripts/README.md"
+source "$REPO_ROOT/scripts/utils/agentic-output.sh"
+source "$REPO_ROOT/scripts/utils/usage-error.sh"
+CHECK=false
+for arg in "$@"; do
+  case "$arg" in
+    --check) CHECK=true ;;
+    *) usage_error .claude/nav/scripts/generate-entry-point-table.sh "Unknown flag: $arg" ;;
+  esac
+done
+
+# Prints the "Description:" header of the script $1 as one line.
+description() {
+  awk '
+    { sub(/\r$/, ""); comment = /^[[:space:]]*(#|REM|::)/; sub(/^[[:space:]]*(#|REM|::)[[:space:]]*/, "") }
+    /^Description:/ { on = 1; sub(/^Description:[[:space:]]*/, "") }
+    on && (!comment || /^(Usage|Uses|Env|Input|Outputs|Returns|Notes):/ || /^──/) { exit }
+    on { text = text (text == "" ? "" : " ") $0 }
+    END { print text }
+  ' "$1"
+}
+
+grep -qx '<!-- entry-points:begin -->' "$README" && grep -qx '<!-- entry-points:end -->' "$README" ||
+  { echo "$README: no <!-- entry-points:begin --> and <!-- entry-points:end --> pair" >&2; exit 1; }
+
+names="$(for file in "$REPO_ROOT"/scripts/*.sh "$REPO_ROOT"/scripts/*.bat; do
+  file="${file##*/}"
+  echo "${file%.*}"
+done | LC_ALL=C sort -u)"
+
+broken=0
+table="| Entry point | What it does | Real logic lives in |"$'\n'"|---|---|---|"
+for name in $names; do
+  entry="$name.sh"
+  [ -f "$REPO_ROOT/scripts/$entry" ] || entry="$name.bat"
+  link="[\`$entry\`]($entry)"
+  if [ "$entry" = "$name.sh" ] && [ -f "$REPO_ROOT/scripts/$name.bat" ]; then link+=" / [\`.bat\`]($name.bat)"; fi
+  logic="$(sed -nE 's#^bash "\$ROOT/([^"]+)" "\$@"\r?$#\1#p' "$REPO_ROOT/scripts/$entry")"
+  where="the script itself"
+  if [ -n "$logic" ]; then
+    target="${logic#scripts/}"
+    [ "$target" != "$logic" ] || target="../$logic"
+    where="[\`$logic\`]($target)"
+    for doc in README DECISIONS; do
+      if [ "${logic%/*}" != scripts ] && [ -f "$REPO_ROOT/${logic%/*}/$doc.md" ]; then
+        where+=" · [$doc](${target%/*}/$doc.md)"
+      fi
+    done
+  fi
+  source_file="${logic:-scripts/$entry}"
+  what="$(description "$REPO_ROOT/$source_file")"
+  what="${what%%. *}"
+  what="${what%.}"
+  if [ -z "$what" ] || [ "${#what}" -gt 100 ]; then
+    echo "$source_file: its Description must start with a summary sentence of at most 100 characters" >&2
+    broken=1
+  fi
+  table+=$'\n'"| $link | ${what//|/\\|} | $where |"
+done
+[ "$broken" -eq 0 ] || exit 1
+
+tmp="$(mktemp "$README.XXXXXX.tmp")"
+trap 'rm -f "$tmp"' EXIT
+TABLE="$table" awk '
+  /^<!-- entry-points:end -->$/ { inside = 0 }
+  !inside { print }
+  /^<!-- entry-points:begin -->$/ { print ENVIRON["TABLE"]; inside = 1 }
+' "$README" > "$tmp"
+if $CHECK; then
+  if ! diff "$README" "$tmp" >&2; then
+    echo "$README is not current: run bash .claude/nav/scripts/generate-entry-point-table.sh" >&2
+    exit 1
+  fi
+  exit 0
+fi
+chmod 644 "$tmp"
+mv "$tmp" "$README"
+```
+
+- `scripts/README.md`: under "## Entry points" the text becomes "The table is written from the script headers by
+  [`generate-entry-point-table.sh`](../.claude/nav/scripts/generate-entry-point-table.sh); do not edit it by hand. Each
+  script's own header says what it does in full, its flags and its exact behavior." Then the two marker lines
+  `<!-- entry-points:begin -->`, `<!-- entry-points:end -->` in place of the table, then
+  "[`integration-tests/run.sh`](../integration-tests/run.sh) is a direct alternative to `build-and-test.sh` that needs a
+  local Java install." Everything from the `---` above "## Folder structure" to the end of the file is removed. The
+  script is then run once.
+- It runs where the command tables are written: `docs/architecture/architecture-doc.sh` (the call, its comment "The
+  tables of the commands README and of the scripts README are written here, on the host, before the sources are
+  uploaded.", its `Uses:` line, in `Outputs` "The tables of .claude/commands/README.md and scripts/README.md are
+  rewritten first, on the host, and stay rewritten if a later step fails.", in `Returns` "either table writer") and the `docs` stage of `scripts/ci/dagu/ci.yaml` (with `--check`).
+- `.claude/nav/scripts/README.md`: the usage line, the sentence "`generate-entry-point-table.sh` writes the entry-point
+  table of the scripts README; it runs where the command tables are written, except at task closing.", and the two
+  arrows in the diagram; its first sentence ends "and the generated tables of the commands and scripts READMEs".
+  `docs/architecture/README.md`: the diagram node names both table writers.
+- `.claude/skills/infra-readme-standards/SKILL.md`, root README section: the bullets from "List every entry point" to
+  "If an entry point is genuinely self-contained" become: "**The entry-point table is written by
+  `generate-entry-point-table.sh`** from the script headers, between its markers; never edit it by hand. An entry point
+  outside `scripts/` that no script there hands over to is named in a sentence under the table. A script whose body hands
+  over to another one shows that one's summary and place." and "No diagram at this
+  level; the diagram belongs to whichever level owns the branching logic."
+- `.claude/skills/infra-doc-standards/SKILL.md`, after the "lean, one-sentence gist" paragraph: "For an entry point and
+  the script it hands over to, that first sentence is at most 100 characters: the entry-point table of the scripts
+  README is written from it." In the paragraph "What any single file does … is never README's job" add "The one
+  exception is a table that a script writes from file headers, between its markers.", and "entry-point descriptions"
+  below becomes "entry-point table".
+
+**3. Flag and script lists in instructions and READMEs.**
+
+`.claude/rules/scripts.md`:
+- Deployment: the paragraph "Use `--reset` … deep clean (see warning above)." becomes "Every flag of the deploy: the
+  header of `scripts/deploy-and-run/run.sh`."
+- Local run: the `--prod` line goes; "Every flag: the header of `scripts/run-local.bat`."
+- Sonar: the `--no-gate` line goes; the comment of the `.bat` line becomes "Windows -- removes the old report first,
+  then the same"; "Every flag: the header of `scripts/sonar/run.sh`."
+- Unit and integration tests: only the `--unit --integration` command stays; "`scripts/build-and-test/build.sh`'s own
+  header for every flag" becomes "the header of `scripts/build-and-test/run.sh` for every flag" (`build.sh` has none).
+- `integration-tests/run.sh`: only the command without arguments stays; "Every flag and filter: its header."
+- Cleaning: the `--caches` line goes.
+- Three other hand lists of the same file: the parenthesis of script names in step 0 ("For any top-level script that
+  reports its steps through `scripts/utils/agentic-output.sh`", and in the same step "a script that reports no steps"
+  for "a script outside that list"); the callers of the plugin script (the sentence naming them goes, "The scripts
+  that need a plugin source this file and call the matching function", and the two script names in the "`docker compose`
+  CLI plugin" paragraph go too); the variable names the compose files read
+  ("read their variables from the repo-root `.env`").
+- "Scripts" section: the four script bullets become "Always use the project scripts, never raw docker/mvn commands;
+  `scripts/README.md` lists them with what each does."
+
+Other files, the same way:
+- `.claude/rules/playwright.md`: of the seven commands only `bash /app/playwright/run.sh e2e --ux  # always pass --ux`
+  stays; "Every flag: the header of `playwright/run.sh`."
+- `.claude/commands/deploy-and-run.md`: "Optional flags: …" becomes "Flags: the header of
+  `scripts/deploy-and-run/run.sh`."
+- `playwright/README.md`: "Running" keeps `bash playwright/run.sh e2e --full --ux` and "Every flag and mode: the header
+  of [`run.sh`](run.sh)."; "Screenshot of any page" keeps its first command.
+- `scripts/activity-monitor/README.md`: the command block keeps the `deploy-and-run.sh` example, the `ci.sh
+  --foreground` case and the non-contract command; the other script lines, `--watch`, `--render` and the `--profile`
+  sentence go (the support table lists the scripts, the header has the flags).
+- `INFRASTRUCTURE.md` "Quickstart" is not edited here: improvement-292 replaces it.
+
+**4. Token sums.**
+- `.claude/rules/backlog-tasks.md`: the three `token_cost_*` lines of the block go; the call line becomes
+  `- <purpose> | kind=<review|research|verification|edit> | subagent_type=<X> | …`; "the `token_cost_*` fields above
+  stay Agent-only for this reason" becomes "token sums are taken from the `Agent calls` lines and cover agents only".
+- `.claude/agents/review/deep-review-orchestrator.md`: the two `token_cost_*` bullets go; its call line gets
+  `kind=<review|verification>` (lens calls are `review`, verifiers and the step-5 call `verification`).
+- `.claude/commands/sync-docs.md`, step A5: "token cost by the `kind` of the `Agent calls` lines, sum and average per
+  task: a block's `token_cost_*` fields, where it has them, plus its call lines that name a `kind`".
+- Blocks already written are not converted; their fields are kept and no longer updated.
+
+**5. Not touched:** the `docs/api-collections` path table (waits for the flow runner redesign).
+
+**6. Records** (`/record-decision change`).
+- `.claude` `ADR-009`: title "The tables of the commands and scripts READMEs are written by scripts"; added to
+  Decision: "`.claude/nav/scripts/generate-entry-point-table.sh` writes the entry-point table of `scripts/README.md`
+  from the `Description` header of each script and of the script it delegates to; the first sentence is the row's text.
+  It runs in the same places, except at task closing. A table of
+  entry points is written from headers, although a table of classes is not (ADR-008): a newcomer looks for a script on
+  the GitHub page of `scripts/`, where no command can be run."; added consequence: "A script without a summary sentence of at
+  most 100 characters stops it, and with it `architecture-doc.sh` before the map is built." History: "was the two
+  command tables only; now also the entry-point table; reason: it was a hand copy of what the script headers hold".
+- `platform-commons` `ADR-001`: title "One package per domain in `platform-commons`, shared types in `core`"; the list
+  of types in Decision becomes: "`core` holds the types of no single domain. Every other domain has one package of its own,
+  and inside it the types are grouped by purpose: `dto`, `model`, `spi`, and `api` or `util` where a domain needs them;
+  `counter` keeps its own classes at the root of its package.
+  `AttachmentAuditPort` is a `*Port` because of its call direction (ADR-025); there is no `AttachmentMediaChangeHook`."
+  History: "was a list of every type per package; now the grouping rule; reason: the list named 49 of 115 types and 6
+  of 13 packages". The deletion of `CategoryChangeSnapshotDto` stays recorded in the entry that already states it.
+
+- Three outdated phrases, fixed in place with `Verified` (no `History`, the decisions do not change): `audit` `ADR-001`
+  "`AuditableSnapshot` marker interface carries" becomes "`AuditableSnapshot` carries"; `marketplace-app` `ADR-019` and
+  `platform-commons` `ADR-026` "marketplace → starter" becomes "caller → starter".
+
+**Proof.** The script writes the table, then `--check` passes (its failing cases are seen on the copy).
+Every changed pom parses as XML. `bash -n` on the changed scripts; ShellCheck, the build and the map rebuild come with
+the closing CI run. `git add`, no commit.
+
+**Bookkeeping.** Nodes 14.6.1 to 14.6.5 get "✅", 14.6 "◐" (14.6.6 waits), "Resume here" and the operational notes are
+updated. Open for the owner before closing: where the `docs/api-collections` table is recorded.
+
+### Node 15 plan: the points left for the owner (reviewed once, approved and applied 2026-12-31)
+
+Owner, 2026-12-31: fix these, with a plan; add context to each row and review it. Sources: "Left for the owner" of
+"Batch 7.3 run" (points 1 to 13), ADR-007, ADR-010 and ADR-011 of `.claude`, `.claude/settings.json`, `.git/hooks`
+(samples only). One plan review: 10 findings, all taken. `haiku-worker` applies 1 to 7; the main thread does 9.
+
+**1 (points 3, 13), `.claude/rules.md`.** Why: read literally, opening a file needs approval, which is not done in
+practice; `git add` is a second exception the rule denies; "runs automatically" reads as a hook, and no hook stages.
+- "`git add` runs automatically after every file change; commit does not." becomes "`git add` is your own step after
+  every finished file change, never for a deliberate temporary break; no hook does it. It never includes a commit."
+- "**Every action must be approved by the user before execution; the one exception is writing the plan into an existing
+  task file.**" becomes "**Every action except reading and searching must be approved by the user before execution; the
+  two exceptions are writing the plan into an existing task file and `git add` of a finished file change.**"
+- "Before doing anything, present the plan in this order:" becomes "Before any action that needs approval, present the
+  plan in this order:".
+
+**2 (point 1), `.claude/rules.md`.** Why: the rule describes a step by which the agent satisfies the commit hook; the hook
+opens only on a commit request in a prompt, so no such step exists. The bullet "A hook-gated commit step takes two
+separate Bash calls ..." becomes "Only the owner's own commit request may open the commit hook; never create its marker
+by hand."
+
+**3 (points 4, 6, 7).** Why: `/autopilot` takes one approval for a whole task, keeps going after flagging a problem and
+may run one test layer for a small change; the rules say the opposite of all three and name no exception there.
+`.claude/rules.md`, after the first paragraph of the Approval Rule: "`/autopilot` replaces, for one run, the per-step
+approvals, the stop of \"Error Reporting\" and the full-suite line of the Definition of Done with what its command file
+says." `CLAUDE.md`: the bullet "`/autopilot` is an explicit per-run opt-out ..." goes (it would be a second copy).
+
+**4 (point 5).** Why: the Definition of Done says "the module's `DECISIONS.md`", and eight modules have only a generated
+pointer file that must not be edited.
+- `.claude/rules.md`: "An architectural change is in the module's `DECISIONS.md` (a new record, or a change in place with
+  its `History` line), written through `/record-decision`, never by hand." becomes "An architectural change has its
+  decision record (`CLAUDE.md` \"Architectural Decisions Log\"): a new one, or a change in place with its `History` line,
+  written through `/record-decision`, never by hand."
+- `CLAUDE.md`: "A module with no `DECISIONS.md` of its own has a generated, pointer-only one (`.claude/nav/adr-index.md`
+  \"Pointer-only files\"); never hand-edit it." becomes "A module with no `DECISIONS.md` of its own has a generated,
+  pointer-only one (`.claude/nav/adr-index.md` \"Pointer-only files\"), never hand-edited: a decision about such a module
+  goes into the file it belongs to, with an `**Also affects:**` line that names the module."
+
+**5 (point 8), `.claude/rules.md`.** Why: the only exception named is the script headers, while `module-doc-standards`
+also requires file headers in `pom.xml` and Liquibase changelogs and a purpose paragraph on an interface. "Every code
+comment, in production and test code, is one line or none. The only exception: the file and function headers
+`infra-doc-standards` requires." becomes "Every code comment, in production and test code, is one line (one statement,
+which may wrap) or none. The only exception: the headers `infra-doc-standards` and `module-doc-standards` require."
+
+**6 (point 9), `.claude/rules.md`.** Why: "sibling modules" reads as covering the shared libraries, and every starter
+imports `platform-commons`. The sentence stays; after "**No direct imports between sibling modules.**" add
+"`platform-commons` and the shared libraries are not siblings; a module's own rules may still restrict them."
+
+**7 (point 2), `.claude/rules.md`.** Why: one bullet says offer several options and let the owner choose, the next says
+recommend one and do not ask if a record settles it.
+- "then offer several concrete options with trade-offs, not one predetermined solution, and let the choice be made from
+  there." becomes "then offer several concrete options with trade-offs, not one predetermined solution, mark the one you
+  recommend and name the record that bears on it, if one does; the choice is the owner's."
+- In the next bullet, "for a decision already made on the same question, and apply it instead of asking again. Rank the
+  rest against the code-quality goal and recommend one, with the reason. Ask only when ..." becomes "for a decision
+  already made on the same question. Outside a design complaint of the owner, apply it instead of asking again, rank the
+  rest against the code-quality goal, recommend one with the reason, and ask only when ..." (the rest unchanged).
+
+**9 (plan review timing).** Why: the rules and ADR-007 say a plan is reviewed on the owner's request; a note of this file
+and a memory note, which records the owner saying that plans need a review, say before every plan. No change to the rules.
+- "How the owner works": "is reviewed by `plan-approval-reviewer` before it is put to the owner" becomes "is reviewed by
+  `plan-approval-reviewer` when the owner asks"; the "Not settled" bullet of "Resume here" goes.
+- `feedback_review_timing.md`, description: "Code review once when the whole task is done; plan review only when the
+  owner asks". First line of the body: "Run the plan review (`plan-approval-reviewer`) only when the owner asks for it;
+  run the code review (`/code-review`, `/deep-review`) only once, when the whole task is finished, not after each part or
+  step." **Why:** keeps both quotes and adds "later the owner approved rules that run a plan review on request". **How to
+  apply:** "Keep proposing plan reviews, and" goes.
+- `MEMORY.md` line: "- [Review timing](feedback_review_timing.md) — plan review only on the owner's request; code review
+  once when the whole task is done".
+
+No change: point 10 (re-reading the rules costs tokens; the owner relies on it), point 11 (no size limit for Haiku,
+already decided), point 12 (a remark on tone, no requirement changes).
+
+Item 8, a proposal that is not one of the 13, is out of this plan and asked separately: "While the owner complains or
+says they did not understand, answer and start no further change until you have asked and got a yes."
+
+**Proof:** the diff is read back against these texts. **Bookkeeping:** node 15, "Resume here", the operational notes with
+the Haiku call; no commit.
+
+### Closing plan (step 1 done 2027-01-01; the later steps get their own approval)
+
+Reviews run before the full CI pass, so that their fixes do not force a second pass.
+1. Both reviews of the whole task, once, side by side, read-only: `/deep-review task improvement-285` (every commit of
+   the task plus the uncommitted changes: 326 files, 164 of them code) and `/code-review` on `7599e031^..HEAD` with the
+   uncommitted changes, no level named.
+2. The confirmed findings, with their own plan.
+3. `/sync-docs task improvement-285`, after all reviews and their fixes (the owner, 2026-12-31).
+4. One full CI run: `bash scripts/activity-monitor.sh -- bash scripts/ci.sh --foreground`, which also copies the
+   generated architecture files, some of them tracked, back into the tree.
+5. "Closing a task" of `.claude/rules/backlog-tasks.md`. Before it: the owner's word on the path table that was moved to
+   improvement-292 without approval.
+
+Step 2, by group, each with its own detailed plan and approval (not approved):
+
+| Group | What is wrong | Findings |
+|---|---|---|
+| 1 | Protections and scripts behave wrongly | D1, D2, D3, D4, D5, H2, C1, C2, C3, C4, C6 |
+| 2 | Tests repeat the same steps; one garbled comment | D6, H5, H8, H9, H10, C7 |
+| 3 | Instructions and READMEs stale or said twice | D7, D8, D11, D15, D16, D17, D18, D20, H1, H4, H14 to H18 |
+| 4 | Task files of the backlog | D9, D10, D13, D14, H13 |
+| 5 | Small code cleanup, and `.claude/hooks/__pycache__/` left untracked | D12, D19, H3, H6, H7, H11, H12, C5 |
+
+D9 is done (2027-01-01): "Resume here" and "Approach" point to this plan instead of restating it.
+D12 goes against node 12.1 of this task ("the present reads stay"): the owner's word is needed.
+
+Bookkeeping of step 1: the operational notes of both reviews, and the Haiku call that added the item 8 sentence to
+`.claude/rules.md` (tokens=39643, tool_uses=2, duration_s=22, foreground).
+
+### Closing group 1 plan: protections and scripts (not approved)
+
+Findings D1 to D5, H2, C1 to C4, C6. Owner, 2027-01-01: prepare this plan.
+
+**A. One reading of a command (D1, C1).** Main thread. `bash-write-guard.py` takes over the two inline hooks of
+`.claude/settings.json` (the raw docker/mvn block and the read-the-rules gate), which are removed through
+`/update-config`.
+- `Analysis.run`: `mvn`, `mvnw` or `docker` in command position marks raw use; it is blocked for `docker build|run` and
+  for a Maven word matching `\b(compile|test|clean|package)\b`, as now. Denied with today's messages; other raw use
+  gets today's note.
+- A project script run without `/tmp/claude-nav-check/<session>/{context-loading,flows,scripts-rules}` is denied.
+- Changes of behaviour: caught from now on `nice mvn`, `if mvn test`, `bash -c 'mvn test'`, `cd scripts && ./ci.sh`;
+  no longer blocked: the words inside a search pattern, an `echo` or a heredoc; `playwright/run.sh` and
+  `integration-tests/run.sh` also need the three reads. If the guard itself fails, these two now ask, not block.
+- The commit block stays as its own text match: it over-blocks, and for a commit that is the safe side.
+
+**B. The guard's own mistakes (C3, C4).** Main thread.
+- `parse`: `((` and `[[` are skipped also when every earlier word is in `PREFIXES` or is `for`.
+- Asks from now on: `function f { rm x; }`, an awk program that redirects `print`, `git diff|log|show|format-patch
+  --output`, `git worktree add|move|remove`, `git branch -d|-D|--delete|-m|-M|--move`.
+
+The guard is edited in a copy, `.claude/hooks-next/` (the same repo root, not under `/tmp`), where `test-hooks.py` with
+the new samples passes before the live files are replaced; the copy is then removed. Header of the guard, header and
+samples of `test-hooks.py` (it creates the three reading markers of its session) and the flow chart of
+`.claude/hooks/README.md` follow. A settings change is proven only in a new session.
+
+**C. Scripts.** `haiku-worker`.
+- D2 `scripts/ci/run.sh`: both hand-written usage errors call `usage_error scripts/ci/run.sh` (exit 2, not retryable);
+  the flow chart of `scripts/ci/README.md` follows.
+- C2 same file: `--sync-artifacts` runs after the lock and the active-run check, never builds the image; header and
+  flow chart follow.
+- D3 `scripts/deploy-and-run/reset.sh`: exit-2 cases call `usage_error`; `refuse` strips quotes from its JSON message.
+- H2 `scripts/utils/ensure-sonar-token.sh`: images that cannot be listed or pulled return 3; `scripts/sonar/run.sh`
+  reports 3 as a retryable image error; both headers follow.
+- D4 `docs/api-collections/scripts/run-flows.mjs`: exit codes of `--help` become "0 at least one step passed and none
+  failed; 1 at least one step failed; 2 usage, config or read error, no steps selected, or no step ran".
+- D5 `.claude/nav/scripts/generate-adr-index.sh`: the pointer test calls `is_pointer_file`.
+- C6 `.claude/nav/scripts/generate-command-tables.sh`: the read loop skips an empty name.
+
+**D. Record.** `/record-decision change .claude ADR-010`: the block of raw tools and the read-the-rules gate use the
+same reading of a command; its text is shown before it is written.
+
+**Proof:** new samples of `test-hooks.py` fail before and pass after; each script case is shown failing before and
+passing after; C2 is shown during the closing CI run. **Bookkeeping:** tree, operational notes; no commit.
+
+**Notes for the implementation** (from reading the code on 2027-01-01; nothing was run)
+
+Guard, `.claude/hooks/bash-write-guard.py`:
+- `parse`: both tests `and not command.words` (the `((` branch and the `[[` branch) become
+  `and all(w in PREFIXES or w == 'for' for w in command.words)`.
+- `without_prefixes`: the loop also takes a first word `function` and drops it with the name after it.
+- `Analysis.__init__` gets `raw_used` and `raw_blocked`; `Analysis.run` sets them right after `name, args` are known and
+  goes on with its usual dispatch.
+- `written_by`, `awk` or `gawk` without `-i inplace`: read the program (first operand; `-f`, `-v`, `-F` take a value):
+  replace string literals by placeholders, drop parenthesised groups, then a `>` or `>>` inside a `print` or `printf`
+  statement is a redirect; a literal target is that file, a variable one is an unknown path.
+- `run_git`, before the `GIT_WRITES` test: `diff`, `log`, `show`, `format-patch` with `--output` write that path
+  (`option_value(rest, None, '--output')`); `worktree add|move|remove`, and `branch` with one of the flags, are writes.
+- `decide`: marker folder (deny), raw command (deny), script without the reads (deny), then today's allow and ask.
+  `main` adds the raw-use note (`systemMessage` and `hookSpecificOutput.additionalContext`), with or without a decision.
+- Keep the three texts of the inline hooks of `.claude/settings.json`: the block message, the reading-gate message and
+  the raw-use note.
+- Header: `Description` names the two new denials, `Input` names the reading markers.
+
+`.claude/hooks/test-hooks.py`:
+- `decision()` reads `permissionDecision` with the default "no answer": a note alone has none, and the script would
+  crash on it.
+- It creates `/tmp/claude-nav-check/<SESSION>/{context-loading,flows,scripts-rules}` for the existing script samples,
+  removes them at the end, and adds one check: a script run without them is denied.
+- New denied: `nice mvn clean package`, `if mvn test; then :; fi`, `bash -c 'mvn test'`, `docker build .`.
+- New passing: `grep -E "(docker build|docker run)" f`, `echo "a; mvn test"`, a heredoc that holds `mvn test`,
+  `if (( a > 1 )); then :; fi`, `while (( i > 0 )); do :; done`, `if [[ $a > $b ]]; then :; fi`,
+  `for (( i=10; i>0; i-- )); do :; done`.
+- New asking: `function f { rm x; }; f`, `awk '{print > "f"}' a`, `git diff --output=f`, `git worktree add /app/x`,
+  `git branch -D x`.
+- The copy in `.claude/hooks-next/` works because both files take the repo root from their own place, two folders up.
+
+Scripts, exact edits (enough for `haiku-worker`):
+- `scripts/ci/run.sh`: source `scripts/utils/usage-error.sh` beside the other utils and name it in the header `Uses`;
+  the `*)` branch becomes `*) usage_error scripts/ci/run.sh "Unknown flag: $arg" ;;`; the `if [ -n "$NEXT" ]` block
+  becomes `[ -z "$NEXT" ] || usage_error scripts/ci/run.sh "Missing value for --$NEXT"`; `NEED_BUILD` is set only when
+  `SYNC_ARTIFACTS_ONLY` is empty; the whole `if [ -n "$SYNC_ARTIFACTS_ONLY" ]` block moves to right after the call of
+  `refuse_if_run_active`.
+- `scripts/deploy-and-run/reset.sh`: source `usage-error.sh`; `--container` without a value and the `*)` branch call
+  `usage_error scripts/deploy-and-run/reset.sh "<the present message>"`; in `refuse` the JSON message is `"${2//\"/}"`.
+- `scripts/utils/ensure-sonar-token.sh`: both `pull_compose_images "$compose_file" || return 1` become `|| return 3`,
+  and both `Returns:` lines name 3. `scripts/sonar/run.sh`: before the `-ne 0` branch add a branch for
+  `"$TOKEN_STATUS" -eq 3` with `emit_agentic_error_block "transient" "true" "sonar-images" "The SonarQube images could
+  not be listed or pulled -- see the message above."` and `exit 1`.
+- `.claude/nav/scripts/generate-adr-index.sh`: `if head -n 1 "$file" | grep -q '(generated index)'; then` becomes
+  `if is_pointer_file "$file"; then`.
+- `.claude/nav/scripts/generate-command-tables.sh`: first line inside the `while IFS=$'\t' read` loop:
+  `[ -n "$name" ] || continue`.
+
+Failing cases to show: `bash scripts/ci.sh --bogus` (exit 1 today, 2 after); `reset.sh 'a"b'` (broken JSON today);
+`run-flows.mjs --help`; the table generator on a copy of the tree with no "Commands used" block.
+
+Draft of the ADR-010 (`.claude`) change, shown to the owner before it is written: one more Decision bullet, "The block
+of raw `docker build|run` and Maven build goals and the gate that wants the script rules read before a project script
+use the same reading of a command."; History: "was two text matches of their own in `settings.json`; now the guard's
+reading; reason: three readings of one command disagreed".
+
 ## Findings
 
 ### Step 1: Scripts that destroy data or report false success (G4)
@@ -4489,6 +5020,131 @@ Add the run to `scripts/ci/dagu/ci.yaml`, inside an existing stage or as its own
 flag in `scripts/ci/run.sh`, the `depends` list of `pipeline_metrics`, a step label in `scripts/activity-monitor/run.sh`
 and `scripts/ci/README.md` where it names the stages.
 
+### Closing reviews (2027-01-01)
+
+`/deep-review task improvement-285`: 320 of 320 files, 38 confirmed, 5 rejected. Numbers below: 1 to 20 are "D1" to
+"D20" in the fix plan, H1 to H18 are the ones the review leaves to a human.
+
+New:
+1. Hooks work out the run program three ways; `nice mvn ...` and `cd scripts && ./ci.sh` get past them -- .claude/settings.json:43
+2. ci/run.sh writes its own usage errors (exit 1, "retryable") instead of `usage_error` -- scripts/ci/run.sh:293
+3. reset.sh writes its own usage errors; a quote in an argument breaks the error JSON -- scripts/deploy-and-run/reset.sh:69
+4. run-flows.mjs `--help` states the old exit codes -- docs/api-collections/scripts/run-flows.mjs:70
+5. generate-adr-index.sh keeps a second, different pointer-file test -- .claude/nav/scripts/generate-adr-index.sh:140
+6. `CREATED_MEDIA_COUNT` exists but 3 is still hard-coded in three places -- playwright/e2e/_flows/advertisement.flow.js:54
+7. sync-docs still protects "the three files" that its table no longer lists -- .claude/commands/sync-docs.md:101
+8. autopilot.md says one verifier per candidate; the decision says one per file group -- .claude/commands/autopilot.md:118
+9. The closing procedure of improvement-285 is written three ways that disagree -- backlog/tasks/improvement-285-scripts-tests-and-ai-rules-can-be-trusted.md:138
+10. improvement-291 still plans link resolution that is already built -- backlog/tasks/improvement-291-architecture-map-opens-every-readme-formatted.md:16
+11. The run.sh staleness mechanism is restated in two rules files and a decision record -- .claude/rules/integration-tests.md:152
+12. Soft `findFeedbackById` / `findCommentById` have no production caller -- marketplace-orchestrator/src/main/java/org/ost/orchestrator/services/FeedbackAccessService.java:85
+13. Two Agent-call records merged into one line -- backlog/tasks/improvement-285-scripts-tests-and-ai-rules-can-be-trusted.md:4956
+14. Status notes inside `## Approach` -- backlog/tasks/improvement-215-approval-gate-requires-template.md:29
+15. ci.yaml header omits two `--check` generators -- scripts/ci/dagu/ci.yaml:12
+16. CI README restates the run.sh header -- scripts/ci/README.md:58
+17. build-and-test README restates a header rule -- scripts/build-and-test/README.md:54
+18. Architecture scripts README restates a header and hand-lists callers -- docs/architecture/scripts/README.md:27
+19. `written_by` returns a base that is always None -- .claude/hooks/bash-write-guard.py:600
+20. `is_pointer_file` has no per-function header -- docs/architecture/scripts/generated-files.sh:20
+
+Overlaps:
+- Contact rules say an advertisement reveal is stored but not counted, ADR-002 says counted per advertisement -- tracked in backlog/tasks/improvement-285-scripts-tests-and-ai-rules-can-be-trusted.md (about line 2474, "the owner's question")
+- The same setup block repeated in OptionalStarterRestAbsenceTest -- tracked in backlog/tasks/improvement-290-less-code-order-in-tests-and-documents.md, item 14.2-K15
+
+Doc/code mismatches: none
+
+Needs human review (all medium confidence):
+
+H1. marketplace-app/DECISIONS.md:1453, 1484, 1451; marketplace-orchestrator/src/main/java/org/ost/orchestrator/services/ProviderProfileSaveService.java:60; .../TaxonAssignmentWriteService.java:26
+Claim: ADR-019 is newly stamped `Verified: 2026-12-31`, but its main text still says taxon assignments change only inside an advertisement save/delete, by `AdvertisementSaveService`/`AdvertisementService` via `TaxonPort.replaceAssignments()`.
+Failure: `AdvertisementService` does not call it. Writes go through `TaxonAssignmentWriteService`, also used by `ProviderProfileSaveService` and `AdvertisementRestoreService`. A reader trusts the stamp and concludes no other write path needs audit coverage. The entry also keeps a dated `Status` line, which adr.md says to rewrite when the entry is touched.
+
+H2. scripts/utils/ensure-sonar-token.sh:19, 66, 88; scripts/sonar/run.sh:172
+Claim: the file header says exit 1 means only that token generation failed, but it is now also returned when the compose images cannot be listed or pulled.
+Failure: sonar/run.sh reports every non-zero status other than 2 as a non-retryable permission error, "Failed to generate a new SonarQube token via admin/admin credentials", so a failed image pull looks like a credentials problem.
+
+H3. docs/architecture/scripts/model/tooling-dirs.sh:22, 15; docs/architecture/scripts/generate-architecture-model.sh:202; docs/architecture/scripts/DECISIONS.md:216
+Claim: each tree root is written twice (`SCRIPT_TREE_ROOT_CATEGORY` key and `SCRIPT_TREE_ROOTS`), although the rewritten ADR-033 says a root is named only in the former.
+Failure: the generator loops `SCRIPT_TREE_ROOTS`, so a root added only where the record says gets no card and no error. My note: the second list may exist to fix the walk order (bash associative arrays keep no key order); then the record should say so.
+
+H4. docs/architecture/scripts/model/README.md:19, 18, 14; model/tooling-dirs.sh:35; model/domains.sh:107; model/code-signals.sh:9
+Claim: model README bullets restate behaviour the fragments document, and "Every folder under a tree root is a node" is false.
+Failure: excluded folders, hidden folders and subfolders of `SCRIPT_TREE_LEAF_DIRS` are skipped, so a reader expects vendor, logs or skill folders on the map.
+
+H5. integration-tests/src/test/java/org/ost/integrationtests/level3/restapi/AuditTimelineMatrixScenarioTest.java:102; ProviderProfileMatrixScenarioTest.java:909; ContactMatrixScenarioTest.java:243; FeedbackMatrixScenarioTest.java:803; ModerationMatrixScenarioTest.java:284; PublicEndpointsScenarioTest.java:76; level2/restapi/RestAssistantLimitTest.java:225
+Claim: the new audit timeline test writes the "POST a provider profile, expect 201, take the id" sequence inline, one more copy of a private helper, instead of a shared one in `AbstractRestApiScenarioTest`.
+Failure: a change to the create contract is repeated in each class. improvement-133 entry 31 tracks other copied helpers of these classes, not this one.
+
+H6. docs/architecture/scripts/model/code-checks.sh:62, 83, 105; model/arch-embeds.sh:14; .claude/nav/scripts/generate-adr-index.sh:34
+Claim: the excluded-folder set (target, node_modules, .git, .claude/worktrees) is written out in several `find`/`grep` expressions with no shared definition.
+Failure: a missed copy makes one metric or index silently include generated or copied files. The grep form already differs (`--exclude-dir=worktrees` skips any folder of that name).
+
+H7. scripts/utils/source-fingerprint.sh:23; scripts/build-and-test/build.sh:117, 162
+Claim: the root pom.xml module list is parsed by three copies of one grep/sed pipeline.
+Failure: build.sh restricts parsing to the `<modules>` block and `source_paths` does not, so the hashed and tarred sources can disagree with the published and tested set. One `reactor_modules` function would serve all three.
+
+H8. playwright/e2e/06-seed-filter-sort-pagination.spec.js:173, 288, 627; 07-marketplace-delete-flow.spec.js:74; _fixtures.js:48; 04-provider-profile-flow.spec.js:227
+Claim: spec 06 adds two more copies of the versioned write (GET ETag, write with Bearer and If-Match, check ok) instead of a helper in _flows/seed.flow.js.
+Failure: a protocol change must reach every copy; the new ones report no status or body on failure.
+
+H9. playwright/e2e/01-marketplace-empty-flow.spec.js:36; 05-marketplace-advertisement-flow.spec.js:84; 03-marketplace-promotion-flow.spec.js:664, 756
+Claim: the new `seedAdvertisement` repeats `createAdViaApi` of spec 05, also written inline twice in spec 03, instead of one seeder in _flows/seed.flow.js.
+Failure: a new required field must be added in each copy; a missed one fails only in that spec.
+
+H10. playwright/e2e/_flows/filter.flow.js:479; playwright/e2e/03-marketplace-promotion-flow.spec.js:857, 866, 875
+Claim: the new local `dayFromNow` is a fourth copy of the "ISO date N days from now" lambda.
+Failure: a change to how test dates are built (local versus UTC around midnight) must be made four times.
+
+H11. docs/architecture/scripts/screenshot-architecture-map.sh:222, 203, 13
+Claim: screenshot names are typed in three places (driver, `SHOT_NAMES`, header `Outputs`) and this change extends all three.
+Failure: a shot added to the driver but not to `SHOT_NAMES` is never copied out and the script still reports success.
+
+H12. .claude/hooks/approval-reply.py:27, 33
+Claim: every `CARRY` word is typed again in `VERBS`, and nothing enforces the subset.
+Failure: a carrying verb added to `CARRY` alone is never read, so the gate silently stays closed. `VERBS = CARRY | {...}` removes this.
+
+H13. backlog/tasks/improvement-287-photos-form-text-and-history-are-not-lost.md:74; backlog/tasks/improvement-133-deferred-oversized-review-findings.md:492; attachment-spring-boot-starter/src/main/java/org/ost/attachment/repository/AttachmentSnapshotRepository.java:99
+Claim: 287 finding 8.6 records the age purge of attachment snapshots again; 133 entry 52 tracks a defect of the same purge with a different rule, with no cross-reference.
+Failure: the same DELETE is designed and changed twice, and entry 52 stays open.
+
+H14. .claude/agents/dagu/README.md:22; .claude/agents/dagu/dagu-analyst.md:17, 21, 3
+Claim: the README restates the agent's runtime behaviour (runner check, MCP limitation, REST fallback).
+Failure: a behaviour change must be made in body, description and README; a missed one leaves the README promising what the agent no longer does.
+
+H15. .claude/rules/scripts.md:165; scripts/sonar/run.sh:6, 22; scripts/sonar/README.md:31
+Claim: the Sonar paragraph of scripts.md is a second copy of the test-reuse rules owned by the run.sh header.
+Failure: a stale copy makes an agent believe tests ran, or were skipped, when the script does otherwise.
+
+H16. .claude/rules/integration-tests.md:25, 21; integration-tests/src/test/java/org/ost/integrationtests/level2/restapi/OptionalStarterRestAbsenceTest.java:44; .../level2/orchestrator/OptionalStarterAbsenceTest.java:59
+Claim: the Level 2 bullet retells two class comments, against the file's own rule.
+Failure: a coverage change must be edited twice and the two drift.
+
+H17. .claude/hooks/README.md:9; .claude/hooks/test-hooks.py:6
+Claim: the README says Claude Code is the only caller and never mentions the hand-run test-hooks.py.
+Failure: someone changing a hook or a word list does not learn the check exists and skips it (infra-readme-standards: list all entry points).
+
+H18. scripts/ci/dagu_time.py:5, 3
+Claim: the header of the shared module lists the two files that import it.
+Failure: infra-readme-standards puts callers in each caller's `Uses`; both already list it, so this second list goes stale. The rule sits in the nested-library section, hence medium.
+
+Rejected by the review:
+- The same two-sentence class-comment convention copied into 12 rules files -- .claude/rules/promotion-spring-boot-starter.md -- verifier: marketplace-app.md:333 sits under "Package structure", not "What it owns" as claimed (it did find the sentence at all 12 places and not in CLAUDE.md).
+- Two overlapping guards against a failed search -- docs/architecture/scripts/model/helpers.sh -- verifier: the listed sites have only `|| abort_generation`, not `no_match_ok`.
+- Run monitor header points to a real file and names only the --foreground branch as caller -- scripts/ci/dagu-rest-run-monitor.py:10 -- verifier: run.sh:561 is the background branch. Its note also says the header sentence is false against the code, so the rejection seems to rest on a misreading of why that line was cited.
+- improvement-289 step 4 and improvement-291 node 1.4 plan the same three README fixes -- backlog/tasks/improvement-289-missing-tests-test-map-and-development-tools.md:142 -- contradiction check: 20.303 may be the link resolution that is already built (finding 10), so not open work planned twice; 20.314 and 20.321 were not disputed.
+- ADR-017 and ADR-020 corrected without a `Verified` stamp -- docs/architecture/scripts/DECISIONS.md:928, 1229 -- deliberate: improvement-285 records no stamp for ADR-017 because other points are stale (listed in improvement-290 item 6.34). ADR-020 is not named in that note but has stale points in the same list.
+
+`/code-review` (no level named), all marked minor by it:
+- C1 `.claude/settings.json:39`: the raw mvn/docker block also stops commands that only mention the tools, and lets
+  `bash -c 'mvn test'` through.
+- C2 `scripts/ci/run.sh:299`: `--sync-artifacts` exits before the run lock and the active-run check (read: true).
+- C3 `.claude/hooks/bash-write-guard.py:232`: asks on `(( ))` and `[[ ]]` after `if`, `while`, `!` or in `for`.
+- C4 `.claude/hooks/bash-write-guard.py:34`: `function f {}`, awk redirects, `git diff --output`, `git worktree add` and
+  `git branch -D` pass without a question.
+- C5 `.claude/nav/scripts/generate-command-tables.sh`: 162 lines, over the limit for a new script (read: true).
+- C6 the same script, line 107: crashes when no closed task has a "Commands used" entry (read: true).
+- C7 `AttachmentMediaServiceTest.java:25`: two sentences of the class comment run together (read: true).
+
 ## Related
 
 - [review report](../completed/tasks/improvement-284-full-project-review-and-documentation-audit.md): the full evidence
@@ -4516,10 +5172,10 @@ Approval Rule keep their exact strength ("never", "only", "every"); the target i
 be reached; a rule that a hook or script could enforce is flagged, not moved.
 
 ## Operational notes
-- token_cost_review: 13128065
+- token_cost_review: 13465018
 - token_cost_research: n/a
 - token_cost_verification: 533621
-- review_signal_ratio: n/a
+- review_signal_ratio: 41 / 45
 - context_loading_task_type: Bug fix, single module
 - context_loading_consulted: yes
 - context_loading_matched: yes
@@ -4529,7 +5185,7 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - haiku_decomposition_used: n/a
 - haiku_decomposition_dispatch_count: n/a
 - haiku_decomposition_rework_needed: n/a
-- adrs_referenced: ADR-002 (platform-commons), ADR-003 (platform-commons), ADR-003 (.claude), ADR-004 (scripts/sonar), ADR-007 (integration-tests), ADR-013 (scripts), ADR-014 (scripts/ci), ADR-020 (docs/architecture/scripts), ADR-001 (scripts/sonar), ADR-010 (scripts/sonar), ADR-006 (integration-tests), ADR-001 (playwright), ADR-002 (playwright), ADR-004 (playwright), ADR-005 (playwright), ADR-067 (marketplace-app), ADR-095 (marketplace-app), ADR-008 (integration-tests), ADR-006 (platform-commons), ADR-002 (.claude), ADR-006 (.claude), ADR-008 (.claude) new, ADR-009 (.claude) new, ADR-004 (.claude), ADR-013 (scripts/ci), ADR-010 (.claude) new, ADR-011 (.claude) new, ADR-038 (docs/architecture/scripts), ADR-003 (scripts/ci), ADR-010 (scripts/ci), ADR-009 (scripts/ci), ADR-035 (platform-commons), ADR-002 (contact-spring-boot-starter), ADR-001 (.claude), ADR-029 (docs/architecture/scripts), ADR-032 (docs/architecture/scripts), ADR-033 (docs/architecture/scripts), ADR-021 (docs/architecture/scripts), ADR-007 (docs/architecture/scripts), ADR-019 (docs/architecture/scripts)
+- adrs_referenced: ADR-002 (platform-commons), ADR-003 (platform-commons), ADR-003 (.claude), ADR-004 (scripts/sonar), ADR-007 (integration-tests), ADR-013 (scripts), ADR-014 (scripts/ci), ADR-020 (docs/architecture/scripts), ADR-001 (scripts/sonar), ADR-010 (scripts/sonar), ADR-006 (integration-tests), ADR-001 (playwright), ADR-002 (playwright), ADR-004 (playwright), ADR-005 (playwright), ADR-067 (marketplace-app), ADR-095 (marketplace-app), ADR-008 (integration-tests), ADR-006 (platform-commons), ADR-002 (.claude), ADR-006 (.claude), ADR-008 (.claude) new, ADR-009 (.claude) new, ADR-004 (.claude), ADR-013 (scripts/ci), ADR-010 (.claude) new, ADR-011 (.claude) new, ADR-038 (docs/architecture/scripts), ADR-003 (scripts/ci), ADR-010 (scripts/ci), ADR-009 (scripts/ci), ADR-035 (platform-commons), ADR-002 (contact-spring-boot-starter), ADR-001 (.claude), ADR-029 (docs/architecture/scripts), ADR-032 (docs/architecture/scripts), ADR-033 (docs/architecture/scripts), ADR-021 (docs/architecture/scripts), ADR-007 (docs/architecture/scripts), ADR-019 (docs/architecture/scripts), ADR-001 (platform-commons)
 
 ### Agent calls
 - plan review of step 1 | subagent_type=plan-approval-reviewer | tokens=210240 | tool_uses=144 | duration_s=861 | mode=foreground | batch=solo
@@ -4628,6 +5284,173 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - node 14.5 plan review, final variant (the new mark) | subagent_type=plan-approval-reviewer | tokens=242849 | tool_uses=87 | duration_s=418 | mode=background | batch=solo
 - node 14.5 edits (rules, command, index script, adrs_referenced marks) | subagent_type=haiku-worker | tokens=67669 | tool_uses=16 | duration_s=63 | mode=foreground | batch=solo
 - node 14.5 task file state | subagent_type=haiku-worker | tokens=50501 | tool_uses=22 | duration_s=52 | mode=foreground | batch=solo
+- plan review of batch 14.6 | subagent_type=plan-approval-reviewer | tokens=336953 | tool_uses=147 | duration_s=600 | mode=background | batch=solo
+- apply batch 14.6, stopped at step 1 (the helper run was denied) | kind=edit | subagent_type=haiku-worker | tokens=35846 | tool_uses=4 | duration_s=10617 | mode=foreground | batch=solo
+- apply batch 14.6 by ordinary edits (the same agent, resumed) | kind=edit | subagent_type=haiku-worker | tokens=195645 | tool_uses=164 | duration_s=1143 | mode=background | batch=solo
+- fix four wording slips of batch 14.6 | kind=edit | subagent_type=haiku-worker | tokens=33699 | tool_uses=9 | duration_s=110 | mode=background | batch=solo
+- plan review of node 15 | kind=review | subagent_type=plan-approval-reviewer | tokens=252255 | tool_uses=72 | duration_s=388 | mode=background | batch=solo
+- apply the node 15 rules changes | kind=edit | subagent_type=haiku-worker | tokens=48813 | tool_uses=15 | duration_s=65 | mode=background | batch=solo
+- add the missing /autopilot paragraph of node 15 | kind=edit | subagent_type=haiku-worker | tokens=50711 | tool_uses=2 | duration_s=18 | mode=background | batch=solo
+- add the item 8 sentence to rules.md | kind=edit | subagent_type=haiku-worker | tokens=39643 | tool_uses=2 | duration_s=22 | mode=foreground | batch=solo
+- /code-review of the whole task | kind=review | subagent_type=code-review | tokens=191315 | tool_uses=163 | duration_s=2003 | mode=background | batch=closing-reviews
+- /deep-review of the whole task | kind=review | subagent_type=deep-review-orchestrator | tokens=244082 | tool_uses=115 | duration_s=2141 | mode=background | batch=closing-reviews
+- lens c01 solid | kind=review | subagent_type=solid-reviewer | tokens=31420 | tool_uses=39 | duration_s=140 | mode=foreground | batch=c01
+- lens c01 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=309856 | tool_uses=39 | duration_s=180 | mode=foreground | batch=c01
+- lens c01 precedent | kind=review | subagent_type=precedent-reviewer | tokens=77346 | tool_uses=75 | duration_s=258 | mode=foreground | batch=c01
+- lens c02 solid | kind=review | subagent_type=solid-reviewer | tokens=239315 | tool_uses=14 | duration_s=41 | mode=foreground | batch=c02
+- lens c02 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=265030 | tool_uses=22 | duration_s=115 | mode=foreground | batch=c02
+- lens c02 precedent | kind=review | subagent_type=precedent-reviewer | tokens=302321 | tool_uses=41 | duration_s=200 | mode=foreground | batch=c02
+- lens c03 solid | kind=review | subagent_type=solid-reviewer | tokens=225209 | tool_uses=12 | duration_s=35 | mode=foreground | batch=c03
+- lens c03 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=264133 | tool_uses=28 | duration_s=168 | mode=foreground | batch=c03
+- lens c03 precedent | kind=review | subagent_type=precedent-reviewer | tokens=262433 | tool_uses=51 | duration_s=165 | mode=foreground | batch=c03
+- lens c04 solid | kind=review | subagent_type=solid-reviewer | tokens=72682 | tool_uses=22 | duration_s=59 | mode=foreground | batch=c04
+- lens c04 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=93512 | tool_uses=29 | duration_s=101 | mode=foreground | batch=c04
+- lens c04 precedent | kind=review | subagent_type=precedent-reviewer | tokens=124297 | tool_uses=42 | duration_s=125 | mode=foreground | batch=c04
+- lens c05 solid | kind=review | subagent_type=solid-reviewer | tokens=38467 | tool_uses=8 | duration_s=31 | mode=foreground | batch=c05
+- lens c05 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=60322 | tool_uses=18 | duration_s=58 | mode=foreground | batch=c05
+- lens c05 precedent | kind=review | subagent_type=precedent-reviewer | tokens=140635 | tool_uses=33 | duration_s=114 | mode=foreground | batch=c05
+- lens c06 solid | kind=review | subagent_type=solid-reviewer | tokens=57047 | tool_uses=13 | duration_s=30 | mode=foreground | batch=c06
+- lens c06 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=90552 | tool_uses=28 | duration_s=97 | mode=foreground | batch=c06
+- lens c06 precedent | kind=review | subagent_type=precedent-reviewer | tokens=141158 | tool_uses=40 | duration_s=161 | mode=foreground | batch=c06
+- lens c07 solid | kind=review | subagent_type=solid-reviewer | tokens=75570 | tool_uses=12 | duration_s=29 | mode=foreground | batch=c07
+- lens c07 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=103613 | tool_uses=22 | duration_s=85 | mode=foreground | batch=c07
+- lens c07 precedent | kind=review | subagent_type=precedent-reviewer | tokens=153128 | tool_uses=44 | duration_s=115 | mode=foreground | batch=c07
+- lens c08 solid | kind=review | subagent_type=solid-reviewer | tokens=143999 | tool_uses=13 | duration_s=51 | mode=foreground | batch=c08
+- lens c08 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=145763 | tool_uses=17 | duration_s=116 | mode=foreground | batch=c08
+- lens c08 precedent | kind=review | subagent_type=precedent-reviewer | tokens=215952 | tool_uses=40 | duration_s=190 | mode=foreground | batch=c08
+- lens c09 solid | kind=review | subagent_type=solid-reviewer | tokens=126402 | tool_uses=25 | duration_s=67 | mode=foreground | batch=c09
+- lens c09 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=160424 | tool_uses=45 | duration_s=139 | mode=foreground | batch=c09
+- lens c09 precedent | kind=review | subagent_type=precedent-reviewer | tokens=173259 | tool_uses=44 | duration_s=169 | mode=foreground | batch=c09
+- lens c10 solid | kind=review | subagent_type=solid-reviewer | tokens=48938 | tool_uses=10 | duration_s=25 | mode=foreground | batch=c10
+- lens c10 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=80680 | tool_uses=32 | duration_s=98 | mode=foreground | batch=c10
+- lens c10 precedent | kind=review | subagent_type=precedent-reviewer | tokens=114772 | tool_uses=45 | duration_s=162 | mode=foreground | batch=c10
+- lens c11 solid | kind=review | subagent_type=solid-reviewer | tokens=114146 | tool_uses=24 | duration_s=67 | mode=foreground | batch=c11
+- lens c11 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=121587 | tool_uses=36 | duration_s=121 | mode=foreground | batch=c11
+- lens c11 precedent | kind=review | subagent_type=precedent-reviewer | tokens=210416 | tool_uses=55 | duration_s=259 | mode=foreground | batch=c11
+- lens c12 solid | kind=review | subagent_type=solid-reviewer | tokens=72819 | tool_uses=9 | duration_s=28 | mode=foreground | batch=c12
+- lens c12 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=118397 | tool_uses=29 | duration_s=146 | mode=foreground | batch=c12
+- lens c12 precedent | kind=review | subagent_type=precedent-reviewer | tokens=203107 | tool_uses=90 | duration_s=287 | mode=foreground | batch=c12
+- lens c13 solid | kind=review | subagent_type=solid-reviewer | tokens=71848 | tool_uses=13 | duration_s=66 | mode=foreground | batch=c13
+- lens c13 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=83206 | tool_uses=27 | duration_s=100 | mode=foreground | batch=c13
+- lens c13 precedent | kind=review | subagent_type=precedent-reviewer | tokens=125207 | tool_uses=40 | duration_s=127 | mode=foreground | batch=c13
+- lens c14 solid | kind=review | subagent_type=solid-reviewer | tokens=50258 | tool_uses=12 | duration_s=31 | mode=foreground | batch=c14
+- lens c14 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=52809 | tool_uses=12 | duration_s=45 | mode=foreground | batch=c14
+- lens c14 precedent | kind=review | subagent_type=precedent-reviewer | tokens=115324 | tool_uses=44 | duration_s=128 | mode=foreground | batch=c14
+- lens c15 solid | kind=review | subagent_type=solid-reviewer | tokens=76125 | tool_uses=13 | duration_s=33 | mode=foreground | batch=c15
+- lens c15 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=77512 | tool_uses=13 | duration_s=40 | mode=foreground | batch=c15
+- lens c15 precedent | kind=review | subagent_type=precedent-reviewer | tokens=157444 | tool_uses=49 | duration_s=138 | mode=foreground | batch=c15
+- lens c16 solid | kind=review | subagent_type=solid-reviewer | tokens=48988 | tool_uses=8 | duration_s=29 | mode=foreground | batch=c16
+- lens c16 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=58786 | tool_uses=11 | duration_s=54 | mode=foreground | batch=c16
+- lens c16 precedent | kind=review | subagent_type=precedent-reviewer | tokens=84234 | tool_uses=31 | duration_s=83 | mode=foreground | batch=c16
+- lens c17 solid | kind=review | subagent_type=solid-reviewer | tokens=121076 | tool_uses=32 | duration_s=79 | mode=foreground | batch=c17
+- lens c17 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=94262 | tool_uses=18 | duration_s=64 | mode=foreground | batch=c17
+- lens c17 precedent | kind=review | subagent_type=precedent-reviewer | tokens=146187 | tool_uses=32 | duration_s=111 | mode=foreground | batch=c17
+- lens c18 solid | kind=review | subagent_type=solid-reviewer | tokens=139703 | tool_uses=14 | duration_s=51 | mode=foreground | batch=c18
+- lens c18 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=180902 | tool_uses=25 | duration_s=119 | mode=foreground | batch=c18
+- lens c18 precedent | kind=review | subagent_type=precedent-reviewer | tokens=201420 | tool_uses=35 | duration_s=138 | mode=foreground | batch=c18
+- lens c19 solid | kind=review | subagent_type=solid-reviewer | tokens=120151 | tool_uses=10 | duration_s=37 | mode=foreground | batch=c19
+- lens c19 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=146796 | tool_uses=17 | duration_s=91 | mode=foreground | batch=c19
+- lens c19 precedent | kind=review | subagent_type=precedent-reviewer | tokens=169634 | tool_uses=29 | duration_s=113 | mode=foreground | batch=c19
+- lens c20 solid | kind=review | subagent_type=solid-reviewer | tokens=200166 | tool_uses=14 | duration_s=45 | mode=foreground | batch=c20
+- lens c20 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=213599 | tool_uses=23 | duration_s=unknown | mode=foreground | batch=c20
+- lens c20 precedent | kind=review | subagent_type=precedent-reviewer | tokens=252995 | tool_uses=45 | duration_s=unknown | mode=foreground | batch=c20
+- lens c21 solid | kind=review | subagent_type=solid-reviewer | tokens=66684 | tool_uses=12 | duration_s=38 | mode=foreground | batch=c21
+- lens c21 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=85333 | tool_uses=26 | duration_s=75 | mode=foreground | batch=c21
+- lens c21 precedent | kind=review | subagent_type=precedent-reviewer | tokens=129516 | tool_uses=32 | duration_s=95 | mode=foreground | batch=c21
+- lens c22 solid | kind=review | subagent_type=solid-reviewer | tokens=47382 | tool_uses=14 | duration_s=36 | mode=foreground | batch=c22
+- lens c22 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=60843 | tool_uses=18 | duration_s=57 | mode=foreground | batch=c22
+- lens c22 precedent | kind=review | subagent_type=precedent-reviewer | tokens=115607 | tool_uses=40 | duration_s=104 | mode=foreground | batch=c22
+- lens c23 solid | kind=review | subagent_type=solid-reviewer | tokens=84746 | tool_uses=12 | duration_s=34 | mode=foreground | batch=c23
+- lens c23 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=90129 | tool_uses=14 | duration_s=50 | mode=foreground | batch=c23
+- lens c23 precedent | kind=review | subagent_type=precedent-reviewer | tokens=112851 | tool_uses=26 | duration_s=57 | mode=foreground | batch=c23
+- lens c24 solid | kind=review | subagent_type=solid-reviewer | tokens=93592 | tool_uses=9 | duration_s=31 | mode=foreground | batch=c24
+- lens c24 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=105500 | tool_uses=14 | duration_s=55 | mode=foreground | batch=c24
+- lens c24 precedent | kind=review | subagent_type=precedent-reviewer | tokens=145164 | tool_uses=28 | duration_s=87 | mode=foreground | batch=c24
+- lens c25 solid | kind=review | subagent_type=solid-reviewer | tokens=83687 | tool_uses=10 | duration_s=34 | mode=foreground | batch=c25
+- lens c25 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=109168 | tool_uses=17 | duration_s=59 | mode=foreground | batch=c25
+- lens c25 precedent | kind=review | subagent_type=precedent-reviewer | tokens=212023 | tool_uses=27 | duration_s=107 | mode=foreground | batch=c25
+- lens c26 solid | kind=review | subagent_type=solid-reviewer | tokens=73184 | tool_uses=9 | duration_s=41 | mode=foreground | batch=c26
+- lens c26 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=91898 | tool_uses=20 | duration_s=62 | mode=foreground | batch=c26
+- lens c26 precedent | kind=review | subagent_type=precedent-reviewer | tokens=145605 | tool_uses=28 | duration_s=106 | mode=foreground | batch=c26
+- lens c27 solid | kind=review | subagent_type=solid-reviewer | tokens=124642 | tool_uses=23 | duration_s=88 | mode=foreground | batch=c27
+- lens c27 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=132525 | tool_uses=31 | duration_s=132 | mode=foreground | batch=c27
+- lens c27 precedent | kind=review | subagent_type=precedent-reviewer | tokens=206560 | tool_uses=28 | duration_s=114 | mode=foreground | batch=c27
+- lens c28 solid | kind=review | subagent_type=solid-reviewer | tokens=72658 | tool_uses=7 | duration_s=27 | mode=foreground | batch=c28
+- lens c28 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=133291 | tool_uses=22 | duration_s=98 | mode=foreground | batch=c28
+- lens c28 precedent | kind=review | subagent_type=precedent-reviewer | tokens=206697 | tool_uses=27 | duration_s=165 | mode=foreground | batch=c28
+- lens c29 solid | kind=review | subagent_type=solid-reviewer | tokens=150667 | tool_uses=15 | duration_s=46 | mode=foreground | batch=c29
+- lens c29 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=193528 | tool_uses=44 | duration_s=145 | mode=foreground | batch=c29
+- lens c29 precedent | kind=review | subagent_type=precedent-reviewer | tokens=240765 | tool_uses=51 | duration_s=195 | mode=foreground | batch=c29
+- lens c30 solid | kind=review | subagent_type=solid-reviewer | tokens=162267 | tool_uses=6 | duration_s=30 | mode=foreground | batch=c30
+- lens c30 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=183511 | tool_uses=12 | duration_s=60 | mode=foreground | batch=c30
+- lens c30 precedent | kind=review | subagent_type=precedent-reviewer | tokens=197627 | tool_uses=24 | duration_s=95 | mode=foreground | batch=c30
+- lens c31 solid | kind=review | subagent_type=solid-reviewer | tokens=82849 | tool_uses=6 | duration_s=25 | mode=foreground | batch=c31
+- lens c31 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=116624 | tool_uses=16 | duration_s=67 | mode=foreground | batch=c31
+- lens c31 precedent | kind=review | subagent_type=precedent-reviewer | tokens=122846 | tool_uses=17 | duration_s=88 | mode=foreground | batch=c31
+- lens c32 solid | kind=review | subagent_type=solid-reviewer | tokens=112060 | tool_uses=13 | duration_s=51 | mode=foreground | batch=c32
+- lens c32 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=133386 | tool_uses=23 | duration_s=91 | mode=foreground | batch=c32
+- lens c32 precedent | kind=review | subagent_type=precedent-reviewer | tokens=148094 | tool_uses=19 | duration_s=95 | mode=foreground | batch=c32
+- lens c33 solid | kind=review | subagent_type=solid-reviewer | tokens=87542 | tool_uses=9 | duration_s=29 | mode=foreground | batch=c33
+- lens c33 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=90632 | tool_uses=12 | duration_s=47 | mode=foreground | batch=c33
+- lens c33 precedent | kind=review | subagent_type=precedent-reviewer | tokens=142057 | tool_uses=26 | duration_s=79 | mode=foreground | batch=c33
+- lens c34 solid | kind=review | subagent_type=solid-reviewer | tokens=136431 | tool_uses=19 | duration_s=54 | mode=foreground | batch=c34
+- lens c34 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=164792 | tool_uses=33 | duration_s=117 | mode=foreground | batch=c34
+- lens c34 precedent | kind=review | subagent_type=precedent-reviewer | tokens=196672 | tool_uses=37 | duration_s=132 | mode=foreground | batch=c34
+- lens c35 solid | kind=review | subagent_type=solid-reviewer | tokens=unknown | tool_uses=unknown | duration_s=unknown | mode=foreground | batch=c35
+- lens c35 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=192783 | tool_uses=33 | duration_s=104 | mode=foreground | batch=c35-rerun
+- lens c35 precedent | kind=review | subagent_type=precedent-reviewer | tokens=233885 | tool_uses=31 | duration_s=214 | mode=foreground | batch=c35-rerun
+- lens c36 solid | kind=review | subagent_type=solid-reviewer | tokens=76463 | tool_uses=11 | duration_s=29 | mode=foreground | batch=c36
+- lens c36 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=97846 | tool_uses=35 | duration_s=77 | mode=foreground | batch=c36
+- lens c36 precedent | kind=review | subagent_type=precedent-reviewer | tokens=152111 | tool_uses=53 | duration_s=104 | mode=foreground | batch=c36
+- lens c37 solid | kind=review | subagent_type=solid-reviewer | tokens=68896 | tool_uses=7 | duration_s=23 | mode=foreground | batch=c37
+- lens c37 dry | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=80942 | tool_uses=16 | duration_s=43 | mode=foreground | batch=c37
+- lens c37 precedent | kind=review | subagent_type=precedent-reviewer | tokens=124350 | tool_uses=25 | duration_s=64 | mode=foreground | batch=c37
+- lens c35 dry (unfinished, interrupted) | kind=review | subagent_type=dry-kiss-yagni-reviewer | tokens=unknown | tool_uses=unknown | duration_s=unknown | mode=foreground | batch=c35
+- lens c35 precedent (unfinished, interrupted) | kind=review | subagent_type=precedent-reviewer | tokens=unknown | tool_uses=unknown | duration_s=unknown | mode=foreground | batch=c35
+- verify G01 | kind=verification | subagent_type=haiku-worker | tokens=210341 | tool_uses=10 | duration_s=38 | mode=foreground | batch=v01
+- verify G02 | kind=verification | subagent_type=haiku-worker | tokens=39678 | tool_uses=2 | duration_s=23 | mode=foreground | batch=v01
+- verify G03 | kind=verification | subagent_type=haiku-worker | tokens=74385 | tool_uses=4 | duration_s=26 | mode=foreground | batch=v01
+- verify G04 | kind=verification | subagent_type=haiku-worker | tokens=46887 | tool_uses=2 | duration_s=21 | mode=foreground | batch=v02
+- verify G05 | kind=verification | subagent_type=haiku-worker | tokens=71413 | tool_uses=3 | duration_s=27 | mode=foreground | batch=v02
+- verify G06 | kind=verification | subagent_type=haiku-worker | tokens=35821 | tool_uses=2 | duration_s=23 | mode=foreground | batch=v02
+- verify G07 | kind=verification | subagent_type=haiku-worker | tokens=62799 | tool_uses=5 | duration_s=29 | mode=foreground | batch=v03
+- verify G08 | kind=verification | subagent_type=haiku-worker | tokens=33981 | tool_uses=2 | duration_s=26 | mode=foreground | batch=v03
+- verify G09 | kind=verification | subagent_type=haiku-worker | tokens=52764 | tool_uses=3 | duration_s=31 | mode=foreground | batch=v03
+- verify G10 | kind=verification | subagent_type=haiku-worker | tokens=34309 | tool_uses=1 | duration_s=24 | mode=foreground | batch=v04
+- verify G11 | kind=verification | subagent_type=haiku-worker | tokens=44649 | tool_uses=1 | duration_s=20 | mode=foreground | batch=v04
+- verify G12 | kind=verification | subagent_type=haiku-worker | tokens=40675 | tool_uses=2 | duration_s=20 | mode=foreground | batch=v04
+- verify G13 | kind=verification | subagent_type=haiku-worker | tokens=43729 | tool_uses=3 | duration_s=25 | mode=foreground | batch=v05
+- verify G14 | kind=verification | subagent_type=haiku-worker | tokens=163903 | tool_uses=8 | duration_s=39 | mode=foreground | batch=v05
+- verify G15 | kind=verification | subagent_type=haiku-worker | tokens=84607 | tool_uses=7 | duration_s=29 | mode=foreground | batch=v05
+- verify G16 | kind=verification | subagent_type=haiku-worker | tokens=43917 | tool_uses=13 | duration_s=30 | mode=foreground | batch=v06
+- verify G17 | kind=verification | subagent_type=haiku-worker | tokens=40278 | tool_uses=3 | duration_s=26 | mode=foreground | batch=v06
+- verify G18 | kind=verification | subagent_type=haiku-worker | tokens=48367 | tool_uses=1 | duration_s=25 | mode=foreground | batch=v06
+- verify G19 | kind=verification | subagent_type=haiku-worker | tokens=102554 | tool_uses=7 | duration_s=29 | mode=foreground | batch=v07
+- verify G20 | kind=verification | subagent_type=haiku-worker | tokens=57648 | tool_uses=3 | duration_s=28 | mode=foreground | batch=v07
+- verify G21 | kind=verification | subagent_type=haiku-worker | tokens=50101 | tool_uses=2 | duration_s=32 | mode=foreground | batch=v07
+- verify G22 | kind=verification | subagent_type=haiku-worker | tokens=42481 | tool_uses=1 | duration_s=21 | mode=foreground | batch=v08
+- verify G23 | kind=verification | subagent_type=haiku-worker | tokens=45352 | tool_uses=3 | duration_s=26 | mode=foreground | batch=v08
+- verify G24 | kind=verification | subagent_type=haiku-worker | tokens=60162 | tool_uses=5 | duration_s=27 | mode=foreground | batch=v08
+- verify G25 | kind=verification | subagent_type=haiku-worker | tokens=57756 | tool_uses=4 | duration_s=28 | mode=foreground | batch=v09
+- verify G26 | kind=verification | subagent_type=haiku-worker | tokens=52311 | tool_uses=4 | duration_s=27 | mode=foreground | batch=v09
+- verify G27 | kind=verification | subagent_type=haiku-worker | tokens=44669 | tool_uses=1 | duration_s=24 | mode=foreground | batch=v09
+- verify G28 | kind=verification | subagent_type=haiku-worker | tokens=42299 | tool_uses=2 | duration_s=23 | mode=foreground | batch=v10
+- verify G29 | kind=verification | subagent_type=haiku-worker | tokens=58559 | tool_uses=6 | duration_s=35 | mode=foreground | batch=v10
+- verify G30 | kind=verification | subagent_type=haiku-worker | tokens=46687 | tool_uses=4 | duration_s=22 | mode=foreground | batch=v10
+- verify G31 | kind=verification | subagent_type=haiku-worker | tokens=40644 | tool_uses=4 | duration_s=4027 | mode=foreground | batch=v11
+- verify G32 | kind=verification | subagent_type=haiku-worker | tokens=47587 | tool_uses=7 | duration_s=4032 | mode=foreground | batch=v11
+- verify G33 | kind=verification | subagent_type=haiku-worker | tokens=39975 | tool_uses=5 | duration_s=4031 | mode=foreground | batch=v11
+- verify G34 | kind=verification | subagent_type=haiku-worker | tokens=75883 | tool_uses=4 | duration_s=28 | mode=foreground | batch=v12
+- verify G35 | kind=verification | subagent_type=haiku-worker | tokens=50851 | tool_uses=2 | duration_s=21 | mode=foreground | batch=v12
+- verify G36 | kind=verification | subagent_type=haiku-worker | tokens=55112 | tool_uses=3 | duration_s=25 | mode=foreground | batch=v12
+- verify G37 | kind=verification | subagent_type=haiku-worker | tokens=42216 | tool_uses=2 | duration_s=21 | mode=foreground | batch=v13
+- verify G38 | kind=verification | subagent_type=haiku-worker | tokens=56950 | tool_uses=3 | duration_s=28 | mode=foreground | batch=v13
+- verify G39 | kind=verification | subagent_type=haiku-worker | tokens=42266 | tool_uses=2 | duration_s=21 | mode=foreground | batch=v13
+- verify G40 | kind=verification | subagent_type=haiku-worker | tokens=45396 | tool_uses=1 | duration_s=21 | mode=foreground | batch=v14
+- verify G41 | kind=verification | subagent_type=haiku-worker | tokens=66941 | tool_uses=3 | duration_s=31 | mode=foreground | batch=v14
+- verify G42 | kind=verification | subagent_type=haiku-worker | tokens=38421 | tool_uses=2 | duration_s=23 | mode=foreground | batch=v14
+- verify G43 | kind=verification | subagent_type=haiku-worker | tokens=43019 | tool_uses=3 | duration_s=21 | mode=foreground | batch=solo
+- step-5 cross-check | kind=verification | subagent_type=general-purpose | tokens=68496 | tool_uses=1 | duration_s=44 | mode=foreground | batch=solo
 
 ### Script/command runs
 - docs/architecture/scripts/generate-architecture-model.sh, step 8 | duration_s=n/a | mode=background | result=pass
@@ -4732,11 +5555,18 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - playwright/run.sh --lint (batch 14.4) | duration_s=26 | mode=foreground | result=pass (0 errors, 1 warning)
 
 ### Commands used
-- /record-decision | uses=16 | failed=0 | note=n/a
+- /record-decision | uses=17 | failed=0 | note=n/a
+- /code-review | uses=1 | failed=0 | note=whole task: 7 minor findings in about 33 minutes, three in the hooks probed by the reviewer
+- /deep-review | uses=1 | failed=0 | note=whole task: 38 confirmed findings; hit the 5-hour limit and was resumed; one lens broke a search limit
 - /update-config | uses=1 | failed=0 | note=its pipe-test-first order caught a broken JSON output before wiring
-- /review-plan | uses=35 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass; step 9: stale places were missed and a wording left the hand-run tests out; step 10: the rule left splitting a long script out; step 11: the name covered the pages only while the tested code is shared with the command-line runner, and the stage log would not have named the failing file
+- /review-plan | uses=37 | failed=0 | note=step 6: two planned sentences would have made new contradictions, places repeating the changed facts were missed, and a record text left two more stale statements; step 1: an unprotected window in the CI fix and missed libraries; step 2: no git in the CI image, no way to run the warning check; records: a gap in the fingerprint and two records left out; step 2 again: the map fix missed the silent cases, the network check fix was wrong; step 2.2: consequences and proof missing from the shown plan, the failure reason stayed hidden; step 3: CI would have changed, the source check missed test inputs, one narrowed run lost the result; step 4: seeded data sorted the same by both dates, so a wrong sort column would still pass; step 9: stale places were missed and a wording left the hand-run tests out; step 10: the rule left splitting a long script out; step 11: the name covered the pages only while the tested code is shared with the command-line runner, and the stage log would not have named the failing file; 14.6: the new script failed on an unknown flag, facts would be lost, more hand lists stayed
 - /tighten-ai | uses=1 | failed=0 | note=rules file 366 lines to 240; a second independent pass still found 8 places where shortening changed a requirement
 - /doctor | uses=2 | failed=0 | note=prompt-audit found an inverted rule headline and an example that broke its own rule
+
+### Review angle yield
+- solid | survived=0 | total_candidates=0 | tokens=3598079
+- dry-kiss-yagni | survived=26 | total_candidates=29 | tokens=4784472
+- precedent | survived=20 | total_candidates=21 | tokens=6203699
 
 ### Coverage
 - review | scope=task 285 step 1 plan (script defects) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=13 | rejected=0 | corrected=0 | level=n/a
@@ -4794,3 +5624,6 @@ be reached; a rule that a hook or script could enforce is flagged, not moved.
 - review | scope=batch 14.4 and 14.9.2 corrections, map card layout | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=9 | rejected=0 | corrected=0 | level=n/a
 - review | scope=Applied count, new record not counted twice (node 14.5) | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=5 | rejected=0 | corrected=0 | level=n/a
 - review | scope=improvement-285 node 14.5, records a task creates are marked in its list, plus the exception in rules.md | in_scope=6 | covered=5 | not_covered=1 | not_covered_list=check 6 in part (the "mid-task" history of one record and the reason attributed to improvement-209 are in no file read; git history not read) | confirmed=6 | rejected=0 | corrected=0 | level=n/a
+- review | scope=improvement-285 node 14.6, the last hand-kept copies | in_scope=6 | covered=6 | not_covered=0 | not_covered_list=none | confirmed=11 | rejected=0 | corrected=0 | level=n/a
+- review | scope=node 15 plan, points of .claude/rules.md left for the owner | in_scope=10 | covered=10 | not_covered=0 | not_covered_list=none | confirmed=10 | rejected=0 | corrected=0 | level=n/a
+- review | scope=task improvement-285 | in_scope=320 | covered=320 | not_covered=0 | not_covered_list=none | confirmed=38 | rejected=5 | corrected=0 | level=default

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ── Header ──────────────────────────────────────────────────────────────────
-# Description: Full local deploy -- reuses scripts/build-and-test.sh's shared Maven-cache jar by
+# Description: Builds the application and restarts it locally with its database and file storage.
+#   Full local deploy -- reuses scripts/build-and-test.sh's shared Maven-cache jar by
 #   default: no Docker image is built at all, the jar is copied out of the Maven cache volume into
 #   a volume of its own and `java -jar` runs it from there inside a plain eclipse-temurin:25-jre
 #   container, so a later build cannot replace the jar of the running application. Starts all services on port
@@ -17,7 +18,7 @@
 #   --restart-infra  recreate the DB and SeaweedFS containers (volumes kept), then continue the normal deploy
 #   --file           on failure print the app logs and the log path; with --from-scratch the image build
 #                    output is filtered and written in full to /tmp/deploy.log
-#   --no-cache       force rebuild ignoring Docker layer cache
+#   --no-cache       with --from-scratch: force rebuild ignoring Docker layer cache
 #   --reset-only-db  recreate the empty public schema (reset-clean.sql) before starting the app, via reset.sh; the app then applies every changelog again
 #   --with-tests     also run unit+integration tests as part of the build-and-test.sh reuse step
 #                    (default: build only, no tests, for deploy speed)

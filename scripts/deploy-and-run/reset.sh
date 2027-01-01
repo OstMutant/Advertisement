@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # ── Header ──────────────────────────────────────────────────────────────────
-# Description: Resets the application database via the DB container's own psql (docker exec): drops and recreates the public schema, so the application's next start applies every Liquibase changelog again, the configured administrator included.
+# Description: Empties the database by recreating the application's public schema.
+#   A faster, narrower alternative to `deploy-and-run.sh --reset`: containers and volumes stay (seconds,
+#   against about 7-10 minutes for a full wipe and rebuild).
+#   Resets the application database via the DB container's own psql (docker exec): drops and recreates the public schema, so the application's next start applies every Liquibase changelog again, the configured administrator included.
 #   Called by scripts/deploy-and-run/run.sh (--reset-only-db) and playwright/run.sh instead of each
 #   keeping its own inline copy of this reset logic; also runnable standalone. Neither caller's
 #   own orchestration (deploy timing, stop/restart around the reset) lives here -- this script

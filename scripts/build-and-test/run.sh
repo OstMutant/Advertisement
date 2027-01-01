@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ── Header ──────────────────────────────────────────────────────────────────
-# Description: Builds the whole reactor (every library module + marketplace-app's own JAR) into a
+# Description: Builds the project and runs its unit and integration tests, no local Java needed.
+#   Builds the whole reactor (every library module + marketplace-app's own JAR) into a
 #   container-isolated Maven repository, so later test suites find everything already fresh
 #   instead of triggering a redundant install mid-suite. Runs inside the build-and-test container
 #   so it works even without a local JDK. Optionally also runs unit and/or integration tests

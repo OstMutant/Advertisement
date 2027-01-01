@@ -1,6 +1,6 @@
 # .claude/nav/scripts/
 
-The code of the navigation layer: what builds and checks its files and the command tables. What the files are and how
+The code of the navigation layer: what builds and checks its files and the generated tables of the commands and scripts READMEs. What the files are and how
 they are used:
 [`.claude/nav/README.md`](../README.md).
 
@@ -14,6 +14,7 @@ bash .claude/nav/scripts/check-flows-completeness.sh
 bash .claude/nav/scripts/check-hardcoded-counts.sh
 bash .claude/nav/scripts/check-module-lists.sh
 bash .claude/nav/scripts/generate-command-tables.sh [--check]
+bash .claude/nav/scripts/generate-entry-point-table.sh [--check]
 node .claude/nav/scripts/md-to-decisions-json.js <module> [<module> ...]
 node .claude/nav/scripts/md-to-decisions-json.js --stdout <module>
 node .claude/nav/scripts/md-to-decisions-json.js --extract <module> <ADR-NNN>[,<ADR-NNN>...]
@@ -32,6 +33,9 @@ stage's read-only verifiers.
 `docs/architecture/architecture-doc.sh` runs it before it builds the map, closing a task runs it, and the `docs`
 stage runs it with `--check`.
 
+[`generate-entry-point-table.sh`](generate-entry-point-table.sh) writes the entry-point table of [`scripts/README.md`](../../../scripts/README.md); it
+runs where the command tables are written, except at task closing.
+
 `md-to-decisions-json.js` has two distinct real callers, not one flow: its `--stdout` mode is
 called by `docs/architecture/scripts/generate-architecture-model.sh` (a script in a different
 script-group directory) only when `--with-adr-details` is passed; its `--extract` mode is invoked
@@ -48,5 +52,7 @@ flowchart TD
     G --> L["docs/architecture/scripts/generated-files.sh"]
     GAM -->|--with-adr-details| M["md-to-decisions-json.js --stdout"]
     AD["docs/architecture/architecture-doc.sh"] --> CT[generate-command-tables.sh]
+    AD --> ET[generate-entry-point-table.sh]
     CI -->|--check| CT
+    CI -->|--check| ET
 ```

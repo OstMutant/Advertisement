@@ -15,7 +15,6 @@
 
     <artifactId>marketplace-rest-api</artifactId>
     <name>Marketplace Rest Api</name>
-    <description>External REST API adapter — non-Vaadin HTTP delivery channel over marketplace-orchestrator, sibling to marketplace-app</description>
 
     <properties>
         <architecture.boundedContext>rest-api</architecture.boundedContext>

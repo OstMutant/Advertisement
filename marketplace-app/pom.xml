@@ -16,7 +16,6 @@
 
     <artifactId>marketplace-app</artifactId>
     <name>Marketplace</name>
-    <description>Marketplace Platform — Vaadin + Spring Boot application</description>
 
     <properties>
         <architecture.boundedContext>ui</architecture.boundedContext>

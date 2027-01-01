@@ -86,7 +86,6 @@ docker-compose -f scripts/deploy-and-run/docker-compose.db.yml -f scripts/deploy
 
 Project commands and agents, with their arguments and when to use each: `.claude/commands/README.md` and `.claude/nav/flows.md`.
 - Run manually, not triggered automatically: `/check-architecture-map` before saving changes that can touch the architecture map; `/docker-clean` to remove the project's containers. `/sync-docs` runs after significant changes (new module, new SPI, schema changes), by hand or by `/autopilot`.
-- `/autopilot` is an explicit per-run opt-out of the standing Approval Rule's per-step gating, not a permanent one.
 - `/reduce-code` (in development) is not in the command list Claude Code loads itself; its file is `.claude/commands/reduce-code.md`.
 - The `deep-review-orchestrator` agent never writes code and never calls `ReportFindings`; the main thread calls it.
 
@@ -96,7 +95,7 @@ Project commands and agents, with their arguments and when to use each: `.claude
 
 Significant decisions are recorded in the `<folder>/DECISIONS.md` of the module or tooling folder they concern; `.claude/nav/adr-index.md` is the generated index of every decision (navigation layer: `.claude/nav/README.md`).
 
-A module with no `DECISIONS.md` of its own has a generated, pointer-only one (`.claude/nav/adr-index.md` "Pointer-only files"); never hand-edit it.
+A module with no `DECISIONS.md` of its own has a generated, pointer-only one (`.claude/nav/adr-index.md` "Pointer-only files"), never hand-edited: a decision about such a module goes into the file it belongs to, with an `**Also affects:**` line that names the module.
 
 **Rules:**
 - Record any new substantial architectural or technical decision there immediately, before the conversation ends, via `/record-decision`; never hand-write a `DECISIONS.md` entry directly (its worthiness gate and format checks are the point).

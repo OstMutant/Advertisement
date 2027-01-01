@@ -23,14 +23,7 @@ directly — see [`.claude/rules/scripts.md`](../../.claude/rules/scripts.md)'s 
 after the wrapped command, unchanged:
 
 ```bash
-# Run any of the 7 covered scripts wrapped — <command-basename> below is always this command's
-# own basename (e.g. "deploy-and-run.sh"), used by --render/--watch to find its run directory.
 bash scripts/activity-monitor.sh -- bash scripts/deploy-and-run.sh [flags...]
-bash scripts/activity-monitor.sh -- bash scripts/build-and-test.sh [flags...]
-bash scripts/activity-monitor.sh -- bash scripts/playwright.sh [scenario ...] [flags...]
-bash scripts/activity-monitor.sh -- bash scripts/sonar.sh [flags...]
-bash scripts/activity-monitor.sh -- bash scripts/run-all-tests.sh [flags...]
-bash scripts/activity-monitor.sh -- bash scripts/reset.sh [flags...]
 # ci.sh needs --foreground -- without it, ci.sh's own process returns almost immediately after
 # triggering the Dagu run, long before the run itself finishes:
 bash scripts/activity-monitor.sh -- bash scripts/ci.sh --foreground [flags...]
@@ -39,18 +32,7 @@ bash scripts/activity-monitor.sh -- bash scripts/ci.sh --foreground [flags...]
 # ANTHROPIC_API_KEY + jq -- see "Dependencies" below):
 bash scripts/activity-monitor.sh -- docker-compose -f scripts/deploy-and-run/docker-compose.db.yml \
   -f scripts/deploy-and-run/docker-compose.seaweedfs.yml up -d
-
-# The "run" command above already redraws live in its own terminal when run directly by a human
-# -- --watch is only for peeking at a run started elsewhere (e.g. by the agent) from a second,
-# separate terminal, without launching a second one:
-bash scripts/activity-monitor.sh --watch deploy-and-run.sh
-
-# Print the latest/last tree once, no live redraw:
-bash scripts/activity-monitor.sh --render deploy-and-run.sh
 ```
-
-Force a specific profile instead of the auto-selected one (rarely needed): `--profile NAME` right
-after `scripts/activity-monitor.sh`, before `--`.
 
 ## Running in a container
 

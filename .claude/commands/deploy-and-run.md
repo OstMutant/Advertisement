@@ -11,7 +11,7 @@ Steps:
    ```
    bash scripts/activity-monitor.sh -- bash scripts/deploy-and-run.sh
    ```
-   Optional flags: `--reset` to wipe DB/SeaweedFS volumes, `--restart-infra` to restart containers only, `--reset-only-db` to recreate the empty schema, `--from-scratch` to build fully isolated instead of reusing build-and-test.sh, `--dev-tools` to serve the developer-only API flow runner pages (REST and MCP), `--security-debug` to start the app with DEBUG logging of Spring Security.
+   Flags: the header of `scripts/deploy-and-run/run.sh`.
 2. After deploy completes — call TaskStop on the monitor task if not already stopped.
 3. Report success and confirm the app is ready (on failure, read
    /tmp/activity-monitor/deploy-and-run.sh/raw.log, or `docker logs marketplace-app` for a

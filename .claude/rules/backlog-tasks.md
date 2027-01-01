@@ -61,9 +61,6 @@ Fixed key: value lines, one key per line, `n/a` for anything that doesn't apply 
 
 ```
 ## Operational notes
-- token_cost_review: <tokens summed from Agent-tool review-purpose calls, or n/a>
-- token_cost_research: <tokens summed from Agent-tool research/investigation calls, or n/a>
-- token_cost_verification: <tokens summed from Agent-tool verification/testing calls, or n/a>
 - review_signal_ratio: <CONFIRMED/PLAUSIBLE findings that survived verification> / <total candidate findings raised across all finder angles>, or n/a if no /code-review ran this task
 - context_loading_task_type: <the matching .claude/nav/context-loading.md row, or n/a>
 - context_loading_consulted: <yes/no/n/a>
@@ -77,7 +74,7 @@ Fixed key: value lines, one key per line, `n/a` for anything that doesn't apply 
 - adrs_referenced: <ADR-NNN (module), ADR-MMM (module) new, ... every ADR that actually shaped a decision or was followed in this task, in that exact key shape, `new` after one this task created, or none — merely reading an ADR does not count>
 
 ### Agent calls
-- <purpose> | subagent_type=<X> | tokens=<N> | tool_uses=<N> | duration_s=<N> | mode=<foreground|background> | batch=<parallel-group-id or solo>
+- <purpose> | kind=<review|research|verification|edit> | subagent_type=<X> | tokens=<N> | tool_uses=<N> | duration_s=<N> | mode=<foreground|background> | batch=<parallel-group-id or solo>
 (one line per Agent-tool invocation this task made; omit the whole subsection, not empty, if none)
 
 ### Script/command runs
@@ -140,6 +137,6 @@ LLM calls and have no token cost of their own — never invent one; only record 
 duration and pass/fail result. Main-thread (this conversation's own) token usage is recorded per
 request in the session transcript (`message.usage` in `~/.claude/projects/<project>/<session>.jsonl`)
 and in Claude Code's opt-in OpenTelemetry export, but nothing sums it per task — do not estimate
-it; the `token_cost_*` fields above stay Agent-only for this reason.
+it; token sums are taken from the `Agent calls` lines and cover agents only.
 
 **Coverage** exists to answer, over time and across tasks, how much each review or documentation-sync run checked and how much it left out. Every agent that reviews, audits or syncs ends its report with exactly one `Coverage:` line in the shape of the template above, naming each item it did not cover and why; the main thread copies that line into the task file's `### Coverage` subsection when the run ends. `confirmed` and `rejected` count review findings (`n/a` for a documentation sync); `corrected` counts the documents or code lines changed because of the run (0 until the corrections are applied). The audit step of `/sync-docs` sums `covered` and `not_covered` per kind of run across tasks, the same way it computes `review_signal_ratio`.

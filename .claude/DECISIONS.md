@@ -56,26 +56,32 @@ Windows drive mount).
 
 ---
 
-## ADR-009: The command tables of the commands README are written by a script
+## ADR-009: The tables of the commands and scripts READMEs are written by scripts
 
 **Status:** Accepted
 
-**Verified:** 2026-12-30
+**Changed:** 2026-12-31
+
+**Verified:** 2026-12-31
 
 **Applied:** 1
 
 **Context:** The tables of `.claude/commands/README.md` were kept by hand: a row per command with a description its own file already held, and use counts added at every task closing, which had drifted from the task files. The owner wants the tables visible in the file and filled from their sources.
 
-**Decision:** `.claude/nav/scripts/generate-command-tables.sh` writes both tables. A project command's row comes from its own file (`description` or first paragraph, `metadata.good_for`, `metadata.not_good_for`); counts come from the `Commands used` blocks of closed tasks. The text of a command with no file in the folder stays in the README, its only source. The script runs on the host; the CI `docs` stage only runs it with `--check`, after the architecture map is generated.
+**Decision:** `.claude/nav/scripts/generate-command-tables.sh` writes both tables. A project command's row comes from its own file (`description` or first paragraph, `metadata.good_for`, `metadata.not_good_for`); counts come from the `Commands used` blocks of closed tasks. The text of a command with no file in the folder stays in the README, its only source. The script runs on the host; the CI `docs` stage only runs it with `--check`, after the architecture map is generated. `.claude/nav/scripts/generate-entry-point-table.sh` writes the entry-point table of `scripts/README.md` from the `Description` header of each script and of the script it delegates to; the first sentence is the row's text. It runs in the same places, except at task closing. A table of entry points is written from headers, although a table of classes is not (ADR-008): a newcomer looks for a script on the GitHub page of `scripts/`, where no command can be run.
 
 **Consequences:**
 - A README that no longer matches its sources fails the CI `docs` stage.
+- A script without a summary sentence of at most 100 characters stops it, and with it `architecture-doc.sh` before the map is built.
 - A command file without `good_for` or `not_good_for` stops the script, and with it `architecture-doc.sh` before the map is built.
 - A count line without both numbers stops the script with its file and line, and a mistyped name shows as a row of its own until it is fixed. A block under another heading, or never written, still counts as zero without a message.
 
 **Rejected alternatives:**
 - Printing the table on demand: the table would not be visible in the file; a stale generated table is caught by the CI check.
 - Writing it from the architecture map generator and copying it back, as the ADR index is (ADR-013 in `scripts/ci`, which dropped a drift check for that): a partly hand-written README copied back from a container would overwrite hand edits, so the stage checks it.
+
+**History:**
+- 2026-12-31: was the two command tables only; now also the entry-point table; reason: it was a hand copy of what the script headers hold
 
 ---
 

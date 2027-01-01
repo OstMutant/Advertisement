@@ -248,55 +248,29 @@ listing) that does not exist today.
 
 ---
 
-## ADR-001: Package restructure — core / audit / attachment / user / advertisement
+## ADR-001: One package per domain in `platform-commons`, shared types in `core`
 **Status:** Accepted
 
 **Applied:** 1
 
-**Verified:** 2026-12-03
+**Changed:** 2026-12-31
+
+**Verified:** 2026-12-31
 
 **Context:** The old flat structure mixed audit, attachment, and shared types in `events.*`
 with no clear ownership, making it impossible to tell which package belonged to which subsystem.
 
-**Decision:** Three semantic groups (final layout after 2026-05-18 symmetry cleanup):
-
-```
-core            — ComponentFactory (top-level, not a sub-package)
-core.config     — CleanupProperties
-core.model      — ActionType, ChangeEntry, EntityType, EntityRef
-core.spi        — CurrentActorHook
-core.validation — ValidRange, ValidRangeValidator
-
-audit.api      — AuditableSnapshot
-audit.dto      — AuditActivityItemDto, AuditSnapshotContentDto, AuditTimelineItemDto, AuditTimelineFilterDto
-audit.spi      — AuditPort, AuditDomainHook, AuditActivityEnrichHook
-
-attachment.dto     — AttachmentMediaSummaryDto, AttachmentItemDto, TempAttachmentDto
-attachment.model   — AttachmentMediaContentType
-attachment.spi     — AttachmentPort, AttachmentAuditPort (AttachmentMediaChangeHook does not exist;
-                     AttachmentAuditPort's call direction is the *Port semantic, see ADR-025)
-attachment.util    — YoutubeUtil
-
-user.dto       — UserDto, UserFilterDto, UserProfileDto, UserSettingsDto,
-                 UserSnapshotDto, SettingsSnapshotDto, SignUpDto
-user.model     — Role
-user.spi       — UserPort, UserAccountPort, UserAuthorizationPort, UserPreferencesPort,
-                 UserIdentityPort, UserSettingsChangedHook
-
-advertisement.dto  — AdvertisementInfoDto, AdvertisementFilterDto,
-                     AdvertisementSaveDto, AdvertisementSnapshotDto
-advertisement.model — AdKind
-advertisement.spi  — AdvertisementPort
-
-taxon.dto      — TaxonDto, TaxonTranslationDto, TaxonSnapshotDto (CategoryChangeSnapshotDto deleted,
-                 see this file's own entry below on the advertisement-snapshot redesign)
-taxon.model    — TaxonType
-taxon.spi      — TaxonPort
-```
+**Decision:** `core` holds the types of no single domain. Every other domain has one package of its own,
+and inside it the types are grouped by purpose: `dto`, `model`, `spi`, and `api` or `util` where a
+domain needs them; `counter` keeps its own classes at the root of its package. `AttachmentAuditPort` is
+a `*Port` because of its call direction (ADR-025); there is no `AttachmentMediaChangeHook`.
 
 **Consequences:** `core.i18n`, `ui`, `attachment.event`, `attachment.storage` packages removed —
 all i18n and UI contracts live in `marketplace-app`; storage lives in `attachment-spring-boot-starter`.
 `taxon.*` packages added 2026-06-26 when `taxon-spring-boot-starter` was introduced.
+
+**History:**
+- 2026-12-31: was a list of every type per package; now the grouping rule; reason: the list named 49 of 115 types and 6 of 13 packages
 
 ---
 
@@ -798,7 +772,7 @@ findings, grouped together since both touch this module's own naming/package rul
 
 **Status:** Accepted
 
-**Verified:** 2026-12-03
+**Verified:** 2026-12-31
 
 **Applied:** 2
 
@@ -831,7 +805,7 @@ assumed) before editing.
 cohesion, not runtime toggleability.** All 4 ports are always implemented by the same
 `user-spring-boot-starter` module; there is no `ObjectProvider`-optionality benefit from the split
 the way there would be if, say, preferences moved to its own starter. The `*Port` suffix's existing
-semantic (marketplace → starter, commands/queries) is unchanged — this is not a new suffix, no
+semantic (caller → starter, commands/queries) is unchanged — this is not a new suffix, no
 table update needed beyond adding the 3 new names to the Examples column. **Do not treat "many
 methods" alone as sufficient reason to split a future `*Port`** — split only when grep against real
 consumers shows the interface's methods cluster into genuinely separate concerns that different

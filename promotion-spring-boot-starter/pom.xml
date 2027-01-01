@@ -15,7 +15,6 @@
 
     <artifactId>promotion-spring-boot-starter</artifactId>
     <name>Promotion Spring Boot Starter</name>
-    <description>Promotion domain module — owns promotion_placement, its repository and the PromotionPlacementPort implementation</description>
 
     <properties>
         <architecture.boundedContext>starter</architecture.boundedContext>

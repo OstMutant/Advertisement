@@ -15,7 +15,6 @@
 
     <artifactId>counter-spring-boot-starter</artifactId>
     <name>Counter Spring Boot Starter</name>
-    <description>Counter module — the home of the database store of the counters behind the limits of the application</description>
 
     <properties>
         <architecture.boundedContext>starter</architecture.boundedContext>

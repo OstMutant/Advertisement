@@ -18,16 +18,10 @@ by default; `--reset-db-schema` recreates its schema before the run (see
 ## Running
 
 ```bash
-bash playwright/run.sh                                 # all e2e tests
-bash playwright/run.sh e2e                              # e2e suite, skips the --full blocks
-bash playwright/run.sh e2e --full                       # e2e suite including spec 06 seed (~2 min extra)
-bash playwright/run.sh --ux                              # all tests with screenshots
 bash playwright/run.sh e2e --full --ux                   # full e2e suite with screenshots
-bash playwright/run.sh 01-marketplace-empty-flow --ux    # single spec file, with screenshots
-bash playwright/run.sh 04-provider-profile-flow 10-rest-api-flow --ux  # several specs in one run
-bash playwright/run.sh e2e --full --reset-db-schema --ux  # start from an empty database
-bash playwright/run.sh e2e --grep "administrator signs in after a cold start"  # run only tests matching name
 ```
+
+Every flag and mode: the header of [`run.sh`](run.sh).
 
 After run:
 - HTML report (with screenshots on failure): `playwright/pw-report/index.html`
@@ -41,7 +35,6 @@ See [`run.sh`](run.sh)'s own header for what it does automatically (app readines
 
 ```bash
 bash playwright/run.sh --shot http://localhost:8082/ --shot-name dagu-home
-bash playwright/run.sh --shot http://localhost:8082/dags/ci --shot-name dagu-start --shot-click Start
 ```
 
 Saves a full-page PNG to `scripts/logs/playwright/shots/<name>.png` for a page outside the test

@@ -1450,6 +1450,8 @@ USER role: only own activity (actor filter forced server-side by `AccessEvaluato
 ## ADR-019: Taxon/Category domain extracted as standalone starter
 **Status:** Accepted (done 2026-06-26)
 
+**Verified:** 2026-12-31
+
 **Changed:** 2026-11-15
 
 **Context:** Advertisement categories (and future tags) are a classification taxonomy that:
@@ -1469,7 +1471,7 @@ prevent reuse across other entity types.
 - `TaxonProperties` — configurable `defaultLocale` for translation fallback
 
 SPI contracts in `platform-commons`:
-- `TaxonPort` (marketplace → starter) — CRUD, assignment management, batched queries
+- `TaxonPort` (caller → starter) — CRUD, assignment management, batched queries
 
 Marketplace-app additions:
 - `AbstractTaxonManagementView` (with `CategoryManagementView` and `CityManagementView`) + `AbstractTaxonOverlay` + `AbstractTaxonFormOverlayModeHandler` + `AbstractTaxonViewOverlayModeHandler`

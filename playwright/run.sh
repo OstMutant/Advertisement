@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ── Header ──────────────────────────────────────────────────────────────────
-# Description: Runs Playwright tests inside the reused `pw-runner` Docker container -- ensures
+# Description: Runs the Playwright browser tests.
+#   Runs Playwright tests inside the reused `pw-runner` Docker container -- ensures
 #   marketplace-app is running (starts it and waits if stopped), resets the DB schema only with
 #   --reset-db-schema (stops the app around the reset, restarts it after), syncs spec/flow/helper
 #   files, playwright.config.js and scenario-reporter.js into the container via `docker cp` (volume mounts don't work when

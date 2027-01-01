@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ── Header ──────────────────────────────────────────────────────────────────
-# Description: Wraps a target command, watches its output, and renders a live step checklist
+# Description: Shows another script's run as a live step checklist.
+#   Wraps a target command, watches its output, and renders a live step checklist
 #   instead of raw stdout -- so both the agent's own Monitor tool and a human's own terminal pane
 #   see a compact ✅/⏳/⬜/⚠️/❌ tree instead of hundreds of low-signal log lines. Known,
 #   structured AGENTIC_SUCCESS_BLOCK/AGENTIC_ERROR_BLOCK markers (scripts/utils/agentic-output.sh)

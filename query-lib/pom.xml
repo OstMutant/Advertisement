@@ -16,10 +16,6 @@
     <artifactId>query-lib</artifactId>
     <packaging>jar</packaging>
     <name>Query Lib</name>
-    <description>
-        SQL filter/sort helper library.
-        Provides SqlFilterBuilder, OrderByBuilder for repositories.
-    </description>
 
     <properties>
         <architecture.boundedContext>library</architecture.boundedContext>

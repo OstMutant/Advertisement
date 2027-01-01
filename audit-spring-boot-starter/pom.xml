@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Description: audit subsystem starter, captures entity change snapshots and serves timeline/activity read queries. -->
+<!-- Description: audit subsystem starter, stores entity change snapshots in audit_log and serves timeline/activity read queries with the differences between them. -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
@@ -15,7 +15,6 @@
 
     <artifactId>audit-spring-boot-starter</artifactId>
     <name>Audit Spring Boot Starter</name>
-    <description>Audit module — captures entity changes, diffs snapshots, stores audit_log; read side with activity feed and history UI</description>
 
     <properties>
         <architecture.boundedContext>starter</architecture.boundedContext>

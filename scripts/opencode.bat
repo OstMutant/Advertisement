@@ -1,6 +1,7 @@
 @echo off
 REM --- Header ---------------------------------------------------------------
-REM Description: Starts (or reuses) a Docker container for the opencode dev environment --
+REM Description: Starts the opencode development container.
+REM   Starts (or reuses) a Docker container for the opencode dev environment --
 REM   mounts the current directory, an isolated per-login config folder (covering both of
 REM   opencode's own XDG data/config directories), the Maven cache, and the Docker socket, then
 REM   runs the opencode-j25-dev image with --network host. Self-contained, no WSL involved -- runs

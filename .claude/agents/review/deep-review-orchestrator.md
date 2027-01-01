@@ -206,12 +206,9 @@ For `path` and `paths`, keep the full file list: the result's `inspected` is che
    - one block of run data for the current task's `## Operational notes`, in the format of
      `.claude/rules/backlog-tasks.md`, from the real `subagent_tokens`/`tool_uses`/`duration_ms`
      each of your `Agent` calls returned, never estimated:
-     - `token_cost_review`: sum over step-3 lens calls;
-     - `token_cost_verification`: sum over step-4 verifiers (step 6's included) and the step-5
-       call, if it ran;
      - `review_signal_ratio`: survivors after step 5 / all candidates step 3 raised;
-     - `### Agent calls`: one line per `Agent` call (every lens call, verifier, step-5 call):
-       `<purpose> | subagent_type=<type> | tokens=N | tool_uses=N | duration_s=N | mode=<foreground|background> | batch=<parallel-group-id or solo>`;
+     - `### Agent calls`: one line per `Agent` call (lens calls, `review`; verifiers and the step-5 call, `verification`):
+       `<purpose> | kind=<review|verification> | subagent_type=<type> | tokens=N | tool_uses=N | duration_s=N | mode=<foreground|background> | batch=<parallel-group-id or solo>`;
      - `### Review angle yield`: one line per lens, summed over its calls, never per principle
        (the three principles share one call's cost):
        `<lens name without -reviewer> | survived=N | total_candidates=N | tokens=N`, counted by

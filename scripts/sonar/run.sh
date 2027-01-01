@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ── Header ──────────────────────────────────────────────────────────────────
-# Description: Runs SonarQube static analysis against the whole Maven reactor -- ensures the
+# Description: Runs the SonarQube code analysis.
+#   Runs SonarQube static analysis against the whole Maven reactor -- ensures the
 #   SonarQube server and scanner containers run the pinned images, gets compiled classes and JaCoCo
 #   coverage, uploads the analysis, and generates a local HTML report. Classes and coverage come from, in
 #   this order: the runs SONAR_JACOCO_FROM names; the stored full run, when it was built from the current

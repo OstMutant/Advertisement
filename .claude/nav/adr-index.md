@@ -19,7 +19,7 @@ yet — not zero.
 |---|---|---|---|---|---|
 | ADR-011 (.claude) | .claude | Accepted |  | 1 | No hook stages files |
 | ADR-010 (.claude) | .claude | Accepted | 2026-12-29 | 1 | The approval gate opens only on a reply made of known words, and Bash commands are read by their form |
-| ADR-009 (.claude) | .claude | Accepted | 2026-12-30 | 1 | The command tables of the commands README are written by a script |
+| ADR-009 (.claude) | .claude | Accepted | 2026-12-31 | 1 | The tables of the commands and scripts READMEs are written by scripts |
 | ADR-008 (.claude) | .claude | Accepted |  | 1 | A module's classes are not listed by hand; each class comment says what it does |
 | ADR-007 (.claude) | .claude | Accepted |  | 1 | A plan review runs only on the owner's request, with a work table of evidence that the author spot-checks |
 | ADR-006 (.claude) | .claude | Accepted |  | 1 | Decision records are edited in place with a dated History; one rules file holds the policy |
@@ -38,7 +38,7 @@ yet — not zero.
 | ADR-008 (attachment-spring-boot-starter) | attachment-spring-boot-starter | Accepted | 2026-12-23 | 1 | IFrame sandbox attribute on all video embeds |
 | ADR-009 (attachment-spring-boot-starter) | attachment-spring-boot-starter | Superseded by ADR-109 (marketplace-app) |  |  | Vaadin IFrame src patching via Page.executeJs |
 | ADR-014 (attachment-spring-boot-starter) | attachment-spring-boot-starter | Accepted |  |  | `AttachmentVideoUtil` extracted from `AttachmentService`; video/embed classification consolidated onto `AttachmentMediaContentType` |
-| ADR-001 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted |  | 1 | Module structure — single starter, write + read side combined |
+| ADR-001 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted | 2026-12-31 | 1 | Module structure — single starter, write + read side combined |
 | ADR-002 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted | 2026-11-15 |  | SQL coupling to domain tables removed via SPI batch pattern |
 | ADR-003 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted | 2026-11-15 |  | Full decoupling from advertisement domain |
 | ADR-004 (audit-spring-boot-starter) | audit-spring-boot-starter | Accepted |  |  | Starter owns `auditObjectMapper` with @Qualifier; audit.enabled removed |
@@ -212,7 +212,7 @@ yet — not zero.
 | ADR-015 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 |  | *HookImpl — no snapshot inspection, pure delegation |
 | ADR-016 (marketplace-app) | marketplace-app | Accepted | 2026-12-03 | 1 | Full user decoupling — marketplace no longer imports org.ost.user.* internals |
 | ADR-018 (marketplace-app) | marketplace-app | Accepted |  | 1 | Top-level Timeline tab |
-| ADR-019 (marketplace-app) | marketplace-app | Accepted (done 2026-06-26) |  |  | Taxon/Category domain extracted as standalone starter |
+| ADR-019 (marketplace-app) | marketplace-app | Accepted (done 2026-06-26) | 2026-12-31 |  | Taxon/Category domain extracted as standalone starter |
 | ADR-020 (marketplace-app) | marketplace-app | Accepted (done 2026-07-01) | 2026-11-15 |  | AbstractEntityOverlay<H> — currentFormHandler and save/cancel lifecycle in base class |
 | ADR-021 (marketplace-app) | marketplace-app | Accepted | 2026-11-15 | 1 | QuillEditor — custom Vaadin web component for rich-text editing |
 | ADR-022 (marketplace-app) | marketplace-app | Accepted |  |  | isCurrentState — criteria for "Current state" badge vs Restore button |
@@ -291,7 +291,7 @@ yet — not zero.
 | ADR-031 (platform-commons) | provider-profile-spring-boot-starter | Accepted |  |  | Provider profile city storage unified to `taxon_assignment`, matching Advertisement — scalar shape kept, not converted to a list |
 | ADR-031 (platform-commons) | marketplace-orchestrator | Accepted |  |  | Provider profile city storage unified to `taxon_assignment`, matching Advertisement — scalar shape kept, not converted to a list |
 | ADR-031 (platform-commons) | marketplace-app | Accepted |  |  | Provider profile city storage unified to `taxon_assignment`, matching Advertisement — scalar shape kept, not converted to a list |
-| ADR-001 (platform-commons) | platform-commons | Accepted | 2026-12-03 | 1 | Package restructure — core / audit / attachment / user / advertisement |
+| ADR-001 (platform-commons) | platform-commons | Accepted | 2026-12-31 | 1 | One package per domain in `platform-commons`, shared types in `core` |
 | ADR-002 (platform-commons) | platform-commons | Accepted | 2026-12-30 |  | Package semantics — api vs spi vs dto |
 | ADR-003 (platform-commons) | platform-commons | Accepted | 2026-12-30 | 1 | SPI naming convention — Port and Hook suffixes |
 | ADR-004 (platform-commons) | platform-commons | Accepted |  | 1 | Shared kernel — contracts and the small utilities several modules share, no Spring beans |
@@ -309,8 +309,8 @@ yet — not zero.
 | ADR-023 (platform-commons) | platform-commons | Accepted | 2026-11-19 |  | `Class<T> targetClass` type-token added to `AuditPort.getSnapshotContent()` / `AuditDomainHook.castIfKnown()` |
 | ADR-024 (platform-commons) | platform-commons | Accepted | 2026-11-15 | 1 | Snapshot schema versioning — a real `schemaVersion` field everywhere, no reflection |
 | ADR-025 (platform-commons) | platform-commons | Accepted | 2026-11-15 |  | Governance cleanup — DTO boundary, Hook→Port rename |
-| ADR-026 (platform-commons) | platform-commons | Accepted | 2026-12-03 | 2 | One starter, multiple `*Port` interfaces — `UserPort` split into 4 |
-| ADR-026 (platform-commons) | user-spring-boot-starter | Accepted | 2026-12-03 | 2 | One starter, multiple `*Port` interfaces — `UserPort` split into 4 |
+| ADR-026 (platform-commons) | platform-commons | Accepted | 2026-12-31 | 2 | One starter, multiple `*Port` interfaces — `UserPort` split into 4 |
+| ADR-026 (platform-commons) | user-spring-boot-starter | Accepted | 2026-12-31 | 2 | One starter, multiple `*Port` interfaces — `UserPort` split into 4 |
 | ADR-027 (platform-commons) | platform-commons | Accepted (the `city_taxon_id`-is-a-plain-column portion reversed by ADR-031; every other divergence below remains Accepted) | 2026-11-15 |  | `ProviderProfilePort` added — `provider-profile-spring-boot-starter` |
 | ADR-027 (platform-commons) | provider-profile-spring-boot-starter | Accepted (the `city_taxon_id`-is-a-plain-column portion reversed by ADR-031; every other divergence below remains Accepted) | 2026-11-15 |  | `ProviderProfilePort` added — `provider-profile-spring-boot-starter` |
 | ADR-028 (platform-commons) | platform-commons | Accepted |  |  | `AdvertisementPort`/`ProviderProfilePort` drop `Locale` from `getFiltered`/`findById`/`findByActorId` |

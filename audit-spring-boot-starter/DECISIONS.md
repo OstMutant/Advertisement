@@ -5,6 +5,8 @@
 ## ADR-001: Module structure — single starter, write + read side combined
 **Status:** Accepted
 
+**Verified:** 2026-12-31
+
 **Applied:** 1
 
 **Changed:** 2026-12-19
@@ -18,7 +20,7 @@
 All Vaadin UI lives in `marketplace-app`.
 
 **Consequences:**
-- `AuditableSnapshot` marker interface carries `entityType()` — eliminates stringly-typed strings.
+- `AuditableSnapshot` carries `entityType()` — eliminates stringly-typed strings.
 - Every capture method of the audit port takes the actor id from its caller, so the starter never resolves the current actor itself. `CurrentActorHook` SPI (`core.spi`) stays in the shared kernel for the starters that do resolve the actor, such as the attachment starter.
 
 **History:**

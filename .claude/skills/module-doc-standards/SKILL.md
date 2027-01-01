@@ -123,6 +123,8 @@ module depends on it.
 
 placed before the `<project>` opening tag.
 
+A module has no `<description>` element: the header is its one description.
+
 ## Liquibase changelogs — `remarks=` convention referenced, not restated
 
 `db/*-changelog/changes/*.xml`'s `<column>`/`<createTable>` `remarks="..."` attribute is already

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ── Header ──────────────────────────────────────────────────────────────────
-# Description: Thin trigger over a persistent Dagu server. Rebuilds the ci-runner image only when
+# Description: Runs the full local CI.
+#   Thin trigger over a persistent Dagu server. Rebuilds the ci-runner image only when
 #   scripts/ci/Dockerfile or scripts/ci/docker-entrypoint.sh changed since the image was built,
 #   the image is missing, or --rebuild is passed; otherwise reuses the running ci-runner container
 #   (Docker-outside-of-Docker: docker.sock mounted, so it can create/tear down its own isolated ci-* sibling

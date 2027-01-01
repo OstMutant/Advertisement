@@ -223,7 +223,7 @@ Recommended: A as the base, B later as an optional mode, so the page still opens
 ## Structure and status
 
 ```
-292 The architecture map becomes the project portal                                ◐ 0 of 6
+292 The architecture map becomes the project portal                                ◐ 0 of 7
 ├─ 1. Design                                                                       ◐ 1 of 4
 │  ├─ 1.1 The two cards, the two documents, the mockup                             ✅ 2026-12-31 agreed with the owner
 │  ├─ 1.2 Browser check: a page opened from disk asks localhost, with a test page  ⬜
@@ -235,8 +235,19 @@ Recommended: A as the base, B later as an optional mode, so the page still opens
 ├─ 3. The state of each launch flow on the page                                    ⬜
 ├─ 4. Service cards that show whether the service answers                          ⬜
 ├─ 5. Actions from the page, as an optional local mode                             ⬜
-└─ 6. The rename                                                                   ⬜
+├─ 6. The rename                                                                   ⬜
+└─ 7. The API flow runner redesign, with the path table of its README             ⬜
 ```
+
+## The API flow runner and its path table
+
+Moved here from improvement-285 (node 14.6.6) by the owner's word of 2026-12-31. This is the API flow runner
+(`docs/api-collections/flow-runner`, the page that runs the request flows of the Postman collection), not the launch
+flows of the sections above. The owner will redesign it; the design is not discussed yet.
+
+With the redesign the "Path / Contents" table of `docs/api-collections/README.md` goes: it is a hand copy of what its
+folders say (`postman/README.md`, `scripts/README.md`). `flow-runner/` has no README, so its facts move to a place of
+their own first.
 
 ## Open points
 

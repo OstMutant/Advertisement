@@ -13,14 +13,10 @@ After making UI changes, verify them by running the Playwright script inside Doc
 ### Scripts location
 All scenarios live in `/app/playwright/`. Run via `run.sh`:
 ```bash
-bash /app/playwright/run.sh --ux             # all tests (always pass --ux)
-bash /app/playwright/run.sh e2e --ux         # e2e suite, skips the --full blocks (spec 06 seeding, boundary tests)
-bash /app/playwright/run.sh e2e --full --ux  # e2e suite including spec 06 (seeds 60 users + 60 ads)
-bash /app/playwright/run.sh 01-marketplace-empty-flow --ux  # single spec file, with screenshots
-bash /app/playwright/run.sh 04-provider-profile-flow 10-rest-api-flow --ux  # several specs in one run
-bash /app/playwright/run.sh 05-marketplace-advertisement-flow --workers 4 --repeat-each 2 --ux  # one spec, 4 workers, every test twice
-bash /app/playwright/run.sh e2e --full --reset-db-schema --ux  # start from an empty database
+bash /app/playwright/run.sh e2e --ux  # always pass --ux
 ```
+
+Every flag: the header of `playwright/run.sh`.
 
 **`--full` flag:** spec `06-seed-filter-sort-pagination` is skipped by default (it takes ~2 min to seed 120 entities — `SEED_COUNT = 60`). Pass `--full` to include it. Spec 07 (delete flow) works correctly in both modes — it creates its own ad to delete.
 

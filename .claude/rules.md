@@ -46,12 +46,12 @@ The single rule governing all documentation.
 
 ## ⛔ NEVER commit without explicit user request
 - `git commit` is forbidden unless the user says "зроби коміт", "commit" or equivalent. No exceptions.
-- `git add` runs automatically after every file change; commit does not.
+- `git add` is your own step after every finished file change, never for a deliberate temporary break; no hook does
+  it. It never includes a commit.
 - Before every commit, however routine, read `git status --short` and `git diff --cached --stat` (or the full
   `git diff --cached` of a small change). Never trust `git add -A` or `git add .` blindly: "no untracked files"
   does not show that only what you meant is staged.
-- A hook-gated commit step takes two separate Bash calls, the step that satisfies the hook and then the command,
-  never one: the hook checks before the command runs.
+- Only the owner's own commit request may open the commit hook; never create its marker by hand.
 
 ## Code quality is the highest-priority goal — surface adjacent quality issues unprompted
 - Quality outranks a small diff, the literal scope of a written batch and precedent for its own sake.
@@ -63,8 +63,8 @@ The single rule governing all documentation.
   dev" and "good enough for now" justify nothing: this is not a prototype.
 
 ## Code comments: one line or none, never a task/ticket number
-- Every code comment, in production and test code, is one line or none. The only exception: the file and
-  function headers `infra-doc-standards` requires.
+- Every code comment, in production and test code, is one line (one statement, which may wrap) or none. The only
+  exception: the headers `infra-doc-standards` and `module-doc-standards` require.
 - No task or ticket number in any comment, those headers included: it rots, and the commit message carries that
   traceability.
 - Background and rationale go to the task file, an ADR or the commit message. Write the one-line, number-free
@@ -90,18 +90,21 @@ script is not rewritten for its length.
 - Verify the result as any agent's output: read the diff, run the relevant tests.
 
 ## Approval Rule
-**Every action must be approved by the user before execution; the one exception is writing the plan into an
-existing task file.** This covers every edit that touches a file, every `Skill` or slash command, every `Agent`
-dispatch (a code review, a script run, any subagent call), not only multi-step plans, and also a corrective
-action that fixes a mistake inside an approved step: it states its own plain-language and technical layers and
-waits for its own confirmation.
+**Every action except reading and searching must be approved by the user before execution; the two exceptions are
+writing the plan into an existing task file and `git add` of a finished file change.** This covers every edit that
+touches a file, every `Skill` or slash command, every `Agent` dispatch (a code review, a script run, any subagent
+call), not only multi-step plans, and also a corrective action that fixes a mistake inside an approved step: it
+states its own plain-language and technical layers and waits for its own confirmation.
+
+`/autopilot` replaces, for one run, the per-step approvals, the stop of "Error Reporting" and the full-suite line of
+the Definition of Done with what its command file says.
 
 For a multi-step change, first write the complete current plan into its `backlog/tasks/` file (a new one through
 `/new-task`), never only in chat; update it whenever the plan changes; then present a short summary from that
 file, not the whole task told again. Marking work done follows `.claude/rules/backlog-tasks.md` "Task structure
 tree".
 
-Before doing anything, present the plan in this order:
+Before any action that needs approval, present the plan in this order:
 1. **Plain-language layer:** why, and what the outcome will be, in words a non-technical reader can follow; no
    file paths or method signatures.
 2. **Technical layer**, as this literal template, every field labeled exactly:
@@ -170,7 +173,8 @@ Present the layers and the checks table, then **STOP and wait for explicit confi
 - The approval hook of `.claude/settings.json` only skips a re-prompt; it changes no rule here.
 
 ## Module Import Rules
-**No direct imports between sibling modules.**
+**No direct imports between sibling modules.** `platform-commons` and the shared libraries are not siblings; a
+module's own rules may still restrict them.
 - Starters must not import from marketplace or from each other.
 - Marketplace may import from starters only through `platform-commons` contracts (Ports, Hooks, DTOs), never
   their internal impl classes (util, service, repository).
@@ -219,8 +223,8 @@ A feature or fix is complete only when all of these hold:
   Playwright `e2e --full --ux` scenario too when the change touches UI-visible behavior. `/ci`
   (`bash scripts/ci.sh`) runs the whole chain in one pass; its stages are listed in the header of
   `scripts/ci/run.sh`.
-- An architectural change is in the module's `DECISIONS.md` (a new record, or a change in place with its
-  `History` line), written through `/record-decision`, never by hand.
+- An architectural change has its decision record (`CLAUDE.md` "Architectural Decisions Log"): a new one, or a
+  change in place with its `History` line, written through `/record-decision`, never by hand.
 - The task is closed as `.claude/rules/backlog-tasks.md` "Task Lifecycle" defines.
 
 ## After Interruption
@@ -239,18 +243,20 @@ next explicit message.
   gather only the facts that brief it; do not reason toward, narrate or state your own tentative verdict first.
 - **Do the action you are told to do.** Told to run a tool, skill or script, run exactly that one; if it seems
   unnecessary, say so and ask before skipping it, never silently substitute your own alternative. A question or
-  complaint is different: verify with real data before answering.
+  complaint is different: verify with real data before answering. While the owner complains or says they did not
+  understand, answer and start no further change until you have asked and got a yes.
 - **For what a view shows, read its data source,** when the view is generated directly from it with no additional
   transformation; check visually only when the rendering itself (layout, clarity) is the question.
 - **No expensive regeneration or verification after a pure bookkeeping edit** (a list's priority, a status
   field); run it when the edit changes what a generator reads or what the user is about to view through the tool.
 - **Ground a design complaint in data.** Measure (callers by grep, the diff, counts) before proposing, then offer
-  several concrete options with trade-offs, not one predetermined solution, and let the choice be made from there.
+  several concrete options with trade-offs, not one predetermined solution, mark the one you recommend and name the
+  record that bears on it, if one does; the choice is the owner's.
 - **Check recorded decisions before offering options:** search the decision records (through the ADR index, only
-  the matching entries), the module rules and closed tasks for a decision already made on the same question, and
-  apply it instead of asking again. Rank the rest against the code-quality goal and recommend one, with the
-  reason. Ask only when the alternatives differ in something records and quality cannot settle, such as a product
-  or policy choice, and name that difference.
+  the matching entries), the module rules and closed tasks for a decision already made on the same question.
+  Outside a design complaint of the owner, apply it instead of asking again, rank the rest against the code-quality
+  goal, recommend one with the reason, and ask only when the alternatives differ in something records and quality
+  cannot settle, such as a product or policy choice, and name that difference.
 - **A test that fails after a change that can affect what it exercises is the change's fault** until the same test
   also fails without it: run it on the state before the change. Earlier flakiness of that test proves nothing.
 - **No workarounds: fix the root cause.** Never propose a hack that masks a symptom, however reasonable it looks;

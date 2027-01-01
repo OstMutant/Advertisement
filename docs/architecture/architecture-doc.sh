@@ -15,17 +15,17 @@
 #   rebuilt only when the Dockerfile itself changes or --rebuild-image is passed), docs/architecture/scripts/
 #   screenshot-architecture-map.sh (own separate Playwright container), scripts/utils/docker-pull-retry.sh's
 #   docker_pull_missing_bases, scripts/utils/usage-error.sh (usage_error), scripts/utils/agentic-output.sh,
-#   .claude/nav/scripts/generate-command-tables.sh, docs/architecture/scripts/generated-files.sh.
+#   .claude/nav/scripts/generate-command-tables.sh, .claude/nav/scripts/generate-entry-point-table.sh, docs/architecture/scripts/generated-files.sh.
 # Env: None.
 # Input: repo source (every Java module, Liquibase changelog, ADR, backlog file the generator
 #   scans).
 # Outputs: every file docs/architecture/scripts/generated-files.sh lists, all chmod'd 644 on the host after
 #   copy-back; with screenshots enabled, PNG files under the screenshot script's own output directory. All files are copied out of the container before any of them replaces its host file, so a failed
-#   upload, generation or copy leaves the host files as they were. The command tables of .claude/commands/README.md
+#   upload, generation or copy leaves the host files as they were. The tables of .claude/commands/README.md and scripts/README.md
 #   are rewritten first, on the host, and stay rewritten if a later step fails. Progress echoes to stdout bracket every
 #   phase (image build/reuse, container start, upload, generation, copy-back, screenshots). The generation container
 #   itself never persists past this script's own exit.
-# Returns: 0 on success; non-zero if the command tables, the upload, the generation, a copy back or the screenshot step
+# Returns: 0 on success; non-zero if either table writer, the upload, the generation, a copy back or the screenshot step
 #   fails; 2 on an unknown flag.
 # ────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
@@ -47,8 +47,9 @@ for arg in "$@"; do
   esac
 done
 echo "Options: no-screenshot=$NO_SCREENSHOT rebuild-image=$REBUILD_IMAGE"
-# The command tables of the commands README are written here, on the host, before the sources are uploaded.
+# The tables of the commands README and of the scripts README are written here, on the host, before the sources are uploaded.
 bash "$ROOT/.claude/nav/scripts/generate-command-tables.sh"
+bash "$ROOT/.claude/nav/scripts/generate-entry-point-table.sh"
 
 GEN_CONTAINER="arch-doc-gen"
 GEN_IMAGE="arch-doc-tools"

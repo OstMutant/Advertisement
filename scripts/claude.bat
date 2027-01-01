@@ -1,6 +1,7 @@
 @echo off
 REM --- Header ---------------------------------------------------------------
-REM Description: Starts (or reuses) a Docker container for the Claude Code dev environment --
+REM Description: Starts the Claude Code development container.
+REM   Starts (or reuses) a Docker container for the Claude Code dev environment --
 REM   mounts the current directory, an isolated per-login auth config folder, the Maven cache, and
 REM   the Docker socket, then runs the claude-j25-dev image with --network host. Self-contained,
 REM   no WSL involved -- runs `docker` directly against Windows Docker Desktop's own CLI, same as

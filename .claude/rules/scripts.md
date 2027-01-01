@@ -5,11 +5,7 @@ paths: ["scripts/**"]
 # Project scripts: how to run, deploy, test, analyse and run the local CI
 
 ## Scripts
-Always use project scripts — never raw docker/mvn commands:
-- `bash scripts/build-and-test.sh` — build the reactor (+ optional unit/integration tests), no local Java needed
-- `bash scripts/deploy-and-run.sh` — build the jar and restart the application (a Docker image only with `--from-scratch`)
-- `bash scripts/playwright.sh [scenario ...]` — Playwright tests
-- `bash scripts/k8s.sh` — build and deploy the application with PostgreSQL, SeaweedFS and an HTTPS ingress into the local `kind` cluster (optional layer)
+Always use the project scripts, never raw docker/mvn commands; `scripts/README.md` lists them with what each does.
 
 **Script-group directory structure:** when a script's own logic needs supporting files (a
 Dockerfile, `.properties`, fixtures, multiple scenarios) and gets its own subdirectory under
@@ -31,9 +27,8 @@ gets its own dedicated folder (e.g. `scripts/utils/`) — distinct from a script
 subdirectory, which belongs to that one group alone.
 
 **Run all scripts backgrounded, watched by Monitor — never a bare `tail -f`:**
-0. For any of the top-level scripts `scripts/activity-monitor/README.md` covers
-   (`build-and-test.sh`, `ci.sh`, `deploy-and-run.sh`, `playwright.sh`, `reset.sh`,
-   `run-all-tests.sh`, `sonar.sh`, `k8s.sh`), background `bash scripts/activity-monitor.sh -- <script>
+0. For any top-level script that reports its steps through
+   `scripts/utils/agentic-output.sh`, background `bash scripts/activity-monitor.sh -- <script>
    [args...]` instead of tee-ing the script's own raw output directly, and point `Monitor` at
    `/tmp/activity-monitor/<script-basename>/tree.txt` instead of a raw log — that file only
    changes on a real step transition (mechanically recognized `agentic-output.sh` markers), not
@@ -45,8 +40,7 @@ subdirectory, which belongs to that one group alone.
    here (see `scripts/activity-monitor/README.md`'s "Running in a container" section) can add
    `--in-container` right after `scripts/activity-monitor.sh` so its live state lives in
    Docker-daemon state instead. For
-   anything not covered by an activity-monitor profile (a script outside that list, or a bare
-   command like the dev-infra `docker-compose` invocation), steps 1-5 below apply directly, without
+   a script that reports no steps, or a bare command like the dev-infra `docker-compose` invocation, steps 1-5 below apply directly, without
    this wrapper.
 1. Start the target command with `run_in_background: true`, output redirected to a real log file,
    as one Bash call — never nest a second `&` inside that same call to background it a second way;
@@ -98,7 +92,7 @@ host-wide, not scoped to this app's own containers/volumes, so they will remove 
 container / unused volume on the machine too (see `.claude/nav/adr-index.md` for the incident that
 made this explicit instead of automatic).
 
-Use `--reset` to wipe DB/SeaweedFS volumes. Use `--restart-infra` to restart containers only. Use `--reset-only-db` to recreate the empty `public` schema (`reset-clean.sql`) before starting the app, without touching volumes; the app then applies every Liquibase changelog again, the configured administrator included. Use `--no-cache` to force a rebuild ignoring the Docker layer cache (only meaningful with `--from-scratch`). Use `--prune-all` for a deliberate, whole-machine deep clean (see warning above).
+Every flag of the deploy: the header of `scripts/deploy-and-run/run.sh`.
 
 **Streaming output requirement — BuildKit + buildx:**
 Docker Engine must have BuildKit enabled AND the `buildx` CLI plugin must be installed at
@@ -108,14 +102,11 @@ sandbox's Docker version whenever the Dockerfile uses `--mount=type=cache` (conf
 fallback). The `--progress=plain` flag in `deploy-and-run.sh` then enables line-by-line streaming once
 BuildKit is active.
 
-**`docker compose` CLI plugin** — needed by `scripts/deploy-and-run/reset.sh` (starting dev DB when no
-container exists yet) and `scripts/sonar/run.sh` (starting the SonarQube stack). The sandbox image
-built from `Dockerfile.claude` installs both through the script below; an older image lacks them.
+**`docker compose` CLI plugin** — the sandbox image built from `Dockerfile.claude` installs both plugins through the
+script below; an older image lacks them.
 
 **Both plugins are installed automatically, not manually — `scripts/utils/ensure-docker-plugins.sh`.**
-`deploy-and-run.sh` (`ensure_buildx`, before its build step), `scripts/deploy-and-run/reset.sh` and
-`scripts/sonar/run.sh` (`ensure_docker_compose`, before their respective `docker compose` calls)
-all source this shared script and call the relevant function; each function checks `docker buildx
+The scripts that need a plugin source this file and call the matching function; each function checks `docker buildx
 version` / `docker compose version` first and only downloads+installs if missing, so it's a no-op
 on a normal developer machine where these already ship with Docker Desktop. Manual install (e.g.
 to pre-warm a fresh sandbox, or troubleshoot outside any script) is still possible by running the
@@ -127,9 +118,7 @@ Verify: `docker buildx version` / `docker compose version`.
 
 **`--project-directory` is required whenever `-f` points outside the repo root.**
 `scripts/deploy-and-run/docker-compose.db.yml`/`docker-compose.app.yml`/`docker-compose.seaweedfs.yml` live in
-`scripts/deploy-and-run/`, not the repo root, but read `${POSTGRES_IMAGE}`/`${DB_NAME}`/`${DB_USER}`/
-`${DB_PASSWORD}`/`${DB_PORT}`/`${S3_ACCESS_KEY}`/`${S3_SECRET_KEY}`/`${S3_BUCKET}`/`${S3_REGION}`/
-`${S3_PORT}` from the repo-root `.env` — the single source of truth for these values, also read as
+`scripts/deploy-and-run/`, not the repo root, but read their variables from the repo-root `.env` — the single source of truth for these values, also read as
 fallback defaults by `deploy-and-run.sh`/`scripts/deploy-and-run/reset.sh` and as `${VAR:default}` Spring
 placeholders by `application-dev.yml` (see `.claude/nav/adr-index.md`). Compose's default project
 directory — where it looks for `.env` — is the directory containing the first `-f` file, **not**
@@ -151,9 +140,8 @@ surface a real error (with its named pointer's detail) or a stall well past norm
 ### Local run (Maven, no Docker image rebuild)
 ```bat
 scripts\run-local.bat           REM dev profile — Vaadin dev mode, port 8080
-scripts\run-local.bat --prod    REM production Vaadin build, prod profile, port 8080
 ```
-Windows-only (native Maven + Java — no WSL). Requires DB and SeaweedFS already running. Use when you need to compare local vs Docker behaviour.
+Windows-only (native Maven + Java — no WSL). Requires DB and SeaweedFS already running. Use when you need to compare local vs Docker behaviour. Every flag: the header of `scripts/run-local.bat`.
 
 ---
 
@@ -169,9 +157,10 @@ docker compose -f scripts/sonar/docker-compose.sonar.yml up -d
 ### Run analysis
 ```bash
 bash scripts/sonar.sh              # Linux / WSL -- blocking: exits non-zero if the quality gate fails
-scripts\sonar.bat                  # Windows -- same
-bash scripts/sonar.sh --no-gate    # the gate result is informational; any other failure still exits non-zero
+scripts\sonar.bat                  # Windows -- removes the old report first, then the same
 ```
+
+Every flag: the header of `scripts/sonar/run.sh`.
 
 The script starts SonarQube automatically if not running, builds all modules and runs the unit and integration tests via `scripts/build-and-test.sh` (no local Java needed). It runs no tests in two cases: `SONAR_JACOCO_FROM` names finished test runs whose JaCoCo reports it imports (a report folder without XML, or without the `tests.passed` marker a fully passed test run writes, stops it with an error); or the last fully passed unit and integration run (unfiltered, without `--no-install`) was built from the current sources, and it takes that run's coverage and classes (`SONAR_REUSE_TESTS=false` switches this off). Its output says which way it went. It copies source files into the scanner container via `docker cp`, takes compiled classes from the Maven cache volume (`maven-cache`, or the one `MAVEN_CACHE_VOLUME` names), mounted into the scanner container, or from the reused run, and runs `sonar-scanner-cli`. Results: `http://localhost:9099/dashboard?id=advertisement`. The scanner always waits for server-side report processing (`-Dsonar.qualitygate.wait=true`, unconditional — needed so the HTML-report step below doesn't query the issues API before the server finishes indexing); `--no-gate` only changes whether a failed gate makes the script itself exit non-zero, not whether it waits. See `scripts/sonar/DECISIONS.md` for the quality-gate-blocking history.
 
@@ -208,17 +197,13 @@ Two ways to run these, covering the same tests either way:
 
 ```bash
 bash scripts/build-and-test.sh --unit --integration      # both, in parallel
-bash scripts/build-and-test.sh --unit --no-integration              # unit only
-bash scripts/build-and-test.sh --no-unit --integration    # integration only
-bash scripts/build-and-test.sh --unit-test AccessEvaluatorTest --no-integration  # one class
-bash scripts/build-and-test.sh --no-unit --integration-test AdvertisementRepositoryTest
 ```
 
 Builds the whole reactor into a container-isolated `~/.m2` first, then runs unit
 (every module that has unit tests) and integration (`integration-tests`
 module — Testcontainers-based repository tests, real Postgres) as parallel jobs inside that same
 container. See `scripts/build-and-test/README.md` for the full flow and
-`scripts/build-and-test/build.sh`'s own header for every flag. `TESTCONTAINERS_RYUK_DISABLED=true
+the header of `scripts/build-and-test/run.sh` for every flag. `TESTCONTAINERS_RYUK_DISABLED=true
 INTEGRATION_TESTS_POSTGRES_FIXED_PORT=25432` is applied **by default** everywhere except
 `GITHUB_ACTIONS` — confirmed needed on a real Docker Desktop/WSL2 developer machine too, not just
 an AI sandbox, whenever `--integration` is used: this script's own build container mounts the
@@ -245,11 +230,9 @@ own standalone entry point, with capabilities `build-and-test.sh` deliberately d
 
 ```bash
 bash integration-tests/run.sh                          # every test
-bash integration-tests/run.sh smoke                     # just PostgresContainerSmokeTest
-bash integration-tests/run.sh AdvertisementRepositoryTest  # one class by name
-bash integration-tests/run.sh --sandbox smoke            # + this sandbox's Docker workarounds
-bash integration-tests/run.sh --no-check TaxonRepositoryTest  # skip the staleness check
 ```
+
+Every flag and filter: its header.
 
 Streams full Maven/Testcontainers output live via `tee`. After the run:
 - `scripts/logs/integration-tests/run.log` — full streamed output
@@ -300,7 +283,6 @@ needed here.
 
 ```bash
 bash scripts/docker-clean.sh --dry-run --all     # plan only, nothing removed
-bash scripts/docker-clean.sh --caches            # containers + rebuildable caches
 ```
 Containers only by default; every volume or cache scope is a flag named by what it loses, and a scope that is not a pure cache asks for the typed word `DELETE` (or `--yes`). The working session's container is recognised by a host-bound `/app` together with the host-bound Docker socket and is never removed, nor is a volume a surviving container still mounts. Nothing calls it automatically; `/docker-clean` wraps it with a plan and a question. The flags and the exact lists are in the script's own header.
 

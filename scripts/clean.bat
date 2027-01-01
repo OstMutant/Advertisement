@@ -1,6 +1,7 @@
 @echo off
 REM ---------------------------------------------------------------------------
-REM Description: Removes build/test artifacts -- Maven target/ directories, Vaadin-generated
+REM Description: Removes build and test artifacts.
+REM   Removes build/test artifacts -- Maven target/ directories, Vaadin-generated
 REM   frontend files, and test-report directories (build-and-test/integration-tests/playwright/
 REM   sonar/ci). Native cmd.exe deletion (no WSL) -- reliably removes files a WSL `rm` can hit
 REM   "Permission denied" on due to the Docker-Desktop-WSL2 bind-mounts quirk (see
