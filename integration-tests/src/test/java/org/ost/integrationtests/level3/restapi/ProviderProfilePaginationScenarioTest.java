@@ -17,7 +17,6 @@ import java.util.Map;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -43,11 +42,7 @@ class ProviderProfilePaginationScenarioTest extends AbstractRestApiScenarioTest 
         String cityPart = cityTaxonId != null ? "\"cityTaxonId\":%d,".formatted(cityTaxonId) : "";
         String body = """
                 {"kind":"%s",%s%s"about":"About %s"}""".formatted(kind, categoryPart, cityPart, namePrefix);
-        String response = mockMvc.perform(post("/api/provider-profiles")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + owner.rawApiKey())
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
+        String response = postProviderProfile(owner, body);
         return new CreatedProvider(JsonScenarioUtils.extractId(response), owner, response);
     }
 

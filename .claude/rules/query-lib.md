@@ -4,9 +4,8 @@ paths: ["query-lib/**"]
 
 ## query-lib API
 
-Plain Java SQL helper library. No Spring Boot autoconfiguration, no domain knowledge. See
-`query-lib/README.md`'s "Package structure" for the class list and one-line roles — not restated
-here; this file covers only the usage constraints below.
+Plain Java SQL helper library. No Spring Boot autoconfiguration, no domain knowledge.
+What each class does is its class comment; this file covers only the usage constraints below.
 
 ---
 
@@ -30,8 +29,7 @@ private static final SqlFilterBuilder<AdvertisementFilterDto> FILTER = new SqlFi
 
 #### SqlCondition factory methods
 
-See `query-lib/README.md`'s "SqlCondition factory methods" table for the full operator list —
-not restated here.
+The operators are the factory methods of `SqlCondition`; no list of them is kept.
 
 #### Sorting with a `SortField` list
 

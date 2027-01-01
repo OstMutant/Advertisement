@@ -24,8 +24,6 @@ delete. All of that cross-domain composition lives in `marketplace-orchestrator`
 `AdvertisementSaveService`/`AdvertisementDisplayEnrichmentService` — see
 `.claude/rules/marketplace-orchestrator.md`.
 
-**Autoconfiguration entry point:** `AdvertisementAutoConfiguration`
-
 ---
 
 ## Schema

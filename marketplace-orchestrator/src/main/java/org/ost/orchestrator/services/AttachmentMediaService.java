@@ -2,6 +2,7 @@ package org.ost.orchestrator.services;
 
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
+import org.ost.orchestrator.util.TextNormalizationUtil;
 import org.ost.platform.attachment.dto.AttachmentItemDto;
 import org.ost.platform.attachment.dto.TempAttachmentDto;
 import org.ost.platform.attachment.spi.AttachmentAuditPort;
@@ -16,7 +17,7 @@ import java.io.InputStream;
 import java.util.List;
 import java.util.Optional;
 
-/** Full attachment gallery lifecycle ({@link AttachmentPort}) and audit-diff media state ({@link AttachmentAuditPort}), reused by every marketplace-app adapter. */
+/** Full attachment gallery lifecycle ({@link AttachmentPort}) and audit-diff media state ({@link AttachmentAuditPort}). */
 @Service
 @RequiredArgsConstructor
 public class AttachmentMediaService {
@@ -31,6 +32,11 @@ public class AttachmentMediaService {
         return attachmentPortFactory.findIfAvailable()
                 .map(p -> p.getByEntityId(entityType, entityId))
                 .orElse(List.of());
+    }
+
+    /** The lookup of a write path: without the attachment starter it fails as unavailable instead of answering empty. */
+    public List<AttachmentItemDto> getByEntityIdForWrite(@NonNull EntityType entityType, @NonNull Long entityId) {
+        return attachmentPortFactory.get().getByEntityId(entityType, entityId);
     }
 
     public List<AttachmentItemDto> getByEntityAndUrls(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull String[] urls) {
@@ -69,14 +75,14 @@ public class AttachmentMediaService {
     }
 
     public TempAttachmentDto addVideoTemp(@NonNull String url) {
-        return attachmentPortFactory.get().addVideoTemp(url);
+        return attachmentPortFactory.get().addVideoTemp(TextNormalizationUtil.stripEdges(url));
     }
 
     public AttachmentItemDto addVideo(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull String url) {
-        return attachmentPortFactory.get().addVideo(entityType, entityId, url);
+        return attachmentPortFactory.get().addVideo(entityType, entityId, TextNormalizationUtil.stripEdges(url));
     }
 
-    // ── gallery commit/discard ────────────────────────────────────────────────
+    // ── gallery commit, discard, delete, snapshot and restore ─────────────────
 
     public void delete(@NonNull Long attachmentId) {
         attachmentPortFactory.get().delete(attachmentId);

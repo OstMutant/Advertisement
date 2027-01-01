@@ -46,7 +46,7 @@ public class SnapshotRestoreService {
     /** Restores kind, about, categories, city and the three contact channels, saved against the profile's real owner. */
     public Long restoreProviderProfile(@NonNull Long actingUserId, @NonNull Long profileId, @NonNull Long snapshotId, Long version) {
         ProviderProfileSnapshotDto snapshot = read(actingUserId, EntityType.PROVIDER_PROFILE, profileId, snapshotId, ProviderProfileSnapshotDto.class);
-        Long ownerId = providerProfileReadService.findById(profileId)
+        Long ownerId = providerProfileReadService.findByIdForWrite(profileId)
                 .orElseThrow(() -> new NoSuchElementException("Provider profile " + profileId + " not found"))
                 .getActorId();
         return providerProfileSaveService.save(snapshotMapper.toSaveDto(snapshot, profileId, version), ownerId, actingUserId);
@@ -88,7 +88,7 @@ public class SnapshotRestoreService {
     }
 
     private <T extends AuditableSnapshot> T read(Long actingUserId, EntityType entityType, Long entityId, Long snapshotId, Class<T> type) {
-        return auditQueryService.getSnapshotContent(actingUserId, entityType, entityId, snapshotId, type)
+        return auditQueryService.getSnapshotContentForWrite(actingUserId, entityType, entityId, snapshotId, type)
                 .orElseThrow(() -> new NoSuchElementException("Snapshot " + snapshotId + " not found"))
                 .snapshotData();
     }

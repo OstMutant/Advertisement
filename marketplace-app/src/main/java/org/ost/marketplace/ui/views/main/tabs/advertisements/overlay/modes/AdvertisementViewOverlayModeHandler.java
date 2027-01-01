@@ -15,6 +15,7 @@ import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
 import org.ost.marketplace.services.security.AccessEvaluator;
 import org.ost.marketplace.services.i18n.I18nService;
 import org.ost.marketplace.services.i18n.LocaleProvider;
+import org.ost.marketplace.ui.views.components.overlay.OverlayCardHeader;
 import org.ost.marketplace.ui.views.components.buttons.UiIconButton;
 import org.ost.marketplace.ui.views.components.buttons.UiPrimaryButton;
 import org.ost.marketplace.ui.views.components.overlay.AbstractViewOverlayModeHandler;
@@ -84,14 +85,14 @@ public class AdvertisementViewOverlayModeHandler extends AbstractViewOverlayMode
 
         Div description = new Div();
         description.addClassName("overlay__view-description");
+        description.setTestId("overlay-view-description");
         description.getElement().setProperty("innerHTML", params.getAd().getDescription() != null ? params.getAd().getDescription() : "");
 
-        Div cardHeader = new Div(VaadinIcon.EYE.create(), new Span(getValue(ADVERTISEMENT_OVERLAY_SECTION_VIEW)));
-        cardHeader.addClassName("overlay__view-card-header");
-        cardHeader.addClassName("overlay__view-card-header--" + params.getAd().getAdKind().name().toLowerCase());
+        OverlayCardHeader cardHeader = OverlayCardHeader.view(VaadinIcon.EYE.create(), getValue(ADVERTISEMENT_OVERLAY_SECTION_VIEW));
 
         Div textCard = new Div(cardHeader, title, description);
         textCard.addClassName("overlay__view-card");
+        textCard.setTestId("advertisement-view-card");
         textCard.addClassName("overlay__view-card--" + params.getAd().getAdKind().name().toLowerCase());
 
         var taxons = taxonLookupService.getForEntity(EntityType.ADVERTISEMENT, params.getAd().getId(), localeProvider.getCurrentLocale());
@@ -136,7 +137,7 @@ public class AdvertisementViewOverlayModeHandler extends AbstractViewOverlayMode
         UiPrimaryButton editButton = new UiPrimaryButton(getValue(ADVERTISEMENT_CARD_BUTTON_EDIT));
         UiIconButton shareButton = new UiIconButton(getValue(ADVERTISEMENT_CARD_BUTTON_SHARE), VaadinIcon.SHARE.create());
         shareButton.addClassName("overlay__view-share");
-        UiIconButton closeButton = new UiIconButton(getValue(MAIN_TAB_ADVERTISEMENTS), VaadinIcon.CLOSE.create());
+        UiIconButton closeButton = new UiIconButton(getValue(OVERLAY_BUTTON_CLOSE), VaadinIcon.CLOSE.create());
         editButton.addClickListener(_  -> params.getOnEdit().run());
         shareButton.addClickListener(_ -> ShareUtil.share(shareButton, appLinkService.advertisementUrl(params.getAd().getId()),
                 params.getAd().getTitle(), () -> notificationService.success(ADVERTISEMENT_CARD_NOTIFICATION_LINK_COPIED)));

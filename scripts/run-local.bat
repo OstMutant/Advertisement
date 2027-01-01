@@ -1,6 +1,7 @@
 @echo off
 REM ---------------------------------------------------------------------------
-REM Description: Runs the application locally via Maven, no Docker image rebuild -- dev profile
+REM Description: Runs the application with Maven on this machine, without a Docker image.
+REM   Runs the application locally via Maven, no Docker image rebuild -- dev profile
 REM   (Vaadin dev mode) by default, or a production Vaadin build + prod profile with --prod.
 REM   Requires DB and SeaweedFS already running separately.
 REM Usage: scripts\run-local.bat [--prod] [custom-JAVA_HOME-path]

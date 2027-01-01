@@ -4,12 +4,12 @@
 #   headings/Status lines and the optional Verified/Applied/Also-affects/Changed metadata lines
 #   beneath them (Changed is parsed and ignored by the table) -- purely mechanical, no manual metadata. See .claude/nav/adr-index.md.
 # Usage: bash .claude/nav/scripts/generate-adr-index.sh [OUTPUT_PATH]
-#   OUTPUT_PATH  where to write the index (default .claude/nav/adr-index.md) -- the freshness
+#   OUTPUT_PATH  where to write the index (default GENERATED_ADR_INDEX of generated-files.sh) -- the freshness
 #                check passes a throwaway temp path here so it never rewrites the committed file.
-# Uses: bash, awk, find.
+# Uses: bash, awk, find, sort, mktemp.
 # Env: None.
 # Input: every DECISIONS.md file in the repo (only files using the "## ADR-NNN:" numbering
-#   convention are indexed).
+#   convention are indexed), docs/architecture/scripts/generated-files.sh (the default output path).
 # Outputs: writes OUTPUT_PATH atomically -- generated into a temp sibling, moved into place only
 #   on full success, so an interrupted run never leaves a partial or empty file, then chmod 644 (the
 #   temp sibling is mktemp-created 0600; the committed index must stay world-readable so CI's
@@ -17,14 +17,22 @@
 #   "## Known gaps" section listing any hand-written DECISIONS.md file with no "## ADR-NNN:"
 #   heading, and a "## Pointer-only files" section listing the generated ones (first line ends
 #   with "(generated index)"), which only link to ADRs already indexed under their home module.
-# Returns: 0 always.
+# Returns: 0 on success; non-zero when a DECISIONS.md file cannot be listed or read, leaving OUTPUT_PATH as it was.
 # ────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
+# Fixed collation so every machine writes the rows in the same order
+unset LC_ALL
+export LC_COLLATE=C
+
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-OUTPUT="${1:-$REPO_ROOT/.claude/nav/adr-index.md}"
+source "$REPO_ROOT/docs/architecture/scripts/generated-files.sh"
+OUTPUT="${1:-$REPO_ROOT/$GENERATED_ADR_INDEX}"
 WORK="$(mktemp "${OUTPUT}.XXXXXX.tmp")"
-trap 'rm -f "$WORK"' EXIT
+FILE_LIST="$(mktemp)"
+trap 'rm -f "$WORK" "$FILE_LIST"' EXIT
+find "$REPO_ROOT" \( -name target -o -name node_modules -o -name .git -o -path "*/.claude/worktrees" \) -prune \
+  -o -name "DECISIONS.md" -print0 | sort -z > "$FILE_LIST"
 
 {
   echo "# ADR index (generated)"
@@ -36,10 +44,9 @@ trap 'rm -f "$WORK"' EXIT
   echo "optional lines may follow \`**Status:**\`, in any order: \`**Verified:** YYYY-MM-DD\` (the"
   echo "last time anyone actually confirmed this entry's claim still matches the real code — stamped"
   echo "lazily, whenever it happens to be confirmed as a side effect of other work, never a dedicated"
-  echo "audit pass), \`**Applied:** N\` (how many tasks have actually applied this decision — the ADR's"
-  echo "creating task counts as the first; whoever closes a task adds 1 to each ADR in its"
-  echo "\`adrs_referenced\` line) and \`**Also affects:** module-a, module-b\` (cross-lists an ADR under"
-  echo "other modules too — one extra row per affected module, same ADR, same file) and"
+  echo "audit pass), \`**Applied:** N\` (how many tasks have applied this decision; when it is written:"
+  echo "\`.claude/rules/backlog-tasks.md\` \"Closing a task\") and \`**Also affects:** module-a, module-b\` (cross-lists"
+  echo "an ADR under other modules too — one extra row per affected module, same ADR, same file) and"
   echo "\`**Changed:** YYYY-MM-DD\` (the date of the last change of the decision's content — parsed and"
   echo "ignored by this table, read from the \`DECISIONS.md\` entry itself). A blank"
   echo "\`Verified\` or \`Applied\` cell means the line is absent — never confirmed / never applied"
@@ -99,9 +106,10 @@ while IFS= read -r -d '' file; do
     state == 1 && /^[[:space:]]*$/ { next }
     state == 1 { title = title " " $0; next }
     state == 2 && /^[[:space:]]*$/ { state = 3; next }
+    state == 2 && /^\*\*(Verified|Applied|Also affects|Changed):\*\*/ { state = 3 }
     state == 2 { status = status " " $0; next }
-    # Four optional metadata lines, in any order, right after the blank line following the Status
-    # paragraph: "**Verified:** YYYY-MM-DD" (last real-code confirmation date, stamped lazily --
+    # Four optional metadata lines, in any order, after the Status line, with or without a blank
+    # line between: "**Verified:** YYYY-MM-DD" (last real-code confirmation date, stamped lazily --
     # see .claude/rules/adr.md), "**Applied:** N" (tasks that applied this decision -- see
     # .claude/rules/backlog-tasks.md) and "**Also affects:** module-a, module-b" (cross-lists this ADR under
     # other modules pages without duplicating its text -- see
@@ -129,13 +137,13 @@ while IFS= read -r -d '' file; do
   ' "$file" >> "$WORK"
   rows_after=$(wc -l < "$WORK")
   if [ "$rows_after" -eq "$rows_before" ]; then
-    if head -n 1 "$file" | grep -q '(generated index)'; then
+    if is_pointer_file "$file"; then
       pointers="$pointers- \`$rel\`\n"
     else
       gaps="$gaps- \`$rel\` — no \`## ADR-NNN:\` heading found (non-standard format); not indexed\n"
     fi
   fi
-done < <(find "$REPO_ROOT" -name "DECISIONS.md" -not -path "*/target/*" -not -path "*/.claude/worktrees/*" -print0 | sort -z)
+done < "$FILE_LIST"
 
 if [ -n "$gaps" ]; then
   {

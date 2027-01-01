@@ -5,15 +5,18 @@
 #   arrow targets, flowchart edge counts and JavaScript errors. Standalone tool, not part of the e2e suite.
 # Usage: None -- always run with no arguments.
 # Uses: bash, docker (Playwright version read from playwright/run.sh), node and
-#   playwright inside that container, scripts/utils/docker-pull-retry.sh's docker_pull_missing_retry.
+#   playwright inside that container, scripts/utils/docker-pull-retry.sh's docker_pull_missing_retry,
+#   scripts/utils/project-label.sh.
 # Env: None.
 # Input: docs/architecture/architecture-map.html (must already exist and be current) and the
 #   docs/architecture/vendor/ folder it loads its libraries from.
 # Outputs: docs/architecture/scripts/architecture-map-screenshots/{01-system,02-diagrams-list,
 #   03-diagram-module-deps,04-module-detail,04b-back-to-diagram-via-breadcrumb,05-diagram-spi,
-#   06-diagram-spi-zoomed,07-pipelines,08-backlog,09-diagram-erd,09b-erd-graph,10-readme-flow-system,
+#   06-diagram-spi-zoomed,07-pipelines,07b-scripts,07c-api-collections,07d-flow-runner-page,07e-build-architecture-page,07f-architecture-page,08-backlog,09-diagram-erd,09b-erd-graph,10-readme-flow-system,
 #   11-readme-flow-tooling,11b-flow-block}.png (gitignored, ephemeral verification artifacts; every
-#   run first deletes the existing PNGs in that folder); the Playwright driver /tmp/arch-map-shot.js on the host; the arch-map-shot container is stopped, not removed, on every exit.
+#   run first deletes the existing PNGs in that folder); the Playwright driver
+#   /tmp/arch-map-shot.js on the host; the arch-map-shot container carries the project label (one without it
+#   is recreated) and is stopped, not removed, on every exit.
 # Returns: 0 when every screen was captured and every check held; 1 when the map file is missing, a
 #   check failed or the page raised a JavaScript error.
 # ─────────────────────────────────────────────────────────────────
@@ -21,6 +24,7 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 source "$REPO_ROOT/scripts/utils/docker-pull-retry.sh"
+source "$REPO_ROOT/scripts/utils/project-label.sh"
 HTML="$REPO_ROOT/docs/architecture/architecture-map.html"
 OUT_DIR="$REPO_ROOT/docs/architecture/scripts/architecture-map-screenshots"
 CONTAINER="arch-map-shot"
@@ -32,10 +36,15 @@ PLAYWRIGHT_IMAGE="mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-jammy"
 mkdir -p "$OUT_DIR"
 
 # ── Reuse a warm container across runs (same pattern as playwright/run.sh's pw-runner) ─────────
+# A kept container without the project label would survive every cleanup by label.
+if docker inspect "$CONTAINER" &>/dev/null \
+  && [ -z "$(docker ps -aq --filter "name=^${CONTAINER}$" --filter "label=$PROJECT_LABEL")" ]; then
+  docker rm -f "$CONTAINER" >/dev/null
+fi
 if ! docker inspect "$CONTAINER" &>/dev/null; then
   echo "Starting $CONTAINER ($PLAYWRIGHT_IMAGE)..."
   docker_pull_missing_retry "$PLAYWRIGHT_IMAGE"
-  docker run -d --name "$CONTAINER" "$PLAYWRIGHT_IMAGE" sleep infinity >/dev/null
+  docker run -d --name "$CONTAINER" --label "$PROJECT_LABEL" "$PLAYWRIGHT_IMAGE" sleep infinity >/dev/null
 fi
 STATUS=$(docker inspect -f '{{.State.Status}}' "$CONTAINER" 2>/dev/null)
 if [ "$STATUS" != "running" ]; then
@@ -172,6 +181,35 @@ async function goSystem(page) {
     if (screen === 'Tooling') await page.locator('.flow-block').first().screenshot({ path: '/tmp/shot/11b-flow-block.png' });
   }
 
+  // Every folder node opens at the path the search uses for it.
+  await goSystem(page);
+  const unopened = await page.evaluate(() => {
+    const failed = [];
+    const walk = n => {
+      const loc = treeLocation(n.id);
+      navigate({ screen: 'pipelines', groupId: loc.groupId, path: loc.path });
+      const roots = TREE_ROOTS[loc.groupId];
+      const reached = loc.path.length ? scriptTreeNodeAt(loc.path, roots) : byId[roots[0]];
+      if (!reached || reached.id !== n.id) failed.push(n.id);
+      (n.children || []).forEach(walk);
+    };
+    Object.values(TREE_ROOTS).flat().forEach(r => walk(byId[r]));
+    return failed;
+  });
+  if (unopened.length) jsErrors.push('folders that do not open: ' + unopened.join(', '));
+
+  // Folder cards: the tree roots and the new folders.
+  for (const [name, groupId, path] of [
+    ['07b-scripts', 'scripts-tree', []],
+    ['07c-api-collections', 'scripts-tree', ['docs/api-collections']],
+    ['07d-flow-runner-page', 'scripts-tree', ['docs/api-collections', 'flow-runner', 'page']],
+    ['07e-build-architecture-page', 'build-architecture-page', []],
+    ['07f-architecture-page', 'build-architecture-page', ['page']]]) {
+    await page.evaluate(([groupId, path]) => navigate({ screen: 'pipelines', groupId, path }), [groupId, path]);
+    await page.waitForTimeout(300);
+    await shot(page, name);
+  }
+
   await browser.close();
   if (jsErrors.length) { console.error('JS errors during run:\n' + jsErrors.join('\n')); process.exit(1); }
   console.log('done');
@@ -181,7 +219,7 @@ JS_EOF
 docker cp /tmp/arch-map-shot.js "$CONTAINER:/tmp/shot/shot.js"
 docker exec "$CONTAINER" sh -c "cd /tmp/shot && node shot.js"
 
-SHOT_NAMES=(01-system 02-diagrams-list 03-diagram-module-deps 04-module-detail 04b-back-to-diagram-via-breadcrumb 05-diagram-spi 06-diagram-spi-zoomed 07-pipelines 08-backlog 09-diagram-erd 09b-erd-graph 10-readme-flow-system 11-readme-flow-tooling 11b-flow-block)
+SHOT_NAMES=(01-system 02-diagrams-list 03-diagram-module-deps 04-module-detail 04b-back-to-diagram-via-breadcrumb 05-diagram-spi 06-diagram-spi-zoomed 07-pipelines 07b-scripts 07c-api-collections 07d-flow-runner-page 07e-build-architecture-page 07f-architecture-page 08-backlog 09-diagram-erd 09b-erd-graph 10-readme-flow-system 11-readme-flow-tooling 11b-flow-block)
 rm -f "$OUT_DIR"/*.png
 for f in "${SHOT_NAMES[@]}"; do
   docker cp "$CONTAINER:/tmp/shot/$f.png" "$OUT_DIR/$f.png"

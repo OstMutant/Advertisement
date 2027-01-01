@@ -13,6 +13,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.ost.orchestrator.cache.PublicContentCache;
 import org.ost.orchestrator.services.AdvertisementDisplayEnrichmentService;
 import org.ost.orchestrator.services.AdvertisementReadService;
 import org.ost.orchestrator.services.ProviderProfileDisplayEnrichmentService;
@@ -26,11 +27,15 @@ import tools.jackson.databind.json.JsonMapper;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Named.named;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 /** The metadata a crawler reads from a profile or advertisement page: the actor name as title, a preview image only for an image or a YouTube thumbnail lead, and JSON-LD that cannot leave its script element. */
@@ -44,6 +49,8 @@ class OgMetaRequestListenerTest {
     @Mock private AdvertisementDisplayEnrichmentService enrichmentService;
     @Mock private ProviderProfileReadService providerProfileReadService;
     @Mock private ProviderProfileDisplayEnrichmentService providerProfileEnrichmentService;
+    @Mock private PublicContentCache<Long, Optional<AdvertisementInfoDto>> advertisementOgCache;
+    @Mock private PublicContentCache<Long, Optional<ProviderProfileDto>> providerProfileOgCache;
     @Mock private IndexHtmlResponse response;
     @Mock private VaadinRequest request;
 
@@ -52,9 +59,11 @@ class OgMetaRequestListenerTest {
     @BeforeEach
     void setUp() {
         listener = new OgMetaRequestListener(advertisementReadService, enrichmentService, providerProfileReadService,
-                providerProfileEnrichmentService);
+                providerProfileEnrichmentService, advertisementOgCache, providerProfileOgCache);
         ReflectionTestUtils.setField(listener, "publicBaseUrl", BASE_URL);
         when(response.getVaadinRequest()).thenReturn(request);
+        lenient().when(advertisementOgCache.find(eq(5L), any())).thenAnswer(inv -> ((Function<Long, Optional<AdvertisementInfoDto>>) inv.getArgument(1)).apply(inv.getArgument(0)));
+        lenient().when(providerProfileOgCache.find(eq(7L), any())).thenAnswer(inv -> ((Function<Long, Optional<ProviderProfileDto>>) inv.getArgument(1)).apply(inv.getArgument(0)));
     }
 
     @Test

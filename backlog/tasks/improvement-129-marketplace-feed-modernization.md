@@ -105,19 +105,16 @@ messaging subsystem exists in this codebase at all. **"Contact" must be descoped
 — it is a new feature requiring a messaging or contact-reveal mechanism that doesn't exist, not a
 restyle of something already present.
 
-### 5. Gallery/lightbox component — exists, but is single-image click-to-open, not an in-card carousel
+### 5. Gallery component — exists, opens the media viewer, is not an in-card carousel
 
-`AttachmentGalleryService.openMediaLightbox(EntityRef)` (used from
-`AdvertisementCardView.createThumbnail()`) opens `CardMediaLightbox` on thumbnail click — a
-full lightbox with next/prev nav (`.card-lightbox__nav`, confirmed via
-`playwright/e2e/_flows/advertisement.flow.js` selectors), but the **card itself** shows only a
-single thumbnail image/video with a small `advertisement-thumbnail-badge` count overlay
-(camera icon + count) when `mediaCount > 1` — there is no in-card image carousel/swiper. The spec
-term "existing gallery component" is real (`AttachmentGallery`/`CardMediaLightbox`/
-`AttachmentGalleryService`, all in `marketplace-app/.../ui/views/components/attachment/`) and
-should be reused exactly as today (click thumbnail → lightbox) — a redesign should not invent a
-new in-card multi-image carousel; the spec never actually asked for one, it only said "reuse the
-existing gallery component if one exists," which this satisfies as-is.
+`AttachmentGalleryService.openMediaViewer(EntityRef)` (used from
+`AdvertisementCardView.createThumbnail()`) opens the `media-viewer` element on thumbnail click, with
+next/previous and a thumbnail strip, but the **card itself** shows only a single cover with a small
+`advertisement-thumbnail-badge` count (camera icon + count) when `mediaCount > 1` — there is no in-card
+image carousel. The spec term "existing gallery component" is real (`AttachmentGallery`/`MediaViewer`/
+`AttachmentGalleryService`, all in `marketplace-app/.../ui/views/components/attachment/`) and should be
+reused as it is (click thumbnail → viewer); a redesign does not add an in-card multi-image carousel,
+since the spec only said "reuse the existing gallery component if one exists".
 
 ### 6. The 5 named CSS custom properties all exist verbatim, plus many more already-named tokens
 
@@ -229,12 +226,10 @@ structure, all of which a redesign must either keep stable or update deliberatel
 accidentally break):
 - `.advertisement-card`, `.advertisement-title` (used together via `cardByTitle()` locator helper)
 - `.advertisement-thumbnail-wrapper`, `.advertisement-thumbnail-badge` (media count badge presence/
-  absence, click-to-open-lightbox)
+  absence, click-to-open-viewer)
 - `.advertisement-ad-kind-badge` (text + computed-color assertions — a comment in the flow file
   explicitly says "Expected computed colors per AdKind — must match advertisement-card.css's badge
   colors exactly", so badge class names/colors are load-bearing test contracts, not incidental)
-- `.card-lightbox__content`, `.card-lightbox__nav`, `.card-lightbox__close` (lightbox, unaffected
-  by a card redesign unless the trigger element changes)
 - `[data-testid="advertisement-overlay-field-*"]` (overlay form fields, unaffected by a card-only
   redesign)
 - `data-ad-id` attribute on the card root (`AdvertisementCardView.configure()`) — used by

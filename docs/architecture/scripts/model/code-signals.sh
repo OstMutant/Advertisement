@@ -1,12 +1,12 @@
 # shellcheck shell=bash
 # ── Header ──────────────────────────────────────────────────────────────────
-# Description: Per-module signals read from real source: ArchUnit coupling metrics, module domain grouping, entities, key services, contracts, owned tables and the one-line module descriptions taken from the root project instructions.
+# Description: Per-module signals read from real source: ArchUnit coupling metrics, module domain grouping, entities, key services, contracts, owned tables and the one-line module descriptions taken from the header of each module's pom.xml.
 # Usage: sourced at top level by generate-architecture-model.sh in the order that script names, never run on its own.
-# Uses: bash, grep, find, awk, python3, run_node.
+# Uses: bash, grep, find, awk, sed, python3, run_node, scripts/utils/javadoc-purpose.sh (sourced).
 # Env: None (reads REPO_ROOT and the variables set by the fragments sourced before it).
-# Input: Java sources and Javadoc, Liquibase changelogs, root CLAUDE.md, the ArchUnit metrics JSON.
-# Outputs: defines ARCHUNIT_METRICS_FILE(_FALLBACK), spi_owns_iface, javadoc_purpose_for and the MODULE_DOMAIN / MODULE_KEYSERVICES / MODULE_CONTRACT / MODULE_ENTITY / MODULE_TABLES / MODULE_DESCRIPTION tables.
-# Returns: 0 on source; each function returns the status of its last command.
+# Input: Java sources and Javadoc, each module's pom.xml, Liquibase changelogs, the ArchUnit metrics JSON.
+# Outputs: defines ARCHUNIT_METRICS_FILE(_FALLBACK), spi_owns_iface and the MODULE_DOMAIN / MODULE_KEYSERVICES / MODULE_CONTRACT / MODULE_ENTITY / MODULE_TABLES / MODULE_DESCRIPTION tables.
+# Returns: 0 on source, the generator stops on a module pom.xml with no "Description:" header line; each function returns the status of its last command.
 # ────────────────────────────────────────────────────────────────────────────
 
 # Optional ArchUnit metrics from a prior run's output; never triggered here.
@@ -30,36 +30,7 @@ sys.exit(0 if owns else 1)
 " "$archunit_file" "$mod" "$iface"
 }
 
-# Javadoc text above a type declaration, markup stripped; empty when the type has none.
-javadoc_purpose_for() {
-  local file="$1"
-  awk '
-    /^[[:space:]]*(public[[:space:]]+)?(final[[:space:]]+)?(abstract[[:space:]]+)?(static[[:space:]]+)?(class|interface|record|enum)[[:space:]]+/ && !found { target=NR; found=1 }
-    { lines[NR] = $0 }
-    END {
-      if (!found) { exit }
-      i = target - 1
-      while (i > 0 && (lines[i] ~ /^[[:space:]]*$/ || lines[i] ~ /^[[:space:]]*@/)) i--
-      if (lines[i] !~ /\*\/[[:space:]]*$/) exit
-      end = i
-      while (i > 0 && lines[i] !~ /^[[:space:]]*\/\*\*/) i--
-      start = i
-      if (lines[start] !~ /^[[:space:]]*\/\*\*/) exit
-      out = ""
-      for (j = start; j <= end; j++) {
-        line = lines[j]
-        gsub(/^[[:space:]]*\/\*\*[[:space:]]*/, "", line)
-        gsub(/[[:space:]]*\*\/[[:space:]]*$/, "", line)
-        gsub(/^[[:space:]]*\*[[:space:]]?/, "", line)
-        if (line != "") {
-          out = (out == "" ? line : out " " line)
-        }
-      }
-      gsub(/\{@code /, "", out); gsub(/\{@link /, "", out); gsub(/\}/, "", out)
-      print out
-    }
-  ' "$file"
-}
+source "$REPO_ROOT/scripts/utils/javadoc-purpose.sh"
 
 # ── Domain grouping + Entities/Key Services/Contract lists per module -- live, same real signals
 # bounded_contexts_json() uses further down (real @Table classes, real *Service classes, real SPI
@@ -114,26 +85,22 @@ done
 # ── Table ownership per module, live from the real Liquibase changelogs (table name + module are
 # both derivable straight from liquibase-schema-to-json.js's output -- no markdown parsing needed).
 declare -A MODULE_TABLES
-while IFS=$'\t' read -r tbl_module tbl_name; do
-  [ -z "$tbl_name" ] && continue
-  MODULE_TABLES["$tbl_module"]="${MODULE_TABLES[$tbl_module]:-}$tbl_name"$'\n'
-done < <(
+tbl_list="$(new_list_file)"
+(
   files=()
   for f in "${DB_ERD_CHANGELOG_FILES[@]}"; do files+=("$REPO_ROOT/$f"); done
   run_node "$REPO_ROOT/docs/architecture/scripts/liquibase-schema-to-json.js" "$REPO_ROOT" "${files[@]}" \
     | run_node -e 'let d="";process.stdin.on("data",c=>d+=c);process.stdin.on("end",()=>JSON.parse(d).forEach(t=>console.log(t.module+"\t"+t.name)))'
-)
+) > "$tbl_list" || abort_generation "could not read the Liquibase changelogs"
+while IFS=$'\t' read -r tbl_module tbl_name; do
+  [ -z "$tbl_name" ] && continue
+  MODULE_TABLES["$tbl_module"]="${MODULE_TABLES[$tbl_module]:-}$tbl_name"$'\n'
+done < "$tbl_list"
 
-# ── One-line module descriptions, reused from root CLAUDE.md's "Module Layout" ASCII tree ──────
-# (already a clean, one-line-per-module, consistently-formatted description -- no need to write a
-# second copy).
+# ── One-line module descriptions, each from the "Description:" header line of the module's pom.xml ──
 declare -A MODULE_DESCRIPTION
-if [ -f "$ROOT_CLAUDE_MD" ]; then
-  while IFS= read -r line; do
-    line="${line%$'\r'}"
-    if [[ "$line" =~ ^[├└]──\ ([a-z0-9-]+)[[:space:]]+—\ (.+)$ ]]; then
-      MODULE_DESCRIPTION["${BASH_REMATCH[1]}"]="${BASH_REMATCH[2]}"
-    fi
-  done < "$ROOT_CLAUDE_MD"
-fi
+for bc_m in "${MODULES[@]}"; do
+  MODULE_DESCRIPTION["$bc_m"]="$(sed -n '/^<!-- Description: /{s/^<!-- Description: \(.*\) -->\r\?$/\1/p;q}' "$REPO_ROOT/$bc_m/pom.xml")"
+  [ -n "${MODULE_DESCRIPTION[$bc_m]}" ] || abort_generation "no Description header in $bc_m/pom.xml"
+done
 

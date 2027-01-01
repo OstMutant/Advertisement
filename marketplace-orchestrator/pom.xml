@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Description: Application/BFF composition layer for cross-domain use-case orchestration. -->
+<!-- Description: Application/BFF composition layer for cross-domain use-case orchestration between the delivery adapters and the domain starters. -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
@@ -15,7 +15,6 @@
 
     <artifactId>marketplace-orchestrator</artifactId>
     <name>Marketplace Orchestrator</name>
-    <description>Application/BFF composition layer — cross-domain use-case orchestration between marketplace-app and the domain starters</description>
 
     <properties>
         <architecture.boundedContext>orchestrator</architecture.boundedContext>
@@ -99,7 +98,7 @@
             <artifactId>lombok</artifactId>
         </dependency>
 
-        <!-- In-memory cache for SitemapService's 15-minute sitemap.xml snapshot -->
+        <!-- In-memory store behind the public content caches -->
         <dependency>
             <groupId>com.github.ben-manes.caffeine</groupId>
             <artifactId>caffeine</artifactId>

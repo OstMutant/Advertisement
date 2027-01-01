@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** Builds a SQL ORDER BY clause from a Spring Data {@link Sort} and a {@link SortField} list carrying stable tiebreakers. */
+/** Builds a SQL ORDER BY clause from a Spring Data {@link Sort} and a {@link SortField} list carrying stable tiebreakers; a property no field names is skipped. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class OrderByBuilder {
 

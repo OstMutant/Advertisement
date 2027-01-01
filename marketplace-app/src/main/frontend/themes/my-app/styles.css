@@ -27,7 +27,7 @@
 @import url("./activity-feed.css");
 @import url("./entity-activity.css");
 @import url("./attachment-gallery.css");
-@import url("./card-lightbox.css");
+@import url("./media-viewer.css");
 @import url("./query-block.css");
 @import url("./query-status-bar.css");
 @import url("./sort-icon.css");
@@ -206,6 +206,8 @@ html, body {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    position: relative;
+    z-index: 1;
 }
 .entity-meta--overlay {
     flex-wrap: wrap;

@@ -12,36 +12,15 @@ Java package root: `org.ost.auth`
 
 ## What it owns
 
-- `ApiKey` entity + `ApiKeyRepository`/`ApiKeyCrudRepository` — SHA-256 key hash, prefix, label,
-  timestamps
-- `ApiKeyHasher` (`org.ost.auth.apikey.security`) — `generate()` (32-byte `SecureRandom`, base64url) and
-  `hash()` (SHA-256) for the raw key
-- `ApiKeyService` — `create`/`resolveActorId`/`listForActor`/`revoke`/`deleteAllForActor`, single-domain credential logic
-  with no cross-domain composition; `revoke` fails with not-found for an unknown or foreign key and
-  with an already-revoked error (`ApiKeyAlreadyRevokedException`) for a revoked one
-- `ApiKeyPortImpl` — implements `ApiKeyPort`; thin delegation to `ApiKeyService`
-
-**Sign-in server** (`org.ost.auth.server`, switched on by `ConditionalOnAuthorizationServer`):
-- `config/` — `AuthorizationServerConfig` (the protocol security chain at the highest precedence, matching only the server's endpoints), `SiteClientProperties` (`marketplace.auth.site-client.*`), `SignInClientConfig` (the `SignInClientPort` beans), `AuthorizationServerBeans` (JDBC authorization and consent services, the signing key set, `JwtDecoder`, settings, the token generator), `RegisteredClientRepositoryConfig` (the one `RegisteredClientRepository` bean and the document lookup behind it), `AuthorizationServerCleanupConfig` (the cleanup on the shared `app.cleanup` schedule), `AuthServerProperties` (the `marketplace.auth.*` keys; the signing key is the Base64 of a PKCS#8 RSA key; the `/mcp` address must be among `audiences`), `AuthLimitProperties` (`marketplace.auth.limits.*`).
-- `client/` — `ClientSettingsPolicy` (every self-registered client becomes a public client: method none, PKCE and consent required, scope `marketplace.own`, the configured token lifetimes), `PublicClientRefreshAuthenticationConverter`/`Provider` (a refresh authenticated by `client_id` alone).
-- `cimd/` — clients whose id is a URL: `CimdClientIdUrl`, `CimdAddressPolicy`, `CimdDnsResolver`, `CimdDocumentFetcher` (https, no redirects, 3 s timeouts, 64 KiB), `CimdClientResolver`, `CimdRegisteredClientRepository` (5-minute cache; the stored copy stands in while the document cannot be reached, a 404 or 410 refuses the client), `CimdProperties`, their exceptions.
-- `token/` — `ResourceAudienceTokenCustomizer` (audience and `client_id`, no role), `PublicClientRefreshTokenGenerator`, `RefreshTokenReuseGuard` (each refresh token once; a second use revokes the grant); `limits/` — `OpenEntranceLimitFilter`; `authorization/` — `AuthorizationRequestValidator`, `DefaultScopeAuthorizationRequestConverter`, `LocalhostRedirectUriValidator`; `resource/` — `AllowedResources`; `repository/` — `RefreshTokenUseRepository`, `AuthorizationServerCleanupRepository`; `services/` — `AuthorizationServerCleanupService`.
-
-- `services/` — also `SiteClientRegistrar` (at start it stores the site's own confidential client `marketplace-site`, id in `AuthServerClients` of `platform-commons`, secret hashed with the application's `PasswordEncoder`) and `SignInClientService`; `spi/` — `SignInClientPortImpl` (the name of a client and where one pending authorization sends the access, the host of a URL client id and the languages the request asked for, for the consent page; the contract `SignInClientPort` lives in `platform-commons` `auth.spi`).
-
-**Autoconfiguration entry point:** `AuthAutoConfiguration` (`org.ost.auth.config`)
+What each class does is its class comment; no list of classes is kept here. Before adding a class or looking for
+one, search this module's sources for the class comments.
 
 ---
 
 ## Schema
 
 Liquibase changelog: `db/auth-changelog/auth-changelog-master.xml`
-Tables: `api_key` (`actor_id`, **no FK** — matches this codebase's actor-reference-column
-convention; a user's key rows are removed via `ApiKeyPort.deleteAllForActor`, called from
-`marketplace-orchestrator`'s `UserDeleteService`, not a DB-level cascade); `oauth2_registered_client`,
-`oauth2_authorization` (with `created_at`), `oauth2_authorization_consent` and `oauth2_refresh_token_use`,
-all in the same `01` change set, no FKs. They follow Spring's own schema with `blob` as `TEXT` and `timestamp` as
-`TIMESTAMPTZ`; the client id columns are 2048 wide because a client's id can be its URL.
+Tables: `api_key`, `oauth2_registered_client`, `oauth2_authorization`, `oauth2_authorization_consent`, `oauth2_refresh_token_use`
 
 ---
 

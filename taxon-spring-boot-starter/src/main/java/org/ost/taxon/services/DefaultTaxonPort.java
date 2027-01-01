@@ -230,6 +230,7 @@ public class DefaultTaxonPort implements TaxonPort {
                 ));
     }
 
+    /** The requested locale, then the default locale, then any translation. */
     TaxonTranslation resolveTranslation(List<TaxonTranslation> translations, Locale locale) {
         return translations.stream()
                 .filter(t -> t.getLocale().equals(locale.getLanguage()))

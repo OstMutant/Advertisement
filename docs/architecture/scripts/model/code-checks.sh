@@ -56,7 +56,12 @@ coupling_checks_json() {
 
 # Ten largest main-source Java files by line count, recomputed on every generation.
 largest_java_files_json() {
-  local items_json="" first_i=true line file lines mod
+  local items_json="" first_i=true line file lines mod list
+  list="$(new_list_file)"
+  # awk, not head: head closes the pipe early, which pipefail reports as a failure.
+  find "$REPO_ROOT" \( -name target -o -name node_modules -o -name .git -o -path '*/.claude/worktrees' \) -prune \
+    -o -path '*/src/main/java/*' -name '*.java' -exec wc -l {} \; | sort -rn | awk 'NR <= 10' > "$list" \
+    || abort_generation "could not measure the Java files"
   while IFS= read -r line; do
     [ -z "$line" ] && continue
     lines="$(echo "$line" | awk '{print $1}')"
@@ -66,13 +71,17 @@ largest_java_files_json() {
     $first_i || items_json="$items_json,"$'\n'
     first_i=false
     items_json="$items_json    {\"file\": \"$(json_escape "$(basename "$file")")\", \"path\": \"$(json_escape "$file")\", \"lines\": $lines, \"module\": \"$(json_escape "$mod")\"}"
-  done < <(find "$REPO_ROOT" -path '*/src/main/java/*' -name '*.java' -not -path '*/target/*' -not -path '*/.claude/worktrees/*' -exec wc -l {} \; 2>/dev/null | sort -rn | head -10)
+  done < "$list"
   echo "[$items_json"$'\n'"  ]"
 }
 
 # Every class with @RequiredArgsConstructor and 4+ private final fields.
 constructor_injection_json() {
-  local items_json="" first_i=true f class_name field_count mod
+  local items_json="" first_i=true f class_name field_count mod list
+  list="$(new_list_file)"
+  no_match_ok grep -rl '@RequiredArgsConstructor' "$REPO_ROOT" --include='*.java' \
+      --exclude-dir=target --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=worktrees \
+    | no_match_ok grep '/src/main/java/' | sort > "$list" || abort_generation "could not search for @RequiredArgsConstructor"
 
   while IFS= read -r f; do
     [ -z "$f" ] && continue
@@ -83,7 +92,7 @@ constructor_injection_json() {
     $first_i || items_json="$items_json,"$'\n'
     first_i=false
     items_json="$items_json    {\"class\": \"$(json_escape "$class_name")\", \"module\": \"$(json_escape "$mod")\", \"fieldCount\": $field_count, \"file\": \"$(json_escape "${f#"$REPO_ROOT"/}")\"}"
-  done < <(grep -rl '@RequiredArgsConstructor' "$REPO_ROOT" --include='*.java' 2>/dev/null | grep -v '/target/' | grep -v '/.claude/worktrees/' | grep '/src/main/java/' | sort)
+  done < "$list"
 
   echo "[$items_json"$'\n'"  ]"
 }
@@ -91,7 +100,10 @@ constructor_injection_json() {
 # ── Package God-Package Analysis: every package (recursive) with more than 20 .java files --
 # the full list, not 4 hand-picked examples.
 god_packages_json() {
-  local items_json="" first_i=true pkg count depth
+  local items_json="" first_i=true pkg count depth list
+  list="$(new_list_file)"
+  find "$REPO_ROOT" \( -name target -o -name node_modules -o -name .git -o -path '*/.claude/worktrees' \) -prune \
+    -o -path '*/src/main/java/*' -type d -print | sort > "$list" || abort_generation "could not list the Java packages"
 
   while IFS= read -r pkg; do
     [ -z "$pkg" ] && continue
@@ -105,7 +117,7 @@ god_packages_json() {
     $first_i || items_json="$items_json,"$'\n'
     first_i=false
     items_json="$items_json    {\"package\": \"$(json_escape "${pkg#"$REPO_ROOT"/}")\", \"fileCount\": $count}"
-  done < <(find "$REPO_ROOT" -path '*/src/main/java/*' -not -path '*/target/*' -not -path '*/.claude/worktrees/*' -type d 2>/dev/null | sort)
+  done < "$list"
 
   echo "[$items_json"$'\n'"  ]"
 }

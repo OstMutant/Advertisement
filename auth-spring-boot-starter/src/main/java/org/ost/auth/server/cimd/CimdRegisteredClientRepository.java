@@ -65,6 +65,10 @@ public class CimdRegisteredClientRepository implements RegisteredClientRepositor
         if (!CimdClientIdUrl.looksLikeUrl(clientId)) {
             return stored.findByClientId(clientId);
         }
+        if (CimdClientIdUrl.isTooLong(clientId)) {
+            log.warn("A client id longer than {} characters was refused", CimdClientIdUrl.MAX_LENGTH);
+            return null;
+        }
         if (refused.getIfPresent(clientId) != null) {
             return null;
         }

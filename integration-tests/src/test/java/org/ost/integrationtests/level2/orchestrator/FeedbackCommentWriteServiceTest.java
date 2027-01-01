@@ -8,7 +8,7 @@ import org.ost.integrationtests.UserTestFixtures;
 import org.ost.integrationtests.support.PromotionTestSupport;
 import org.ost.integrationtests.support.RepositoryTestSupport;
 import org.ost.integrationtests.support.TestDataCleaner;
-import org.ost.orchestrator.services.AccessDeniedException;
+import org.ost.orchestrator.exception.AccessDeniedException;
 import org.ost.orchestrator.services.ActorLookupService;
 import org.ost.orchestrator.services.AuthorizationService;
 import org.ost.orchestrator.services.FeedbackAccessService;

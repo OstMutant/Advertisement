@@ -6,22 +6,22 @@
  *   stay exact while other workers write to the same database. Entirely skipped unless PW_FULL is
  *   set.
  *   Per test:
- *   - "administrator filters own 60 seeded advertisements -- ...": seed 5 categories, 3 cities and
+ *   - "administrator filters 60 advertisements of their own -- ...": seed 5 categories, 3 cities and
  *     60 ads -> title exact (1 card) and partial (60) -> category (12) -> city (20) -> listing type
  *     within own titles (20) -> date ranges within own titles (60, then 0 at the boundaries) ->
- *     title, created and updated sorts -> pagination of 60.
- *   - "administrator filters own 60 seeded users -- ...": seed 60 users and one administrator ->
+ *     title, created and updated sorts (first five rows in the API order) -> pagination of 60.
+ *   - "administrator filters 60 users of their own -- ...": seed 60 users and one administrator ->
  *     e-mail exact (1), partial (60), missing (0) -> name (61) -> role USER (60) and ADMIN (1)
  *     within own names -> ID range of own first ten ids (10) -> fractional ID flagged invalid ->
- *     date ranges within own e-mails (60) -> name, e-mail, ID, role, created and updated sorts ->
- *     pagination of 60.
- *   - "new administrator changes page sizes -- ...": seed 21 ads and 21 users so every grid page is
+ *     date ranges within own e-mails (60) -> name, e-mail, ID, role, created and updated sorts (first five
+ *     rows in the API order) -> pagination of 60.
+ *   - "new administrator changes the page sizes -- ...": seed 21 ads and 21 users so every grid page is
  *     full -> change all three sizes (5/6/7) -> worker user's own grid still shows 20 -> activity
  *     (all three fields, breadcrumb chain) -> ads grid (1-5) -> users grid (1-7) -> providers field
- *     round-trips (6) -> restore -> activity (>=2 rows) -> ads and users grids (1-20) -> providers
+ *     round-trips (6) -> restore -> activity (3 rows) -> ads and users grids (1-20) -> providers
  *     field (20) -> an unsaved edit survives a trip into history and back ->
  *     a second save without closing the overlay succeeds.
- *   - "administrator verifies timeline of own actors -- ...": seed 55 picker users, an actor with
+ *   - "administrator filters the timeline by actors -- ...": seed 55 picker users, an actor with
  *     20 ads and one ad update, and a second actor with a 100-character name -> actor filter found
  *     by scrolling the narrowed picker grid (23 rows) -> ADVERTISEMENT (21) and USER (1) type
  *     filters -> CREATED (22) and UPDATED (1) action filters -> second actor chip (25) -> chip
@@ -32,54 +32,52 @@
  *   `e2e --ux` run.
  * Uses: @playwright/test.
  * Env: PW_FULL -- when unset/falsy, this entire spec file's describe block is skipped. PW_SCREENSHOTS
- *   -- read directly by this file's own screenshotThenClose helper to gate optional screenshots.
+ *   -- read by the screenshot helper to gate optional screenshots.
  * Input: ./_fixtures (test, expect, unique, adminKey, createUser, userAccount, adminAccount, pageAs),
- *   ./_helpers (screenshot, closeOverlay, closeNotification, notification, paginationCountVisible, visibleOverlay), ./_flows/seed.flow,
+ *   ./_helpers (screenshot, closeOverlay, closeNotification, notification, paginationCount, visibleOverlay), ./_flows/seed.flow,
  *   ./_flows/filter.flow, ./_flows/settings.flow, ./_flows/timeline.flow,
- *   ./_flows/entity-activity.flow (activityChangesItem, activityOverlay).
+ *   ./_flows/entity-activity.flow (activityListIn, activityRow, activityChangesItem, activityOverlay),
+ *   ./_flows/user-management.flow (userGridRows).
  * Outputs: Playwright HTML report entries (one per test), PNG screenshots attached to the report
  *   when PW_SCREENSHOTS is set. Creates only its own uniquely named data.
  * Returns: exit code from the Playwright test runner -- 0 when every test in this file passes,
  *   non-zero otherwise.
  * ──────────────────────────────────────────────────────────────────────────── */
 const { test, expect } = require('./_fixtures');
-const { screenshot, closeOverlay, closeNotification, notification, paginationCountVisible, visibleOverlay } = require('./_helpers');
+const { screenshot, closeOverlay, closeNotification, notification, paginationCount, visibleOverlay, accountOverlay, breadcrumb, breadcrumbBack, closeButton } = require('./_helpers');
 
 async function openSettings(page) {
   await page.getByRole('button', { name: /^(settings|налаштування)$/i }).click();
   await visibleOverlay(page).waitFor({ timeout: 10000 });
 }
 
-async function switchToTab(page, tabName, itemSelector) {
+async function switchToTab(page, tabName, items) {
   await page.getByRole('tab', { name: tabName }).first().click();
-  await page.locator(itemSelector).first().waitFor({ timeout: 8000 });
+  await items.first().waitFor({ timeout: 8000 });
 }
 
-async function screenshotThenClose(page, name) {
-  if (process.env.PW_SCREENSHOTS) {
-    const buffer = await page.screenshot({ fullPage: false });
-    await test.info().attach(name, { body: buffer, contentType: 'image/png' });
-  }
-  await closeNotification(page);
-}
-const { issueApiKeyViaApi, postViaApi, seedUsersViaApi, seedTaxonsViaApi, seedAdvertisementsViaApi } = require('./_flows/seed.flow');
+const { issueApiKeyViaApi, postViaApi, getViaApi, writeViaApi, createAdvertisementViaApi, seedUsersViaApi, seedTaxonsViaApi, seedAdvertisementsViaApi } = require('./_flows/seed.flow');
 const {
   openQueryPanel, clearFilter, applyFilter,
   resetDefaultSorts,
   fillText, fillNumber, fillRole, fillCategory, fillCity, fillAdKind,
   getRow,
-  verifyPagination, verifyDateRangeFilters, verifySortColumn, verifySortColumnChanges,
+  verifyPagination, verifyDateRangeFilters, verifySortColumn, verifySortColumnOrder,
   assertSortStatusLine,
 } = require('./_flows/filter.flow');
 const { changePageSizes, saveAdsPageSizeAgain, openHistory, closeHistory, restoreLatestFromActivity, getPageSizes, pageSizeField } = require('./_flows/settings.flow');
 const { openTimelineTab, openTimelineFilter, assertActorPickerVisible, assertAllRowsHaveType, assertAllRowsHaveAction, fillEntityType, fillActionType, fillActorPicker, removeActorChip, actorChipCount, TIMELINE_BLOCK } = require('./_flows/timeline.flow');
 const { goToNextPage } = require('./_flows/filter.flow');
-const { activityChangesItem, activityOverlay } = require('./_flows/entity-activity.flow');
+const { activityListIn, activityRow, activityChangesItem, activityOverlay } = require('./_flows/entity-activity.flow');
+const { userGridRows } = require('./_flows/user-management.flow');
 
-const ADV_BLOCK  = '.advertisement-query-block';
-const USER_BLOCK = '.user-query-block';
-const ADV_ITEM   = '.advertisement-card';
-const USER_ITEM  = '.user-grid-name';
+const ADV_BLOCK  = 'advertisement-query-block';
+const USER_BLOCK = 'user-query-block';
+const adCards = page => page.getByTestId('advertisement-card');
+const adTitles = page => adCards(page).getByRole('heading');
+const userNames = page => page.getByTestId('user-grid-name');
+const userEmails = page => page.getByTestId('user-grid-email');
+const userRoles = page => page.getByTestId('user-grid-role');
 
 const SEED_COUNT = 60;
 // One row more than the default page size, so every grid page in the page-size test is full.
@@ -115,8 +113,20 @@ function seedLabel(unique) {
 }
 
 async function expectTotal(page, total) {
-  await expect(paginationCountVisible(page)).toHaveText(new RegExp(`of ${total}\\b`), { timeout: 8000 });
+  await expect(paginationCount(page)).toHaveText(new RegExp(`of ${total}\\b`), { timeout: 8000 });
 }
+
+const SORTED_ROWS = 5;
+
+// The first values the API returns for the same filter and sort, in its order.
+async function apiOrder(request, apiKey, path, sort, field) {
+  const response = await getViaApi(request, apiKey, `${path}&sort=${sort}`);
+  const values = (await response.json()).slice(0, SORTED_ROWS).map(row => row[field]);
+  expect(values).toHaveLength(SORTED_ROWS);
+  return values;
+}
+
+const settingsSaved = page => notification(page).filter({ hasText: /Settings saved|Налаштування збережено/ }).first();
 
 async function registerUsers(request, users) {
   const ids = [];
@@ -128,7 +138,7 @@ async function createPlainAds(request, apiKey, titlePrefix, count) {
   const ids = [];
   for (let i = 1; i <= count; i++) {
     const body = { title: `${titlePrefix} ${pad(i)}`, description: `Description for ${titlePrefix} ${i}.`, adKind: 'OFFER' };
-    ids.push((await postViaApi(request, apiKey, '/api/advertisements', body)).id);
+    ids.push((await createAdvertisementViaApi(request, apiKey, body)).id);
   }
   return ids;
 }
@@ -144,7 +154,7 @@ test.describe('Seed data and query validation', () => {
 
   // ── advertisement filters, sort, pagination ───────────────────────────────
 
-  test('administrator filters own 60 seeded advertisements — title, date, category, city and listing type filters, column sort, pagination', async ({ request, adminKey, adminAccount, pageAs, unique }) => {
+  test('administrator filters 60 advertisements of their own — title, category, city, listing type and date filters, sorting by title, creation and update, pagination', async ({ request, adminKey, adminAccount, pageAs, unique }) => {
     test.setTimeout(5 * 60 * 1000);
     const { label } = seedLabel(unique);
     const titlePrefix = `${label} Advertisement`;
@@ -158,219 +168,285 @@ test.describe('Seed data and query validation', () => {
       categoryId: categoryIds[idx % categoryIds.length],
       cityTaxonId: cityIds[idx % cityIds.length],
     }));
-    await seedAdvertisementsViaApi(request, adminKey, ads);
+    const adIds = await seedAdvertisementsViaApi(request, adminKey, ads);
+    // A later change of the second advertisement makes the update order differ from the creation order.
+    const changed = await writeViaApi(request, adminKey, 'PATCH', `/api/advertisements/${adIds[1]}`, {
+      headers: { 'Content-Type': 'application/merge-patch+json' },
+      data: { description: 'Changed after the seeding, for the sort by update date.' },
+    });
 
     const page = await pageAs(adminAccount);
-    await page.getByRole('tab', { name: /Advertisements|Оголошення/i }).click();
-    await page.locator(ADV_ITEM).first().waitFor({ timeout: 8000 });
 
-    await assertSortStatusLine(page, '↕️ Sort: Updated At (Descending), Created At (Descending)');
-    await openQueryPanel(page, ADV_BLOCK);
-    await screenshot(page, 'adv-filter-panel-open');
-
-    // ── title exact match ─────────────────────────────────────────────────────
-    await fillText(page, ADV_BLOCK, 'Title', `${titlePrefix} 01`);
-    await applyFilter(page, ADV_BLOCK);
-    await expect(page.locator(ADV_ITEM)).toHaveCount(1, { timeout: 8000 });
-    await screenshot(page, 'adv-filter-title-exact');
-    await clearFilter(page, ADV_BLOCK);
-
-    // ── title partial match → own 60 results ─────────────────────────────────
-    await fillText(page, ADV_BLOCK, 'Title', titlePrefix);
-    await applyFilter(page, ADV_BLOCK);
-    await expectTotal(page, SEED_COUNT);
-    await screenshot(page, 'adv-filter-title-partial');
-    await clearFilter(page, ADV_BLOCK);
-
-    // ── own category → SEED_COUNT / 5 results ────────────────────────────────
-    await fillCategory(page, ADV_BLOCK, `${label} ${CATEGORIES[0].en}`);
-    await applyFilter(page, ADV_BLOCK);
-    await expectTotal(page, SEED_COUNT / CATEGORIES.length);
-    await screenshot(page, 'adv-filter-category');
-    await clearFilter(page, ADV_BLOCK);
-
-    // ── own city → SEED_COUNT / 3 results ────────────────────────────────────
-    await fillCity(page, ADV_BLOCK, `${label} ${CITIES[0].en}`);
-    await applyFilter(page, ADV_BLOCK);
-    await expectTotal(page, SEED_COUNT / CITIES.length);
-    await screenshot(page, 'adv-filter-city');
-    await clearFilter(page, ADV_BLOCK);
-
-    // ── listing type within own titles → SEED_COUNT / 3 results ─────────────
-    await fillText(page, ADV_BLOCK, 'Title', titlePrefix);
-    await fillAdKind(page, ADV_BLOCK, AD_KINDS[0]);
-    await applyFilter(page, ADV_BLOCK);
-    await expectTotal(page, SEED_COUNT / AD_KINDS.length);
-    await screenshot(page, 'adv-filter-ad-kind');
-    await clearFilter(page, ADV_BLOCK);
-
-    // ── date range filters within own titles (today + boundary cases) ────────
-    await verifyDateRangeFilters(page, ADV_BLOCK, 'adv', SEED_COUNT, { scopeFilter: { field: 'Title', value: titlePrefix } });
-
-    // ── sorts ─────────────────────────────────────────────────────────────────
-    await verifySortColumn(page, {
-      block: ADV_BLOCK, sortCol: 'Title', itemSelector: ADV_ITEM,
-      assertSelector: `${ADV_ITEM} .advertisement-title`,
-      setup: { reset: 'all', filter: { field: 'Title', value: titlePrefix } },
-      firstAsc: `${titlePrefix} 01`, firstDesc: `${titlePrefix} ${SEED_COUNT}`, prefix: 'adv',
-    });
-    // Host clock isn't guaranteed monotonic between near-simultaneous inserts, so these check the sort control works, not which specific ad ends up first.
-    await verifySortColumnChanges(page, {
-      block: ADV_BLOCK, sortCol: 'Created At', itemSelector: ADV_ITEM,
-      assertSelector: `${ADV_ITEM} .advertisement-title`,
-      setup: { reset: 'Updated At', filter: { field: 'Title', value: titlePrefix } },
-      prefix: 'adv',
-    });
-    await verifySortColumnChanges(page, {
-      block: ADV_BLOCK, sortCol: 'Updated At', itemSelector: ADV_ITEM,
-      assertSelector: `${ADV_ITEM} .advertisement-title`,
-      setup: { reset: 'Created At', filter: { field: 'Title', value: titlePrefix } },
-      prefix: 'adv',
+    await test.step('Open the Advertisements tab and the filter panel — the list is sorted by last update and the panel is open', async () => {
+      await page.getByRole('tab', { name: /Advertisements|Оголошення/i }).click();
+      await adCards(page).first().waitFor({ timeout: 8000 });
+      await assertSortStatusLine(page, '↕️ Sort: Updated At (Descending), Created At (Descending)');
+      await openQueryPanel(page, ADV_BLOCK);
+      await screenshot(page, 'advertisements-filter-panel-open');
     });
 
-    // ── pagination ────────────────────────────────────────────────────────────
-    await clearFilter(page, ADV_BLOCK);
-    await resetDefaultSorts(page, ADV_BLOCK);
-    await fillText(page, ADV_BLOCK, 'Title', titlePrefix);
-    await applyFilter(page, ADV_BLOCK);
-    await verifyPagination(page, 'adv', SEED_COUNT);
+    await test.step('Filter by the full title of one advertisement — exactly one card is shown', async () => {
+      await fillText(page, ADV_BLOCK, 'Title', `${titlePrefix} 01`);
+      await applyFilter(page, ADV_BLOCK);
+      await expect(adCards(page)).toHaveCount(1, { timeout: 8000 });
+      await screenshot(page, 'advertisements-filtered-by-full-title');
+      await clearFilter(page, ADV_BLOCK);
+    });
+
+    await test.step('Filter by the common start of the titles — all 60 advertisements are found', async () => {
+      await fillText(page, ADV_BLOCK, 'Title', titlePrefix);
+      await applyFilter(page, ADV_BLOCK);
+      await expectTotal(page, SEED_COUNT);
+      await screenshot(page, 'advertisements-filtered-by-title-start');
+      await clearFilter(page, ADV_BLOCK);
+    });
+
+    await test.step('Filter by one category — a fifth of the advertisements is found', async () => {
+      await fillCategory(page, ADV_BLOCK, `${label} ${CATEGORIES[0].en}`);
+      await applyFilter(page, ADV_BLOCK);
+      await expectTotal(page, SEED_COUNT / CATEGORIES.length);
+      await screenshot(page, 'advertisements-filtered-by-category');
+      await clearFilter(page, ADV_BLOCK);
+    });
+
+    await test.step('Filter by one city — a third of the advertisements is found', async () => {
+      await fillCity(page, ADV_BLOCK, `${label} ${CITIES[0].en}`);
+      await applyFilter(page, ADV_BLOCK);
+      await expectTotal(page, SEED_COUNT / CITIES.length);
+      await screenshot(page, 'advertisements-filtered-by-city');
+      await clearFilter(page, ADV_BLOCK);
+    });
+
+    await test.step('Filter by the listing type among the own titles — a third of the advertisements is found', async () => {
+      await fillText(page, ADV_BLOCK, 'Title', titlePrefix);
+      await fillAdKind(page, ADV_BLOCK, AD_KINDS[0]);
+      await applyFilter(page, ADV_BLOCK);
+      await expectTotal(page, SEED_COUNT / AD_KINDS.length);
+      await screenshot(page, 'advertisements-filtered-by-listing-type');
+      await clearFilter(page, ADV_BLOCK);
+    });
+
+    await test.step('Filter by creation and update date — all 60 advertisements between yesterday and tomorrow, none for a future start or a past end', async () => {
+      await verifyDateRangeFilters(page, ADV_BLOCK, 'advertisements', SEED_COUNT, { scopeFilter: { field: 'Title', value: titlePrefix } });
+    });
+
+    await test.step('Sort by title — ascending starts with advertisement 01, descending with advertisement 60', async () => {
+      await verifySortColumn(page, {
+        block: ADV_BLOCK, sortCol: 'Title', items: adCards(page),
+        values: adTitles(page),
+        setup: { reset: 'all', filter: { field: 'Title', value: titlePrefix } },
+        firstAsc: `${titlePrefix} 01`, firstDesc: `${titlePrefix} ${SEED_COUNT}`, prefix: 'advertisements',
+      });
+    });
+
+    // The expected order is read from the API, so a host clock that jumps between inserts cannot decide the first row.
+    const listPath = `/api/advertisements?title=${encodeURIComponent(titlePrefix)}`;
+
+    await test.step('Sort by creation date — the first five advertisements follow the API order, newest and then oldest first', async () => {
+      await verifySortColumnOrder(page, {
+        block: ADV_BLOCK, sortCol: 'Created At', items: adCards(page),
+        values: adTitles(page),
+        setup: { reset: 'Updated At', filter: { field: 'Title', value: titlePrefix } },
+        expectedDesc: await apiOrder(request, adminKey, listPath, 'createdAt,desc', 'title'),
+        expectedAsc: await apiOrder(request, adminKey, listPath, 'createdAt,asc', 'title'),
+        prefix: 'advertisements',
+      });
+    });
+
+    await test.step('Sort by update date — the first five advertisements follow the API order, newest and then oldest first', async () => {
+      await verifySortColumnOrder(page, {
+        block: ADV_BLOCK, sortCol: 'Updated At', items: adCards(page),
+        values: adTitles(page),
+        setup: { reset: 'Created At', filter: { field: 'Title', value: titlePrefix } },
+        expectedDesc: await apiOrder(request, adminKey, listPath, 'updatedAt,desc', 'title'),
+        expectedAsc: await apiOrder(request, adminKey, listPath, 'updatedAt,asc', 'title'),
+        prefix: 'advertisements',
+      });
+    });
+
+    await test.step('Page through the 60 advertisements — three pages of 20, back to the first, the last and the one before it', async () => {
+      await clearFilter(page, ADV_BLOCK);
+      await resetDefaultSorts(page, ADV_BLOCK);
+      await fillText(page, ADV_BLOCK, 'Title', titlePrefix);
+      await applyFilter(page, ADV_BLOCK);
+      await verifyPagination(page, 'advertisements', SEED_COUNT);
+    });
   });
 
   // ── user filters, sort, pagination ────────────────────────────────────────
 
-  test('administrator filters own 60 seeded users — email, name, role and date filters, ID range, invalid fractional ID input, column sort, pagination', async ({ request, adminAccount, createUser, pageAs, unique }) => {
+  test('administrator filters 60 users of their own — email, name, role and date filters, ID range, a fractional ID refused, sorting by every column, pagination', async ({ request, adminKey, adminAccount, createUser, pageAs, unique }) => {
     test.setTimeout(5 * 60 * 1000);
     const { label, slug } = seedLabel(unique);
     const emailPrefix = `${slug}.user`;
     // Sequential registration keeps created_at and id in seed order for the sort checks.
     const ids = await registerUsers(request, Array.from({ length: SEED_COUNT }, (_, i) => seedUser(label, slug, 'User', i + 1)));
     await createUser({ role: 'ADMIN', name: `${label} Admin` });
+    // A later change of the second user makes the update order differ from the creation order.
+    const renamed = await writeViaApi(request, adminKey, 'PUT', `/api/users/${ids[1]}`, {
+      data: { name: `${label} User 02 edited`, role: 'USER' },
+    });
 
     const page = await pageAs(adminAccount);
-    await page.getByRole('tab', { name: /Users|Користувачі/i }).click();
-    await page.locator(USER_ITEM).first().waitFor({ timeout: 8000 });
-
-    await assertSortStatusLine(page, '↕️ Sort: Updated At (Descending), Created At (Descending)');
-    await openQueryPanel(page, USER_BLOCK);
-    await screenshot(page, 'user-filter-panel-open');
-
-    // ── email exact match ─────────────────────────────────────────────────────
-    await fillText(page, USER_BLOCK, 'Email', `${emailPrefix}01@example.com`);
-    await applyFilter(page, USER_BLOCK);
-    await expect(paginationCountVisible(page)).toContainText('1–1 of 1', { timeout: 8000 });
-    await screenshot(page, 'user-filter-email-exact');
-    await clearFilter(page, USER_BLOCK);
-
-    // ── email partial match → own 60 results ─────────────────────────────────
-    await fillText(page, USER_BLOCK, 'Email', emailPrefix);
-    await applyFilter(page, USER_BLOCK);
-    await expectTotal(page, SEED_COUNT);
-    await screenshot(page, 'user-filter-email-partial');
-    await clearFilter(page, USER_BLOCK);
-
-    // ── email nonexistent → 0 results ────────────────────────────────────────
-    await fillText(page, USER_BLOCK, 'Email', `${slug}.nobody@example.com`);
-    await applyFilter(page, USER_BLOCK);
-    await expectTotal(page, 0);
-    await screenshot(page, 'user-filter-email-no-results');
-    await clearFilter(page, USER_BLOCK);
-
-    // ── name partial match → own 60 users plus own administrator ─────────────
-    await fillText(page, USER_BLOCK, 'Name', label);
-    await applyFilter(page, USER_BLOCK);
-    await expectTotal(page, SEED_COUNT + 1);
-    await screenshot(page, 'user-filter-name-partial');
-    await clearFilter(page, USER_BLOCK);
-
-    // ── role filter (USER) within own names ──────────────────────────────────
-    await fillText(page, USER_BLOCK, 'Name', label);
-    await fillRole(page, USER_BLOCK, 'USER');
-    await applyFilter(page, USER_BLOCK);
-    await expectTotal(page, SEED_COUNT);
-    await screenshot(page, 'user-filter-role-user');
-    await clearFilter(page, USER_BLOCK);
-
-    // ── role filter (ADMIN) within own names ─────────────────────────────────
-    await fillText(page, USER_BLOCK, 'Name', label);
-    await fillRole(page, USER_BLOCK, 'ADMIN');
-    await applyFilter(page, USER_BLOCK);
-    await expectTotal(page, 1);
-    await screenshot(page, 'user-filter-role-admin');
-    await clearFilter(page, USER_BLOCK);
-
-    // ── ID range of own first ten users ──────────────────────────────────────
-    await fillText(page, USER_BLOCK, 'Email', emailPrefix);
-    await fillNumber(page, USER_BLOCK, 'ID', ids[0], ids[9]);
-    await applyFilter(page, USER_BLOCK);
-    await expectTotal(page, 10);
-    await screenshot(page, 'user-filter-id-range');
-    await clearFilter(page, USER_BLOCK);
-
-    // ── ID filter fractional input — flagged invalid, not silently truncated ──
-    const idMinInput = getRow(page, USER_BLOCK, 'ID').locator('.query-number input').first();
-    const idMinField = getRow(page, USER_BLOCK, 'ID').locator('.query-number').first();
-    await idMinInput.fill('1.5');
-    await expect(idMinField).toHaveAttribute('invalid', '', { timeout: 5000 });
-    await screenshot(page, 'user-filter-id-fractional-invalid');
-    await idMinInput.fill('1');
-    await expect(idMinField).not.toHaveAttribute('invalid', '', { timeout: 5000 });
-    await clearFilter(page, USER_BLOCK);
-
-    // ── date range filters within own e-mails (today + boundary cases) ───────
-    await verifyDateRangeFilters(page, USER_BLOCK, 'user', SEED_COUNT, { scopeFilter: { field: 'Email', value: emailPrefix } });
-
-    // ── sorts ─────────────────────────────────────────────────────────────────
     const ownUsers = { field: 'Email', value: emailPrefix };
-    await verifySortColumn(page, {
-      block: USER_BLOCK, sortCol: 'Name', itemSelector: USER_ITEM,
-      assertSelector: USER_ITEM,
-      setup: { reset: 'all', filter: ownUsers },
-      firstAsc: `${label} User 01`, firstDesc: `${label} User ${SEED_COUNT}`, prefix: 'user',
-    });
-    await verifySortColumn(page, {
-      block: USER_BLOCK, sortCol: 'Email', itemSelector: USER_ITEM,
-      assertSelector: '.user-grid-email',
-      setup: { reset: 'clearAll', filter: ownUsers },
-      firstAsc: `${emailPrefix}01@example.com`, firstDesc: `${emailPrefix}${SEED_COUNT}@example.com`, prefix: 'user',
-    });
-    await verifySortColumn(page, {
-      block: USER_BLOCK, sortCol: 'ID', itemSelector: USER_ITEM,
-      assertSelector: USER_ITEM,
-      setup: { reset: 'clearAll', filter: ownUsers },
-      firstAsc: `${label} User 01`, firstDesc: `${label} User ${SEED_COUNT}`, prefix: 'user',
-    });
-    // ADMIN < USER alphabetically: ASC → own administrator first; DESC → own seeded users first.
-    await verifySortColumn(page, {
-      block: USER_BLOCK, sortCol: 'Role', itemSelector: USER_ITEM,
-      assertSelector: '.user-role-badge',
-      setup: { reset: 'clearAll', filter: { field: 'Name', value: label } },
-      firstAsc: 'ADMIN', firstDesc: 'USER', prefix: 'user',
-    });
-    // Host clock isn't guaranteed monotonic between near-simultaneous inserts, so this checks the sort control works, not which specific user ends up first.
-    await verifySortColumnChanges(page, {
-      block: USER_BLOCK, sortCol: 'Created At', itemSelector: USER_ITEM,
-      assertSelector: USER_ITEM,
-      setup: { reset: 'Updated At', filter: ownUsers },
-      prefix: 'user',
-    });
-    await verifySortColumnChanges(page, {
-      block: USER_BLOCK, sortCol: 'Updated At', itemSelector: USER_ITEM,
-      assertSelector: USER_ITEM,
-      setup: { reset: 'Created At', filter: ownUsers },
-      prefix: 'user',
+
+    await test.step('Open the Users tab and the filter panel — the list is sorted by last update and the panel is open', async () => {
+      await page.getByRole('tab', { name: /Users|Користувачі/i }).click();
+      await userGridRows(page).first().waitFor({ timeout: 8000 });
+      await assertSortStatusLine(page, '↕️ Sort: Updated At (Descending), Created At (Descending)');
+      await openQueryPanel(page, USER_BLOCK);
+      await screenshot(page, 'users-filter-panel-open');
     });
 
-    // ── pagination ────────────────────────────────────────────────────────────
-    await clearFilter(page, USER_BLOCK);
-    await resetDefaultSorts(page, USER_BLOCK);
-    await fillText(page, USER_BLOCK, 'Email', emailPrefix);
-    await applyFilter(page, USER_BLOCK);
-    await verifyPagination(page, 'user', SEED_COUNT);
+    await test.step('Filter by the full email of one user — exactly one user is shown', async () => {
+      await fillText(page, USER_BLOCK, 'Email', `${emailPrefix}01@example.com`);
+      await applyFilter(page, USER_BLOCK);
+      await expect(paginationCount(page)).toContainText('1–1 of 1', { timeout: 8000 });
+      await screenshot(page, 'users-filtered-by-full-email');
+      await clearFilter(page, USER_BLOCK);
+    });
+
+    await test.step('Filter by the common start of the emails — all 60 users are found', async () => {
+      await fillText(page, USER_BLOCK, 'Email', emailPrefix);
+      await applyFilter(page, USER_BLOCK);
+      await expectTotal(page, SEED_COUNT);
+      await screenshot(page, 'users-filtered-by-email-start');
+      await clearFilter(page, USER_BLOCK);
+    });
+
+    await test.step('Filter by an email nobody has — no user is found', async () => {
+      await fillText(page, USER_BLOCK, 'Email', `${slug}.nobody@example.com`);
+      await applyFilter(page, USER_BLOCK);
+      await expectTotal(page, 0);
+      await screenshot(page, 'users-filtered-by-unknown-email-nothing-found');
+      await clearFilter(page, USER_BLOCK);
+    });
+
+    await test.step('Filter by the common part of the names — the 60 users and the own administrator are found', async () => {
+      await fillText(page, USER_BLOCK, 'Name', label);
+      await applyFilter(page, USER_BLOCK);
+      await expectTotal(page, SEED_COUNT + 1);
+      await screenshot(page, 'users-filtered-by-name');
+      await clearFilter(page, USER_BLOCK);
+    });
+
+    await test.step('Filter by the role user among the own names — the 60 users are found', async () => {
+      await fillText(page, USER_BLOCK, 'Name', label);
+      await fillRole(page, USER_BLOCK, 'USER', 'user-filter-role');
+      await applyFilter(page, USER_BLOCK);
+      await expectTotal(page, SEED_COUNT);
+      await screenshot(page, 'users-filtered-by-role-user');
+      await clearFilter(page, USER_BLOCK);
+    });
+
+    await test.step('Filter by the role administrator among the own names — only the own administrator is found', async () => {
+      await fillText(page, USER_BLOCK, 'Name', label);
+      await fillRole(page, USER_BLOCK, 'ADMIN', 'user-filter-role');
+      await applyFilter(page, USER_BLOCK);
+      await expectTotal(page, 1);
+      await screenshot(page, 'users-filtered-by-role-administrator');
+      await clearFilter(page, USER_BLOCK);
+    });
+
+    await test.step('Filter by the ID range of the first ten users — ten users are found', async () => {
+      await fillText(page, USER_BLOCK, 'Email', emailPrefix);
+      await fillNumber(page, USER_BLOCK, 'ID', ids[0], ids[9]);
+      await applyFilter(page, USER_BLOCK);
+      await expectTotal(page, 10);
+      await screenshot(page, 'users-filtered-by-id-range');
+      await clearFilter(page, USER_BLOCK);
+    });
+
+    await test.step('Type a fractional ID — the field is marked invalid, and valid again once a whole number is typed', async () => {
+      const idMinInput = getRow(page, USER_BLOCK, 'ID').getByRole('textbox').first();
+      const idMinField = page.getByTestId(USER_BLOCK).getByTestId('user-filter-id-min');
+      await idMinInput.fill('1.5');
+      await expect(idMinField).toHaveAttribute('invalid', '');
+      await screenshot(page, 'users-filter-fractional-id-marked-invalid');
+      await idMinInput.fill('1');
+      await expect(idMinField).not.toHaveAttribute('invalid', '');
+      await screenshot(page, 'users-filter-whole-id-accepted');
+      await clearFilter(page, USER_BLOCK);
+    });
+
+    await test.step('Filter by creation and update date — all 60 users between yesterday and tomorrow, none for a future start or a past end', async () => {
+      await verifyDateRangeFilters(page, USER_BLOCK, 'users', SEED_COUNT, { scopeFilter: ownUsers });
+    });
+
+    await test.step('Sort by name — ascending starts with user 01, descending with user 60', async () => {
+      await verifySortColumn(page, {
+        block: USER_BLOCK, sortCol: 'Name', items: userGridRows(page),
+        values: userNames(page),
+        setup: { reset: 'all', filter: ownUsers },
+        firstAsc: `${label} User 01`, firstDesc: `${label} User ${SEED_COUNT}`, prefix: 'users',
+      });
+    });
+
+    await test.step('Sort by email — ascending starts with email 01, descending with email 60', async () => {
+      await verifySortColumn(page, {
+        block: USER_BLOCK, sortCol: 'Email', items: userGridRows(page),
+        values: userEmails(page),
+        setup: { reset: 'clearAll', filter: ownUsers },
+        firstAsc: `${emailPrefix}01@example.com`, firstDesc: `${emailPrefix}${SEED_COUNT}@example.com`, prefix: 'users',
+      });
+    });
+
+    await test.step('Sort by ID — ascending starts with user 01, descending with user 60', async () => {
+      await verifySortColumn(page, {
+        block: USER_BLOCK, sortCol: 'ID', items: userGridRows(page),
+        values: userNames(page),
+        setup: { reset: 'clearAll', filter: ownUsers },
+        firstAsc: `${label} User 01`, firstDesc: `${label} User ${SEED_COUNT}`, prefix: 'users',
+      });
+    });
+
+    // ADMIN < USER alphabetically: ASC → own administrator first; DESC → own seeded users first.
+    await test.step('Sort by role — ascending starts with the administrator, descending with a user', async () => {
+      await verifySortColumn(page, {
+        block: USER_BLOCK, sortCol: 'Role', items: userGridRows(page),
+        values: userRoles(page),
+        setup: { reset: 'clearAll', filter: { field: 'Name', value: label } },
+        firstAsc: 'ADMIN', firstDesc: 'USER', prefix: 'users',
+      });
+    });
+
+    // The expected order is read from the API, so a host clock that jumps between inserts cannot decide the first row.
+    const listPath = `/api/users?email=${encodeURIComponent(emailPrefix)}`;
+
+    await test.step('Sort by creation date — the first five users follow the API order, newest and then oldest first', async () => {
+      await verifySortColumnOrder(page, {
+        block: USER_BLOCK, sortCol: 'Created At', items: userGridRows(page),
+        values: userNames(page),
+        setup: { reset: 'Updated At', filter: ownUsers },
+        expectedDesc: await apiOrder(request, adminKey, listPath, 'createdAt,desc', 'name'),
+        expectedAsc: await apiOrder(request, adminKey, listPath, 'createdAt,asc', 'name'),
+        prefix: 'users',
+      });
+    });
+
+    await test.step('Sort by update date — the first five users follow the API order, newest and then oldest first', async () => {
+      await verifySortColumnOrder(page, {
+        block: USER_BLOCK, sortCol: 'Updated At', items: userGridRows(page),
+        values: userNames(page),
+        setup: { reset: 'Created At', filter: ownUsers },
+        expectedDesc: await apiOrder(request, adminKey, listPath, 'updatedAt,desc', 'name'),
+        expectedAsc: await apiOrder(request, adminKey, listPath, 'updatedAt,asc', 'name'),
+        prefix: 'users',
+      });
+    });
+
+    await test.step('Page through the 60 users — three pages of 20, back to the first, the last and the one before it', async () => {
+      await clearFilter(page, USER_BLOCK);
+      await resetDefaultSorts(page, USER_BLOCK);
+      await fillText(page, USER_BLOCK, 'Email', emailPrefix);
+      await applyFilter(page, USER_BLOCK);
+      await verifyPagination(page, 'users', SEED_COUNT);
+    });
   });
 
   // ── settings page sizes, activity verification, restore ───────────────────
 
-  test('new administrator changes page sizes — activity diff, ads/users grids reflect sizes, providers field persists, restore defaults, unsaved edit survives history, repeated save, no cross-session bleed', async ({ request, adminKey, createUser, userAccount, pageAs, unique }) => {
+  test('new administrator changes the page sizes — activity diff, advertisement and user lists follow the sizes, provider profile size kept, restore of the defaults, unsaved edit survives the history, second save, another user unaffected', async ({ request, adminKey, createUser, userAccount, pageAs, unique }) => {
     test.setTimeout(3 * 60 * 1000);
     const { label, slug } = seedLabel(unique);
     await createPlainAds(request, adminKey, `${label} Page Ad`, PAGE_FILL);
@@ -378,121 +454,160 @@ test.describe('Seed data and query validation', () => {
     const owner = await createUser({ role: 'ADMIN' });
     const page = await pageAs(owner);
 
-    // ── verify page size defaults are 20 before any change ───────────────────
-    const { adsPageSize: adsDefault, providerProfilesPageSize: providersDefault, usersPageSize: usersDefault } = await getPageSizes(page);
-    expect(adsDefault).toBe(20);
-    expect(providersDefault).toBe(20);
-    expect(usersDefault).toBe(20);
+    await test.step('Open the settings — all three page sizes are 20 before any change', async () => {
+      const { adsPageSize, providerProfilesPageSize, usersPageSize } = await getPageSizes(page);
+      expect(adsPageSize).toBe(20);
+      expect(providerProfilesPageSize).toBe(20);
+      expect(usersPageSize).toBe(20);
+    });
 
-    // ── change all three page sizes, verify change appears in activity ────────
-    await changePageSizes(page, 5, 6, 7);
-    await screenshotThenClose(page, 'settings-changed');
+    await test.step('Change the three page sizes to 5, 6 and 7 and save — a success message is shown', async () => {
+      await changePageSizes(page, 5, 6, 7);
+      await expect(settingsSaved(page)).toBeVisible({ timeout: 8000 });
+      await screenshot(page, 'settings-page-sizes-saved');
+      await closeNotification(page);
+    });
 
-    // ── cross-session bleed check: the worker user's own session must stay unaffected ──
-    const userPage = await pageAs(userAccount);
-    await userPage.getByRole('tab', { name: /Advertisements|Оголошення/i }).click();
-    await userPage.locator(ADV_ITEM).first().waitFor({ timeout: 8000 });
-    await expect(paginationCountVisible(userPage))
-      .toContainText('1–20 of', { timeout: 5000 });
-    await screenshot(userPage, 'settings-bleed-check-user-unaffected');
+    await test.step('Another user opens the advertisements — the list still shows 20 per page', async () => {
+      const userPage = await pageAs(userAccount);
+      await userPage.getByRole('tab', { name: /Advertisements|Оголошення/i }).click();
+      await adCards(userPage).first().waitFor({ timeout: 8000 });
+      await expect(paginationCount(userPage))
+        .toContainText('1–20 of');
+    });
 
-    // ── history is a nested overlay now, not a tab: breadcrumb chain Home / Settings / Activity ─
-    await openHistory(page);
-    await expect(page.locator('.entity-activity-breadcrumb-step')).toBeVisible();
-    await expect(page.locator('.entity-activity-breadcrumb-parent')).toBeVisible();
-    await expect(page.locator('.entity-activity-close-button')).toBeVisible();
-    // exactly one separator between each of the 3 segments -- catches a doubled-up "›" regression
-    await expect(page.locator('.entity-activity-overlay .overlay__breadcrumb-sep')).toHaveCount(2);
-    await expect(page.locator('.entity-activity-overlay .overlay__breadcrumb')).not.toContainText('››');
-    await expect(page.locator('.entity-activity-overlay .entity-activity-list .entity-activity-row').first())
-      .toBeVisible({ timeout: 5000 });
-    const firstActivityRow = page.locator('.entity-activity-overlay .entity-activity-list .entity-activity-row').first();
-    await expect(activityChangesItem(firstActivityRow).filter({ hasText: /Ads per page|Оголошень/i }).first()).toBeVisible();
-    await expect(activityChangesItem(firstActivityRow).filter({ hasText: /Users per page|Користувач/i }).first()).toBeVisible();
-    await expect(activityChangesItem(firstActivityRow).filter({ hasText: /Provider profiles per page|Постачальників/i }).first()).toBeVisible();
-    await screenshot(page, 'settings-activity-after-change');
-    // X goes back to Settings (the screen history was opened from), same as the "Settings" link
-    await closeHistory(page, 'x');
-    await expect(page.locator('.settings-overlay-content')).toBeVisible();
-    // the breadcrumb's "Home" link is the one path that exits all the way out
-    await openHistory(page);
-    await closeHistory(page, 'home');
-    await expect(visibleOverlay(page)).toBeHidden();
+    await test.step('Open the activity history of the settings — it is a nested screen with the path Home, Settings, Activity and one entry naming all three sizes', async () => {
+      await openHistory(page);
+      await expect(breadcrumbBack(activityOverlay(page))).toHaveCount(2);
+      await expect(closeButton(activityOverlay(page))).toBeVisible();
+      // exactly one separator between each of the 3 segments, no doubled "›"
+      await expect(breadcrumb(activityOverlay(page))).toHaveText(/^[^›]+›[^›]+›[^›]+$/);
+      await expect(activityRow(activityListIn(page)).first())
+        .toBeVisible();
+      const firstActivityRow = activityRow(activityListIn(page)).first();
+      await expect(activityChangesItem(firstActivityRow).filter({ hasText: /Ads per page|Оголошень/i }).first()).toBeVisible();
+      await expect(activityChangesItem(firstActivityRow).filter({ hasText: /Users per page|Користувач/i }).first()).toBeVisible();
+      await expect(activityChangesItem(firstActivityRow).filter({ hasText: /Provider profiles per page|Постачальників/i }).first()).toBeVisible();
+      await screenshot(page, 'settings-activity-after-change');
+    });
 
-    // ── verify new page sizes are applied in both views ───────────────────────
-    await switchToTab(page, 'Advertisements', ADV_ITEM);
-    await expect(paginationCountVisible(page))
-      .toContainText('1–5 of', { timeout: 5000 });
-    await screenshot(page, 'settings-ads-page-size-5');
+    await test.step('Close the history with the cross — the settings are shown again', async () => {
+      await closeHistory(page, 'x');
+      await expect(page.getByTestId('settings-overlay-content')).toBeVisible();
+      await screenshot(page, 'settings-shown-after-closing-history-with-cross');
+    });
 
-    await switchToTab(page, 'Users', USER_ITEM);
-    await expect(paginationCountVisible(page))
-      .toContainText('1–7 of', { timeout: 5000 });
-    await screenshot(page, 'settings-users-page-size-7');
+    await test.step('Open the history again and leave through the Home link — everything is closed', async () => {
+      await openHistory(page);
+      await closeHistory(page, 'home');
+      await expect(visibleOverlay(page)).toBeHidden();
+      await screenshot(page, 'everything-closed-after-leaving-through-home-link');
+    });
 
-    // Provider Profiles has too few real rows in this suite's seeded data (well under
-    // PageSizeLimits.MIN_PAGE_SIZE) for a page-boundary/truncation check to mean anything here --
-    // that real-data-volume proof already lives in ProviderProfilePaginationScenarioTest
-    // (Level 3, real Postgres). This asserts the field itself round-trips through save -> reload.
-    const { providerProfilesPageSize: providersChanged } = await getPageSizes(page);
-    expect(providersChanged).toBe(6);
+    await test.step('Open the Advertisements tab — the list shows 5 per page', async () => {
+      await switchToTab(page, 'Advertisements', adCards(page));
+      await expect(paginationCount(page))
+        .toContainText('1–5 of');
+      await screenshot(page, 'settings-advertisements-5-per-page');
+    });
 
-    // ── restore defaults via activity, verify restore entry recorded ──────────
-    await openSettings(page);
-    // single-link breadcrumb case (Settings itself) -- same regression risk, one separator only
-    await expect(page.locator('.account-overlay .overlay__breadcrumb-sep')).toHaveCount(1);
-    await expect(page.locator('.account-overlay .overlay__breadcrumb')).not.toContainText('››');
-    await openHistory(page);
-    await restoreLatestFromActivity(page);
-    await expect(activityOverlay(page)).toBeHidden();
-    await expect(page.locator('.settings-overlay-content')).toBeVisible();
-    await screenshotThenClose(page, 'settings-restored');
+    await test.step('Open the Users tab — the list shows 7 per page', async () => {
+      await switchToTab(page, 'Users', userGridRows(page));
+      await expect(paginationCount(page))
+        .toContainText('1–7 of');
+      await screenshot(page, 'settings-users-7-per-page');
+    });
 
-    await openHistory(page);
-    const activityCount = await page.locator('.entity-activity-overlay .entity-activity-list .entity-activity-row').count();
-    expect(activityCount).toBeGreaterThanOrEqual(2);
-    await screenshot(page, 'settings-activity-after-restore');
-    // closing via the breadcrumb back-link uncovers Settings again (other path than the X above)
-    await closeHistory(page);
-    await closeOverlay(page);
+    // Provider Profiles has too few seeded rows for a page-boundary check (covered by ProviderProfilePaginationScenarioTest); this asserts the field round-trips through save and reload.
+    await test.step('Open the settings again — the provider profile size is still 6', async () => {
+      const { providerProfilesPageSize } = await getPageSizes(page);
+      expect(providerProfilesPageSize).toBe(6);
+    });
 
-    // ── verify default page sizes (20) are restored in both views ─────────────
-    await switchToTab(page, 'Advertisements', ADV_ITEM);
-    await expect(paginationCountVisible(page))
-      .toContainText('1–20 of', { timeout: 5000 });
-    await screenshot(page, 'settings-ads-restored-20');
+    await test.step('Open the settings — the path shows only Home and Settings', async () => {
+      await openSettings(page);
+      // single-link breadcrumb case (Settings itself), one separator only
+      await expect(breadcrumb(accountOverlay(page))).toHaveText(/^[^›]+›[^›]+$/);
+      await screenshot(page, 'settings-opened-with-short-path');
+    });
 
-    await switchToTab(page, 'Users', USER_ITEM);
-    await expect(paginationCountVisible(page))
-      .toContainText('1–20 of', { timeout: 5000 });
-    await screenshot(page, 'settings-users-restored-20');
+    await test.step('Restore the latest history entry and save — the settings are shown again with a success message', async () => {
+      await openHistory(page);
+      await restoreLatestFromActivity(page);
+      await expect(activityOverlay(page)).toBeHidden();
+      await expect(page.getByTestId('settings-overlay-content')).toBeVisible();
+      await expect(settingsSaved(page)).toBeVisible({ timeout: 8000 });
+      await screenshot(page, 'settings-restored');
+      await closeNotification(page);
+    });
 
-    // ── verify the field itself round-trips through save -> restore -> reload ─
-    const { providerProfilesPageSize: providersRestored } = await getPageSizes(page);
-    expect(providersRestored).toBe(20);
+    await test.step('Open the history again — it holds three entries: the creation, the change and the restore', async () => {
+      await openHistory(page);
+      await expect(activityRow(activityListIn(page))).toHaveCount(3);
+      await screenshot(page, 'settings-activity-after-restore');
+    });
 
-    // ── verify an unsaved field edit survives a trip into history and back ────
-    // History now covers the whole Settings form (a separate overlay, not a tab), so an
-    // in-progress edit must still be there, untouched, once history is closed again.
-    await openSettings(page);
+    await test.step('Close the history with the path link and the settings — the Users list is shown again', async () => {
+      // closing via the breadcrumb back-link uncovers Settings again (other path than the cross above)
+      await closeHistory(page);
+      await closeOverlay(page);
+      await screenshot(page, 'users-list-after-closing-settings');
+    });
+
+    await test.step('Open the Advertisements tab — the list is back to 20 per page', async () => {
+      await switchToTab(page, 'Advertisements', adCards(page));
+      await expect(paginationCount(page))
+        .toContainText('1–20 of');
+      await screenshot(page, 'settings-advertisements-restored-20-per-page');
+    });
+
+    await test.step('Open the Users tab — the list is back to 20 per page', async () => {
+      await switchToTab(page, 'Users', userGridRows(page));
+      await expect(paginationCount(page))
+        .toContainText('1–20 of');
+      await screenshot(page, 'settings-users-restored-20-per-page');
+    });
+
+    await test.step('Open the settings again — the provider profile size is back to 20', async () => {
+      const { providerProfilesPageSize } = await getPageSizes(page);
+      expect(providerProfilesPageSize).toBe(20);
+    });
+
     const tabSizeInput = pageSizeField(page, 'ads');
-    await tabSizeInput.click({ clickCount: 3 });
-    await tabSizeInput.fill('15');
-    await openHistory(page);
-    await closeHistory(page);
-    await expect(page.locator('.overlay__form-fields-card').first()).toBeVisible({ timeout: 5000 });
-    await expect(tabSizeInput).toHaveValue('15');
-    await visibleOverlay(page).getByRole('button', { name: /зберегти|save/i }).click();
-    await notification(page).first().waitFor({ timeout: 8000 });
-    await closeNotification(page);
+
+    await test.step('Type 15 as the advertisements size without saving — the settings show the unsaved value', async () => {
+      await openSettings(page);
+      await tabSizeInput.click({ clickCount: 3 });
+      await tabSizeInput.fill('15');
+      await screenshot(page, 'settings-unsaved-size-15-typed');
+    });
+
+    await test.step('Open the history and close it again — the unsaved value 15 is still in the settings', async () => {
+      await openHistory(page);
+      await closeHistory(page);
+      await expect(page.getByRole('group', { name: /preferences|налаштування/i })).toBeVisible();
+      await expect(tabSizeInput).toHaveValue('15');
+      await screenshot(page, 'settings-unsaved-size-15-kept-after-history');
+    });
+
+    await test.step('Save the value 15 — a success message is shown', async () => {
+      await visibleOverlay(page).getByRole('button', { name: /зберегти|save/i }).click();
+      await expect(settingsSaved(page)).toBeVisible({ timeout: 8000 });
+      await screenshot(page, 'settings-size-15-saved');
+      await closeNotification(page);
+    });
+
     // A second save without closing the overlay must not hit a stale version.
-    await saveAdsPageSizeAgain(page, 16);
-    await screenshot(page, 'settings-history-trip-preserves-unsaved-edit');
+    await test.step('Change the size to 16 and save again without closing the settings — the save is accepted', async () => {
+      await saveAdsPageSizeAgain(page, 16);
+      await screenshot(page, 'settings-size-16-saved-again');
+      await closeNotification(page);
+    });
   });
 
   // ── timeline filter and pagination ────────────────────────────────────────
 
-  test('administrator verifies timeline of own actors — ADVERTISEMENT and USER type filters, CREATED and UPDATED action filters, multi-actor filter with chip removal, pagination', async ({ request, adminAccount, createUser, pageAs, unique }) => {
+  test('administrator filters the timeline by actors — advertisement and user entity types, created and updated actions, two actors and removing one, pagination', async ({ request, adminAccount, createUser, pageAs, unique }) => {
     test.setTimeout(3 * 60 * 1000);
     const { label, slug } = seedLabel(unique);
     const pickerPrefix = `${label} Picker`;
@@ -504,78 +619,87 @@ test.describe('Seed data and query validation', () => {
 
     const actorKey = await issueApiKeyViaApi(request, actor);
     const [firstAdId] = await createPlainAds(request, actorKey, `${label} Timeline Ad`, TIMELINE_ADS);
-    const current = await request.get(`/api/advertisements/${firstAdId}`);
-    const update = await request.put(`/api/advertisements/${firstAdId}`, {
-      headers: { Authorization: `Bearer ${actorKey}`, 'If-Match': current.headers()['etag'] },
+    const update = await writeViaApi(request, actorKey, 'PUT', `/api/advertisements/${firstAdId}`, {
       data: { title: `${label} Timeline Ad 01 updated`, description: 'Updated for the timeline check.', adKind: 'OFFER' },
     });
-    expect(update.ok()).toBe(true);
 
     const page = await pageAs(adminAccount);
-    await openTimelineTab(page);
-    await assertSortStatusLine(page, '↕️ Sort: Date (Descending)');
-    await openTimelineFilter(page);
-    await assertActorPickerVisible(page, expect, true);
 
-    // Own actor only — every entry this actor authored
-    await fillActorPicker(page, actor.name, { narrowTo: pickerPrefix });
-    await applyFilter(page, TIMELINE_BLOCK);
-    await expectTotal(page, ACTOR_ROWS);
-    expect(await actorChipCount(page)).toBe(1);
-    await screenshot(page, 'timeline-filter-actor-own');
+    await test.step('Open the Timeline tab and its filter — the list is sorted by date and the actor picker is visible', async () => {
+      await openTimelineTab(page);
+      await assertSortStatusLine(page, '↕️ Sort: Date (Descending)');
+      await openTimelineFilter(page);
+      await assertActorPickerVisible(page, expect, true);
+      await screenshot(page, 'timeline-filter-panel-open');
+    });
 
-    // Own actor + ADVERTISEMENT entity type — all rows must be advertisement
-    await clearFilter(page, TIMELINE_BLOCK);
-    await fillActorPicker(page, actor.name, { useSearch: true });
-    await fillEntityType(page, 'ADVERTISEMENT');
-    await applyFilter(page, TIMELINE_BLOCK);
-    await expectTotal(page, TIMELINE_ADS + 1);
-    await assertAllRowsHaveType(page, expect, 'advertisement', 'timeline-filter-entity-advertisement');
+    await test.step('Pick the actor in the narrowed picker list and filter — all 23 entries of that actor, one actor chip', async () => {
+      await fillActorPicker(page, actor.name, { narrowTo: pickerPrefix });
+      await applyFilter(page, TIMELINE_BLOCK);
+      await expectTotal(page, ACTOR_ROWS);
+      await expect.poll(() => actorChipCount(page)).toBe(1);
+      await screenshot(page, 'timeline-filtered-by-actor');
+    });
 
-    // Own actor + USER entity type — only the actor's own registration
-    await clearFilter(page, TIMELINE_BLOCK);
-    await fillActorPicker(page, actor.name, { useSearch: true });
-    await fillEntityType(page, 'USER');
-    await applyFilter(page, TIMELINE_BLOCK);
-    await expectTotal(page, 1);
-    await assertAllRowsHaveType(page, expect, 'user', 'timeline-filter-entity-user');
+    await test.step('Add the entity type advertisement to the actor filter — 21 entries, all of them advertisements', async () => {
+      await clearFilter(page, TIMELINE_BLOCK);
+      await fillActorPicker(page, actor.name, { useSearch: true });
+      await fillEntityType(page, 'ADVERTISEMENT');
+      await applyFilter(page, TIMELINE_BLOCK);
+      await expectTotal(page, TIMELINE_ADS + 1);
+      await assertAllRowsHaveType(page, expect, 'advertisement', 'timeline-filtered-by-actor-and-advertisement-type');
+    });
 
-    // Own actor + CREATED action — registration entries and every created ad
-    await clearFilter(page, TIMELINE_BLOCK);
-    await fillActorPicker(page, actor.name, { useSearch: true });
-    await fillActionType(page, 'CREATED');
-    await applyFilter(page, TIMELINE_BLOCK);
-    await expectTotal(page, REGISTRATION_ROWS + TIMELINE_ADS);
-    await assertAllRowsHaveAction(page, expect, 'created', 'timeline-filter-action-created');
+    await test.step('Switch the entity type to user — one entry, the registration of the actor', async () => {
+      await clearFilter(page, TIMELINE_BLOCK);
+      await fillActorPicker(page, actor.name, { useSearch: true });
+      await fillEntityType(page, 'USER');
+      await applyFilter(page, TIMELINE_BLOCK);
+      await expectTotal(page, 1);
+      await assertAllRowsHaveType(page, expect, 'user', 'timeline-filtered-by-actor-and-user-type');
+    });
 
-    // Own actor + UPDATED action — the one ad update
-    await clearFilter(page, TIMELINE_BLOCK);
-    await fillActorPicker(page, actor.name, { useSearch: true });
-    await fillActionType(page, 'UPDATED');
-    await applyFilter(page, TIMELINE_BLOCK);
-    await expectTotal(page, 1);
-    await assertAllRowsHaveAction(page, expect, 'updated', 'timeline-filter-action-updated');
+    await test.step('Filter the actor by the action created — 22 entries, the registration entries and every created advertisement', async () => {
+      await clearFilter(page, TIMELINE_BLOCK);
+      await fillActorPicker(page, actor.name, { useSearch: true });
+      await fillActionType(page, 'CREATED');
+      await applyFilter(page, TIMELINE_BLOCK);
+      await expectTotal(page, REGISTRATION_ROWS + TIMELINE_ADS);
+      await assertAllRowsHaveAction(page, expect, 'created', 'timeline-filtered-by-actor-and-created-action');
+    });
 
-    // A second actor adds to the selection (not replace) — two chips, rows of either actor
-    await clearFilter(page, TIMELINE_BLOCK);
-    await fillActorPicker(page, actor.name, { useSearch: true });
-    await fillActorPicker(page, maxActor.name, { useSearch: true });
-    expect(await actorChipCount(page)).toBe(2);
-    await applyFilter(page, TIMELINE_BLOCK);
-    await expectTotal(page, ACTOR_ROWS + REGISTRATION_ROWS);
-    await screenshot(page, 'timeline-filter-actor-two-selected');
+    await test.step('Filter the actor by the action updated — one entry, the one advertisement update', async () => {
+      await clearFilter(page, TIMELINE_BLOCK);
+      await fillActorPicker(page, actor.name, { useSearch: true });
+      await fillActionType(page, 'UPDATED');
+      await applyFilter(page, TIMELINE_BLOCK);
+      await expectTotal(page, 1);
+      await assertAllRowsHaveAction(page, expect, 'updated', 'timeline-filtered-by-actor-and-updated-action');
+    });
 
-    // Removing one chip shrinks the selection and the total back to the single actor
-    await removeActorChip(page, maxActor.name);
-    expect(await actorChipCount(page)).toBe(1);
-    await applyFilter(page, TIMELINE_BLOCK);
-    await expectTotal(page, ACTOR_ROWS);
-    await screenshot(page, 'timeline-filter-actor-chip-removed');
+    await test.step('Add a second actor to the selection — two actor chips and the entries of both actors', async () => {
+      await clearFilter(page, TIMELINE_BLOCK);
+      await fillActorPicker(page, actor.name, { useSearch: true });
+      await fillActorPicker(page, maxActor.name, { useSearch: true });
+      await expect.poll(() => actorChipCount(page)).toBe(2);
+      await applyFilter(page, TIMELINE_BLOCK);
+      await expectTotal(page, ACTOR_ROWS + REGISTRATION_ROWS);
+      await screenshot(page, 'timeline-filtered-by-two-actors');
+    });
 
-    // Pagination within the single actor's own entries
-    await expect(paginationCountVisible(page)).toContainText(`1–20 of ${ACTOR_ROWS}`, { timeout: 8000 });
-    await goToNextPage(page);
-    await expect(paginationCountVisible(page)).toContainText(`21–${ACTOR_ROWS} of ${ACTOR_ROWS}`, { timeout: 8000 });
-    await screenshot(page, 'timeline-pagination-page2');
+    await test.step('Remove the second actor chip — one chip and the entries of the first actor only', async () => {
+      await removeActorChip(page, maxActor.name);
+      await expect.poll(() => actorChipCount(page)).toBe(1);
+      await applyFilter(page, TIMELINE_BLOCK);
+      await expectTotal(page, ACTOR_ROWS);
+      await screenshot(page, 'timeline-second-actor-chip-removed');
+    });
+
+    await test.step('Go to the next page of the actor entries — the first page shows 1–20, the second page the rest', async () => {
+      await expect(paginationCount(page)).toContainText(`1–20 of ${ACTOR_ROWS}`, { timeout: 8000 });
+      await goToNextPage(page);
+      await expect(paginationCount(page)).toContainText(`21–${ACTOR_ROWS} of ${ACTOR_ROWS}`, { timeout: 8000 });
+      await screenshot(page, 'timeline-second-page-of-actor-entries');
+    });
   });
 });

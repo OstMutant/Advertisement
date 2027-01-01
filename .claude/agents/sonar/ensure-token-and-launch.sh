@@ -19,15 +19,19 @@
 #   range instead of the server's full ~20-tool default). SONARQUBE_TOKEN -- set by this script
 #   itself (computed fresh below), not by the agent's env block -- never export this yourself.
 # Input: scripts/sonar/docker-compose.sonar.yml, scripts/sonar/.sonar-token (git-ignored).
-# Outputs: starts the SonarQube server container if not already running (wiping its local scan
-#   history with `docker compose down -v` when the embedded database cannot migrate); sets
-#   sonar.forceAuthentication=false; regenerates scripts/sonar/.sonar-token if its token is invalid
-#   or missing; pulls the sonarsource/sonarqube-mcp image if not already present locally.
+# Outputs: progress messages go to stderr, stdout carries only the protocol of the server; starts the
+#   SonarQube server container if not already running (wiping its local scan history with `docker compose
+#   down -v` when the embedded database cannot migrate); sets sonar.forceAuthentication=false; regenerates
+#   scripts/sonar/.sonar-token if its token is invalid or missing; pulls the sonarsource/sonarqube-mcp image
+#   if not already present locally.
 # Returns: non-zero (set -e) when the token check or the image pull fails, before the exec;
 #   otherwise whatever the real sonarqube-mcp container process returns -- exec replaces this
 #   script's own process.
 # ────────────────────────────────────────────────────────────────────────────
 set -e
+
+# stdout is the channel of the MCP protocol: everything printed before the server starts goes to stderr.
+exec 3>&1 >&2
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 source "$ROOT/scripts/utils/ensure-sonar-token.sh"
@@ -47,6 +51,7 @@ SONARQUBE_TOKEN=$(read_sonar_token "$TOKEN_FILE")
 docker_pull_missing_retry sonarsource/sonarqube-mcp
 
 # --network host: reaches the SonarQube server's published localhost:9099 port.
+exec >&3 3>&-
 exec docker run --init -i --rm --network host \
   -e SONARQUBE_TOKEN="$SONARQUBE_TOKEN" \
   -e SONARQUBE_URL="$SONAR_URL" \

@@ -2,9 +2,9 @@
 # ── Header ──────────────────────────────────────────────────────────────────
 # Description: Bounded Contexts: relations between domains (orchestration, hooks, derived) read live from real source, reusing the domain tables.
 # Usage: sourced at top level by generate-architecture-model.sh in the order that script names, never run on its own.
-# Uses: bash, grep, find, sed.
+# Uses: bash, grep, find, sed, awk, python3 (java-interface-methods.py).
 # Env: None (reads REPO_ROOT and the variables set by the fragments sourced before it).
-# Input: Java sources of the orchestrator, the starters, marketplace-app and marketplace-rest-api, the BC_* tables from the domains fragment.
+# Input: Java sources of the orchestrator, the starters, marketplace-app and marketplace-rest-api, the AuditPort, AttachmentPort and *Hook sources, the BC_* tables from the domains fragment.
 # Outputs: defines bounded_contexts_json.
 # Returns: 0 on source; each function returns the status of its last command.
 # ────────────────────────────────────────────────────────────────────────────
@@ -82,13 +82,7 @@ bounded_contexts_json() {
   # merge multiple real signals for the same conceptual edge (e.g. two different EntityTypes both
   # routing "User -> Audit") into one edge with combined evidence, instead of drawing duplicate
   # parallel lines for what a reader would see as a single relationship.
-  # rel_payload accumulates a per-edge payload override ($7, optional) -- used only by the
-  # hook-callback loop below, which knows the real *Hook interface(s) behind each specific edge
-  # and passes "InterfaceName: real types" per call. Falls back to BC_LABEL_PAYLOAD[label] (a
-  # single generic text) at rel_json emission time for every other label, where one fixed payload
-  # per label is actually accurate (all "audited via" edges really do carry an AuditableSnapshot,
-  # etc.) -- only "calls back via Hook implementations" needs per-edge granularity, since that one
-  # label covers several unrelated interfaces with genuinely different payload types.
+  # rel_payload holds the per-edge text passed as $7; a label without one takes BC_LABEL_PAYLOAD[label].
   local -a rel_key=() rel_from=() rel_to=() rel_label=() rel_evidence=() rel_dashed=() rel_payload=()
   add_rel() {
     local key="$1|$2|$3" i found=""
@@ -153,27 +147,40 @@ bounded_contexts_json() {
     fi
   fi
 
+  local signatures="$REPO_ROOT/docs/architecture/scripts/java-interface-methods.py"
+  local join='NR>1{printf ", "} {printf "%s", $0}'
+  local platform_src="$REPO_ROOT/$bc_shared_mod/src/main/java/org/ost/platform"
+  local audit_payload media_payload hook_payload
+  audit_payload="$(python3 "$signatures" "$platform_src/audit/spi/AuditPort.java" \
+    | grep '(.*AuditableSnapshot' | sed 's/(.*//;s/.* //' | awk "$join")" \
+    || abort_generation "could not read the AuditPort methods that take AuditableSnapshot"
+  media_payload="$(python3 "$signatures" "$platform_src/attachment/spi/AttachmentPort.java" \
+    | grep '^[^(]*AttachmentMediaSummaryDto' | sed 's/(.*//;s/.* //' | awk "$join")" \
+    || abort_generation "could not read the AttachmentPort methods that return AttachmentMediaSummaryDto"
+
   # "audited via" -- real signal: AuditTimelineRowRenderer.LABELED_ENTITY_TYPES, the single
   # Audit field labels come from AuditTimelineRowRenderer's LABELED_ENTITY_TYPES constant.
   local audit_timeline_renderer="$REPO_ROOT/$bc_ui_mod/src/main/java/org/ost/marketplace/ui/views/components/audit/AuditTimelineRowRenderer.java"
   local etype dom
   for etype in $(sed -n '/LABELED_ENTITY_TYPES/,/;/p' "$audit_timeline_renderer" 2>/dev/null | grep -oP 'EntityType\.\K\w+'); do
-    dom="${BC_ENTITY_TYPE_DOMAIN[$etype]:-}"
-    [ -z "$dom" ] && continue
-    add_rel "$dom" "Audit" "audited via" "extracted" "AuditTimelineRowRenderer.LABELED_ENTITY_TYPES includes EntityType.$etype" "false"
+    dom="$(bc_domain_of_entity_type "$etype")" || abort_generation "EntityType.$etype belongs to no domain"
+    add_rel "$dom" "Audit" "audited via" "extracted" "AuditTimelineRowRenderer.LABELED_ENTITY_TYPES includes EntityType.$etype" "false" "AuditableSnapshot (AuditPort.$audit_payload)"
   done
 
   # "can have": classes implementing AuditActivityEnrichHook and the EntityType their entityType() declares.
-  local hf
+  local hf list caller_list
+  list="$(new_list_file)"
+  if [ $(( ${#UI_SPI_DIRS[@]} + ${#ORCH_SPI_DIRS[@]} )) -gt 0 ]; then
+    no_match_ok grep -rl "implements AuditActivityEnrichHook" "${UI_SPI_DIRS[@]}" "${ORCH_SPI_DIRS[@]}" --include="*.java" > "$list" \
+      || abort_generation "could not search the AuditActivityEnrichHook implementations"
+  fi
   while IFS= read -r hf; do
     [ -z "$hf" ] && continue
     etype="$(grep -A2 "entityType()" "$hf" | grep -oP 'EntityType\.\K\w+' | head -1)"
     [ -z "$etype" ] && continue
-    dom="${BC_ENTITY_TYPE_DOMAIN[$etype]:-}"
-    [ -z "$dom" ] && continue
-    add_rel "$dom" "Attachment" "can have" "extracted" "$(basename "$hf" .java).entityType() = $etype" "false"
-  done < <(grep -rl "implements AuditActivityEnrichHook" \
-      "${UI_SPI_DIRS[@]}" "${ORCH_SPI_DIRS[@]}" --include="*.java" 2>/dev/null)
+    dom="$(bc_domain_of_entity_type "$etype")" || abort_generation "EntityType.$etype belongs to no domain"
+    add_rel "$dom" "Attachment" "can have" "extracted" "$(basename "$hf" .java).entityType() = $etype" "false" "AttachmentMediaSummaryDto (AttachmentPort.$media_payload)"
+  done < "$list"
 
   # Starter-side direct TaxonPort calls are rejected at build time by ArchitectureRulesTest, not drawn here.
 
@@ -198,15 +205,23 @@ bounded_contexts_json() {
   # CurrentActorHook has two real callers (audit-starter AND attachment-starter), not just audit.
   # Found by the user asking "why does Audit call UI" and the evidence not actually supporting it.
   local hif hook_iface impl_file impl_domain impl_name caller_file caller_dom cd
+  list="$(new_list_file)"
+  find "$REPO_ROOT/$bc_shared_mod/src/main/java" "$REPO_ROOT/$bc_orch_mod/src/main/java" -path '*/spi/*Hook.java' | sort > "$list" \
+    || abort_generation "could not list the Hook interfaces"
   while IFS= read -r hif; do
     [ -z "$hif" ] && continue
     hook_iface="$(basename "$hif" .java)"
+    hook_payload="$(python3 "$signatures" "$hif" | awk "$join")" || abort_generation "could not read the methods of $hook_iface"
     impl_file="$(grep -rlP "implements\s+.*\b${hook_iface}\b" \
         "${UI_SPI_DIRS[@]}" "${ORCH_SPI_DIRS[@]}" --include='*.java' 2>/dev/null | sort | head -1)"
     [ -z "$impl_file" ] && continue
     impl_domain="UI"
     case "$impl_file" in "$REPO_ROOT/$bc_orch_mod/"*) impl_domain="Orchestrator" ;; esac
     impl_name="$(basename "$impl_file" .java)"
+    caller_list="$(new_list_file)"
+    no_match_ok grep -rlP "List<\s*${hook_iface}\s*>|\b${hook_iface}\s+\w+\s*;|ComponentFactory<\s*${hook_iface}\s*>" \
+      "${STARTER_SRC_ROOTS[@]}" "$REPO_ROOT/$bc_orch_mod/src/main/java" --include='*.java' | sort -u > "$caller_list" \
+      || abort_generation "could not search the callers of $hook_iface"
     while IFS= read -r caller_file; do
       [ -z "$caller_file" ] && continue
       caller_dom=""
@@ -219,11 +234,9 @@ bounded_contexts_json() {
       [ -z "$caller_dom" ] || [ "$caller_dom" = "$impl_domain" ] && continue
       add_rel "$caller_dom" "$impl_domain" "calls back via Hook implementations" "extracted" \
         "$impl_name implements $hook_iface, called from $(sed "s|$REPO_ROOT/||" <<< "$caller_file")" "false" \
-        "$hook_iface: ${BC_HOOK_PAYLOAD[$hook_iface]:-real payload not catalogued -- see that interface method signatures directly}"
-    done < <(grep -rlP "List<\s*${hook_iface}\s*>|\b${hook_iface}\s+\w+\s*;|ComponentFactory<\s*${hook_iface}\s*>" \
-        "${STARTER_SRC_ROOTS[@]}" "$REPO_ROOT/$bc_orch_mod/src/main/java" --include='*.java' 2>/dev/null | sort -u)
-  done < <(find "$REPO_ROOT/$bc_shared_mod/src/main/java" "$REPO_ROOT/$bc_orch_mod/src/main/java" \
-      -path '*/spi/*Hook.java' 2>/dev/null | sort)
+        "$hook_iface: $hook_payload"
+    done < "$caller_list"
+  done < "$list"
 
   local rel_json="" first_r=true i rel_payload_value
   for i in "${!rel_key[@]}"; do

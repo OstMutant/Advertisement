@@ -1,186 +1,89 @@
 /* ── Header ──────────────────────────────────────────────────────────────────
- * Description: Shadow-DOM-piercing helpers for the card lightbox (vaadin-dialog.card-lightbox) --
- *   waiting for it to open/close, reading the current iframe/video src, clicking a thumbnail by
- *   index, and checking whether the video/image element is currently visible. Every lookup is
- *   rooted at the currently *opened* dialog instance, not `document`, since closed lightboxes stay
- *   in the DOM (hidden, not removed).
+ * Description: Locators of the media viewer -- the dialog named by its title and, inside it, the
+ *   close and next buttons, the slide at a position, the thumbnail buttons of the strip, the play button of an embed, the embed iframe and the video.
+ *   Every lookup starts at the dialog, so a closed viewer that is still in the page never matches. The dialog is a native dialog with a box, so a test checks that the viewer is open or closed on the dialog itself.
  * Usage: None -- a library only, required by spec files (see Input).
- * Uses: None (plain page.evaluate/waitForFunction DOM traversal).
+ * Uses: None.
  * Env: None.
  * Input: required directly by 05-marketplace-advertisement-flow.spec.js, and by
- *   advertisement.flow.js (clickLightboxThumb, getVideoSrc, waitForVideoWrapperVisible), which is
- *   itself required by that same spec file.
- * Outputs: exports waitForLightboxOpen, waitForLightboxClosed, getIframeSrc, clickLightboxThumb,
- *   getVideoSrc, isVideoWrapperVisible, waitForVideoWrapperVisible, waitForMainImageVisible.
+ *   advertisement.flow.js (lightboxClose, lightboxNext, lightboxThumb, lightboxVideo, lightboxSlide),
+ *   which is itself required by that same spec file.
+ * Outputs: exports lightbox, lightboxClose, lightboxNext, lightboxThumb, lightboxThumbs,
+ *   lightboxIframe, lightboxVideo, lightboxPlay, lightboxSlide.
  * Returns: N/A
  * ──────────────────────────────────────────────────────────────────────────── */
 
-function shadowFindAll(root, selector) {
-  const els = [...root.querySelectorAll(selector)];
-  for (const child of root.querySelectorAll('*'))
-    if (child.shadowRoot) els.push(...shadowFindAll(child.shadowRoot, selector));
-  return els;
-}
-
-function shadowFind(root, selector) {
-  const el = root.querySelector(selector);
-  if (el) return el;
-  for (const child of root.querySelectorAll('*'))
-    if (child.shadowRoot) { const found = shadowFind(child.shadowRoot, selector); if (found) return found; }
-  return null;
-}
+const LIGHTBOX_NAME = /^(Media viewer|Перегляд медіа)$/;
+const LIGHTBOX_STRIP_NAME = /^(Attachments|Вкладення)$/;
 
 /**
- * Waits until the card lightbox dialog is opened.
+ * The media viewer dialog.
  * @param {import('@playwright/test').Page} page
- * @returns {Promise<void>}
+ * @returns {import('@playwright/test').Locator}
  */
-async function waitForLightboxOpen(page) {
-  await page.waitForFunction(
-    () => !!document.querySelector('vaadin-dialog.card-lightbox[opened]'),
-    { timeout: 8000 }
-  );
-}
+const lightbox = (page) => page.getByRole('dialog', { name: LIGHTBOX_NAME });
 
 /**
- * Waits until the card lightbox dialog is closed. Never throws if the wait times out.
+ * The close button of the viewer.
  * @param {import('@playwright/test').Page} page
- * @returns {Promise<void>}
+ * @returns {import('@playwright/test').Locator}
  */
-async function waitForLightboxClosed(page) {
-  await page.waitForFunction(
-    () => !document.querySelector('vaadin-dialog.card-lightbox[opened]'),
-    { timeout: 8000 }
-  ).catch(() => {});
-}
-
-// Every lookup below is rooted at the currently *opened* dialog, not `document` as a whole --
-// Vaadin dialogs don't remove their content from the DOM on close, only hide it, so after several
-// lightboxes have been opened and closed earlier in a test run, more than one `.card-lightbox__*`
-// element can exist at once. An unscoped `document.querySelector` (or a recursive shadow-DOM
-// search rooted at `document`) picks whichever one happens to be first in document order, which
-// is not necessarily the currently open instance -- confirmed directly: this broke the "YouTube
-// -> image" lightbox test once CardLightboxViewer.update() stopped taking the same shortcut
-// (see .claude/nav/adr-index.md for the CardLightboxViewer fix).
+const lightboxClose = (page) => lightbox(page).getByRole('button', { name: /^(Close|Закрити)$/ });
 
 /**
- * Reads the `src` of the currently-open lightbox's iframe (e.g. an embedded YouTube video).
+ * The next-item button of the viewer.
  * @param {import('@playwright/test').Page} page
- * @returns {Promise<string|undefined>} the iframe src, or undefined if not found.
+ * @returns {import('@playwright/test').Locator}
  */
-async function getIframeSrc(page) {
-  return page.evaluate((sel) => {
-    function search(root) {
-      const el = root.querySelector(sel);
-      if (el) return el.src;
-      for (const c of root.querySelectorAll('*'))
-        if (c.shadowRoot) { const r = search(c.shadowRoot); if (r !== undefined) return r; }
-      return undefined;
-    }
-    const dialog = document.querySelector('vaadin-dialog.card-lightbox[opened]');
-    return dialog ? search(dialog) : undefined;
-  }, '.card-lightbox__iframe');
-}
+const lightboxNext = (page) => lightbox(page).getByRole('button', { name: /^(Next|Наступний)$/ });
 
 /**
- * Clicks the thumbnail at the given index in the currently-open lightbox's thumbnail strip.
+ * The thumbnail buttons of the viewer strip.
  * @param {import('@playwright/test').Page} page
- * @param {number} index
- * @returns {Promise<void>}
+ * @returns {import('@playwright/test').Locator}
  */
-async function clickLightboxThumb(page, index) {
-  await page.evaluate((idx) => {
-    function findAll(root, sel) {
-      const els = [...root.querySelectorAll(sel)];
-      for (const c of root.querySelectorAll('*'))
-        if (c.shadowRoot) els.push(...findAll(c.shadowRoot, sel));
-      return els;
-    }
-    const dialog = document.querySelector('vaadin-dialog.card-lightbox[opened]');
-    const thumbs = dialog ? findAll(dialog, '.card-lightbox__strip .card-lightbox__thumb') : [];
-    if (thumbs[idx]) thumbs[idx].click();
-  }, index);
-}
+const lightboxThumbs = (page) => lightbox(page).getByRole('group', { name: LIGHTBOX_STRIP_NAME }).getByRole('button');
 
 /**
- * Reads the `src` of the currently-open lightbox's main video element.
+ * The thumbnail button at the given index of the strip.
  * @param {import('@playwright/test').Page} page
- * @returns {Promise<string|undefined>} the video src, or undefined if not found.
+ * @param {number} index zero-based position in the strip.
+ * @returns {import('@playwright/test').Locator}
  */
-async function getVideoSrc(page) {
-  return page.evaluate(() => {
-    function search(root) {
-      const v = root.querySelector('.card-lightbox__main-video');
-      if (v) return v.getAttribute('src') ?? v.src ?? '';
-      for (const c of root.querySelectorAll('*'))
-        if (c.shadowRoot) { const r = search(c.shadowRoot); if (r !== undefined) return r; }
-      return undefined;
-    }
-    const dialog = document.querySelector('vaadin-dialog.card-lightbox[opened]');
-    return dialog ? search(dialog) : undefined;
-  });
-}
+const lightboxThumb = (page, index) => lightboxThumbs(page).nth(index);
 
 /**
- * Checks whether the currently-open lightbox's main video wrapper is currently visible.
+ * The embed iframe of the viewer.
  * @param {import('@playwright/test').Page} page
- * @returns {Promise<boolean|undefined>} true/false if the wrapper is found, undefined otherwise.
+ * @returns {import('@playwright/test').Locator}
  */
-async function isVideoWrapperVisible(page) {
-  return page.evaluate(() => {
-    function search(root) {
-      const w = root.querySelector('.card-lightbox__main-video-wrapper');
-      if (w) return !w.hasAttribute('hidden');
-      for (const c of root.querySelectorAll('*'))
-        if (c.shadowRoot) { const r = search(c.shadowRoot); if (r !== undefined) return r; }
-      return undefined;
-    }
-    const dialog = document.querySelector('vaadin-dialog.card-lightbox[opened]');
-    return dialog ? search(dialog) : undefined;
-  });
-}
+const lightboxIframe = (page) => lightbox(page).getByTestId('lightbox-iframe');
 
 /**
- * Waits until the currently-open lightbox's main video wrapper becomes visible.
+ * The video element of the viewer.
  * @param {import('@playwright/test').Page} page
- * @returns {Promise<void>}
+ * @returns {import('@playwright/test').Locator}
  */
-async function waitForVideoWrapperVisible(page) {
-  await page.waitForFunction(() => {
-    function search(root) {
-      const w = root.querySelector('.card-lightbox__main-video-wrapper');
-      if (w) return !w.hasAttribute('hidden');
-      for (const c of root.querySelectorAll('*'))
-        if (c.shadowRoot && search(c.shadowRoot)) return true;
-      return false;
-    }
-    const dialog = document.querySelector('vaadin-dialog.card-lightbox[opened]');
-    return dialog ? search(dialog) : false;
-  }, { timeout: 8000 });
-}
+const lightboxVideo = (page) => lightbox(page).getByTestId('lightbox-video');
 
 /**
- * Waits until the currently-open lightbox's main image element becomes visible.
+ * The slide at the given position; hidden slides are inert but still found by role, so a control is looked up inside its slide.
  * @param {import('@playwright/test').Page} page
- * @returns {Promise<void>}
+ * @param {number} n one-based position of the item.
+ * @returns {import('@playwright/test').Locator}
  */
-async function waitForMainImageVisible(page) {
-  await page.waitForFunction(() => {
-    function search(root) {
-      const img = root.querySelector('.card-lightbox__main-image');
-      if (img && !img.hasAttribute('hidden')) return true;
-      for (const c of root.querySelectorAll('*'))
-        if (c.shadowRoot && search(c.shadowRoot)) return true;
-      return false;
-    }
-    const dialog = document.querySelector('vaadin-dialog.card-lightbox[opened]');
-    return dialog ? search(dialog) : false;
-  }, { timeout: 5000 });
-}
+const lightboxSlide = (page, n) => lightbox(page).getByRole('group', { name: new RegExp(`^${n} (of|з) \\d+$`) });
+
+/**
+ * The play button of an embedded clip, shown until the clip is started.
+ * @param {import('@playwright/test').Page} page
+ * @param {number} n one-based position of the clip's slide.
+ * @returns {import('@playwright/test').Locator}
+ */
+const lightboxPlay = (page, n) => lightboxSlide(page, n).getByRole('button', { name: /^(Play video|Відтворити відео): / });
 
 module.exports = {
-  waitForLightboxOpen, waitForLightboxClosed,
-  getIframeSrc, clickLightboxThumb,
-  getVideoSrc, isVideoWrapperVisible,
-  waitForVideoWrapperVisible, waitForMainImageVisible,
+  lightbox, lightboxClose, lightboxNext, lightboxSlide,
+  lightboxThumb, lightboxThumbs,
+  lightboxIframe, lightboxVideo, lightboxPlay,
 };

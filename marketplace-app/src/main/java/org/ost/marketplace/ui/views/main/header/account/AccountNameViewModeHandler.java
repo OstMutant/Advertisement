@@ -15,6 +15,7 @@ import org.ost.orchestrator.services.UserProfileService;
 import org.ost.platform.user.dto.UserDto;
 import org.ost.marketplace.services.security.AccessEvaluator;
 import org.ost.marketplace.services.i18n.I18nService;
+import org.ost.marketplace.ui.views.components.overlay.OverlayCardHeader;
 import org.ost.marketplace.ui.views.components.buttons.UiIconButton;
 import org.ost.marketplace.ui.views.components.fields.UiLabeledField;
 import org.ost.marketplace.ui.views.components.buttons.UiPrimaryButton;
@@ -66,13 +67,12 @@ public class AccountNameViewModeHandler extends AbstractViewOverlayModeHandler
                 field(USER_DIALOG_FIELD_UPDATED_LABEL,  TimeZoneUtil.formatInstantHuman(user.updatedAt())));
         metaRow.addClassName("user-view-meta-row");
 
-        Div cardHeader = new Div(VaadinIcon.USER.create(), new Span(getValue(USER_DIALOG_SECTION_VIEW)));
-        cardHeader.addClassName("overlay__view-card-header");
-        cardHeader.addClassName("overlay__view-card-header--" + user.role().name().toLowerCase());
+        OverlayCardHeader cardHeader = OverlayCardHeader.view(VaadinIcon.USER.create(), getValue(USER_DIALOG_SECTION_VIEW));
 
         Div card = new Div(cardHeader, buildProfileRow(user), metaRow);
         card.addClassName("user-view-card");
         card.addClassName("user-view-card--" + user.role().name().toLowerCase());
+        card.setTestId("user-view-card");
 
         return new Div(params.getTabBar(), card);
     }
@@ -92,6 +92,7 @@ public class AccountNameViewModeHandler extends AbstractViewOverlayModeHandler
 
         Span roleBadge = new Span(user.role().name());
         roleBadge.addClassName("user-role-badge");
+        roleBadge.setTestId("user-view-role");
         roleBadge.addClassName("user-role-" + user.role().name().toLowerCase());
 
         Div nameBlock = new Div(nameHeading, emailSpan, roleBadge);
@@ -105,7 +106,7 @@ public class AccountNameViewModeHandler extends AbstractViewOverlayModeHandler
     @Override
     protected Div buildHeaderActions() {
         UiPrimaryButton editButton = new UiPrimaryButton(getValue(USER_VIEW_BUTTON_EDIT));
-        UiIconButton closeButton = new UiIconButton(getValue(MAIN_TAB_USERS), VaadinIcon.CLOSE.create());
+        UiIconButton closeButton = new UiIconButton(getValue(OVERLAY_BUTTON_CLOSE), VaadinIcon.CLOSE.create());
         editButton.addClickListener(_  -> params.getOnEdit().run());
         closeButton.addClickListener(_ -> params.getOnClose().run());
         editButton.setVisible(access.canEditUserAccount(params.getTargetUserId()));

@@ -2,8 +2,9 @@ package org.ost.marketplace.ui.views.main.tabs.referencedata.overlay.modes;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.component.html.H4;
-import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.html.FieldSet;
+import org.ost.marketplace.ui.views.components.overlay.OverlayFormCard;
+import org.ost.marketplace.ui.views.utils.TaxonLocaleGroupUtil;
 import com.vaadin.flow.data.binder.Setter;
 import com.vaadin.flow.data.validator.StringLengthValidator;
 import com.vaadin.flow.data.value.ValueChangeMode;
@@ -53,10 +54,10 @@ class LocaleTranslationForm<T extends EditDto> {
     LocaleTranslationForm(String fieldNameTestId, String fieldDescriptionTestId, Labels labels,
                            Accessors<T> en, Accessors<T> uk) {
         this.labels = labels;
-        UiTextField nameEn = new UiTextField(labels.fieldName(), labels.fieldNamePlaceholder(), 255, true, fieldNameTestId);
-        UiTextArea  descEn = new UiTextArea(labels.fieldDescription(), labels.fieldDescriptionPlaceholder(), 2000, true, fieldDescriptionTestId);
-        UiTextField nameUk = new UiTextField(labels.fieldName(), labels.fieldNamePlaceholder(), 255, true, fieldNameTestId);
-        UiTextArea  descUk = new UiTextArea(labels.fieldDescription(), labels.fieldDescriptionPlaceholder(), 2000, true, fieldDescriptionTestId);
+        UiTextField nameEn = new UiTextField(labels.fieldName(), labels.fieldNamePlaceholder(), TaxonTranslationDto.NAME_MAX_LENGTH, true, fieldNameTestId);
+        UiTextArea  descEn = new UiTextArea(labels.fieldDescription(), labels.fieldDescriptionPlaceholder(), TaxonTranslationDto.DESCRIPTION_MAX_LENGTH, true, fieldDescriptionTestId);
+        UiTextField nameUk = new UiTextField(labels.fieldName(), labels.fieldNamePlaceholder(), TaxonTranslationDto.NAME_MAX_LENGTH, true, fieldNameTestId);
+        UiTextArea  descUk = new UiTextArea(labels.fieldDescription(), labels.fieldDescriptionPlaceholder(), TaxonTranslationDto.DESCRIPTION_MAX_LENGTH, true, fieldDescriptionTestId);
         this.fields = List.of(
                 new Field<>(nameEn, descEn, en.getName(), en.setName(), en.getDescription(), en.setDescription(),
                         en.getSnapshotName(), en.getSnapshotDescription()),
@@ -78,11 +79,13 @@ class LocaleTranslationForm<T extends EditDto> {
         for (Field<T> f : fields) {
             binder.getBinder().forField(f.nameField())
                     .asRequired(labels.validationNameRequired())
-                    .withValidator(new StringLengthValidator(labels.validationNameLength(), 1, 255))
+                    .withValidator(value -> !value.isBlank(), labels.validationNameRequired())
+                    .withValidator(new StringLengthValidator(labels.validationNameLength(), 1, TaxonTranslationDto.NAME_MAX_LENGTH))
                     .bind(f.getName(), f.setName());
             binder.getBinder().forField(f.descriptionField())
                     .asRequired(labels.validationDescriptionRequired())
-                    .withValidator(new StringLengthValidator(labels.validationDescriptionLength(), 1, 2000))
+                    .withValidator(value -> !value.isBlank(), labels.validationDescriptionRequired())
+                    .withValidator(new StringLengthValidator(labels.validationDescriptionLength(), 1, TaxonTranslationDto.DESCRIPTION_MAX_LENGTH))
                     .bind(f.getDescription(), f.setDescription());
         }
     }
@@ -125,21 +128,9 @@ class LocaleTranslationForm<T extends EditDto> {
     }
 
     Div buildFieldsCard(Component sectionIcon, String sectionLabel) {
-        Div cardHeader = new Div(sectionIcon, new Span(sectionLabel));
-        cardHeader.addClassName("overlay__form-card-header");
+        FieldSet enContent = TaxonLocaleGroupUtil.of(labels.localeTabEn(), fields.get(0).nameField(), fields.get(0).descriptionField());
+        FieldSet ukContent = TaxonLocaleGroupUtil.of(labels.localeTabUk(), fields.get(1).nameField(), fields.get(1).descriptionField());
 
-        H4 enLabel = new H4(labels.localeTabEn());
-        enLabel.addClassName("taxon-locale-label");
-        Div enContent = new Div(fields.get(0).nameField(), fields.get(0).descriptionField());
-        enContent.addClassName("taxon-locale-content");
-
-        H4 ukLabel = new H4(labels.localeTabUk());
-        ukLabel.addClassName("taxon-locale-label");
-        Div ukContent = new Div(fields.get(1).nameField(), fields.get(1).descriptionField());
-        ukContent.addClassName("taxon-locale-content");
-
-        Div fieldsCard = new Div(cardHeader, enLabel, enContent, ukLabel, ukContent);
-        fieldsCard.addClassName("overlay__form-fields-card");
-        return fieldsCard;
+        return new OverlayFormCard(sectionIcon, sectionLabel, enContent, ukContent);
     }
 }

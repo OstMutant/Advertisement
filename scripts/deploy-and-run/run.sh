@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ── Header ──────────────────────────────────────────────────────────────────
-# Description: Full local deploy -- reuses scripts/build-and-test.sh's shared Maven-cache jar by
+# Description: Builds the application and restarts it locally with its database and file storage.
+#   Full local deploy -- reuses scripts/build-and-test.sh's shared Maven-cache jar by
 #   default: no Docker image is built at all, the jar is copied out of the Maven cache volume into
 #   a volume of its own and `java -jar` runs it from there inside a plain eclipse-temurin:25-jre
 #   container, so a later build cannot replace the jar of the running application. Starts all services on port
@@ -10,14 +11,14 @@
 #   --reset, no re-run needed -- dev-only, a real deployed database needs a proper migration, not a
 #   wipe. See .claude/nav/adr-index.md for the reuse-jar rationale.
 # Usage: bash scripts/deploy-and-run.sh [--reset] [--restart-infra] [--file] [--no-cache]
-#   [--reset-only-db] [--with-tests] [--from-scratch] [--prune-all] [--dev-tools] [--reuse-jar]
+#   [--reset-only-db] [--with-tests] [--from-scratch] [--prune-all] [--dev-tools] [--security-debug] [--reuse-jar]
 #   (no flags)       reuse scripts/build-and-test.sh's shared jar -- no Docker image built, no
 #                    tests run, no data wipe -- start all services on port 8081
 #   --reset          wipe DB/SeaweedFS volumes, then rebuild
 #   --restart-infra  recreate the DB and SeaweedFS containers (volumes kept), then continue the normal deploy
 #   --file           on failure print the app logs and the log path; with --from-scratch the image build
 #                    output is filtered and written in full to /tmp/deploy.log
-#   --no-cache       force rebuild ignoring Docker layer cache
+#   --no-cache       with --from-scratch: force rebuild ignoring Docker layer cache
 #   --reset-only-db  recreate the empty public schema (reset-clean.sql) before starting the app, via reset.sh; the app then applies every changelog again
 #   --with-tests     also run unit+integration tests as part of the build-and-test.sh reuse step
 #                    (default: build only, no tests, for deploy speed)
@@ -27,6 +28,8 @@
 #                    running local container
 #   --dev-tools      start the app with MARKETPLACE_DEV_TOOLS_ENABLED=true so the developer-only API flow
 #                    runner pages (REST and MCP) are served at /dev-tools/api-flows/ (off by default, never set in compose)
+#   --security-debug start the app with LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_SECURITY=DEBUG so every sign-in leaves a
+#                    server trace (test stacks only, off by default, never set in compose)
 #   --reuse-jar      skip the internal build and start from the marketplace-app.jar a build in the same
 #                    pipeline already put into the Maven cache volume (for the CI's e2e stage);
 #                    incompatible with --from-scratch and --with-tests
@@ -42,7 +45,7 @@
 #   (docker_pull_retry, docker_pull_missing_bases), scripts/utils/wait-for-db.sh (wait_for_db_ready), scripts/utils/clock-jump.sh
 #   (clock_tick_start/clock_tick_check),
 #   scripts/utils/seaweedfs-s3-config.sh and scripts/utils/seaweedfs-bucket.sh (their text runs inside
-#   a SeaweedFS container), scripts/utils/env-file.sh (load_env_defaults).
+#   a SeaweedFS container), scripts/utils/env-file.sh (load_env_defaults), scripts/utils/usage-error.sh (usage_error).
 # Env: NETWORK (default advertisement), DB_CONTAINER (advertisement-db), SEAWEEDFS_CONTAINER
 #   (advertisement-seaweedfs), APP_CONTAINER (marketplace-app), APP_IMAGE (marketplace-app), DB_PORT
 #   (5432), SEAWEEDFS_PORT (9000), SEAWEEDFS_CONSOLE_PORT (9333), APP_PORT (8081), DB_VOLUME
@@ -75,8 +78,8 @@
 #   (skipped for a tag that does not start with a number); a container that still exits at start
 #   stops the run within seconds with its last log lines instead of waiting for it.
 # Returns: 0 on success, non-zero on build/startup failure, a missing POSTGRES_IMAGE, ADMIN_EMAIL, ADMIN_PASSWORD_HASH, AUTH_SIGNING_KEY, AUTH_SIGNING_KEY_ID or AUTH_SITE_CLIENT_SECRET, a DB volume of
-#   another PostgreSQL major version, or a DB container that is not running or not ready within 120 s; 2 when
-#   --reuse-jar is combined with --from-scratch or --with-tests.
+#   another PostgreSQL major version, or a DB container that is not running or not ready within 120 s; 2 on an
+#   unknown flag, or when --reuse-jar is combined with --from-scratch or --with-tests.
 # ────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 SECONDS=0
@@ -90,6 +93,7 @@ source "$ROOT/scripts/utils/project-label.sh"
 source "$ROOT/scripts/utils/docker-pull-retry.sh"
 source "$ROOT/scripts/utils/wait-for-db.sh"
 source "$ROOT/scripts/utils/clock-jump.sh"
+source "$ROOT/scripts/utils/usage-error.sh"
 
 # The repo-root .env defaults as ENV_<key>, so an already-exported override is never replaced.
 source "$ROOT/scripts/utils/env-file.sh"
@@ -133,6 +137,7 @@ PRUNE_ALL=false
 WITH_TESTS=false
 FROM_SCRATCH=false
 DEV_TOOLS=false
+SECURITY_DEBUG=false
 REUSE_JAR=false
 for arg in "$@"; do
   case "$arg" in
@@ -145,7 +150,9 @@ for arg in "$@"; do
     --with-tests)    WITH_TESTS=true ;;
     --from-scratch)  FROM_SCRATCH=true ;;
     --dev-tools)     DEV_TOOLS=true ;;
+    --security-debug) SECURITY_DEBUG=true ;;
     --reuse-jar)     REUSE_JAR=true ;;
+    *) usage_error scripts/deploy-and-run/run.sh "Unknown flag: $arg" ;;
   esac
 done
 
@@ -380,6 +387,10 @@ start_app_container() {
     -e JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=50.0 -XX:+UseG1GC")
   if $DEV_TOOLS; then
     RUN_FLAGS+=(-e MARKETPLACE_DEV_TOOLS_ENABLED=true)
+  fi
+
+  if $SECURITY_DEBUG; then
+    RUN_FLAGS+=(-e LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_SECURITY=DEBUG)
   fi
 
   if $FROM_SCRATCH; then

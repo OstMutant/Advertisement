@@ -1,6 +1,6 @@
 package org.ost.marketplace.ui.views.components.audit;
 
-import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.ListItem;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -63,7 +63,7 @@ class AuditTimelineRowRendererFeedbackTest {
     @ParameterizedTest
     @MethodSource("feedbackTypes")
     void buildRow_existingEntry_isNotMarkedDeletedAndHasItsTypeStyle(EntityType type, AuditableSnapshot snapshot) {
-        Div row = renderer.buildRow(item(type, snapshot),
+        ListItem row = renderer.buildRow(item(type, snapshot),
                 new AuditTimelineRowRenderer.RowContext(Map.of(), Set.of(new EntityRef(type, ENTITY_ID)), Set.of(), _ -> {}));
 
         assertThat(row.getClassNames()).doesNotContain("activity-feed-row--deleted");
@@ -73,7 +73,7 @@ class AuditTimelineRowRendererFeedbackTest {
     @ParameterizedTest
     @MethodSource("feedbackTypes")
     void buildRow_removedEntry_isMarkedDeleted(EntityType type, AuditableSnapshot snapshot) {
-        Div row = renderer.buildRow(item(type, snapshot), new AuditTimelineRowRenderer.RowContext(Map.of(), Set.of(), Set.of(), _ -> {}));
+        ListItem row = renderer.buildRow(item(type, snapshot), new AuditTimelineRowRenderer.RowContext(Map.of(), Set.of(), Set.of(), _ -> {}));
 
         assertThat(row.getClassNames()).contains("activity-feed-row--deleted");
     }
@@ -81,7 +81,7 @@ class AuditTimelineRowRendererFeedbackTest {
     @ParameterizedTest
     @MethodSource("feedbackTypes")
     void buildRow_moderationFields_areShownWithTheirLabels(EntityType type, AuditableSnapshot snapshot) {
-        Div row = renderer.buildRow(item(type, snapshot),
+        ListItem row = renderer.buildRow(item(type, snapshot),
                 new AuditTimelineRowRenderer.RowContext(Map.of(), Set.of(new EntityRef(type, ENTITY_ID)), Set.of(), _ -> {}));
 
         String text = row.getElement().getTextRecursively();
@@ -90,7 +90,7 @@ class AuditTimelineRowRendererFeedbackTest {
 
     @Test
     void buildRow_deletedAdvertisementInTheRestorableSet_showsTheRestoreButton() {
-        Div row = renderer.buildRow(deletedAdvertisement(),
+        ListItem row = renderer.buildRow(deletedAdvertisement(),
                 new AuditTimelineRowRenderer.RowContext(Map.of(), Set.of(), Set.of(1L), _ -> {}));
 
         assertThat(withClass(row.getElement(), "activity-feed-restore-btn")).hasSize(1);
@@ -98,7 +98,7 @@ class AuditTimelineRowRendererFeedbackTest {
 
     @Test
     void buildRow_deletedAdvertisementNotInTheRestorableSet_showsNoRestoreButton() {
-        Div row = renderer.buildRow(deletedAdvertisement(),
+        ListItem row = renderer.buildRow(deletedAdvertisement(),
                 new AuditTimelineRowRenderer.RowContext(Map.of(), Set.of(), Set.of(), _ -> {}));
 
         assertThat(withClass(row.getElement(), "activity-feed-restore-btn")).isEmpty();

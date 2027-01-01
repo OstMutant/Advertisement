@@ -13,7 +13,6 @@ import org.ost.platform.audit.spi.AuditDomainHook;
 import org.ost.platform.audit.spi.AuditPort;
 import org.ost.platform.core.model.ActionType;
 import org.ost.platform.core.model.EntityType;
-import org.ost.platform.core.spi.CurrentActorHook;
 import org.springframework.data.domain.Sort;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,22 +21,15 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-/** Sole {@link AuditPort} implementation: delegates to the repository and read service, resolving null actor ids via {@link CurrentActorHook}. */
+/** Sole {@link AuditPort} implementation: delegates to the repository and read service. */
 @Slf4j
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class DefaultAuditPort implements AuditPort {
 
     private final AuditLogRepository auditLogRepository;
-    private final CurrentActorHook   currentActorHook;
     private final AuditDomainHook    auditDomainHook;
     private final AuditReadService   auditReadService;
-
-    private Long resolveActor(Long actorId) {
-        return Optional.ofNullable(actorId)
-                .or(currentActorHook::getCurrentActorId)
-                .orElse(null);
-    }
 
     // ── write side ────────────────────────────────────────────────────────────
 
@@ -46,7 +38,7 @@ public class DefaultAuditPort implements AuditPort {
     public void captureCreation(@NonNull Long entityId, @NonNull AuditableSnapshot snapshot, @NonNull Long actorId) {
         log.info("Audit capture: CREATED {} id={}", snapshot.entityType(), entityId);
         auditLogRepository.save(snapshot.entityType(), entityId, ActionType.CREATED,
-                snapshot, resolveActor(actorId));
+                snapshot, actorId);
     }
 
     @Override
@@ -54,7 +46,7 @@ public class DefaultAuditPort implements AuditPort {
     public void captureUpdate(@NonNull Long entityId, @NonNull AuditableSnapshot after, @NonNull Long actorId) {
         log.info("Audit capture: UPDATED {} id={}", after.entityType(), entityId);
         auditLogRepository.save(after.entityType(), entityId, ActionType.UPDATED,
-                after, resolveActor(actorId));
+                after, actorId);
     }
 
     @Override
@@ -62,7 +54,7 @@ public class DefaultAuditPort implements AuditPort {
     public void captureDeletion(@NonNull Long entityId, @NonNull AuditableSnapshot snapshot, @NonNull Long actorId) {
         log.info("Audit capture: DELETED {} id={}", snapshot.entityType(), entityId);
         auditLogRepository.save(snapshot.entityType(), entityId, ActionType.DELETED,
-                snapshot, resolveActor(actorId));
+                snapshot, actorId);
     }
 
     @Override
@@ -70,7 +62,7 @@ public class DefaultAuditPort implements AuditPort {
     public void captureRestore(@NonNull Long entityId, @NonNull AuditableSnapshot snapshot, @NonNull Long actorId) {
         log.info("Audit capture: RESTORED {} id={}", snapshot.entityType(), entityId);
         auditLogRepository.save(snapshot.entityType(), entityId, ActionType.RESTORED,
-                snapshot, resolveActor(actorId));
+                snapshot, actorId);
     }
 
     @Override

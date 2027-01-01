@@ -7,8 +7,9 @@ rules themselves live in [`rules.md`](rules.md); this file covers the loading *m
 
 - `commands/*.md` — slash-command definitions (`/new-task`, `/deploy-and-run`, etc.)
 - `skills/*/SKILL.md` — skill definitions, invoked via the Skill tool
+- `hooks/` — hook scripts, wired in [`settings.json`](settings.json); see [`hooks/README.md`](hooks/README.md)
 - [`rules.md`](rules.md) — the main standing behavioral rules file, `@`-imported by root [`CLAUDE.md`](../CLAUDE.md)
-- `rules/*.md` — path-scoped rule files, one per module; see [`nav/rules-loading.md`](nav/rules-loading.md) for their own
+- `rules/*.md` — rule files: path-scoped ones (one per module or topic) and, without a `paths:` line, ones loaded in every session such as `plan-approval.md`; see [`nav/rules-loading.md`](nav/rules-loading.md) for their own
   format and a load-bearing nuance about how their `paths:` glob actually matches
 
 ## Two loading mechanisms

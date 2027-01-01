@@ -59,7 +59,7 @@ componentFactory.build(MyPanel.Parameters.builder().entityId(id).onSave(onSave).
 - `Initialization` lives in `org.ost.marketplace.ui.core`.
 - `UiComponentFactory<T extends Configurable<T, P>, P>` (marketplace-app `ui.core`) extends `ComponentFactory<T>` (platform-commons); `build(P params)` calls `get().configure(params)` directly, no cast.
 - Use `UiComponentFactory<T, P>` for Configurable prototype UI beans (those that implement `Configurable` and need `.build(params)`), with `P` matching the bean's own `Parameters` type (e.g. `UiComponentFactory<MyPanel, MyPanel.Parameters>`).
-- Use `ComponentFactory<T>` for optional singleton services/ports (e.g. `AdvertisementPort`, `AuditPort`) — starters declare `ComponentFactory<X>` beans, inject as `ComponentFactory<X>` even in UI classes.
+- Use `ComponentFactory<T>` for an optional bean, one that exists only with its starter; never for a domain `*Port` — the UI calls `marketplace-orchestrator`.
 
 **When NOT to use Configurable:**
 - Component has distinct modes with different UI structure → use explicit named methods:
@@ -124,7 +124,7 @@ if (session.mode() == Mode.EDIT) {
 
 ### discardChanges() — the only name for resetting a form
 The method for resetting form state in FormOverlayModeHandler is always named `discardChanges()`.
-In `doCancel()` of the overlay always call it before transitioning:
+`doCancel()` of `AbstractEntityOverlay` calls it before `afterDiscard()`; an overlay that leaves a form any other way, such as a section switch, calls it first:
 ```java
 if (currentFormHandler != null) currentFormHandler.discardChanges();
 ```
@@ -146,9 +146,11 @@ protected void init() {
     // 4. add(contentWrapper, overlay)
     // 5. Subscriptions (queryBar, pagination, shortcuts)
     // 6. settingsPaginationBinding.register(...)
-    // 7. refresh()
+    // 7. refresh() — only in the view shown at start
 }
 ```
+
+A view behind a tab loads nothing in init(): the owner of the tabs calls its `refreshOnTabSelect()` on each selection of the tab.
 
 Do not split init() into small `initXxx()` methods if each does 1–2 lines.
 Extract into a separate method only when logic is complex (e.g. Grid column configuration
@@ -256,7 +258,7 @@ the nested history overlay's breadcrumb reflects the real navigation path taken,
 
 When adding a new domain, use these as reference:
 - View: `AdvertisementsView` (init structure) + `UserView` (refresh guard)
-- Overlay: `AdvertisementOverlay` (OverlaySession, afterSave, mode switching)
+- Overlay: `AdvertisementOverlay` (OverlaySession, proceed(), mode switching)
 - ViewModeHandler: `AdvertisementViewOverlayModeHandler` (AbstractViewOverlayModeHandler)
 - FormModeHandler: `AccountNameFormModeHandler` (buildBinder separate)
 - QueryBlock: `AdvertisementQueryBlock` and `UserQueryBlock` (identical structure)
@@ -328,17 +330,30 @@ Translation keys — single consolidated enum:
 → SPI interface naming (`*Port`, `*Hook`): `.claude/rules/platform-commons.md`
 
 ### Package structure
-- `config/` — app-level Spring configuration (`config/db/`, `config/ui/`, `config/seo/`, `config/health/`, `config/auth/` — the sign-in server's login chain `AuthServerLoginConfig` (with the `localeResolver` bean of its pages, and the registration of `InactiveAccountServerSessionFilter`, which forgets the server's session of an account that is no longer active before the authorization and consent addresses are served), `SiteLoginProperties`, `SiteClientRegistrationConfig` (the site as an OIDC client) and `SiteAuthorizationRequestResolver` (copies `ui_locales` and a validated `continue` into the sign-in request and returns the person to it) — for sub-domains)
-- `services/auth/` — authentication (`AuthService` — logout, `SiteOidcUserService`/`ActorOidcUser` — the site's OIDC principal whose name is the local actor id, `SubjectAuthenticationProvider` — the password check that signs a person in under the stable subject for the sign-in server, `AuthContextService` — current-user context, read by the actor id the authentication names; `CurrentUserMemo` — its per-request memo)
-- `services/i18n/` — `I18nKey` enum, `I18nService`, `I18nServiceImpl`, `LocaleProvider`, `InstantFormatter`
-- `services/security/` — `AccessEvaluator` (delegates role/ownership checks to `marketplace-orchestrator`'s `AuthorizationService` — see `.claude/rules/marketplace-orchestrator.md`)
-- `spi/` — thin, dedicated forwarders over a UI-shell resource, implementing the `UiLabelHook`/`SessionActorHook` SPIs that `marketplace-orchestrator`'s own `AuditDomainHookImpl`/`CurrentActorHookImpl`/`ActivityEnrichHookImpl` call through — see `.claude/rules/marketplace-orchestrator.md`'s "Forwarder SPI pattern" for the full table. `UiLabelHookImpl` wraps `I18nService` (`translateActorDeletedSuffix`, `labelFor(AdKind)`, `noMediaPlaceholder()` — one interface, since all three wrap the same resource); `SessionActorHookImpl` wraps `AuthContextService`. `CurrentUserMemo` (`services/auth/`) implements `CurrentUserChangeHook`. Three more forwarder SPIs are implemented directly by an existing class in its own natural package instead of a dedicated `spi/` wrapper, since each already owns the wrapped resource: `UiLocaleHookImpl` (`ui/views/services/`) implements `UiLocaleHook` over the UI-scoped `LocaleProvider`; `SettingsPaginationService` (`ui/views/services/pagination/`) implements `SettingsChangeHook`; `AuthContextService` (`services/auth/`) implements `CurrentUserHook` against `SecurityContextHolder`. `AuditActivityEnrichHook`'s implementation, `ActivityEnrichHookImpl`, lives in `marketplace-orchestrator` — see `.claude/rules/marketplace-orchestrator.md`.
-- `ui/core/` — `Configurable<T,P>`, `Initialization<T>`, `UiComponentFactory<T, P>`, `PaginationDefaults`
-- `ui/auth/` — the pages of the sign-in server: `AuthPagesController` (GET `/login` and `/oauth2/consent`, rendered from the Thymeleaf templates under `templates/auth/` and the `static/auth-assets/` styles with the `auth.*` message keys), `AuthPageLocaleResolver`, `AuthPageFailureHandler`, `RefusedSignInViewResolver` (the page for a sign-in request the server cannot send back to its client), `ConditionalOnSignInPages` (the switch of these pages); the header button and the sign-up dialog reach the sign-in through `ui/views/main/header/SiteSignInUrl`
-- `ui/dto/` — `Identifiable` and other shared UI DTOs
-- `ui/mappers/` — UI-form ↔ DTO mappers (`AdvertisementMapper`, `UserMapper`, `*FilterMapper`)
-- `ui/query/` — query-bar infrastructure (`QueryBlock`, `QueryStatusBar`, `filter/`, `sort/`, `elements/`, `utils/`)
-- `ui/views/components/` — reusable Vaadin UI components (incl. `audit/`, `attachment/`, `fields/` subpackages). `fields/` contains `QuillEditor` (rich-text web component wrapping Quill v2) and standard field wrappers.
+What each class does is its class comment; no list of classes is kept here. Before adding a class or looking for
+one, search this module's sources for the class comments.
+
+Where a class goes:
+
+- `config/` — app-level Spring configuration, by sub-domain (`config/db/`, `config/ui/`, `config/seo/`,
+  `config/health/`, `config/auth/` with the sign-in server's login chain and the site's own OIDC client)
+- `services/auth/` — authentication and the current user
+- `services/i18n/` — translation keys, the translation service, locale and date formatting
+- `services/security/` — role and ownership checks for the UI, delegating to `marketplace-orchestrator`
+- `spi/` — thin, dedicated forwarders over a UI-shell resource, one interface for each resource, implementing
+  forwarder SPIs that `marketplace-orchestrator` declares. A class that already owns the resource implements its
+  interface in its own package instead. Who implements which: search the modules for `implements <Interface>`; the
+  pattern: `.claude/rules/marketplace-orchestrator.md`, "Forwarder SPI pattern".
+- `ui/core/` — the base contracts and defaults of UI components and their factories
+- `ui/auth/` — the pages of the sign-in server: templates under `templates/auth/`, styles under
+  `static/auth-assets/`, `auth.*` message keys
+- `ui/dto/` — shared UI DTOs
+- `ui/mappers/` — UI-form ↔ DTO mappers
+- `ui/query/` — query-bar infrastructure (`filter/`, `sort/`, `elements/`, `utils/`)
+- `ui/views/components/` — reusable Vaadin UI components (`audit/`, `attachment/`, `fields/` for the field wrappers)
+- `ui/views/main/` — the main view, the header with its account, settings and dialog parts, and one folder for each tab
+  under `tabs/`
+- `ui/views/rules/` — behaviour interfaces that views share
 - `ui/views/utils/` — pure static utilities only (`*Util` classes)
 - `ui/views/services/` — UI-layer Spring services; `*Binding` beans live in the same subpackage as the service they support
 

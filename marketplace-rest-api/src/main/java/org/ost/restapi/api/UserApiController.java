@@ -103,7 +103,7 @@ public class UserApiController {
     @GetMapping
     @SecurityRequirement(name = "bearerKey")
     public ResponseEntity<List<UserDto>> list(@AuthenticationPrincipal Long actorId, @ModelAttribute @Valid UserFilterDto filter,
-            @RequestParam(defaultValue = "0") int page, @RequestParam(required = false) String sort, HttpServletRequest httpRequest) {
+            @RequestParam(defaultValue = "0") @Min(0) int page, @RequestParam(required = false) String sort, HttpServletRequest httpRequest) {
         authorizationService.requireIsPrivileged(actorId);
         int size = userProfileService.resolveUsersPageSize(actorId);
         Sort sortObj = SortQueryParser.parse(sort, SORTABLE_FIELDS, DEFAULT_SORT);

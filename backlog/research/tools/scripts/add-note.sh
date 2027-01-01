@@ -31,7 +31,8 @@ FILE="$RESEARCH_DIR/$TOPIC/notes.md"
 BULLET="- $TEXT"
 if grep -qx "## $SECTION" "$FILE"; then
   TMP="$(mktemp)"
-  awk -v section="## $SECTION" -v bullet="$BULLET" '
+  BULLET="$BULLET" awk -v section="## $SECTION" '
+    BEGIN { bullet = ENVIRON["BULLET"] }
     function emit() { if (!body) print ""; print bullet; while (blanks > 0) { print ""; blanks-- } }
     $0 == section { inside = 1; body = 0; blanks = 0; print; next }
     inside && /^## / { emit(); done = 1; inside = 0; print; next }

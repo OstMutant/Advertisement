@@ -1,14 +1,25 @@
+/* ── Header ─────────────────────────────────────────────────────────────────────────────
+ * Description: The System screen, the Module Dependencies graph and its Markdown export, the architecture check tables
+ *   and the Markdown-to-HTML helpers with their link resolution.
+ * Usage: None, a fragment of the page's one script, joined in the order of order.txt.
+ * Uses: cytoscape, helpers of core.js.
+ * Env: None.
+ * Input: MODEL's module nodes, records, root README and version, and the coupling, size and injection checks.
+ * Outputs: HTML and graphs in the content area; downloaded Markdown files.
+ * Returns: N/A.
+ * ──────────────────────────────────────────────────────────────────────────────────── */
 // ── System screen: the entry-point cards (Tooling & Pipelines, Backlog, Diagrams, ADRs, Code Quality) and the README. Module browsing lives under Diagrams ›
 // Module Dependencies (one shared graph-building function, not a second copy — see
 // renderModuleDependencyGraph() and docs/architecture/scripts/DECISIONS.md ADR-003). ──────────────────────────
 function renderSystem() {
+  const folderCount = nodes => nodes.reduce((sum, n) => sum + 1 + folderCount(n.children || []), 0);
   let html = `<h2 class="screen-title">System</h2>
     <div class="screen-desc">${moduleNodes.length} modules across ${domainOrder.length} domains. Pick where to start.</div>`;
 
   html += `<div class="card-grid">
     <div class="card special-card" onclick="navigate({screen:'pipelines'})">
       <div class="card-title">🛠 Tooling &amp; Pipelines</div>
-      <div class="card-desc">${commandNodes.length} commands, ${skillNodes.length} skills, ${agentNodes.length} agents, ${scriptGroupNodes.length} script groups</div>
+      <div class="card-desc">${commandNodes.length} commands, ${skillNodes.length} skills, ${agentNodes.length} agents, ${folderCount(scriptGroupNodes)} script folders</div>
     </div>
     <div class="card special-card" onclick="navigate({screen:'backlog'})">
       <div class="card-title">📋 Backlog</div>
@@ -180,17 +191,23 @@ const MODULE_DEPENDENCY_KEY_OBSERVATIONS = (() => {
   ];
 })();
 
-// baseDir: repo-relative directory the source markdown file itself lives in (e.g. ".claude/nav"
-// for .claude/nav/README.md, "" for a repo-root file) -- resolves a same-directory link target
-// (e.g. "adr-index.md") into a real, clickable sourceLink(). A link target already containing "/"
-// (e.g. "docs/architecture/bounded-contexts.md") is treated as already repo-root-relative and used
-// as-is, regardless of baseDir -- matches how these READMEs actually write cross-directory links.
+// The repository path of a link written in a file of baseDir; a leading "/" means the repository root.
+function repoPath(url, baseDir) {
+  const parts = url.startsWith("/") || !baseDir ? [] : baseDir.split("/");
+  url.split("/").forEach(part => {
+    if (part === "..") parts.pop();
+    else if (part && part !== ".") parts.push(part);
+  });
+  return parts.join("/");
+}
+
+// Inline Markdown to HTML; baseDir is the repository folder of the source text, "" for the root.
 function mdInlineToHtml(s, baseDir) {
   let html = esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>");
   return html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (m, label, url) => {
     if (/^https?:\/\//.test(url)) return `<a href="${url}" target="_blank">${label}</a>`;
     if (url.startsWith("#")) return m;
-    const relPath = url.includes("/") ? url : (baseDir ? `${baseDir}/${url}` : url);
+    const relPath = repoPath(url, baseDir);
     return `<a href="../../${esc(relPath)}" target="_blank">${label}</a>`;
   });
 }
@@ -224,6 +241,7 @@ function mdBlockToHtml(text, baseDir) {
       continue;
     }
     if (line === "") { current = null; continue; }
+    if (/^<!--.*-->$/.test(line)) { current = null; continue; }
     const heading = line.match(/^(#{1,6})\s+(.*)$/);
     if (heading) {
       blocks.push({ type: "h", level: heading[1].length, text: heading[2] });

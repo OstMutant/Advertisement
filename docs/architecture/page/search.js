@@ -1,10 +1,21 @@
+/* ── Header ─────────────────────────────────────────────────────────────────────────────
+ * Description: Full-text search of the page: builds the index from the model and drives the search box and its results.
+ * Usage: None, a fragment of the page's one script, joined in the order of order.txt.
+ * Uses: minisearch, helpers of the other fragments.
+ * Env: None.
+ * Input: MODEL's nodes, records, database tables and root documents.
+ * Outputs: the result list under the search box.
+ * Returns: N/A.
+ * ──────────────────────────────────────────────────────────────────────────────────── */
 // ── Full-text search ─────────────────────────────────────────────────────────────────────────
-// Maps a script-tree node id to the navigate() target of its folder page (see scriptTreeNodeAt).
+// The pipeline group and the path inside it of a folder node.
 function treeLocation(nodeId) {
-  const segs = nodeId.split("/");
-  if (segs[0] === ".claude") return { groupId: "ai-tooling", path: segs.slice(1) };
-  if (segs[0] === "playwright") return { groupId: "scripts-tree", path: segs };
-  return { groupId: "scripts-tree", path: segs.slice(1) };
+  for (const [groupId, roots] of Object.entries(TREE_ROOTS)) {
+    const root = roots.find(r => nodeId === r || nodeId.startsWith(r + "/"));
+    if (!root) continue;
+    const rest = nodeId === root ? [] : nodeId.slice(root.length + 1).split("/");
+    return { groupId, path: root === roots[0] ? rest : [root, ...rest] };
+  }
 }
 
 let searchDocs = [];
@@ -51,7 +62,7 @@ function buildSearchIndex() {
 
   const treeNodes = [];
   const collect = n => { treeNodes.push(n); (n.children || []).forEach(collect); };
-  TREE_ROOTS["scripts-tree"].concat(TREE_ROOTS["ai-tooling"]).forEach(r => {
+  Object.values(TREE_ROOTS).flat().forEach(r => {
     const root = scriptGroupNodes.find(n => n.id === r);
     if (root) collect(root);
   });

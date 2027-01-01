@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Description: shared HTML sanitizer + visible-text-length validator library. -->
+<!-- Description: shared HTML sanitizer + visible-text-length validator library for the starters that accept rich-text input. -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
@@ -16,10 +16,6 @@
     <artifactId>html-sanitizer-lib</artifactId>
     <packaging>jar</packaging>
     <name>HTML Sanitizer Lib</name>
-    <description>
-        Shared HTML sanitizer + visible-text-length validator.
-        Provides HtmlSanitizer for starters that accept rich-text input.
-    </description>
 
     <properties>
         <architecture.boundedContext>library</architecture.boundedContext>

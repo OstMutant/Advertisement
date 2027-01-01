@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.ost.orchestrator.services.FeedbackAccessService;
@@ -52,7 +53,7 @@ public class ModerationApiController {
     @GetMapping("/queue")
     @SecurityRequirement(name = "bearerKey")
     public ResponseEntity<List<ModerationQueueEntryResponse>> getModerationQueue(@AuthenticationPrincipal @NonNull Long actorId,
-            @ModelAttribute @Valid ModerationQueueFilterDto filter, @RequestParam(defaultValue = "0") int page,
+            @ModelAttribute @Valid ModerationQueueFilterDto filter, @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(required = false) String sort, HttpServletRequest httpRequest) {
         int size = userProfileService.resolveModerationPageSize(actorId);
         Sort parsed = SortQueryParser.parse(sort, SORTABLE_FIELDS);

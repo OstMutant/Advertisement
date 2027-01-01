@@ -11,7 +11,7 @@ import org.springframework.data.relational.core.mapping.Table;
 
 import java.time.Instant;
 
-/** One reveal/click event -- immutable write-only table (never updated, only inserted), same shape as audit_log. */
+/** One reveal/click event of a contact channel: never updated, and deleted only by the retention cleanup. */
 @Value
 @Builder
 @FieldNameConstants

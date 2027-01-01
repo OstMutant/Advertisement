@@ -2,7 +2,9 @@ package org.ost.marketplace.ui.views.main.tabs.referencedata.overlay.modes;
 
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H2;
-import com.vaadin.flow.component.html.H4;
+import com.vaadin.flow.component.html.FieldSet;
+import org.ost.marketplace.ui.views.components.overlay.OverlayCardHeader;
+import org.ost.marketplace.ui.views.utils.TaxonLocaleGroupUtil;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import org.ost.marketplace.services.i18n.I18nKey;
@@ -21,7 +23,7 @@ public abstract class AbstractTaxonViewOverlayModeHandler extends AbstractViewOv
 
     /** The domain-specific i18n keys this handler needs -- everything else is shared across every taxon type. */
     public record Labels(I18nKey sectionLabel, I18nKey localeTabEn, I18nKey localeTabUk,
-                          I18nKey viewButtonEdit, I18nKey overlayButtonCancel) {}
+                          I18nKey viewButtonEdit) {}
 
     protected abstract TaxonCatalogService getTaxonCatalogService();
     protected abstract AccessEvaluator     getAccess();
@@ -43,20 +45,12 @@ public abstract class AbstractTaxonViewOverlayModeHandler extends AbstractViewOv
             else if ("uk".equals(t.getLocale())) { nameUk = t.getName(); descUk = t.getDescription(); }
         }
 
-        Div cardHeader = new Div(VaadinIcon.TAG.create(), new Span(getValue(getLabels().sectionLabel())));
-        cardHeader.addClassName("overlay__view-card-header");
+        OverlayCardHeader cardHeader = OverlayCardHeader.view(VaadinIcon.TAG.create(), getValue(getLabels().sectionLabel()));
 
-        H4 enLabel = new H4(getValue(getLabels().localeTabEn()));
-        enLabel.addClassName("taxon-locale-label");
-        Div enContent = buildLocaleContent(nameEn, descEn);
-        enContent.addClassName("taxon-locale-content");
+        FieldSet enContent = TaxonLocaleGroupUtil.of(getValue(getLabels().localeTabEn()), buildLocaleContent(nameEn, descEn));
+        FieldSet ukContent = TaxonLocaleGroupUtil.of(getValue(getLabels().localeTabUk()), buildLocaleContent(nameUk, descUk));
 
-        H4 ukLabel = new H4(getValue(getLabels().localeTabUk()));
-        ukLabel.addClassName("taxon-locale-label");
-        Div ukContent = buildLocaleContent(nameUk, descUk);
-        ukContent.addClassName("taxon-locale-content");
-
-        Div card = new Div(cardHeader, enLabel, enContent, ukLabel, ukContent);
+        Div card = new Div(cardHeader, enContent, ukContent);
         card.addClassName("overlay__form-fields-card");
 
         Div body = new Div(card);
@@ -77,7 +71,7 @@ public abstract class AbstractTaxonViewOverlayModeHandler extends AbstractViewOv
     @Override
     protected Div buildHeaderActions() {
         UiPrimaryButton editButton = new UiPrimaryButton(getValue(getLabels().viewButtonEdit()));
-        UiIconButton closeButton = new UiIconButton(getValue(getLabels().overlayButtonCancel()), VaadinIcon.CLOSE.create());
+        UiIconButton closeButton = new UiIconButton(getValue(I18nKey.OVERLAY_BUTTON_CLOSE), VaadinIcon.CLOSE.create());
         editButton.addClickListener(_  -> getOnEdit().run());
         closeButton.addClickListener(_ -> getOnClose().run());
         editButton.setVisible(getAccess().isPrivileged());

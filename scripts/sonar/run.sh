@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # ── Header ──────────────────────────────────────────────────────────────────
-# Description: Runs SonarQube static analysis against the whole Maven reactor -- ensures the
-#   SonarQube server and scanner containers run the pinned images, then (unless SONAR_JACOCO_FROM is
-#   set) builds and tests all modules via scripts/build-and-test.sh --unit --integration (no local
-#   Java needed -- compiled classes come from the Maven cache volume, mounted directly into
-#   the scanner container; tests run for real, not skipped, since JaCoCo coverage data only exists
-#   as a side effect of the test phase), uploads the analysis, and generates a local HTML report.
+# Description: Runs the SonarQube code analysis.
+#   Runs SonarQube static analysis against the whole Maven reactor -- ensures the
+#   SonarQube server and scanner containers run the pinned images, gets compiled classes and JaCoCo
+#   coverage, uploads the analysis, and generates a local HTML report. Classes and coverage come from, in
+#   this order: the runs SONAR_JACOCO_FROM names; the stored full run, when it was built from the current
+#   sources (no tests run); otherwise scripts/build-and-test.sh --unit --integration, run here (no local
+#   Java needed -- tests run for real, since coverage data only exists as a side effect of the test phase).
 # Usage: bash scripts/sonar/run.sh [--no-gate] [--pull-latest]. --no-gate skips quality-gate
-#   blocking (exits 0 whatever the gate result, but a failure earlier in the run -- build, token,
-#   scanner start -- still exits non-zero); default blocks on a gate result of ERROR.
+#   blocking (exits 0 whatever the gate result, but every other failure -- build, token, scanner,
+#   report -- still exits non-zero); default blocks on a gate result of ERROR.
 #   --pull-latest forces a Docker Hub pull check for both the SonarQube server and scanner images
 #   even if already present locally; default skips the pull once an image exists locally (checking
 #   Docker Hub on every run cost real time -- ~170s observed -- for no benefit on the common path).
@@ -16,12 +17,14 @@
 #   scripts/utils/ensure-docker-plugins.sh's ensure_docker_compose, python3 (HTML report),
 #   scripts/utils/agentic-output.sh (emit_agentic_success_block/emit_agentic_error_block), scripts/utils/project-label.sh,
 #   scripts/utils/ensure-sonar-token.sh's ensure_sonar_token and read_sonar_token, scripts/utils/session-id.sh
-#   (write_session_info), scripts/utils/docker-pull-retry.sh (docker_pull_retry).
+#   (write_session_info), scripts/utils/docker-pull-retry.sh (docker_pull_retry), scripts/utils/usage-error.sh
+#   (usage_error), scripts/utils/source-fingerprint.sh (source_paths, hash_files), grep.
 # Env: SONAR_JACOCO_FROM (unset by default) -- space-separated BUILD_CONTAINER_NAMEs whose JaCoCo
 #   XML reports in /reports/<name>/jacoco/ (test-reports volume) are imported instead of running
 #   the build and tests; the compiled classes must already be in the Maven cache volume from an
 #   earlier build, a name without XML files stops the run with an error, and when two names hold a
 #   file of the same name the later name wins. Each listed folder also needs the tests.passed marker.
+#   SONAR_REUSE_TESTS (default true) -- false always runs the tests instead of reusing the stored full run; the CI sets it.
 #   MAVEN_CACHE_VOLUME (default maven-cache) -- the Docker volume mounted at /root/.m2 of the scanner container.
 #   SONAR_SCANNER_CONTAINER (default sonar-scanner) -- name of the long-lived scanner container; a caller that uses a
 #   different MAVEN_CACHE_VOLUME needs its own name, because the mount is fixed when the container is created.
@@ -37,18 +40,20 @@
 #   scripts/sonar/.sonar-token, each module's src/main/java (copied from the host into the
 #   scanner container with `docker cp`, because volume mounts do not work when the caller is
 #   itself a container), the Maven cache Docker volume's target-classes/<module> (mounted into
-#   the scanner container), the running SonarQube server's own API.
+#   the scanner container), the stored full run in /reports/last-full-run/ of the test-reports volume and,
+#   to compare with it, every file source_paths names, the running SonarQube server's own API.
 # Outputs: analysis uploaded to http://localhost:9099/dashboard?id=advertisement (anonymous
 #   browsing enabled every run -- see .claude/nav/adr-index.md); local report at
-#   scripts/sonar/report/report.html. Self-heals two things every run: the sonar token in the
+#   scripts/sonar/report/report.html, removed when the run starts so a failed run leaves none. Self-heals two things every run: the sonar token in the
 #   git-ignored scripts/sonar/.sonar-token (regenerated via local admin/admin credentials and written back if
 #   invalid/missing), and a stale-image DB_MIGRATION_NEEDED dead-end on the embedded database (not
 #   supported -- local scan history is wiped via `docker compose down -v` and the server restarts
 #   fresh on the new image) -- see .claude/nav/adr-index.md. Every run also rewrites sonar.sources and
 #   sonar.java.binaries in sonar-project.properties from pom.xml when they differ from it, logs to
 #   /tmp/sonar.log, and copies its run log to scripts/logs/sonar/.
-# Returns: 0 on success, and with --no-gate whatever the quality gate result (a failure before the
-#   gate check still exits non-zero); non-zero if the quality gate result is ERROR.
+# Returns: 0 on success, and with --no-gate whatever the quality gate result; non-zero if the quality gate result
+#   is ERROR (the scanner log holds "QUALITY GATE STATUS: FAILED") and on every other failure, among them a scanner
+#   that ended without a gate result and issues that could not be fetched for the report; 2 on an unknown flag.
 #   Also prints a single-line AGENTIC_SUCCESS_BLOCK JSON marker on a clean finish, or an
 #   AGENTIC_ERROR_BLOCK JSON marker (errorCategory/isRetryable/currentStep/description/
 #   durationSeconds) on any failure path (script error, token generation, quality gate), for an
@@ -61,15 +66,25 @@ SECONDS=0
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 source "$ROOT/scripts/utils/session-id.sh"
 
+source "$ROOT/scripts/utils/agentic-output.sh"
+source "$ROOT/scripts/utils/usage-error.sh"
+source "$ROOT/scripts/utils/source-fingerprint.sh"
+
 NO_GATE=""
 PULL_LATEST=""
 for arg in "$@"; do
-  [ "$arg" = "--no-gate" ] && NO_GATE=1
-  [ "$arg" = "--pull-latest" ] && PULL_LATEST=1
+  case "$arg" in
+    --no-gate)     NO_GATE=1 ;;
+    --pull-latest) PULL_LATEST=1 ;;
+    *) usage_error scripts/sonar/run.sh "Unknown flag: $arg" ;;
+  esac
 done
 
 LOG=/tmp/sonar.log
-source "$ROOT/scripts/utils/agentic-output.sh"
+REPORT_DIR="$ROOT/scripts/sonar/report"
+REPORT_FILE="$REPORT_DIR/report.html"
+# The report of an earlier run must not pass for this one's.
+rm -f "$REPORT_FILE"
 source "$ROOT/scripts/utils/project-label.sh"
 source "$ROOT/scripts/utils/docker-pull-retry.sh"
 trap '_rc=$?; echo ""; echo "=== FAILED (exit $_rc) ==="; echo "Last output:"; tail -20 "$LOG" 2>/dev/null; echo "Full log: $LOG"; emit_agentic_error_block "transient" "true" "sonar-analysis" "Sonar script failed with exit code $_rc -- see log above (full log: $LOG)."; exit $_rc' ERR
@@ -149,7 +164,15 @@ else
 fi
 # ── Ensure server is up and the stored token is valid (shared with the sonar-analyst agent's MCP launcher) ──
 source "$ROOT/scripts/utils/ensure-sonar-token.sh"
-if ! ensure_sonar_token "$COMPOSE_FILE" "$TOKEN_FILE" "$SONAR_URL"; then
+TOKEN_STATUS=0
+ensure_sonar_token "$COMPOSE_FILE" "$TOKEN_FILE" "$SONAR_URL" || TOKEN_STATUS=$?
+if [ "$TOKEN_STATUS" -eq 2 ]; then
+  emit_agentic_error_block "transient" "true" "sonar-server" "The SonarQube server did not report UP in time -- see the message above."
+  exit 1
+elif [ "$TOKEN_STATUS" -eq 3 ]; then
+  emit_agentic_error_block "transient" "true" "sonar-images" "The SonarQube images could not be listed or pulled -- see the message above."
+  exit 1
+elif [ "$TOKEN_STATUS" -ne 0 ]; then
   emit_agentic_error_block "permission" "false" "token-generation" "Failed to generate a new SonarQube token via admin/admin credentials -- an authorisation problem, not a transient one."
   exit 1
 fi
@@ -180,17 +203,41 @@ docker exec --user root "$SCANNER_CONTAINER" mkdir -p /reports/sonar >/dev/null 
 # Prune any now-dangling image left by either freshness check above (same as deploy-and-run.sh, see .claude/nav/adr-index.md).
 docker image prune -f >/dev/null
 
-# ── Build and test all modules via build-and-test.sh (JaCoCo data comes from the test phase) unless SONAR_JACOCO_FROM names finished runs; the distinct container name allows a parallel Dagu branch ──
+# ── Coverage and classes: named finished runs, else the stored full run of the same sources, else a test run here; the distinct container name allows a parallel Dagu branch ──
 SONAR_BUILD_CONTAINER_NAME="${SONAR_BUILD_CONTAINER_NAME:-advertisement-build-only-sonar}"
 SONAR_JACOCO_FROM="${SONAR_JACOCO_FROM:-}"
+CLASSES_DIR=/root/.m2/target-classes
+JACOCO_DIR="/reports/$SONAR_BUILD_CONTAINER_NAME/jacoco"
 if [ -n "${SONAR_JACOCO_FROM// /}" ]; then
   echo "Skipping the test run: importing JaCoCo reports from: $SONAR_JACOCO_FROM"
 else
-  echo "Building and testing modules via build-and-test.sh..."
-  BUILD_CONTAINER_NAME="$SONAR_BUILD_CONTAINER_NAME" bash "$ROOT/scripts/build-and-test.sh" --unit --integration ${SONAR_BUILD_ARGS:-}
+  RUN_TESTS=1
+  if [ "${SONAR_REUSE_TESTS:-true}" = "false" ]; then
+    echo "Running the tests: reuse is switched off (SONAR_REUSE_TESTS=false)."
+  else
+    CURRENT_HASH=$(cd "$ROOT" && paths=$(source_paths .) && hash_files $paths)
+    # Copied first and read from the copy, so a run that replaces the stored one meanwhile cannot mix two runs.
+    docker exec --user root "$SCANNER_CONTAINER" bash -c 'rm -rf /tmp/sonar-reuse && { [ ! -d /reports/last-full-run ] || cp -r /reports/last-full-run /tmp/sonar-reuse; }'
+    STORED_HASH=$(docker exec --user root "$SCANNER_CONTAINER" bash -c '[ ! -f /tmp/sonar-reuse/source.sha1 ] || cat /tmp/sonar-reuse/source.sha1')
+    if [ -z "$STORED_HASH" ]; then
+      echo "Running the tests: no stored full run (unit and integration, unfiltered, without --no-install)."
+    elif [ "$STORED_HASH" != "$CURRENT_HASH" ]; then
+      echo "Running the tests: the sources differ from those of the stored full run."
+    else
+      RUN_TESTS=""
+      CLASSES_DIR=/tmp/sonar-reuse/classes
+      JACOCO_DIR=/tmp/sonar-reuse/jacoco
+      FINISHED_AT=$(docker exec --user root "$SCANNER_CONTAINER" cat /tmp/sonar-reuse/finished-at)
+      echo "Reusing the full run finished at $FINISHED_AT: sources unchanged, no tests run."
+    fi
+  fi
+  if [ -n "$RUN_TESTS" ]; then
+    echo "Building and testing modules via build-and-test.sh..."
+    BUILD_CONTAINER_NAME="$SONAR_BUILD_CONTAINER_NAME" bash "$ROOT/scripts/build-and-test.sh" --unit --integration ${SONAR_BUILD_ARGS:-}
+  fi
 fi
 
-# ── Copy source files from host; compiled classes come from the mounted Maven cache volume ────
+# ── Copy source files from host; compiled classes come from $CLASSES_DIR inside the scanner container ────
 echo "Copying source files..."
 docker exec --user root "$SCANNER_CONTAINER" rm -rf /tmp/sonar-src
 docker exec "$SCANNER_CONTAINER" mkdir -p /tmp/sonar-src
@@ -210,9 +257,9 @@ for module in $MODULES_LIST; do
     docker exec "$SCANNER_CONTAINER" mkdir -p "/tmp/sonar-src/$module/src/main/java"
     docker cp "$ROOT/$module/src/main/java/." "$SCANNER_CONTAINER:/tmp/sonar-src/$module/src/main/java/"
   fi
-  if docker exec --user root "$SCANNER_CONTAINER" test -d "/root/.m2/target-classes/$module"; then
+  if docker exec --user root "$SCANNER_CONTAINER" test -d "$CLASSES_DIR/$module"; then
     docker exec --user root "$SCANNER_CONTAINER" mkdir -p "/tmp/sonar-src/$module/target/classes"
-    docker exec --user root "$SCANNER_CONTAINER" bash -c "cp -r /root/.m2/target-classes/$module/. /tmp/sonar-src/$module/target/classes/"
+    docker exec --user root "$SCANNER_CONTAINER" bash -c "cp -r $CLASSES_DIR/$module/. /tmp/sonar-src/$module/target/classes/"
   fi
 done
 
@@ -233,7 +280,7 @@ if [ -n "${SONAR_JACOCO_FROM// /}" ]; then
   done
 else
   docker exec --user root "$SCANNER_CONTAINER" bash -c \
-    "cp /reports/$SONAR_BUILD_CONTAINER_NAME/jacoco/*.xml /tmp/sonar-src/jacoco-reports/ 2>/dev/null || true"
+    "cp $JACOCO_DIR/*.xml /tmp/sonar-src/jacoco-reports/ 2>/dev/null || true"
 fi
 
 docker cp "$PROPS_FILE" "$SCANNER_CONTAINER:/tmp/sonar-src/sonar-project.properties"
@@ -242,21 +289,36 @@ docker cp "$PROPS_FILE" "$SCANNER_CONTAINER:/tmp/sonar-src/sonar-project.propert
 GATE_FLAG="-Dsonar.qualitygate.wait=true"
 
 echo "Running SonarQube analysis..."
-set +e
+EXIT_CODE=0
 docker exec "$SCANNER_CONTAINER" sonar-scanner \
   -Dproject.settings=/tmp/sonar-src/sonar-project.properties \
   -Dsonar.projectBaseDir=/tmp/sonar-src \
   -Dsonar.token="$SONAR_TOKEN" \
-  $GATE_FLAG 2>&1 | tee "$LOG"
-EXIT_CODE=${PIPESTATUS[0]}
-set -e
+  $GATE_FLAG 2>&1 | tee "$LOG" || EXIT_CODE=${PIPESTATUS[0]}
 
-# Mirror the final run.log into the scanner container's reports volume so it is inspectable via docker exec.
-cat "$LOG" | docker exec --user root -i "$SCANNER_CONTAINER" sh -c "cat > /reports/sonar/run.log" 2>/dev/null || true
+# run.log goes into the reports volume (inspectable via docker exec) and to scripts/logs/sonar/, apart from the reports.
+copy_run_log() {
+  cat "$LOG" | docker exec --user root -i "$SCANNER_CONTAINER" sh -c "cat > /reports/sonar/run.log" 2>/dev/null || true
+  # docker cp creates the destination directory when missing.
+  docker cp "$SCANNER_CONTAINER":/reports/sonar/. "$ROOT/scripts/logs/sonar/" 2>/dev/null || true
+  write_session_info "$ROOT/scripts/logs/sonar" sonar
+}
+copy_run_log
+
+# A non-zero scanner is a gate result only when it says so; otherwise nothing was analysed and there is no report.
+GATE_FAILED=""
+if [ "$EXIT_CODE" -ne 0 ]; then
+  if grep -q 'QUALITY GATE STATUS: FAILED' "$LOG"; then
+    GATE_FAILED=1
+  else
+    echo ""
+    echo "=== FAILED (scanner exit $EXIT_CODE, no quality gate result) === log: $ROOT/scripts/logs/sonar/run.log"
+    emit_agentic_error_block "transient" "true" "sonar-analysis" "The Sonar scanner failed with exit code $EXIT_CODE before a quality gate result -- see the log above."
+    exit "$EXIT_CODE"
+  fi
+fi
 
 # ── Generate HTML report (runs inside sonar-scanner container) ────────────────
-REPORT_DIR="$ROOT/scripts/sonar/report"
-REPORT_FILE="$REPORT_DIR/report.html"
 mkdir -p "$REPORT_DIR"
 
 echo "Generating HTML report..."
@@ -274,8 +336,8 @@ try:
     with urllib.request.urlopen(req, timeout=10) as r:
         data = json.loads(r.read())
 except Exception as e:
-    print(f"  WARNING: could not fetch issues from SonarQube API: {e}")
-    exit(0)
+    print(f"  ERROR: could not fetch issues from SonarQube API: {e}")
+    raise SystemExit(1)
 
 issues = data.get("issues", [])
 total  = data.get("total", len(issues))
@@ -355,25 +417,15 @@ docker cp /tmp/sonar-gen-report.py "$SCANNER_CONTAINER":/tmp/sonar-gen-report.py
 docker exec -e SONAR_TOKEN="$SONAR_TOKEN" "$SCANNER_CONTAINER" python3 /tmp/sonar-gen-report.py
 docker cp "$SCANNER_CONTAINER":/tmp/sonar-report.html "$REPORT_FILE"
 
-# run.log goes to scripts/logs/sonar/, separate from the reports; docker cp creates the destination directory when missing.
-docker cp "$SCANNER_CONTAINER":/reports/sonar/. "$ROOT/scripts/logs/sonar/" 2>/dev/null || true
-write_session_info "$ROOT/scripts/logs/sonar" sonar
-
 echo ""
 echo "Analysis complete: $SONAR_URL/dashboard?id=advertisement"
 echo "Local report:      $REPORT_FILE"
 echo "Local log:         $ROOT/scripts/logs/sonar/run.log"
 
-if [ "$EXIT_CODE" -ne 0 ] && [ -z "$NO_GATE" ]; then
+if [ -n "$GATE_FAILED" ] && [ -z "$NO_GATE" ]; then
   echo ""
   echo "=== QUALITY GATE FAILED (exit $EXIT_CODE) === (--no-gate to make this informational only)"
   emit_agentic_error_block "business" "false" "quality-gate" "SonarQube quality gate failed (scanner exit code $EXIT_CODE) -- a policy/quality-rule violation, not retryable as-is."
+  exit "$EXIT_CODE"
 fi
-
-# --no-gate always exits 0 (gate result informational), even though EXIT_CODE may be non-zero from qualitygate.wait above.
-if [ -n "$NO_GATE" ]; then
-  emit_agentic_success_block "sonar-analysis"
-  exit 0
-fi
-[ "$EXIT_CODE" -eq 0 ] && emit_agentic_success_block "sonar-analysis"
-exit $EXIT_CODE
+emit_agentic_success_block "sonar-analysis"

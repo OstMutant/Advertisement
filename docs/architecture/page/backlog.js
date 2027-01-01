@@ -1,3 +1,12 @@
+/* ── Header ─────────────────────────────────────────────────────────────────────────────
+ * Description: The Backlog screen: open and completed tasks by priority, with a popup for one task.
+ * Usage: None, a fragment of the page's one script, joined in the order of order.txt.
+ * Uses: helpers of the other fragments.
+ * Env: None.
+ * Input: the backlog summary node, MODEL.backlogPriorityOrder.
+ * Outputs: HTML in the content area and the popup dialog.
+ * Returns: N/A.
+ * ──────────────────────────────────────────────────────────────────────────────────── */
 // ── Backlog screen ───────────────────────────────────────────────────────────────────────────
 // Priority text is free-form prose ("medium-high (UX)", "🔵 low now, rising with data volume"),
 // not a clean enum -- ranked by keyword match, compound levels (medium-high, low-medium) checked
@@ -58,7 +67,7 @@ function openIssuePopup(kind, index) {
   document.getElementById("adr-popup-title").textContent = item.title;
   document.getElementById("adr-popup-status").textContent = item.priority || "";
   document.getElementById("adr-popup-body").innerHTML =
-    `<p>${mdInlineToHtml(item.description)}</p><p>${sourceLink(item.file)}</p>`;
+    `<p>${mdInlineToHtml(item.description, item.file.split("/").slice(0, -1).join("/"))}</p><p>${sourceLink(item.file)}</p>`;
   document.getElementById("adr-popup").showModal();
 }
 

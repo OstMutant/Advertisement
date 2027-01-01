@@ -12,10 +12,8 @@ Java package root: `org.ost.counter`
 
 ## What it owns
 
-- `config/CounterAutoConfiguration` — the migration, `@EnableJdbcRepositories` for the repository package, the scan of `spi`, `services` and `repository` and the cleanup schedule.
-- `repository/CounterRepository` — the statements on `rate_limit_counter`: bespoke `JdbcClient`, no `CrudRepository`.
-- `services/CounterService` (one `DatabaseCounter` per limit name; a second one of the same name throws `IllegalStateException`), `services/DatabaseCounter`, `services/KeyHash`, `services/CounterCleanupService`.
-- `spi/CounterPortImpl` — implements `CounterPort` (`platform-commons`) by delegating to `CounterService`.
+What each class does is its class comment; no list of classes is kept here. Before adding a class or looking for
+one, search this module's sources for the class comments.
 
 ---
 

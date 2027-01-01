@@ -4,7 +4,7 @@
 # Usage: sourced at top level by generate-architecture-model.sh in the order that script names, never run on its own.
 # Uses: bash, find, sed, python3.
 # Env: None (reads REPO_ROOT and the variables set by the fragments sourced before it).
-# Input: The header blocks of the files under the SCRIPT_GROUP_DIRS and SCRIPT_TREE_ROOTS directories.
+# Input: The header blocks of the files under the SCRIPT_TREE_ROOTS directories.
 # Outputs: defines script_headers_json, emit_script_tree_node.
 # Returns: 0 on source; each function returns the status of its last command.
 # ────────────────────────────────────────────────────────────────────────────
@@ -97,11 +97,9 @@ print(json.dumps(out))
 # counterexample: architecture-doc.sh has no architecture-doc/ subfolder at all).
 emit_script_tree_node() {
   local d="$1" category="${2:-}"
-  local desc=""
-  [ -f "$REPO_ROOT/.claude/rules/$d.md" ] && desc="$(sed -n '5{s/^#* *//;p}' "$REPO_ROOT/.claude/rules/$d.md")"
 
-  local files_list="$(script_group_files_list "$d")"
-  local files_json decisions_field readme_field headers_field evidence_file
+  local files_list files_json decisions_field readme_field headers_field evidence_file
+  files_list="$(script_group_files_list "$d")"
   files_json="$(json_str_array "$files_list")"
   decisions_field="$(decisions_json_for "$d")"
   readme_field="$(readme_json_for "$d")"
@@ -115,10 +113,13 @@ emit_script_tree_node() {
   # deliberately never surfaced as folder-cards (see SCRIPT_TREE_LEAF_DIRS's own comment).
   local child_dirs=() child is_leaf=false ld
   for ld in "${SCRIPT_TREE_LEAF_DIRS[@]}"; do [ "$d" = "$ld" ] && is_leaf=true; done
-  if ! $is_leaf; then
+  if ! $is_leaf && [ -d "$REPO_ROOT/$d" ]; then
+    local list
+    list="$(new_list_file)"
+    find "$REPO_ROOT/$d" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort > "$list" || abort_generation "could not list the folders of $d"
     while IFS= read -r child; do
       [ -n "$child" ] && child_dirs+=("$child")
-    done < <(find "$REPO_ROOT/$d" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | sort)
+    done < "$list"
   fi
 
   local children_json="" first_child=true excluded
@@ -141,7 +142,6 @@ emit_script_tree_node() {
   echo "      \"disposition\": \"KEEP\","
   echo "      \"confidence\": \"extracted\","
   echo "      \"evidence\": [{\"file\": \"$(json_escape "$evidence_file")\", \"line\": 1}],"
-  echo "      \"description\": \"$(json_escape "$desc")\","
   echo "      \"files\": $files_json,"
   echo "      \"decisions\": $decisions_field,"
   echo "      \"readme\": $readme_field,"

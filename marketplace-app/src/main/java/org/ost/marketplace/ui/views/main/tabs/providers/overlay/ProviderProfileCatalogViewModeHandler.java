@@ -13,6 +13,7 @@ import org.ost.marketplace.services.i18n.LocaleProvider;
 import org.ost.marketplace.services.security.AccessEvaluator;
 import org.ost.marketplace.ui.core.Configurable;
 import org.ost.marketplace.ui.core.UiComponentFactory;
+import org.ost.marketplace.ui.views.components.overlay.OverlayCardHeader;
 import org.ost.marketplace.ui.views.components.ContactRevealPanel;
 import org.ost.marketplace.ui.views.components.EntityMetaPanel;
 import org.ost.marketplace.ui.views.components.FeedbackPanel;
@@ -84,11 +85,11 @@ public class ProviderProfileCatalogViewModeHandler extends AbstractViewOverlayMo
         kindBadge.addClassName("provider-profile-kind-badge");
         kindBadge.addClassName("provider-profile-kind-badge--" + profile.getKind().name().toLowerCase());
 
-        Div cardHeader = new Div(VaadinIcon.BRIEFCASE.create(), new Span(getValue(PROVIDER_PROFILE_OVERLAY_SECTION_LABEL)));
-        cardHeader.addClassName("overlay__view-card-header");
+        OverlayCardHeader cardHeader = OverlayCardHeader.view(VaadinIcon.BRIEFCASE.create(), getValue(PROVIDER_PROFILE_OVERLAY_SECTION_LABEL));
 
         Div about = new Div();
         about.addClassName("overlay__view-description");
+        about.setTestId("overlay-view-description");
         about.getElement().setProperty("innerHTML", profile.getAbout() != null ? profile.getAbout() : "");
 
         Div textCard = new Div(cardHeader, about);
@@ -138,7 +139,7 @@ public class ProviderProfileCatalogViewModeHandler extends AbstractViewOverlayMo
         deleteButton.addClickListener(_ -> confirmAndDelete(profile));
         deleteButton.setVisible(access.canEditUserAccount(profile.getActorId()));
 
-        UiIconButton closeButton = new UiIconButton(getValue(MAIN_TAB_PROVIDERS), VaadinIcon.CLOSE.create());
+        UiIconButton closeButton = new UiIconButton(getValue(OVERLAY_BUTTON_CLOSE), VaadinIcon.CLOSE.create());
         closeButton.addClickListener(_ -> params.getOnClose().run());
 
         return new Div(shareButton, editButton, deleteButton, closeButton);

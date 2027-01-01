@@ -1,8 +1,8 @@
 package org.ost.marketplace.ui.views.main.tabs.referencedata;
 
 import com.vaadin.flow.component.Component;
-import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.html.ListItem;
+import com.vaadin.flow.component.html.UnorderedList;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Answers;
@@ -35,6 +35,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -56,7 +57,7 @@ class CategoryManagementViewTest {
 
     @Mock private UiIconButton refreshButton;
 
-    private final Div listContainer = new Div(new Div());
+    private final UnorderedList listContainer = new UnorderedList(new ListItem());
 
     private CategoryManagementView view() {
         CategoryManagementView view = new CategoryManagementView(taxonCatalogService, support, access, overlay,
@@ -95,7 +96,7 @@ class CategoryManagementViewTest {
 
         refreshWith(TaxonFilterDto.empty());
 
-        assertThat(listContainer.getChildren()).singleElement().isInstanceOf(Span.class);
+        assertThat(listContainer.getChildren()).singleElement().isInstanceOf(ListItem.class);
         assertThat(shownText()).isEqualTo("empty");
         verify(taxonCatalogService, never()).getPageByType(any(), any(), any(), any());
     }
@@ -164,5 +165,22 @@ class CategoryManagementViewTest {
         closeFormWithTotal(3);
 
         verify(refreshButton).setVisible(false);
+    }
+
+    @Test
+    void refreshOnTabSelect_calledTwice_queriesTwice() {
+        TaxonFilterDto filter = TaxonFilterDto.empty();
+        when(support.getI18n()).thenReturn(i18n);
+        when(i18n.get(I18nKey.CATEGORY_VIEW_EMPTY)).thenReturn("empty");
+        when(access.canView()).thenReturn(true);
+        when(queryStatusBar.getQueryBlock()).thenReturn(queryBlock);
+        when(queryBlock.getFilterProcessor().getOriginalFilter()).thenReturn(filter);
+        when(taxonCatalogService.countByType(TaxonType.CATEGORY, filter)).thenReturn(0L);
+        CategoryManagementView view = view();
+
+        view.refreshOnTabSelect();
+        view.refreshOnTabSelect();
+
+        verify(taxonCatalogService, times(2)).countByType(TaxonType.CATEGORY, filter);
     }
 }

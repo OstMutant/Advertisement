@@ -1,342 +1,194 @@
-## ⛔ RE-READ THE RULES AT THE START OF EVERY COMMAND, SKILL AND MAJOR PHASE
-Re-`Read` this file and the root `/app/CLAUDE.md` fresh — not from memory of an earlier read — at
-the start of every `/command` or Skill invocation (`/autopilot`, `/code-review`, `/new-task`,
-etc.) and again before each major phase of a long task (implementation, verification,
-documentation, final report). No exceptions at these moments. Re-reading before every single
-tool call is not required: both files are loaded when the session starts, and every re-read costs
-their whole length.
+The rules of this project that hold in every session.
 
-A module rule file in `.claude/rules/` loads by itself when a file it covers is read, written or
-edited, so it is not re-read before every action. When a task will cross, or turns out to cross,
-into a module whose files are not touched yet, read that module's rule file before planning the
-work there (it would otherwise load only when a covered file is touched). Re-`Read` any rule file that was changed during this
-session, by anyone — those files get updated mid-session precisely because a run just revealed
-a gap.
+## Re-read the rules at every command, skill and major phase
+- At the start of every `/command` or Skill invocation, and before each major phase of a long task
+  (implementation, verification, documentation, final report), `Read` this file and `/app/CLAUDE.md` again,
+  not from memory. No exceptions at these moments; not needed before every tool call.
+- Before a plan is put up, `Read` `.claude/rules/plan-approval.md` too.
+- A module rule file in `.claude/rules/` loads by itself when a file it covers is read, written or edited, so
+  it is not re-read before every action. When a task will cross, or turns out to cross, into a module whose
+  files are not touched yet, read its rule file before planning the work there.
+- Re-`Read` any rule file changed during this session, by anyone.
+- Before the session's first script run read `.claude/rules/scripts.md`, `.claude/nav/context-loading.md` and
+  `.claude/nav/flows.md` (a hook blocks a project script run until then), and before a Playwright run
+  `.claude/rules/playwright.md` (no hook checks this).
+- When the task touches `DECISIONS.md`, the backlog or a choice between commands or skills, re-`Read`
+  `context-loading.md` (what to read) and `flows.md` (which command or skill handles it) at those same moments
+  of a command, skill or phase.
+- Every direct `scripts/*.sh` call is one of these choices: check the mechanism table of `flows.md` first, every
+  single time, not only when it feels ambiguous.
+- Before dispatching a subagent to read or classify `DECISIONS.md` content, check the routing table of
+  `context-loading.md`: when a command, skill or agent already owns that task, use it.
 
-Before the first script run of a session, read `.claude/rules/scripts.md` for the current
-documented behavior, flags and constraints, and `.claude/rules/playwright.md` before a Playwright
-run (the hooks of `.claude/settings.json` block a `scripts/*.sh` run until `scripts.md` and the
-two nav files named below were read; the Playwright file is not hook-enforced), and re-`Read` them whenever they were changed during the
-session, rather than acting on what was true earlier.
+## One fact, one canonical home
+The single rule governing all documentation.
+- Every fact (a statement of what is true now: a dependency, an SPI implementation, a class's existence, a count,
+  a list) is written in one file, its canonical home, and only referenced elsewhere, never restated or reworded.
+- A constraint (how to change code safely) is not a fact and may repeat local context.
+- **Atomic unit first, then directory-level index.** A fact fully describable within one unit (a script's header,
+  a class's or method's Javadoc, a `pom.xml` comment) lives in that unit, never in a directory or module
+  `README.md`.
+- A directory README or index holds only facts that span units (order between files, why one blocks another, what
+  the set produces). Document every unit in scope first; only then write or touch the README, with only what no
+  single unit answers.
+- Every format that can carry a comment carries one (script, Java class, `pom.xml`, Liquibase changelog), with no
+  "self-explanatory" exemption.
+- Only for a format without comments (JSON) does the directory README or index carry the fact instead, never
+  both: no empty heading next to a README that already says it.
+- Both principles are declared only here; a skill or command references them by name and adds only its own
+  mechanics (`module-doc-standards`, `module-readme-standards` for Java and `pom.xml`; `infra-doc-standards`,
+  `infra-readme-standards` for scripts and tooling).
+- In documents, instructions, scripts and settings, a list, count or table that only repeats a source in the
+  repository is produced from that source or is not written; a check that compares a hand copy with the source does
+  not replace this.
+- Exception: a tally of past events is kept by hand where a decision record says why it is not computed and names
+  the steps that write it.
+- The root `README.md` is the showcase of the project and is the exception.
 
-Same requirement extends to `.claude/nav/context-loading.md` (what to read, by task type) and
-`.claude/nav/flows.md` (which command/skill handles it) whenever the task touches `DECISIONS.md`,
-backlog, or a choice between multiple possible commands/skills — re-`Read` both at that same
-starting point, not from memory of what they said earlier in the session. Before dispatching any
-subagent to read or classify `DECISIONS.md` content, check `context-loading.md`'s own routing
-table first — it may already name a specific command/skill/agent (e.g. the `deep-review-orchestrator`
-agent's full-repo scope) that owns exactly this task shape instead of a fresh, undocumented dispatch.
+## ⛔ NEVER commit without explicit user request
+- `git commit` is forbidden unless the user says "зроби коміт", "commit" or equivalent. No exceptions.
+- `git add` is your own step after every finished file change, never for a deliberate temporary break; no hook does
+  it. It never includes a commit.
+- Before every commit, however routine, read `git status --short` and `git diff --cached --stat` (or the full
+  `git diff --cached` of a small change). Never trust `git add -A` or `git add .` blindly: "no untracked files"
+  does not show that only what you meant is staged.
+- Only the owner's own commit request may open the commit hook; never create its marker by hand.
 
-A direct `scripts/*.sh` invocation via Bash is itself, mechanically, always one of these
-choice points — check `flows.md`'s mechanism table for that situation before running the script,
-every single time, not only when a choice consciously feels ambiguous. Running the script directly
-still feels like the obvious default action in the moment, which is exactly why the check must be
-unconditional rather than triggered by first noticing a choice exists.
+## Code quality is the highest-priority goal — surface adjacent quality issues unprompted
+- Quality outranks a small diff, the literal scope of a written batch and precedent for its own sake.
+- When a design your task touches has an adjacent, obviously related quality issue (inconsistent layering, a
+  field or method most consumers never use, a misleading name, an interface mixing unrelated concerns), surface
+  it and propose the fix in the same review, unasked. Look for this on every change to a DTO, entity or
+  interface.
+- Between a minimal or quick implementation and an architecturally clean one choose the clean one; "it's just
+  dev" and "good enough for now" justify nothing: this is not a prototype.
 
----
+## Code comments: one line or none, never a task/ticket number
+- Every code comment, in production and test code, is one line (one statement, which may wrap) or none. The only
+  exception: the headers `infra-doc-standards` and `module-doc-standards` require.
+- No task or ticket number in any comment, those headers included: it rots, and the commit message carries that
+  traceability.
+- Background and rationale go to the task file, an ADR or the commit message. Write the one-line, number-free
+  version on the first pass.
+- Trimmed rationale that is a real fact or design decision goes to its canonical home first, written there if it
+  does not exist yet (for Java and `pom.xml`: the table "Where comment rationale that got trimmed actually goes"
+  in `module-doc-standards`), then gets a one-line reference in the code; it is never just deleted.
 
-> ## ⛔ One fact, one canonical home — the single governing rule for all documentation
-> Every fact (a dependency, an SPI implementation, a class's existence, a count, an enumerated
-> list — any statement of what currently is true, as opposed to how to safely change it) is
-> written in exactly one file, its canonical home — its single source of truth — and only ever
-> referenced elsewhere, never restated or reworded. A constraint (a rule about how to change code
-> safely) is not a fact and may repeat local context even where it touches something documented
-> elsewhere.
->
-> **Atomic unit first, then directory-level index.** When a fact is fully describable within one
-> concrete unit (a script file's own header, a Java class's or method's own Javadoc, a `pom.xml`'s
-> own comment), that unit is its canonical home — never a directory- or module-level `README.md`.
-> A directory's own `README.md`/index only ever covers facts that inherently span more than one
-> such unit (the sequence between files, why one blocks another, what the whole set produces
-> together). Finish every unit's own documentation first; only once every unit in scope is
-> complete does the directory-level README get written or touched, and only with content that
-> could not be answered by reading one unit alone.
->
-> **When the atomic unit's own format genuinely has no comment syntax at all — the directory-level
-> index becomes that fact's canonical home instead, not an exception to this rule.** Every format
-> capable of carrying a comment always does (a script, a Java class, `pom.xml`, a Liquibase
-> changelog — no "self-explanatory, skip it" exemption for any of them). Only a format with no
-> comment syntax whatsoever (JSON) falls to this case — its directory README/index carries the
-> fact instead, never both: an empty heading next to a README that already says everything is
-> itself the duplication this rule exists to prevent.
->
-> This is the one place both principles are declared — no skill or command restates either from
-> scratch; each references this rule by name and adds only its own domain-specific mechanics
-> (which fact types live where, what counts as "one unit" in that domain) on top. See
-> `.claude/skills/module-doc-standards/SKILL.md`/`.claude/skills/module-readme-standards/SKILL.md`
-> for Java/`pom.xml` files, and `infra-doc-standards`/`infra-readme-standards` for script/tooling
-> files.
+## A new shell script stays within about 100 lines
+One that would be longer is split by purpose into smaller files or written in Python or JavaScript. An existing
+script is not rewritten for its length.
 
-> ## ⛔ NEVER commit without explicit user request
-> `git commit` is **forbidden** unless the user says "зроби коміт", "commit", or equivalent.
-> `git add` runs automatically after every file change — commit does NOT.
-> Violating this rule has happened multiple times. No exceptions.
->
-> **Two-call rule for any hook-gated commit step:** a `PreToolUse:Bash` hook fires before the
-> command it's gating actually executes — chaining a hook-satisfying step and the gated command in
-> one call (`touch /tmp/marker && git commit`) fails, because the marker doesn't exist yet when the
-> hook checks. Always issue the hook-satisfying step and the gated command as two separate Bash
-> tool calls.
-
-> ## ⛔ Code quality is the highest-priority goal — surface adjacent quality issues unprompted
-> Code quality outranks minimizing diff size, staying strictly inside a written batch's literal
-> scope, or matching existing precedent for its own sake. When a task touches a design that has an
-> adjacent, obviously-related quality issue — inconsistent layering, a field or method carried by a
-> type that most consumers never use, a misleading name, an interface mixing unrelated concerns —
-> surface it and propose fixing it as part of the same review, before being asked a second time.
-> Look for this class of issue proactively on any change touching a DTO, entity, or interface —
-> don't wait to be asked.
->
-> When a choice exists between a minimal/quick implementation and an architecturally clean one,
-> choose the clean one — never justify a shortcut with "it's just dev" or "good enough for now."
-> This is not a prototype.
-
-> ## ⛔ Code comments: one line or none, never a task/ticket number
-> Every code comment (production code and test code alike) is either **one line** or **not
-> written at all**. Never a multi-line block explaining background/rationale in full — that
-> belongs in the task file, ADR, or commit message. Also never mention a task/ticket number
-> (`improvement-NNN`, etc.) inside a code comment — it looks bad and rots as tasks get renumbered
-> or archived; that traceability belongs in the commit message, not the code. Write the one-line,
-> number-free version on the first pass; do not wait to be told to fix it. Violating this rule has
-> happened repeatedly. When the rationale being trimmed out is a real fact or design decision (not
-> just local code context), route it to its canonical home — for Java/`pom.xml` comments, see
-> `.claude/skills/module-doc-standards/SKILL.md`'s "Where comment rationale that got trimmed
-> actually goes" table — write that entry first if it doesn't exist yet, then leave a one-line
-> reference in the code — never just delete the explanation.
-
-> ## ⛔ Well-specified mechanical implementation work defaults to a Haiku-model agent
-> Once a change is fully specified — exact files, exact edits, exact resulting behavior, no open
-> design decisions left — prefer dispatching it to a Haiku-model `Agent` call instead of writing
-> the code directly in the main thread or reaching for a stronger model. Do the investigation,
-> design, and exact technical plan yourself first (per the Approval Rule's technical layer); only
-> the mechanical "apply this exact change" step is delegated. When a step still requires judgment
-> calls, ambiguity resolution, or the exact diff can't be stated up front, implement it directly
-> (or use a stronger model) instead — Haiku executes an already-fully-decided plan, it doesn't
-> decide one.
->
-> **Why:** a Haiku-model agent is cheaper and faster, and the Approval Rule already requires a
-> fully fleshed-out technical plan before any execution — once that plan exists in full, applying
-> it is mechanical and doesn't need a stronger model's judgment.
->
-> **How to apply:** after presenting and getting approval for a technical-layer plan with exact
-> file paths and exact changes, dispatch via `Agent` with `model: "haiku"` and a fully
-> self-contained prompt (a fresh agent has no conversation context) — never `subagent_type: "fork"`
-> for this (forks always inherit the parent model, ignoring any model override). Verify the result
-> afterward — review the actual diff, run the relevant tests — same as any other agent's output.
+## Well-specified mechanical implementation work defaults to a Haiku-model agent
+- Once a change is fully specified (exact files, edits and resulting behavior, no open design decision), prefer
+  dispatching it to `haiku-worker` (cheaper and faster) instead of writing it in the main thread or with a
+  stronger model.
+- Do the investigation, design and exact technical plan yourself first; the agent only applies it. A step that
+  needs judgment, has an ambiguity or whose diff cannot be stated up front is done directly or with a stronger
+  model.
+- For a fully specified change, once its plan with exact file paths and changes is approved, call
+  `Agent` with `subagent_type: "haiku-worker"` and a self-contained prompt (it has no conversation context and no
+  `CLAUDE.md` files); never `"fork"`, which runs on the parent's model.
+- Verify the result as any agent's output: read the diff, run the relevant tests.
 
 ## Approval Rule
-**Every action must be approved by the user before execution — no exceptions.** This covers every
-file-touching edit, every `Skill`/slash-command invocation, and every `Agent` dispatch (a code
-review, a script run, any subagent call) — not just multi-step technical plans — including a
-corrective action that merely fixes a mistake inside an already-approved step; a corrective fix
-states its own plain-language + technical layer and waits for its own confirmation, same as any
-other action.
+**Every action except reading and searching must be approved by the user before execution; the two exceptions are
+writing the plan into an existing task file and `git add` of a finished file change.** This covers every edit that
+touches a file, every `Skill` or slash command, every `Agent` dispatch (a code review, a script run, any subagent
+call), not only multi-step plans, and also a corrective action that fixes a mistake inside an approved step: it
+states its own plan in the form named below and waits for its own confirmation.
 
-Before doing anything, present the plan in two layers, in this order:
+`/autopilot` replaces, for one run, the per-step approvals, the stop of "Error Reporting" and the full-suite line of
+the Definition of Done with what its command file says.
 
-1. **Plain-language layer (first):** why this is being done and what the outcome will be, in
-   words a non-technical reader could follow — no file paths, no method signatures yet.
-2. **Technical layer (after):** stated as this literal template, every field labeled exactly as
-   shown:
-   - **Summary:** the exact instruction you would give yourself to execute the action — full file
-     paths, exact changes (method signatures, SQL, config values, field names), any side-effects
-     or follow-up steps.
-   - **Agent:** yes/no — whether this action is dispatched to an `Agent` call at all.
-   - **Model:** the model name (e.g. `haiku`, `sonnet`) if Agent is yes; `—` if Agent is no.
-     Default to `Agent: yes` with `Model: haiku` whenever the standing Haiku-dispatch rule below
-     is satisfied (the change is fully specified — exact files, exact edits, exact resulting
-     behavior, no open design decisions left). Direct execution is the exception, chosen only when
-     that same rule's own exception applies — the step still requires judgment calls, ambiguity
-     resolution, or the exact diff can't be stated up front — never merely because the change
-     feels small or because the content happens to already be in context.
-   - **Input:** the file(s)/current state the action reads or starts from.
-   - **Result:** what the file(s) will contain/look like afterward.
-
-Present both layers, then **STOP and wait for explicit confirmation** before executing.
-
-Approval must be obtained by literally asking a direct question and receiving a direct answer to
-it — never inferred from the tone, detail, or instructiveness of the user's messages. A message
-that confirms understanding, clarifies scope, or explains *why* something is wanted is not itself
-approval to execute, no matter how specific or directive it reads. If the plan was never followed
-by an actual question and an actual "yes" to that question, treat approval as not granted.
-
-A directive-sounding instruction ("do X", "make it like Y") is not itself a literal answer to a
-literal question that was already asked — if a plan ended in a specific question and the next
-message is a directive rather than a direct answer to that exact question, treat approval as still
-not granted; ask the specific question again if needed.
-
-Example format:
-> **Plain-language:** The activity tab shows the wrong reviewer, so admins can't tell who actually
-> approved a change. Fixing it so the correct reviewer's name always shows.
->
-> **Summary:** Edit `/full/path/File.java`: replace method `getMediaActivity(Long userId)` with
-> `merge(Long userId, List<ActivityItemDto> baseItems)`.
-> **Agent:** yes
-> **Model:** haiku
-> **Input:** current `getMediaActivity(Long userId)` method body in `/full/path/File.java`.
-> **Result:** method renamed to `merge(Long userId, List<ActivityItemDto> baseItems)` with the new
-> parameter folded in — do it?
-
-Wait for explicit confirmation before making any change.
-
-**Hook-level enforcement mechanic:** `.claude/settings.json`'s `PreToolUse` hook on
-`Write|Edit|NotebookEdit|Agent|Skill` treats an affirmative reply to a presented plan as valid for
-every subsequent matching tool call until the user's next message that doesn't itself read as an
-approval — a `UserPromptSubmit` hook sets a session-scoped marker on an affirmative-sounding
-message and clears it on anything else, and the `PreToolUse` hook allows without re-prompting
-while that marker is present. This changes only the mechanical re-prompt at the tool-permission
-layer, not the obligation above: each sub-change still needs its own plan presented and its own
-literal question asked before acting — the hook merely stops forcing a second confirmation click
-for actions that are already part of an approved answer.
-
-A broad, already-approved task does not exempt each distinct sub-change within it from its own
-concrete plan — scope-level approval is not a blanket pass to skip the technical-layer detail for
-each piece. State the exact file/method/behavior for each sub-change before asking to proceed with
-it, even inside an already-approved larger task.
-
-Confirming that a result is correct (a test passed, a fix looks right) is approval for that fact
-only — never for whichever follow-up action would normally happen next (closing out related
-bookkeeping, moving a file, updating an index). Being the obvious next step is not itself
-permission; ask separately.
-
-Before presenting a plan for a multi-step change, first write the complete, current plan into the
-relevant `backlog/tasks/<n>.md` file — never present a plan only in chat. Update the task file
-again every time the plan changes (new finding, scope correction) or a plan item is actually
-implemented (mark that item done in place, with date), then present a short summary from that file
-for approval — never re-paraphrase the whole task back at length.
+Present the plan in the form of `.claude/rules/plan-approval.md`, which also says what counts as approval,
+then **STOP and wait for explicit confirmation** before executing.
 
 ## Module Import Rules
-
-**No direct imports between sibling modules.**
-- Starters must NOT import from marketplace or from each other.
-- Marketplace may import from starters only via platform-commons contracts (Ports/Hooks/DTOs)
-  and published UI components — never via internal impl classes (util, service, repository).
-
-## Git Workflow
-- `git add` — run automatically after every file change
-- `git commit` — **ONLY** when the user explicitly says to commit — never otherwise
-- **Before every commit, actually review what's staged — never trust `git add -A`/`git add .` blindly.**
-  Run `git status --short` and `git diff --cached --stat` (or fuller `git diff --cached` for a
-  smaller change) and read the output before running `git commit`, every time, even when the
-  change feels routine. "No untracked files showed up" is not the same check as "the staged diff
-  only contains what I meant to commit" — a blanket add can stage generated output that nothing
-  flags as unusual.
+**No direct imports between sibling modules.** `platform-commons` and the shared libraries are not siblings; a
+module's own rules may still restrict them.
+- Starters must not import from marketplace or from each other.
+- Marketplace may import from starters only through `platform-commons` contracts (Ports, Hooks, DTOs), never
+  their internal impl classes (util, service, repository).
 
 ## Language
-All repository content must be in **English**: code comments, Javadoc, README files, commit messages, Playwright test descriptions, and any other text checked into the repository.
+All repository content must be in **English**: code comments, Javadoc, README files, commit messages,
+Playwright test descriptions and any other checked-in text.
 
-## Test Coverage After Bug Fixes
-After fixing a bug, cover all affected flows with Playwright tests before marking the task complete.
+## Tests: the lowest level that can see it
+- A thing is checked at the lowest test level that can see it; a browser test is only for what only the browser shows.
+- After fixing a bug, cover every affected flow this way before marking the task complete; each test fails without
+  the fix.
+- Tooling (a script, a hook, a CI definition) with no test file of its own is shown fixed by the failing case now
+  passing; a test written only for that proof is not kept.
 
 ## Reports and reviews
 
 ### Out-of-scope-but-valid findings — propose adding to the standing deferred-findings bucket, never drop silently
-When a `/code-review` (or any other review) finding is real and worth fixing but
-its solution is too large to fit in the current batch/PR (a new abstraction, an architectural
-change, a cross-module refactor), do not silently skip it and do not fix it inline outside the
-approved scope either. At the end of the review, propose appending it as a new entry to this
-project's standing collection bucket for exactly this class of finding — search `backlog/tasks/`
-for the file covering "deferred oversized review findings" — state what it covers and why it
-doesn't fit now, and wait for approval before writing the entry. Do not create a brand-new task
-file per finding; that scatters oversized findings across dozens of one-off files instead of one
-triage-able list. Only carve a finding out into its own task once it's actually being picked up
-and sized for real work.
+- A finding that is real and worth fixing but too large for the current batch or PR (a new abstraction, an
+  architectural or cross-module change) is neither silently skipped nor fixed outside the approved scope.
+- At the end of the review, propose it as a new entry of the `backlog/tasks/` file that covers
+  "deferred oversized review findings", saying what it covers and why it does not fit, and write it only after
+  approval.
+- No new task file per finding, which would scatter them; a finding gets its own task only when it is picked up
+  and sized.
 
 ### Final reports — no file-by-file diff table
-When reporting completed work (autopilot's step-5 final report, or any other end-of-task summary),
-do not include a "what changed" table/list enumerating each file with a description of its diff —
-the user reads the actual code/diff themselves and finds a full file-by-file recap redundant.
-Keep the report human: what was done in plain terms, test results (counts, not just "passed"),
-and review-finding decisions. Skip the enumerated file-changes section entirely.
+In autopilot's final report and every end-of-task summary, say in plain words what was done, give test results
+with counts and the decisions on review findings. No table or list of changed files: the user reads the diff.
 
 ### Final reports record real operational data in a fixed, mechanically-parseable block
-Every task file carries an `## Operational notes` block from the moment it is created. Its keys,
-how each is filled and what the aggregate pass does with them are defined in `.claude/rules/backlog-tasks.md`;
-show the same block in the chat final report too, not only in the task file.
-A review or documentation-sync run adds its `### Coverage` line to that block the same way, copied from its agent's report.
+Show the task file's `## Operational notes` block in the chat final report too; its keys and how to fill them are
+in `.claude/rules/backlog-tasks.md`. A review or documentation-sync run adds its `### Coverage` line to that
+block, copied from its agent's report.
 
-### Review-skill effort level — default stays put; deviation allowed only when obvious, always disclosed
-A review-style skill's effort level defaults to whatever it defaults to when the user doesn't name
-one explicitly — do not silently change that default based on cost, habit, or a hunch. The user can
-always specify a level explicitly for a given run; when they haven't, choose a level other than the
-default only when it is obviously justified by the change's own size/risk (e.g. a one-line typo
-fix vs. a cross-module architectural rewrite), never as a routine cost-saving move. Whichever level
-actually ran — default or deviated — state it plainly in the report every time; a silent choice is
-not acceptable even when the choice itself was reasonable. A change to what the user sees (theme
-CSS, page templates) is never judged low-risk by the size of its diff alone.
+### Review-skill effort level
+- A review skill runs at its default level unless the user names one; never change it silently for cost, habit or
+  a hunch. Deviate only when the change's own size or risk obviously justifies it (a one-line typo fix, a
+  cross-module rewrite), never as a routine cost-saving move.
+- A change to what the user sees (theme CSS, page templates) is never low-risk by the size of its diff alone.
+- State the level that ran in every report.
 
 ## Definition of Done
-A feature or fix is not complete until all of the following hold:
-- The relevant full test suite is green: `bash scripts/build-and-test.sh --unit --integration
-  --sandbox` always; the full Playwright `e2e --full --ux` scenario too whenever the
-  change touches UI-visible behavior. `bash scripts/ci.sh` (`/ci`) runs this whole chain
-  (unit → integration → e2e → Sonar) in one pass when a single command is preferred over running
-  each stage separately.
-- `DECISIONS.md` (the relevant module's) is updated if the change is architectural — a new
-  decision, or an in-place change of an existing one with its `History` line — via `/record-decision`, not a
-  hand-written entry.
-- The task file is moved from `backlog/tasks/` to `backlog/completed/tasks/`, its `BACKLOG.md`
-  row removed, and a `✅ Done` entry added to `BACKLOG-ARCHIVE.md` — see "Task Lifecycle" above.
+A feature or fix is complete only when all of these hold:
+- The relevant full suite is green: `bash scripts/build-and-test.sh --unit --integration` always, and the full
+  Playwright `e2e --full --ux` scenario too when the change touches UI-visible behavior. `/ci`
+  (`bash scripts/ci.sh`) runs the whole chain in one pass; its stages are listed in the header of
+  `scripts/ci/run.sh`.
+- An architectural change has its decision record (`CLAUDE.md` "Architectural Decisions Log"): a new one, or a
+  change in place with its `History` line, written through `/record-decision`, never by hand.
+- The task is closed as `.claude/rules/backlog-tasks.md` "Task Lifecycle" defines.
 
 ## After Interruption
-After any [Request interrupted by user] — full stop. No further tool calls, no continuation, no fixes.
-Wait for the next explicit user message before doing anything.
+After [Request interrupted by user], full stop: nothing more (no tool call, continuation or fix) until the user's
+next explicit message.
 
 ## Error Reporting
-When running any script or command that fails, immediately read the error output and show the specific error lines in the chat. Never just report "it failed" without the actual error details.
-
-This extends beyond script failures — the moment any real problem is found during investigation or
-execution (a bug, an inconsistency, a failing assumption), report it to the user immediately rather
-than continuing to dig silently. Establish root cause first if that's quick, then stop and report
-before proceeding further.
+- When a script or command fails, read its output at once and show the actual error lines in chat.
+- Report any real problem (a bug, an inconsistency, a failed assumption) as soon as you find it; establish the
+  root cause first only if that is quick, then stop and report before going on.
 
 ## Investigation & Review Discipline
-
-**Apply the full standard, not just the most obvious rule in it.** When a skill or standards
-document is invoked, every rule it states is in scope — not only the rule matching the most
-obvious interpretation of the task. Verifying that existing content is *accurate* is not the same
-as verifying it's *compliant with the standard*; a document with a structural/placement rule in
-addition to a correctness rule needs both checked, especially any rule the document itself marks
-highest-priority.
-
-**Never self-conclude a review finding when the process defines an independent verification
-step.** When a review process calls for a separate verifying step (e.g. a dedicated Agent call),
-gather only the factual evidence needed to brief that step well — do not reason toward, narrate,
-or state your own tentative verdict first, even as a step before launching the real verification.
-
-**Execute a direct action instruction as given — don't silently substitute your own alternative.**
-When told to run a specific tool/skill/script, perform that exact action. If you believe it's
-unnecessary or redundant, say so explicitly and ask before skipping it — never silently replace it
-with your own investigation and report that instead. This is distinct from answering a question or
-complaint, where verifying with real data before responding is correct.
-
-**Don't re-verify visually what a data source already answered completely.** When a rendered view
-is generated directly from a data source with no additional transformation, a question about what
-the view shows is fully answered by reading that data source directly — chasing a
-screenshot/visual re-verification afterward can't surface anything the data source didn't already
-say, and reads as stalling rather than thoroughness. Reach for the visual check only when the
-rendering itself (layout, clarity, whether something is visually confusing) is the actual question.
-
-**Don't chain an expensive regeneration step onto a pure bookkeeping edit.** Editing tracking
-data (reprioritizing a list, updating a status field) does not by itself warrant re-running a
-regeneration/verification step meant for actual code or generated-output changes. Run it when the
-edit changes what a generator reads or what a user is about to view through the tool — not
-reflexively after every edit to the same general area.
-
-**Ground a design complaint in real data before proposing a fix, and offer options.** When a
-complaint about design (coupling, clutter, an abstraction that "looks" unnecessary) triggers a
-proposal, measure the real data first (actual callers via grep, actual diff, actual counts) rather
-than proposing from assumption — then present multiple concrete options with trade-offs, not a
-single predetermined solution, and let the choice be made from there.
-
-**Check the recorded decisions before offering options, then judge by quality.** Before a choice between alternatives is put to the user, search the decision records (through the ADR index, extracting only the matching entries), the module rules and the closed tasks for a decision already made on the same question; an answered question is applied, not asked again. Rank what remains against the code-quality goal above and state one recommendation with its reason. Ask only when the alternatives differ in something those records and the quality criteria cannot settle, such as a product or policy choice, and name that difference in the question.
-
-**A test that fails after a change is the change's fault until the same test passes without it.**
-When a test fails after a change that can affect what the test exercises, treat the change as the
-cause and rule it out by running that test on the state before the change; an earlier flaky history
-of the same test is not evidence that this failure is the same one.
-
-**No workarounds — fix the root cause.** Never propose a workaround, hack, or band-aid that masks
-a symptom instead of addressing why it happens, even when the workaround looks reasonable on the
-surface. Before proposing any fix, confirm it addresses the actual cause, not just the visible
-symptom.
+- **Apply the whole standard.** An invoked skill or standard brings every rule into scope, not only the obvious
+  one. Accurate is not compliant: check structure and placement rules too, above all the highest-priority ones.
+- **No verdict of your own before independent verification.** When a review process has a separate verifying step,
+  gather only the facts that brief it; do not reason toward, narrate or state your own tentative verdict first.
+- **Do the action you are told to do.** Told to run a tool, skill or script, run exactly that one; if it seems
+  unnecessary, say so and ask before skipping it, never silently substitute your own alternative. A question or
+  complaint is different: verify with real data before answering. While the owner complains or says they did not
+  understand, answer and start no further change until you have asked and got a yes.
+- **For what a view shows, read its data source,** when the view is generated directly from it with no additional
+  transformation; check visually only when the rendering itself (layout, clarity) is the question.
+- **No expensive regeneration or verification after a pure bookkeeping edit** (a list's priority, a status
+  field); run it when the edit changes what a generator reads or what the user is about to view through the tool.
+- **Ground a design complaint in data.** Measure (callers by grep, the diff, counts) before proposing, then offer
+  several concrete options with trade-offs, not one predetermined solution, mark the one you recommend and name the
+  record that bears on it, if one does; the choice is the owner's.
+- **Check recorded decisions before offering options:** search the decision records (through the ADR index, only
+  the matching entries), the module rules and closed tasks for a decision already made on the same question.
+  Outside a design complaint of the owner, apply it instead of asking again, rank the rest against the code-quality
+  goal, recommend one with the reason, and ask only when the alternatives differ in something records and quality
+  cannot settle, such as a product or policy choice, and name that difference.
+- **A test that fails after a change that can affect what it exercises is the change's fault** until the same test
+  also fails without it: run it on the state before the change. Earlier flakiness of that test proves nothing.
+- **No workarounds: fix the root cause.** Never propose a hack that masks a symptom, however reasonable it looks;
+  before proposing a fix, confirm it addresses the cause.

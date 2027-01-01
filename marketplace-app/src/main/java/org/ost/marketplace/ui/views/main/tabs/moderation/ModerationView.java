@@ -1,5 +1,6 @@
 package org.ost.marketplace.ui.views.main.tabs.moderation;
 
+import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.VaadinIcon;
@@ -13,6 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.ost.marketplace.services.i18n.I18nService;
 import org.ost.marketplace.services.security.AccessEvaluator;
 import org.ost.marketplace.ui.views.components.buttons.UiIconButton;
+import org.ost.marketplace.ui.views.components.buttons.UiTertiaryButton;
 import org.ost.marketplace.ui.views.services.NotificationService;
 import org.ost.orchestrator.services.FeedbackAccessService;
 import org.ost.orchestrator.services.ProviderProfileDisplayEnrichmentService;
@@ -37,6 +39,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_AUTHOR_UNKNOWN;
 import static org.ost.marketplace.services.i18n.I18nKey.MODERATION_BUTTON_APPROVE;
 import static org.ost.marketplace.services.i18n.I18nKey.MODERATION_FIELD_AUTHOR;
 import static org.ost.marketplace.services.i18n.I18nKey.MODERATION_FIELD_CONTENT;
@@ -77,6 +80,7 @@ public class ModerationView extends VerticalLayout {
     @PostConstruct
     protected void init() {
         addClassName("moderation-view-layout");
+        setTestId("moderation-view");
         setWidthFull();
 
         listContainer = new Div();
@@ -102,8 +106,6 @@ public class ModerationView extends VerticalLayout {
 
         paginationBar.setPageChangeListener(_ -> refresh());
         settingsPaginationBinding.register(paginationBar, UserSettingsDto::getModerationPageSize, this::refresh);
-
-        refresh();
     }
 
     @PreDestroy
@@ -168,6 +170,7 @@ public class ModerationView extends VerticalLayout {
         Div card = new Div();
         card.addClassName("feedback-entry");
         card.addClassName("moderation-card");
+        card.setTestId("moderation-card");
 
         card.add(buildFieldRow(i18n.get(MODERATION_FIELD_REPORTED_PROFILE), buildReportedProfileValue(item, reportedProfiles)));
         card.add(buildFieldRow(i18n.get(MODERATION_FIELD_TYPE), new Span(item.getType().name())));
@@ -180,7 +183,7 @@ public class ModerationView extends VerticalLayout {
         return card;
     }
 
-    private Div buildFieldRow(String label, com.vaadin.flow.component.Component value) {
+    private Div buildFieldRow(String label, Component value) {
         Div row = new Div();
         row.addClassName("moderation-field-row");
         Span labelSpan = new Span(label + ":");
@@ -200,22 +203,23 @@ public class ModerationView extends VerticalLayout {
         return value;
     }
 
-    private Span buildReportedProfileValue(ModerationQueueItemDto item, Map<Long, ProviderProfileDto> reportedProfiles) {
+    private Component buildReportedProfileValue(ModerationQueueItemDto item, Map<Long, ProviderProfileDto> reportedProfiles) {
         return Optional.ofNullable(reportedProfiles.get(item.getEntityId()))
-                .map(profile -> buildProfileLink(profile.getId(), profile.getActorName()))
+                .<Component>map(profile -> buildProfileLink(profile.getId(), profile.getActorName()))
                 .orElseGet(() -> new Span("—"));
     }
 
-    private Span buildAuthorValue(ModerationQueueItemDto item, Map<Long, ProviderProfileDto> authorProfiles) {
+    private Component buildAuthorValue(ModerationQueueItemDto item, Map<Long, ProviderProfileDto> authorProfiles) {
         return Optional.ofNullable(authorProfiles.get(item.getAuthorId()))
-                .map(profile -> buildProfileLink(profile.getId(), item.getAuthorName()))
-                .orElseGet(() -> new Span(item.getAuthorName()));
+                .<Component>map(profile -> buildProfileLink(profile.getId(), item.getAuthorName()))
+                .orElseGet(() -> new Span(Optional.ofNullable(item.getAuthorName())
+                        .orElseGet(() -> i18n.get(FEEDBACK_AUTHOR_UNKNOWN))));
     }
 
-    private Span buildProfileLink(Long providerProfileId, String label) {
-        Span link = new Span(label);
+    private UiTertiaryButton buildProfileLink(Long providerProfileId, String label) {
+        UiTertiaryButton link = new UiTertiaryButton(label, true);
         link.addClassName("moderation-profile-link");
-        link.getElement().addEventListener("click", _ -> {
+        link.addClickListener(_ -> {
             if (onOpenProviderProfile != null) onOpenProviderProfile.accept(providerProfileId);
         });
         return link;

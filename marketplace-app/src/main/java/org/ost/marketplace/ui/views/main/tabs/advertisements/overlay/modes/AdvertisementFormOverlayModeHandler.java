@@ -28,6 +28,7 @@ import org.ost.platform.advertisement.dto.AdvertisementSaveDto;
 import org.ost.platform.advertisement.dto.AdvertisementSnapshotDto;
 import org.ost.platform.advertisement.model.AdKind;
 import org.ost.marketplace.services.security.AccessEvaluator;
+import org.ost.marketplace.ui.views.components.overlay.OverlayFormCard;
 import org.ost.marketplace.ui.views.components.audit.EntityActivityOverlay;
 import org.ost.marketplace.services.i18n.I18nService;
 import org.ost.marketplace.services.i18n.LocaleProvider;
@@ -72,8 +73,6 @@ import static org.ost.marketplace.services.i18n.I18nKey.*;
 @RequiredArgsConstructor
 public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayModeHandler<AdvertisementEditDto>
         implements Configurable<AdvertisementFormOverlayModeHandler, AdvertisementFormOverlayModeHandler.Parameters>, I18nParams {
-
-    private static final String DATA_TESTID = "data-testid";
 
     /** ad is nullable because a create form has no saved advertisement yet; the callbacks are all required. */
     @Value
@@ -134,7 +133,7 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
         descriptionField.setLabel(getValue(ADVERTISEMENT_OVERLAY_FIELD_DESCRIPTION));
         descriptionField.setMaxLength(AdvertisementSaveDto.DESCRIPTION_MAX_LENGTH);
         descriptionField.addClassName("overlay__description-rich-editor");
-        descriptionField.getElement().setAttribute(DATA_TESTID, "advertisement-overlay-field-description");
+        descriptionField.setTestId("advertisement-overlay-field-description");
 
         boolean taxonAvailable = taxonCatalogService.isAvailable();
         List<TaxonDto> availableCategories = taxonCatalogService.getAllByType(TaxonType.CATEGORY, localeProvider.getCurrentLocale());
@@ -146,7 +145,7 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
         adKindField.setLabel(getValue(ADVERTISEMENT_OVERLAY_FIELD_AD_KIND));
         adKindField.setItems(AdKind.values());
         adKindField.setItemLabelGenerator(t -> getValue(forAdKind(t)));
-        adKindField.getElement().setAttribute(DATA_TESTID, "advertisement-overlay-field-ad-kind");
+        adKindField.setTestId("advertisement-overlay-field-ad-kind");
 
         AdvertisementEditDto dto = isCreate
                 ? AdvertisementEditDto.builder().adKind(AdKind.OFFER).build()
@@ -169,7 +168,7 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
         box.setItemLabelGenerator(TaxonDto::getName);
         box.setItems(availableCategories);
         box.getElement().setProperty("maxSelectedItemsCount", 10);
-        box.getElement().setAttribute(DATA_TESTID, "advertisement-overlay-field-categories");
+        box.setTestId("advertisement-overlay-field-categories");
         return box;
     }
 
@@ -180,7 +179,7 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
         box.setItemLabelGenerator(TaxonDto::getName);
         box.setItems(availableCities);
         box.setClearButtonVisible(true);
-        box.getElement().setAttribute(DATA_TESTID, "advertisement-overlay-field-city");
+        box.setTestId("advertisement-overlay-field-city");
         return box;
     }
 
@@ -198,10 +197,7 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
     }
 
     private Div buildContent(boolean isCreate) {
-        Div cardHeader = new Div(VaadinIcon.FORM.create(), new Span(getValue(ADVERTISEMENT_OVERLAY_SECTION_BASIC)));
-        cardHeader.addClassName("overlay__form-card-header");
-
-        Div fieldsCard = new Div(cardHeader, titleField, descriptionField);
+        Div fieldsCard = new OverlayFormCard(VaadinIcon.FORM.create(), getValue(ADVERTISEMENT_OVERLAY_SECTION_BASIC), titleField, descriptionField);
         if (categoryComboBox != null) {
             fieldsCard.add(categoryComboBox);
         }
@@ -210,14 +206,10 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
         }
         fieldsCard.add(adKindField);
         Div contactPreview = isCreate ? buildContactPreviewBlockForCurrentActor() : buildContactPreviewBlock(params.getAd().getId());
-        fieldsCard.addClassName("overlay__form-fields-card");
 
         Div content = new Div(fieldsCard);
         if (contactPreview != null) {
-            Div contactsHeader = new Div(VaadinIcon.PHONE.create(), new Span(getValue(CONTACT_SECTION_LABEL)));
-            contactsHeader.addClassName("overlay__form-card-header");
-            Div contactsCard = new Div(contactsHeader, contactPreview);
-            contactsCard.addClassName("overlay__form-fields-card");
+            Div contactsCard = new OverlayFormCard(VaadinIcon.PHONE.create(), getValue(CONTACT_SECTION_LABEL), contactPreview);
             content.add(contactsCard);
         }
         if (attachmentMediaService.isAvailable()) {
@@ -275,6 +267,7 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
 
         Div block = new Div();
         block.addClassName("advertisement-contact-preview");
+        block.setTestId("advertisement-contact-preview");
         String hint = getValue(ADVERTISEMENT_OVERLAY_CONTACT_PREVIEW_HINT);
         for (var entry : contact.presentChannels()) {
             String value = entry.getValue();
@@ -407,6 +400,7 @@ public class AdvertisementFormOverlayModeHandler extends AbstractFormOverlayMode
         );
         binder.getBinder().forField(titleField)
                 .asRequired(getValue(ADVERTISEMENT_OVERLAY_VALIDATION_TITLE_REQUIRED))
+                .withValidator(value -> !value.isBlank(), getValue(ADVERTISEMENT_OVERLAY_VALIDATION_TITLE_REQUIRED))
                 .withValidator(new StringLengthValidator(
                         getValue(ADVERTISEMENT_OVERLAY_VALIDATION_TITLE_LENGTH), 1, 255))
                 .bind(AdvertisementEditDto::getTitle, AdvertisementEditDto::setTitle);

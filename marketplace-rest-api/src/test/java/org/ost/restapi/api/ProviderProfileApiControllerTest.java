@@ -8,7 +8,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.ost.orchestrator.services.AccessDeniedException;
+import org.ost.orchestrator.exception.AccessDeniedException;
 import org.ost.orchestrator.services.ProviderProfileDisplayEnrichmentService;
 import org.ost.orchestrator.services.ProviderProfileReadService;
 import org.ost.orchestrator.services.ProviderProfileSaveService;
@@ -147,10 +147,22 @@ class ProviderProfileApiControllerTest {
         ProviderProfileFilterDto filter = ProviderProfileFilterDto.empty();
         when(readService.getFiltered(eq(filter), eq(0), eq(20), eq(Sort.by(Sort.Direction.DESC, "promoted", "updatedAt", "createdAt", "id")))).thenReturn(List.of(info));
         when(readService.count(eq(filter))).thenReturn(1);
+        when(enrichmentService.enrichWithCategoriesAndCity(any(), any())).thenAnswer(inv -> inv.<List<ProviderProfileDto>>getArgument(0).stream()
+                .map(profile -> profile.toBuilder().categoryIds(Set.of(3L)).categoryNames(List.of("Tools")).cityTaxonId(4L).cityName("Kyiv").build())
+                .toList());
+        when(enrichmentService.enrichWithActorInfo(any())).thenAnswer(inv -> inv.<List<ProviderProfileDto>>getArgument(0).stream()
+                .map(profile -> profile.toBuilder().actorName("Author").actorEmail("author@example.com").build())
+                .toList());
 
         mockMvc.perform(get("/api/provider-profiles"))
                 .andExpect(status().isOk())
-                .andExpect(header().string("X-Total-Count", "1"));
+                .andExpect(header().string("X-Total-Count", "1"))
+                .andExpect(jsonPath("$[0].categoryIds[0]").value(3))
+                .andExpect(jsonPath("$[0].categoryNames[0]").value("Tools"))
+                .andExpect(jsonPath("$[0].cityTaxonId").value(4))
+                .andExpect(jsonPath("$[0].cityName").value("Kyiv"))
+                .andExpect(jsonPath("$[0].actorName").value("Author"))
+                .andExpect(jsonPath("$[0].actorEmail").value("author@example.com"));
     }
 
     @Test

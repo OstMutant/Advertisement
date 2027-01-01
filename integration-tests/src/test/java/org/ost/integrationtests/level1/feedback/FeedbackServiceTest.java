@@ -10,6 +10,7 @@ import org.ost.feedback.config.FeedbackAutoConfiguration;
 import org.ost.feedback.repository.FeedbackRepository;
 import org.ost.feedback.services.FeedbackService;
 import org.ost.integrationtests.AbstractPostgresIntegrationTest;
+import org.ost.integrationtests.support.OverlappingTransactions;
 import org.ost.integrationtests.support.RepositoryTestSupport;
 import org.ost.integrationtests.support.TestDataCleaner;
 import org.ost.platform.core.EditWindowClosedException;
@@ -35,13 +36,13 @@ import org.springframework.data.domain.Sort;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
@@ -49,9 +50,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -79,6 +78,9 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
 
     @Autowired
     private JdbcClient jdbcClient;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @BeforeEach
     void cleanDatabase() {
@@ -755,13 +757,13 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
         FeedbackDto feedback = feedbackService.save(newSaveDto(null, newAuthorId(), entityId, 5, "Root feedback.", null), null);
         feedbackService.flagFeedback(feedback.id(), newAuthorId(), "Spam.");
 
-        List<Throwable> outcomes = runConcurrently(
+        OverlappingTransactions.Outcome outcome = OverlappingTransactions.run(transactionManager, jdbcClient,
                 () -> feedbackService.confirmFeedbackViolation(feedback.id()),
                 () -> feedbackService.confirmFeedbackViolation(feedback.id()));
 
-        assertThat(outcomes).filteredOn(Objects::isNull).hasSize(1);
-        assertThat(outcomes.stream().filter(Objects::nonNull).findFirst().orElseThrow())
-                .isInstanceOf(FeedbackNotModeratableException.class);
+        assertThat(outcome.secondWasBlocked()).isTrue();
+        assertThat(outcome.first()).isNull();
+        assertThat(outcome.second()).isInstanceOf(FeedbackNotModeratableException.class);
         assertThat(feedbackService.findFeedbackById(feedback.id()))
                 .hasValueSatisfying(reloaded -> assertThat(reloaded.moderationStatus()).isEqualTo(FeedbackModerationStatus.CONFIRMED_HIDDEN));
     }
@@ -773,42 +775,13 @@ class FeedbackServiceTest extends AbstractPostgresIntegrationTest {
         Long firstReporterId = newAuthorId();
         Long secondReporterId = newAuthorId();
 
-        List<Throwable> outcomes = runConcurrently(
+        OverlappingTransactions.Outcome outcome = OverlappingTransactions.run(transactionManager, jdbcClient,
                 () -> feedbackService.flagFeedback(feedback.id(), firstReporterId, "First report."),
                 () -> feedbackService.flagFeedback(feedback.id(), secondReporterId, "Second report."));
 
-        assertThat(outcomes).filteredOn(Objects::isNull).hasSize(1);
-        assertThat(outcomes.stream().filter(Objects::nonNull).findFirst().orElseThrow())
-                .isInstanceOf(FeedbackNotFlaggableException.class);
-    }
-
-    /** Starts both calls from one shared signal; returns each call's thrown exception in argument order, or null on success. */
-    private static List<Throwable> runConcurrently(Runnable first, Runnable second) throws Exception {
-        ExecutorService executor = Executors.newFixedThreadPool(2);
-        CountDownLatch ready = new CountDownLatch(2);
-        CountDownLatch go = new CountDownLatch(1);
-        List<Future<Void>> futures = Stream.of(first, second)
-                .map(call -> executor.<Void>submit(() -> {
-                    ready.countDown();
-                    go.await();
-                    call.run();
-                    return null;
-                }))
-                .toList();
-        ready.await();
-        go.countDown();
-
-        List<Throwable> outcomes = new ArrayList<>();
-        for (Future<Void> future : futures) {
-            try {
-                future.get(10, TimeUnit.SECONDS);
-                outcomes.add(null);
-            } catch (ExecutionException e) {
-                outcomes.add(e.getCause());
-            }
-        }
-        executor.shutdown();
-        return outcomes;
+        assertThat(outcome.secondWasBlocked()).isTrue();
+        assertThat(outcome.first()).isNull();
+        assertThat(outcome.second()).isInstanceOf(FeedbackNotFlaggableException.class);
     }
 
     @Test

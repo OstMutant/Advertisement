@@ -2,12 +2,12 @@
 
 **Type:** improvement — follow-up of the first full `/reduce-code path query-lib` run (deep research `optimize-query-lib`, 2026-10-24).
 **Module:** `query-lib/` (`SqlCondition`, `SortField`, `SqlFilterBuilder`, three test files, `README.md`, `pom.xml`), `.claude/rules/query-lib.md`.
-**Priority:** Nice to have, lowest group — moved down from Top on 2026-10-26; small and measured, pick it up when the six decisions at the end of the plan are answered.
+**Priority:** Nice to have, lowest group — moved down from Top on 2026-10-26; small and measured, pick it up when the open decisions at the end of the plan are answered.
 **When:** independent; follows [improvement-225](improvement-225-code-reduction-findings.md) (the findings inventory, entry OPT-1 holds the README and rule-file part already applied).
 
 ## Current state
 
-The first `/reduce-code path query-lib` run found one reduction in the review (stale README and rule-file text) and, in the deep research that followed, a further set of reductions in the code and tests: F1-F6 and D3 in the execution plan below. Done on 2026-10-24: D1 variant A (stale README lines corrected) and D2 (rule file), recorded as OPT-1 in the inventory (net -14 lines in 2 files). Not done: F1-F6, D3, and the six decisions listed at the end of the plan for people.
+The first `/reduce-code path query-lib` run found one reduction in the review (stale README and rule-file text) and, in the deep research that followed, a further set of reductions in the code and tests: F1-F6 and D3 in the execution plan below. Done on 2026-10-24: D1 variant A (stale README lines corrected) and D2 (rule file), recorded as OPT-1 in the inventory (net -14 lines in 2 files). Not done: F1-F6, D3, and the open decisions listed at the end of the plan for people.
 
 ## Why change
 
@@ -134,7 +134,7 @@ These are estimates, not measurements.
    overload, because the varargs version takes the same calls.
 2. **README: variant A or B?** A fixes the 6 wrong statements only. B rewrites the README to the
    project's README standard (purpose, how a repository uses the classes together, dependencies) and
-   drops the per-class list and the factory table that repeat the Javadoc.
+   drops the per-class list and the factory table that repeat the Javadoc. **Answered: B.**
 3. **Fix `.claude/rules/query-lib.md` too (D2)?** It is outside the `/reduce-code path query-lib` scope, but
    it repeats the same removed `Map` method and says direction defaults apply only to an empty sort.
 4. **Is `OrderByBuilder`'s current behavior intended?** A `SortField` with a declared direction is added
@@ -459,6 +459,8 @@ Property names, tiebreakers and default directions: see `.claude/rules/query-lib
 - **Sources:** none (repository facts: `OrderByBuilder.java:21` is the only `build` method).
 
 #### Step 6b -- README, variant B: rewrite to the project's README standard (D1)
+
+Done as variant B by improvement-285 node 14.9.2, with the factory-table line of step 7; steps 1-4, if run later, check the new README.
 
 - **Depends on:** decision 2 = B; runs after steps 1-4. Step 7 must then also run (the rule file points
   to the README's factory table, which B removes).

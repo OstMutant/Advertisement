@@ -12,7 +12,7 @@ import org.springframework.data.relational.core.mapping.Table;
 
 import java.time.Instant;
 
-/** A provider's catalog profile -- kind, city, and about text -- created lazily on the actor's first "become a provider" save, at most one row per actor. */
+/** A provider's catalog profile -- kind and about text, its city and categories being taxon assignments -- created lazily on the actor's first "become a provider" save, at most one row per actor. */
 @Value
 @Builder
 @FieldNameConstants

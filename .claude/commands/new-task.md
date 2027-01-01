@@ -1,3 +1,9 @@
+---
+metadata:
+  good_for: 'Filing a new request without leaving it unranked.'
+  not_good_for: 'Re-opening a settled decision; the ADR index is checked first.'
+---
+
 Scaffold a new tracked task in `backlog/tasks/` from the standard template, then rank it in
 `backlog/BACKLOG.md`'s priority table.
 
@@ -45,11 +51,15 @@ Steps:
    <concrete way(s) to get there — more than one option with trade-offs where a real choice
      exists, not just a single unexamined path>
 
+   ## Structure and status
+
+   <the task's tree per `.claude/rules/backlog-tasks.md` "Task structure tree"; every node `⬜` at creation>
+
    ## Related
 
    <cross-references to related tasks/ADRs/CLAUDE.md sections already surfaced in conversation>
 
-   <the empty `## Operational notes` block exactly as `.claude/rules/backlog-tasks.md` defines it (`Read` it first: a path rule does not load on a `Write`), every key at
+   <the empty `## Operational notes` block exactly as `.claude/rules/backlog-tasks.md` defines it (`Read` it first: on a `Write` the path rule loads only afterwards), every key at
      `n/a` and `adrs_referenced: none` — updated during the work, never left for the end>
    ```
    If the conversation so far doesn't have enough concrete detail for these sections (e.g. the

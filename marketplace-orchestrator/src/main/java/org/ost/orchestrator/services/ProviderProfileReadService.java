@@ -53,6 +53,11 @@ public class ProviderProfileReadService {
         return providerProfilePortFactory.findIfAvailable().flatMap(p -> p.findById(id));
     }
 
+    /** The lookup of a write path: without the provider profile starter it fails as unavailable instead of answering empty. */
+    public Optional<ProviderProfileDto> findByIdForWrite(@NonNull Long id) {
+        return providerProfilePortFactory.get().findById(id);
+    }
+
     public Optional<ProviderProfileDto> findByActorId(@NonNull Long actorId) {
         return providerProfilePortFactory.findIfAvailable().flatMap(p -> p.findByActorId(actorId));
     }

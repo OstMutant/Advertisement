@@ -37,7 +37,8 @@ A record may track work not yet done. When a change realizes such a goal, mark i
 > `bash .claude/nav/scripts/generate-adr-index.sh` and include the resulting `.claude/nav/adr-index.md` diff in
 > the same change before considering it complete. This applies even to direct edits made outside
 > any specific skill's own steps; the index going stale is not a lesser concern just because the
-> edit didn't go through the one command that happens to mention it.
+> edit didn't go through the one command that happens to mention it. A hook runs it after Write or
+> Edit; run it yourself after any other change.
 
 > ## ⛔ Stamp an ADR's `Verified:` date whenever you happen to confirm it against real code
 > Every `DECISIONS.md` entry may carry an optional `**Verified:** YYYY-MM-DD` line right after

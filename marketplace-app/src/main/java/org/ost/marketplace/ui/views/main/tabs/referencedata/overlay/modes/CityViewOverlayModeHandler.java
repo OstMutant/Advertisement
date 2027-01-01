@@ -32,7 +32,7 @@ public class CityViewOverlayModeHandler extends AbstractTaxonViewOverlayModeHand
 
     private static final Labels LABELS = new Labels(
             CITY_OVERLAY_SECTION_LABEL, CITY_OVERLAY_LOCALE_TAB_EN, CITY_OVERLAY_LOCALE_TAB_UK,
-            CITY_VIEW_BUTTON_EDIT, CITY_OVERLAY_BUTTON_CANCEL);
+            CITY_VIEW_BUTTON_EDIT);
 
     @Getter
     private final I18nService         i18nService;

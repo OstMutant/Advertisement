@@ -5,7 +5,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.ost.marketplace.services.i18n.I18nKey;
 import org.ost.marketplace.services.i18n.I18nService;
-import org.ost.orchestrator.services.AccessDeniedException;
+import org.ost.orchestrator.exception.AccessDeniedException;
 import org.ost.platform.core.LastAdministratorException;
 import org.ost.platform.core.StaleWriteException;
 import org.ost.platform.core.TooManyAttemptsException;

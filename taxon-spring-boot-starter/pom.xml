@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Description: Taxonomy domain module — owns Taxon/TaxonTranslation/TaxonAssignment entities, repositories, and the TaxonPort implementation. -->
+<!-- Description: Generic taxonomy domain module — owns Taxon/TaxonTranslation/TaxonAssignment entities, repositories, and the TaxonPort implementation. -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
@@ -15,7 +15,6 @@
 
     <artifactId>taxon-spring-boot-starter</artifactId>
     <name>Taxon Spring Boot Starter</name>
-    <description>Generic taxonomy module — manages taxon types (categories, tags, etc.), translations, and assignments to entities</description>
 
     <properties>
         <architecture.boundedContext>starter</architecture.boundedContext>

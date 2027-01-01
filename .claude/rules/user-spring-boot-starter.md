@@ -20,8 +20,6 @@ see the `user-spring-boot-starter` node on the module page of
 `UserPreferencesRepository` uses raw `JdbcClient`); `UserSettingsChangedHook` implementations
 fire on settings change.
 
-**Autoconfiguration entry point:** `UserAutoConfiguration`
-
 ---
 
 ## Schema

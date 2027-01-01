@@ -84,8 +84,7 @@ rules don't already cover.
 
 Every `*.spi` interface's Javadoc is a real, machine-parsed input, not just a convention: the
 generator reads the doc block immediately preceding the `interface` declaration and shows it as
-that interface's "purpose" in the SPI Map diagram. The exact mechanical shape (annotations/blank
-lines allowed between the block and the declaration, first paragraph up to any `@`-tag) is already
+that interface's "purpose" in the SPI Map diagram. The exact mechanical shape is already
 declared canonically in `.claude/rules/platform-commons.md` — referenced here, not restated. This
 is the one case in this skill's domain where a multi-physical-line Javadoc block is not just
 allowed but expected: a real interface's one-paragraph purpose statement, wrapped for readability,
@@ -123,6 +122,8 @@ module depends on it.
 ```
 
 placed before the `<project>` opening tag.
+
+A module has no `<description>` element: the header is its one description.
 
 ## Liquibase changelogs — `remarks=` convention referenced, not restated
 

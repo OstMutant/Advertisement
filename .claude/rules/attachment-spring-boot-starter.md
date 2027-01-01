@@ -17,8 +17,6 @@ see the `attachment-spring-boot-starter` node on the module page of
 [`architecture-map.html`](../../docs/architecture/architecture-map.html) and in
 [`architecture-model.json`](../../docs/architecture/data/architecture-model.json), not restated here.
 
-**Autoconfiguration entry point:** `AttachmentAutoConfiguration`
-
 ---
 
 ## Schema
@@ -30,7 +28,7 @@ Tables: `attachment`, `attachment_snapshot`
 
 ## Key constraints
 
-- UI components (`AttachmentGallery`, `CardMediaLightbox`) live in `marketplace-app`.
+- UI components (`AttachmentGallery`, `MediaViewer`) live in `marketplace-app`.
 - `AttachmentPort`, `AttachmentAuditPort` live in `platform-commons` (`AttachmentAuditPort`'s call direction — see `.claude/nav/adr-index.md`).
 - UI components in marketplace-app MUST degrade gracefully via `ObjectProvider.ifAvailable()` when this starter is absent.
 - `@EnableJdbcRepositories(basePackages = "org.ost.attachment.repository")` declared in `AttachmentAutoConfiguration`.

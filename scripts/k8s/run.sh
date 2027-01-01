@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ── Header ──────────────────────────────────────────────────────────────────
-# Description: Deploys the application with PostgreSQL, SeaweedFS, the ingress controller, metrics-server
+# Description: Deploys the application into a local Kubernetes cluster and checks it.
+#   Deploys the application with PostgreSQL, SeaweedFS, the ingress controller, metrics-server
 #   and the Headlamp web interface into the local kind cluster "advertisement", then runs the checks
 #   listed under Outputs; for verification only. Changes the application only after the database
 #   migrations succeeded, and removes unused settings and older images only after every check passed.

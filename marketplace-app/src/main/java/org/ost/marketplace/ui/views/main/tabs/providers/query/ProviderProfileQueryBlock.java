@@ -31,8 +31,6 @@ import static org.ost.marketplace.services.i18n.I18nKey.*;
 @SuppressWarnings("java:S2065") // Vaadin Component is Serializable; transient excludes non-serializable Spring proxies
 public class ProviderProfileQueryBlock extends QueryBlock<ProviderProfileFilterDto> {
 
-    private static final String DATA_TESTID = "data-testid";
-
     @Getter
     private final transient FilterProcessor<ProviderProfileFilterDto> filterProcessor;
     @Getter
@@ -50,11 +48,11 @@ public class ProviderProfileQueryBlock extends QueryBlock<ProviderProfileFilterD
     private void initLayout() {
         queryActionBlock = new QueryActionBlock(i18nService);
         addClassName("provider-profile-query-block");
+        setTestId("provider-profile-query-block");
         setVisible(false);
 
         // Promotion row
         Checkbox promotedField = new Checkbox(i18nService.get(PROVIDERS_FILTER_PROMOTED_ONLY));
-        promotedField.getElement().setAttribute(DATA_TESTID, "provider-profile-filter-promoted");
         filterRow(i18nService, i18nService.get(PROVIDERS_SORT_PROMOTED), promotedField,
                 ProviderProfileSortMeta.PROMOTED, ProviderProfileFilterMeta.PROMOTED);
 
@@ -63,16 +61,16 @@ public class ProviderProfileQueryBlock extends QueryBlock<ProviderProfileFilterD
         kindField.setPlaceholder(i18nService.get(PROVIDERS_FILTER_KIND));
         kindField.setItems(ProviderKind.values());
         kindField.setItemLabelGenerator(k -> i18nService.get(forProviderKind(k)));
-        kindField.getElement().setAttribute(DATA_TESTID, "provider-profile-filter-kind");
+        kindField.setTestId("provider-profile-filter-kind");
         filterRow(i18nService.get(PROVIDERS_FILTER_KIND), kindField, ProviderProfileFilterMeta.KINDS);
 
         // Created date row
         QueryDateTimeField createdStart = new QueryDateTimeField(
                 i18nService.get(PROVIDERS_FILTER_DATE_CREATED_START),
-                i18nService.get(PROVIDERS_FILTER_TIME_CREATED_START), false);
+                i18nService.get(PROVIDERS_FILTER_TIME_CREATED_START), false, "query-created-start");
         QueryDateTimeField createdEnd = new QueryDateTimeField(
                 i18nService.get(PROVIDERS_FILTER_DATE_CREATED_END),
-                i18nService.get(PROVIDERS_FILTER_TIME_CREATED_END), true);
+                i18nService.get(PROVIDERS_FILTER_TIME_CREATED_END), true, "query-created-end");
         filterRow(i18nService, i18nService.get(PROVIDERS_SORT_CREATED_AT), createdStart, createdEnd,
                 ProviderProfileSortMeta.CREATED_AT,
                 ProviderProfileFilterMeta.CREATED_AT_START, ProviderProfileFilterMeta.CREATED_AT_END);
@@ -80,10 +78,10 @@ public class ProviderProfileQueryBlock extends QueryBlock<ProviderProfileFilterD
         // Updated date row
         QueryDateTimeField updatedStart = new QueryDateTimeField(
                 i18nService.get(PROVIDERS_FILTER_DATE_UPDATED_START),
-                i18nService.get(PROVIDERS_FILTER_TIME_UPDATED_START), false);
+                i18nService.get(PROVIDERS_FILTER_TIME_UPDATED_START), false, "query-updated-start");
         QueryDateTimeField updatedEnd = new QueryDateTimeField(
                 i18nService.get(PROVIDERS_FILTER_DATE_UPDATED_END),
-                i18nService.get(PROVIDERS_FILTER_TIME_UPDATED_END), true);
+                i18nService.get(PROVIDERS_FILTER_TIME_UPDATED_END), true, "query-updated-end");
         filterRow(i18nService, i18nService.get(PROVIDERS_SORT_UPDATED_AT), updatedStart, updatedEnd,
                 ProviderProfileSortMeta.UPDATED_AT,
                 ProviderProfileFilterMeta.UPDATED_AT_START, ProviderProfileFilterMeta.UPDATED_AT_END);
@@ -93,7 +91,7 @@ public class ProviderProfileQueryBlock extends QueryBlock<ProviderProfileFilterD
             MultiSelectComboBox<TaxonDto> categoriesField = new MultiSelectComboBox<>();
             categoriesField.setPlaceholder(i18nService.get(PROVIDERS_FILTER_CATEGORIES));
             categoriesField.setItemLabelGenerator(TaxonDto::getName);
-            categoriesField.getElement().setAttribute(DATA_TESTID, "provider-profile-filter-categories");
+            categoriesField.setTestId("provider-profile-filter-categories");
             categoriesField.setItems(taxonCatalogService.getAllByType(TaxonType.CATEGORY, localeProvider.getCurrentLocale()));
             filterRow(i18nService.get(PROVIDERS_FILTER_CATEGORIES), categoriesField, ProviderProfileFilterMeta.CATEGORY_IDS);
 
@@ -102,7 +100,7 @@ public class ProviderProfileQueryBlock extends QueryBlock<ProviderProfileFilterD
             cityField.setPlaceholder(i18nService.get(PROVIDERS_FILTER_CITY));
             cityField.setItemLabelGenerator(TaxonDto::getName);
             cityField.setClearButtonVisible(true);
-            cityField.getElement().setAttribute(DATA_TESTID, "provider-profile-filter-city");
+            cityField.setTestId("provider-profile-filter-city");
             cityField.setItems(taxonCatalogService.getAllByType(TaxonType.CITY, localeProvider.getCurrentLocale()));
             filterRow(i18nService.get(PROVIDERS_FILTER_CITY), cityField, ProviderProfileFilterMeta.CITY_TAXON_ID);
         }

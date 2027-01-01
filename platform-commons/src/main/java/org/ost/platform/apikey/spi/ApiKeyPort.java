@@ -19,6 +19,8 @@ public interface ApiKeyPort {
     /** Returns the actor's keys; revoked keys are included only when {@code includeRevoked} is true. */
     List<ApiKeySummaryDto> listForActor(@NonNull Long actorId, boolean includeRevoked);
 
+    /** Revokes the actor's key; an unknown key or one of another actor throws {@code NoSuchElementException}, an already
+     *  revoked one {@code ApiKeyAlreadyRevokedException}. */
     void revoke(@NonNull Long actorId, @NonNull Long keyId);
 
     void deleteAllForActor(@NonNull Long actorId);

@@ -6,7 +6,7 @@
 
 **Status:** Accepted
 
-**Applied:** 1
+**Applied:** 2
 
 **Context:** A page of taxons sorted by name showed names in the locale of the user while the order came from the English name alone. The database default collation does not fix it: the `postgres:18-alpine` image (musl) orders Cyrillic by code point, so `Є`, `І`, `Ї` come before `А` and `Ґ` after `Я` (checked on the image of `.env`). The shown name already falls back from the requested language to the default language and then to any translation.
 

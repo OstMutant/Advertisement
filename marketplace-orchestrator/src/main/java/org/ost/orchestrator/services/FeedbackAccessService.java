@@ -86,8 +86,18 @@ public class FeedbackAccessService {
         return feedbackPortFactory.findIfAvailable().flatMap(port -> port.findFeedbackById(feedbackId));
     }
 
+    /** The lookup of a write path: without the feedback starter it fails as unavailable instead of answering empty. */
+    public Optional<FeedbackDto> findFeedbackByIdForWrite(@NonNull Long feedbackId) {
+        return feedbackPortFactory.get().findFeedbackById(feedbackId);
+    }
+
     public Optional<FeedbackCommentDto> findCommentByFeedback(@NonNull Long feedbackId) {
         return feedbackPortFactory.findIfAvailable().flatMap(port -> port.findCommentByFeedback(feedbackId));
+    }
+
+    /** The lookup of a write path: without the feedback starter it fails as unavailable instead of answering empty. */
+    public Optional<FeedbackCommentDto> findCommentByFeedbackForWrite(@NonNull Long feedbackId) {
+        return feedbackPortFactory.get().findCommentByFeedback(feedbackId);
     }
 
     public Map<Long, FeedbackCommentDto> findCommentsByFeedbackIds(@NonNull Collection<Long> feedbackIds) {
@@ -96,6 +106,11 @@ public class FeedbackAccessService {
 
     public Optional<FeedbackCommentDto> findCommentById(@NonNull Long commentId) {
         return feedbackPortFactory.findIfAvailable().flatMap(port -> port.findCommentById(commentId));
+    }
+
+    /** The lookup of a write path: without the feedback starter it fails as unavailable instead of answering empty. */
+    public Optional<FeedbackCommentDto> findCommentByIdForWrite(@NonNull Long commentId) {
+        return feedbackPortFactory.get().findCommentById(commentId);
     }
 
     public FeedbackCommentDto saveComment(@NonNull FeedbackCommentSaveDto dto, SqlPredicate entityExists) {
@@ -154,7 +169,7 @@ public class FeedbackAccessService {
         Set<Long> authorIds = items.stream().map(ModerationQueueItemDto::getAuthorId).collect(Collectors.toSet());
         Map<Long, String> names = authorIds.isEmpty() ? Map.of() : resolveAuthorNames(authorIds);
         List<ModerationQueueItemDto> enriched = items.stream()
-                .map(item -> item.toBuilder().authorName(names.getOrDefault(item.getAuthorId(), String.valueOf(item.getAuthorId()))).build())
+                .map(item -> item.toBuilder().authorName(names.get(item.getAuthorId())).build())
                 .toList();
         int total = feedbackPortFactory.findIfAvailable().map(port -> port.countModerationQueue(filter)).orElse(0);
         return new ModerationQueuePage(enriched, total);

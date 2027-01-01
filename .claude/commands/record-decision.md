@@ -1,3 +1,9 @@
+---
+metadata:
+  good_for: 'Decisions that are expensive to reverse or constrain later work.'
+  not_good_for: 'Bug fixes, layout tweaks and self-evident changes; a commit message suffices.'
+---
+
 Create, change or retire a decision record in the appropriate DECISIONS.md file.
 
 Usage: /record-decision [new|change|retire] <module> — <title, or ADR-NNN and what changed>
@@ -5,7 +11,7 @@ Default mode: `new`.
 Example: /record-decision platform-commons — Split audit.api from audit.spi
 Example: /record-decision change platform-commons — ADR-NNN now splits audit.api from audit.spi by contract
 
-The `DECISIONS.md` of the module or tooling folder concerned: list them with `find . -maxdepth 4 -iname DECISIONS.md -not -path '*/node_modules/*' -not -path '*/target/*'`; modules without their own file are named in the root `CLAUDE.md` "Architectural Decisions Log".
+The `DECISIONS.md` of the module or tooling folder concerned: list them with `find . -maxdepth 4 -iname DECISIONS.md -not -path '*/node_modules/*' -not -path '*/target/*'`; modules without their own file are listed under "Pointer-only files" in `.claude/nav/adr-index.md`.
 
 ## Before writing
 
@@ -27,8 +33,8 @@ gate fails, stop and tell the user a commit message is enough.
    will not appear in `.claude/nav/adr-index.md`
 4. Present the draft and wait for confirmation before writing
 5. Insert the new entry at the top of the file, after the `# ...` heading, before existing entries
-6. Append the new `ADR-NNN (module)` key to the `adrs_referenced:` line of the current task's
-   `## Operational notes` (replace `none`; skip only when no task file is in play)
+6. Append the new `ADR-NNN (module)` key, followed by the word `new`, to the `adrs_referenced:` line of the current
+   task's `## Operational notes` (replace `none`; skip only when no task file is in play)
 7. Regenerate `.claude/nav/adr-index.md`: `bash .claude/nav/scripts/generate-adr-index.sh` — mandatory, same
    change, not a follow-up (see `.claude/nav/README.md`)
 
@@ -41,7 +47,7 @@ gate fails, stop and tell the user a commit message is enough.
    for confirmation
 5. After confirmation rewrite the main text in place, set `Changed` to today, append the `History`
    line
-6. Append the key to the `adrs_referenced:` line as in `new` step 6
+6. Append the key to the `adrs_referenced:` line, without `new`, unless the line holds it already
 7. Regenerate `.claude/nav/adr-index.md`: `bash .claude/nav/scripts/generate-adr-index.sh` — mandatory
 
 ## Procedure `retire`

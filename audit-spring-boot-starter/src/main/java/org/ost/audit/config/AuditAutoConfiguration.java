@@ -4,7 +4,6 @@ import liquibase.integration.spring.SpringLiquibase;
 import org.ost.platform.audit.spi.AuditDomainHook;
 import org.ost.platform.audit.spi.AuditPort;
 import org.ost.platform.core.config.CleanupProperties;
-import org.ost.platform.core.spi.CurrentActorHook;
 import org.ost.audit.services.AuditCleanupService;
 import org.ost.audit.services.AuditReadService;
 import org.ost.audit.services.DefaultAuditPort;
@@ -69,10 +68,9 @@ public class AuditAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(AuditPort.class)
     DefaultAuditPort defaultAuditPort(AuditLogRepository auditLogRepository,
-                                      CurrentActorHook currentActorHook,
                                       AuditDomainHook auditDomainHook,
                                       AuditReadService auditReadService) {
-        return new DefaultAuditPort(auditLogRepository, currentActorHook, auditDomainHook, auditReadService);
+        return new DefaultAuditPort(auditLogRepository, auditDomainHook, auditReadService);
     }
 
     @Bean @ConditionalOnMissingBean

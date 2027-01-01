@@ -15,7 +15,6 @@
 
     <artifactId>feedback-spring-boot-starter</artifactId>
     <name>Feedback Spring Boot Starter</name>
-    <description>Feedback domain module — owns Feedback/FeedbackAggregate entities, repositories, and FeedbackPort implementation</description>
 
     <properties>
         <architecture.boundedContext>starter</architecture.boundedContext>

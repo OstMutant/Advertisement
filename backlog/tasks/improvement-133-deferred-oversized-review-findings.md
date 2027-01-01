@@ -302,22 +302,6 @@ WebKit-based diagnostic script (not part of the main spec suite), or direct user
 (screen recording, or exact OS/browser/input-device details) of whether the applied
 `overscroll-behavior-y` fix actually resolved what they were seeing.
 
-### 27. One Playwright test extended via `test.setTimeout()` instead of being split into smaller tests (found during improvement-203, 2026-10-09)
-
-A new scroll/pagination scenario in `04-provider-profile-flow.spec.js` legitimately needs 7+ full
-login/logout cycles (4 reviewers leaving feedback, the owner replying to all 4, a reporter flagging
-7 items, a moderator reviewing the queue) in one `test(...)` block, pushing it over the default 60s
-per-test budget under normal environment load. Fixed by raising that one test's own budget via
-`test.setTimeout(3 * 60 * 1000)`, matching an existing precedent already used elsewhere in the
-suite (`06-seed-filter-sort-pagination.spec.js`) for similarly long scenarios — not a violation of
-this project's "no `waitForTimeout()`" rule (that rule targets fixed in-test sleeps, a different
-mechanism from a test's own overall time budget). Left unexplored: whether splitting this scenario
-into several smaller, independent tests (e.g. one for the feedback/reply setup, one for the
-flagging, one for the moderation-queue view) would be the more maintainable fix instead of
-accommodating a long test with a longer clock — each smaller test would stay within the default
-budget on its own and isolate failures to a narrower step, at the cost of re-doing the login setup
-per test instead of sharing it across one continuous scenario.
-
 ### 28. `feedback-spring-boot-starter`'s `01-feedback-schema` changeset mutated in place across 3 commits instead of adding new changesets (found during improvement-203 CI verification, 2026-10-10)
 
 `feedback-spring-boot-starter/src/main/resources/db/feedback-changelog/changes/01-feedback-schema.xml`
@@ -505,13 +489,6 @@ its canonical home before the block is shortened.
 
 Why deferred: the change that surfaced it touched only the file-order list. Priority: lowest. Size: small.
 
-### 51. A browser-test flow that nothing calls (found during a documentation sync, 2026-11-29)
-
-`runCreateCityFlow` in `playwright/e2e/_flows/city.flow.js` is exported and used nowhere else; remove it or
-give it a caller.
-
-Why deferred: test code outside the change that surfaced it. Priority: lowest. Size: small.
-
 ### 52. A history restore of an advertisement can silently keep the current photos (found while planning the restore of deleted advertisements, 2026-12-11)
 
 The attachment cleanup erases gallery snapshots by their own age (the retention period), not by the age of
@@ -522,7 +499,34 @@ with no message. Seen in the code, not reproduced.
 Why deferred: it belongs to the history restore, which the change that surfaced it does not touch; the fix
 needs a decision (keep a snapshot while a history entry refers to it, or tell the user). Priority: low. Size: medium.
 
+### 53. The URL client lookup caches refusals and unreachable addresses, which the client ID metadata document draft forbids (found during improvement-280, 2026-12-18)
+
+`CimdRegisteredClientRepository` remembers a refused document and an unreachable address for a minute
+(`refused`, `unreachable`). Section 6.2 of draft-ietf-oauth-client-id-metadata-document-03 says the
+authorization server MUST NOT cache error responses nor invalid or malformed documents, and allows rate
+limiting instead; the per-address fetch limit already exists. Removing the two caches changes the
+auth module rule that a refused document is not fetched again for a minute and the tests
+`refusedDocumentIsNotFetchedAgainWithinTheWindow`, `unreachableDocumentIsNotFetchedAgainWithinTheWindow` and
+`goneDocumentIsNotFetchedAgainWithinTheWindow`, and it lets each repeated request take a fetch permit again.
+
+Why deferred: the change that surfaced it only bounded the length of a client id before it reaches the caches;
+dropping the caches is a design decision about repeated fetches against the draft. Priority: low. Size: medium.
+
 Related: [improvement-276](improvement-276-stale-lists-after-changes-by-other-users.md) (restore of deleted entries, "already restored" messages).
+
+### 54. A name made only of non-breaking spaces is accepted everywhere (found during improvement-280, 2026-12-20)
+
+`@NotBlank`, `isBlank()` and `strip()` all use Java's meaning of whitespace, which leaves out U+00A0,
+U+2007 and U+202F, so a name or title made only of them is stored and shown as empty.
+
+Why deferred: whether any invisible text counts as blank is a product decision. Priority: low. Size: small.
+
+### 55. A provider profile preview loading while its user is saved can keep the old name (found during improvement-280, 2026-12-20)
+
+`PublicContentCacheConfig` drops the whole `providerProfileOgCache` on a user change, which does not
+cover an entry that is still loading; the old name can then be served until the entry expires (5 minutes).
+
+Why deferred: an older behaviour with a short life; not verified by a test. Priority: low. Size: small.
 
 ## Operational notes
 - token_cost_review: n/a

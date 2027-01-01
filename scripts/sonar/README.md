@@ -20,18 +20,26 @@ flowchart TD
     C --> D{"image<br/>changed?"}
     D -->|yes| D1[recreate] --> E
     D -->|no| E{"DB migration<br/>NOT_SUPPORTED?"}
-    E -->|yes| E1[wipe volumes] --> F2
-    E -->|no| F2[".sonar-token"]
+    E -->|yes| E1[wipe volumes] --> W
+    E -->|no| W{"server UP<br/>within the limit?"}
+    W -->|no| W1[exit non-zero]
+    W -->|yes| F2[".sonar-token"]
     F2 --> G{"token file missing<br/>or token invalid?"}
     G -->|yes| G1["regenerate token into .sonar-token"] --> I
     G -->|no| I{"scanner container<br/>stale or not running?"}
     I -->|yes| I1[recreate scanner container] --> J
     I -->|no| J{"SONAR_JACOCO_FROM<br/>set?"}
-    J -->|no| J1["build-and-test.sh<br/>--unit --integration"] --> K
-    J -->|yes| K["copy sources + target/classes into the scanner container,<br/>carry JaCoCo XML (from this run or the named test-report folders)"]
+    J -->|no| R{"reuse allowed and stored full run<br/>built from the current sources?"}
+    R -->|no| J1["build-and-test.sh<br/>--unit --integration"] --> K
+    R -->|yes| K
+    J -->|yes| K["copy sources + classes into the scanner container,<br/>carry JaCoCo XML (from this run, the stored one or the named test-report folders)"]
     K --> L["scanner runs,<br/>waits for the quality gate"]
-    L --> M[HTML report generated]
-    M --> N{"gate failed and<br/>--no-gate not set?"}
+    L --> L1{"scanner failed without<br/>a gate result?"}
+    L1 -->|yes| L2[exit non-zero, no report]
+    L1 -->|no| M{"issues fetched<br/>for the report?"}
+    M -->|no| M1[exit non-zero]
+    M -->|yes| M2[HTML report generated]
+    M2 --> N{"gate failed and<br/>--no-gate not set?"}
     N -->|yes| N1[exit non-zero]
     N -->|no| Z["analysis uploaded + report generated"]
 ```

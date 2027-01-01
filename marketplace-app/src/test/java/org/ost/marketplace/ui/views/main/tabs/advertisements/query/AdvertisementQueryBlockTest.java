@@ -70,6 +70,9 @@ class AdvertisementQueryBlockTest {
                 .map(c -> c.getElement().getAttribute("data-testid")))
                 .contains("advertisement-filter-categories");
         assertThat(descendants(block).filter(ComboBox.class::isInstance)).hasSize(1);
+        assertThat(descendants(block).filter(ComboBox.class::isInstance)
+                .map(c -> c.getElement().getAttribute("data-testid")))
+                .containsExactly("advertisement-filter-city");
         verify(taxonCatalogService).getAllByType(TaxonType.CATEGORY, Locale.ENGLISH);
         verify(taxonCatalogService).getAllByType(TaxonType.CITY, Locale.ENGLISH);
     }

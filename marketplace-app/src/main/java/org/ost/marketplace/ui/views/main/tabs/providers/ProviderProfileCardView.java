@@ -3,6 +3,7 @@ package org.ost.marketplace.ui.views.main.tabs.providers;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H3;
+import com.vaadin.flow.component.html.NativeButton;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
@@ -40,9 +41,6 @@ import static org.ost.marketplace.services.i18n.I18nKey.*;
 public class ProviderProfileCardView extends HorizontalLayout
         implements Configurable<ProviderProfileCardView, ProviderProfileCardView.Parameters>, I18nParams, Initialization<ProviderProfileCardView> {
 
-    private static final String CLICK_EVENT = "click";
-    private static final String DATA_TESTID = "data-testid";
-
     /** All three fields are @NonNull, so the card is never built without its profile or its list-change and close callbacks. */
     @Value @lombok.Builder
     public static class Parameters {
@@ -64,6 +62,7 @@ public class ProviderProfileCardView extends HorizontalLayout
     @PostConstruct
     public ProviderProfileCardView init() {
         addClassName("provider-profile-card");
+        setTestId("provider-profile-card");
         return this;
     }
 
@@ -73,11 +72,7 @@ public class ProviderProfileCardView extends HorizontalLayout
         Runnable            onListChanged = p.getOnListChanged();
         Runnable            onClosed      = p.getOnClosed();
 
-        getElement().addEventListener(CLICK_EVENT, _ -> overlay.openForView(profile, onListChanged, onClosed));
         getElement().setAttribute("data-provider-id", String.valueOf(profile.getId()));
-        getElement().setAttribute("tabindex", "0");
-        getElement().addEventListener("keydown", _ -> overlay.openForView(profile, onListChanged, onClosed))
-                .setFilter("event.key === 'Enter' || event.key === ' '");
         addClassName("provider-profile-card--" + profile.getKind().name().toLowerCase());
 
         add(createContent(profile, onListChanged, onClosed));
@@ -93,7 +88,7 @@ public class ProviderProfileCardView extends HorizontalLayout
         bottom.setAlignItems(Alignment.END);
         bottom.setJustifyContentMode(JustifyContentMode.BETWEEN);
 
-        VerticalLayout content = new VerticalLayout(createTitle(profile), createAbout(profile), spacer);
+        VerticalLayout content = new VerticalLayout(createTitle(profile, onListChanged, onClosed), createAbout(profile), spacer);
         content.addClassName("provider-profile-card-content");
         content.setPadding(false);
         content.setSpacing(false);
@@ -112,10 +107,12 @@ public class ProviderProfileCardView extends HorizontalLayout
         return metaPanelFactory.build(EntityMetaPanel.Parameters.card(profile.getCreatedAt(), profile.getUpdatedAt()));
     }
 
-    private H3 createTitle(ProviderProfileDto profile) {
-        H3 title = new H3(profile.getActorName() != null ? profile.getActorName() : getValue(forProviderKind(profile.getKind())));
+    private H3 createTitle(ProviderProfileDto profile, Runnable onListChanged, Runnable onClosed) {
+        String text = profile.getActorName() != null ? profile.getActorName() : getValue(forProviderKind(profile.getKind()));
+        NativeButton open = new NativeButton(text, _ -> overlay.openForView(profile, onListChanged, onClosed));
+        open.addClassName("provider-profile-title-button");
+        H3 title = new H3(open);
         title.addClassName("provider-profile-card-title");
-        title.getElement().setAttribute(DATA_TESTID, "provider-profile-card-title");
         return title;
     }
 
@@ -124,6 +121,7 @@ public class ProviderProfileCardView extends HorizontalLayout
         Div about = new Div();
         about.addClassName("provider-profile-card-about");
         about.addClassName("provider-profile-card-about--truncated");
+        about.setTestId("provider-profile-card-about");
         about.setText(text.isBlank() ? getValue(PROVIDERS_CARD_ABOUT_EMPTY) : text);
 
         Div wrapper = new Div(about);
@@ -143,7 +141,7 @@ public class ProviderProfileCardView extends HorizontalLayout
     private Span createPromotionBadge(ProviderProfileDto profile) {
         Span badge = new Span(getValue(forPromotionReason(profile.getPromotionReason())));
         badge.addClassName("provider-profile-promotion-badge");
-        badge.getElement().setAttribute(DATA_TESTID, "provider-profile-promotion-badge");
+        badge.setTestId("provider-profile-promotion-badge");
         return badge;
     }
 

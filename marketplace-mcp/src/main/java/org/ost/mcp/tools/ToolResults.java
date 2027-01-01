@@ -29,6 +29,7 @@ public class ToolResults {
                 .build();
     }
 
+    /** A failed answer becomes an error result; otherwise the items with totalCount and hasMore from the headers, and the next page number. */
     public CallToolResult paged(@NonNull RestAnswer answer, int page) {
         if (!answer.isSuccess()) {
             return error(answer);

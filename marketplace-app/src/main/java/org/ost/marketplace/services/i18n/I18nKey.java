@@ -295,6 +295,8 @@ public enum I18nKey {
     ADVERTISEMENT_CARD_BUTTON_EDIT("advertisement.card.button.edit"),
     ADVERTISEMENT_CARD_BUTTON_DELETE("advertisement.card.button.delete"),
     ADVERTISEMENT_CARD_BUTTON_SHARE("advertisement.card.button.share"),
+    ADVERTISEMENT_CARD_THUMBNAIL_OPEN("advertisement.card.thumbnail.open"),
+    ADVERTISEMENT_CARD_THUMBNAIL_COUNT("advertisement.card.thumbnail.count"),
     ADVERTISEMENT_CARD_NOTIFICATION_MEDIA_UNAVAILABLE("advertisement.card.notification.media.unavailable"),
     ADVERTISEMENT_CARD_NOTIFICATION_LINK_COPIED("advertisement.card.notification.link.copied"),
 
@@ -305,16 +307,27 @@ public enum I18nKey {
     // === Attachment Gallery ===
     ATTACHMENT_GALLERY_TITLE("attachment.gallery.title"),
     ATTACHMENT_GALLERY_EMPTY("attachment.gallery.empty"),
+    ATTACHMENT_GALLERY_EMPTY_HINT("attachment.gallery.empty.hint"),
+    ATTACHMENT_GALLERY_COUNT("attachment.gallery.count"),
+    ATTACHMENT_GALLERY_ADD("attachment.gallery.add"),
     ATTACHMENT_GALLERY_UPLOAD_ERROR("attachment.gallery.upload.error"),
     ATTACHMENT_GALLERY_MAX_ITEMS("attachment.gallery.max.items"),
+    ATTACHMENT_GALLERY_FILE_TOO_LARGE("attachment.gallery.file.too.large"),
+    ATTACHMENT_GALLERY_FILE_TYPE("attachment.gallery.file.type"),
     ATTACHMENT_VIDEO_PLACEHOLDER("attachment.video.placeholder"),
     ATTACHMENT_VIDEO_INVALID("attachment.video.invalid"),
     ATTACHMENT_GALLERY_VIDEO_ERROR("attachment.gallery.video.error"),
     ATTACHMENT_LIGHTBOX_CLOSE_TOOLTIP("attachment.lightbox.close.tooltip"),
     ATTACHMENT_LIGHTBOX_PREV_TOOLTIP("attachment.lightbox.prev.tooltip"),
     ATTACHMENT_LIGHTBOX_NEXT_TOOLTIP("attachment.lightbox.next.tooltip"),
+    ATTACHMENT_LIGHTBOX_TITLE("attachment.lightbox.title"),
+    ATTACHMENT_LIGHTBOX_STRIP_LABEL("attachment.lightbox.strip.label"),
     ATTACHMENT_VIDEO_ADD_TOOLTIP("attachment.video.add.tooltip"),
     ATTACHMENT_GALLERY_REMOVE_TOOLTIP("attachment.gallery.remove.tooltip"),
+    ATTACHMENT_LIGHTBOX_POSITION("attachment.lightbox.position"),
+    ATTACHMENT_LIGHTBOX_PLAY("attachment.lightbox.play"),
+    ATTACHMENT_LIGHTBOX_OPEN_EXTERNAL("attachment.lightbox.open.external"),
+    ATTACHMENT_LIGHTBOX_LOAD_ERROR("attachment.lightbox.load.error"),
 
     // === Audit ===
     AUDIT_HISTORY_EMPTY("audit.history.empty"),
@@ -332,8 +345,7 @@ public enum I18nKey {
     AUDIT_CHANGES_FIELD_CHANGED("audit.changes.field.changed"),
     AUDIT_CHANGES_MEDIA_CHANGED("audit.changes.media.changed"),
     AUDIT_VALUE_TRUNCATED("audit.value.truncated"),
-    AUDIT_CHANGES_SHOW_MORE("audit.changes.show.more"),
-    AUDIT_CHANGES_SHOW_LESS("audit.changes.show.less"),
+    AUDIT_CHANGES_VALUE_TOGGLE("audit.changes.value.toggle"),
     AUDIT_CHANGES_NO_MEDIA("audit.changes.no.media"),
 
     // Unified Actions
@@ -388,6 +400,7 @@ public enum I18nKey {
     PAGINATION_LAST("pagination.last"),
     PAGINATION_INDICATOR("pagination.indicator"),
     PAGINATION_COUNT("pagination.count"),
+    PAGINATION_COUNT_LABEL("pagination.count.label"),
 
     QUERY_STATUS_FILTERS_PREFIX("query.status.filters.prefix"),
     QUERY_STATUS_FILTERS_NONE("query.status.filters.none"),
@@ -404,6 +417,7 @@ public enum I18nKey {
 
     LOCALE_ENGLISH("locale.english"),
     LOCALE_UKRAINIAN("locale.ukrainian"),
+    LOCALE_SELECTOR_LABEL("locale.selector.label"),
 
     // === Overlay Dirty Guard ===
     OVERLAY_UNSAVED_TITLE("overlay.unsaved.title"),
@@ -413,6 +427,10 @@ public enum I18nKey {
 
     // === Overlay Breadcrumb ===
     OVERLAY_BREADCRUMB_VIEW("overlay.breadcrumb.view"),
+    OVERLAY_BREADCRUMB_LABEL("overlay.breadcrumb.label"),
+
+    // === Overlay Header Buttons ===
+    OVERLAY_BUTTON_CLOSE("overlay.button.close"),
 
     // === Overlay Post-Save Refetch ===
     OVERLAY_POST_SAVE_REFRESH_FAILED("overlay.postSave.refreshFailed"),
@@ -584,12 +602,14 @@ public enum I18nKey {
     FEEDBACK_AGGREGATE_COUNT("feedback.aggregate.count"),
     FEEDBACK_AGGREGATE_COUNT_TITLE("feedback.aggregate.count.title"),
     FEEDBACK_EMPTY("feedback.empty"),
+    FEEDBACK_AUTHOR_UNKNOWN("feedback.author.unknown"),
     FEEDBACK_FORM_BUTTON_SUBMIT("feedback.form.button.submit"),
     FEEDBACK_FORM_BUTTON_ADD("feedback.form.button.add"),
     FEEDBACK_FORM_BUTTON_EDIT("feedback.form.button.edit"),
     FEEDBACK_FORM_BUTTON_DISCARD("feedback.form.button.discard"),
     FEEDBACK_FORM_BUTTON_CLOSE("feedback.form.button.close"),
     FEEDBACK_FORM_FIELD_RATING("feedback.form.field.rating"),
+    FEEDBACK_FORM_RATING_STAR("feedback.form.rating.star"),
     FEEDBACK_FORM_FIELD_TEXT("feedback.form.field.text"),
     FEEDBACK_NOTIFICATION_SAVED("feedback.notification.saved"),
     FEEDBACK_COMMENT_FIELD_TEXT("feedback.comment.field.text"),

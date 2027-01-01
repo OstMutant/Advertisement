@@ -2,6 +2,7 @@ package org.ost.orchestrator.services;
 
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
+import org.ost.orchestrator.cache.PublicContentCacheInvalidator;
 import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
 import org.ost.platform.attachment.dto.AttachmentItemDto;
 import org.ost.platform.attachment.model.AttachmentLimits;
@@ -14,7 +15,7 @@ import java.io.InputStream;
 import java.util.List;
 import java.util.NoSuchElementException;
 
-/** Adds, lists and removes an advertisement's photos and video links for a signed-in caller with the same rules as the gallery in the edit form, and records every change on the advertisement's history. */
+/** Adds, lists and removes an advertisement's photos and video links for REST callers with the same rules as the gallery in the edit form, and records every change on the advertisement's history. */
 @Service
 @RequiredArgsConstructor
 public class AdvertisementMediaService {
@@ -25,6 +26,7 @@ public class AdvertisementMediaService {
     private final AuthorizationService authorizationService;
     private final TransactionTemplate tx;
     private final StorageOrphanWarning storageOrphanWarning;
+    private final PublicContentCacheInvalidator publicContentCacheInvalidator;
 
     public List<AttachmentItemDto> list(@NonNull Long adId) {
         requireExists(adId);
@@ -44,31 +46,35 @@ public class AdvertisementMediaService {
                 throw new IllegalArgumentException("A file may be at most %d MB".formatted(AttachmentLimits.MAX_FILE_SIZE / (1024 * 1024)));
             }
         });
-        return tx.execute(status -> {
+        List<AttachmentItemDto> saved = tx.execute(status -> {
             storageOrphanWarning.registerOnRollback(new EntityRef(EntityType.ADVERTISEMENT, adId));
-            List<AttachmentItemDto> saved = items.stream()
+            List<AttachmentItemDto> written = items.stream()
                     .map(item -> attachmentMediaService.uploadWithoutSnapshot(EntityType.ADVERTISEMENT, adId, item.filename(), item.content(),
                             item.contentLength(), item.contentType()))
                     .toList();
             attachmentMediaService.captureSnapshot(EntityType.ADVERTISEMENT, adId);
             advertisementSaveService.recordMediaChange(adId, actingUserId);
-            return saved;
+            return written;
         });
+        publicContentCacheInvalidator.changed(new EntityRef(EntityType.ADVERTISEMENT, adId));
+        return saved;
     }
 
     public AttachmentItemDto addVideo(@NonNull Long actingUserId, @NonNull Long adId, @NonNull String url) {
         requireCanEdit(actingUserId, adId);
         requireRoomFor(adId, 1);
-        return tx.execute(status -> {
-            AttachmentItemDto saved = attachmentMediaService.addVideo(EntityType.ADVERTISEMENT, adId, url);
+        AttachmentItemDto saved = tx.execute(status -> {
+            AttachmentItemDto added = attachmentMediaService.addVideo(EntityType.ADVERTISEMENT, adId, url);
             advertisementSaveService.recordMediaChange(adId, actingUserId);
-            return saved;
+            return added;
         });
+        publicContentCacheInvalidator.changed(new EntityRef(EntityType.ADVERTISEMENT, adId));
+        return saved;
     }
 
     public void delete(@NonNull Long actingUserId, @NonNull Long adId, @NonNull Long attachmentId) {
         requireCanEdit(actingUserId, adId);
-        boolean belongs = attachmentMediaService.getByEntityId(EntityType.ADVERTISEMENT, adId).stream()
+        boolean belongs = attachmentMediaService.getByEntityIdForWrite(EntityType.ADVERTISEMENT, adId).stream()
                 .anyMatch(item -> item.id().equals(attachmentId));
         if (!belongs) {
             throw new NoSuchElementException("Attachment " + attachmentId + " not found on advertisement " + adId);
@@ -78,15 +84,20 @@ public class AdvertisementMediaService {
             attachmentMediaService.captureSnapshot(EntityType.ADVERTISEMENT, adId);
             advertisementSaveService.recordMediaChange(adId, actingUserId);
         });
+        publicContentCacheInvalidator.changed(new EntityRef(EntityType.ADVERTISEMENT, adId));
     }
 
-    private AdvertisementInfoDto requireExists(Long adId) {
-        return advertisementReadService.findById(adId)
-                .orElseThrow(() -> new NoSuchElementException("Advertisement " + adId + " not found"));
+    private void requireExists(Long adId) {
+        advertisementReadService.findById(adId).orElseThrow(() -> notFound(adId));
     }
 
     private void requireCanEdit(Long actingUserId, Long adId) {
-        authorizationService.requireCanOperate(actingUserId, requireExists(adId).getOwnerUserId());
+        AdvertisementInfoDto ad = advertisementReadService.findByIdForWrite(adId).orElseThrow(() -> notFound(adId));
+        authorizationService.requireCanOperate(actingUserId, ad.getOwnerUserId());
+    }
+
+    private static NoSuchElementException notFound(Long adId) {
+        return new NoSuchElementException("Advertisement " + adId + " not found");
     }
 
     private void requireRoomFor(Long adId, int newItems) {

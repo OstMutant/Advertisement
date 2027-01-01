@@ -14,7 +14,7 @@ import org.ost.platform.user.dto.UserDto;
 import org.ost.platform.user.dto.UserFilterDto;
 import org.ost.platform.user.dto.UserSettingsDto;
 import org.ost.marketplace.services.security.AccessEvaluator;
-import org.ost.orchestrator.services.AccessDeniedException;
+import org.ost.orchestrator.exception.AccessDeniedException;
 import org.ost.orchestrator.services.UserDeleteService;
 import org.ost.orchestrator.services.UserProfileService;
 import org.ost.marketplace.services.i18n.I18nService;
@@ -59,6 +59,7 @@ public class UserView extends VerticalLayout {
     @PostConstruct
     protected void init() {
         addClassName("user-list-layout");
+        setTestId("user-list");
         setWidthFull();
 
         grid = new Grid<>(UserDto.class, false);
@@ -94,12 +95,15 @@ public class UserView extends VerticalLayout {
         );
 
         settingsPaginationBinding.register(paginationBar, UserSettingsDto::getUsersPageSize, this::refresh);
-        refresh();
     }
 
     @PreDestroy
     public void destroy() {
         settingsPaginationBinding.unregister();
+    }
+
+    public void refreshOnTabSelect() {
+        refresh();
     }
 
     private void refresh() {

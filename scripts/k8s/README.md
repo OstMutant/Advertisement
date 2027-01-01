@@ -37,13 +37,13 @@ with its own database and storage. Addresses: [`INFRASTRUCTURE.md`](../../INFRAS
 ## Browser tests against the cluster
 
 ```bash
-APP_URL=http://localhost:8091 APP_CONTAINER=advertisement-control-plane DB_PORT=1 \
+APP_URL=http://localhost:8091 APP_CONTAINER=advertisement-control-plane \
   bash scripts/playwright.sh e2e --full --ux
 ```
 
 `APP_CONTAINER` names the node container, which passes the runner's check for a running
-application. `DB_PORT=1` matches no container, so the runner skips its database reset and prints a
-warning: the cluster database keeps its data between runs.
+application. The cluster database keeps its data between runs; `--reset-db-schema` is not passed
+here, since it resets the database published on `DB_PORT` (the Compose database), not the cluster's.
 
 The run writes the same report and run log as a run against Docker Compose (see the `Outputs` of
 [`playwright/run.sh`](../../playwright/run.sh)), so each run overwrites the previous one. Both use

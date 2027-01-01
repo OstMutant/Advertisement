@@ -14,10 +14,12 @@
 
 ---
 
-## ADR-010: JaCoCo coverage wired reactor-wide; `sonar.sh` now runs real tests, not `--no-unit --no-integration`
-**Status:** Accepted -- with `SONAR_JACOCO_FROM` set the tests are skipped and reports imported (see ADR-016 in `scripts/ci`)
+## ADR-010: JaCoCo coverage wired reactor-wide; Sonar takes coverage only from real test runs
+**Status:** Accepted
 
-**Verified:** 2026-11-15
+**Changed:** 2026-12-30
+
+**Verified:** 2026-12-27
 
 **Context:** `new_coverage` always read `0.0%` on every quality-gate run regardless of real test
 quality — no JaCoCo agent was ever attached to any test JVM, so Sonar never received coverage data
@@ -25,28 +27,33 @@ for any module. Two compounding causes: (1) no `jacoco-maven-plugin` anywhere in
 (2) `scripts/sonar/run.sh` built the reactor via `build-and-test.sh --no-unit --no-integration`
 (deliberately skipping tests for scan speed), so even a JaCoCo agent would have had nothing to
 record. This project's own test-placement convention (see `.claude/rules/integration-tests.md`)
-adds a real wrinkle: the 7 domain starters carry no test code of their own — their repository
+adds a real wrinkle: the domain starters carry no repository tests of their own — their repository
 coverage only exists via `integration-tests`' Testcontainers-based tests — so a naive per-module
 `jacoco:report` would report `0%` for every starter regardless of real coverage, since `report`
 only attributes exec hits to classes present in the *same* module's own `target/classes`.
 
-**Decision:** `jacoco-maven-plugin` (0.8.16; 0.8.14 was the first version with official Java 25 support) added
-to root `pom.xml`'s `<build><plugins>` (inherited reactor-wide, not `pluginManagement` — every
-module needs it applied, none opts in individually), `prepare-agent` + `report` bound to the `test`
-phase. `integration-tests/pom.xml` additionally runs `report-aggregate` instead of plain `report` —
-it already reactor-depends on every domain starter plus `platform-commons`, exactly what
-`report-aggregate` needs to attribute its own exec data back to those starters' real classes.
-`build-and-test.sh` copies both report shapes (4 per-module reports + 1 aggregate) into
-`$REPORTS_DIR/jacoco/`. `scripts/sonar/run.sh` now invokes `build-and-test.sh --unit --integration`
-(not `--no-unit --no-integration`) — coverage data doesn't exist until tests actually run, so a
-scan this deliberately skipped tests for speed could never carry real numbers; a sonar run is now
-noticeably slower, an accepted trade-off since a scan with no real test execution can't report real
-coverage. `sonar.coverage.jacoco.xmlReportPaths` in `sonar-project.properties` lists all 5 report
-paths (Sonar's XML importer safely merges overlapping coverage per file+line when a class appears
-in more than one report). `sonar.coverage.exclusions` widened from the narrow
-`ui/query/elements/**` carve-out to the whole `marketplace-app/.../ui/**` tree — the Vaadin UI
-layer is deliberately verified via Playwright, never JUnit, so it should never count against the
-coverage threshold in the first place.
+**Decision:** `jacoco-maven-plugin` (0.8.16; 0.8.14 was the first version with official Java 25
+support) added to root `pom.xml`'s `<build><plugins>` (inherited reactor-wide, not
+`pluginManagement` — every module needs it applied, none opts in individually), `prepare-agent` (at
+its default phase) and `report` (bound to `test`). The coverage of the `integration-tests` run is
+attributed to the starters it exercises by the standalone JaCoCo CLI, which the scripts give the
+exec data and each module's classes and sources. `integration-tests/pom.xml` still binds
+`report-aggregate`, but in a scoped `-pl` run that goal sees no dependency modules and produces an
+empty report. `build-and-test.sh` copies both report shapes (per-module reports and the aggregate)
+into `$REPORTS_DIR/jacoco/`. `scripts/sonar/run.sh` takes coverage only from real test runs, the
+first that applies: the finished runs `SONAR_JACOCO_FROM` names (see ADR-016 in `scripts/ci`); the
+last unfiltered unit and integration run that passed and installed its own jars (not
+`--no-install`), which `build.sh` keeps on the reports volume with its compiled classes and the hash
+of the sources it was built from, when that hash equals the current one (`SONAR_REUSE_TESTS=false`
+switches this off, as the CI does); otherwise `build-and-test.sh --unit --integration`, run by the
+scan itself (not `--no-unit --no-integration`). Coverage data does not exist until tests run, so a
+scan that skipped them for speed could never carry real numbers; a scan that has to run them is
+noticeably slower, an accepted trade-off. `sonar.coverage.jacoco.xmlReportPaths` in
+`sonar-project.properties` takes every report of that folder by one pattern (Sonar's XML importer safely merges
+overlapping coverage per file+line when a class appears in more than one report).
+`sonar.coverage.exclusions` widened from the narrow `ui/query/elements/**` carve-out to the whole
+`marketplace-app/.../ui/**` tree — the Vaadin UI layer is deliberately verified via Playwright, so
+it should never count against the coverage threshold in the first place.
 
 **This revises ADR-001's "no pom.xml changes" constraint, narrowly.** `jacoco-maven-plugin` is a
 general-purpose Java coverage tool, not Sonar-specific config — Sonar is one consumer of its
@@ -54,6 +61,14 @@ output, not the reason it exists. ADR-001's actual concern (keeping *Sonar-speci
 properties out of the shared `pom.xml`) still holds: no Sonar plugin or Sonar property was added to
 `pom.xml`, only a standard coverage instrumentation plugin every module now carries regardless of
 whether Sonar ever runs.
+
+**History:**
+- 2026-12-27: was every scan without `SONAR_JACOCO_FROM` building the reactor and running the tests itself,
+  with the starters' coverage attributed by `report-aggregate`; now the last passed run of the same sources is reused
+  and the JaCoCo CLI attributes the coverage; reason: the scan repeated a test run that had just passed (146 s with
+  reuse, 565 s without), and `report-aggregate` produced an empty report in a scoped `-pl` run.
+- 2026-12-30: was six reports named one by one; now one pattern over the report folder; reason: three modules'
+  own test reports were not imported.
 
 ---
 
@@ -63,7 +78,7 @@ whether Sonar ever runs.
 (`jacoco-maven-plugin` added to root `pom.xml`); every other decision in this entry (Docker-based
 scanner, no Sonar-specific plugin/properties in `pom.xml`) still holds.
 
-**Changed:** 2026-12-05
+**Changed:** 2026-12-27
 
 **Context:** Decided 2026-05-15. Needed a way to run SonarQube analysis against the project without
 adding dev-only infrastructure (plugins, properties) to the shared `pom.xml`.
@@ -71,26 +86,24 @@ adding dev-only infrastructure (plugins, properties) to the shared `pom.xml`.
 **Decision:** SonarQube analysis is configured entirely in `scripts/sonar/` — no plugin or
 properties added to `pom.xml`. The scanner runs in a `sonarsource/sonar-scanner-cli` container via
 `docker cp` (same pattern as Playwright). The SonarQube server runs separately in Docker
-(`scripts/sonar/docker-compose.sonar.yml`, port 9099). `scripts/sonar/run.sh` runs
-`scripts/build-and-test.sh` first (no local Java needed), which refreshes each module's
-`target/classes` into the shared `maven-cache` volume; the scanner container mounts that volume
-directly (`-v maven-cache:/root/.m2`) and copies the needed classes into its own
-`/tmp/sonar-src/<module>/target/classes` internally (container-to-container, via `docker exec`),
-referenced via `sonar.java.binaries` — SonarQube's Java sensor requires compiled bytecode
-(`AnalysisException: please provide compiled classes` otherwise; source-only analysis is not
-supported for Java projects), and this way no local compile is ever required. `run.sh` starts the
-server automatically if not running, copies source files, runs analysis, and prints the dashboard
-URL.
-```bash
-bash scripts/sonar.sh   # Linux / WSL
-scripts\sonar.bat       # Windows
-```
+(`scripts/sonar/docker-compose.sonar.yml`, port 9099). The scanner takes compiled classes inside its
+own container: from the shared `maven-cache` volume it mounts (`-v maven-cache:/root/.m2`), or from
+the reused full run on the reports volume (where classes and coverage come from: ADR-010).
+`scripts/sonar/run.sh` copies them into `/tmp/sonar-src/<module>/target/classes`, referenced via
+`sonar.java.binaries` — SonarQube's Java sensor requires compiled bytecode (`AnalysisException:
+please provide compiled classes` otherwise; source-only analysis is not supported for Java
+projects), and this way no local compile is ever required. `run.sh` starts the server automatically
+if not running, copies source files, runs analysis, and prints the dashboard URL. ```bash bash
+scripts/sonar.sh # Linux / WSL scripts\sonar.bat # Windows ```
 
 **Token:** kept in the git-ignored `scripts/sonar/.sonar-token`, created by `ensure_sonar_token` when the file is missing or
 its token no longer authenticates (local dev instance, admin:admin); `sonar-project.properties` carries no token.
 
 **History:**
 - 2026-12-05: was the token stored in the tracked `scripts/sonar/sonar-project.properties`; now the git-ignored `scripts/sonar/.sonar-token`; reason: every regeneration changed a tracked file and was committed.
+- 2026-12-27: was `run.sh`, without `SONAR_JACOCO_FROM`, running `build-and-test.sh` first and taking the classes
+  from the `maven-cache` volume; now the classes come from that volume or from the reused full run; reason: the scan
+  repeated a test run that had just passed.
 
 ---
 
@@ -112,34 +125,34 @@ code quality checks.
 
 **Status:** Accepted
 
-**Verified:** 2026-12-05
+**Changed:** 2026-12-26
+
+**Verified:** 2026-12-26
 
 **Context:** Decided 2026-07-16. The scanner invocation was piped through `tee "$LOG"` for live +
 saved output, and the script's own `EXIT_CODE=$?` was reading `tee`'s exit status (always 0), never
 the scanner's — so manually adding `-Dsonar.qualitygate.wait=true` alone would not have blocked
 anything.
 
-**Decision:** `run.sh` passes `-Dsonar.qualitygate.wait=true` to `sonar-scanner` by default — the
-scanner polls the server for the computed quality gate status after upload and the script exits
-non-zero if it's `ERROR`. `run.sh --no-gate` (forwarded through `scripts/sonar.sh`) restores the
-old informational-only behavior (always exits 0 regardless of the gate result) for a quick manual
-scan without waiting on gate computation. `scripts/ci/dagu/ci.yaml`'s `sonar` step takes the
-default (blocking) — the whole point of wiring this step into `scripts/ci.sh` was for the gate to
-actually fail a CI run, not just produce a report nobody's obligated to look at. Fixed by reading
-`${PIPESTATUS[0]}` instead of `$?`. `set -e` is also active in this script, which would otherwise
-abort mid-script on a gate failure (before the HTML report gets generated — exactly the output
-someone needs to see *why* the gate failed); handled by bracketing just the scanner pipe with
-`set +e` / `set -e`, not a trailing `|| true` on the same line (that would itself overwrite
-`PIPESTATUS` with `true`'s own exit code before it could be read, since bash treats `true` as its
-own one-command pipeline).
+**Decision:** `run.sh` always passes `-Dsonar.qualitygate.wait=true` to `sonar-scanner` (the HTML report
+needs the server's results) and exits non-zero when the gate result is `ERROR`. `run.sh --no-gate`
+(forwarded through `scripts/sonar.sh`) makes only the gate result informational. `scripts/ci/dagu/ci.yaml`'s
+`sonar` step takes the default (blocking): the gate is there to fail a CI run, not to produce a report
+nobody has to look at. The script runs with `set -euo pipefail` and an `ERR` trap, so the scanner's status
+is read on the failing line itself (`| tee "$LOG" || EXIT_CODE=${PIPESTATUS[0]}`, never `$?`). A non-zero
+scanner counts as a gate result only when its log holds `QUALITY GATE STATUS: FAILED`, and the HTML report
+is still generated. Any other scanner failure, or issues that could not be fetched, exits non-zero also with
+`--no-gate` and leaves no report; the report of an earlier run is removed at the start.
 
-**Not done:** turning on `pipefail` globally for the whole script. Several other pipes in this file
-extract values via `grep | cut` from files/API responses that are expected to always match under
-normal operation (e.g. reading the stored token) — global `pipefail` would make a
-missing match instantly fatal via `set -e` at points earlier in the script that currently have
-their own, more specific error handling further down (e.g. the empty-token check after generating
-a new one). Scoping `set +e`/`set -e` to just the one pipe that actually needs its real exit code
-avoids that side effect entirely.
+**Rejected alternatives:**
+- A `set +e` / `set -e` bracket around the scanner pipe: the `ERR` trap still fires.
+- A trailing `|| true` on the pipe: it overwrites `PIPESTATUS` before it is read.
+
+**History:**
+- 2026-12-26: was a `set +e` bracket around the scanner pipe, documented as letting `--no-gate` always exit
+  0, with `pipefail` described as not on; now the status is read with `||` and only a logged gate failure
+  counts as a gate result, which is all `--no-gate` ignores; reason: the `ERR` trap fired despite the
+  bracket, so a failed gate made no new report and left the old one.
 
 ---
 

@@ -12,7 +12,7 @@ import org.springframework.security.oauth2.server.resource.web.authentication.Be
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CsrfFilter;
 
-/** Stateless chain for {@code /mcp} and its protected-resource metadata document: no CSRF protection and every request permitted (the REST API checks a forwarded API key), a browser {@code Origin} outside the configured list gets 403, and when an issuer is set a signed pass is validated here, a bad one gets 401, and an anonymous call of a tool that is not a public operation is asked to sign in. */
+/** Stateless chain for {@code /mcp} and its protected-resource metadata document: no CSRF protection, as no request is authenticated by a cookie, and every request permitted (the REST API checks a forwarded API key), a browser {@code Origin} outside the configured list gets 403, and when an issuer is set a signed pass is validated here, a bad one gets 401, and an anonymous call of a tool that is not a public operation is asked to sign in. */
 @Configuration
 public class McpSecurityConfig {
 

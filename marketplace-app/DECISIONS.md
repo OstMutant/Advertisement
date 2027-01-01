@@ -2,21 +2,55 @@
 
 ---
 
+## ADR-109: Own `media-viewer` web component on a native `<dialog>` for the attachment viewer
+
+**Status:** Accepted
+**Applied:** 1
+**Also affects:** attachment-spring-boot-starter
+
+**Context:** The card and the gallery had two different hand-built viewers. The keyboard left the
+card viewer from inside the YouTube player, and media was switched by JavaScript strings sent from
+the server.
+
+**Decision:** One viewer for every entry point: the `media-viewer` element (`media-viewer.js`) with
+its Java class `MediaViewer`, the pattern of ADR-021, with no new library. It uses the browser's
+modal `<dialog>` and scroll-snap swipe, and shows an embedded clip as a preview until it is clicked.
+Tab is kept inside the dialog. The browser itself returns the focus to the opener; the element adds
+no focus call, which would run on the later `close` event and take the focus back.
+
+**Consequences:** Escape pressed while the focus is inside a cross-origin frame does not reach the
+viewer (measured in Chromium only); Tab leaves the frame to the viewer's controls, so there is no
+keyboard trap. No automated test checks that an uploaded video is paused when the slide changes.
+
+**Rejected alternatives:**
+- One viewer tidied up on Vaadin components only: keeps the JavaScript strings, no swipe, a server
+  round trip per item.
+- PhotoSwipe: needs the width and height of every photo in advance, which are not stored; video and
+  YouTube are hand-made anyway.
+- GLightbox: loads its video player from an outside site at run time.
+- Splide add-on for Vaadin: a carousel, not a viewer; its library had no release since 2022.
+- Vaadin 25.4 Video: a player for uploaded videos only.
+- lightGallery, Fancybox: paid or GPL licence.
+- No embedded player: sends people away from the site.
+- An explicit focus call after closing: steals the focus from where it has moved.
+
+---
+
 ## ADR-108: A deleted advertisement is restored by a moderator from the history, with its photos found by the moment of deletion
 
 **Status:** Accepted
 
-**Changed:** 2026-12-12
+**Changed:** 2026-12-22
 
-**Applied:** 1
+**Applied:** 3
 
 **Also affects:** marketplace-orchestrator, advertisement-spring-boot-starter, attachment-spring-boot-starter, platform-commons
 
 **Context:** A deleted advertisement stays in the table for the retention period, but nobody could bring it back; an assistant acting for a person can delete advertisements, within a daily limit. Deleting also removes the category and city assignments and soft-deletes the photos, and the gallery snapshots are erased by their own age, so a restore cannot rely on them.
 
-**Decision:** A moderator or an administrator restores it with a button on a deleted advertisement's `Deleted` row of the history tab, offered only on the `Deleted` row that is the newest history entry of the advertisement, the check the server makes by the id of the entry; a pass never can. `AdvertisementRestoreService` does it in one transaction: it clears the deletion mark, returning the owner and the exact deletion moment; it undeletes the photos that were deleted at that same moment, which the delete writes in one transaction with the advertisement; it assigns the categories and city of the clicked deletion entry, refusing an entry that is not the newest one; it captures a new gallery snapshot and records a restore entry. It is refused when the owner's account is deleted or the advertisement is not deleted. This is a server action, like the restore of a deleted category, and not the loading of an older version into a form.
+**Decision:** A moderator or an administrator restores it with a button on a deleted advertisement's `Deleted` row of the history tab, offered only on the `Deleted` row that is the newest history entry of the advertisement, the check the server makes by the id of the entry; a pass never can. `AdvertisementRestoreService` does it in one transaction: it clears the deletion mark, returning the owner and the exact deletion moment; it undeletes the photos that were deleted at that same moment, which the delete writes in one transaction with the advertisement; it assigns the categories and city of the clicked deletion entry, refusing an entry that is not the newest one; it captures a new gallery snapshot and records a restore entry. It is refused when the owner's account is deleted or the advertisement is not deleted; the button does not check the owner, so the moderator learns of a deleted owner from the refusal message. This is a server action, like the restore of a deleted category, and not the loading of an older version into a form.
 
-**Consequences:** Photos removed before the deletion stay removed. A person whose advertisement was deleted asks a moderator; there is no restore in the REST API or in the person's own screens. A restore only works while the row and its history entry exist, the retention period. An owner deleted at the same moment is not guarded. A restore does not give the assistant's daily deletion count back. The restored advertisement keeps its old update date and its last updater, so it does not move up in a list sorted by the date. The row forgets who deleted it; that stays in its `Deleted` history entry, and who restored it is kept only in its `Restored` entry, so a restore needs the audit starter and is never offered without it. Without the audit starter `updated_by` and `deleted_by` of the row are the only trace of who changed or deleted it. The owner sees only the history entries they authored, so the entry of the restore is visible to moderators and administrators only.
+**Consequences:** Photos removed before the deletion stay removed. A person whose advertisement was deleted asks a moderator; there is no restore in the REST API or in the person's own screens. A restore only works while the row and its history entry exist, the retention period. Every advertisement of a deleted user is deleted with them, so its `Deleted` row shows the button and the click is refused with a message; an owner deleted between the list and the click gets the same message. A restore does not give the assistant's daily deletion count back. The restored advertisement keeps its old update date and its last updater, so it does not move up in a list sorted by the date. The row forgets who deleted it; that stays in its `Deleted` history entry, and who restored it is kept only in its `Restored` entry, so a restore needs the audit starter and is never offered without it. Without the audit starter `updated_by` and `deleted_by` of the row are the only trace of who changed or deleted it. The owner sees only the history entries they authored, so the entry of the restore is visible to moderators and administrators only.
 
 **Rejected alternatives:** A list of the person's deleted advertisements (the main screens would change and the deleted rows would need their own access rule); restoring photos from the gallery snapshot (erased by age); a restore operation in the REST API for assistants (a pass could undo a moderator's removal).
 
@@ -24,6 +58,7 @@
 - 2026-12-11: was a button on every deleted row and no word on the count, the update date and who sees the restore entry; now the button only where the server would accept the restore, and those three consequences stated; reason: the server refuses a row whose content differs from the newest entry.
 - 2026-12-12: was no word on the last updater, on who deleted and who restored, and on a restore without the audit starter; now stated; reason: the restore reads its snapshot from the audit starter and clears the deletion mark of the row.
 - 2026-12-12: was a restore accepted from any `Deleted` row whose content equals the newest history entry; now only from the newest history entry, compared by id; reason: after a delete, a restore and a second delete with no edit two `Deleted` rows hold equal content, and a restore from the older one wrote a second restore entry on it.
+- 2026-12-22: was stated to offer the button only where the server would accept the restore; now the owner is the one condition the button does not check, and the click is refused with a message; reason: the button is decided by the newest history entry alone and the server refuses a deleted owner on the click.
 
 ---
 
@@ -873,9 +908,9 @@ management screen.
 
 **Status:** Accepted (Taxon-specific portion reversed by ADR-081; Advertisement/ProviderProfile portions remain Accepted)
 
-**Verified:** 2026-11-15
+**Verified:** 2026-12-20
 
-**Applied:** 2
+**Applied:** 3
 
 **Also affects:** marketplace-rest-api, taxon-spring-boot-starter, marketplace-mcp
 
@@ -904,7 +939,8 @@ precedent and industry practice (researched directly, not assumed):
    Binder validates (`@Size`, `@ValidRange` — real Jakarta Bean Validation constraints in
    `platform-commons`, not duplicated logic). Binding REST query parameters directly onto these DTOs
    via `@ModelAttribute @Valid` makes the identical constraints apply to REST for free, through the
-   already-existing `ApiExceptionHandler`'s `MethodArgumentNotValidException` → 400 mapping.
+   `ApiExceptionHandler`'s per-field 400 answer, whether Spring raises `MethodArgumentNotValidException`
+   or, for a handler method that also constrains a plain parameter, `HandlerMethodValidationException`.
 3. **How should pagination expose "next page" navigation?** Compared three real options: a
    hand-rolled `PageResponse<T>` envelope (breaks the existing plain-array response shape), Spring
    HATEOAS (`PagedModel`/`PagedResourcesAssembler` — a new dependency, more framework machinery than
@@ -1386,7 +1422,11 @@ literals (field names are stable). `UserMapper` maps `UserDto → UserEditDto`.
 ---
 
 ## ADR-018: Top-level Timeline tab
-**Status:** Accepted (done 2026-06-23)
+**Status:** Accepted
+
+**Applied:** 1
+
+**Changed:** 2026-12-20
 
 **Context:** Per-overlay timeline queried by `actor_id` only. A top-level tab with proper filters
 gives full audit context without navigating into individual overlays.
@@ -1398,9 +1438,10 @@ Components: `TimelineView` (`@UIScope`), `TimelineQueryBlock`, `AuditTimelineLis
 `AuditTimelineRowRenderer`, `PaginationBar`. Visibility gated by `access.canView()`.
 USER role: only own activity (actor filter forced server-side by `AccessEvaluator`).
 
-**Consequences:** Key lesson: `TimelineView` must override `setVisible(boolean)` to call
-`refreshFeed()` — tab switching uses `setVisible()`, not component detach/attach, so
-`@PostConstruct` alone produces stale data after mutations.
+**Consequences:** Tab switching uses `setVisible()`, not detach and attach, so a view built once would show stale data after mutations: the owner of the tabs calls `TimelineView.refreshOnTabSelect()` on each selection, and `init()` loads nothing.
+
+**History:**
+- 2026-12-20: was `TimelineView` overriding `setVisible(boolean)` to reload; now the main view calls `refreshOnTabSelect()` on each selection and `init()` loads nothing; reason: a view behind a tab loaded its data when the page was built
 
 ---
 
@@ -1408,6 +1449,8 @@ USER role: only own activity (actor filter forced server-side by `AccessEvaluato
 
 ## ADR-019: Taxon/Category domain extracted as standalone starter
 **Status:** Accepted (done 2026-06-26)
+
+**Verified:** 2026-12-31
 
 **Changed:** 2026-11-15
 
@@ -1428,7 +1471,7 @@ prevent reuse across other entity types.
 - `TaxonProperties` — configurable `defaultLocale` for translation fallback
 
 SPI contracts in `platform-commons`:
-- `TaxonPort` (marketplace → starter) — CRUD, assignment management, batched queries
+- `TaxonPort` (caller → starter) — CRUD, assignment management, batched queries
 
 Marketplace-app additions:
 - `AbstractTaxonManagementView` (with `CategoryManagementView` and `CityManagementView`) + `AbstractTaxonOverlay` + `AbstractTaxonFormOverlayModeHandler` + `AbstractTaxonViewOverlayModeHandler`
@@ -1498,6 +1541,7 @@ Concrete overlays implement abstract hooks: `saveConfig()`, `proceed()`, `afterD
 
 ## ADR-021: QuillEditor — custom Vaadin web component for rich-text editing
 **Status:** Accepted
+**Applied:** 1
 
 **Changed:** 2026-07-04
 
@@ -1967,11 +2011,13 @@ correlate.
 
 ---
 
-## ADR-033: Optional-port UI components use `ComponentFactory<Port>`, never `@ConditionalOnBean` on the component class
+## ADR-033: Optional UI beans are obtained through `ComponentFactory<T>`, never `@ConditionalOnBean` on the component class
 
 **Status:** Accepted
 
 **Changed:** 2026-11-15
+
+**Verified:** 2026-12-28
 
 **Applied:** 1
 
@@ -2003,7 +2049,7 @@ class (marketplace-app) that depends on a bean registered by a starter's `@AutoC
 class — the ordering is not guaranteed and the failure mode is silent (no exception, just an
 absent tab/feature). Reverted all three `@ConditionalOnBean` additions. Instead, applied the
 already-established pattern from `.claude/rules/marketplace-app.md` ("Use `ComponentFactory<T>` for
-optional singleton services/ports"):
+an optional bean"):
 - `AuditActivityPanel` holds no `AuditPort` field; it injects `ComponentFactory<AuditActivityListRenderer>
   listRendererFactory`.
 - `AttachmentGalleryService` / `AttachmentGallery` reference no `AttachmentPort` at all.
@@ -2654,6 +2700,7 @@ advertisement/taxon.
 ## ADR-052: Leaf UI components converted from `@SpringComponent` prototype beans to plain classes
 
 **Status:** Accepted
+**Changed:** 2026-12-23
 
 **Context:** Many leaf UI components (`UiPrimaryButton`, `UiTertiaryButton`, `UiIconButton`,
 `DeleteActionButton`, `EditActionButton`, `OverlayBreadcrumbBackButton`, `UiTextField`,
@@ -2712,15 +2759,14 @@ app.
 - `MarketplaceUiConfiguration`/`ComponentFactoryConfig` no longer carry a `@Bean` for any of the
   converted types; `userPickerFieldFactory` stays (`UserPickerField` is a `CustomField` with a
   real dialog/grid dependency, not a leaf widget, and stayed out of scope).
-- If the attachment-lightbox family (`AttachmentLightbox`/`CardLightboxViewer`/
-  `AttachmentThumbnail`, promoted to full beans specifically to inject
-  `UiComponentFactory<UiIconButton>`) is ever revisited, they become candidates for the same
-  plain-class conversion once `UiIconButton` itself stopped being a Spring bean.
 - Verified after each conversion batch with unit-tests, integration-tests, and a full Playwright
   `e2e --full --ux` run — every batch green, including two pre-existing bugs found and fixed along
   the way and unrelated to the conversion itself: a `LogoutDialog` locale-refresh-after-session-
   invalidation ordering bug, and a `fillActorPicker()` Playwright helper race missing a
   post-search-click Vaadin round-trip wait.
+
+**History:**
+- 2026-12-23: the note on turning the lightbox beans back into plain classes removed; two of those classes were deleted and `AttachmentThumbnail` builds its button itself.
 
 ---
 
@@ -2827,10 +2873,10 @@ types implement `Configurable`, contradicting the `UiComponentFactory` vs `Compo
 
 **Status:** Accepted
 
-**Changed:** 2026-11-20
+**Changed:** 2026-12-20
 
 **Verified:** 2026-11-16
-**Applied:** 2
+**Applied:** 3
 
 **Context:** The app was a pure single-route Vaadin SPA (`MainView` at `@Route("")`); opening an
 advertisement was entirely session-state-driven
@@ -2850,7 +2896,7 @@ overlay's open/closed state.
    `AdvertisementDeepLinkView` itself is never actually rendered). `MainView.init()` runs its
    `pendingDeepLinkCheckers` map after building tabs (the advertisement tab's entry is
    `AdvertisementsView.openPendingDeepLinkIfAny()`), which reads and clears the
-   session attribute and opens the overlay via the existing `AdvertisementPort.findById()` +
+   session attribute and opens the overlay via the existing `AdvertisementReadService.findById()` +
    `AdvertisementOverlay.openForView()` path — no new opening mechanism, reuses what card-click
    already does.
 2. **Crawler preview:** `OgMetaRequestListener` (`config/seo/`) implements both
@@ -2858,9 +2904,11 @@ overlay's open/closed state.
    Spring-Vaadin auto-detects `VaadinServiceInitListener` beans, no manual wiring) and
    `IndexHtmlRequestListener` (the standard, Vaadin-documented way to inject server-side `<head>`
    content per request path, since crawlers only ever read the initial HTML). Matches
-   `^/ads/(\d+)$` against `VaadinRequest.getPathInfo()`, looks up the ad via
-   `ComponentFactory<AdvertisementPort>` (Caffeine-cached 5 min, matching the existing
-   `AuthService` rate-limiter's cache style), and appends `og:title`/`og:description`/`og:url`/
+   `^/ads/(\d+)$` against `VaadinRequest.getPathInfo()`, looks up the ad through
+   `PublicContentCache<K, V>` (`marketplace-orchestrator`,
+   package `cache`: a Caffeine cache whose lifetime, size and reset rule are given at creation;
+   `PublicContentCacheConfig` declares `advertisementOgCache` and `providerProfileOgCache`, 5 minutes
+   and 500 entries each), and appends `og:title`/`og:description`/`og:url`/
    `og:type`/`twitter:card`/`og:image` (when present) directly onto the Jsoup `Document` Vaadin
    already builds for the index page. `twitter:card` uses `attr("name", ...)` via a dedicated
    `addTwitterMeta()` helper, distinct from `addMeta()`'s `attr("property", ...)` used for `og:*`
@@ -2880,6 +2928,10 @@ overlay's open/closed state.
    `writeValueAsString(Map<String,Object>)` and written as a raw `org.jsoup.nodes.DataNode` (not
    `.text(...)`, since Jsoup only skips HTML-entity-escaping for `<script>`/`<style>` content via
    `DataNode` — plain `.text()` would corrupt the JSON by escaping its quotes).
+   A service that changes an advertisement, its gallery or a provider profile, and the user profile
+   save, call `PublicContentCacheInvalidator.changed(EntityRef)`; the caches are told after the commit,
+   and each applies its own rule: a preview drops the entry of a changed id of its own type, and every
+   provider profile preview is dropped after a user profile save.
 3. `HtmlExcerptUtil.plainText(String html)` (`ui/views/utils/`) extracted from
    `AdvertisementCardView.createDescription()`'s inline Jsoup call — a second real consumer (the
    OG listener needs the same HTML→plain-text excerpt for `og:description`), following this
@@ -2905,11 +2957,12 @@ overlay's open/closed state.
    `ShareUtil.share()`.
 6. **`sitemap.xml`:** `SitemapController` (`marketplace-rest-api`) — `@GetMapping("/sitemap.xml")`, `produces =
    MediaType.APPLICATION_XML_VALUE`, delegating to `SitemapService` (`marketplace-orchestrator`), which builds the standard sitemaps.org `<urlset>` XML by paging
-   through the existing `AdvertisementPort.getFiltered()` (empty filter, `Sort.by(Fields.id)` —
+   advertisements and provider profiles through the read services, each page from `getFiltered()` (empty filter, `Sort.by(Fields.id)` —
    registered as a valid sort alias at the repository level even though not exposed in the UI's
    `AdvertisementSortMeta`, giving a stable, gap-free pagination key) until an empty page is
-   returned — no new `AdvertisementPort` method needed. Result cached whole (Caffeine, 15 min,
-   single entry). `SecurityConfig` gained `requestMatchers("/sitemap.xml").permitAll()` ahead of
+   returned — no new `AdvertisementPort` method needed. Result cached whole in `sitemapCache` (15 minutes, one
+   entry), dropped by its key after a change of an advertisement, its gallery included, or of a provider
+   profile. `SecurityConfig` gained `requestMatchers("/sitemap.xml").permitAll()` ahead of
    the catch-all, per the `HealthController` precedent — this is a genuine new REST endpoint,
    unlike `OgMetaRequestListener` (a listener decorating an existing Vaadin-served response, which
    needed no `SecurityConfig` change — `/ads/**` is already covered by the existing
@@ -2945,10 +2998,19 @@ predicted would be needed.
 - Sharing a real `/ads/:id` link into an actual Facebook post or Telegram chat is the one item
   that was never automatable — it needs a public URL this sandbox doesn't have, and remains a
   manual check for whoever deploys this.
+- The caches live in the memory of one instance: a change resets only the instance that made it, the
+  others catch up when the entries expire (5 minutes for a preview, 15 minutes for the sitemap).
+- A save made while the sitemap is being built waits for that build before it returns.
+
+**Rejected alternatives:**
+- Spring cache annotations (`@Cacheable`, `@CacheEvict`): a reset works only on a call that goes
+  through the proxy and is not visible in the method body.
 
 **History:**
 - 2026-11-15: was history sync through `UI.getCurrent().getPage().getHistory().pushState(...)` and `SitemapController` in `marketplace-app`; now `BrowserHistoryUtil.pushStateWithBaseSync(...)` and `SitemapController` in `marketplace-rest-api` over `SitemapService` in `marketplace-orchestrator`
 - 2026-11-20: was app.public-base-url defaulting to http://localhost:8080 in every profile, so a production start without APP_PUBLIC_URL ran with localhost links; now the prod profile has no default and refuses to start without it; reason: links, Open Graph tags and the sitemap must never carry localhost in production.
+- 2026-12-19: was the Open Graph lookup Caffeine-cached for 5 minutes inside the application; now `OgMetadataCache<T>` in `marketplace-orchestrator` with two named instances, reset after every change of the entry
+- 2026-12-20: was `OgMetadataCache<T>` and a separate Caffeine field in `SitemapService`, each reset by name from the changing services; now `PublicContentCache` instances and one `PublicContentCacheInvalidator` that tells them after the commit; reason: one place for caching public content, a changing service knows no cache, and nothing is read back before the change is written
 
 ## ADR-063: List stability after edit — splice-in-place instead of full refresh (Advertisement, User, Taxon)
 
@@ -3758,6 +3820,10 @@ current shape.
 
 **Status:** Accepted
 
+**Applied:** 1
+
+**Changed:** 2026-12-20
+
 **Verified:** 2026-11-15
 
 **Context:** Verifying the Providers catalog against real running code (not just
@@ -3784,21 +3850,18 @@ for Advertisement being copied as-is for a second domain:
   directly — this is the shared per-UI history dispatcher ADR-059 said the next domain would need,
   now built rather than deferred again for a third domain.
 - `SitemapController` (`marketplace-rest-api`) is now a thin adapter over a new
-  `marketplace-orchestrator` service, `SitemapService` — the cache, the `buildSitemap()` page-walk
-  over both `AdvertisementReadService`/`ProviderProfileReadService`, and a new `invalidate()` method
-  all moved there. `AdvertisementSaveService`/`ProviderProfileSaveService` (already living in the
-  same module) call `sitemapService.invalidate()` after every save/delete — a same-module direct
-  call, no cross-module event needed, since both save services and the sitemap builder were already
-  colocated in `marketplace-orchestrator`. This both fixes the stale-cache/test-order bug and moves
-  the sitemap-building logic to the module that already owns cross-domain read composition, rather
-  than leaving it as a `marketplace-app` REST controller doing orchestration work directly.
+  `marketplace-orchestrator` service, `SitemapService`, which builds the XML over
+  `AdvertisementReadService` and `ProviderProfileReadService`, in the module that already owns
+  cross-domain read composition. Its cache and its reset are described in ADR-059.
 
-**Consequences:** No behavior change for a real user — the sitemap still updates within at most one
-save's `invalidate()` call, just deterministically now instead of only after the 15-minute TTL
-expired. Any future domain adding its own deep-linkable overlay registers into
+**Consequences:** Any future domain adding its own deep-linkable overlay registers into
 `OverlayNavigationRegistry` instead of calling `setHistoryStateChangeHandler` directly; any future
-domain needing sitemap entries adds its own page-walk method to `SitemapService` and an
-`invalidate()` call from its own save service, following this same shape.
+domain needing sitemap entries adds its own page-walk method to `SitemapService`, adds its entity
+type to the rule of the sitemap cache in `PublicContentCacheConfig` and calls `changed(EntityRef)`
+from its save service.
+
+**History:**
+- 2026-12-20: was `SitemapService` holding its own cache with an `invalidate()` called by the save services; now a `PublicContentCache` reset through `PublicContentCacheInvalidator`; reason: one place for caching public content
 
 ---
 

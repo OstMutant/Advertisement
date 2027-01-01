@@ -1,10 +1,11 @@
 /* ── Header ──────────────────────────────────────────────────────────────────
  * Description: Shared Playwright fixtures for isolated, parallel-safe specs -- unique names per
  *   run and worker, an administrator API key, REST-created accounts, one saved login session per
- *   worker and account, and a pageAs() helper that opens a logged-in page from a saved session.
+ *   worker and account, and a pageAs() helper that opens a logged-in page from a saved session
+ *   as one report step naming the role.
  * Usage: None -- a library only, required by spec files that run in the parallel project.
- * Uses: ./_helpers (test, expect, TEST_USERS), ./_flows/seed.flow (issueApiKeyViaApi, postViaApi),
- *   ./_flows/auth.flow (runFillLoginFormFlow, runSubmitLoginFlow), Node's fs and path modules.
+ * Uses: ./_helpers (test, expect, TEST_USERS), ./_flows/seed.flow (issueApiKeyViaApi, postViaApi, writeViaApi),
+ *   ./_flows/auth.flow (roleLabel, runLoginFlow), Node's fs and path modules.
  * Env: None.
  * Input: required by every spec file converted to the parallel project.
  * Outputs: exports test (extended with the fixtures below) and expect. Fixtures:
@@ -19,8 +20,8 @@
 const fs = require('fs');
 const path = require('path');
 const { test: base, expect, TEST_USERS } = require('./_helpers');
-const { issueApiKeyViaApi, postViaApi } = require('./_flows/seed.flow');
-const { runFillLoginFormFlow, runSubmitLoginFlow } = require('./_flows/auth.flow');
+const { issueApiKeyViaApi, postViaApi, writeViaApi } = require('./_flows/seed.flow');
+const { roleLabel, runLoginFlow } = require('./_flows/auth.flow');
 
 const PASSWORD = 'password';
 const SETTINGS_BUTTON = /^(settings|налаштування)$/i;
@@ -44,12 +45,7 @@ async function makeAccount(request, adminKey, runId, counter, { role = 'USER', l
   const created = await postViaApi(request, null, '/api/users', { name: accountName, email, password: PASSWORD });
 
   if (role !== 'USER') {
-    const current = await request.get(`/api/users/${created.id}`, { headers: bearer(adminKey) });
-    const update = await request.put(`/api/users/${created.id}`, {
-      headers: { ...bearer(adminKey), 'If-Match': current.headers()['etag'] },
-      data: { name: accountName, role },
-    });
-    if (!update.ok()) throw new Error(`setting role ${role} failed: ${update.status()} ${await update.text()}`);
+    await writeViaApi(request, adminKey, 'PUT', `/api/users/${created.id}`, { data: { name: accountName, role } });
   }
 
   if (locale !== 'en') {
@@ -121,8 +117,7 @@ const test = base.extend({
       try {
         const page = await context.newPage();
         await page.goto('/');
-        await runFillLoginFormFlow(page, account);
-        await runSubmitLoginFlow(page, expect, account);
+        await runLoginFlow(page, expect, account);
         await context.storageState({ path: file });
       } finally {
         await context.close();
@@ -140,7 +135,7 @@ const test = base.extend({
       return { context, page, loggedIn };
     };
 
-    await use(async account => {
+    await use(account => base.step(`Open the site as ${roleLabel(account)}`, async () => {
       let session = await openPage(sessions.get(account.email) ?? await logIn(account));
       if (!session.loggedIn) {
         await session.context.close();
@@ -148,7 +143,7 @@ const test = base.extend({
         if (!session.loggedIn) throw new Error(`pageAs: ${account.email} is not logged in after a fresh login`);
       }
       return session.page;
-    });
+    }));
 
     await Promise.all(opened.map(context => context.close().catch(() => {})));
   },

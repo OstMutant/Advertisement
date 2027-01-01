@@ -4,6 +4,7 @@ import org.ost.marketplace.services.i18n.I18nKey;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.ListItem;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.spring.annotation.SpringComponent;
 import lombok.NonNull;
@@ -73,8 +74,8 @@ public class AuditTimelineRowRenderer implements Initialization<AuditTimelineRow
             Set<Long>                                            restorableSnapshotIds,
             Consumer<AuditTimelineItemDto<AuditableSnapshot>>    onRestore) {}
 
-    Div buildRow(@NonNull AuditTimelineItemDto<AuditableSnapshot> item, @NonNull RowContext ctx) {
-        Div row = new Div();
+    ListItem buildRow(@NonNull AuditTimelineItemDto<AuditableSnapshot> item, @NonNull RowContext ctx) {
+        ListItem row = new ListItem();
         row.addClassName("activity-feed-row");
         boolean deleted = !ctx.existingRefs().contains(item.entityRef());
         if (deleted)
@@ -90,6 +91,7 @@ public class AuditTimelineRowRenderer implements Initialization<AuditTimelineRow
         Span editor = changeFormatter.buildEditorBadge(item.changedByActorId(), changedByName);
         Div rightGroup = editor != null ? new Div(editor, timeSpan(item.createdAt())) : new Div(timeSpan(item.createdAt()));
         rightGroup.addClassName("activity-feed-right-group");
+        rightGroup.setTestId("activity-feed-right-group");
         row.add(rightGroup);
 
         if (restorable)
@@ -112,6 +114,7 @@ public class AuditTimelineRowRenderer implements Initialization<AuditTimelineRow
         Span span = new Span(i18n.get(I18nKey.forAction(actionType)));
         span.addClassName("activity-feed-action");
         span.addClassName("activity-feed-action--" + actionType.name().toLowerCase());
+        span.setTestId("activity-feed-action-" + actionType.name().toLowerCase());
         return span;
     }
 
@@ -119,12 +122,14 @@ public class AuditTimelineRowRenderer implements Initialization<AuditTimelineRow
         Span span = new Span(i18n.get(I18nKey.forEntityType(entityType)));
         span.addClassName("activity-feed-type");
         span.addClassName("activity-feed-type--" + entityType.name().toLowerCase());
+        span.setTestId("activity-feed-type-" + entityType.name().toLowerCase().replace('_', '-'));
         return span;
     }
 
     private Span timeSpan(Instant createdAt) {
         Span span = new Span(formatter.formatInstantHuman(createdAt));
         span.addClassName("activity-feed-time");
+        span.setTestId("activity-feed-time");
         return span;
     }
 
@@ -146,8 +151,7 @@ public class AuditTimelineRowRenderer implements Initialization<AuditTimelineRow
     }
 
     private Div buildActivityChangesDiv(List<ChangeEntry> entries, EntityType entityType) {
-        Div container = new Div();
-        container.addClassName(CSS_CHANGES);
+        Div container = AuditChangeFormatter.newContainer(CSS_CHANGES);
         for (ChangeEntry entry : entries) {
             ChangeEntry resolved = applyLabel(visibleText(entry), entityType);
             addEntry(container, resolved, !resolved.hasPrevious(), CSS_CHANGES);
@@ -240,8 +244,7 @@ public class AuditTimelineRowRenderer implements Initialization<AuditTimelineRow
     private Div buildEntityChangesDiv(List<ChangeEntry> changes, AuditableSnapshot snapshotData,
                                       String cssBase, Supplier<String> mediaStateLookup,
                                       EntityType entityType) {
-        Div container = new Div();
-        container.addClassName(cssBase);
+        Div container = AuditChangeFormatter.newContainer(cssBase);
 
         Map<Boolean, List<ChangeEntry>> byHavingField = changes.stream()
                 .collect(Collectors.partitioningBy(entry -> entry.fieldName().isPresent()));
@@ -275,9 +278,7 @@ public class AuditTimelineRowRenderer implements Initialization<AuditTimelineRow
 
     private void addSpan(Div container, String text, boolean unchanged, String cssBase) {
         if (text == null || text.isBlank()) return;
-        Div item = new Div();
-        item.addClassName(cssBase + "-item");
-        if (unchanged) item.addClassName(cssBase + "-item--unchanged");
+        Div item = AuditChangeFormatter.newItem(cssBase, unchanged);
         item.setText(i18n.get(I18nKey.AUDIT_CHANGES_BULLET, text));
         container.add(item);
     }

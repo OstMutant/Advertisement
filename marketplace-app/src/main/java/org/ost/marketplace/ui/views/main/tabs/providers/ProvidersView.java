@@ -40,8 +40,6 @@ import static org.ost.marketplace.services.i18n.I18nKey.*;
 @RequiredArgsConstructor
 public class ProvidersView extends VerticalLayout {
 
-    private static final String DATA_TESTID = "data-testid";
-
     private final transient ProviderProfileReadService              providerProfileReadService;
     private final transient ProviderProfileDisplayEnrichmentService enrichmentService;
     private final transient ProviderProfileCatalogOverlay           overlay;
@@ -70,6 +68,7 @@ public class ProvidersView extends VerticalLayout {
         contentWrapper.setFlexGrow(1, providerProfileContainer);
 
         addClassName("providers-view");
+        setTestId("providers-view");
         setSizeFull();
         setFlexGrow(1, contentWrapper);
 
@@ -83,7 +82,6 @@ public class ProvidersView extends VerticalLayout {
         paginationBar.setPageChangeListener(_ -> refresh());
 
         settingsPaginationBinding.register(paginationBar, UserSettingsDto::getProviderProfilesPageSize, this::refresh);
-        refresh();
     }
 
     // Reloads the list from the current filter, sort and page.
@@ -120,7 +118,7 @@ public class ProvidersView extends VerticalLayout {
         container.setJustifyContentMode(JustifyContentMode.START);
         container.setAlignItems(Alignment.STRETCH);
         container.addClassName("provider-profile-container");
-        container.getElement().setAttribute(DATA_TESTID, "provider-profile-container");
+        container.setTestId("provider-profile-container");
         return container;
     }
 

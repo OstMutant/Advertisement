@@ -1,3 +1,12 @@
+/* ── Header ─────────────────────────────────────────────────────────────────────────────
+ * Description: The screen of one module and the Code Quality screen with its metric tables and glossaries.
+ * Usage: None, a fragment of the page's one script, joined in the order of order.txt.
+ * Uses: helpers of the other fragments.
+ * Env: None.
+ * Input: the module nodes, MODEL.sonarMetrics, archUnitMetrics, testReports, runLogs, rootBestPractices.
+ * Outputs: HTML in the content area.
+ * Returns: N/A.
+ * ──────────────────────────────────────────────────────────────────────────────────── */
 // ── Module screen: full readable detail, drill-down deps, ADRs ──────
 function renderDepList(ids, label, emptyText) {
   if (!ids || ids.length === 0) return `<div class="empty-hint">${emptyText}</div>`;
@@ -89,6 +98,10 @@ function renderCodeQuality() {
       <a class="card link-card" href="../../playwright/pw-report/index.html" target="_blank" rel="noopener">
         <div class="card-title">Playwright report</div>
         <div class="card-desc">Last e2e run's HTML report. Traces open only via <code>npx playwright show-report</code> (the trace viewer does not work from disk).</div>
+      </a>
+      <a class="card link-card" href="../../playwright/pw-report/scenarios.html" target="_blank" rel="noopener">
+        <div class="card-title">Scenario report</div>
+        <div class="card-desc">Last e2e run as scenarios: steps with their pictures, a link to the native report</div>
       </a>
       <div class="card" onclick="navigate({screen:'codequality',section:'coverage'})">
         <div class="card-title">Coverage (JaCoCo)</div>
@@ -219,7 +232,7 @@ function renderCodeQuality() {
   } else if (view.section === "practices") {
     html += `<h2 class="screen-title">Code Quality — Best Practices</h2>
       <div class="screen-desc">A project-grounded checklist -- each practice sourced from an authoritative reference and checked against real code in this repo.</div>`;
-    html += `<section class="block">${mdBlockToHtml(MODEL.rootBestPractices || "", "")}<div class="empty-hint">Source: ${sourceLink("docs/best-practices.md")}</div></section>`;
+    html += `<section class="block">${mdBlockToHtml(MODEL.rootBestPractices || "", "docs")}<div class="empty-hint">Source: ${sourceLink("docs/best-practices.md")}</div></section>`;
   }
 
   document.getElementById("content").innerHTML = html;

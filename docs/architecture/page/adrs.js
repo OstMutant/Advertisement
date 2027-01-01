@@ -1,3 +1,12 @@
+/* ── Header ─────────────────────────────────────────────────────────────────────────────
+ * Description: The ADRs screen, a filtered list of every decision record, and the popup that shows one record.
+ * Usage: None, a fragment of the page's one script, joined in the order of order.txt.
+ * Uses: helpers of the other fragments.
+ * Env: None.
+ * Input: MODEL.allAdrs and the records embedded in the nodes.
+ * Outputs: HTML in the content area and the popup dialog.
+ * Returns: N/A.
+ * ──────────────────────────────────────────────────────────────────────────────────── */
 // ── ADRs screen: flat, deduplicated list of every ADR across every module's DECISIONS.md, read
 // live from .claude/nav/adr-index.md (MODEL.allAdrs) -- no separate hand-maintained summary.
 let adrStatusFilter = "All";
@@ -56,14 +65,7 @@ function renderAdrs() {
   document.getElementById("content").innerHTML = html;
 }
 
-// Always opens the popup -- title/status come from MODEL.allAdrs (always populated, passed in
-// directly from the calling row so there's no second lookup) -- the body is the full embedded
-// text only if that module's full ADR content was embedded (see .claude/nav/adr-index.md and
-// FULL_DECISIONS_MODULES above, gated behind --with-adr-details); otherwise a real link to the
-// source file plus a generic pointer to where that flag is documented, not a copy of the exact
-// command here (kept deliberately decoupled from one script's exact CLI shape). Takes the ADR id +
-// home module directly since the ADRs screen's list is flat across every module, not scoped to one
-// node.
+// The popup shows a record's full text when it was embedded (--with-adr-details), otherwise a link to its DECISIONS.md.
 function openAdrPopupForAdr(id, module, title, status) {
   const bareId = id.split(" (")[0];
   const homeNode = byId[module];

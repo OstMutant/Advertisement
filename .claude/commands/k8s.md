@@ -1,3 +1,9 @@
+---
+metadata:
+  good_for: 'Working with the optional cluster by one name.'
+  not_good_for: 'The Compose application; deleting the cluster.'
+---
+
 Deploy, inspect, test or stop the local Kubernetes cluster.
 
 Usage: /k8s [deploy|status|test|stop] -- default: `deploy`

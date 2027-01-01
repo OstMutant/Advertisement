@@ -2,6 +2,7 @@ package org.ost.orchestrator.services;
 
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
+import org.ost.orchestrator.util.TextNormalizationUtil;
 import org.ost.platform.core.ComponentFactory;
 import org.ost.platform.taxon.dto.TaxonDto;
 import org.ost.platform.taxon.dto.TaxonFilterDto;
@@ -11,6 +12,7 @@ import org.ost.platform.taxon.spi.TaxonPort;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -52,12 +54,12 @@ public class TaxonCatalogService {
 
     public Long create(@NonNull TaxonType type, @NonNull Map<Locale, TaxonTranslationDto> translations, Long actorId) {
         authorizationService.requireIsPrivileged(actorId);
-        return taxonPortFactory.get().create(type, translations, actorId);
+        return taxonPortFactory.get().create(type, withStrippedNames(translations), actorId);
     }
 
     public void update(@NonNull Long id, @NonNull Map<Locale, TaxonTranslationDto> translations, Long actorId, Long version) {
         authorizationService.requireIsPrivileged(actorId);
-        taxonPortFactory.get().update(id, translations, actorId, version);
+        taxonPortFactory.get().update(id, withStrippedNames(translations), actorId, version);
     }
 
     public void softDelete(@NonNull Long id, Long actorId, Long version) {
@@ -82,5 +84,15 @@ public class TaxonCatalogService {
 
     public boolean isAvailable() {
         return taxonPortFactory.findIfAvailable().isPresent();
+    }
+
+    private static Map<Locale, TaxonTranslationDto> withStrippedNames(Map<Locale, TaxonTranslationDto> translations) {
+        Map<Locale, TaxonTranslationDto> result = new HashMap<>();
+        translations.forEach((locale, t) -> result.put(locale, TaxonTranslationDto.builder()
+                .locale(t.getLocale())
+                .name(TextNormalizationUtil.stripEdges(t.getName()))
+                .description(t.getDescription())
+                .build()));
+        return result;
     }
 }

@@ -1,6 +1,7 @@
 @echo off
 REM ---------------------------------------------------------------------------
-REM Description: Pulls whatever logs/reports are currently present in the persistent, reused
+REM Description: Copies the latest logs and reports out of the containers.
+REM   Pulls whatever logs/reports are currently present in the persistent, reused
 REM   containers (run-all-tests-reports, pw-runner, sonar-scanner) onto the host, without running
 REM   any tests -- useful right after a run whose own copy step was skipped or failed, or just to
 REM   inspect the latest state on demand. Native cmd.exe `docker cp` (no WSL path translation

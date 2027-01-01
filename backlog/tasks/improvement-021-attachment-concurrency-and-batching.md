@@ -34,6 +34,16 @@ double-commit of the same gallery produces *different* UUIDs per temp upload, so
 constraint can catch it — that needs commit idempotency (item A's territory). Plain `UNIQUE(url)`
 is what actually hardens an invariant the code depends on. Bundle with item A's changeset.
 
+### F — a failing cleanup stops the rest and hides the first error (`AttachmentService.commitTempUploadsQuiet`)
+When saving the files fails, the `catch` block deletes the copies already made one after another with
+no guard of its own. If one delete from the storage throws, the remaining copies stay and the first
+error is lost.
+**Fix:** guard each delete, as `deleteTemps` in the same class does, and rethrow the first error.
+
+### G — the retention cleanup takes every expired row at once (`AttachmentCleanupService`)
+`findUrlsDeletedOlderThan` has no `LIMIT`, and all the ids go into one `deleteByIds` call.
+**Fix:** delete in batches. **Trigger:** expired rows reach tens of thousands.
+
 ## Checked against the code (2026-11-11)
 
 All four items still hold; none was done and none was started.
@@ -54,7 +64,7 @@ same ad) or gallery sizes growing past ~10 items routinely. Items A + D share on
 changeset — cheap enough to bundle with any attachment-starter schema touch earlier.
 
 Related size note (2026-07-19): `attachment_snapshot.changes_summary` JSONB is tiny today because
-galleries are capped at `AttachmentUploadButton.MAX_FILES = 10`. If that cap is ever raised
+galleries are capped at `AttachmentLimits.MAX_FILES = 10`. If that cap is ever raised
 substantially, re-check JSONB payload size on the Timeline/Activity SELECT path as part of the
 same change.
 

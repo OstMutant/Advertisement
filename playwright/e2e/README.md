@@ -11,7 +11,7 @@ Every test creates the data it needs, with unique names, and checks only its own
 {actor} {action} {subject} — {verification1}, {verification2}, {verification3}
 ```
 
-Example: `moderatorEn edits EN advertisement — discard, two saves with activity diff, add and replace media, timeline check`
+Example: `moderator edits an English advertisement — discard, two saves with activity diff, add and replace media, timeline check`
 
 - After the dash: list each major verified behaviour explicitly
 - Use concrete words: "discard", "save with activity diff", "timeline check", "restore", "pagination"

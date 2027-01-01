@@ -7,25 +7,34 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.ost.platform.audit.spi.AuditPort;
 import org.ost.platform.core.ComponentFactory;
+import org.ost.platform.core.OptionalComponentUnavailableException;
 import org.ost.platform.core.model.EntityType;
 import org.ost.platform.core.model.SqlPredicate;
 import org.ost.platform.feedback.dto.FeedbackDto;
 import org.ost.platform.feedback.dto.FeedbackSaveDto;
+import org.ost.platform.feedback.dto.ModerationQueueFilterDto;
+import org.ost.platform.feedback.dto.ModerationQueueItemDto;
+import org.ost.platform.feedback.model.ModerationQueueItemType;
 import org.ost.platform.feedback.spi.FeedbackPort;
+import org.springframework.data.domain.Sort;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Unit tests for {@link FeedbackAccessService}: a read falls back to an empty result when the feedback starter is absent. */
+/** Unit tests for {@link FeedbackAccessService}: without the feedback starter a read falls back to an empty result and a write lookup fails as unavailable. */
 @ExtendWith(MockitoExtension.class)
 class FeedbackAccessServiceTest {
 
@@ -108,5 +117,28 @@ class FeedbackAccessServiceTest {
         service.flagFeedback(feedbackId, 10L, "Spam");
 
         verify(promotionRefreshService).entityChanged(EntityType.PROVIDER_PROFILE, PROFILE_ID);
+    }
+
+    @Test
+    void findModerationQueue_authorWithoutResolvedName_keepsNullAuthorName() {
+        Long authorId = 11L;
+        ModerationQueueItemDto item = ModerationQueueItemDto.builder()
+                .type(ModerationQueueItemType.FEEDBACK).id(99L).authorId(authorId).build();
+        when(feedbackPortFactory.findIfAvailable()).thenReturn(Optional.of(feedbackPort));
+        when(feedbackPort.findModerationQueue(any(), any(), anyInt(), anyInt())).thenReturn(List.of(item));
+        when(userActorNameService.resolveNames(Set.of(authorId))).thenReturn(Map.of());
+        when(feedbackPort.countModerationQueue(any())).thenReturn(1);
+
+        FeedbackAccessService.ModerationQueuePage page = service.findModerationQueue(10L, ModerationQueueFilterDto.empty(), Sort.unsorted(), 0, 20);
+
+        assertThat(page.items()).singleElement().extracting(ModerationQueueItemDto::getAuthorName).isNull();
+    }
+    @Test
+    void writeLookups_portAbsent_failAsUnavailable() {
+        when(feedbackPortFactory.get()).thenThrow(OptionalComponentUnavailableException.class);
+
+        assertThatThrownBy(() -> service.findFeedbackByIdForWrite(1L)).isInstanceOf(OptionalComponentUnavailableException.class);
+        assertThatThrownBy(() -> service.findCommentByIdForWrite(1L)).isInstanceOf(OptionalComponentUnavailableException.class);
+        assertThatThrownBy(() -> service.findCommentByFeedbackForWrite(1L)).isInstanceOf(OptionalComponentUnavailableException.class);
     }
 }

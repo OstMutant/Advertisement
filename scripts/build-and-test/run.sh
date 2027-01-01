@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ── Header ──────────────────────────────────────────────────────────────────
-# Description: Builds the whole reactor (every library module + marketplace-app's own JAR) into a
+# Description: Builds the project and runs its unit and integration tests, no local Java needed.
+#   Builds the whole reactor (every library module + marketplace-app's own JAR) into a
 #   container-isolated Maven repository, so later test suites find everything already fresh
 #   instead of triggering a redundant install mid-suite. Runs inside the build-and-test container
 #   so it works even without a local JDK. Optionally also runs unit and/or integration tests
@@ -27,8 +28,8 @@
 #                         mtime is newer than the existing image's creation time
 #   --unit/--no-unit                 override build-and-test.properties' unit= default for this run
 #   --integration/--no-integration   override build-and-test.properties' integration= default for this run
-#   --unit-test <arg>                narrow RUN_UNIT to one module (query-lib/marketplace-app/
-#                                     marketplace-orchestrator/marketplace-rest-api/marketplace-mcp) or one test class by name
+#   --unit-test <arg>                narrow RUN_UNIT to one module that has unit tests, or one test
+#                                     class by name
 #   --integration-test <arg>         narrow RUN_INTEGRATION to one scenario (smoke) or one test
 #                                     class by name
 #   --no-sandbox                      disable the Docker nested-container Testcontainers
@@ -55,7 +56,7 @@
 # Uses: bash, docker, tar, grep, sed, scripts/utils/agentic-output.sh
 #   (emit_agentic_success_block/emit_agentic_error_block), scripts/utils/project-label.sh,
 #   scripts/utils/session-id.sh (write_session_info), scripts/utils/docker-pull-retry.sh
-#   (docker_pull_missing_bases).
+#   (docker_pull_missing_bases), scripts/utils/usage-error.sh (usage_error), scripts/utils/source-fingerprint.sh (source_paths).
 # Env: BUILD_CONTAINER_NAME (default advertisement-build-only) -- overridable so two invocations of
 #   this script can run concurrently without a Docker container-name collision (Docker container
 #   names must be unique; a fixed name means a second concurrent `docker run` with the same name
@@ -81,10 +82,7 @@
 #   VAADIN_CACHE_VOLUME (default vaadin-cache) -- name of the Docker volume mounted at /root/.vaadin.
 #   TEST_REPORTS_VOLUME (default test-reports) -- name of the Docker volume mounted at /reports.
 #   SONAR_SCANNER_CONTAINER (default sonar-scanner) -- name of the Sonar scanner container that --reset-cache removes even when running.
-# Input: root build files (pom.xml, mvnw, .mvn, lombok.config, .env), scripts/build-and-test/build.sh
-#   itself (the container's own entry point), each Maven module's own directory, per pom.xml's
-#   <module> list, and docs/api-collections (the REST API module packs the flow runner page and
-#   the Postman collection from it) -- not the whole repo
+# Input: what source_paths names (scripts/utils/source-fingerprint.sh), not the whole repo
 #   (sources go into the build container through a tar pipe and results come back through
 #   `docker cp`, not a bind mount, because host-path mounts fail when the caller is itself a
 #   container and hit the Docker Desktop/WSL bind-mount problem);
@@ -108,13 +106,14 @@
 #   (surefire/ only) via its own separate `docker cp` -- keeps that directory fresh
 #   regardless of whether integration tests ran through this script or integration-tests/run.sh's
 #   own direct invocation. All of the above lands on the host via `docker cp` from a third named
-#   volume, test-reports:/reports (wiped before every run, see the pre-run cleanup step below) --
+#   volume, test-reports:/reports (this run's own folder is wiped before every run, see the pre-run cleanup step below) --
 #   build.sh writes reports directly there, never a WSL/Windows-drive path, so it's never subject
 #   to the docker-desktop-bind-mounts issue documented in .claude/nav/adr-index.md; the same volume can
 #   also be inspected directly at any time without waiting for a full run + copy-out cycle, e.g.
 #   `docker run --rm -v test-reports:/reports alpine cat /reports/logs/unit-tests.log`. Prunes
 #   dangling Docker images after every run.
-# Returns: 0 on success, non-zero on install/test/precondition failure. Also prints a single-line
+# Returns: 0 on success, non-zero on install/test/precondition failure, 2 on an unknown flag or a flag without its
+#   value. Also prints a single-line
 #   AGENTIC_SUCCESS_BLOCK JSON marker on a clean finish, or an AGENTIC_ERROR_BLOCK JSON marker
 #   (errorCategory/isRetryable/currentStep/description/durationSeconds) on any failure path, for
 #   an AI agent reading raw script output to parse machine-readable status instead of scraping
@@ -128,6 +127,8 @@ source "$ROOT/scripts/utils/agentic-output.sh"
 source "$ROOT/scripts/utils/project-label.sh"
 source "$ROOT/scripts/utils/session-id.sh"
 source "$ROOT/scripts/utils/docker-pull-retry.sh"
+source "$ROOT/scripts/utils/usage-error.sh"
+source "$ROOT/scripts/utils/source-fingerprint.sh"
 BUILD_IMAGE="advertisement-build-env"
 BUILD_CONTAINER_NAME="${BUILD_CONTAINER_NAME:-advertisement-build-only}"
 DOCKERFILE="$ROOT/scripts/build-and-test/Dockerfile"
@@ -151,27 +152,28 @@ SKIP_VAADIN=false
 NO_INSTALL=false
 UNIT_TEST_ARG=""
 INTEGRATION_TEST_ARG=""
-NEXT=""
-for arg in "$@"; do
-  case "$NEXT" in
-    unit-test)        UNIT_TEST_ARG="$arg"; NEXT=""; continue ;;
-    integration-test)  INTEGRATION_TEST_ARG="$arg"; NEXT=""; continue ;;
-  esac
-  case "$arg" in
+while [ $# -gt 0 ]; do
+  case "$1" in
     --reset-cache)      RESET_CACHE=true ;;
     --rebuild-image)    REBUILD_IMAGE=true ;;
     --unit)             RUN_UNIT=true ;;
     --no-unit)          RUN_UNIT=false ;;
     --integration)      RUN_INTEGRATION=true ;;
     --no-integration)   RUN_INTEGRATION=false ;;
-    --unit-test)        NEXT=unit-test ;;
-    --integration-test) NEXT=integration-test ;;
+    --unit-test)
+      [ -n "${2:-}" ] || usage_error scripts/build-and-test/run.sh "--unit-test needs a module or class name."
+      UNIT_TEST_ARG="$2"; shift ;;
+    --integration-test)
+      [ -n "${2:-}" ] || usage_error scripts/build-and-test/run.sh "--integration-test needs a scenario or class name."
+      INTEGRATION_TEST_ARG="$2"; shift ;;
     --sandbox)          SANDBOX=true ;;
     --no-sandbox)       SANDBOX=false ;;
     --archunit-metrics) ARCHUNIT_METRICS=true ;;
-    --skip-vaadin)       SKIP_VAADIN=true ;;
-    --no-install)        NO_INSTALL=true ;;
+    --skip-vaadin)      SKIP_VAADIN=true ;;
+    --no-install)       NO_INSTALL=true ;;
+    *) usage_error scripts/build-and-test/run.sh "Unknown flag: $1" ;;
   esac
+  shift
 done
 
 trap '_rc=$?; echo ""; echo "=== FAILED (exit $_rc) ==="; emit_agentic_error_block "transient" "true" "build-and-test" "build-and-test.sh failed with exit code $_rc -- see log above."; exit $_rc' ERR
@@ -242,19 +244,18 @@ SANDBOX_ENV=()
 # No mkdir -p here: the later docker cp creates its destination itself, and a raw mkdir on a Windows-drive host path can fail.
 
 # ── Pipe sources + build (+ optional unit/integration tests) ─────────────────
-# Tars only what this run needs: build.sh, the root build files, each module's directory and docs/api-collections; .env too, which the integration tests read at run time. An include-list also avoids tar failing on a file another process holds locked.
-# The module list comes from the root pom.xml, so it cannot drift from the real reactor.
-MODULES=$(grep -oE '<module>[^<]+</module>' "$ROOT/pom.xml" | sed -E 's#</?module>##g')
+# Tars only what source_paths names; an include-list also avoids tar failing on a file another process holds locked.
+SOURCE_PATHS=$(source_paths "$ROOT")
 
 # This run's own /reports/$BUILD_CONTAINER_NAME folder in the shared volume is wiped before the run, never the whole volume, so a concurrent run under another name keeps its data.
 docker run --rm -v "${TEST_REPORTS_VOLUME:-test-reports}:/reports" "$BUILD_IMAGE" bash -c "rm -rf /reports/$BUILD_CONTAINER_NAME" 2>/dev/null || true
 
 # A stale container of the same name from an interrupted run is removed first, as it would block every later run.
 docker rm -f "$BUILD_CONTAINER_NAME" 2>/dev/null || true
-set +e
+BUILD_EXIT=0
 # No --rm: the reports are pulled out with docker cp after the container exits (a host-path bind mount fails when the caller is itself a container); the container is removed after the copy.
 tar -czf - --exclude='*/target' --exclude='marketplace-app/src/main/frontend/generated' \
-  -C "$ROOT" pom.xml mvnw .mvn lombok.config .env scripts/build-and-test/build.sh docs/api-collections $MODULES \
+  -C "$ROOT" $SOURCE_PATHS \
   | docker run -i \
       --name "$BUILD_CONTAINER_NAME" \
       --label "$PROJECT_LABEL" \
@@ -273,9 +274,8 @@ tar -czf - --exclude='*/target' --exclude='marketplace-app/src/main/frontend/gen
       -e INTEGRATION_TEST_ARG="$INTEGRATION_TEST_ARG" \
       "${SANDBOX_ENV[@]}" \
       "$BUILD_IMAGE" \
-      bash -c "tar -xzf - -C /app && bash /app/scripts/build-and-test/build.sh"
-BUILD_EXIT=$?
-set -e
+      bash -c "tar -xzf - -C /app && bash /app/scripts/build-and-test/build.sh" \
+  || BUILD_EXIT=$?
 
 # Only the default-named invocation copies into the shared scripts/build-and-test/reports/; one under another name gets its own subfolder, so it cannot overwrite the real run's build-info.txt and reports.
 if [ "$BUILD_CONTAINER_NAME" = "advertisement-build-only" ]; then
@@ -299,7 +299,7 @@ fi
 docker rm -f "$BUILD_CONTAINER_NAME" >/dev/null 2>&1 || true
 
 # ── Keep the build environment clean: prune dangling images (never containers/volumes --
-# those are host-wide operations, opt-in only, see scripts/CLAUDE.md) ─────────
+# those are host-wide operations, opt-in only) ───────────────────────────────
 docker image prune -f >/dev/null
 
 if [ "$BUILD_EXIT" -ne 0 ]; then

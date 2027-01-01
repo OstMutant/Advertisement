@@ -2,6 +2,7 @@ package org.ost.orchestrator.services;
 
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
+import org.ost.orchestrator.exception.AccessDeniedException;
 import org.ost.platform.audit.api.AuditableSnapshot;
 import org.ost.platform.audit.dto.AuditActivityItemDto;
 import org.ost.platform.audit.dto.AuditSnapshotContentDto;
@@ -40,9 +41,22 @@ public class AuditQueryService {
                 .orElse(List.of());
     }
 
-    /** A privileged user reads any snapshot; anyone else only one that appears in their own visible activity of the entity. */
+    /** A privileged user reads any snapshot of the entity, and another entity's reads as absent; anyone else gets {@code AccessDeniedException} for one outside their own visible activity of the entity. */
     public <T extends AuditableSnapshot> Optional<AuditSnapshotContentDto<T>> getSnapshotContent(
             @NonNull Long actingUserId, @NonNull EntityType entityType, @NonNull Long entityId, @NonNull Long snapshotId, @NonNull Class<T> targetClass) {
+        requireReadable(actingUserId, entityType, entityId, snapshotId);
+        return auditPortFactory.findIfAvailable().flatMap(p -> p.getSnapshotContent(entityType, entityId, snapshotId, targetClass));
+    }
+
+    /** The lookup of a restore, with the same read rule: without the audit starter it fails as unavailable instead of answering empty. */
+    public <T extends AuditableSnapshot> Optional<AuditSnapshotContentDto<T>> getSnapshotContentForWrite(
+            @NonNull Long actingUserId, @NonNull EntityType entityType, @NonNull Long entityId, @NonNull Long snapshotId, @NonNull Class<T> targetClass) {
+        AuditPort port = auditPortFactory.get();
+        requireReadable(actingUserId, entityType, entityId, snapshotId);
+        return port.getSnapshotContent(entityType, entityId, snapshotId, targetClass);
+    }
+
+    private void requireReadable(Long actingUserId, EntityType entityType, Long entityId, Long snapshotId) {
         if (!authorizationService.isPrivileged(actingUserId)) {
             boolean visible = getEntityActivity(actingUserId, entityType, entityId).stream()
                     .anyMatch(item -> snapshotId.equals(item.snapshotId()));
@@ -50,7 +64,6 @@ public class AuditQueryService {
                 throw new AccessDeniedException("User " + actingUserId + " may not read snapshot " + snapshotId);
             }
         }
-        return auditPortFactory.findIfAvailable().flatMap(p -> p.getSnapshotContent(entityType, entityId, snapshotId, targetClass));
     }
 
     public List<AuditTimelineItemDto<AuditableSnapshot>> getTimelinePage(

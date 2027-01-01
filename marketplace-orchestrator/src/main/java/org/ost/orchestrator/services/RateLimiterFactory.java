@@ -8,7 +8,7 @@ import org.ost.platform.core.RateLimiter;
 import org.ost.platform.counter.spi.CounterPort;
 import org.springframework.stereotype.Service;
 
-/** Hands out the limiters of the application: over the counter of the installed {@link CounterPort}, else over the memory of the instance. */
+/** Hands out the limiters of the application, over the counter of the installed {@link CounterPort} or else the memory of the instance; the adapters get one here because they may not use a port. */
 @Service
 @RequiredArgsConstructor
 public class RateLimiterFactory {

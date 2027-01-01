@@ -3,6 +3,8 @@ package org.ost.orchestrator.services;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.ost.orchestrator.cache.PublicContentCacheInvalidator;
+import org.ost.orchestrator.util.TextNormalizationUtil;
 import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
 import org.ost.platform.advertisement.dto.AdvertisementSaveDto;
 import org.ost.platform.advertisement.dto.AdvertisementSnapshotDto;
@@ -36,16 +38,17 @@ public class AdvertisementSaveService {
     private final TaxonAssignmentWriteService            taxonAssignmentWriteService;
     private final AttachmentSnapshotReaderService        attachmentSnapshotReaderService;
     private final AttachmentSoftDeleteService            attachmentSoftDeleteService;
-    private final SitemapService                        sitemapService;
     private final AuthorizationService                  authorizationService;
     private final ActorLookupService                    actorLookupService;
     private final StorageOrphanWarning                  storageOrphanWarning;
     private final AssistantWriteLimits                  assistantWriteLimits;
     private final CreationChannelService                creationChannelService;
+    private final PublicContentCacheInvalidator publicContentCacheInvalidator;
 
     @SuppressWarnings("java:S4276")
     public Long save(@NonNull AdvertisementSaveDto dto, @NonNull Long actorId,
                      @NonNull Function<EntityRef, Long> commitGallery) {
+        AdvertisementSaveDto clean = new AdvertisementSaveDto(dto.id(), TextNormalizationUtil.stripEdges(dto.title()), dto.description(), dto.adKind(), dto.categoryIds(), dto.cityTaxonId(), dto.version());
         if (dto.id() == null) {
             actorLookupService.requireActive(actorId);
         }
@@ -61,7 +64,7 @@ public class AdvertisementSaveService {
             }
             AdvertisementSnapshotDto before = isNew ? null : buildCurrentSnapshot(existing);
 
-            Long id = advertisementPortFactory.get().save(dto);
+            Long id = advertisementPortFactory.get().save(clean);
             // Before the gallery commit, so a refusal never leaves moved files behind.
             if (isNew) {
                 assistantWriteLimits.countCreation(actorId);
@@ -90,7 +93,7 @@ public class AdvertisementSaveService {
                     id, isNew, catIds.size());
             return id;
         });
-        sitemapService.invalidate();
+        publicContentCacheInvalidator.changed(new EntityRef(EntityType.ADVERTISEMENT, savedId));
         return savedId;
     }
 
@@ -139,7 +142,7 @@ public class AdvertisementSaveService {
                 auditPortFactory.ifAvailable(p -> p.captureDeletion(id, snapshot, actorId));
             }
         });
-        sitemapService.invalidate();
+        publicContentCacheInvalidator.changed(new EntityRef(EntityType.ADVERTISEMENT, id));
     }
 
     // Builds the editable snapshot of the given row: its category ids, city id and latest attachment snapshot id included.

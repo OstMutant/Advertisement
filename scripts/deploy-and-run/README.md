@@ -35,7 +35,7 @@ flowchart TD
     E2 -->|yes| E1a[build-and-test.sh --unit --integration] --> G
     E2 -->|no| E1b[build-and-test.sh --no-unit --no-integration] --> G
     E -->|yes| F2[build repo-root Dockerfile, full multi-stage, real tagged image] --> G
-    G[start app container with MARKETPLACE_DEV_TOOLS_ENABLED=true when --dev-tools, wait for Started Application]
+    G[start app container with MARKETPLACE_DEV_TOOLS_ENABLED=true when --dev-tools and Spring Security DEBUG logging when --security-debug, wait for Started Application]
     G --> H{Liquibase checksum mismatch?}
     H -->|yes| H1[reset infra, restart app, retry once] --> I[app ready on APP_PORT]
     H -->|no| H2{started in time?}
@@ -50,10 +50,15 @@ See [`run.sh`](run.sh)'s own header for the default-vs-`--from-scratch` behavior
 
 ```mermaid
 flowchart TD
-    A[reset.sh] --> R2{DB container state?}
-    R2 -->|running| R4[docker exec psql -f reset-clean.sql]
-    R2 -->|exists, stopped| R3a[docker start, wait pg_isready] --> R4
-    R2 -->|no container at all| R3b[docker compose up -d, wait pg_isready] --> R4
+    A[reset.sh] --> R1{DB container exists?}
+    R1 -->|yes| P{carries the project label?}
+    P -->|no| Z[exit 1, database not reset]
+    P -->|yes| R2{running?}
+    R2 -->|yes| R4[docker exec psql -f reset-clean.sql]
+    R2 -->|no| R3a[docker start, wait pg_isready] --> R4
+    R1 -->|no| D{default container name?}
+    D -->|no| Z
+    D -->|yes| R3b[docker compose up -d, wait pg_isready] --> R4
     R4 --> R5[public schema recreated empty]
 ```
 

@@ -6,60 +6,19 @@ any of them. No business logic lives here — only the shapes other modules agre
 
 ## What it provides
 
-- **`core.*`** — cross-cutting types shared by every module: `ComponentFactory` (top-level) and the
-  `OptionalComponentUnavailableException` it throws when an optional component is not installed,
-  `RateLimiter` and `RateLimitDefinition` (named limits over a counter),
-  `AuthServerSessionKeys` (the session attribute of the sign-in server's own login session),
-  `AuthServerClients` (the id of the site's own client of the sign-in server),
-  `AuthServerAddresses` (the paths of the sign-in server and of the protected resource),
-  `AuthServerScopes` (the scopes the sign-in server grants that other modules decide by),
-  `AuthServerSwitch` (the property that switches the sign-in server on),
-  `AuthServerParameters` (request parameter names the server and the site agree on),
-  `core.model` (`ActionType`, `ChangeEntry`, `CreationChannel`, `EntityRef`, `EntityType`, `SqlColumn`, `SqlPredicate`,
-  `SupportedLocales`), `core.config`
-  (`CleanupProperties`), `core.spi` (`CurrentActorHook`), `core.validation` (`ValidRange`).
-- **`counter.*`** — `Counter` and `CounterDefinition` (a named counter with a window), `InMemoryCounter` (the fallback that counts in the memory of the instance), `counter.spi` (`CounterPort`).
-- **`audit.*`** — the audit subsystem's contracts: `audit.api` (`AuditableSnapshot`), `audit.dto`
-  (`AuditActivityItemDto`, `AuditSnapshotContentDto`, `AuditTimelineItemDto`,
-  `AuditTimelineFilterDto`), `audit.spi` (`AuditPort`, `AuditDomainHook`,
-  `AuditActivityEnrichHook`).
-- **`attachment.*`** — `attachment.spi` (`AttachmentPort`, `AttachmentAuditPort`), `attachment.dto`
-  (`AttachmentMediaSummaryDto`, `AttachmentItemDto`, `TempAttachmentDto`), `attachment.model`
-  (`AttachmentMediaContentType`, `AttachmentAllowedContentTypes`), `attachment.util`
-  (`YoutubeUtil`).
-- **`user.*`** — `user.spi` (`UserPort`/`UserAccountPort`/`UserAuthorizationPort`/
-  `UserPreferencesPort`/`UserIdentityPort` — one logical domain split across narrow interfaces, plus
-  `UserSettingsChangedHook`), `user.dto` (`UserDto`, `UserFilterDto`,
-  `UserProfileDto`, `UserSettingsDto`, `UserSnapshotDto`, `SettingsSnapshotDto`, `SignUpDto`),
-  `user.model` (`Role`, `EmailAddress`, `PageSizeLimits`).
-- **`apikey.*`** — `apikey.spi` (`ApiKeyPort`), `apikey.dto` (`ApiKeySummaryDto`), `apikey.model`
-  (`ApiKeyAlreadyRevokedException`).
-- **`auth.*`** — `auth.spi` (`SignInClientPort`, who asks for access in a pending authorization and where it is sent, for the consent page),
-  `auth.dto` (`SignInClientDto`).
-- **`advertisement.*`** — `advertisement.spi` (`AdvertisementPort`), `advertisement.dto`
-  (`AdvertisementInfoDto`, `AdvertisementFilterDto`, `AdvertisementSaveDto`,
-  `AdvertisementSnapshotDto`), `advertisement.model` (`AdKind`).
-- **`taxon.*`** — `taxon.spi` (`TaxonPort`), `taxon.dto` (`TaxonDto`, `TaxonTranslationDto`,
-  `TaxonSnapshotDto`), `taxon.model` (`TaxonType`).
-- **`providerprofile.*`** — `providerprofile.spi` (`ProviderProfilePort`), `providerprofile.dto`
-  (`ProviderProfileDto`, `ProviderProfileSaveDto`, `ProviderProfileFilterDto`,
-  `ProviderProfileScope`, `ProviderProfileSnapshotDto`), `providerprofile.model` (`ProviderKind`).
+The contracts of every domain, one package per domain under `org.ost.platform`, and in `core` the types of no single
+domain.
 
 ## Package structure
 
-Domain packages follow a three-way split: `<domain>.spi` (interfaces a starter
-implements and `marketplace-orchestrator`/`marketplace-app` call through), `<domain>.dto`
-(request/response/snapshot records crossing module boundaries), `<domain>.model` (narrow domain enums, exceptions and constants; `audit` has none); `audit.api` (marker interfaces) and `attachment.util` (a shared utility) are the two extra
-sub-packages. This split — not a single flat package per domain — is what lets a consumer depend on just
-the DTO shapes without pulling in SPI contracts it doesn't need, and is why `platform-commons`
-itself carries no Spring Boot starter dependency: it's pure contracts, auto-configured nowhere.
+A domain package is split by the role of its types: `<domain>.spi` (the `*Port` and `*Hook` interfaces modules call
+each other through), `<domain>.dto` (data carriers crossing module boundaries) and `<domain>.model` (narrow domain value
+types, enums, exceptions and constants); a domain has only the ones it needs. `audit.api` (the contract the snapshot
+classes implement) and `attachment.util` (a shared utility) are further sub-packages, and `counter` keeps its types
+beside its `spi`. This split, not a single flat package per domain, lets an architecture rule keep the `spi` packages
+out of `marketplace-app` and `marketplace-rest-api` while they use the DTOs.
 
 ## Dependencies
 
-- None on any sibling `org.ost.*` module — this is the one module every starter,
-  `marketplace-orchestrator`, and `marketplace-app` can safely depend on without risking a cycle.
-- Jackson (`jackson-annotations`/`jackson-databind`), `jakarta.validation-api`, Lombok (optional),
-  `spring-data-commons` — DTO serialization/validation/paging types; Caffeine for
-  `InMemoryCounter`; `spring-boot-autoconfigure` in `provided` scope, only for
-  `CleanupProperties`' `@ConfigurationProperties` binding. Never a Spring Boot starter dependency,
-  since this module is never itself autoconfigured.
+- None on any sibling `org.ost.*` module, so any module can depend on it without a cycle.
+- No Spring Boot starter outside test scope, since this module is never itself autoconfigured.

@@ -1,3 +1,9 @@
+---
+metadata:
+  good_for: 'Choosing between variants before approving a larger change.'
+  not_good_for: 'Small or well-understood changes; a plain plan in the main thread is enough.'
+---
+
 Research a task in depth with the `deep-researcher` agent (Opus) -- best practices from the web, the project's own practice, a compared choice, and two plans: one for people and one for AI executors. The researcher works in a topic folder under `backlog/research/` and never edits project files.
 
 Usage: /deep-research <path of a backlog task file, or a short description of what to plan>
@@ -34,12 +40,12 @@ Steps:
    trouble. Stay silent on routine steps.
 8. When the researcher returns, read its reply (`PLAN READY` or `PLAN BLOCKED`). For `PLAN BLOCKED` show
    the reason and leave the folder in place. For `PLAN READY` read `plan-human.md` and present it to
-   the user in the Approval Rule format (the plain-language layer from the human plan with the cost,
+   the user in the form of `.claude/rules/plan-approval.md` (the plain-language layer from the human plan with the cost,
    the risks and the differences from the project up front, then the machine plan's summary:
    number of steps, executor models, estimated cost), then ask for approval.
 9. After approval: file the task or update the task file so that it holds the human plan as its
    description and the machine plan as a section "Execution plan" (use `/new-task` for a task
-   without a file), add the run to `backlog/research/tools/observations.md` (date, topic, duration,
+   without a file). When a task is filed, also copy the researcher's `notes.md` and `sources.md` into a section `## Research result (<date>)` placed after `## Execution plan` and before `## Related`, as its subsections `### Notes` and `### Sources`: drop the title lines `# Notes: <topic>` and `# Sources: <topic>`, and put the researcher's own headings two levels lower, so that nothing the researcher found is lost when the folder is removed. Add the run to `backlog/research/tools/observations.md` (date, topic, duration,
    sources read, signals that fired from the last `show-status.sh`, verdict, one-line note), and only
    then run `bash backlog/research/tools/scripts/remove-topic.sh <topic> --yes`.
    When the user decides not to file a task, ask for explicit approval to delete the topic folder and run `remove-topic.sh` only after that answer; a topic folder is never removed without it.

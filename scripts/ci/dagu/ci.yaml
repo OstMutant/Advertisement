@@ -1,6 +1,6 @@
 # ── Header ──────────────────────────────────────────────────────────────────
 # Description: The "ci" DAG -- build (reactor compile+install, reused by every later stage) ->
-#   unit/integration/e2e/api_flows/archunit_metrics/lint/shellcheck/manifests in parallel, sonar after
+#   unit/integration/e2e/api_flows/archunit_metrics/lint/shellcheck/manifests/api_flows_runner_tests in parallel, sonar after
 #   unit+integration -> pipeline_metrics -> docs.
 #   The api_flows stage runs the API collection flows once per role for the REST and the MCP
 #   collection on its own isolated stack. Loaded by Dagu's server from $DAGU_DAGS_DIR, where
@@ -9,9 +9,9 @@
 #   .claude/nav/adr-index.md).
 # Usage: triggered via scripts/ci/run.sh, or the "Start" button on Dagu's web UI -- never edited
 #   to change a single run's behavior, use the params below instead.
-# Uses: bash, docker, python3 (pipeline-metrics.py), shellcheck, find, xargs, cat, rm, touch, mkdir, scripts/utils/docker-pull-retry.sh
+# Uses: bash, docker, python3 (pipeline-metrics.py), shellcheck, find, xargs, cat, rm, touch, mkdir, basename, echo, scripts/utils/docker-pull-retry.sh
 #   (the build step), and the project scripts each step calls: build-and-test.sh, deploy-and-run.sh, playwright/run.sh, sonar.sh, the API collection
-#   runner, scripts/k8s/check-manifests.sh (when the Kubernetes layer is present), .claude/nav/scripts/check-*.sh and
+#   runner and its run-node.sh, scripts/k8s/check-manifests.sh (when the Kubernetes layer is present), .claude/nav/scripts/check-*.sh and
 #   generate-architecture-model.sh.
 # Env: MAVEN_CACHE_VOLUME=ci-maven-cache, VAADIN_CACHE_VOLUME=ci-vaadin-cache, TEST_REPORTS_VOLUME=ci-test-reports,
 #   SONAR_SCANNER_CONTAINER=sonar-scanner-ci and SONAR_BUILD_CONTAINER_NAME=advertisement-build-only-ci-sonar, set for
@@ -19,7 +19,7 @@
 #   step's own `run:` block sets whatever other env vars the script it calls needs. CI_LOW_PRIORITY_CPU_SHARES=128 is the
 #   relative CPU weight (Docker's default is 1024) that the build, unit, integration, archunit_metrics and sonar steps pass
 #   to their containers, so those throughput stages yield to the timing-sensitive e2e and api_flows stacks when the CPU is busy.
-# Input: params (unit/integration/e2e/api_flows/sonar/archunit_metrics/lint/shellcheck/manifests/docs -- all boolean,
+# Input: params (unit/integration/e2e/api_flows/sonar/archunit_metrics/lint/shellcheck/manifests/api_flows_runner_tests/docs -- all boolean,
 #   gate the matching step via preconditions; teardown_e2e_after -- boolean, default true, tear
 #   down e2e's stack after the run; reset_e2e_stack -- boolean, default false, use a full --reset
 #   (wipes DB + SeaweedFS together) instead of e2e's default --reset-only-db before deploying
@@ -29,7 +29,7 @@
 #   playwright/run.sh).
 #   What the sonar stage does depends on unit and integration: both selected -- it imports their
 #   JaCoCo reports and runs no tests; sonar alone, or sonar with only one of the two -- it runs its
-#   own unit and integration tests first (slower, and a selected unit stage then runs twice); a
+#   own unit and integration tests first (never reusing a stored full run; slower, and a selected unit stage then runs twice); a
 #   selected stage that failed -- the sonar stage stops with an error instead of showing lower coverage.
 #   When it runs its own tests it uses the Postgres port 25434; the integration stage uses 25433 and manual runs 25432.
 # Outputs: PASSED/FAILED per step in Dagu's own web UI and run history; at most two steps run at once;
@@ -40,7 +40,7 @@
 #   step, which has no precondition of its own -- not gated by the docs param, only by its
 #   upstream stages finishing or skipping. Both files are synced onto the host by
 #   scripts/ci/run.sh, not by this DAG itself -- see .claude/nav/adr-index.md for why. The docs step
-#   regenerates architecture-model.json, architecture-map.html and .claude/nav/adr-index.md in the
+#   regenerates the files docs/architecture/scripts/generated-files.sh lists in the
 #   container (scripts/ci/run.sh syncs them to the host). A failing role run of the
 #   api_flows stage fails that step; the stage always removes its own stack (ci-api-* names, ports 25435,
 #   29001, 29334 and 28081) when it ends.
@@ -92,6 +92,9 @@ params:
     type: boolean
     default: true
   - name: manifests
+    type: boolean
+    default: true
+  - name: api_flows_runner_tests
     type: boolean
     default: true
   - name: docs
@@ -156,6 +159,7 @@ steps:
         docker logs ci-marketplace-app 2>&1 | docker run --rm -i -v "$TEST_REPORTS_VOLUME:/reports" alpine sh -c 'mkdir -p /reports/playwright-log && cat > /reports/playwright-log/app.log' || true
         [ "${params.teardown_e2e_after}" = "false" ] && return
         docker rm -f ci-marketplace-app ci-advertisement-db ci-advertisement-seaweedfs 2>/dev/null || true
+        docker network disconnect ci-advertisement ci-e2e-pw-runner 2>/dev/null || true
         docker network rm ci-advertisement 2>/dev/null || true
         docker volume rm ci_advertisement_postgres_data ci_advertisement_seaweedfs_data ci-marketplace-app-jar 2>/dev/null || true
       }
@@ -167,8 +171,10 @@ steps:
         DB_PORT=15432 SEAWEEDFS_PORT=19000 SEAWEEDFS_CONSOLE_PORT=19333 APP_PORT=18081 \
         DB_VOLUME=ci_advertisement_postgres_data SEAWEEDFS_VOLUME=ci_advertisement_seaweedfs_data \
         bash scripts/deploy-and-run.sh "$RESET_FLAG" --dev-tools --reuse-jar
+      # The browser runs in a network namespace of its own, joined to the network of the e2e stack, so the network changes of the other stages do not reach it.
       APP_URL=http://localhost:18081 APP_CONTAINER=ci-marketplace-app \
-        PW_CONTAINER=ci-pw-runner DB_PORT=15432 \
+        PW_CONTAINER=ci-e2e-pw-runner DB_PORT=15432 \
+        PW_NETWORK=ci-advertisement PW_FORWARD="18081:ci-marketplace-app:8080 19000:ci-advertisement-seaweedfs:9000" \
         bash playwright/run.sh ${params.e2e_args}
     continue_on:
       failure: true
@@ -213,6 +219,8 @@ steps:
       if [ "${params.unit}" = "true" ] && [ "${params.integration}" = "true" ]; then
         export SONAR_JACOCO_FROM="advertisement-build-only-unit advertisement-build-only-integration"
       fi
+      # A DAG run never takes the tests of an earlier one: it imports this run's reports or tests here.
+      export SONAR_REUSE_TESTS=false
       # Own Postgres port for the case where this stage runs its own integration tests.
       export INTEGRATION_TESTS_POSTGRES_FIXED_PORT=25434
       # The build step already installed the reactor; an own-tests run here must not install it again while the e2e stage reads the jar.
@@ -255,7 +263,7 @@ steps:
   - id: shellcheck
     depends: build
     run: |
-      find scripts playwright docs/architecture/scripts backlog/research/tools/scripts .claude/commands -name '*.sh' -not -path '*/node_modules/*' -print0 \
+      find . -name '*.sh' -not -path '*/node_modules/*' -not -path '*/target/*' -print0 \
         | xargs -0 shellcheck --severity=error
     continue_on:
       failure: true
@@ -280,9 +288,27 @@ steps:
       - condition: "${params.manifests}"
         expected: "true"
 
+  # Tests of the API flows runner code, shared by its pages and the command line; no application or database needed.
+  - id: api_flows_runner_tests
+    depends: build
+    run: |
+      FAILED=0
+      for file in docs/api-collections/scripts/*.test.mjs; do
+        test_file="$(basename "$file")"
+        echo "== $test_file"
+        bash docs/api-collections/scripts/run-node.sh "$test_file" || FAILED=1
+      done
+      exit $FAILED
+    continue_on:
+      failure: true
+      skipped: true
+    preconditions:
+      - condition: "${params.api_flows_runner_tests}"
+        expected: "true"
+
   # These two metrics files exist only inside ci-runner, so scripts/ci/run.sh copies them to the host after the run (docker cp from a step resolves in the container).
   - id: pipeline_metrics
-    depends: [unit, integration, e2e, api_flows, sonar, archunit_metrics, lint, shellcheck, manifests]
+    depends: [unit, integration, e2e, api_flows, sonar, archunit_metrics, lint, shellcheck, manifests, api_flows_runner_tests]
     run: |
       mkdir -p scripts/ci/reports
       python3 scripts/ci/dagu/pipeline-metrics.py > scripts/ci/reports/pipeline-metrics.json
@@ -302,6 +328,8 @@ steps:
       ARCHUNIT_FLAG=""
       [ "${params.archunit_metrics}" = "true" ] && ARCHUNIT_FLAG="--with-archunit"
       bash docs/architecture/scripts/generate-architecture-model.sh $SONAR_FLAG $ARCHUNIT_FLAG
+      bash .claude/nav/scripts/generate-command-tables.sh --check
+      bash .claude/nav/scripts/generate-entry-point-table.sh --check
     continue_on:
       failure: true
     preconditions:

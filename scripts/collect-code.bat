@@ -1,6 +1,7 @@
 @echo off
 REM ---------------------------------------------------------------------------
-REM Description: Collects source files into one text file with a table of contents and a
+REM Description: Collects the source files into one text file.
+REM   Collects source files into one text file with a table of contents and a
 REM   per-extension summary -- useful for AI analysis. By default it bundles only what the
 REM   running application is made of (every module's src\main tree plus every pom.xml,
 REM   Dockerfile and lombok.config, plus the root CLAUDE.md, .claude\rules.md and

@@ -28,7 +28,7 @@ public class ContactAccessService {
         return contactPortFactory.findIfAvailable().flatMap(port -> port.find(entityType, entityId));
     }
 
-    /** A provider profile's own contact, or an advertisement's owner's provider-profile contact; any other entity type is rejected. */
+    /** A provider profile's own contact, or an advertisement's owner's provider-profile contact, readable without signing in; any other entity type is rejected. */
     public Optional<ContactInfoDto> resolveContact(@NonNull EntityType entityType, @NonNull Long entityId) {
         return contactPortFactory.findIfAvailable().flatMap(port -> switch (entityType) {
             case PROVIDER_PROFILE -> port.find(EntityType.PROVIDER_PROFILE, entityId);

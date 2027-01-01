@@ -146,7 +146,10 @@ invocation; Ryuk (when not disabled) tears it down at JVM exit.
 
 ## ADR-006: Reusable test "steps" — `RepositoryTestSupport` / `RepositoryTestAutoConfig` / `TestDataCleaner`
 **Status:** Accepted
-**Verified:** 2026-11-15
+
+**Changed:** 2026-12-27
+
+**Verified:** 2026-12-27
 
 **Context:** Every `*RepositoryTest` needs the same `@TestConfiguration` bean bag (Spring Boot
 autoconfiguration for `JdbcClient`/`DataSource`/Liquibase, a `MutableAuditorAware`, empty
@@ -176,11 +179,14 @@ import without a test-jar dependency):
   directly or declares its own local `TestConfig` for extra beans) applies `@RepositoryTestAutoConfig`
   rather than redeclaring the list.
 - `RepositoryTestSupport` — the `@TestConfiguration` bean bag, layering `@RepositoryTestAutoConfig` +
-  `@EnableJdbcAuditing` + `MutableAuditorAware` + the empty `ComponentFactory<...>` beans on top,
+  `@EnableJdbcAuditing` + `MutableAuditorAware` + the empty `ComponentFactory<...>` beans +
+  `cheapPasswordHashing` on top,
   added to a test's `@SpringBootTest(classes = {...})` list. A test that needs a *different* optional
   port (e.g. `TaxonPort`) declares its own extra `ComponentFactory` bean locally — this class only
   covers the ports every repository test has hit so far, not meant to grow into a bean bag for every
-  possible port.
+  possible port. `cheapPasswordHashing` replaces the application's `passwordEncoder` bean with bcrypt of the lowest
+  strength, so the many test users registered through the API cost less; `PasswordSignInTest` fails if the
+  replacement stops working.
 - `TestDataCleaner.cleanTables(jdbcClient, "table1", "table2", ...)` — FK-ordered row deletion, the
   lower-level overload; `cleanAll(jdbcClient)` wraps it with the full FK-safe table list and is what
   `*RepositoryTest` classes should actually call from `@BeforeEach` (see `.claude/rules/integration-tests.md`'s
@@ -196,11 +202,21 @@ import without a test-jar dependency):
   `@EnableAutoConfiguration` as a shortcut — that would silently reintroduce the fragility this
   design removes.
 
+**Rejected alternatives:** a `@Primary` test encoder (the owner does not want it here); recognising the encoder with
+`instanceof` (`.claude/rules/java-no-type-branching.md`).
+
+**History:**
+- 2026-12-27: was test contexts hashing passwords at the application's strength; now at the lowest bcrypt strength;
+  reason: the integration run got at least 102 s faster (666 and 703 s with it, 805 to 855 s without).
+
 ---
 
-## ADR-007: `run.sh` auto-detects starter staleness instead of a manual skip-`-am` flag
+## ADR-007: `run.sh` auto-detects module staleness instead of a manual skip-`-am` flag
 **Status:** Accepted
-**Verified:** 2026-11-15
+
+**Changed:** 2026-12-26
+
+**Verified:** 2026-12-26
 
 **Context:** `run.sh` always ran `./mvnw -pl integration-tests -am test` — `-am` ("also-make")
 rebuilds every module `integration-tests` depends on (`platform-commons`, `advertisement`/`user`/
@@ -217,22 +233,20 @@ against a stale `~/.m2` JAR — the kind of footgun this project avoids elsewher
 `UserEditableFields` exists as a narrower entity instead of relying on builder discipline — see
 `.claude/rules/user-spring-boot-starter.md`).
 
-**Decision:** `run.sh` compares each starter module's newest `.java` file (`find <module>/src/main
--name '*.java' -newer <installed-jar>`) against its installed `~/.m2` JAR's mtime before every run.
-If any source is newer than its JAR (or the JAR doesn't exist yet), it runs a targeted `mvn install
--DskipTests` for just those modules first; otherwise it skips straight to `mvn -pl
-integration-tests test` (no `-am`) — no flag required for the common case. Confirmed directly, both
-directions: (a) an unmodified checkout correctly skips the reinstall and runs fast, (b) touching a
-starter `.java` file is correctly detected and triggers a targeted reinstall before the test runs.
-A `--no-check` flag bypasses the check entirely (e.g. reproducing behavior against a specific
-already-built JAR) — never for normal edit/test iteration, since it reintroduces the exact
-stale-JAR risk the auto-detection exists to close.
+**Decision:** Before every run `run.sh` takes a fingerprint of what the `org.ost` modules are built
+from: the root `pom.xml`, `lombok.config`, `.mvn`; for every module `integration-tests` depends on,
+directly or through another module, its `pom.xml`, its `src/main` and every resource folder outside the
+module that its `pom.xml` names; and the path, size and time of their installed JARs. The module list and
+the outside folders are read from the `pom.xml` files. When the fingerprint differs from the one stored
+in `~/.m2`, it runs `mvn clean install -DskipTests` for those modules first; otherwise it goes straight to
+`mvn -pl integration-tests test` (no `-am`) — no flag required for the common case. A `--no-check` flag
+bypasses the check entirely (e.g. reproducing behavior against a specific already-built JAR) — never for
+normal edit/test iteration, since it reintroduces the exact stale-JAR risk the check exists to close.
 
 **Consequences:**
 - No developer memory required for the default path — the check runs every time, correctness is
   automatic, not opt-in.
-- The `find -newer` check itself costs a fraction of a second per module — negligible next to the
-  ~100s of Maven reactor-walk overhead it replaces.
+- The check hashes the source files on every run; a change in any watched module reinstalls all of them.
 - `--no-check` inherits the dropped-`-am` risk profile explicitly, by name, only when intentionally
   invoked — never the default.
 - Unifying all `*RepositoryTest` classes under one shared `@SpringBootTest(classes = {...})`
@@ -241,6 +255,12 @@ stale-JAR risk the auto-detection exists to close.
   test-isolation cost (a broken bean/changelog in any one starter would then fail every repository
   test together, not just its own domain's) that hasn't been weighed against the bootstrap-cost
   savings for the module's current size.
+
+**History:**
+- 2026-12-26: was a comparison of each directly depended-on module's newest `.java` file with its installed
+  JAR's time, then `mvn install`; now a fingerprint of the compile inputs and installed JARs of every module
+  depended on, then `mvn clean install`; reason: a change in a resource, a `pom.xml` or a deleted class caused
+  no reinstall, so tests ran against the old JAR and could pass.
 
 ---
 

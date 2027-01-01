@@ -36,15 +36,14 @@ alone.
 <!-- /#arch-embed -->
 
 <!-- #arch-embed:port-glossary -->
-**What is a Port?** A `*Port` interface is the SPI shape where marketplace (or
-`marketplace-orchestrator`) calls into a domain starter — e.g. `AdvertisementPort`, `UserPort`.
-The starter implements it; the caller depends only on the interface, never on the starter's own
-classes.
+**What is a Port?** A `*Port` interface is the SPI shape a domain starter implements for other modules to call
+(`marketplace-orchestrator` or another starter, never `marketplace-app`), e.g. `AdvertisementPort`, `UserPort`.
+The caller depends only on the interface, never on the starter's own classes.
 <!-- /#arch-embed -->
 
 <!-- #arch-embed:hook-glossary -->
 **What is a Hook?** A `*Hook` interface is the reverse SPI shape: a starter (or
-`marketplace-orchestrator`, for the forwarder SPIs listed in `.claude/rules/marketplace-orchestrator.md`) calls back into the layer above it for
+`marketplace-orchestrator`, for the forwarder SPIs described in `.claude/rules/marketplace-orchestrator.md`) calls back into the layer above it for
 something only that layer can supply — domain data, translations, session state, e.g.
 `AuditDomainHook`, `CurrentActorHook`. The layer above implements it; the starter depends only on
 the interface.
@@ -62,15 +61,15 @@ compilation or forces a change in the layer that calls it.
 
 Sub-packages inside each subsystem namespace carry distinct roles:
 
-- `*.api` — what **marketplace contributes to the starter**: marker interfaces (`AuditableSnapshot`) that marketplace places on its own classes so the starter can read them. Only `audit.*` has an `api` package; other subsystems need no marker contracts from marketplace.
+- `*.api` — contracts a data class implements so a starter can read it (`AuditableSnapshot`, implemented by the snapshot DTOs). Only `audit.*` has an `api` package.
 - `*.spi` — **extension points between modules** with **no Vaadin dependency**: interfaces declaring a callback boundary for domain data, events, and commands. Who calls vs. who implements varies by suffix (see table below).
 - `*.dto` — **data carriers** crossing the module boundary: plain value objects with no behavior, named with the `Dto` suffix.
 
-**Rule:** do not add behavior to `*.dto` classes; do not add Spring annotations to `*.api` markers; do not put data records in `*.spi`. Non-UI consumers can depend on `*.spi` and `*.dto` without pulling Vaadin onto their classpath.
+**Rule:** do not add behavior to `*.dto` classes; do not add Spring annotations to `*.api` interfaces; do not put data records in `*.spi`. Non-UI consumers can depend on `*.spi` and `*.dto` without pulling Vaadin onto their classpath.
 
 **Narrow exception:** a pure derivation over a value type's own fields, with no external
 dependencies, is allowed — it's not business logic, just a convenience view of data the type
-already carries. Applies uniformly across `*.dto`, `*.api` markers, and `core.model` value types,
+already carries. Applies uniformly across `*.dto`, `*.api` interfaces, and `core.model` value types,
 not just `*.dto` literally (e.g. `AuditTimelineItemDto.withChanges()`/`.expandedChanges()` in
 `*.dto`; `ChangeEntry.replaceIfField()`/`.mapField()` in `core.model`). Do not stretch this to
 anything that calls another service, branches on domain state beyond the type's own fields, or
@@ -92,8 +91,8 @@ All cross-module extension points live in `platform-commons/*.spi`. The suffix e
 
 | Suffix | Caller → Implementor | Semantic role | Examples |
 |--------|----------------------------------|---------------|---------|
-| `*Port` | marketplace → starter | marketplace calls the starter (commands, queries) | `AuditPort`, `AttachmentPort`, `AttachmentAuditPort`, `UserPort`, `UserAccountPort`, `UserAuthorizationPort`, `UserPreferencesPort`, `UserIdentityPort`, `AdvertisementPort`, `TaxonPort` — a single starter may expose more than one `*Port` when grep against every real consumer shows its methods cluster into concerns different callers use independently (query vs. mutation vs. authorization vs. preferences, `user-spring-boot-starter`'s case). Method count alone is never sufficient reason to split — see `.claude/nav/adr-index.md` for the evidence-first process this precedent requires before splitting any other `*Port`. |
-| `*Hook` | starter → marketplace-app or marketplace-orchestrator | starter calls back for domain data, events, or contributions | `CurrentActorHook`, `AuditDomainHook`, `AuditActivityEnrichHook`, `UserSettingsChangedHook` (`AttachmentAuditPort`'s call direction is the `*Port` semantic, not `*Hook` — see `.claude/nav/adr-index.md`. Field-name-to-label mapping is not a Hook: every domain would delegate to the same one-line mapping, so it lives in `marketplace-app`'s `AuditTimelineRowRenderer`). Implementor is `marketplace-orchestrator` for `CurrentActorHook`/`AuditDomainHook` (`org.ost.orchestrator.spi` — see `.claude/rules/marketplace-orchestrator.md`); `marketplace-orchestrator` also implements `AuditActivityEnrichHook` (`org.ost.orchestrator.spi.ActivityEnrichHookImpl`). The forwarder SPIs (table in `.claude/rules/marketplace-orchestrator.md`) that `marketplace-orchestrator`'s Hook implementations use to reach a UI-shell resource (translations, HTTP session) — do **not** live in `platform-commons`: they're called only by `marketplace-orchestrator` itself (never a starter), and `marketplace-orchestrator` is a mandatory, never-optional dependency of `marketplace-app`, so the starter-optionality reasoning below doesn't apply to them — they live in `org.ost.orchestrator.spi` instead, see `.claude/nav/adr-index.md`. |
+| `*Port` | `marketplace-orchestrator` or a starter → the implementing starter | the caller asks the starter (commands, queries) | `AuditPort`, `UserPort` — a single starter may expose more than one `*Port` when grep against every real consumer shows its methods cluster into concerns different callers use independently (query vs. mutation vs. authorization vs. preferences, `user-spring-boot-starter`'s case). Method count alone is never sufficient reason to split — see `.claude/nav/adr-index.md` for the evidence-first process this precedent requires before splitting any other `*Port`. |
+| `*Hook` | starter → marketplace-app or marketplace-orchestrator | starter calls back for domain data, events, or contributions | `CurrentActorHook`, `AuditDomainHook`, `AuditActivityEnrichHook`, `UserSettingsChangedHook` (`AttachmentAuditPort`'s call direction is the `*Port` semantic, not `*Hook` — see `.claude/nav/adr-index.md`. Field-name-to-label mapping is not a Hook: every domain would delegate to the same one-line mapping, so it lives in `marketplace-app`'s `AuditTimelineRowRenderer`). Implementor is `marketplace-orchestrator` for `CurrentActorHook`/`AuditDomainHook` (`org.ost.orchestrator.spi` — see `.claude/rules/marketplace-orchestrator.md`); `marketplace-orchestrator` also implements `AuditActivityEnrichHook` (`org.ost.orchestrator.spi.ActivityEnrichHookImpl`). The forwarder SPIs (`.claude/rules/marketplace-orchestrator.md`, "Forwarder SPI pattern") that `marketplace-orchestrator`'s Hook implementations use to reach a UI-shell resource (translations, HTTP session) — do **not** live in `platform-commons`: they're called only by `marketplace-orchestrator` itself (never a starter), and `marketplace-orchestrator` is a mandatory, never-optional dependency of `marketplace-app`, so the starter-optionality reasoning below doesn't apply to them — they live in `org.ost.orchestrator.spi` instead, see `.claude/nav/adr-index.md`. |
 
 **Rule:** do not introduce new suffixes without updating this table and adding a `platform-commons/DECISIONS.md` entry. Existing suffixes must not be repurposed for a different direction or role.
 
@@ -110,7 +109,7 @@ implemented in `marketplace-app`/`marketplace-orchestrator` — never hardcoded 
 itself.
 
 **Every `*.spi` interface must carry a Javadoc purpose paragraph directly above its declaration.**
-This is the single source of truth for what the interface is for — `docs/architecture/scripts/generate-architecture-model.sh`'s SPI Map reads it live (the Javadoc block immediately preceding `interface X`, first paragraph up to any `@`-tag) and shows it in the interactive diagram's detail popup. Do not also maintain a separate description of the same interface anywhere else (a generator-side lookup table, a wiki page, etc.) — if the purpose changes, edit the Javadoc, not a second copy.
+This is the single source of truth for what the interface is for — `docs/architecture/scripts/generate-architecture-model.sh`'s SPI Map reads it live (the whole Javadoc block of the interface, joined into one line) and shows it in the interactive diagram's detail popup. Do not also maintain a separate description of the same interface anywhere else (a generator-side lookup table, a wiki page, etc.) — if the purpose changes, edit the Javadoc, not a second copy.
 
 ```java
 /**
@@ -126,9 +125,9 @@ Convention: 1-3 sentences on what the interface actually does. No `Port: <caller
 ## Hook and Port Implementation Rules
 
 <!-- #arch-embed:spi-implementation-rules -->
-**Port Implementation (`*PortImpl`, `Default*Port`):** same module as the port interface. Example: `org.ost.audit.services.DefaultAuditPort` delegates to `AuditLogRepository` and `AuditReadService` and adds only port-level concerns (transaction boundary, actor resolution, a hook cast).
+**Port Implementation (`*PortImpl`, `Default*Port`):** in the starter that owns the domain (`platform-commons` holds only the interface). Example: `org.ost.audit.services.DefaultAuditPort` delegates to `AuditLogRepository` and `AuditReadService` and adds only port-level concerns (transaction boundary, a hook cast).
 
-**Hook Implementation (`*HookImpl`):** service module that implements the hook — `marketplace-orchestrator/spi` for Hooks needing only domain-port access, the adapter that owns the resource for the forwarder SPIs (table in `.claude/rules/marketplace-orchestrator.md`), in the package of the class that owns it, not necessarily `spi/`. Example: `org.ost.orchestrator.spi.CurrentActorHookImpl` calls `SessionActorHook.getCurrentActorId()`, implemented by `org.ost.marketplace.spi.SessionActorHookImpl` against `AuthContextService`.
+**Hook Implementation (`*HookImpl`):** service module that implements the hook — `marketplace-orchestrator/spi` for Hooks needing only domain-port access, the adapter that owns the resource for the forwarder SPIs (`.claude/rules/marketplace-orchestrator.md`, "Forwarder SPI pattern"), in the package of the class that owns it, not necessarily `spi/`. Example: `org.ost.orchestrator.spi.CurrentActorHookImpl` calls `SessionActorHook.getCurrentActorId()`, implemented by `org.ost.marketplace.spi.SessionActorHookImpl` against `AuthContextService`.
 <!-- /#arch-embed -->
 
 **Naming:** `*Hook` implementations → `*HookImpl`; `*Port` implementations → `*PortImpl` or `Default*Port` (for primary implementations with non-trivial coordination logic).

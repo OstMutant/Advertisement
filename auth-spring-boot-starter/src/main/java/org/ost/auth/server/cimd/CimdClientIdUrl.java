@@ -19,9 +19,14 @@ public class CimdClientIdUrl {
         return clientId.startsWith("https://") || clientId.startsWith("http://");
     }
 
+    /** True when the id is longer than any client id may be, so it is turned away before it is used as a key or fetched. */
+    public static boolean isTooLong(@NonNull String clientId) {
+        return clientId.length() > MAX_LENGTH;
+    }
+
     /** Returns the address to fetch, or throws when the id is too long or is not an https address (http only when {@code allowHttp}) with a host, a real path, no user info and no fragment. */
     public static URI parse(@NonNull String clientId, boolean allowHttp) {
-        if (clientId.length() > MAX_LENGTH) {
+        if (isTooLong(clientId)) {
             throw new InvalidCimdDocumentException("The client id is too long");
         }
         URI uri = toUri(clientId);

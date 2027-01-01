@@ -10,32 +10,14 @@
 # ────────────────────────────────────────────────────────────────────────────
 
 # SPI subsystems discovered from platform-commons' spi/ packages; one diagram tab per subsystem.
-mapfile -t SPI_SUBSYSTEM_DISCOVERED < <(
-  for spi_f in "$REPO_ROOT/$bc_shared_mod"/src/main/java/org/ost/platform/*/spi/*.java; do
-    [ -f "$spi_f" ] || continue
-    sed -n 's/^package *org\.ost\.platform\.\([a-z]*\)\.spi;.*/\1/p' "$spi_f"
-  done | sort -u
-)
-# Preferred display order for subsystems we curate a specific position/label for; anything
-# discovered above but not listed here is appended at the end automatically, so a new subsystem
-# still gets its own tab (with an auto-generated label, see spi_subsystem_label_for below) instead
-# of silently disappearing.
-declare -a SPI_SUBSYSTEM_PREFERRED_ORDER=(audit attachment user apikey advertisement taxon providerprofile core)
-declare -a SPI_SUBSYSTEM_ORDER=()
-for spi_s in "${SPI_SUBSYSTEM_PREFERRED_ORDER[@]}"; do
-  for spi_d in "${SPI_SUBSYSTEM_DISCOVERED[@]}"; do [ "$spi_s" = "$spi_d" ] && SPI_SUBSYSTEM_ORDER+=("$spi_s"); done
-done
-for spi_d in "${SPI_SUBSYSTEM_DISCOVERED[@]}"; do
-  spi_found=false
-  for spi_s in "${SPI_SUBSYSTEM_ORDER[@]}"; do [ "$spi_s" = "$spi_d" ] && spi_found=true; done
-  $spi_found || SPI_SUBSYSTEM_ORDER+=("$spi_d")
-done
+spi_list="$(new_list_file)"
+for spi_f in "$REPO_ROOT/$bc_shared_mod"/src/main/java/org/ost/platform/*/spi/*.java; do
+  [ -f "$spi_f" ] || continue
+  sed -n 's/^package *org\.ost\.platform\.\([a-z]*\)\.spi;.*/\1/p' "$spi_f" || exit 1
+done | sort -u > "$spi_list" || abort_generation "could not read the SPI packages"
+mapfile -t SPI_SUBSYSTEM_ORDER < "$spi_list"
 declare -A SPI_SUBSYSTEM_LABEL=(
-  [audit]="Audit Subsystem"
-  [attachment]="Attachment Subsystem"
-  [user]="User Subsystem"
   [apikey]="API-Key Subsystem"
-  [advertisement]="Advertisement Subsystem"
   [taxon]="Taxon (Reference Data) Subsystem"
   [providerprofile]="Provider Profile Subsystem"
   [core]="Core / Platform"
@@ -97,7 +79,6 @@ declare -A SPI_SUBSYSTEM_NOTE=(
 )
 spi_kind_for() {
   case "$1" in
-    UiLabelHook|SessionActorHook) echo "Hook (marketplace-orchestrator -> marketplace-app)" ;;
     *Port) echo "Port (marketplace -> starter)" ;;
     *Hook) echo "Hook (starter -> marketplace)" ;;
     *) echo "type contract" ;;
@@ -113,7 +94,7 @@ spi_kind_for() {
 spi_map_json() {
   local nodes="" edges="" details="" first_node=true first_edge=true first_detail=true
   local -A group_seen=() caller_node_seen=()
-  local iface_file iface impl_file impl module kind pkg subsystem
+  local iface_file iface impl module kind pkg subsystem
   for iface_file in $(find "$REPO_ROOT/$bc_shared_mod/src/main/java" -path "*/spi/*.java" | sort); do
     iface="$(basename "$iface_file" .java)"
     kind="$(spi_kind_for "$iface")"
@@ -209,6 +190,12 @@ for caller in edges.get('callers', []):
       # field, or a List<Iface> collection for hooks with several registered beans), so both are
       # matched.
       local CALLER_PATTERN="ComponentFactory<\s*${iface}\s*>|List<\s*${iface}\s*>|\b${iface}\s+\w+\s*;"
+      local candidates
+      candidates="$(new_list_file)"
+      no_match_ok grep -rlP "${IMPL_PATTERN}|${CALLER_PATTERN}" \
+        "${STARTER_SRC_ROOTS[@]}" "$REPO_ROOT/$bc_ui_mod/src/main/java" \
+        "$REPO_ROOT/$bc_orch_mod/src/main/java" | sort -u > "$candidates" \
+        || abort_generation "could not search the implementations and callers of $iface"
       while IFS= read -r candidate_file; do
         [ -z "$candidate_file" ] && continue
         if grep -qP "$IMPL_PATTERN" "$candidate_file" 2>/dev/null; then
@@ -246,9 +233,7 @@ for caller in edges.get('callers', []):
           first_caller=false
           callers_json="$callers_json{\"class\": \"$(json_escape "$caller")\", \"module\": \"$(json_escape "$module_c")\", \"file\": \"$(json_escape "${candidate_file#"$REPO_ROOT"/}")\", \"purpose\": \"$(json_escape "$(javadoc_purpose_for "$candidate_file")")\"}"
         fi
-      done < <(grep -rlP "${IMPL_PATTERN}|${CALLER_PATTERN}" \
-          "${STARTER_SRC_ROOTS[@]}" "$REPO_ROOT/$bc_ui_mod/src/main/java" \
-          "$REPO_ROOT/$bc_orch_mod/src/main/java" 2>/dev/null | sort -u)
+      done < "$candidates"
     fi
 
     $first_detail || details="$details,"$'\n'

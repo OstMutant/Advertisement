@@ -11,8 +11,9 @@ import java.util.Optional;
 
 /**
  * Owns contact_info (phone/telegram/viber attached to an owning entity; only PROVIDER_PROFILE owns contacts) and
- * contact_view (append-only reveal/click events), generic over the owning entity. No knowledge of
- * provider-profile or advertisement internals. Implementation lives in contact-spring-boot-starter.
+ * contact_view (reveal/click events, never updated, deleted only by the retention cleanup), generic over the owning
+ * entity. No knowledge of provider-profile or advertisement internals. Implementation lives in
+ * contact-spring-boot-starter.
  */
 public interface ContactPort {
 
@@ -26,9 +27,10 @@ public interface ContactPort {
     /** Records one reveal/click event; a null viewerId marks an anonymous reveal and revealedValue keeps the value shown at that time. */
     void recordView(@NonNull EntityType entityType, @NonNull Long entityId, @NonNull ContactChannel channel, Long viewerId, String revealedValue);
 
-    /** Per-channel reveal counts for the current calendar month. Channels with zero reveals are omitted. */
+    /** Reveal counts per channel for the current calendar month, counting only reveals that showed the current value
+     *  in the same entity's {@code contact_info}; a channel with none is omitted. */
     List<ContactViewCountDto> countViewsThisMonth(@NonNull EntityType entityType, @NonNull Long entityId);
 
-    /** Deletes the {@code contact_info} row for this entity, if any; {@code contact_view} history is append-only and never deleted. */
+    /** Deletes the {@code contact_info} row for this entity, if any; the {@code contact_view} history is not touched. */
     void delete(@NonNull EntityType entityType, @NonNull Long entityId);
 }

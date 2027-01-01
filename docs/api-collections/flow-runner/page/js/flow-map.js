@@ -8,9 +8,9 @@
  * Env: None.
  * Input: The container element, collection, selection object and {onOpen, guard, requiredFlow} passed to
  *   createFlowMap; step results via update(index, step).
- * Outputs: Appends flow cards to the container, each administrator-only flow with a "needs an administrator" tag;
- *   updates checkbox state, count text, pill and aria-pressed; calls onOpen(flowName) when a card is opened and
- *   selection changes through guard.
+ * Outputs: Appends flow cards to the container, each a group named after its flow and each administrator-only
+ *   flow with a "needs an administrator" tag; updates checkbox state, count text, pill and aria-pressed; calls
+ *   onOpen(flowName) when a card is opened and selection changes through guard.
  *   No storage access.
  * Returns: the controls {update(index, step), reset(), setOpen(flowName)} from createFlowMap.
  * ────────────────────────────────────────────────────────────────────────── */
@@ -34,7 +34,8 @@ export function createFlowMap(container, collection, selection, { onOpen, guard,
 
     const card = document.createElement("div");
     card.className = "flow-card";
-    card.dataset.flow = flow.name;
+    card.setAttribute("role", "group");
+    card.setAttribute("aria-label", flow.name);
 
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";

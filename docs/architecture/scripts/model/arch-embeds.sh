@@ -11,13 +11,19 @@
 
 # Every CLAUDE.md and .claude/rules/*.md file of the repo, sorted.
 arch_embed_files() {
-  find "$REPO_ROOT" \( -name "CLAUDE.md" -o -path "$REPO_ROOT/.claude/rules/*.md" \) -not -path "*/node_modules/*" -not -path "*/target/*" -not -path "*/.git/*" -not -path "*/.claude/worktrees/*" | sort
+  find "$REPO_ROOT" \( -name node_modules -o -name target -o -name .git -o -path "*/.claude/worktrees" \) -prune \
+    -o \( -name "CLAUDE.md" -o -path "$REPO_ROOT/.claude/rules/*.md" \) -print | sort
 }
 
 # Every `<!-- #arch-embed:KEY -->` marker found in those files as `<file>:<key>`; a key found twice stops the run.
 ARCH_EMBED_KEYS=()
 declare -A arch_embed_key_home=()
+arch_embed_list="$(new_list_file)"
+arch_embed_files > "$arch_embed_list" || abort_generation "could not list the rules files"
 while IFS= read -r arch_embed_file; do
+  arch_key_list="$(new_list_file)"
+  no_match_ok grep -oP '(?<=<!-- #arch-embed:)[a-z0-9-]+(?= -->)' "$arch_embed_file" | sort -u > "$arch_key_list" \
+    || abort_generation "could not read $arch_embed_file"
   while IFS= read -r arch_embed_key; do
     [ -z "$arch_embed_key" ] && continue
     if [ -n "${arch_embed_key_home[$arch_embed_key]:-}" ]; then
@@ -26,8 +32,8 @@ while IFS= read -r arch_embed_file; do
     fi
     arch_embed_key_home["$arch_embed_key"]="${arch_embed_file#"$REPO_ROOT"/}"
     ARCH_EMBED_KEYS+=("${arch_embed_file#"$REPO_ROOT"/}:$arch_embed_key")
-  done < <(grep -oP '(?<=<!-- #arch-embed:)[a-z0-9-]+(?= -->)' "$arch_embed_file" | sort -u)
-done < <(arch_embed_files)
+  done < "$arch_key_list"
+done < "$arch_embed_list"
 arch_embed_raw() {
   local file="$1" key="$2"
   # Depth-tracked so a nested arch-embed block inside the target does not end the capture early.
@@ -65,9 +71,13 @@ arch_embed_index_md() {
   echo
   echo "| Key | Source | Description |"
   echo "|---|---|---|"
-  local file rel key line raw desc
+  local file rel key line raw desc files keys
+  files="$(new_list_file)"
+  arch_embed_files > "$files" || abort_generation "could not list the rules files"
   while IFS= read -r file; do
     rel="${file#"$REPO_ROOT"/}"
+    keys="$(new_list_file)"
+    no_match_ok grep -oP '(?<=<!-- #arch-embed:)[a-z0-9-]+(?= -->)' "$file" | sort -u > "$keys" || abort_generation "could not read $file"
     while IFS= read -r key; do
       [ -z "$key" ] && continue
       line="$(grep -n -m1 "<!-- #arch-embed:${key} -->" "$file" | cut -d: -f1)"
@@ -81,6 +91,6 @@ arch_embed_index_md() {
           process.stdout.write(out);
         })')"
       echo "| \`$key\` | \`$rel:$line\` | $desc |"
-    done < <(grep -oP '(?<=<!-- #arch-embed:)[a-z0-9-]+(?= -->)' "$file" | sort -u)
-  done < <(arch_embed_files)
+    done < "$keys"
+  done < "$files"
 }

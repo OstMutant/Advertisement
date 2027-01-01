@@ -1,6 +1,6 @@
 package org.ost.marketplace.ui.views.components.audit;
 
-import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.ListItem;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.ost.marketplace.services.i18n.I18nKey;
@@ -59,7 +59,7 @@ class AuditTimelineListRendererTest {
 
     @Test
     void buildRows_deletedAdvertisementWithoutSnapshot_hasNoButtonAndIsNotAsked() {
-        List<Div> rows = listRenderer.buildRows(List.of(deletedAdvertisement(null)), _ -> {});
+        List<ListItem> rows = listRenderer.buildRows(List.of(deletedAdvertisement(null)), _ -> {});
 
         assertThat(withClass(rows.getFirst().getElement(), "activity-feed-restore-btn")).isEmpty();
         verify(restoreService, never()).restorableSnapshotIds(any());
@@ -69,7 +69,7 @@ class AuditTimelineListRendererTest {
     void buildRows_deletedAdvertisementTheOrchestratorAccepts_hasTheButton() {
         when(restoreService.restorableSnapshotIds(any())).thenReturn(Set.of(1L));
 
-        List<Div> rows = listRenderer.buildRows(List.of(deletedAdvertisement(snapshot())), _ -> {});
+        List<ListItem> rows = listRenderer.buildRows(List.of(deletedAdvertisement(snapshot())), _ -> {});
 
         assertThat(withClass(rows.getFirst().getElement(), "activity-feed-restore-btn")).hasSize(1);
     }
@@ -78,7 +78,7 @@ class AuditTimelineListRendererTest {
     void buildRows_deletedAdvertisementTheOrchestratorRefuses_hasNoButton() {
         when(restoreService.restorableSnapshotIds(any())).thenReturn(Set.of());
 
-        List<Div> rows = listRenderer.buildRows(List.of(deletedAdvertisement(snapshot())), _ -> {});
+        List<ListItem> rows = listRenderer.buildRows(List.of(deletedAdvertisement(snapshot())), _ -> {});
 
         assertThat(withClass(rows.getFirst().getElement(), "activity-feed-restore-btn")).isEmpty();
     }

@@ -1,7 +1,7 @@
 # `.claude/rules/` — path-scoped rule files
 
 Each file in `.claude/rules/` loads into context only when a tool call reads, writes or edits a
-file matching that file's own `paths:` frontmatter glob. This is a different mechanism from root
+file matching that file's own `paths:` frontmatter glob; a file without a `paths:` line (`plan-approval.md`) loads in every session instead. This is a different mechanism from root
 `CLAUDE.md`'s `@import` lines (and `.claude/rules.md`, which root `CLAUDE.md` also `@`-imports): an
 `@import` is unconditional — the whole file loads every session regardless of which module the task
 touches. A path-scoped file there loads conditionally — only the module(s) actually relevant to the
@@ -24,32 +24,8 @@ paths: ["<module-directory>/**"]
 
 ## What lives in `.claude/rules/` today
 
-One file per module or topic. Guidance loads only once a file it covers is actually touched, so it
-does not load eagerly. Root `CLAUDE.md` keeps a one-line, always-loaded pointer to each file.
-
-- [`adr.md`](../rules/adr.md) — `**/DECISIONS.md`
-- [`advertisement-spring-boot-starter.md`](../rules/advertisement-spring-boot-starter.md) — `advertisement-spring-boot-starter/**`
-- [`auth-spring-boot-starter.md`](../rules/auth-spring-boot-starter.md) — `auth-spring-boot-starter/**`
-- [`attachment-spring-boot-starter.md`](../rules/attachment-spring-boot-starter.md) — `attachment-spring-boot-starter/**`
-- [`audit-spring-boot-starter.md`](../rules/audit-spring-boot-starter.md) — `audit-spring-boot-starter/**`
-- [`backlog-tasks.md`](../rules/backlog-tasks.md) — `backlog/tasks/**`, `backlog/completed/tasks/**`
-- [`contact-spring-boot-starter.md`](../rules/contact-spring-boot-starter.md) — `contact-spring-boot-starter/**`
-- [`counter-spring-boot-starter.md`](../rules/counter-spring-boot-starter.md) — `counter-spring-boot-starter/**`
-- [`feedback-spring-boot-starter.md`](../rules/feedback-spring-boot-starter.md) — `feedback-spring-boot-starter/**`
-- [`html-sanitizer-lib.md`](../rules/html-sanitizer-lib.md) — `html-sanitizer-lib/**`
-- [`integration-tests.md`](../rules/integration-tests.md) — `integration-tests/**`
-- [`marketplace-app.md`](../rules/marketplace-app.md) — `marketplace-app/**`
-- [`marketplace-mcp.md`](../rules/marketplace-mcp.md) — `marketplace-mcp/**`
-- [`marketplace-orchestrator.md`](../rules/marketplace-orchestrator.md) — `marketplace-orchestrator/**`
-- [`marketplace-rest-api.md`](../rules/marketplace-rest-api.md) — `marketplace-rest-api/**`
-- [`platform-commons.md`](../rules/platform-commons.md) — `platform-commons/**`
-- [`playwright.md`](../rules/playwright.md) — `playwright/**`
-- [`provider-profile-spring-boot-starter.md`](../rules/provider-profile-spring-boot-starter.md) — `provider-profile-spring-boot-starter/**`
-- [`promotion-spring-boot-starter.md`](../rules/promotion-spring-boot-starter.md) — `promotion-spring-boot-starter/**`
-- [`query-lib.md`](../rules/query-lib.md) — `query-lib/**`
-- [`scripts.md`](../rules/scripts.md) — `scripts/**` (see "Important" below — the glob matches more broadly than just the top-level `scripts/` directory)
-- [`taxon-spring-boot-starter.md`](../rules/taxon-spring-boot-starter.md) — `taxon-spring-boot-starter/**`
-- [`user-spring-boot-starter.md`](../rules/user-spring-boot-starter.md) — `user-spring-boot-starter/**`
+One file per module or topic; the `paths:` frontmatter of each file names what loads it. Guidance loads only once a
+file it covers is actually touched, so it does not load eagerly. A file without a `paths:` line (`plan-approval.md`) is the exception: it loads in every session; the statements above apply to files that have `paths:`.
 
 ## Important — glob matching is not anchored to the repo root
 
@@ -61,24 +37,16 @@ top-level `scripts/` directory `scripts.md` was actually written for. Write glob
 that an unrelated directory elsewhere in the repo sharing the same path segment can't trigger an
 unintended load.
 
-A full mechanical sweep (`bash .claude/nav/scripts/check-rule-path-globs.sh`) confirmed this isn't
-an isolated case — several rule files here have at least one unintended match today:
-`scripts.md` also matches `.claude/nav/scripts/` (a second, previously-undocumented instance,
-alongside the `docs/architecture/scripts/` one above); `attachment-spring-boot-starter.md`,
-`html-sanitizer-lib.md`, `integration-tests.md`, `marketplace-app.md`, `marketplace-mcp.md`,
-`marketplace-orchestrator.md`, `marketplace-rest-api.md`, `platform-commons.md`, `playwright.md`,
-and `query-lib.md` all also match their own module-named subdirectories under
-`scripts/build-and-test/reports/**/surefire/` (per-module Surefire report output) and, for
-`integration-tests`/`playwright`, under `scripts/logs/` too. No
+`bash .claude/nav/scripts/check-rule-path-globs.sh` lists the unintended matches among tracked and
+new files, and a hook runs it for a rule file after Write or Edit. Report and log folders are
+ignored by git, so the check leaves them out, although a module-named folder there loads that
+module's rule too. No
 anchored-glob syntax to avoid this is currently known to exist for the `paths:` field — the
 official docs' own examples (e.g. `src/**/*` described as "all files under `src/`") imply
 root-relative matching is the intent, but the actually-observed behavior in this installed version
-matches anywhere in the tree, and no alternate anchoring prefix is documented. Treat every instance
-above as low-severity (a matching path is a generated build-report/log artifact directory, not real
-module source — the cost is an unnecessary extra rule file loading into context, not a correctness
-bug) rather than attempting an unverified glob-syntax workaround. Re-run the checker script
-periodically (e.g. whenever a new `.claude/rules/*.md` file is added) rather than assuming this
-list stays complete by hand.
+matches anywhere in the tree, and no alternate anchoring prefix is documented. Treat an unintended
+match as low-severity (the cost is an unnecessary extra rule file loading into context, not a
+correctness bug) rather than attempting an unverified glob-syntax workaround.
 
 Re-checked with a live test: a new file written under `docs/html-sanitizer-lib/` loaded
 `html-sanitizer-lib.md` (glob `html-sanitizer-lib/**`), so the unanchored behavior holds in the

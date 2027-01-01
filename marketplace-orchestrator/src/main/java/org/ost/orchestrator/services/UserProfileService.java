@@ -2,7 +2,12 @@ package org.ost.orchestrator.services;
 
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
+import org.ost.orchestrator.cache.PublicContentCacheInvalidator;
+import org.ost.orchestrator.exception.AccessDeniedException;
 import org.ost.orchestrator.spi.CurrentUserChangeHook;
+import org.ost.orchestrator.util.TextNormalizationUtil;
+import org.ost.platform.core.model.EntityRef;
+import org.ost.platform.core.model.EntityType;
 import org.ost.platform.user.dto.SignUpDto;
 import org.ost.platform.user.dto.UserDto;
 import org.ost.platform.user.dto.UserFilterDto;
@@ -29,6 +34,7 @@ public class UserProfileService {
     private final UserPreferencesPort preferencesPort;
     private final AuthorizationService authorizationService;
     private final CurrentUserChangeHook currentUserChangeHook;
+    private final PublicContentCacheInvalidator publicContentCacheInvalidator;
 
     public Optional<UserDto> findById(@NonNull Long id) {
         return userPort.findById(id);
@@ -49,7 +55,8 @@ public class UserProfileService {
         if (roleChanged) {
             authorizationService.requireCanEditRole(actor, dto.id());
         }
-        accountPort.save(dto, actingUserId);
+        accountPort.save(new UserProfileDto(dto.id(), TextNormalizationUtil.stripEdges(dto.name()), dto.role(), dto.version()), actingUserId);
+        publicContentCacheInvalidator.changed(new EntityRef(EntityType.USER, dto.id()));
         currentUserChangeHook.onUserChanged(dto.id());
     }
 
@@ -112,6 +119,7 @@ public class UserProfileService {
     }
 
     public void register(@NonNull SignUpDto dto, @NonNull String clientIp) {
+        dto.setName(TextNormalizationUtil.stripEdges(dto.getName()));
         accountPort.register(dto, clientIp);
     }
 

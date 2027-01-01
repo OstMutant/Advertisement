@@ -1,5 +1,7 @@
 package org.ost.marketplace.ui.query;
 
+import com.vaadin.flow.component.Key;
+import com.vaadin.flow.component.Shortcuts;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
@@ -15,7 +17,7 @@ import java.util.function.BiFunction;
 /** Status line summarising active filters and sort; a click toggles the query block's visibility. */
 public class QueryStatusBar<T> extends VerticalLayout {
 
-    /** I18n keys for each status-line fragment; defaults() maps them to the standard QUERY_STATUS_* keys. */
+    /** I18n keys for each status-line fragment; defaults() maps them to the QUERY_STATUS_* keys, except the sort directions, which use SORT_DIRECTION_ASC and SORT_DIRECTION_DESC. */
     public record Labels(
             I18nKey filtersNone,
             I18nKey filtersPrefix,
@@ -47,6 +49,8 @@ public class QueryStatusBar<T> extends VerticalLayout {
         this.queryBlock = queryBlock;
 
         addClassName("query-status-bar");
+        getElement().setAttribute("role", "button");
+        getElement().setAttribute("tabindex", "0");
         setPadding(false);
         setSpacing(false);
 
@@ -56,8 +60,11 @@ public class QueryStatusBar<T> extends VerticalLayout {
         add(row);
 
         update();
+        syncExpanded();
 
         getElement().addEventListener("click", _ -> toggleVisibility());
+        Shortcuts.addShortcutListener(this, this::toggleVisibility, Key.ENTER).listenOn(this);
+        Shortcuts.addShortcutListener(this, this::toggleVisibility, Key.SPACE).listenOn(this);
     }
 
     public void update() {
@@ -71,8 +78,14 @@ public class QueryStatusBar<T> extends VerticalLayout {
     }
 
     public void toggleVisibility() {
-        boolean open = queryBlock.toggleVisibility();
+        queryBlock.toggleVisibility();
+        syncExpanded();
+    }
+
+    private void syncExpanded() {
+        boolean open = queryBlock.isVisible();
         toggleIcon.setText(open ? "▾" : "▸");
+        getElement().setAttribute("aria-expanded", String.valueOf(open));
     }
 
     private String buildStatusText(List<String> items, I18nKey noneKey, I18nKey prefixKey) {

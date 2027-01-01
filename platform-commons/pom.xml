@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Description: Shared kernel holding the DTOs, models, domain events and SPI port/hook contracts used across all starters and marketplace modules. -->
+<!-- Description: Shared kernel holding the DTOs, models and SPI port/hook contracts used across all starters and marketplace modules. -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
@@ -15,7 +15,6 @@
 
     <artifactId>platform-commons</artifactId>
     <name>Platform Commons</name>
-    <description>Shared Kernel — stable platform abstractions, SPI interfaces, cross-module DTOs, i18n primitives</description>
 
     <properties>
         <architecture.boundedContext>shared</architecture.boundedContext>
@@ -27,11 +26,12 @@
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-annotations</artifactId>
         </dependency>
-        <!-- 3.x: UserSettingsDto, serialized via Spring Boot's own auto-configured ObjectMapper. -->
+        <!-- 3.x: UserSettingsDto, serialized via the "userSettingsObjectMapper" bean. -->
         <dependency>
             <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
         </dependency>
+        <!-- Validation constraints on the shared DTOs. -->
         <dependency>
             <groupId>jakarta.validation</groupId>
             <artifactId>jakarta.validation-api</artifactId>
@@ -41,15 +41,18 @@
             <artifactId>lombok</artifactId>
             <optional>true</optional>
         </dependency>
+        <!-- Sort and Pageable in the port signatures. -->
         <dependency>
             <groupId>org.springframework.data</groupId>
             <artifactId>spring-data-commons</artifactId>
         </dependency>
+        <!-- Only for the @ConfigurationProperties binding of CleanupProperties. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-autoconfigure</artifactId>
             <scope>provided</scope>
         </dependency>
+        <!-- The store of InMemoryCounter, the counter used when no counter starter is installed. -->
         <dependency>
             <groupId>com.github.ben-manes.caffeine</groupId>
             <artifactId>caffeine</artifactId>

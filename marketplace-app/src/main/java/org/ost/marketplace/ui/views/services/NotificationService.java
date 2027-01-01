@@ -1,13 +1,13 @@
 package org.ost.marketplace.ui.views.services;
 
+import org.ost.orchestrator.exception.AccessDeniedException;
+import org.ost.orchestrator.exception.AdvertisementOwnerDeletedException;
 import org.ost.platform.taxon.model.TaxonNotDeletedException;
 import org.ost.platform.taxon.model.TaxonDeletedException;
 import org.ost.platform.feedback.model.FeedbackNotModeratableException;
 import org.ost.platform.core.StaleWriteException;
 import org.ost.platform.core.TooManyAttemptsException;
 import org.ost.platform.core.LastAdministratorException;
-import org.ost.orchestrator.services.AccessDeniedException;
-import org.ost.orchestrator.services.AdvertisementOwnerDeletedException;
 import org.ost.marketplace.ui.views.utils.ValidationErrorUtil;
 import jakarta.validation.ConstraintViolationException;
 import com.vaadin.flow.component.Text;
@@ -92,6 +92,7 @@ public class NotificationService {
     private Notification createNotification(NotificationType type, String message) {
         Notification notification = new Notification();
         notification.setDuration(type.getDuration());
+        notification.setAssertive(type.isAssertive());
         notification.addThemeVariants(type.getVariant());
         notification.setPosition(Notification.Position.BOTTOM_END);
         notification.add(createLayout(type, message, notification));
@@ -112,18 +113,20 @@ public class NotificationService {
         HorizontalLayout layout = new HorizontalLayout(icon, text, closeButton);
         layout.setAlignItems(FlexComponent.Alignment.CENTER);
         layout.addClassName("notification-layout");
+        layout.setTestId("notification-" + type.name().toLowerCase());
         return layout;
     }
 
-    /** SUCCESS auto-closes after 5 seconds, while ERROR uses duration 0 and stays open until dismissed. */
+    /** SUCCESS auto-closes after 5 seconds and is announced politely, while ERROR stays open until dismissed and is announced at once. */
     @Getter
     @RequiredArgsConstructor
     public enum NotificationType {
-        SUCCESS(NotificationVariant.LUMO_SUCCESS, "check", 5000),
-        ERROR(NotificationVariant.LUMO_ERROR, "exclamation-triangle", 0);
+        SUCCESS(NotificationVariant.LUMO_SUCCESS, "check", 5000, false),
+        ERROR(NotificationVariant.LUMO_ERROR, "exclamation-triangle", 0, true);
 
         private final NotificationVariant variant;
         private final String iconName;
         private final int duration;
+        private final boolean assertive;
     }
 }

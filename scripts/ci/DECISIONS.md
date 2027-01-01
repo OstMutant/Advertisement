@@ -2,6 +2,20 @@
 
 ---
 
+## ADR-019: The e2e browser runs in a network namespace of its own, with the application and storage addresses forwarded to it
+
+**Status:** Accepted
+
+**Applied:** 2
+
+**Context:** In the CI run the Playwright container shared the host network, so Chromium took the creation and the removal of Docker containers and networks by the other stages as a change of the network and aborted loads with `net::ERR_NETWORK_CHANGED`; one e2e test lost its stylesheet and failed on its click (the trace shows three aborted loads, the retry passed). Chromium has no switch for this: its network change watcher is built with an empty ignore list.
+
+**Decision:** The `e2e` step uses a runner container of its own, `ci-e2e-pw-runner`, created in the default network with IPv6 switched off, which joins the network of the e2e stack before the run and leaves it at the end of the step; `playwright/tcp-forward.js` forwards `localhost:18081` to the application and `localhost:19000` to the storage, so every address the application hands out and every test stay as they were. `ci-pw-runner` stays on the host network for the lint stage and a local run keeps the host network. The runner is created with IPv6 switched off, so that joining the network raises no address event in its own namespace.
+
+**Rejected alternatives:** Running `e2e` after the other stages (deterministic, about 12 minutes longer, rejected in ADR-017); reloading the page when a load fails (hides the cause); a Chromium launch option (none exists); an `LD_PRELOAD` shim that refuses netlink sockets (needs a compiler and a binary in the repository); a sysctl on the Docker host (outside the repository).
+
+---
+
 ## ADR-018: The CI run is sized to fit the Docker machine beside the other local stacks
 
 **Status:** Accepted
@@ -20,7 +34,7 @@
 
 **Status:** Accepted
 
-**Applied:** 1
+**Applied:** 2
 
 **Context:** The DAG starts `unit`, `integration`, `archunit_metrics`, `api_flows` and `e2e` together on one 4-core host. The application started in 21 s alone, 71 s beside one other stage and 128 to 143 s beside the whole set, and the first page loads of `e2e` (8 s and 10 s expectations) failed in three full runs. A warm-up in the setup test did not remove it: the setup test passed and the next tests still failed.
 
@@ -66,6 +80,10 @@
 
 **Status:** Accepted
 
+**Changed:** 2027-01-01
+
+**Verified:** 2027-01-01
+
 **Context:** Investigating (2026-09-10) odd behavior while running `ci.sh --foreground` a second
 time during a verification run, with an earlier `ci` DAG run still in its e2e stage, surfaced
 three separate defects. First, `dagu-rest-run-monitor.py`'s `await_fresh_run_id()` starts polling
@@ -84,6 +102,11 @@ tree still reported "CI DAG run failed — one or more stages did not pass," the
 happened.
 
 **Decision:** `run.sh` now owns run identity and concurrency instead of leaving both to guesswork:
+- Only one call prepares at a time: after the image build and before anything destructive, `run.sh` takes
+  a lock, a container `ci-runner-lock` whose input the script holds, so it disappears when the script ends or
+  is killed. Under that lock the active-run check runs before the container removal and the source sync, and
+  again before `dagu start`. `--sync-artifacts` takes the same lock and the same active-run check, and never
+  builds the image.
 - Refuses to start while a run is genuinely alive, checked via `docker exec "$CONTAINER" dagu ps
   -d ci` (the live process store) rather than the REST `statusLabel` — a run killed together with
   its container is left showing `running` in persisted history until Dagu reconciles it, and
@@ -105,11 +128,20 @@ happened.
   registration lag; a self-assigned, passed-through id removes the guess entirely.
 - Letting Dagu's `maxActiveRuns` gate concurrency — confirmed it does not apply to a manually
   triggered `dagu start`; the gate has to live in `run.sh` itself.
+- A file lock: the repository is a Windows drive, and `ci.bat` runs from WSL while other callers run in
+  a container.
 - Per-run container names for the e2e stack (would remove the collision without a concurrency
   guard) — larger change, rejected in favor of the simpler "don't allow a second run" gate, since
   two CI runs racing was never an intended use case.
 
 Incidental to this fix: `scripts/ci/Dockerfile`'s `DAGU_VERSION` bumped 2.16.2 → 2.16.3.
+
+**History:**
+- 2026-12-26: was the active-run check alone; now also a lock around the preparation, with that check before
+  anything destructive; reason: a second call wiped and re-copied the sources, and could remove the
+  container, before refusing.
+- 2027-01-01: `--sync-artifacts` took no lock; now it takes the lock and the active-run check; reason: it copied
+  reports while a run was still writing them.
 
 ---
 
@@ -441,9 +473,11 @@ within one 5s cycle of that stage finishing, not after the whole run.
 ## ADR-003: Default stage selection is the most extensive run, not the narrowest
 **Status:** Accepted
 
-**Applied:** 1
+**Changed:** 2026-12-29
 
-**Verified:** 2026-12-02
+**Verified:** 2026-12-29
+
+**Applied:** 1
 
 **Context:** The original design required at least one explicit stage flag (`--unit`, `--e2e`,
 etc.) and errored with no flags at all ("No stage selected"). In practice, the most useful default
@@ -451,15 +485,19 @@ for "just run the CI checks" is the most thorough one, not an error — mirrorin
 `playwright.sh e2e --full --ux` (not the bare, narrower default) is what actually gets reached for
 when someone wants a real answer to "did I break anything."
 
-**Decision:** No stage flag at all now means `--unit --integration --e2e --api-flows --sonar` plus `archunit_metrics`, `lint`, `shellcheck`, `manifests` and `docs`, and the e2e
+**Decision:** No stage flag at all means every stage, listed in the header of `scripts/ci/run.sh`, and the e2e
 stage's own Playwright invocation defaults to `"e2e --full --ux"` (overridable via
 `--playwright-args "..."`) rather than Playwright's own bare default. Explicit stage flags (e.g.
 `bash scripts/ci.sh --unit`) still scope the run to only what's asked, unchanged.
+`api_flows_runner_tests` runs by default like the rest and is switched on by its own flag, not off by a `--no-` one.
 
 **Consequences:** A bare `bash scripts/ci.sh` invocation is now a genuinely long run (~15-20
 minutes including the full Playwright suite and a SonarQube pass) — acceptable specifically because
 of ADR-002's background-by-default behavior; this default would be a poor choice if the tool still
 blocked the caller.
+
+**History:**
+- 2026-12-29: was flags by name for the test, e2e and Sonar stages only; now also for `api_flows_runner_tests`; reason: the owner finds a switch-on flag clearer than a `--no-` one
 
 ---
 
@@ -571,6 +609,8 @@ with `--unit`/`--no-unit` and `--integration`/`--no-integration` set accordingly
 
 **Changed:** 2026-12-02
 
+**Verified:** 2026-12-29
+
 **Applied:** 2
 
 **Context:** ADR-002's `docker cp`-polled `progress.txt` gives no live per-stage view, no clickable
@@ -586,8 +626,7 @@ process — `scripts/ci/run.sh` rebuilds the image only when the Dockerfile or i
 is passed) and keeps the running container otherwise, then syncs the working tree into it and fires a DAG run
 inside it via `docker exec`, instead of waiting on the whole container to exit. `scripts/ci/entrypoint.sh` (the
 in-container orchestrator `progress.txt` polling depended on) is deleted; `scripts/ci/dagu/ci.yaml`
-defines the same stage sequence as a real DAG (`build` first; then `unit`, `integration`, `e2e`,
-`api_flows`, `archunit_metrics`, `lint`, `shellcheck` and `manifests` in parallel, each depending on `build`; `sonar` depends on `unit` and
+defines the same stage sequence as a real DAG (`build` first; then the check stages in parallel, each depending on `build`; `sonar` depends on `unit` and
 `integration`; `pipeline_metrics` depends on all of those; `docs` depends on `pipeline_metrics`), each step calling the exact same existing scripts
 (`build-and-test.sh`/`deploy-and-run.sh`+`playwright/run.sh`/`sonar.sh`) `entrypoint.sh` used to —
 Dagu replaces only the orchestration/UI layer, none of the actual build/test logic.
@@ -675,7 +714,7 @@ build-speed fix along the way
 
 **Status:** Accepted -- the statement that every stage writes into one shared `maven-cache` volume is revised by ADR-015
 
-**Verified:** 2026-12-10
+**Verified:** 2026-12-29
 
 **Context:** Follow-up to ADR-009, same day. Wanted real CI-run data (per-step status/duration)
 and the existing ArchUnit module-coupling export both feeding into
@@ -685,7 +724,7 @@ command.
 
 **Decision:** `scripts/ci/dagu/ci.yaml` gets a new `archunit_metrics` param (default `false`) +
 step, parallel to `unit`/`integration`/`e2e`/`sonar`, and a new `pipeline_metrics` step that runs
-after all eight stages and before `docs`. `scripts/ci/dagu/pipeline-metrics.py` (a real file, not inline
+after all check stages and before `docs`. `scripts/ci/dagu/pipeline-metrics.py` (a real file, not inline
 YAML) queries Dagu's own local API (`GET /api/v1/dag-runs/{name}/{run-id}`, `$DAG_NAME`/
 `$DAG_RUN_ID` auto-injected into every step) for the run's own per-step data.
 `generate-architecture-model.sh` gets `--with-ci-metrics` + `ci_pipeline_metrics_json()` (passive

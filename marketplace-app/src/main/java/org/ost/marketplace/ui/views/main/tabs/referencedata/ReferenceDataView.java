@@ -1,6 +1,5 @@
 package org.ost.marketplace.ui.views.main.tabs.referencedata;
 
-import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.tabs.Tab;
@@ -27,6 +26,9 @@ public class ReferenceDataView extends VerticalLayout {
     private final CategoryManagementView categoryManagementView;
     private final CityManagementView cityManagementView;
 
+    private final Map<Tab, AbstractTaxonManagementView> subTabPages = new HashMap<>();
+    private Tabs subTabs;
+
     @PostConstruct
     protected void init() {
         addClassName("reference-data-view");
@@ -36,12 +38,11 @@ public class ReferenceDataView extends VerticalLayout {
 
         Tab categoriesTab = new Tab(i18n.get(REFERENCE_DATA_TAB_CATEGORIES));
         Tab citiesTab = new Tab(i18n.get(REFERENCE_DATA_TAB_CITIES));
-        Tabs subTabs = new Tabs(categoriesTab, citiesTab);
+        subTabs = new Tabs(categoriesTab, citiesTab);
         subTabs.addClassName("reference-data-sub-tabs");
 
-        Map<Tab, Component> tabsToPages = new HashMap<>();
-        tabsToPages.put(categoriesTab, categoryManagementView);
-        tabsToPages.put(citiesTab, cityManagementView);
+        subTabPages.put(categoriesTab, categoryManagementView);
+        subTabPages.put(citiesTab, cityManagementView);
 
         cityManagementView.setVisible(false);
 
@@ -50,10 +51,15 @@ public class ReferenceDataView extends VerticalLayout {
         pages.addClassName("reference-data-pages");
 
         subTabs.addSelectedChangeListener(_ -> {
-            tabsToPages.values().forEach(p -> p.setVisible(false));
-            tabsToPages.get(subTabs.getSelectedTab()).setVisible(true);
+            subTabPages.values().forEach(page -> page.setVisible(false));
+            subTabPages.get(subTabs.getSelectedTab()).setVisible(true);
+            refreshOnTabSelect();
         });
 
         add(subTabs, pages);
+    }
+
+    public void refreshOnTabSelect() {
+        subTabPages.get(subTabs.getSelectedTab()).refreshOnTabSelect();
     }
 }

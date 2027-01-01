@@ -7,6 +7,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.ost.orchestrator.cache.PublicContentCacheInvalidator;
+import org.ost.orchestrator.exception.AccessDeniedException;
 import org.ost.platform.advertisement.dto.AdvertisementInfoDto;
 import org.ost.platform.advertisement.dto.AdvertisementSaveDto;
 import org.ost.platform.advertisement.dto.AdvertisementSnapshotDto;
@@ -28,6 +30,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import org.ost.platform.core.model.EntityRef;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -48,12 +51,12 @@ class AdvertisementSaveServiceTest {
     @Mock private TaxonAssignmentWriteService taxonAssignmentWriteService;
     @Mock private AttachmentSnapshotReaderService attachmentSnapshotReaderService;
     @Mock private AttachmentSoftDeleteService attachmentSoftDeleteService;
-    @Mock private SitemapService sitemapService;
     @Mock private AuthorizationService authorizationService;
     @Mock private ActorLookupService actorLookupService;
     @Mock private StorageOrphanWarning storageOrphanWarning;
     @Mock private AssistantWriteLimits assistantWriteLimits;
     @Mock private CreationChannelService creationChannelService;
+    @Mock private PublicContentCacheInvalidator publicContentCacheInvalidator;
 
     private AdvertisementSaveService service;
 
@@ -61,8 +64,8 @@ class AdvertisementSaveServiceTest {
     void setUp() {
         service = new AdvertisementSaveService(tx, advertisementPortFactory, auditPortFactory,
                 taxonLookupService, taxonAssignmentWriteService, attachmentSnapshotReaderService, attachmentSoftDeleteService,
-                sitemapService, authorizationService, actorLookupService, storageOrphanWarning, assistantWriteLimits,
-                creationChannelService);
+                authorizationService, actorLookupService, storageOrphanWarning, assistantWriteLimits,
+                creationChannelService, publicContentCacheInvalidator);
         lenient().when(tx.execute(this.<Long>callback())).thenAnswer(inv -> {
             TransactionCallback<Long> callback = inv.getArgument(0);
             return callback.doInTransaction(mock(TransactionStatus.class));
@@ -107,6 +110,7 @@ class AdvertisementSaveServiceTest {
         AdvertisementSnapshotDto after = (AdvertisementSnapshotDto) afterCaptor.getValue();
         assertThat(after.title()).isEqualTo("Title");
         assertThat(after.categoryIds()).containsExactly(1L, 2L);
+        verify(publicContentCacheInvalidator).changed(new EntityRef(EntityType.ADVERTISEMENT, 100L));
     }
 
     @Test
@@ -120,6 +124,28 @@ class AdvertisementSaveServiceTest {
         service.save(dto, ACTOR_ID, ref -> null);
 
         verify(creationChannelService).recordAdvertisement(100L);
+    }
+
+    @Test
+    void save_titleWithSpacesAtTheEnds_passesAStrippedTitleToThePort() {
+        AdvertisementSaveDto dto = new AdvertisementSaveDto(null, "  Padded Title  ", "Desc", AdKind.OFFER, Set.of(1L, 2L), null, null);
+        when(advertisementPort.save(any())).thenReturn(100L);
+        when(advertisementPort.findById(100L)).thenReturn(Optional.of(
+                AdvertisementInfoDto.builder().id(100L).title("Padded Title").description("Desc").build()));
+        stubAvailable(auditPortFactory, auditPort);
+
+        service.save(dto, ACTOR_ID, ref -> null);
+
+        ArgumentCaptor<AdvertisementSaveDto> saveCaptor = ArgumentCaptor.forClass(AdvertisementSaveDto.class);
+        verify(advertisementPort).save(saveCaptor.capture());
+        AdvertisementSaveDto saved = saveCaptor.getValue();
+        assertThat(saved.title()).isEqualTo("Padded Title");
+        assertThat(saved.id()).isEqualTo(dto.id());
+        assertThat(saved.description()).isEqualTo(dto.description());
+        assertThat(saved.adKind()).isEqualTo(dto.adKind());
+        assertThat(saved.categoryIds()).isEqualTo(dto.categoryIds());
+        assertThat(saved.cityTaxonId()).isEqualTo(dto.cityTaxonId());
+        assertThat(saved.version()).isEqualTo(dto.version());
     }
 
     @Test
@@ -177,6 +203,7 @@ class AdvertisementSaveServiceTest {
         assertThatThrownBy(() -> service.save(dto, ACTOR_ID, ref -> null))
                 .isInstanceOf(AccessDeniedException.class);
         verify(advertisementPort, never()).save(any());
+        verify(publicContentCacheInvalidator, never()).changed(any());
     }
 
     @Test
@@ -267,6 +294,7 @@ class AdvertisementSaveServiceTest {
         ArgumentCaptor<AuditableSnapshot> snapshotCaptor = ArgumentCaptor.forClass(AuditableSnapshot.class);
         verify(auditPort).captureDeletion(eq(adId), snapshotCaptor.capture(), eq(ACTOR_ID));
         assertThat(((AdvertisementSnapshotDto) snapshotCaptor.getValue()).title()).isEqualTo("Deleted Title");
+        verify(publicContentCacheInvalidator).changed(new EntityRef(EntityType.ADVERTISEMENT, adId));
     }
 
     @Test

@@ -32,7 +32,7 @@ public class CategoryViewOverlayModeHandler extends AbstractTaxonViewOverlayMode
 
     private static final Labels LABELS = new Labels(
             CATEGORY_OVERLAY_SECTION_LABEL, CATEGORY_OVERLAY_LOCALE_TAB_EN, CATEGORY_OVERLAY_LOCALE_TAB_UK,
-            CATEGORY_VIEW_BUTTON_EDIT, CATEGORY_OVERLAY_BUTTON_CANCEL);
+            CATEGORY_VIEW_BUTTON_EDIT);
 
     @Getter
     private final I18nService         i18nService;

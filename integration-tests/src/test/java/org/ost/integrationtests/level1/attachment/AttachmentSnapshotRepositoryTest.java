@@ -31,7 +31,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Round-trips multiple URLs through a real Postgres text[] column to exercise {@code extractUrls}. */
+/** {@code AttachmentSnapshotRepository} on a real Postgres: what it writes, reads back and deletes. */
 @SpringBootTest(classes = {
         AttachmentAutoConfiguration.class,
         AttachmentSnapshotRepositoryTest.TestConfig.class

@@ -13,7 +13,7 @@ public class UiTextArea extends TextArea {
         setPlaceholder(placeholder);
         if (maxLength > 0) setMaxLength(maxLength);
         setRequired(required);
-        getElement().setAttribute("data-testid", testId);
+        setTestId(testId);
         addValueChangeListener(_ -> setInvalid(false));
     }
 

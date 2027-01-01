@@ -1,3 +1,9 @@
+---
+metadata:
+  good_for: 'One-shot pass of every CI stage, backgrounded by default.'
+  not_good_for: 'Quick single-stage checks; `--foreground` blocks until the stage finishes.'
+---
+
 Run the local, isolated, parameterized CI runner (scripts/ci.sh -> scripts/ci/run.sh).
 
 Usage: /ci [flags] [--metrics]
@@ -5,7 +11,7 @@ Usage: /ci [flags] [--metrics]
              structured report and write it to scripts/ci/reports/dagu-metrics.md -- only
              meaningful once a run has actually finished.
 Examples:
-  /ci                                    # default: most extensive run (unit+integration+e2e+sonar,
+  /ci                                    # default: every stage (listed in the header of scripts/ci/run.sh),
                                           # e2e uses "e2e --full --ux"), backgrounded
   /ci --unit --integration               # scripts/ci/run.sh always applies the Testcontainers
                                           # sandbox workaround internally for --integration -- no
@@ -16,11 +22,12 @@ Examples:
 
 Steps:
 1. Strip `--metrics` from the arguments (it's this command's own flag, not `scripts/ci.sh`'s) and
-   run `bash scripts/ci.sh <remaining args>` as a normal synchronous Bash call -- unless
-   `--foreground` was passed, this returns within seconds (after the image build/start) and prints
+   run `bash scripts/ci.sh <remaining args>` in the background, as `.claude/rules/scripts.md`,
+   section "Scripts", says. Without `--foreground` it returns once the run is registered and prints
    `Dagu web UI is up: http://localhost:8082` plus confirmation the run was triggered.
-2. If `--foreground` was passed: the call blocks until the run finishes -- read its final output
-   directly, no Monitor needed. Skip to step 5.
+2. If `--foreground` was passed: run it through `scripts/activity-monitor.sh` instead, as the
+   section "Local CI Runner" of the same file shows; when it ends, read its final output and skip
+   to step 5.
 3. Otherwise (the default, backgrounded case): launch a `Monitor` with
    `command: "python3 -u scripts/ci/dagu-rest-run-monitor.py"` (`-u` required, see the script's own header) --
    polls Dagu's REST API through the proxy sidecar and emits one line per step-status transition,

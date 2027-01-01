@@ -13,6 +13,11 @@ SONAR_URL="http://localhost:9099"
 SONAR_TOKEN_FILE="$REPO_ROOT/scripts/sonar/.sonar-token"
 source "$REPO_ROOT/scripts/utils/ensure-sonar-token.sh"
 
+rescan_sonar() {
+  bash "$REPO_ROOT/scripts/sonar.sh" --no-gate >&2 \
+    || echo "WARNING: the SonarQube rescan failed -- any Sonar metrics published now come from an earlier analysis." >&2
+}
+
 # Runs scripts/sonar.sh --no-gate when a token file exists and the server is unreachable, has no analysis or is older than a changed .java file.
 ensure_sonar_fresh() {
   [ -f "$SONAR_TOKEN_FILE" ] || return 0
@@ -21,14 +26,14 @@ ensure_sonar_fresh() {
   [ -z "$token" ] && return 0
   if ! curl -s --max-time 3 -o /dev/null "$SONAR_URL/api/system/status"; then
     echo "SonarQube not reachable -- running bash scripts/sonar.sh --no-gate to start/scan it..." >&2
-    bash "$REPO_ROOT/scripts/sonar.sh" --no-gate >&2 || true
+    rescan_sonar
     return 0
   fi
   local analysis_date newest_java stamp_file
   analysis_date="$(curl -s -u "$token:" --max-time 5 "$SONAR_URL/api/project_analyses/search?project=advertisement&ps=1" 2>/dev/null | grep -oP '"date":"\K[^"]+' | head -1)"
   if [ -z "$analysis_date" ]; then
     echo "No SonarQube analysis found -- running bash scripts/sonar.sh --no-gate..." >&2
-    bash "$REPO_ROOT/scripts/sonar.sh" --no-gate >&2 || true
+    rescan_sonar
     return 0
   fi
   stamp_file="$(mktemp)"
@@ -37,11 +42,12 @@ ensure_sonar_fresh() {
   rm -f "$stamp_file"
   if [ -n "$newest_java" ]; then
     echo "SonarQube data stale ($newest_java changed since last scan) -- rescanning via bash scripts/sonar.sh --no-gate..." >&2
-    bash "$REPO_ROOT/scripts/sonar.sh" --no-gate >&2 || true
+    rescan_sonar
   fi
 }
 
-# SonarQube per-module rollup of ncloc, complexity and smells; null when the token is missing or the server is unreachable.
+# SonarQube per-module rollup of ncloc, complexity and smells; null when the token is missing, the server is unreachable, a
+# request fails or there is no analysis -- never zeros made from a missing answer.
 sonar_metrics_json() {
   local token
   token="$(read_sonar_token "$SONAR_TOKEN_FILE")"
@@ -49,10 +55,20 @@ sonar_metrics_json() {
     echo "null"
     return 0
   fi
-  local analysis_date project_json tree_json file_counts mod count
-  analysis_date="$(curl -s -u "$token:" --max-time 5 "$SONAR_URL/api/project_analyses/search?project=advertisement&ps=1" 2>/dev/null | grep -oP '"date":"\K[^"]+' | head -1)"
-  project_json="$(curl -s -u "$token:" --max-time 10 "$SONAR_URL/api/measures/component?metricKeys=ncloc,complexity,cognitive_complexity,code_smells,duplicated_lines_density&component=advertisement" 2>/dev/null)"
-  tree_json="$(curl -s -u "$token:" --max-time 15 "$SONAR_URL/api/measures/component_tree?component=advertisement&metricKeys=ncloc,complexity,cognitive_complexity,code_smells&qualifiers=DIR&ps=500" 2>/dev/null)"
+  local analysis_date analyses_json project_json tree_json file_counts mod count
+  if ! analyses_json="$(curl -sf -u "$token:" --max-time 5 "$SONAR_URL/api/project_analyses/search?project=advertisement&ps=1")" \
+    || ! project_json="$(curl -sf -u "$token:" --max-time 10 "$SONAR_URL/api/measures/component?metricKeys=ncloc,complexity,cognitive_complexity,code_smells,duplicated_lines_density&component=advertisement")" \
+    || ! tree_json="$(curl -sf -u "$token:" --max-time 15 "$SONAR_URL/api/measures/component_tree?component=advertisement&metricKeys=ncloc,complexity,cognitive_complexity,code_smells&qualifiers=DIR&ps=500")"; then
+    echo "WARNING: a SonarQube request failed -- publishing no Sonar metrics." >&2
+    echo "null"
+    return 0
+  fi
+  analysis_date="$(grep -oP '"date":"\K[^"]+' <<< "$analyses_json" | head -1)"
+  if [ -z "$analysis_date" ]; then
+    echo "WARNING: SonarQube has no analysis of the project -- publishing no Sonar metrics." >&2
+    echo "null"
+    return 0
+  fi
   file_counts=""
   for mod in "${MODULES[@]}"; do
     [ -d "$REPO_ROOT/$mod/src/main/java" ] || continue

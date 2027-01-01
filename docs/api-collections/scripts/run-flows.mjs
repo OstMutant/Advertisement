@@ -28,8 +28,9 @@
  *   `role <role>: failed (exit N)` lines after the runs. The `note:` lines are printed when adminRights is
  *   no and administrator flows were selected (not with --json).
  *   Errors are printed on stderr.
- * Returns: exit code -- 0 when no step failed, 1 when at least one step failed, 2 for a usage,
- *   config or read error, or when no step is selected. With --each-role, the highest code of the role runs.
+ * Returns: exit code -- 0 when at least one step passed and none failed, 1 when at least one step failed, 2 for a
+ *   usage, config or read error, when no step is selected, or when no step ran (every one skipped). With
+ *   --each-role, the highest code of the role runs.
  * ───────────────────────────────────────────────────────────────────────── */
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -66,9 +67,9 @@ Config fields:
 Note: runs create users and API keys in the app; use a dev database.
 
 Exit codes:
-  0  no step failed
+  0  at least one step passed and none failed
   1  at least one step failed
-  2  usage, config or read error, or no steps selected`;
+  2  usage, config or read error, no steps selected, or no step ran`;
 
 function parseArgs(argv) {
   const options = { baseUrl: undefined, configFile: DEFAULT_CONFIG, flows: [], role: undefined, eachRole: false, variables: {}, json: false, help: false };
@@ -211,7 +212,12 @@ async function runOnce(options, baseUrl, fullCollection) {
       console.log('      To run them pass an administrator: --variable email=<e-mail> --variable password=<password>');
     }
   }
-  return steps.some((step) => step.status === 'failed') ? 1 : 0;
+  if (steps.some((step) => step.status === 'failed')) return 1;
+  if (!steps.some((step) => step.status === 'passed')) {
+    console.error('no step ran');
+    return 2;
+  }
+  return 0;
 }
 
 async function main() {

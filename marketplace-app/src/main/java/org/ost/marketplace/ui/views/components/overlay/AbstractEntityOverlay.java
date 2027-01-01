@@ -7,7 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.ost.marketplace.services.i18n.I18nKey;
 import org.ost.marketplace.services.i18n.I18nService;
 import org.ost.marketplace.ui.views.services.NotificationService;
-import org.ost.orchestrator.services.AccessDeniedException;
+import org.ost.orchestrator.exception.AccessDeniedException;
 import org.ost.platform.core.StaleWriteException;
 
 import java.util.ArrayList;
@@ -63,7 +63,7 @@ public abstract class AbstractEntityOverlay<H extends AbstractFormOverlayModeHan
         return steps;
     }
 
-    // Reuses an already-computed steps list, avoiding a duplicate buildBreadcrumbSteps() call.
+    // Maps the given steps to breadcrumb buttons.
     protected List<Component> buildBreadcrumbLinks(List<BreadcrumbStep> steps) {
         return steps.stream()
                 .<Component>map(step -> getSupport().createBreadcrumbButton(step.label(), step.onClick()))
@@ -107,6 +107,7 @@ public abstract class AbstractEntityOverlay<H extends AbstractFormOverlayModeHan
     @Override
     protected void buildContent() {
         addClassName(getOverlayCssClass());
+        setTestId(getOverlayCssClass());
     }
 
     @Override

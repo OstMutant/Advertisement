@@ -15,6 +15,7 @@ import org.ost.marketplace.ui.views.services.NotificationService;
 import org.ost.orchestrator.services.AuditQueryService;
 import org.ost.orchestrator.services.TaxonCatalogService;
 import org.ost.platform.taxon.dto.TaxonSnapshotDto;
+import org.ost.platform.taxon.dto.TaxonTranslationDto;
 import org.ost.platform.taxon.model.TaxonType;
 import org.springframework.context.annotation.Scope;
 
@@ -60,8 +61,8 @@ public class CityFormOverlayModeHandler extends AbstractTaxonFormOverlayModeHand
                 new LocaleTranslationForm.Labels(
                         getValue(CITY_OVERLAY_FIELD_NAME), getValue(CITY_OVERLAY_FIELD_NAME_PLACEHOLDER),
                         getValue(CITY_OVERLAY_FIELD_DESCRIPTION), getValue(CITY_OVERLAY_FIELD_DESCRIPTION_PLACEHOLDER),
-                        getValue(CITY_OVERLAY_VALIDATION_NAME_REQUIRED), getValue(CITY_OVERLAY_VALIDATION_NAME_LENGTH),
-                        getValue(CITY_OVERLAY_VALIDATION_DESCRIPTION_REQUIRED), getValue(CITY_OVERLAY_VALIDATION_DESCRIPTION_LENGTH),
+                        getValue(CITY_OVERLAY_VALIDATION_NAME_REQUIRED), getValue(CITY_OVERLAY_VALIDATION_NAME_LENGTH, TaxonTranslationDto.NAME_MAX_LENGTH),
+                        getValue(CITY_OVERLAY_VALIDATION_DESCRIPTION_REQUIRED), getValue(CITY_OVERLAY_VALIDATION_DESCRIPTION_LENGTH, TaxonTranslationDto.DESCRIPTION_MAX_LENGTH),
                         getValue(CITY_OVERLAY_LOCALE_TAB_EN), getValue(CITY_OVERLAY_LOCALE_TAB_UK)),
                 new LocaleTranslationForm.Accessors<CityEditDto>(
                         CityEditDto::getNameEn, CityEditDto::setNameEn,

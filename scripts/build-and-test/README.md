@@ -33,11 +33,14 @@ flowchart TD
     T --> J{"RUN_INTEGRATION?"}
     I -->|yes| I1["mvn test unit"] --> I2{"ARCHUNIT_METRICS?"}
     I -->|no| I2
-    I2 -->|yes| I3["mvn test<br/>ArchitectureMetricsExport"] --> M
-    I2 -->|no| M
-    J -->|yes| J1["mvn test integration<br/>(background)"] --> M
-    J -->|no| M
-    M["wait for both,<br/>docker cp reports out,<br/>docker rm"] --> K["docker image<br/>prune -f"]
+    I2 -->|yes| I3["mvn test<br/>ArchitectureMetricsExport"] --> S
+    I2 -->|no| S
+    J -->|yes| J1["mvn test integration<br/>(background)"] --> S
+    J -->|no| S
+    S{"both phases passed,<br/>unfiltered, installed here?"}
+    S -->|yes| S1["keep coverage, classes and source hash<br/>for scripts/sonar to reuse"] --> M
+    S -->|no| M
+    M["docker cp reports out,<br/>docker rm"] --> K["docker image<br/>prune -f"]
     K --> Z[done]
 ```
 
@@ -47,6 +50,9 @@ one invocation only — see their own headers for the actual defaults and flag n
 builds the whole reactor and refreshes `marketplace-app.jar` in the shared volume
 regardless of which tests run, unless `--no-install` skips it and tests against the jars an earlier build left in the shared volume — Maven's own incremental compilation makes a no-op rebuild cheap, so
 there's no separate "build-only" vs "full" mode to keep in sync.
+
+A run narrowed with `--unit-test` or `--integration-test` passes only when the Surefire reports show that the named
+tests ran ([`require-tests-ran.sh`](../utils/require-tests-ran.sh)).
 
 ## Environment notes
 

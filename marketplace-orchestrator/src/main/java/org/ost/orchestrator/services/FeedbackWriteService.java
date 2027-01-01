@@ -2,6 +2,7 @@ package org.ost.orchestrator.services;
 
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
+import org.ost.orchestrator.exception.AccessDeniedException;
 import org.ost.platform.core.SelfActionNotAllowedException;
 import org.ost.platform.core.model.EntityType;
 import org.ost.platform.core.model.SqlColumn;
@@ -23,7 +24,7 @@ public class FeedbackWriteService {
 
     public FeedbackDto create(@NonNull Long actingUserId, @NonNull Long profileId, int rating, @NonNull String text) {
         actorLookupService.requireActive(actingUserId);
-        ProviderProfileDto profile = providerProfileReadService.findById(profileId)
+        ProviderProfileDto profile = providerProfileReadService.findByIdForWrite(profileId)
                 .orElseThrow(() -> new NoSuchElementException("Provider profile " + profileId + " not found"));
         if (profile.getActorId().equals(actingUserId)) {
             throw new SelfActionNotAllowedException("Cannot review your own provider profile");
@@ -34,11 +35,13 @@ public class FeedbackWriteService {
 
     public FeedbackDto edit(@NonNull Long actingUserId, @NonNull Long feedbackId, int rating, @NonNull String text, Long version) {
         actorLookupService.requireActive(actingUserId);
-        FeedbackDto existing = feedbackAccessService.findFeedbackById(feedbackId)
+        FeedbackDto existing = feedbackAccessService.findFeedbackByIdForWrite(feedbackId)
                 .orElseThrow(() -> new NoSuchElementException("Feedback " + feedbackId + " not found"));
         if (!existing.authorId().equals(actingUserId)) {
             throw new AccessDeniedException("User " + actingUserId + " is not the author of feedback " + feedbackId);
         }
+        providerProfileReadService.findByIdForWrite(existing.entityId())
+                .orElseThrow(() -> new NoSuchElementException("Provider profile " + existing.entityId() + " not found"));
         return feedbackAccessService.save(new FeedbackSaveDto(feedbackId, existing.entityType(), existing.entityId(), actingUserId, rating, text, version), null);
     }
 }

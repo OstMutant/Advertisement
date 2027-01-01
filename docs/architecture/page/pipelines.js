@@ -1,3 +1,13 @@
+/* ── Header ─────────────────────────────────────────────────────────────────────────────
+ * Description: The Tooling & Pipelines screen: its groups, the folder trees with each file's header and README, and the
+ *   local service cards.
+ * Usage: None, a fragment of the page's one script, joined in the order of order.txt.
+ * Uses: helpers of the other fragments.
+ * Env: None.
+ * Input: the script-folder, command, skill and agent nodes, MODEL.services, rootInfrastructure, ciPipelineMetrics.
+ * Outputs: HTML in the content area.
+ * Returns: N/A.
+ * ──────────────────────────────────────────────────────────────────────────────────── */
 // ── Tooling & Pipelines screen ───────────────────────────────────────────────────────────────
 // Real link to a source file, relative to this file's own location (two levels above the repo
 // root) -- opens the actual file, "resolve to source, never restate it" rule.
@@ -10,7 +20,7 @@ function reportLink(relPath, label) {
   return `<a href="../../${esc(relPath)}" target="_blank">${esc(label)}</a>`;
 }
 
-function renderScriptGroupSection(n, skipHeading) {
+function renderScriptGroupSection(n) {
   // Only chip files that DON'T already get their own full block in the "Script headers" list
   // below -- a file with a real parsed header would otherwise appear twice on the same card (a
   // bare chip up here, the real thing right after), the exact kind of duplicate this generator's
@@ -18,21 +28,8 @@ function renderScriptGroupSection(n, skipHeading) {
   const headeredFiles = new Set((n.headers || []).map(h => h.file.split("/").pop()));
   const chipFiles = (n.files || []).filter(f => !headeredFiles.has(f));
   let html = "";
-  // The chip-row is a last-resort file listing -- it only ever renders when nothing else on this
-  // card already covers those files. A node with its own README.md is assumed to already name and
-  // link its own files in context (the README IS the canonical place for that, per
-  // infra-readme-standards) -- showing a second, context-free chip-row above/beside it would
-  // duplicate the exact same links the README already gives real explanation around. Only a node
-  // with NO README at all (e.g. .claude/commands, whose *.md files carry no infra-doc-standards
-  // header either) falls back to the chip-row, so its files are still visible/clickable somewhere.
-  if (!skipHeading && (n.description || (!n.readme && chipFiles.length))) {
-    html += `<section class="block"><h3>${esc(n.id)}</h3>`;
-    if (n.description) html += `<div class="screen-desc">${esc(n.description)}</div>`;
-    if (!n.readme && chipFiles.length) {
-      html += `<div class="table-chip-row">` + chipFiles.map(f => sourceLink(`${n.id}/${f}`)).join(" ") + `</div>`;
-    }
-    html += `</section>`;
-  } else if (skipHeading && !n.readme && chipFiles.length) {
+  // The file links are the last resort, for a folder with no README of its own.
+  if (!n.readme && chipFiles.length) {
     html += `<div class="table-chip-row">` + chipFiles.map(f => sourceLink(`${n.id}/${f}`)).join(" ") + `</div>`;
   }
   // Last Dagu-backed CI run's per-step status/duration (scripts/ci only) -- opt-in
@@ -48,13 +45,7 @@ function renderScriptGroupSection(n, skipHeading) {
         (ci.steps || []).map(s => `<tr><td>${esc(s.name || "?")}</td><td>${esc(s.status || "?")}</td><td>${s.durationSeconds != null ? esc(s.durationSeconds.toFixed(0) + "s") : "-"}</td></tr>`).join("") +
         `</tbody></table></section>`;
   }
-  // Each file's own structured Description/Usage/Uses/Env/Input/Outputs/Returns header (see
-  // .claude/skills/infra-doc-standards/SKILL.md) -- read live from the file itself, self-contained
-  // ("what does this do, how do I run it, what do I get"), not a restatement of README's own job
-  // (the flow *between* files, rendered right after via n.readme below). A vertical list (one
-  // block per file, divided by a horizontal rule) reads far better than a wide table once a file
-  // has multi-line field values -- a table cell wraps awkwardly, a block doesn't. Order matches
-  // n.files (SCRIPT_GROUP_FILE_ORDER when the dir declares one, entry points listed first).
+  // Each file's own header, one block per file in the order of n.files.
   if (n.headers && n.headers.length) {
     html += `<section class="block"><h3>Script headers</h3>`;
     n.headers.forEach(h => {
@@ -90,7 +81,7 @@ function renderPipelines() {
   if (!view.groupId) {
     let html = backButtonHtml();
     html += `<h2 class="screen-title">Tooling &amp; Pipelines</h2>
-      <div class="screen-desc">Slash commands, skills, custom subagents, and scripts available in this repo — sourced from .claude/commands, .claude/skills, .claude/agents, and scripts/**. Click a card to see its content.</div>`;
+      <div class="screen-desc">Slash commands, skills, custom subagents, and scripts available in this repo, read from the repository's own files. Click a card to see its content.</div>`;
 
     html += `<div class="card-grid">`;
     PIPELINE_GROUP_ORDER.forEach(id => {
@@ -121,67 +112,14 @@ function renderPipelines() {
   const g = PIPELINE_GROUPS[view.groupId];
   if (!g) { navigate({ screen: "pipelines" }); return; }
 
-  // ai-tooling and scripts-tree are both tree-shaped (TREE_ROOTS), sharing one drill-down
-  // renderer -- see renderScriptTree()'s own header comment for why groupId is passed through.
-  if (view.groupId === "scripts-tree" || view.groupId === "ai-tooling") { renderScriptTree(g, view.groupId); return; }
-
-  let html = backButtonHtml();
-  html += `<h2 class="screen-title">${g.icon} ${esc(g.label)}</h2>`;
-
-  // build-architecture-page has two real subdirectories worth their own folder-card (scripts/,
-  // data/) -- reuses view.path, the exact same mechanism renderScriptTree() already drives
-  // navigateBack()/renderBreadcrumb() with (both already groupId-agnostic), instead of inventing a
-  // second, parallel "current subview" field that those two functions wouldn't know about. The
-  // only PIPELINE_GROUPS entry reaching this point -- ai-tooling/scripts-tree both return early
-  // via the tree dispatch above, so no further groupId branch is needed here.
-  if (!view.path || !view.path.length) {
-    html += `<div class="card-grid">
-      <div class="card" onclick='navigate({screen:"pipelines",groupId:"build-architecture-page",path:["scripts"]})'>
-        <div class="card-title">📁 scripts</div>
-      </div>
-      <div class="card" onclick='navigate({screen:"pipelines",groupId:"build-architecture-page",path:["data"]})'>
-        <div class="card-title">📁 data</div>
-      </div>
-    </div>`;
-    // docs/architecture's own entry-point files (architecture-doc.sh/.bat) + its own README --
-    // a real SCRIPT_GROUP node (readme_json_for() already picks up its README.md the same way
-    // it does for every other SCRIPT_GROUP dir), not a separate one-off MODEL field -- one fact,
-    // one mechanism, same as scripts/data above. Cards always come first on this page.
-    const archNode = scriptGroupNodes.find(x => x.id === "docs/architecture");
-    if (archNode) html += renderScriptGroupSection(archNode, true);
-
-    // A fact about this page's own rendering tech stack -- not per-file, so it doesn't belong in
-    // any single file's own header (renderScriptGroupSection() already shows every file's real
-    // Description/Usage/Uses/Input/Output, mechanically, no second copy of that table here).
-    html += `<div class="empty-hint"><strong>Rendering:</strong> Cytoscape.js + cytoscape-dagre for every graph, including the Database ERD and the README flow blocks.</div>`;
-  } else {
-    const targetId = view.path[0] === "scripts" ? "docs/architecture/scripts" : "docs/architecture/data";
-    const n = scriptGroupNodes.find(x => x.id === targetId);
-    // skipHeading=true -- same reasoning as renderScriptTree()'s own leaf-level call: the
-    // breadcrumb/page title/folder-card just clicked already say the id, and a dir with no
-    // parsed file headers (docs/architecture/data) would otherwise show an empty heading+chip-row
-    // directly above a README that already fully describes the same files -- two places for one
-    // fact, exactly what "one fact, one canonical home" exists to prevent.
-    if (n) html += renderScriptGroupSection(n, true);
-  }
-
-  document.getElementById("content").innerHTML = html;
-  // A README's own ```mermaid fenced block (a .flow-block from mdBlockToHtml()) holds only its source
-  // until renderFlowBlocks() draws it.
-  renderFlowBlocks();
+  // Every group is a folder tree; groupId says which roots drive it.
+  renderScriptTree(g, view.groupId);
 }
 
-// Walks MODEL's top-level SCRIPT_GROUP nodes down through view.path, for the tree belonging to
-// "roots" (TREE_ROOTS[groupId] -- e.g. ["scripts","playwright"] or [".claude"]). The primary root
-// (roots[0]) is implicit -- never a path segment of its own, so that card's root view has no
-// redundant click-through -- so path[0] resolves against any further root id first (e.g.
-// "playwright") and falls back to treating path[0] as the primary root's own child basename
-// otherwise; each further segment is the next child directory's own basename (e.g.
-// ["ci","dagu"] resolves to scripts/ci/dagu). Returns null if the path doesn't resolve (e.g. a
-// stale bookmark after a rename).
+// The node a path leads to: a first segment naming a root starts there, any other is a child of the first root; null when it no longer resolves.
 function scriptTreeNodeAt(pathSegs, roots) {
   if (!pathSegs.length) return null;
-  let node = scriptGroupNodes.find(n => n.id === pathSegs[0]);
+  let node = roots.includes(pathSegs[0]) ? scriptGroupNodes.find(n => n.id === pathSegs[0]) : null;
   if (!node) {
     const primaryRoot = scriptGroupNodes.find(n => n.id === roots[0]);
     node = primaryRoot ? (primaryRoot.children || []).find(c => c.id.split("/").pop() === pathSegs[0]) : null;
@@ -192,17 +130,7 @@ function scriptTreeNodeAt(pathSegs, roots) {
   return node || null;
 }
 
-// A tree-shaped pipeline card's own arbitrary-depth drill-down -- folder-cards (one per
-// node.children, clickable to extend view.path one segment deeper) rendered first, then the flat
-// file list for the current level via the existing renderScriptGroupSection() (reused as-is, same
-// shape as any flat SCRIPT_GROUP dir). No view.path (or an empty one) shows the primary root's own
-// children/files directly (no intermediate click-through card), with any further TREE_ROOTS
-// entries (only scripts-tree has one: "playwright") inserted as sibling folder-cards at that same
-// level. Navigation back up is the page-level breadcrumb (crumbStack, which records entry into
-// this card as one hop) plus the "Back" button already rendered above -- no separate in-card
-// breadcrumb of its own. groupId picks which TREE_ROOTS entry drives this render and which
-// navigate() calls the folder-cards below use, so scripts-tree and ai-tooling share this one
-// function instead of two near-duplicate copies.
+// One folder level of a group's tree: cards for the child folders (at the root also the further roots), then the level's files.
 function renderScriptTree(g, groupId) {
   const roots = TREE_ROOTS[groupId];
   const path = view.path || [];
@@ -227,7 +155,7 @@ function renderScriptTree(g, groupId) {
     const primaryChildren = node ? (node.children || []).map(c => ({ label: c.id.split("/").pop(), path: [c.id.split("/").pop()] })) : [];
     const siblingCards = roots.slice(1)
       .filter(r => scriptGroupNodes.find(n => n.id === r))
-      .map(r => ({ label: r, path: [r] }));
+      .map(r => ({ label: r.split("/").pop(), path: [r] }));
     children = primaryChildren.concat(siblingCards);
   } else {
     node = scriptTreeNodeAt(path, roots);
@@ -249,12 +177,8 @@ function renderScriptTree(g, groupId) {
     html += `</div>`;
   }
 
-  // Flat file list for the current level, below the folder-cards -- same renderer every flat
-  // SCRIPT_GROUP dir already uses, so file headers/README/chip-list all just work unchanged, minus
-  // the redundant heading+description+chip-row block (skipHeading=true -- see
-  // renderScriptGroupSection()'s own comment for why). No node at the root (path-less) view -- the
-  // folder-cards above are the whole list there.
-  if (node) html += renderScriptGroupSection(node, true);
+  // File headers and README of the current level, below the folder cards.
+  if (node) html += renderScriptGroupSection(node);
 
   document.getElementById("content").innerHTML = html;
   renderFlowBlocks();

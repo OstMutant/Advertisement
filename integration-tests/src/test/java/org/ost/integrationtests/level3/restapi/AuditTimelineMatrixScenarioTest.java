@@ -2,6 +2,7 @@ package org.ost.integrationtests.level3.restapi;
 
 import org.junit.jupiter.api.Test;
 import org.ost.integrationtests.support.AbstractRestApiScenarioTest;
+import org.ost.integrationtests.support.JsonScenarioUtils;
 import org.ost.integrationtests.support.Level3ScenarioTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -92,6 +93,23 @@ class AuditTimelineMatrixScenarioTest extends AbstractRestApiScenarioTest {
         mockMvc.perform(get(TIMELINE).param("page", "-1").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").isNotEmpty());
+    }
+
+    @Test
+    void timeline_providerProfileCreated_listsCreatedEntryWithValues() throws Exception {
+        RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
+        String created = postProviderProfile(admin, """
+                {"kind":"MASTER","about":"Experienced plumber","phone":"+380501234567","telegram":"ivan_master"}""");
+
+        mockMvc.perform(get(TIMELINE)
+                        .param("actorIds", String.valueOf(admin.id()))
+                        .param("entityTypes", "PROVIDER_PROFILE")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].actionType").value("CREATED"))
+                .andExpect(jsonPath("$[0].entityId").value(JsonScenarioUtils.extractId(created)))
+                .andExpect(jsonPath("$[0].changes[?(@.field == 'about')].to").value("Experienced plumber"));
     }
 
     // ── helpers ──────────────────────────────────────────────────────────

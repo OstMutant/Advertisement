@@ -37,6 +37,7 @@ export function createTemplatesBar(container, collection, selection, storage, { 
   const builtin = builtIns(collection);
   const current = element("span");
   current.id = "template-label";
+  current.dataset.testid = "template-label";
   const line = element("p", "template-line");
   line.append("Template: ", current);
   const buttons = element("div", "template-buttons");

@@ -28,16 +28,16 @@
 <section id="catalog"></section>
 </div>
 <div id="flows-panel" role="tabpanel">
-<section id="templates"></section>
+<section id="templates" data-testid="templates-bar"></section>
 <section id="admin-account"></section>
-<div id="flow-map"></div>
-<section id="flow-detail" hidden></section>
+<div id="flow-map" data-testid="flow-map"></div>
+<section id="flow-detail" data-testid="flow-detail" hidden></section>
 <div id="run-bar">
 <button id="run-button" type="button" disabled>Run selected</button>
 <button id="clear-button" type="button" disabled>Clear</button>
 </div>
-<p id="admin-note" role="status" hidden></p>
-<div id="diagram"></div>
+<p id="admin-note" role="status" aria-label="Administrator note" hidden></p>
+<div id="diagram" data-testid="flow-diagram"></div>
 </div>
 <dialog id="step-card"></dialog>
 <dialog id="confirm-dialog"></dialog>

@@ -135,6 +135,17 @@ class ModerationViewTest {
     }
 
     @Test
+    void buildAuthorValue_nullAuthorNameWithoutProfile_showsTheUnknownUserLabel() {
+        ModerationQueueItemDto item = ModerationQueueItemDto.builder()
+                .type(ModerationQueueItemType.FEEDBACK).authorId(3L).authorName(null).build();
+        when(i18n.get(I18nKey.FEEDBACK_AUTHOR_UNKNOWN)).thenReturn("Unknown user");
+
+        Component value = ReflectionTestUtils.invokeMethod(view, "buildAuthorValue", item, Map.of());
+
+        assertThat(value.getElement().getText()).isEqualTo("Unknown user");
+    }
+
+    @Test
     void refresh_pageOfCards_readsTheProfilesOncePerPageWhateverTheCardCount() {
         QueryBlock<ModerationQueueFilterDto> queryBlock = mock(QueryBlock.class, RETURNS_DEEP_STUBS);
         when(queryStatusBar.getQueryBlock()).thenReturn(queryBlock);

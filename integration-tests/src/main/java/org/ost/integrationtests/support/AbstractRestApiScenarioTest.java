@@ -111,6 +111,20 @@ public abstract class AbstractRestApiScenarioTest extends AbstractPostgresIntegr
         return JsonScenarioUtils.extractId(response);
     }
 
+    /** Posts one provider profile from the body as the owner, expects it created and returns the response body. */
+    protected String postProviderProfile(RegisteredUser owner, String body) throws Exception {
+        return mockMvc.perform(post("/api/provider-profiles")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+    }
+
+    /** Creates one provider profile from the body as the owner and returns its id. */
+    protected long createProviderProfile(RegisteredUser owner, String body) throws Exception {
+        return JsonScenarioUtils.extractId(postProviderProfile(owner, body));
+    }
+
     protected static String bearer(RegisteredUser user) {
         return "Bearer " + user.rawApiKey();
     }

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ── Header ──────────────────────────────────────────────────────────────────
-# Description: Wraps a target command, watches its output, and renders a live step checklist
+# Description: Shows another script's run as a live step checklist.
+#   Wraps a target command, watches its output, and renders a live step checklist
 #   instead of raw stdout -- so both the agent's own Monitor tool and a human's own terminal pane
 #   see a compact ✅/⏳/⬜/⚠️/❌ tree instead of hundreds of low-signal log lines. Known,
 #   structured AGENTIC_SUCCESS_BLOCK/AGENTIC_ERROR_BLOCK markers (scripts/utils/agentic-output.sh)
@@ -70,6 +71,7 @@ declare -A STEP_LABELS=(
   ["ci.sh:lint"]="ESLint"
   ["ci.sh:shellcheck"]="ShellCheck"
   ["ci.sh:manifests"]="Kubernetes manifest check"
+  ["ci.sh:api_flows_runner_tests"]="API flows runner tests"
   ["ci.sh:pipeline_metrics"]="Pipeline metrics"
   ["ci.sh:docs"]="Docs freshness + architecture-model regen"
   ["ci.sh:ci-run"]="CI run"
@@ -139,13 +141,14 @@ declare -A STEP_DESCRIPTIONS=(
   ["ci.sh:lint"]="runs ESLint over the Playwright sources"
   ["ci.sh:shellcheck"]="runs ShellCheck at error severity over the project's shell scripts"
   ["ci.sh:manifests"]="renders and validates the Kubernetes manifests without a cluster"
+  ["ci.sh:api_flows_runner_tests"]="runs the tests of the API flows runner code and role templates"
   ["ci.sh:pipeline_metrics"]="aggregates this run's own per-stage metrics"
   ["ci.sh:docs"]="doc-freshness checks plus architecture-model.json/architecture-map.html regen"
   ["ci.sh:ci-run"]="triggers a Dagu DAG run inside ci-runner"
   ["ci.sh:trigger-background-run"]="fires the run and returns without waiting for it to finish"
   ["run-all-tests.sh:run-all-tests"]="runs build-and-test.sh and deploy-and-run.sh+playwright.sh in parallel, combines both results"
   ["sonar.sh:token-generation"]="regenerates the SonarQube auth token if the current one is invalid"
-  ["sonar.sh:sonar-analysis"]="builds the reactor, runs the scanner, waits for server-side report processing"
+  ["sonar.sh:sonar-analysis"]="builds and tests the reactor unless a finished run is reused, runs the scanner, waits for server-side report processing"
   ["sonar.sh:quality-gate"]="the scan's own quality-gate condition check"
   ["playwright.sh:check-app-container"]="verifies the marketplace-app container exists and responds"
   ["playwright.sh:start-app"]="starts marketplace-app if it wasn't already running"
@@ -182,7 +185,7 @@ declare -A SCRIPT_STEP_SEQUENCE=(
   ["deploy-and-run.sh"]="infra build start-container start-application"
   ["reset.sh"]="reset"
   ["build-and-test.sh"]="build-and-test"
-  ["ci.sh"]="build-image start-ci-runner sync-source build unit integration e2e api_flows sonar archunit_metrics lint shellcheck manifests pipeline_metrics docs ci-run"
+  ["ci.sh"]="build-image start-ci-runner sync-source build unit integration e2e api_flows sonar archunit_metrics lint shellcheck manifests api_flows_runner_tests pipeline_metrics docs ci-run"
   ["run-all-tests.sh"]="run-all-tests"
   ["sonar.sh"]="sonar-analysis"
   ["playwright.sh"]="playwright-run"
@@ -191,14 +194,14 @@ declare -A SCRIPT_STEP_SEQUENCE=(
 
 # Step ids (space-separated, must be a contiguous run within the matching SCRIPT_STEP_SEQUENCE
 # entry) that genuinely execute in parallel with each other, not one after another -- e.g. ci.sh's
-# unit/integration/e2e/api_flows/archunit_metrics/lint/shellcheck/manifests Dagu steps all depend only on "build", not on each
+# unit/integration/e2e/api_flows/archunit_metrics/lint/shellcheck/manifests/api_flows_runner_tests Dagu steps all depend only on "build", not on each
 # other, and sonar waits for unit and integration (scripts/ci/dagu/ci.yaml), so it renders as
 # running while it waits. render_tree() treats the whole group as one unit: every member
 # still incomplete renders "running" simultaneously (not just the first, the way a normal sequence
 # step would) while any member is unfinished; the group as a whole only counts as "done" and
 # advances the sequence once every member has completed.
 declare -A SCRIPT_STEP_PARALLEL_GROUPS=(
-  ["ci.sh"]="unit integration e2e api_flows sonar archunit_metrics lint shellcheck manifests"
+  ["ci.sh"]="unit integration e2e api_flows sonar archunit_metrics lint shellcheck manifests api_flows_runner_tests"
 )
 
 # Script basename -> profile. Every script already on the shared agentic-output.sh contract maps
@@ -279,8 +282,7 @@ timestamp() { date +%H:%M:%S; }
 # and rejected as the primary signal instead of log silence: this project's own heaviest steps
 # (build, test) delegate their real work into Docker containers, invisible to the host process
 # tree — a CPU check on the wrapping script's own process/children would read near-zero exactly
-# during the steps most worth watching. See scripts/activity-monitor/README.md's "Stall detection"
-# section for the full rationale.
+# during the steps most worth watching.
 # ────────────────────────────────────────────────────────────────────────────
 get_stall_threshold() {
   local id="$1"

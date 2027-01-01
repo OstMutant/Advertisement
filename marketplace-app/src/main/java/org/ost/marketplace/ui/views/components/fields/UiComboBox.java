@@ -15,6 +15,6 @@ public class UiComboBox<T> extends ComboBox<T> {
         setLabel(label);
         setItems(items);
         setRequired(required);
-        getElement().setAttribute("data-testid", testId);
+        setTestId(testId);
     }
 }

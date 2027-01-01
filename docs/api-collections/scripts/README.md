@@ -83,4 +83,4 @@ Options, precedence between the base URL sources, and exit codes of each script 
 header: [`check-collection.sh`](check-collection.sh), [`run-flows.sh`](run-flows.sh),
 [`check-collection.mjs`](check-collection.mjs) and [`run-flows.mjs`](run-flows.mjs).
 
-The `*.test.mjs` files are tests built on the shared runner [`test-runner.mjs`](test-runner.mjs); each one's header says what it covers, and `bash docs/api-collections/scripts/run-node.sh <file>` runs it.
+The `*.test.mjs` files are tests built on the shared runner [`test-runner.mjs`](test-runner.mjs); each one's header says what it covers, and `bash docs/api-collections/scripts/run-node.sh <file>` runs it. CI runs all of them in the `api_flows_runner_tests` stage of [`ci.yaml`](../../../scripts/ci/dagu/ci.yaml).

@@ -2,6 +2,9 @@
 description: (In development) Find code and documentation this repository no longer needs to maintain, measure the saving and remove it only in approved batches -- discovery (read-only: a brief built from a fixed template, the deep-review-orchestrator with the code-reduction-reviewer lens, then the deep-researcher on Opus), report, apply <ID>, verify. Never touches marketplace-orchestrator, never commits.
 argument-hint: "[module <name> | path <dir> | topic <description> | all | report | apply <ID>[,<ID>] | verify [<ID>]]"
 disable-model-invocation: true
+metadata:
+  good_for: 'Measured removal of maintained code, one approved batch at a time.'
+  not_good_for: 'The latest diff only, or unmeasured design findings; use `simplify` or `/deep-review`.'
 ---
 
 # /reduce-code
@@ -103,7 +106,7 @@ Nothing beyond the goal; conflicts with best practice or with the project's prac
 ## Apply (`apply <ID>[,<ID>]`)
 
 1. Take only entries with status `open` or `approved`, and one kind of change per batch, the kind of the first named ID; refuse by ID every entry with another status or another kind of change, naming the reason; the batch runs with the entries left, and when none is left, stop.
-2. Present the plan in the Approval Rule format of `.claude/rules.md` with the exact files and edits, and ask whether to apply it; apply only after a direct yes (hard limits), and on it set the status `approved`.
+2. Present the plan in the form of `.claude/rules/plan-approval.md` with the exact files and edits, and ask whether to apply it; apply only after a direct yes (hard limits), and on it set the status `approved`.
 3. Apply with the per-unit Haiku dispatch that step 2 of `.claude/commands/autopilot.md` defines; an entry of kind `pattern` goes to Opus instead. Review the diff, then set the status `applied`.
 4. Run Verify steps 1 to 3 for the same IDs, without printing their report.
 5. Print the final report and stop after the batch (hard limits). Never start the next batch yourself.

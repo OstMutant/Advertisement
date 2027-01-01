@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.Optional;
 
-/** Wraps {@link SignInClientPort} so marketplace-app holds no direct reference to it; an absent sign-in server gives an empty answer. */
+/** Wraps {@link SignInClientPort} so the consent page reads who asks for access without holding the port; an absent sign-in server gives an empty answer. */
 @Service
 @RequiredArgsConstructor
 public class SignInClientLookupService {

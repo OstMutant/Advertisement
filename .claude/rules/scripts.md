@@ -5,11 +5,7 @@ paths: ["scripts/**"]
 # Project scripts: how to run, deploy, test, analyse and run the local CI
 
 ## Scripts
-Always use project scripts — never raw docker/mvn commands:
-- `bash scripts/build-and-test.sh` — build the reactor (+ optional unit/integration tests), no local Java needed
-- `bash scripts/deploy-and-run.sh` — full rebuild (~7-10 min)
-- `bash scripts/playwright.sh [scenario]` — Playwright tests
-- `bash scripts/k8s.sh` — build and deploy the application with PostgreSQL, SeaweedFS and an HTTPS ingress into the local `kind` cluster (optional layer)
+Always use the project scripts, never raw docker/mvn commands; `scripts/README.md` lists them with what each does.
 
 **Script-group directory structure:** when a script's own logic needs supporting files (a
 Dockerfile, `.properties`, fixtures, multiple scenarios) and gets its own subdirectory under
@@ -31,9 +27,8 @@ gets its own dedicated folder (e.g. `scripts/utils/`) — distinct from a script
 subdirectory, which belongs to that one group alone.
 
 **Run all scripts backgrounded, watched by Monitor — never a bare `tail -f`:**
-0. For any of the top-level scripts `scripts/activity-monitor/README.md` covers
-   (`build-and-test.sh`, `ci.sh`, `deploy-and-run.sh`, `playwright.sh`, `reset.sh`,
-   `run-all-tests.sh`, `sonar.sh`, `k8s.sh`), background `bash scripts/activity-monitor.sh -- <script>
+0. For any top-level script that reports its steps through
+   `scripts/utils/agentic-output.sh`, background `bash scripts/activity-monitor.sh -- <script>
    [args...]` instead of tee-ing the script's own raw output directly, and point `Monitor` at
    `/tmp/activity-monitor/<script-basename>/tree.txt` instead of a raw log — that file only
    changes on a real step transition (mechanically recognized `agentic-output.sh` markers), not
@@ -45,8 +40,7 @@ subdirectory, which belongs to that one group alone.
    here (see `scripts/activity-monitor/README.md`'s "Running in a container" section) can add
    `--in-container` right after `scripts/activity-monitor.sh` so its live state lives in
    Docker-daemon state instead. For
-   anything not covered by an activity-monitor profile (a script outside that list, or a bare
-   command like the dev-infra `docker-compose` invocation), steps 1-5 below apply directly, without
+   a script that reports no steps, or a bare command like the dev-infra `docker-compose` invocation, steps 1-5 below apply directly, without
    this wrapper.
 1. Start the target command with `run_in_background: true`, output redirected to a real log file,
    as one Bash call — never nest a second `&` inside that same call to background it a second way;
@@ -98,7 +92,7 @@ host-wide, not scoped to this app's own containers/volumes, so they will remove 
 container / unused volume on the machine too (see `.claude/nav/adr-index.md` for the incident that
 made this explicit instead of automatic).
 
-Use `--reset` to wipe DB/SeaweedFS volumes. Use `--restart-infra` to restart containers only. Use `--reset-only-db` to recreate the empty `public` schema (`reset-clean.sql`) before starting the app, without touching volumes; the app then applies every Liquibase changelog again, the configured administrator included. Use `--no-cache` to force a rebuild ignoring the Docker layer cache (only meaningful with `--from-scratch`). Use `--prune-all` for a deliberate, whole-machine deep clean (see warning above).
+Every flag of the deploy: the header of `scripts/deploy-and-run/run.sh`.
 
 **Streaming output requirement — BuildKit + buildx:**
 Docker Engine must have BuildKit enabled AND the `buildx` CLI plugin must be installed at
@@ -108,14 +102,11 @@ sandbox's Docker version whenever the Dockerfile uses `--mount=type=cache` (conf
 fallback). The `--progress=plain` flag in `deploy-and-run.sh` then enables line-by-line streaming once
 BuildKit is active.
 
-**`docker compose` CLI plugin** — needed by `scripts/deploy-and-run/reset.sh` (starting dev DB when no
-container exists yet) and `scripts/sonar/run.sh` (starting the SonarQube stack). The sandbox image
-built from `Dockerfile.claude` installs both through the script below; an older image lacks them.
+**`docker compose` CLI plugin** — the sandbox image built from `Dockerfile.claude` installs both plugins through the
+script below; an older image lacks them.
 
 **Both plugins are installed automatically, not manually — `scripts/utils/ensure-docker-plugins.sh`.**
-`deploy-and-run.sh` (`ensure_buildx`, before its build step), `scripts/deploy-and-run/reset.sh` and
-`scripts/sonar/run.sh` (`ensure_docker_compose`, before their respective `docker compose` calls)
-all source this shared script and call the relevant function; each function checks `docker buildx
+The scripts that need a plugin source this file and call the matching function; each function checks `docker buildx
 version` / `docker compose version` first and only downloads+installs if missing, so it's a no-op
 on a normal developer machine where these already ship with Docker Desktop. Manual install (e.g.
 to pre-warm a fresh sandbox, or troubleshoot outside any script) is still possible by running the
@@ -127,9 +118,7 @@ Verify: `docker buildx version` / `docker compose version`.
 
 **`--project-directory` is required whenever `-f` points outside the repo root.**
 `scripts/deploy-and-run/docker-compose.db.yml`/`docker-compose.app.yml`/`docker-compose.seaweedfs.yml` live in
-`scripts/deploy-and-run/`, not the repo root, but read `${POSTGRES_IMAGE}`/`${DB_NAME}`/`${DB_USER}`/
-`${DB_PASSWORD}`/`${DB_PORT}`/`${S3_ACCESS_KEY}`/`${S3_SECRET_KEY}`/`${S3_BUCKET}`/`${S3_REGION}`/
-`${S3_PORT}` from the repo-root `.env` — the single source of truth for these values, also read as
+`scripts/deploy-and-run/`, not the repo root, but read their variables from the repo-root `.env` — the single source of truth for these values, also read as
 fallback defaults by `deploy-and-run.sh`/`scripts/deploy-and-run/reset.sh` and as `${VAR:default}` Spring
 placeholders by `application-dev.yml` (see `.claude/nav/adr-index.md`). Compose's default project
 directory — where it looks for `.env` — is the directory containing the first `-f` file, **not**
@@ -151,9 +140,8 @@ surface a real error (with its named pointer's detail) or a stall well past norm
 ### Local run (Maven, no Docker image rebuild)
 ```bat
 scripts\run-local.bat           REM dev profile — Vaadin dev mode, port 8080
-scripts\run-local.bat --prod    REM production Vaadin build, prod profile, port 8080
 ```
-Windows-only (native Maven + Java — no WSL). Requires DB and SeaweedFS already running. Use when you need to compare local vs Docker behaviour.
+Windows-only (native Maven + Java — no WSL). Requires DB and SeaweedFS already running. Use when you need to compare local vs Docker behaviour. Every flag: the header of `scripts/run-local.bat`.
 
 ---
 
@@ -169,11 +157,12 @@ docker compose -f scripts/sonar/docker-compose.sonar.yml up -d
 ### Run analysis
 ```bash
 bash scripts/sonar.sh              # Linux / WSL -- blocking: exits non-zero if the quality gate fails
-scripts\sonar.bat                  # Windows -- same
-bash scripts/sonar.sh --no-gate    # informational only, always exits 0
+scripts\sonar.bat                  # Windows -- removes the old report first, then the same
 ```
 
-The script starts SonarQube automatically if not running, builds all modules and runs the unit and integration tests via `scripts/build-and-test.sh` (no local Java needed) unless `SONAR_JACOCO_FROM` names finished test runs whose JaCoCo reports it imports instead (a report folder without XML, or without the `tests.passed` marker a fully passed test run writes, stops it with an error), copies source files into the scanner container via `docker cp`, mounts the Maven cache volume (`maven-cache`, or the one `MAVEN_CACHE_VOLUME` names) directly into the scanner container for compiled classes, and runs `sonar-scanner-cli`. Results: `http://localhost:9099/dashboard?id=advertisement`. The scanner always waits for server-side report processing (`-Dsonar.qualitygate.wait=true`, unconditional — needed so the HTML-report step below doesn't query the issues API before the server finishes indexing); `--no-gate` only changes whether a failed gate makes the script itself exit non-zero, not whether it waits. See `scripts/sonar/DECISIONS.md` for the quality-gate-blocking history.
+Every flag: the header of `scripts/sonar/run.sh`.
+
+The script starts SonarQube automatically if not running, builds all modules and runs the unit and integration tests via `scripts/build-and-test.sh` (no local Java needed). It runs no tests in two cases: `SONAR_JACOCO_FROM` names finished test runs whose JaCoCo reports it imports (a report folder without XML, or without the `tests.passed` marker a fully passed test run writes, stops it with an error); or the last fully passed unit and integration run (unfiltered, without `--no-install`) was built from the current sources, and it takes that run's coverage and classes (`SONAR_REUSE_TESTS=false` switches this off). Its output says which way it went. It copies source files into the scanner container via `docker cp`, takes compiled classes from the Maven cache volume (`maven-cache`, or the one `MAVEN_CACHE_VOLUME` names), mounted into the scanner container, or from the reused run, and runs `sonar-scanner-cli`. Results: `http://localhost:9099/dashboard?id=advertisement`. The scanner always waits for server-side report processing (`-Dsonar.qualitygate.wait=true`, unconditional — needed so the HTML-report step below doesn't query the issues API before the server finishes indexing); `--no-gate` only changes whether a failed gate makes the script itself exit non-zero, not whether it waits. See `scripts/sonar/DECISIONS.md` for the quality-gate-blocking history.
 
 **IMPORTANT:** Same Docker socket constraint as Playwright for host-path bind mounts (`-v /host/path:/container/path`) — never use those, the script uses `docker cp` for host-to-container file transfer instead. This does NOT apply to named-volume mounts (`-v maven-cache:/root/.m2`), which the scanner container itself now uses directly — those aren't host paths and don't hit the same bug.
 
@@ -208,17 +197,13 @@ Two ways to run these, covering the same tests either way:
 
 ```bash
 bash scripts/build-and-test.sh --unit --integration      # both, in parallel
-bash scripts/build-and-test.sh --unit --no-integration              # unit only
-bash scripts/build-and-test.sh --no-unit --integration    # integration only
-bash scripts/build-and-test.sh --unit-test AccessEvaluatorTest --no-integration  # one class
-bash scripts/build-and-test.sh --no-unit --integration-test AdvertisementRepositoryTest
 ```
 
 Builds the whole reactor into a container-isolated `~/.m2` first, then runs unit
-(`query-lib`/`marketplace-app`/`marketplace-orchestrator`/`marketplace-rest-api`) and integration (`integration-tests`
+(every module that has unit tests) and integration (`integration-tests`
 module — Testcontainers-based repository tests, real Postgres) as parallel jobs inside that same
 container. See `scripts/build-and-test/README.md` for the full flow and
-`scripts/build-and-test/build.sh`'s own header for every flag. `TESTCONTAINERS_RYUK_DISABLED=true
+the header of `scripts/build-and-test/run.sh` for every flag. `TESTCONTAINERS_RYUK_DISABLED=true
 INTEGRATION_TESTS_POSTGRES_FIXED_PORT=25432` is applied **by default** everywhere except
 `GITHUB_ACTIONS` — confirmed needed on a real Docker Desktop/WSL2 developer machine too, not just
 an AI sandbox, whenever `--integration` is used: this script's own build container mounts the
@@ -236,9 +221,7 @@ past this run's own terminal output/scrollback).
 `Monitor` against `/tmp/activity-monitor/build-and-test.sh/tree.txt`; stay quiet on routine step
 transitions, surface a real error (with its named pointer's detail) or a stall.
 
-### Via direct Maven/module scripts (need a local Java install)
-
-Plain unit tests, no Docker: `mvn -pl query-lib,marketplace-app,marketplace-orchestrator test`.
+### Via `integration-tests/run.sh` (needs a local Java install)
 
 Integration tests (Testcontainers, real Postgres) — `integration-tests/run.sh` still exists as its
 own standalone entry point, with capabilities `build-and-test.sh` deliberately doesn't replicate
@@ -247,40 +230,25 @@ own standalone entry point, with capabilities `build-and-test.sh` deliberately d
 
 ```bash
 bash integration-tests/run.sh                          # every test
-bash integration-tests/run.sh smoke                     # just PostgresContainerSmokeTest
-bash integration-tests/run.sh AdvertisementRepositoryTest  # one class by name
-bash integration-tests/run.sh --sandbox smoke            # + this sandbox's Docker workarounds
-bash integration-tests/run.sh --no-check TaxonRepositoryTest  # skip the staleness check
 ```
+
+Every flag and filter: its header.
 
 Streams full Maven/Testcontainers output live via `tee`. After the run:
 - `scripts/logs/integration-tests/run.log` — full streamed output
 - `integration-tests/reports/surefire/` — one `.txt`/`.xml` pass/fail report per test class
   (copied from Maven's own `target/surefire-reports/`)
 
-`run.sh` auto-detects which modules `integration-tests` depends on changed since their last `~/.m2`
-install (comparing each module's newest `.java` file's mtime against its installed JAR; the module
-list and detection rule are in `.claude/rules/integration-tests.md`) and only reinstalls those before
-testing, instead of rebuilding every reactor module every run (measured
-~1:47-3:35 total when nothing needed
-reinstalling vs. 3-7 min walking the full reactor, dominated by ~100s of "nothing to compile"
-Maven overhead across those modules in this sandbox). No manual flag needed — confirmed the
-detection correctly triggers a reinstall when a starter file actually changes, not just when
-nothing changed. `--no-check` bypasses the detection entirely (test against whatever's in `~/.m2`
-right now) — only for deliberately reproducing behavior against an older build. See
-`.claude/rules/integration-tests.md` and `.claude/nav/adr-index.md` for the full rule.
+`run.sh` reinstalls the modules the tests compile against only when something they are built from changed since the
+last install, so no manual flag is needed; `--no-check` skips that check and tests against whatever is in `~/.m2`,
+only to reproduce the behavior of an older build. The rule is in `.claude/rules/integration-tests.md`.
 
-Raw `mvn`, no reports folder: `mvn -pl integration-tests -am test` (or, in this sandbox only,
-prefixed with `TESTCONTAINERS_RYUK_DISABLED=true INTEGRATION_TESTS_POSTGRES_FIXED_PORT=25432`).
-`-am` also builds whichever starters `integration-tests` currently depends on (required — they
-are not otherwise built by a scoped `-pl integration-tests` alone).
+A test named to `build-and-test.sh` or `integration-tests/run.sh` that ran no test fails the run.
 
-### Never run integration tests via `deploy-and-run.sh`
+### Tests and `deploy-and-run.sh`
 
-`deploy-and-run.sh` runs Maven with `-DskipTests` inside a `docker build` stage with no access to the
-outer Docker socket — standard Docker-in-Docker isolation, no socket mount configured for the
-`builder` stage. Testcontainers-based tests need a real reachable Docker daemon, which only exists
-when `mvn test` is run directly, never inside this build path.
+`deploy-and-run.sh` runs no tests by default; `--with-tests` runs them through `build-and-test.sh`.
+The image build of `--from-scratch` skips tests and has no Docker socket.
 
 ### Why `INTEGRATION_TESTS_POSTGRES_FIXED_PORT` / `TESTCONTAINERS_RYUK_DISABLED` are needed
 
@@ -304,7 +272,7 @@ simpler, single-level case.
 **How to run playwright.sh:** per the "Scripts" section of this file, step 0. `playwright/run.sh`
 already kills any stale Playwright process left inside `pw-runner` itself, so no manual step is
 needed here.
-1. Background `bash scripts/activity-monitor.sh -- scripts/playwright.sh [scenario]`, then attach
+1. Background `bash scripts/activity-monitor.sh -- scripts/playwright.sh [scenario ...]`, then attach
    `Monitor` against `/tmp/activity-monitor/playwright.sh/tree.txt`.
 2. Stay quiet on routine step transitions; surface a real error (with its named pointer's detail)
    or a stall.
@@ -315,7 +283,6 @@ needed here.
 
 ```bash
 bash scripts/docker-clean.sh --dry-run --all     # plan only, nothing removed
-bash scripts/docker-clean.sh --caches            # containers + rebuildable caches
 ```
 Containers only by default; every volume or cache scope is a flag named by what it loses, and a scope that is not a pure cache asks for the typed word `DELETE` (or `--yes`). The working session's container is recognised by a host-bound `/app` together with the host-bound Docker socket and is never removed, nor is a volume a surviving container still mounts. Nothing calls it automatically; `/docker-clean` wraps it with a plan and a question. The flags and the exact lists are in the script's own header.
 
@@ -323,123 +290,14 @@ Containers only by default; every volume or cache scope is a flag named by what 
 
 ## Local CI Runner (isolated, parameterized, Dagu-backed)
 
-Lives in `scripts/ci/` (own `DECISIONS.md`/`README.md`, matching `scripts/sonar/`'s nested-module
-shape, not `playwright/`'s root-level one — this is a tool wrapping other scripts, not a separate
-test-authoring ecosystem). One persistent `ci-runner` container (`scripts/ci/Dockerfile`), built
-from the current source tree and run with the host's `/var/run/docker.sock` mounted
-(Docker-outside-of-Docker) — it creates and tears down its own isolated `ci-*`-named sibling
-containers, never touching the persistent dev stack. `ci-runner` runs Dagu
-(https://github.com/dagucloud/dagu), a single-binary DAG engine with a built-in web UI, orchestrating
-the stage sequence defined in `scripts/ci/dagu/ci.yaml` (`build` once, then `unit`/`integration` in parallel with `e2e`/`api_flows`/`archunit_metrics`/`lint`/`shellcheck`/`manifests`, `sonar` after `unit`+`integration` → `pipeline_metrics` → `docs`; a failed `build` stops the run) — each
-step calls the same existing scripts (`build-and-test.sh`/`deploy-and-run.sh`+`playwright/run.sh`/
-`sonar.sh`) directly, no stage logic reimplemented (`lint` calls `playwright/run.sh --lint`, which
-manages its own `pw-runner`/Node.js environment — `ci-runner` itself never installs Node;
-`shellcheck` runs directly inside `ci-runner`, since the binary is baked into that image's own
-Dockerfile, `--severity=error` only — a warning/info/style finding never fails this gate; `manifests` runs `scripts/k8s/check-manifests.sh`, which installs `kubectl` and `kubeconform` on first use and needs no cluster). `unit`/
-`integration`/`archunit_metrics` pass `--skip-vaadin` and `--no-install` to
-`build-and-test.sh` (skip the Vaadin frontend bundle none of them need and the reactor install, testing against the jars `build` left in the CI's own Maven volume `ci-maven-cache`; `e2e` starts from that jar via `deploy-and-run.sh --reuse-jar` — see
-`.claude/nav/adr-index.md`). See `.claude/nav/adr-index.md` for the DooD (Docker-outside-of-Docker)
-design, the Dagu migration, and the pipeline-metrics/ArchUnit-export follow-up.
+What it is, how a run flows, what it isolates and how to watch it: `scripts/ci/README.md`. Every flag: the header of
+`scripts/ci/run.sh`. Stage order and the volumes of each stage: `scripts/ci/dagu/ci.yaml`.
 
-```bash
-bash scripts/ci.sh                                        # build the image, start the persistent
-                                                            # container, trigger the most extensive
-                                                            # run (unit+integration+e2e+sonar+
-                                                            # archunit_metrics+lint+shellcheck+manifests+docs)
-bash scripts/ci.sh --unit --integration --e2e              # chosen stages only
-bash scripts/ci.sh --all --sonar                            # everything, explicit
-bash scripts/ci.sh --no-docs                                 # skip the doc-freshness stage
-bash scripts/ci.sh --playwright-args "e2e --ux"                # override the e2e stage's
-                                                                 # Playwright args
-bash scripts/ci.sh --keep-e2e-stack                               # leave the isolated e2e stack
-                                                                   # up after the run, for
-                                                                   # debugging (torn down by
-                                                                   # default)
-bash scripts/ci.sh --reset-e2e-stack                                # full --reset (volume wipe)
-                                                                    # before e2e's deploy instead
-                                                                    # of the default --reset-only-db
-                                                                    # -- only needed when the DB
-                                                                    # schema itself changed
-bash scripts/ci.sh --reset-ci-cache                                    # wipe the CI's own build caches
-                                                                        # (ci-maven-cache, ci-vaadin-cache)
-                                                                        # before the build -- off by default;
-                                                                        # the next run downloads them again
-bash scripts/ci.sh --foreground                                     # block and stream this run's
-                                                                      # output instead of firing it
-                                                                      # and returning immediately
-bash scripts/ci.sh --rebuild                                         # force an image rebuild +
-                                                                       # container recreation even
-                                                                       # when the Dockerfile is
-                                                                       # unchanged
-bash scripts/ci.sh --no-archunit-metrics                                # skip ArchUnit's
-                                                                          # module-coupling export
-                                                                          # (on by default)
-bash scripts/ci.sh --no-lint                                              # skip the ESLint stage
-                                                                            # (on by default)
-bash scripts/ci.sh --no-shellcheck                                          # skip the ShellCheck
-                                                                              # stage (on by default)
-bash scripts/ci.sh --no-manifests                                             # skip the manifest check
-                                                                                # (on by default)
-bash scripts/ci.sh --sync-artifacts                                      # pull architecture-metrics.json/
-                                                                           # pipeline-metrics.json onto
-                                                                           # the host without
-                                                                           # triggering a new run
-                                                                           # (automatic after
-                                                                           # --foreground; manual
-                                                                           # after a backgrounded run)
-```
-
-**Live status, logs, and run history: `http://localhost:8082`** — Dagu's own web UI, reached
-through a small `alpine/socat` proxy sidecar (`ci-runner-dagu-proxy`) rather than directly, since a
-`--network host` container's bound ports (needed so `ci-runner`'s own DAG steps reach sibling
-`ci-*` containers at plain `localhost:PORT`) aren't reachable from a real browser in this sandbox —
-see `.claude/nav/adr-index.md`. Run status and history live in Dagu's UI (backed by the
-`ci-dagu-home` named volume). `scripts/ci/reports/` holds only
-`pipeline-metrics.json` (synced after a run) and, after `/ci --metrics`, `dagu-metrics.md`. Once the container is running, a DAG run can also
-be triggered directly from that UI ("Start" on the `ci` DAG opens a dialog with a field per
-`scripts/ci/dagu/ci.yaml` param). `bash scripts/ci.sh` replaces `/app` in the
-running container with the current working tree before every run — it wipes `/app` and re-extracts
-the `git ls-files` set (tracked + untracked-not-`.gitignored`), piped through `tar` (wiping first,
-so a file deleted from the working tree doesn't linger and break the compile) — and rebuilds the
-image only when `scripts/ci/Dockerfile` or `scripts/ci/docker-entrypoint.sh`
-changed since the image was built (`--rebuild` forces a rebuild + container recreation anyway) —
-the image's own baked-in `COPY . .` is never trusted as the source of truth, since Docker's layer
-cache can silently serve a stale copy of it. **Triggering a run from the Dagu web UI directly does NOT sync the working
-tree** — it runs against whatever source `bash scripts/ci.sh` last streamed in; a bind mount
-isn't used instead (see `.claude/nav/adr-index.md`). Every CI step gets its own volumes (`ci-maven-cache`, `ci-vaadin-cache`, `ci-test-reports`), build and scanner container names and Postgres port from the top-level `env:` and steps of `scripts/ci/dagu/ci.yaml`, so Maven dependencies, built jars, Node.js and test reports are cached across runs in volumes that manual runs never write to (the volumes start empty, so the first run downloads every dependency) and a manual run can go beside a CI run; buildx/compose/Dagu's own binaries are
-cached via `ci-tools-cache` (downloaded once, reused across image rebuilds — see
-`scripts/ci/docker-entrypoint.sh`). `deploy-and-run.sh` and `playwright/run.sh` accept env-var
-overrides (container/network names, ports, volume names — default to the exact values already in
-use, so normal dev usage is unaffected) for the isolated e2e stack.
-
-**How to run it — `ci.sh` is wrapped by `activity-monitor.sh` like the other covered
-scripts:**
-
-```bash
-bash scripts/activity-monitor.sh -- bash scripts/ci.sh --foreground
-```
-
-One command, one terminal, real per-step `tree.txt` — identical UX to
-`bash scripts/activity-monitor.sh -- bash scripts/deploy-and-run.sh`. Mechanically:
-`--foreground` triggers the Dagu run in the background, then runs
-`scripts/ci/dagu-rest-run-monitor.py` (the one thing in this repo that knows how to poll Dagu's own
-REST API — JSON-over-HTTP is a Python job, not a bash one) and blocks on it; every time a Dagu step
-reaches `succeeded`/a failure-shaped terminal status, that script prints a real
-`AGENTIC_SUCCESS_BLOCK`/`AGENTIC_ERROR_BLOCK` marker to `run.sh`'s own stdout — the exact contract
-`scripts/activity-monitor.sh`'s existing marker parser already reads for every other wrapped script,
-so it renders the checklist itself, no separate tree-drawing code of its own for `ci.sh`.
-`unit`/`integration`/`e2e`/`api_flows`/`archunit_metrics` genuinely run in parallel in Dagu (all depend
-only on `build`; `sonar` follows `unit`+`integration`) — `scripts/activity-monitor/run.sh`'s `SCRIPT_STEP_PARALLEL_GROUPS` renders the parallel ones and `sonar` as `⏳ running` simultaneously while any is still in flight, instead of the normal
-one-step-at-a-time sequence view. Steps backed by one well-known container
-(`unit`/`integration`/`e2e`/`api_flows`/`archunit_metrics`) get the same live `docker inspect`-based
-container-state warning `deploy-and-run.sh`/`playwright.sh` already have.
-
-`bash scripts/ci.sh` (default, no `--foreground`) triggers in the background
-and returns immediately; check on it later via Dagu's own web UI
-(`http://localhost:8082`) or by running `python3 -u scripts/ci/dagu-rest-run-monitor.py` directly
-(prints the same real per-step transitions, as raw `AGENTIC_*_BLOCK` marker lines rather than a
-rendered tree, when nothing is wrapping it).
-
-Use `--foreground` + Monitor+`tee` on `ci.sh` itself only when a single blocking call with a
-definite end is actually needed (e.g. scripted verification inside a larger multi-step check) —
-`--no-docs` keeps that call short when only a specific stage's pass/fail matters.
+- `bash scripts/ci.sh` starts a run and returns once Dagu has registered it; follow it in Dagu's UI
+  (`http://localhost:8082`) or with `python3 -u scripts/ci/dagu-rest-run-monitor.py`.
+- To block on a run with a live step list: `bash scripts/activity-monitor.sh -- bash scripts/ci.sh --foreground`. Use
+  `--foreground` with Monitor and `tee` only when one blocking call with a definite end is needed; `--no-docs` keeps it
+  short when the result of one stage is what matters.
+- A run started from the Dagu UI does not copy the working tree into the CI container; it runs what `bash scripts/ci.sh`
+  last copied.
+- One `ci.sh` call runs at a time: a second is refused while the first is preparing and while a DAG run is active.

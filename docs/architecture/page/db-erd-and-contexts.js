@@ -1,3 +1,13 @@
+/* ── Header ─────────────────────────────────────────────────────────────────────────────
+ * Description: The Database ERD and Bounded Contexts diagrams: their graphs, the detail tables below them, their
+ *   Markdown exports and the zoom of a diagram.
+ * Usage: None, a fragment of the page's one script, joined in the order of order.txt.
+ * Uses: cytoscape, helpers of the other fragments.
+ * Env: None.
+ * Input: MODEL.dbErd, MODEL.boundedContexts, MODEL.diagramGroups.
+ * Outputs: HTML and graphs in the content area, a click handler for jumps, downloaded Markdown files.
+ * Returns: N/A.
+ * ──────────────────────────────────────────────────────────────────────────────────── */
 // ── Database ERD: the diagram and the table-schema detail both read MODEL.dbErd ──────────────
 function simplifyDbType(type) {
   if (!type) return "unknown";
@@ -160,8 +170,8 @@ function bcItemLink(item) {
 }
 
 // Plain-English meaning of each relationship label -- shown as a tooltip on the Label cell, since
-// "calls"/"audited via"/"can have" read as cryptic shorthand without it. Keys match
-// BC_LABEL_PAYLOAD in the bash generator exactly (both describe the same fixed label set).
+// "calls"/"audited via"/"can have" read as cryptic shorthand without it.
+// Keys are the generator's relationship labels.
 const BC_LABEL_MEANING = {
   "calls": "The source domain directly invokes a method on the target domain's own Port interface (a real method call, not just a Maven dependency).",
   "audited via": "The source domain's entities get captured as audit-log snapshots through the Audit domain.",
@@ -169,13 +179,9 @@ const BC_LABEL_MEANING = {
   "calls back via Hook implementations": "Reverse direction: the source domain (a starter) calls a Hook interface; the target domain supplies the real implementation."
 };
 
-// Category display label for the Markdown export's Category column -- keys match
-// BC_CATEGORY_LABEL in the bash generator exactly (both describe the same fixed category set).
-const BC_CATEGORY_LABEL_JS = {
-  "orchestration": "Service Calls (BFF)",
-  "hooks": "Hook Callbacks",
-  "derived": "Derived Facts"
-};
+// Category column of the Markdown export: the title of each Bounded Contexts diagram, by its category.
+const BC_CATEGORY_LABEL_JS = Object.fromEntries(
+  MODEL.diagramGroups.find(g => g.key === "bounded-contexts").diagrams.map(d => [d.category, d.title]));
 
 // Finds a real "<module>/src/main/java/.../ClassName.java[:line]" path inside a free-text evidence
 // string and wraps just that substring in a real link to the file -- evidence text is a mix of
@@ -230,7 +236,7 @@ function renderBoundedContextsExtrasHtml(activeCategory) {
   }).join("");
   return `
     <section class="block"><h3>Overview</h3>
-      <div class="empty-hint">Domain grouping (entities/services/tables/ports per box) is extracted live from real <code class="path">@Table</code> classes, <code class="path">*Service</code> classes, Liquibase tables, and SPI interface <code class="path">implements</code> relationships. Every relationship below is backed by a real, named code signal, all "extracted" (grep/AST match, never guessed or hand-typed) — see the Evidence column, or hover a Label cell for what it actually means. Not shown on the diagram: <code class="path">platform-commons</code> (the "Shared" module) is a compile-time dependency of every domain and Orchestrator — a real fact, but the same one repeated for every domain, so it's stated once here as text instead of drawn as 7 identical edges.</div>
+      <div class="empty-hint">Domain grouping (entities/services/tables/ports per box) is extracted live from real <code class="path">@Table</code> classes, <code class="path">*Service</code> classes, Liquibase tables, and SPI interface <code class="path">implements</code> relationships. Every relationship below is backed by a real, named code signal, all "extracted" (grep/AST match, never guessed or hand-typed) — see the Evidence column, or hover a Label cell for what it actually means. Not shown on the diagram: <code class="path">platform-commons</code> (the "Shared" module) is a compile-time dependency of every domain and Orchestrator — a real fact, but the same one repeated for every domain, so it's stated once here as text instead of drawn as identical edges.</div>
     </section>
     <section class="block"><h3>Legend</h3>
       <div class="empty-hint">Click a domain box to open its real module page. Click an arrow to jump to its row in the Relationships table below. Drag empty canvas space to pan. This tab shows only the domains and relationships belonging to the current category — see the diagram-note above for what that category actually means.</div>
@@ -248,7 +254,7 @@ function renderBoundedContextsExtrasHtml(activeCategory) {
 
 function exportBoundedContextsMarkdown() {
   let md = `# Bounded Contexts — Context Map\n\n`;
-  md += `Generated from architecture/architecture-map.html on ${new Date().toISOString().slice(0,10)}. Live version: docs/architecture/architecture-map.html › Diagrams › Bounded Contexts. The live version splits relationships across 3 tabs by category (Service Calls / Hook Callbacks / Derived Facts); this export keeps all of them in one document, with a Category column.\n\n`;
+  md += `Generated from architecture/architecture-map.html on ${new Date().toISOString().slice(0,10)}. Live version: docs/architecture/architecture-map.html › Diagrams › Bounded Contexts. The live version splits relationships across one tab per category (${Object.values(BC_CATEGORY_LABEL_JS).join(" / ")}); this export keeps all of them in one document, with a Category column.\n\n`;
   md += `## Context Map\n\n\`\`\`mermaid\n${buildContextMapMermaidSource()}\`\`\`\n\n`;
   md += `platform-commons ("Shared") is a compile-time dependency of every domain and Orchestrator -- not drawn above (same fact repeated for every domain), stated once here instead.\n\n`;
   md += `## Domain Contents\n\n`;

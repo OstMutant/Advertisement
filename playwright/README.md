@@ -11,33 +11,30 @@ Automated E2E tests using `@playwright/test` (headless Chromium). See
   (`bash` [`scripts/deploy-and-run.sh`](../scripts/deploy-and-run.sh) once)
 - DB + SeaweedFS containers running (started automatically by `deploy-and-run.sh`)
 
-The `marketplace-app` container is started automatically if stopped. The database is reset
-automatically before each run — see "Database reset" below.
+The `marketplace-app` container is started automatically if stopped. The database is not reset
+by default; `--reset-db-schema` recreates its schema before the run (see
+[`run.sh`](run.sh)'s own header).
 
 ## Running
 
 ```bash
-bash playwright/run.sh                                 # all e2e tests
-bash playwright/run.sh e2e                              # e2e suite, skips the --full blocks
-bash playwright/run.sh e2e --full                       # e2e suite including spec 06 seed (~2 min extra)
-bash playwright/run.sh --ux                              # all tests with screenshots
 bash playwright/run.sh e2e --full --ux                   # full e2e suite with screenshots
-bash playwright/run.sh 01-marketplace-empty-flow --ux    # single spec file, with screenshots
-bash playwright/run.sh e2e --grep "adminEn signs up"     # run only tests matching name
 ```
+
+Every flag and mode: the header of [`run.sh`](run.sh).
 
 After run:
 - HTML report (with screenshots on failure): `playwright/pw-report/index.html`
+- Scenarios page: [`playwright/pw-report/scenarios.html`](pw-report/scenarios.html) — the run as steps with pictures, with links to the native report
 - Attached screenshots (`--ux` only) are embedded in the HTML report — use the `/screenshots` skill to extract named ones
 
-See [`run.sh`](run.sh)'s own header for what it does automatically (app readiness, DB reset,
+See [`run.sh`](run.sh)'s own header for what it does automatically (app readiness,
 `pw-runner` container reuse).
 
 ## Screenshot of any page
 
 ```bash
 bash playwright/run.sh --shot http://localhost:8082/ --shot-name dagu-home
-bash playwright/run.sh --shot http://localhost:8082/dags/ci --shot-name dagu-start --shot-click Start
 ```
 
 Saves a full-page PNG to `scripts/logs/playwright/shots/<name>.png` for a page outside the test
@@ -66,8 +63,8 @@ accounts used by later specs via the normal sign-up flow (see
 
 ## Scenarios (`e2e/`)
 
-All spec files live in [`e2e/`](e2e/) as `01`–`11-*.spec.js`, run in order against a single
-shared browser page per spec file (`test.describe.configure({ mode: 'serial' })`). Shared
+All spec files live in [`e2e/`](e2e/) as `01`–`12-*.spec.js`; each spec runs alone or in parallel with the
+others, and each test creates its own data. Shared
 helpers live in [`e2e/_helpers.js`](e2e/_helpers.js) and `e2e/_flows/*.flow.js`. Each spec file's
 own header states what it covers — see [`e2e/README.md`](e2e/README.md) for the suite's
 test-naming convention.

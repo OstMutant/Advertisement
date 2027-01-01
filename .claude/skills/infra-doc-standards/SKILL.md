@@ -34,7 +34,7 @@ README's job, at any level of brevity — not even a one-sentence gloss "for nav
 is already covered by a file's own header, it must never appear in `README.md` in any form — not
 restated, not reworded, not summarized. Before writing any README sentence, check: does an existing
 file header already say this, or could it be answered by reading one file alone? If yes, drop the
-sentence.
+sentence. The one exception is a table that a script writes from file headers, between its markers.
 
 A directory's `README.md` describes only that directory's own level: its own files and how they
 interact with each other. It never restates something a nested subdirectory's own `README.md`
@@ -53,8 +53,7 @@ referenced file's header is still incomplete is itself evidence the paragraph do
 
 This is the single governing statement of the file-vs-README duplication rule across both this
 skill and `infra-readme-standards` — every other section touching the same topic (finding
-placement here, the `Flow` section's own scope and the root `scripts/README.md`'s entry-point
-descriptions in `infra-readme-standards`) defers to this rule rather than restating it.
+placement here, the `Flow` section's own scope and the root `scripts/README.md`'s entry-point table in `infra-readme-standards`) defers to this rule rather than restating it.
 
 ## Base standard
 
@@ -108,7 +107,7 @@ to guess where it ends from context (a blank line, the next line of code, or not
 ```bash
 #!/bin/bash
 # ── Header ──────────────────────────────────────────────────────────────────
-# Description: Full prod deploy -- builds Docker image from scratch, starts all services on port 8081.
+# Description: Full local deploy -- reuses the shared jar (no Docker image by default), starts all services on port 8081.
 # Usage: bash scripts/deploy-and-run.sh [--reset] [--restart-infra] [--file] [--no-cache] [--reset-only-db] [--prune-all]
 #   --reset          wipe DB/SeaweedFS volumes, then rebuild
 #   --restart-infra  restart infra containers only (no rebuild)
@@ -156,7 +155,7 @@ is exactly the fact most likely to get lost in it without its own explicit line.
 ```
 # Outputs: an ERROR line naming which file is stale, if any -- no file is written, the committed
 #   files are always restored afterward.
-# Returns: 0 = up to date, 1 = stale.
+# Returns: 0 = up to date, 1 = stale, 2 = the generator failed.
 ```
 
 Why this example: chosen over merging both into one field because this script's two facts answer
@@ -242,6 +241,9 @@ When a file's own real behavior is too complex to state precisely in one short p
 same field — never split into a short version living in the file's header and a separate summary
 living in a README instead. A reader always gets the brief version from the same place as the full
 one: the file's own header.
+
+For an entry point and the script it hands over to, that first sentence is at most 100 characters: the entry-point table
+of the scripts README is written from it.
 
 ## Where a real finding about a script or directory gets recorded
 
@@ -362,9 +364,9 @@ get a short `same as <file>` instead of restating the content — only fields wi
 ```bat
 @echo off
 REM --- Header ---------------------------------------------------------------
-REM Description: Full prod deploy -- builds Docker image from scratch, starts all services on port 8081.
+REM Description: Full local deploy -- reuses the shared jar (no Docker image by default), starts all services on port 8081.
 REM Usage:
-REM   scripts\deploy-and-run.bat                    -- full image rebuild + start
+REM   scripts\deploy-and-run.bat                    -- build and start, no image
 REM   scripts\deploy-and-run.bat --no-cache         -- force rebuild ignoring Docker layer cache
 REM   scripts\deploy-and-run.bat --reset            -- wipe DB/SeaweedFS volumes, then rebuild
 REM   scripts\deploy-and-run.bat --restart-infra    -- restart infra containers only (no rebuild)

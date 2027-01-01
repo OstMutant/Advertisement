@@ -1,7 +1,5 @@
 package org.ost.marketplace.config.seo;
 
-import com.github.benmanes.caffeine.cache.Cache;
-import com.github.benmanes.caffeine.cache.Caffeine;
 import com.vaadin.flow.server.ServiceInitEvent;
 import com.vaadin.flow.server.VaadinRequest;
 import com.vaadin.flow.server.VaadinServiceInitListener;
@@ -12,6 +10,7 @@ import org.jsoup.nodes.DataNode;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.ost.marketplace.ui.views.utils.HtmlExcerptUtil;
+import org.ost.orchestrator.cache.PublicContentCache;
 import org.ost.orchestrator.services.AdvertisementDisplayEnrichmentService;
 import org.ost.orchestrator.services.AdvertisementReadService;
 import org.ost.orchestrator.services.ProviderProfileDisplayEnrichmentService;
@@ -24,14 +23,13 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Injects Open Graph and JSON-LD metadata into index.html for advertisement and provider profile URLs, cached for five minutes. */
+/** Injects Open Graph and JSON-LD metadata into index.html for advertisement and provider profile URLs. */
 @Component
 @RequiredArgsConstructor
 public class OgMetaRequestListener implements VaadinServiceInitListener, IndexHtmlRequestListener {
@@ -45,19 +43,11 @@ public class OgMetaRequestListener implements VaadinServiceInitListener, IndexHt
     private final AdvertisementDisplayEnrichmentService  enrichmentService;
     private final ProviderProfileReadService              providerProfileReadService;
     private final ProviderProfileDisplayEnrichmentService  providerProfileEnrichmentService;
+    private final PublicContentCache<Long, Optional<AdvertisementInfoDto>> advertisementOgCache;
+    private final PublicContentCache<Long, Optional<ProviderProfileDto>> providerProfileOgCache;
 
     @Value("${app.public-base-url}")
     private String publicBaseUrl;
-
-    private final Cache<Long, Optional<AdvertisementInfoDto>> ogCache = Caffeine.newBuilder()
-            .expireAfterWrite(Duration.ofMinutes(5))
-            .maximumSize(500)
-            .build();
-
-    private final Cache<Long, Optional<ProviderProfileDto>> providerOgCache = Caffeine.newBuilder()
-            .expireAfterWrite(Duration.ofMinutes(5))
-            .maximumSize(500)
-            .build();
 
     @Override
     public void serviceInit(ServiceInitEvent event) {
@@ -73,8 +63,7 @@ public class OgMetaRequestListener implements VaadinServiceInitListener, IndexHt
         Matcher adMatcher = AD_PATH.matcher(path);
         if (adMatcher.matches()) {
             Long adId = Long.valueOf(adMatcher.group(1));
-            ogCache.get(adId, id -> advertisementReadService.findById(id)
-                            .map(enrichmentService::enrichWithMedia))
+            advertisementOgCache.find(adId, key -> advertisementReadService.findById(key).map(enrichmentService::enrichWithMedia))
                     .ifPresent(ad -> injectAdvertisementMeta(response.getDocument(), ad, path));
             return;
         }
@@ -82,7 +71,7 @@ public class OgMetaRequestListener implements VaadinServiceInitListener, IndexHt
         Matcher providerMatcher = PROVIDER_PATH.matcher(path);
         if (providerMatcher.matches()) {
             Long providerId = Long.valueOf(providerMatcher.group(1));
-            providerOgCache.get(providerId, id -> providerProfileReadService.findById(id).map(providerProfileEnrichmentService::enrichWithActor))
+            providerProfileOgCache.find(providerId, key -> providerProfileReadService.findById(key).map(providerProfileEnrichmentService::enrichWithActor))
                     .ifPresent(profile -> injectProviderProfileMeta(response.getDocument(), profile, path));
         }
     }

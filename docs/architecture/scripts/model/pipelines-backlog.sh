@@ -11,11 +11,13 @@
 
 # ── Pipeline nodes: .claude/commands/*.md + .claude/skills/*/SKILL.md ──────────────────────────
 command_first_line() {
-  # Prefers the frontmatter "description:" field, else the first line.
+  # Prefers the frontmatter "description:" field, else the first line after the frontmatter.
   local file="$1" desc
   if head -1 "$file" 2>/dev/null | grep -q '^---'; then
-    desc="$(awk '/^description:/{sub(/^description: *>?/,""); getline nxt; if ($0=="") print nxt; else print; exit}' "$file")"
+    desc="$(awk 'NR>1 && /^---[[:space:]]*$/{exit} /^description:/{sub(/^description: *>?/,""); getline nxt; if ($0=="") print nxt; else print; exit}' "$file")"
     [ -n "$desc" ] && { echo "$desc" | sed 's/^ *//'; return; }
+    awk 'NR==1{next} !body && /^---[[:space:]]*$/{body=1; next} body && NF {sub(/^#+ */,""); print; exit}' "$file"
+    return
   fi
   head -1 "$file" 2>/dev/null | sed 's/^#* *//'
 }
@@ -123,8 +125,11 @@ backlog_priority_order_json() {
 # sorted) -- description truncated to ~240 chars ("…" suffix) so 150+ issues stay a small addition
 # to the model, not a second copy of every issue's full body.
 issue_list_json() {
-  local dir="$1" rel_prefix="$2" out="" first=true title desc priority file rel
+  local dir="$1" out="" first=true title desc priority file rel
   [ -d "$dir" ] || { echo "[]"; return; }
+  local list
+  list="$(new_list_file)"
+  find "$dir" -maxdepth 1 -name "*.md" -print0 | sort -z > "$list" || abort_generation "could not list $dir"
   while IFS= read -r -d '' file; do
     rel="${file#"$REPO_ROOT"/}"
     title="$(issue_title_for "$file")"
@@ -135,7 +140,7 @@ issue_list_json() {
     $first || out="$out, "
     first=false
     out="$out{\"title\": \"$(json_escape "$title")\", \"description\": \"$(json_escape "$desc")\", \"priority\": \"$(json_escape "$priority")\", \"file\": \"$(json_escape "$rel")\"}"
-  done < <(find "$dir" -maxdepth 1 -name "*.md" -print0 | sort -z)
+  done < "$list"
   echo "[$out]"
 }
 

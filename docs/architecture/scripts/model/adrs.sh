@@ -26,6 +26,10 @@ adr_intent_for_module() {
 all_adrs_json() {
   local items_json="" first_i=true id module status applied title home
   if [ -f "$ADR_INDEX" ]; then
+    local list
+    list="$(new_list_file)"
+    awk -F' \\| ' '/^\| ADR-/ { sub(/^\| /, "", $1); sub(/ *\|$/, "", $6); print $1 "\x1f" $2 "\x1f" $3 "\x1f" $5 "\x1f" $6 }' "$ADR_INDEX" > "$list" \
+      || abort_generation "could not read $ADR_INDEX"
     while IFS=$'\x1f' read -r id module status applied title; do
       [ -z "$id" ] && continue
       home="$(echo "$id" | sed -n 's/^ADR-[0-9]\+ (\(.*\))$/\1/p')"
@@ -34,7 +38,7 @@ all_adrs_json() {
       $first_i || items_json="$items_json,"$'\n'
       first_i=false
       items_json="$items_json    {\"id\": \"$(json_escape "$id")\", \"module\": \"$(json_escape "$home")\", \"status\": \"$(json_escape "$status")\", \"applied\": ${applied:-null}, \"title\": \"$(json_escape "$title")\"}"
-    done < <(awk -F' \\| ' '/^\| ADR-/ { sub(/^\| /, "", $1); sub(/ *\|$/, "", $6); print $1 "\x1f" $2 "\x1f" $3 "\x1f" $5 "\x1f" $6 }' "$ADR_INDEX")
+    done < "$list"
   fi
   echo "[$items_json"$'\n'"  ]"
 }
@@ -58,18 +62,10 @@ POINTER_DECISIONS_MODULES=()
 for m in "${MODULES[@]}"; do
   f="$REPO_ROOT/$m/DECISIONS.md"
   # Regenerate when the file is missing or is a previous generated pointer (marker on line 1).
-  if [ ! -f "$f" ] || head -1 "$f" | grep -q '(generated index)$'; then
+  if [ ! -f "$f" ] || is_pointer_file "$f"; then
     POINTER_DECISIONS_MODULES+=("$m")
   fi
 done
-
-# FULL_DECISIONS_MODULES: Maven modules not in POINTER_DECISIONS_MODULES, plus the non-Maven tooling dirs.
-for m in "${MODULES[@]}"; do
-  is_pointer=false
-  for p in "${POINTER_DECISIONS_MODULES[@]}"; do [ "$p" = "$m" ] && is_pointer=true; done
-  $is_pointer || FULL_DECISIONS_MODULES+=("$m")
-done
-FULL_DECISIONS_MODULES+=("${FULL_DECISIONS_NON_MODULE_DIRS[@]}")
 
 generate_pointer_decisions_md() {
   local module="$1" items home id title content

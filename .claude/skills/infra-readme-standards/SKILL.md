@@ -149,18 +149,10 @@ script-group's own `README.md` (e.g. a tool-wrapping directory's own file) — o
 real chain of files. The root `scripts/README.md` sits one level above all of them and has a
 different job: list every real entry point across the whole tree, not diagram any one chain.
 
-- **List every entry point**, whether it delegates into a subfolder of its own, a differently-named
-  directory elsewhere in the repo, an existing directory another entry point already owns, or is
-  genuinely self-contained with no delegation at all.
-- **Classify each entry point by reading its actual body**, never by naming convention or by
-  whether a same-named subfolder happens to exist — a real entry point can delegate into a
-  differently-named directory, which a naming-based check would silently miss.
-- **Description stays concise and abstract, never duplicating a file's own header `Description`
-  field** (see `infra-doc-standards`'s "Files first, then README" rule) — the architecture-map
-  generator already surfaces that field directly.
-- **If an entry point delegates**, state only where its real logic lives — no diagram at this
-  level; the diagram belongs to whichever level actually owns the branching logic.
-- **If an entry point is genuinely self-contained**, no diagram either — there's nothing to chain.
+- **The entry-point table is written by `generate-entry-point-table.sh`** from the script headers, between its markers;
+  never edit it by hand. An entry point outside `scripts/` that no script there hands over to is named in a sentence
+  under the table. A script whose body hands over to another one shows that one's summary and place.
+- No diagram at this level; the diagram belongs to whichever level owns the branching logic.
 - The same shape applies recursively wherever a directory nests further — never force a diagram
   onto a level that doesn't own real branching.
 

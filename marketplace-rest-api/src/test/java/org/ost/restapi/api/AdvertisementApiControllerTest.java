@@ -8,7 +8,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.ost.orchestrator.services.AccessDeniedException;
+import org.ost.orchestrator.exception.AccessDeniedException;
 import org.ost.orchestrator.services.AdvertisementDisplayEnrichmentService;
 import org.ost.orchestrator.services.AdvertisementReadService;
 import org.ost.orchestrator.services.AdvertisementSaveService;
@@ -158,11 +158,29 @@ class AdvertisementApiControllerTest {
         AdvertisementFilterDto filter = AdvertisementFilterDto.empty();
         when(readService.getFiltered(eq(filter), eq(0), eq(20), eq(Sort.by(Sort.Direction.DESC, "updatedAt", "createdAt", "id")))).thenReturn(List.of(info));
         when(readService.count(eq(filter))).thenReturn(1);
+        when(enrichmentService.enrichWithCategoriesAndCity(any(), any())).thenAnswer(inv -> inv.<List<AdvertisementInfoDto>>getArgument(0).stream()
+                .map(ad -> ad.toBuilder().categoryIds(Set.of(3L)).categoryNames(List.of("Tools")).cityTaxonId(4L).cityName("Kyiv").build())
+                .toList());
+        when(enrichmentService.enrichWithActorInfo(any())).thenAnswer(inv -> inv.<List<AdvertisementInfoDto>>getArgument(0).stream()
+                .map(ad -> ad.toBuilder().createdByUserName("Author").createdByUserEmail("author@example.com").build())
+                .toList());
+        when(enrichmentService.enrichWithMediaSummary(any())).thenAnswer(inv -> inv.<List<AdvertisementInfoDto>>getArgument(0).stream()
+                .map(ad -> ad.toBuilder().mediaUrl("http://storage/a.png").mediaContentType("image/png").mediaCount(2).build())
+                .toList());
 
         mockMvc.perform(get("/api/advertisements"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("X-Total-Count", "1"))
-                .andExpect(jsonPath("$[0].id").value(1));
+                .andExpect(jsonPath("$[0].id").value(1))
+                .andExpect(jsonPath("$[0].categoryIds[0]").value(3))
+                .andExpect(jsonPath("$[0].categoryNames[0]").value("Tools"))
+                .andExpect(jsonPath("$[0].cityTaxonId").value(4))
+                .andExpect(jsonPath("$[0].cityName").value("Kyiv"))
+                .andExpect(jsonPath("$[0].createdByUserName").value("Author"))
+                .andExpect(jsonPath("$[0].createdByUserEmail").value("author@example.com"))
+                .andExpect(jsonPath("$[0].mediaUrl").value("http://storage/a.png"))
+                .andExpect(jsonPath("$[0].mediaContentType").value("image/png"))
+                .andExpect(jsonPath("$[0].mediaCount").value(2));
     }
 
     @Test
@@ -231,6 +249,12 @@ class AdvertisementApiControllerTest {
     @Test
     void list_unknownSortField_returns400() throws Exception {
         mockMvc.perform(get("/api/advertisements").param("sort", "secretField"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void list_negativePage_returns400() throws Exception {
+        mockMvc.perform(get("/api/advertisements").param("page", "-1"))
                 .andExpect(status().isBadRequest());
     }
 

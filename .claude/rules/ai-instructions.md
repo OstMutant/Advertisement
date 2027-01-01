@@ -1,5 +1,5 @@
 ---
-paths: [".claude/rules/**", ".claude/commands/**", ".claude/skills/**", ".claude/agents/**", ".claude/rules.md", "CLAUDE.md"]
+paths: [".claude/rules/**", ".claude/commands/**", ".claude/skills/**", ".claude/agents/**", ".claude/hooks/**", ".claude/settings.json", ".claude/rules.md", "CLAUDE.md"]
 ---
 
 # Writing the AI instruction files: rules, commands, skills, agents and CLAUDE.md
@@ -19,11 +19,13 @@ paths: [".claude/rules/**", ".claude/commands/**", ".claude/skills/**", ".claude
 > matches `<name>` appearing as a path segment anywhere in the tree, not only at the top level (see
 > `.claude/nav/rules-loading.md`'s "Important" sections for the confirmed mechanism and known
 > instances) — so a newly-added glob can silently pick up an unintended match the same way the
-> existing ones already do, and nothing else catches this automatically.
+> existing ones already do. A hook runs the check for that file after Write or Edit; run it
+> yourself after any other change.
 
 > ## ⛔ A new project-local command/skill file adds its own navigation row in the same operation
 > Whenever a new `.claude/commands/*.md` or `.claude/skills/*/SKILL.md` file is added to this repo,
-> add its row to `.claude/nav/flows.md`'s "Project commands & skills" table in the same change. An
+> add its row to `.claude/nav/flows.md`'s "Project commands & skills" table in the same change.
+> A command file also carries `metadata.good_for` and `metadata.not_good_for` in its frontmatter; after adding it, or changing a command's description or these comments, run `bash .claude/nav/scripts/generate-command-tables.sh`. An
 > undocumented operational mechanism is exactly the kind of adjacent quality gap the standing
 > "surface it unprompted" rule already covers — don't wait for a later audit to catch it.
 
@@ -69,3 +71,5 @@ paths: [".claude/rules/**", ".claude/commands/**", ".claude/skills/**", ".claude
 > `.claude/settings.json` hook definitions are read once when a session starts; an edit made
 > mid-session changes nothing for that session, and a synthetic-input test of the hook command
 > does not prove the live behaviour. Verify a changed hook in a fresh session before relying on it.
+> A script a hook calls is read on every run, so its edit applies at once to a session already wired
+> to it: test it before saving over the live file.

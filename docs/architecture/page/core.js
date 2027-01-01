@@ -1,9 +1,21 @@
+/* ── Header ─────────────────────────────────────────────────────────────────────────────
+ * Description: Shared base of the page's script: indexes the model's nodes, holds the Tooling & Pipelines groups and
+ *   their folder roots, the text and colour helpers, the current view, navigation and the breadcrumb.
+ * Usage: None, a fragment of the page's one script, joined in the order of order.txt.
+ * Uses: cytoscape, cytoscape-dagre (registered here when loaded).
+ * Env: None.
+ * Input: MODEL.nodes, MODEL.diagramGroups.
+ * Outputs: the node indices, the pipeline groups and the helpers the other fragments call.
+ * Returns: N/A.
+ * ──────────────────────────────────────────────────────────────────────────────────── */
 
 if (typeof cytoscapeDagre !== "undefined") cytoscape.use(cytoscapeDagre);
 
 // ── Data indices ────────────────────────────────────────────────────────────────────────────
+// Index every node, nested folder nodes included.
 const byId = {};
-MODEL.nodes.forEach(n => byId[n.id] = n);
+const indexNode = n => { byId[n.id] = n; (n.children || []).forEach(indexNode); };
+MODEL.nodes.forEach(indexNode);
 const moduleNodes = MODEL.nodes.filter(n => n.type === "MODULE");
 const commandNodes = MODEL.nodes.filter(n => n.type === "COMMAND");
 const skillNodes = MODEL.nodes.filter(n => n.type === "SKILL");
@@ -11,21 +23,16 @@ const agentNodes = MODEL.nodes.filter(n => n.type === "AGENT");
 const scriptGroupNodes = MODEL.nodes.filter(n => n.type === "SCRIPT_GROUP");
 const backlogNode = MODEL.nodes.find(n => n.type === "BACKLOG_SUMMARY");
 
-// ── Tooling & Pipelines' own card->detail groups -- one card per tool, same drill-down shape as
-// Diagrams' groupKey (list view with no view.groupId, detail view once one is picked). "category"
-// matches a top-level SCRIPT_GROUP node's own category field (SCRIPT_GROUP_CATEGORY for
-// build-architecture-page; each TREE_ROOTS entry's own SCRIPT_TREE_ROOT_CATEGORY for
-// ai-tooling/scripts-tree). ai-tooling and scripts-tree both open a real arbitrary-depth
-// drill-down (view.path walks n.children) instead of a flat category filter -- see TREE_ROOTS and
-// renderScriptTree() below.
+// Tooling & Pipelines card groups; a group's category is the category of its tree roots in the generator (SCRIPT_TREE_ROOT_CATEGORY).
 const PIPELINE_GROUPS = {
-  "ai-tooling": { icon: "🤖", label: "AI Tooling", category: "AI Tooling", desc: `${commandNodes.length} commands, ${skillNodes.length} skills, ${agentNodes.length} agents, and the rest of .claude/ (nav, rules, script headers)` },
-  "build-architecture-page": { icon: "🗺️", label: "Build architecture page", category: "Build architecture page", desc: "docs/architecture/scripts — this page's own generator" },
-  "scripts-tree": { icon: "📜", label: "Scripts", category: "Scripts", desc: "Every developer script for building, deploying, testing, and running CI lives here: local deploy/infra setup, Docker/Maven builds, SonarQube analysis, and the isolated Dagu-based CI runner. Playwright's end-to-end test suite sits alongside as its own folder. Drill into any folder for its own README and per-file headers." }
+  "ai-tooling": { icon: "🤖", label: "AI Tooling", category: "AI Tooling", desc: `${commandNodes.length} commands, ${skillNodes.length} skills, ${agentNodes.length} agents, and the rest of .claude/` },
+  "build-architecture-page": { icon: "🗺️", label: "Build architecture page", category: "Build architecture page", desc: "docs/architecture — this page and its generator; every graph is drawn with Cytoscape.js and cytoscape-dagre" },
+  "scripts-tree": { icon: "📜", label: "Scripts", category: "Scripts", desc: "Developer scripts and test suites. Drill into any folder for its own README and per-file headers." }
 };
 const PIPELINE_GROUP_ORDER = ["ai-tooling", "build-architecture-page", "scripts-tree"];
-// Tree roots per pipeline group; the first root's children render at the group root, extra roots become sibling folder-cards.
-const TREE_ROOTS = { "scripts-tree": ["scripts", "playwright"], "ai-tooling": [".claude"] };
+// Tree roots per pipeline group, in model order; the first root's children render at the group root.
+const TREE_ROOTS = Object.fromEntries(PIPELINE_GROUP_ORDER.map(id =>
+  [id, scriptGroupNodes.filter(n => n.category === PIPELINE_GROUPS[id].category && n.children).map(n => n.id)]));
 const totalDiagramCount = MODEL.diagramGroups.reduce((sum, g) => sum + g.diagrams.length, 0);
 
 const domainOrder = [];

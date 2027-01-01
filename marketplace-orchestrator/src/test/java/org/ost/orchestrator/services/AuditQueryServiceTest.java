@@ -5,12 +5,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.ost.orchestrator.exception.AccessDeniedException;
 import org.ost.platform.audit.api.AuditableSnapshot;
 import org.ost.platform.audit.dto.AuditActivityItemDto;
 import org.ost.platform.audit.dto.AuditSnapshotContentDto;
 import org.ost.platform.audit.dto.AuditTimelineFilterDto;
 import org.ost.platform.audit.spi.AuditPort;
 import org.ost.platform.core.ComponentFactory;
+import org.ost.platform.core.OptionalComponentUnavailableException;
 import org.ost.platform.core.model.ActionType;
 import org.ost.platform.core.model.EntityType;
 import org.ost.platform.user.dto.UserSnapshotDto;
@@ -126,5 +128,22 @@ class AuditQueryServiceTest {
 
     private static AuditActivityItemDto<UserSnapshotDto> activityItem(Long snapshotId, UserSnapshotDto snapshot) {
         return new AuditActivityItemDto<>(snapshotId, 1, ActionType.UPDATED, 2L, Instant.now(), List.of(), null, snapshot, null);
+    }
+    @Test
+    void getSnapshotContentForWrite_portAbsent_failsAsUnavailable() {
+        when(auditPortFactory.get()).thenThrow(OptionalComponentUnavailableException.class);
+
+        assertThatThrownBy(() -> service.getSnapshotContentForWrite(1L, EntityType.USER, 7L, 5L, UserSnapshotDto.class))
+                .isInstanceOf(OptionalComponentUnavailableException.class);
+    }
+
+    @Test
+    void getSnapshotContentForWrite_regularUserForeignEntry_isDenied() {
+        when(auditPortFactory.get()).thenReturn(auditPort);
+        when(authorizationService.isPrivileged(2L)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.getSnapshotContentForWrite(2L, EntityType.USER, 7L, 5L, UserSnapshotDto.class))
+                .isInstanceOf(AccessDeniedException.class);
+        verify(auditPort, never()).getSnapshotContent(any(), any(), any(), any());
     }
 }

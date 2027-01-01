@@ -78,6 +78,7 @@ public class EntityMetaPanel extends Div
     @PostConstruct
     public EntityMetaPanel init() {
         addClassName("entity-meta");
+        setTestId("entity-meta");
         return this;
     }
 

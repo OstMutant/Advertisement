@@ -44,7 +44,7 @@ class ContactMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void profileWithoutContact_hasNoChannels() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        long profileId = createProfile(owner, BARE_PROFILE_BODY);
+        long profileId = createProviderProfile(owner, BARE_PROFILE_BODY);
 
         mockMvc.perform(get(PROFILES + "/" + profileId + "/contact"))
                 .andExpect(status().isOk())
@@ -56,7 +56,7 @@ class ContactMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void profileReveal_emptyBody_isBadRequest() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        long profileId = createProfile(owner, PROFILE_BODY);
+        long profileId = createProviderProfile(owner, PROFILE_BODY);
 
         mockMvc.perform(rawReveal(PROFILES + "/" + profileId + "/contact/reveals", "{}", "10.2.0.7"))
                 .andExpect(status().isBadRequest());
@@ -65,7 +65,7 @@ class ContactMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void profileReveal_unknownChannel_isBadRequest() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        long profileId = createProfile(owner, PROFILE_BODY);
+        long profileId = createProviderProfile(owner, PROFILE_BODY);
 
         mockMvc.perform(anonymousReveal(PROFILES + "/" + profileId + "/contact/reveals", "FOO", "10.2.0.8"))
                 .andExpect(status().isBadRequest());
@@ -74,7 +74,7 @@ class ContactMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void profileReveal_noBody_isBadRequest() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        long profileId = createProfile(owner, PROFILE_BODY);
+        long profileId = createProviderProfile(owner, PROFILE_BODY);
 
         mockMvc.perform(post(PROFILES + "/" + profileId + "/contact/reveals").with(remote("10.2.0.9")))
                 .andExpect(status().isBadRequest());
@@ -89,7 +89,7 @@ class ContactMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void owner_revealsPhone_isOk() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        long profileId = createProfile(owner, PROFILE_BODY);
+        long profileId = createProviderProfile(owner, PROFILE_BODY);
 
         mockMvc.perform(revealAs(owner, PROFILES + "/" + profileId + "/contact/reveals", "PHONE", "10.2.0.1"))
                 .andExpect(status().isOk())
@@ -100,7 +100,7 @@ class ContactMatrixScenarioTest extends AbstractRestApiScenarioTest {
     void admin_revealsTelegram_isOk() throws Exception {
         RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
-        long profileId = createProfile(owner, PROFILE_BODY);
+        long profileId = createProviderProfile(owner, PROFILE_BODY);
 
         mockMvc.perform(revealAs(admin, PROFILES + "/" + profileId + "/contact/reveals", "TELEGRAM", "10.2.0.2"))
                 .andExpect(status().isOk())
@@ -110,7 +110,7 @@ class ContactMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void viberReveal_returnsDeepLink() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        long profileId = createProfile(owner, VIBER_PROFILE_BODY);
+        long profileId = createProviderProfile(owner, VIBER_PROFILE_BODY);
 
         mockMvc.perform(anonymousReveal(PROFILES + "/" + profileId + "/contact/reveals", "VIBER", "10.2.0.3"))
                 .andExpect(status().isOk())
@@ -155,7 +155,7 @@ class ContactMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void adWithOwnersViberProfile_revealsDeepLink() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        createProfile(owner, VIBER_PROFILE_BODY);
+        createProviderProfile(owner, VIBER_PROFILE_BODY);
         long adId = createAdvertisement(owner);
 
         mockMvc.perform(anonymousReveal(ADS + "/" + adId + "/contact/reveals", "VIBER", "10.2.0.4"))
@@ -166,7 +166,7 @@ class ContactMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void adReveal_isLimited_after30() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        createProfile(owner, PROFILE_BODY);
+        createProviderProfile(owner, PROFILE_BODY);
         long adId = createAdvertisement(owner);
         String path = ADS + "/" + adId + "/contact/reveals";
 
@@ -185,7 +185,7 @@ class ContactMatrixScenarioTest extends AbstractRestApiScenarioTest {
     void admin_seesProfileViews_isOk() throws Exception {
         RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
-        long profileId = createProfile(owner, PROFILE_BODY);
+        long profileId = createProviderProfile(owner, PROFILE_BODY);
 
         mockMvc.perform(get(PROFILES + "/" + profileId + "/contact/views")
                         .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
@@ -197,7 +197,7 @@ class ContactMatrixScenarioTest extends AbstractRestApiScenarioTest {
         RegisteredUser admin = registerAdministratorAndIssueApiKey("Admin");
         RegisteredUser moderator = moderatorOf(admin);
         RegisteredUser owner = registerUserAndIssueApiKey("Owner");
-        long profileId = createProfile(owner, PROFILE_BODY);
+        long profileId = createProviderProfile(owner, PROFILE_BODY);
 
         mockMvc.perform(get(PROFILES + "/" + profileId + "/contact/views")
                         .header(HttpHeaders.AUTHORIZATION, bearer(moderator)))
@@ -216,7 +216,7 @@ class ContactMatrixScenarioTest extends AbstractRestApiScenarioTest {
     @Test
     void owner_onNeverRevealedProfileViews_isOkWithEmptyList() throws Exception {
         RegisteredUser owner = registerAdministratorAndIssueApiKey("Owner");
-        long profileId = createProfile(owner, PROFILE_BODY);
+        long profileId = createProviderProfile(owner, PROFILE_BODY);
 
         mockMvc.perform(get(PROFILES + "/" + profileId + "/contact/views")
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner)))
@@ -240,15 +240,6 @@ class ContactMatrixScenarioTest extends AbstractRestApiScenarioTest {
     }
 
     /** Creates one provider profile from the given body as the owner and returns its id. */
-    private long createProfile(RegisteredUser owner, String body) throws Exception {
-        String profileResponse = mockMvc.perform(post(PROFILES)
-                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return JsonScenarioUtils.extractId(profileResponse);
-    }
-
     /** Creates one advertisement titled "Original" as the given owner and returns its id. */
     private long createAdvertisement(RegisteredUser owner) throws Exception {
         String createResponse = mockMvc.perform(post(ADS)

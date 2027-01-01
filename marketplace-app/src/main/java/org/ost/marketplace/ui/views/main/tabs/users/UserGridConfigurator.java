@@ -31,7 +31,7 @@ import static org.ost.marketplace.services.i18n.I18nKey.*;
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 public class UserGridConfigurator implements Configurable<UserGridConfigurator, UserGridConfigurator.Parameters>, I18nParams {
 
-    /** The grid plus the view and edit consumers the configurator wires into each row; all three are @NonNull. */
+    /** The grid plus the view and edit consumers the configurator wires into each row; all five fields are @NonNull. */
     @Value
     @lombok.Builder
     public static class Parameters {
@@ -59,8 +59,10 @@ public class UserGridConfigurator implements Configurable<UserGridConfigurator, 
         grid.addColumn(new ComponentRenderer<>(user -> {
                     Span nameSpan = new Span(user.name());
                     nameSpan.addClassName("user-grid-name");
+                    nameSpan.setTestId("user-grid-name");
                     Span emailSpan = new Span(user.email());
                     emailSpan.addClassName("user-grid-email");
+                    emailSpan.setTestId("user-grid-email");
                     VerticalLayout layout = new VerticalLayout(nameSpan, emailSpan);
                     layout.setSpacing(false);
                     layout.setPadding(false);
@@ -73,6 +75,7 @@ public class UserGridConfigurator implements Configurable<UserGridConfigurator, 
         grid.addColumn(new ComponentRenderer<>(user -> {
                     Span badge = new Span(user.role().name());
                     badge.addClassName("user-role-badge");
+                    badge.setTestId("user-grid-role");
                     badge.addClassName("user-role-" + user.role().name().toLowerCase());
                     return badge;
                 }))
@@ -93,6 +96,7 @@ public class UserGridConfigurator implements Configurable<UserGridConfigurator, 
                     delete.setVisible(p.getCanDelete().test(user));
                     HorizontalLayout layout = new HorizontalLayout(edit, delete);
                     layout.addClassName("user-grid-actions");
+                    layout.setTestId("user-grid-actions");
                     return layout;
                 }))
                 .setHeader(getHeader(getValue(USER_VIEW_HEADER_ACTIONS)))

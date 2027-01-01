@@ -17,9 +17,9 @@ paths: ["**/*.md", "**/*.java", "**/pom.xml"]
 > `improvement-NNN`/`goal-NNN`/`feature-NNN` reference, and none may carry a dated
 > "resolved"/"as of \<date\>" narrative describing a past state that no longer holds. If a fact
 > changes, delete the old fact — don't mark it resolved in place; a file describing "what is"
-> should read as if it always looked this way. `DECISIONS.md` keeps its own append-only historical
-> character (date, decision, reasoning) but drops the task-number citation the same way — an ADR
-> records the decision and why, never which ticket produced it.
+> should read as if it always looked this way. `DECISIONS.md` follows `.claude/rules/adr.md` (a
+> record is edited in place, with a `History` line) and drops the task-number citation the same way —
+> an ADR records the decision and why, never which ticket produced it.
 >
 > **Why:** a ticket citation is a forward-link that only ever goes stale — tasks get renumbered,
 > merged, or archived, while the file citing them keeps being read as live guidance long after the

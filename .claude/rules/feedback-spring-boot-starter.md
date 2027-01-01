@@ -12,34 +12,15 @@ Java package root: `org.ost.feedback`
 
 ## What it owns
 
-- `Feedback` (the link row), `FeedbackContent` (text+moderation+edit-tracking atom with the same shape
-  for a feedback entry and its single reply, one row per owner), `FeedbackRating` (1:1 per feedback),
-  `FeedbackComment` (the single reply), `FeedbackAggregate` (denormalized `avg_rating`/
-  `review_count` per owning entity) entities
-- `FeedbackRepository` — bespoke `JdbcClient` queries across all 5 tables (view joins, moderation
-  status transitions, aggregate upsert, hard-delete cascades); trivial CRUD delegates to
-  `FeedbackCrudRepository`/`FeedbackContentCrudRepository`/`FeedbackCommentCrudRepository`
-- `FeedbackService` — CRUD for feedback entries and their single reply, 48h edit-window
-  enforcement (`checkWithinEditWindow`), daily submission rate limiting via `RateLimiter`
-  (10 feedback/30 comments per day, one atomic `acquire` after the row is inserted, in the same
-  transaction, so only a saved entry is counted and writes sent at once cannot pass the limit), moderation transitions (flag/approve/confirm-violation/reject)
-- `FeedbackPortImpl` — implements `FeedbackPort`; thin delegation to `FeedbackService`
-
-**Autoconfiguration entry point:** `FeedbackAutoConfiguration`
+What each class does is its class comment; no list of classes is kept here. Before adding a class or looking for
+one, search this module's sources for the class comments.
 
 ---
 
 ## Schema
 
 Liquibase changelog: `db/feedback-changelog/feedback-changelog-master.xml`
-Tables: `feedback_content` (text+`moderation_status`+`moderation_reason`+edit-tracking atom, pointed
-at by exactly one `feedback.content_id` or `feedback_comment.content_id`, both unique), `feedback` (at most one
-row per `(author_id, entity_type, entity_id)`, enforced by the unique `idx_feedback_author_entity`
-index; immutable after creation — edits touch `feedback_content`/`feedback_rating` instead),
-`feedback_rating` (1:1 with `feedback`), `feedback_comment` (the single reply, at most one per
-`feedback_id`, enforced by a `UNIQUE` constraint on that column), `feedback_aggregate` (one
-denormalized row per owning entity, recomputed and upserted in the same transaction as every
-feedback write/flag/approve)
+Tables: `feedback_content`, `feedback`, `feedback_rating`, `feedback_comment`, `feedback_aggregate`
 
 ---
 
@@ -48,8 +29,7 @@ feedback write/flag/approve)
 - `FeedbackPort`/`FeedbackDto`/`FeedbackSaveDto`/`FeedbackCommentDto`/`FeedbackAggregateDto`/
   `FeedbackModerationStatus` live in `platform-commons`'s own `feedback.spi`/`feedback.dto`/
   `feedback.model` packages.
-- No Maven dependency on any sibling starter (enforced by this module's own
-  `maven-enforcer-plugin` `bannedDependencies` rule) — resolution stays entity-type/entity-id
+- Resolution stays entity-type/entity-id
   generic, never a direct call into `provider-profile-spring-boot-starter`/
   `advertisement-spring-boot-starter`.
 - `FeedbackModerationStatus` has three values: `NEW` (visible by default), `HIDDEN` (pending
@@ -70,8 +50,6 @@ feedback write/flag/approve)
   and the shared 48h edit window.
 - `FeedbackPortImpl` is pure delegation — no business logic inside the port.
 - Creating a review or a reply appends the `SqlPredicate` its caller passes (the orchestrator builds it from `ProviderProfilePort.existsPredicate`) to its own `INSERT`, so neither is written for an owner being deleted.
-- Split out as its own bounded context rather than folded into
-  `provider-profile-spring-boot-starter`/`advertisement-spring-boot-starter`, the same reasoning
-  `contact-spring-boot-starter` is its own module for: the concern is shared across those two
-  domains, and either one owning it would mean the other reaching across the sibling-starter
-  boundary to resolve a fallback.
+- Split out as its own bounded context for the reason `contact-spring-boot-starter` is
+  (`.claude/rules/contact-spring-boot-starter.md`), not folded into
+  `provider-profile-spring-boot-starter`/`advertisement-spring-boot-starter`.

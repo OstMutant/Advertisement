@@ -38,11 +38,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_AGGREGATE_COUNT;
 import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_AGGREGATE_COUNT_TITLE;
+import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_AUTHOR_UNKNOWN;
 import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_BUTTON_REPORT;
 import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_CENSORED_TEXT;
 import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_CONFIRM_REPORT_BUTTON;
@@ -56,6 +58,7 @@ import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_FORM_BUTTON_EDI
 import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_FORM_BUTTON_SUBMIT;
 import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_FORM_FIELD_RATING;
 import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_FORM_FIELD_TEXT;
+import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_FORM_RATING_STAR;
 import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_NOTIFICATION_REPORTED;
 import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_NOTIFICATION_SAVED;
 import static org.ost.marketplace.services.i18n.I18nKey.FEEDBACK_REPORT_REASON_LABEL;
@@ -98,6 +101,7 @@ public class FeedbackPanel extends Div
     @PostConstruct
     public FeedbackPanel init() {
         addClassName("feedback-panel");
+        setTestId("feedback-panel");
         return this;
     }
 
@@ -228,6 +232,7 @@ public class FeedbackPanel extends Div
         Div row = new Div();
         row.addClassName("feedback-entry");
         row.addClassName("feedback-entry-row");
+        row.setTestId("feedback-entry");
 
         boolean editable = access.isLoggedIn()
                 && entry.authorId().equals(access.getCurrentUserId())
@@ -258,12 +263,14 @@ public class FeedbackPanel extends Div
 
         Div header = new Div();
         header.addClassName("feedback-entry-header");
-        Span author = new Span(authorNamesById.getOrDefault(entry.authorId(), ""));
+        Span author = new Span(Optional.ofNullable(authorNamesById.get(entry.authorId()))
+                .orElseGet(() -> getValue(FEEDBACK_AUTHOR_UNKNOWN)));
         author.addClassName("feedback-entry-author");
         header.add(author);
 
         Div viewActions = new Div();
         viewActions.addClassName("entity-actions-column");
+        viewActions.setTestId("feedback-entry-actions");
         Div editActions = new Div();
         editActions.addClassName("entity-actions-column");
         editActions.setVisible(false);
@@ -298,7 +305,7 @@ public class FeedbackPanel extends Div
     }
 
     private void buildEditControls(EntityRef entityRef, FeedbackDto entry, Div viewContainer, Div editContainer, Div viewActions, Div editActions) {
-        StarRatingField editRatingField = new StarRatingField();
+        StarRatingField editRatingField = new StarRatingField(getValue(FEEDBACK_FORM_FIELD_RATING), n -> getValue(FEEDBACK_FORM_RATING_STAR, n));
         editRatingField.setValue(entry.rating());
         editRatingField.addClassName("feedback-entry-edit-rating");
 
@@ -371,7 +378,7 @@ public class FeedbackPanel extends Div
         Span ratingLabel = new Span(getValue(FEEDBACK_FORM_FIELD_RATING));
         ratingLabel.addClassName("feedback-form-rating-label");
 
-        StarRatingField ratingField = new StarRatingField();
+        StarRatingField ratingField = new StarRatingField(getValue(FEEDBACK_FORM_FIELD_RATING), n -> getValue(FEEDBACK_FORM_RATING_STAR, n));
         ratingField.setValue(5);
         ratingField.addClassName("feedback-form-rating");
 

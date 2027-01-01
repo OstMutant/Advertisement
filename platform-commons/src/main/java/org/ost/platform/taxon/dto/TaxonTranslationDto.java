@@ -8,6 +8,9 @@ import lombok.Value;
 @Value
 @Builder
 public class TaxonTranslationDto {
+    public static final int NAME_MAX_LENGTH        = 255;
+    public static final int DESCRIPTION_MAX_LENGTH = 2000;
+
     @NonNull String locale;
     @NonNull String name;
     @NonNull String description;

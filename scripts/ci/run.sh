@@ -1,32 +1,38 @@
 #!/usr/bin/env bash
 # ── Header ──────────────────────────────────────────────────────────────────
-# Description: Thin trigger over a persistent Dagu server. Rebuilds the ci-runner image only when
+# Description: Runs the full local CI.
+#   Thin trigger over a persistent Dagu server. Rebuilds the ci-runner image only when
 #   scripts/ci/Dockerfile or scripts/ci/docker-entrypoint.sh changed since the image was built,
 #   the image is missing, or --rebuild is passed; otherwise reuses the running ci-runner container
 #   (Docker-outside-of-Docker: docker.sock mounted, so it can create/tear down its own isolated ci-* sibling
 #   containers) plus its ci-runner-dagu-proxy sidecar. Every run, before firing the DAG, it
 #   streams the current working tree into the container's /app via tar -- the image's own
 #   `COPY . .` is not trusted as the source of truth (Docker layer-cache staleness), copies ci.yaml
-#   into the Dagu DAG directory outside /app (the sync wipes /app), and then fires a DAG run
+#   into the Dagu DAG directory outside /app (the sync wipes /app), and then fires a DAG run.
+#   One call at a time: after the image build a lock container, ci-runner-lock, is held until the script ends
+#   (it exits when the script's end of its stdin closes, also after kill -9; not a file lock, because callers on
+#   one Docker daemon may not share a filesystem), and nothing is removed or synced while a DAG run is alive
 #   (scripts/ci/dagu/ci.yaml) with the requested params. Dagu replaces the orchestration/
 #   UI layer only -- every DAG step calls the exact same scripts this project's other tools
 #   already use (build-and-test.sh, deploy-and-run.sh, playwright/run.sh, sonar.sh).
 # Usage: bash scripts/ci/run.sh [flags]
 #   (no flags)               -- most extensive run: unit + integration + e2e + api_flows + sonar +
-#                                archunit_metrics + lint + shellcheck + manifests + docs
+#                                archunit_metrics + lint + shellcheck + manifests + api_flows_runner_tests + docs
 #   --unit                   -- run the unit stage
 #   --integration            -- run the integration stage (always applies the Testcontainers
 #                                sandbox workaround internally -- see .claude/nav/adr-index.md)
 #   --e2e                    -- run the e2e stage
 #   --api-flows              -- run the API collection flows (REST and MCP, once per role) on their own stack
 #   --sonar                  -- run the sonar stage
-#   --all                    -- unit + integration + e2e + api_flows (no sonar)
-#   --docs-only              -- skip unit/integration/e2e/api_flows/sonar/archunit_metrics/lint/shellcheck/manifests
+#   --api-flows-runner-tests -- run docs/api-collections/scripts/*.test.mjs: the tests of the API flows runner code,
+#                                shared by its pages and the command line, and of the role templates; no app or database
+#   --all                    -- unit + integration + e2e + api_flows + api_flows_runner_tests (no sonar)
+#   --docs-only              -- skip unit/integration/e2e/api_flows/sonar/archunit_metrics/lint/shellcheck/manifests/api_flows_runner_tests
 #                                entirely (build then straight to pipeline_metrics/docs) -- the
 #                                fastest real path for testing the docs stage/sync_artifacts
 #                                alone, minutes not dozens of minutes
-#   --no-docs                -- skip the docs stage (regenerates architecture-model.json/
-#                                architecture-map.html inside the container -- see ci.yaml)
+#   --no-docs                -- skip the docs stage (regenerates the generated architecture files
+#                                inside the container -- see ci.yaml)
 #   --playwright-args <arg>  -- override the e2e stage's Playwright args (default
 #                                "e2e --full --ux")
 #   --reset-e2e-stack        -- deploy e2e's stack with a full --reset (DB/SeaweedFS volume wipe,
@@ -59,19 +65,20 @@
 #                                         Kubernetes schemas, no cluster involved, see
 #                                         scripts/k8s/check-manifests.sh)
 #   --sync-artifacts                 -- pull whatever architecture-metrics.json/
-#                                        pipeline-metrics.json/architecture-model.json/
-#                                        architecture-map.html/Playwright report/unit+integration
+#                                        pipeline-metrics.json/the generated architecture files
+#                                        (docs/architecture/scripts/generated-files.sh)/Playwright report/unit+integration
 #                                        Surefire+logs/Sonar report+log the run has produced onto
 #                                        the host, without triggering a new run (automatic after
 #                                        --foreground; needed manually after a background run, or
-#                                        after triggering a run directly from Dagu's own web UI)
+#                                        after triggering a run directly from Dagu's own web UI).
+#                                        Refused while another ci.sh call or a DAG run is active; never builds the image.
 # Uses: bash, docker, sed, grep, awk, tr, seq, sleep, date, stat, sort, tail, mktemp, rm, dirname,
-#   basename, scripts/utils/agentic-output.sh
-#   (emit_agentic_success_block/emit_agentic_error_block), scripts/utils/project-label.sh,
+#   basename, xargs, scripts/utils/agentic-output.sh
+#   (emit_agentic_success_block/emit_agentic_error_block), scripts/utils/usage-error.sh (usage_error), scripts/utils/project-label.sh,
 #   scripts/utils/session-id.sh, scripts/utils/sync-source.sh, scripts/utils/docker-pull-retry.sh
 #   (docker_pull_missing_bases, docker_pull_missing_retry), python3
-#   (--foreground only -- scripts/ci/dagu-rest-run-monitor.py polls the run and emits its own real
-#   per-step markers).
+#   (scripts/ci/dagu-rest-run-monitor.py: confirms that a background run registered, or with --foreground
+#   polls the run and emits its own real per-step markers).
 # Env: None read directly -- every flag above is translated into a Dagu param (passed via
 #   `dagu start ... -- key=value`).
 # Input: scripts/ci/Dockerfile, scripts/ci/docker-entrypoint.sh (mtime vs the image decides
@@ -84,8 +91,8 @@
 #   UI, reachable at http://localhost:8082 through the ci-runner-dagu-proxy sidecar (ci-runner
 #   itself runs --network host, whose bound ports aren't reachable from a real browser in this
 #   sandbox -- see .claude/nav/adr-index.md). With --foreground or --sync-artifacts, also refreshes onto the
-#   host: docs/architecture/data/architecture-model.json, docs/architecture/architecture-map.html
-#   and .claude/nav/adr-index.md (a failed copy of any of them fails the sync, as does one of the
+#   host: every file docs/architecture/scripts/generated-files.sh lists in the container (a failed listing or
+#   copy of any of them fails the sync, as does one of the
 #   Sonar report when the sonar stage was selected), and best-effort scripts/build-and-test/reports/
 #   architecture-metrics.json and scripts/ci/reports/pipeline-metrics.json (a missing one does not fail the sync),
 #   plus (whenever the matching stage ran) playwright/pw-report/, scripts/logs/playwright/
@@ -94,14 +101,16 @@
 #   scripts/logs/build-and-test/advertisement-build-only-*/,
 #   integration-tests/reports/, scripts/sonar/report/report.html and scripts/logs/sonar/, and the
 #   session-info.txt files under scripts/logs/ and in scripts/ci/reports/.
-# Returns: 0 on success; non-zero on an unrecognized flag, image-build failure, Dagu-startup
+# Returns: 0 on success; non-zero on an unrecognized flag or --playwright-args without a value, image-build
+#   failure, another call holding the lock, a ci-runner that cannot say whether a run is alive, a background
+#   run that does not register, Dagu-startup
 #   failure, a failed streaming of the working tree into the container, a failed docker cp of
-#   architecture-model.json/architecture-map.html/adr-index.md back to the host (with --foreground
+#   a generated architecture file back to the host (with --foreground
 #   or --sync-artifacts), a ci DAG run already being in progress (refused: concurrent runs collide
 #   on the shared e2e ci-* stack), or (--foreground only) a failed DAG stage --
 #   the failed DAG stage and the failed docker cp are reported distinctly ("A ci DAG stage failed" vs "Every ci DAG stage passed,
-#   but ... sync ... failed") so the failure line names where it broke. A backgrounded run always
-#   returns 0 once triggered, regardless of how the DAG run itself later finishes. Each run is
+#   but ... sync ... failed") so the failure line names where it broke. A backgrounded run
+#   returns 0 once Dagu knows the run id, regardless of how the DAG run itself later finishes. Each run is
 #   given a self-assigned id (`dagu start -r`), printed as "Dagu run id: <id>", surfaced as the
 #   tree.txt header line (AGENTIC_CONTEXT), and echoed again in the PASSED/FAILED line, so it's
 #   unambiguous which run any output refers to. Also
@@ -116,6 +125,7 @@
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 SECONDS=0
 source "$ROOT/scripts/utils/agentic-output.sh"
+source "$ROOT/scripts/utils/usage-error.sh"
 source "$ROOT/scripts/utils/project-label.sh"
 source "$ROOT/scripts/utils/session-id.sh"
 source "$ROOT/scripts/utils/docker-pull-retry.sh"
@@ -132,6 +142,7 @@ STAGE_UNIT=""
 STAGE_INTEGRATION=""
 STAGE_E2E=""
 STAGE_API_FLOWS=""
+STAGE_API_FLOWS_RUNNER_TESTS=""
 STAGE_SONAR=""
 STAGE_DOCS=1
 TEARDOWN_AFTER="true"
@@ -190,16 +201,13 @@ sync_artifacts() {
   docker cp "$CONTAINER:/app/scripts/ci/reports/pipeline-metrics.json" \
     "$ROOT/scripts/ci/reports/pipeline-metrics.json" 2>/dev/null
 
-  local docs_synced=0
+  local docs_synced=0 generated f
   docker exec "$CONTAINER" sh -c ': > /tmp/ci-sync-diag.log' 2>/dev/null
-  docker_cp_diag "$CONTAINER:/app/docs/architecture/data/architecture-model.json" \
-    "$ROOT/docs/architecture/data/architecture-model.json" "architecture-model.json" || docs_synced=1
-  docker_cp_diag "$CONTAINER:/app/docs/architecture/architecture-map.html" \
-    "$ROOT/docs/architecture/architecture-map.html" "architecture-map.html" || docs_synced=1
-
-  # adr-index.md is regenerated in-container by the docs stage; copy it back too -- docker cp's own exit code is the check, a failed copy sets docs_synced.
-  docker_cp_diag "$CONTAINER:/app/.claude/nav/adr-index.md" \
-    "$ROOT/.claude/nav/adr-index.md" "adr-index.md" || docs_synced=1
+  # The docs stage regenerates these in the container; the container lists them, so a new pointer file comes too.
+  generated="$(docker exec "$CONTAINER" bash /app/docs/architecture/scripts/generated-files.sh)" || docs_synced=1
+  for f in $generated; do
+    docker_cp_diag "$CONTAINER:/app/$f" "$ROOT/$f" "$f" || docs_synced=1
+  done
 
   # Pulls test-result artifacts out of the shared test-reports volume via a throwaway container; best-effort, errors suppressed.
   local VOL_READER="ci-artifact-reader"
@@ -260,9 +268,10 @@ for arg in "$@"; do
     --e2e)               STAGE_E2E=1; ANY_STAGE_FLAG=1 ;;
     --api-flows)          STAGE_API_FLOWS=1; ANY_STAGE_FLAG=1 ;;
     --sonar)              STAGE_SONAR=1; ANY_STAGE_FLAG=1 ;;
+    --api-flows-runner-tests) STAGE_API_FLOWS_RUNNER_TESTS=1; ANY_STAGE_FLAG=1 ;;
     --docs-only)           ANY_STAGE_FLAG=1; ARCHUNIT_METRICS="false"; LINT="false"; SHELLCHECK="false"; MANIFESTS="false" ;;
     --no-docs)             STAGE_DOCS="" ;;
-    --all)                 STAGE_UNIT=1; STAGE_INTEGRATION=1; STAGE_E2E=1; STAGE_API_FLOWS=1; ANY_STAGE_FLAG=1 ;;
+    --all)                 STAGE_UNIT=1; STAGE_INTEGRATION=1; STAGE_E2E=1; STAGE_API_FLOWS=1; STAGE_API_FLOWS_RUNNER_TESTS=1; ANY_STAGE_FLAG=1 ;;
     --teardown-e2e-after)  TEARDOWN_AFTER="true" ;;
     --keep-e2e-stack)      TEARDOWN_AFTER="false" ;;
     --reset-e2e-stack)     RESET_E2E_STACK="true" ;;
@@ -275,37 +284,18 @@ for arg in "$@"; do
     --no-manifests)        MANIFESTS="false" ;;
     --sync-artifacts)      SYNC_ARTIFACTS_ONLY=1 ;;
     --playwright-args)     NEXT=playwright-args ;;
-    *)
-      echo "Unknown flag: $arg"
-      echo "See usage at the top of scripts/ci/run.sh"
-      emit_agentic_error_block "validation" "true" "arg-parsing" "Unknown flag: $arg -- fix the invocation and retry."
-      exit 1
-      ;;
+    *) usage_error scripts/ci/run.sh "Unknown flag: $arg" ;;
   esac
 done
-
-if [ -n "$SYNC_ARTIFACTS_ONLY" ]; then
-  if sync_artifacts; then
-    echo "Synced architecture-metrics.json/pipeline-metrics.json/architecture-model.json/" \
-         "architecture-map.html, plus whichever of Playwright report/unit+integration" \
-         "Surefire+logs/Sonar report+log the run produced, from $CONTAINER and the" \
-         "test-reports volume onto the host."
-    emit_agentic_success_block "sync-artifacts"
-    exit 0
-  else
-    echo "Synced whatever else was available, but failed to copy" \
-         "architecture-model.json/architecture-map.html from $CONTAINER onto the host."
-    emit_agentic_error_block "transient" "true" "sync-artifacts" "docker cp of architecture-model.json/architecture-map.html/adr-index.md failed -- is $CONTAINER running?"
-    exit 1
-  fi
-fi
+[ -z "$NEXT" ] || usage_error scripts/ci/run.sh "Missing value for --$NEXT"
 
 # No explicit stage flag at all -> default to the most extensive run.
-if [ -z "$ANY_STAGE_FLAG" ]; then
+if [ -z "$ANY_STAGE_FLAG" ] && [ -z "$SYNC_ARTIFACTS_ONLY" ]; then
   STAGE_UNIT=1
   STAGE_INTEGRATION=1
   STAGE_E2E=1
   STAGE_API_FLOWS=1
+  STAGE_API_FLOWS_RUNNER_TESTS=1
   STAGE_SONAR=1
 fi
 
@@ -317,17 +307,10 @@ DOCKERFILE_MTIME="$(stat -c %Y "$ROOT/scripts/ci/Dockerfile" "$ROOT/scripts/ci/d
 DOCKERFILE_MTIME="${DOCKERFILE_MTIME:-0}"
 
 NEED_BUILD=""
-if [ -n "$REBUILD" ] \
+if [ -z "$SYNC_ARTIFACTS_ONLY" ] && { [ -n "$REBUILD" ] \
    || ! docker image inspect "$IMAGE" >/dev/null 2>&1 \
-   || [ "$DOCKERFILE_MTIME" -gt "$IMAGE_CREATED_EPOCH" ]; then
+   || [ "$DOCKERFILE_MTIME" -gt "$IMAGE_CREATED_EPOCH" ]; }; then
   NEED_BUILD=1
-fi
-
-NEED_CONTAINER=""
-if [ -n "$NEED_BUILD" ] \
-   || [ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null)" != "true" ] \
-   || [ "$(docker inspect -f '{{.State.Running}}' "$UI_PROXY_CONTAINER" 2>/dev/null)" != "true" ]; then
-  NEED_CONTAINER=1
 fi
 
 if [ -n "$NEED_BUILD" ]; then
@@ -342,6 +325,72 @@ if [ -n "$NEED_BUILD" ]; then
   fi
 fi
 emit_agentic_success_block "build-image"
+
+LOCK_CONTAINER=ci-runner-lock
+
+release_run_lock() {
+  local pid="${RUN_LOCK_PID:-}"
+  [ -n "$pid" ] && [ -n "${RUN_LOCK[1]:-}" ] || return 0
+  exec {RUN_LOCK[1]}>&-
+  wait "$pid"
+}
+
+# The lock container lives only while this script holds its stdin open; docker refuses a second one by name.
+acquire_run_lock() {
+  local answer=""
+  docker ps -aq --filter "name=^${LOCK_CONTAINER}$" --filter status=exited | xargs -r docker rm >/dev/null
+  coproc RUN_LOCK { exec docker run --rm -i --name "$LOCK_CONTAINER" --label "$PROJECT_LABEL" --network none --entrypoint sh "$IMAGE" -c 'echo locked; cat >/dev/null'; }
+  trap release_run_lock EXIT
+  { read -r -t 60 answer <&"${RUN_LOCK[0]}"; } 2>/dev/null
+  [ "$answer" = locked ]
+}
+
+# Stops unless no DAG run is alive; `dagu ps` is used because REST status keeps killed runs as running.
+refuse_if_run_active() {
+  local processes active
+  [ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null)" = "true" ] || return 0
+  if ! processes="$(docker exec "$CONTAINER" sh -c 'command -v dagu >/dev/null || exit 0; dagu ps -d ci')"; then
+    echo "===== FAILED (cannot tell whether a ci DAG run is alive in $CONTAINER -- if none is, remove it with: docker rm -f $CONTAINER) ====="
+    emit_agentic_error_block "transient" "false" "ci-run" "dagu ps failed in $CONTAINER; refusing to remove or sync over a run that may be alive."
+    exit 1
+  fi
+  active="$(awk '$1 == "ci" { print $2; exit }' <<< "$processes")"
+  if [ -n "$active" ]; then
+    echo "===== FAILED (a ci DAG run is already in progress: $active -- wait for it to finish or stop it at http://localhost:$UI_PROXY_PORT) ====="
+    emit_agentic_error_block "business" "false" "ci-run" "A ci DAG run is already in progress ($active); refusing to start a second -- concurrent e2e stages collide on the shared ci-* stack."
+    exit 1
+  fi
+}
+
+if ! acquire_run_lock; then
+  echo "===== FAILED (could not take the ci.sh lock, container $LOCK_CONTAINER -- another ci.sh call is running, or see the docker error above) ====="
+  emit_agentic_error_block "business" "false" "ci-lock" "Another ci.sh call holds $LOCK_CONTAINER, or docker could not start it."
+  exit 1
+fi
+refuse_if_run_active
+
+if [ -n "$SYNC_ARTIFACTS_ONLY" ]; then
+  if sync_artifacts; then
+    echo "Synced architecture-metrics.json/pipeline-metrics.json and the generated architecture" \
+         "files, plus whichever of Playwright report/unit+integration" \
+         "Surefire+logs/Sonar report+log the run produced, from $CONTAINER and the" \
+         "test-reports volume onto the host."
+    emit_agentic_success_block "sync-artifacts"
+    exit 0
+  else
+    echo "Synced whatever else was available, but failed to copy" \
+         "the generated architecture files from $CONTAINER onto the host."
+    emit_agentic_error_block "transient" "true" "sync-artifacts" "docker cp of the generated architecture files failed -- is $CONTAINER running?"
+    exit 1
+  fi
+fi
+
+NEED_CONTAINER=""
+if [ -n "$NEED_BUILD" ] \
+   || [ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null)" != "true" ] \
+   || [ "$(docker inspect -f '{{.State.Running}}' "$UI_PROXY_CONTAINER" 2>/dev/null)" != "true" ]; then
+  NEED_CONTAINER=1
+fi
 
 if [ -n "$NEED_CONTAINER" ]; then
   docker volume create ci-m2-cache >/dev/null
@@ -455,6 +504,7 @@ DAGU_PARAMS=(
   "lint=$LINT"
   "shellcheck=$SHELLCHECK"
   "manifests=$MANIFESTS"
+  "api_flows_runner_tests=$(bool "$STAGE_API_FLOWS_RUNNER_TESTS")"
   "docs=$(bool "$STAGE_DOCS")"
   "teardown_e2e_after=$TEARDOWN_AFTER"
   "reset_e2e_stack=$RESET_E2E_STACK"
@@ -468,20 +518,15 @@ echo "=== Triggering ci DAG run (${DAGU_PARAMS[*]}) ==="
 # A bare DAG name resolves against $DAGU_HOME/dags, not the --dags directory, so the run starts from the file path.
 DAG_FILE="$DAG_DIR/ci.yaml"
 
-# Refuse a second run while one is alive: concurrent e2e stages share fixed ci-* container names; `dagu ps` is used because REST status keeps killed runs as running.
-ACTIVE_RUN="$(docker exec "$CONTAINER" dagu ps -d ci 2>/dev/null | awk '$1 == "ci" { print $2; exit }')"
-if [ -n "$ACTIVE_RUN" ]; then
-  echo "===== FAILED (a ci DAG run is already in progress: $ACTIVE_RUN -- wait for it to finish or stop it at http://localhost:$UI_PROXY_PORT) ====="
-  emit_agentic_error_block "business" "false" "ci-run" "A ci DAG run is already in progress ($ACTIVE_RUN); refusing to start a second -- concurrent e2e stages collide on the shared ci-* stack."
-  exit 1
-fi
+# A run started from the Dagu web UI takes no lock, so the check is repeated right before the trigger.
+refuse_if_run_active
 
 echo "Dagu run id: $DAGU_RUN_ID"
 
 if [ -n "$FOREGROUND" ]; then
   docker exec -d "$CONTAINER" dagu start -r "$DAGU_RUN_ID" "$DAG_FILE" -- "${DAGU_PARAMS[@]}"
   # The REST monitor prints an AGENTIC marker per Dagu step (for activity-monitor's tree); its exit code becomes this script's exit code.
-  DAGU_UI_PORT="$UI_PROXY_PORT" DAGU_RUN_ID="$DAGU_RUN_ID" python3 -u scripts/ci/dagu-rest-run-monitor.py
+  DAGU_UI_PORT="$UI_PROXY_PORT" DAGU_RUN_ID="$DAGU_RUN_ID" python3 -u "$ROOT/scripts/ci/dagu-rest-run-monitor.py"
   DAG_EXIT=$?
   SYNC_FAILED=""
   sync_artifacts || SYNC_FAILED=1
@@ -495,7 +540,7 @@ if [ -n "$FOREGROUND" ]; then
     # Every DAG stage passed; only copying artifacts back to the host failed.
     EXIT_CODE=1
     echo "===== FAILED (artifact sync)${DAGU_RUN_ID:+ -- Dagu run $DAGU_RUN_ID} ====="
-    emit_agentic_error_block "transient" "true" "ci-run" "Every ci DAG stage passed${DAGU_RUN_ID:+ (Dagu run $DAGU_RUN_ID)}, but copying architecture-model.json/architecture-map.html/adr-index.md${STAGE_SONAR:+/report.html} from $CONTAINER back to the host failed -- see the docker cp errors above; re-run 'bash scripts/ci/run.sh --sync-artifacts' to retry just that."
+    emit_agentic_error_block "transient" "true" "ci-run" "Every ci DAG stage passed${DAGU_RUN_ID:+ (Dagu run $DAGU_RUN_ID)}, but copying the generated architecture files${STAGE_SONAR:+ and report.html} from $CONTAINER back to the host failed -- see the docker cp errors above; re-run 'bash scripts/ci/run.sh --sync-artifacts' to retry just that."
   else
     EXIT_CODE=0
     echo "===== PASSED${DAGU_RUN_ID:+ (Dagu run $DAGU_RUN_ID)} ====="
@@ -505,6 +550,12 @@ if [ -n "$FOREGROUND" ]; then
   exit $EXIT_CODE
 else
   docker exec -d "$CONTAINER" dagu start -r "$DAGU_RUN_ID" "$DAG_FILE" -- "${DAGU_PARAMS[@]}"
+  # `docker exec -d` reports nothing back, so success waits until Dagu knows the run id.
+  if ! DAGU_UI_PORT="$UI_PROXY_PORT" DAGU_RUN_ID="$DAGU_RUN_ID" python3 -u "$ROOT/scripts/ci/dagu-rest-run-monitor.py" --confirm-start; then
+    echo "===== FAILED (Dagu run $DAGU_RUN_ID did not start) ====="
+    emit_agentic_error_block "transient" "true" "trigger-background-run" "Dagu never registered run $DAGU_RUN_ID -- see http://localhost:$UI_PROXY_PORT."
+    exit 1
+  fi
   echo ""
   echo "DAG run triggered in the background (Dagu run $DAGU_RUN_ID)."
   echo "Watch live status/logs: http://localhost:$UI_PROXY_PORT"

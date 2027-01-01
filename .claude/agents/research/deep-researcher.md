@@ -69,7 +69,7 @@ The goal, the constraints and the decisions already taken in `brief.md` are the 
 
 ## Helpers (sub-agents)
 
-You may start sub-agents with the `Agent` tool to extend what you can do. Use `model: "haiku"` for
+You may start sub-agents with the `Agent` tool to extend what you can do. Use `subagent_type: "haiku-worker"` for
 bulk, mechanical work: reading long pages or many files and returning a short extract with the facts
 you asked for, fetching and summarising a list of links, counting or listing things in the repository.
 Give each one a self-contained prompt (it sees nothing of what you know), tell it to return only what

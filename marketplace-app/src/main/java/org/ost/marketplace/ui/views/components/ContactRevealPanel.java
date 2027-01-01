@@ -16,6 +16,7 @@ import org.ost.marketplace.services.i18n.I18nService;
 import org.ost.marketplace.services.security.AccessEvaluator;
 import org.ost.marketplace.ui.core.Configurable;
 import org.ost.marketplace.ui.core.Initialization;
+import org.ost.marketplace.ui.views.components.overlay.OverlayCardHeader;
 import org.ost.marketplace.ui.views.rules.I18nParams;
 import org.ost.marketplace.ui.views.services.NotificationService;
 import org.ost.orchestrator.services.ContactAccessService;
@@ -56,6 +57,7 @@ public class ContactRevealPanel extends Div
     @PostConstruct
     public ContactRevealPanel init() {
         addClassName("contact-reveal-panel");
+        setTestId("contact-reveal-panel");
         return this;
     }
 
@@ -81,9 +83,7 @@ public class ContactRevealPanel extends Div
         boolean hasChannels = getComponentCount() > 0;
         setVisible(hasChannels);
         if (hasChannels) {
-            Div header = new Div(VaadinIcon.PHONE.create(), new Span(getValue(CONTACT_SECTION_LABEL)));
-            header.addClassName("overlay__view-card-header");
-            addComponentAsFirst(header);
+            addComponentAsFirst(OverlayCardHeader.view(VaadinIcon.PHONE.create(), getValue(CONTACT_SECTION_LABEL)));
         }
         return this;
     }

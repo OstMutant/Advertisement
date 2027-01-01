@@ -21,7 +21,7 @@ const [url, outputPath, buttonName] = process.argv.slice(2);
   await page.goto(url, { waitUntil: 'networkidle' });
   if (buttonName) {
     await page.getByRole('button', { name: buttonName }).first().click();
-    await page.locator('[role="dialog"]').first().waitFor({ state: 'visible', timeout: 3000 }).catch(() => {});
+    await page.locator('[role="dialog"]').first().waitFor({ state: 'visible', timeout: 3000 }).catch(() => console.error(`no dialog opened after clicking "${buttonName}"`));
     await page.waitForLoadState('networkidle');
   }
   await page.screenshot({ path: outputPath, fullPage: true });

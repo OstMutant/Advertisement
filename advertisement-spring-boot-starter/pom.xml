@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Description: Advertisement domain module, owns Advertisement entity, repository, and AdvertisementPort implementation. -->
+<!-- Description: Advertisement domain module, owns Advertisement entity, repositories, and AdvertisementPort implementation. -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
@@ -15,7 +15,6 @@
 
     <artifactId>advertisement-spring-boot-starter</artifactId>
     <name>Advertisement Spring Boot Starter</name>
-    <description>Advertisement domain module — owns Advertisement entity, repositories, and AdvertisementPort implementation</description>
 
     <properties>
         <architecture.boundedContext>starter</architecture.boundedContext>

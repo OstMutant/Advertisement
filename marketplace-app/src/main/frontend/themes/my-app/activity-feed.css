@@ -9,6 +9,12 @@
     padding-right:  4px;
 }
 
+.activity-feed {
+    margin:     0;
+    padding:    0;
+    list-style: none;
+}
+
 .activity-feed-row {
     display:       flex;
     align-items:   center;
@@ -155,15 +161,7 @@
 .activity-feed-changes-value-toggle {
     display: none;
     margin-top: 1px;
-    font-size: 0.7rem;
-    color: var(--lumo-primary-color);
-    cursor: pointer;
     font-style: normal;
-    user-select: none;
-}
-
-.activity-feed-changes-value-toggle:hover {
-    text-decoration: underline;
 }
 
 .activity-feed-current-badge {

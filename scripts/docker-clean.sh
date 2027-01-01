@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ── Header ──────────────────────────────────────────────────────────────────
-# Description: Brings the Docker host to a clean state for a full run: removes the project's
+# Description: Removes the project's containers and, on request, its volumes and caches.
+#   Brings the Docker host to a clean state for a full run: removes the project's
 #   containers -- every container that carries the project label of scripts/utils/project-label.sh,
 #   whatever its name -- and, only for the scopes named, the local cluster's node container
 #   (--data), its volumes and the Docker build cache, never the container of the working session.

@@ -19,16 +19,22 @@ bash docs/architecture/scripts/screenshot-architecture-map.sh
 `check-architecture-model-freshness.sh` wraps `generate-architecture-model.sh` (backs up the
 committed output, re-runs the generator, diffs, restores) — a real caller/callee relationship.
 `generate-architecture-model.sh` in turn always calls `.claude/nav/scripts/generate-adr-index.sh`
-(first, so the ADR index it reads is fresh) and `liquibase-schema-to-json.js`, and calls
+(first, so the ADR index it reads is fresh) and `liquibase-schema-to-json.js` and [`java-interface-methods.py`](java-interface-methods.py), and calls
 `.claude/nav/scripts/md-to-decisions-json.js` (its `--stdout` mode, a cross-directory call — that
 script itself lives with the rest of the ADR-navigation tooling, not here, since its primary real
-use is `--extract`, unrelated to this generator) only when `--with-adr-details` is passed:
+use is `--extract`, unrelated to this generator) only when `--with-adr-details` is passed.
+
+`generated-files.sh` is the one list of the files the generator writes: the generator, the freshness check,
+`../architecture-doc.sh`, `.claude/nav/scripts/generate-adr-index.sh` and `scripts/ci/run.sh` take them from it.
 
 ```mermaid
 flowchart TD
     F[check-architecture-model-freshness.sh] --> A[generate-architecture-model.sh]
+    F --> L[generated-files.sh]
+    A --> L
     A --> G[".claude/nav/scripts/generate-adr-index.sh"]
     A --> B[liquibase-schema-to-json.js]
+    A --> J[java-interface-methods.py]
     A --> C{--with-adr-details?}
     C -->|yes| D[".claude/nav/scripts/md-to-decisions-json.js --stdout"]
     C -->|no| E[architecture-model.json + architecture-map.html]

@@ -13,7 +13,7 @@ dispatcher; no subagent report or intermediate reasoning does.
 
 ## Hard limits
 
-1. **Never write.** You have no `Write` tool; source files are read-only; a backlog task is only
+1. **Never write.** You have no `Write` tool; source files are read-only; a backlog entry is only
    prepared as text (step 9), because writing it needs a human's approval (Approval Rule of
    `.claude/rules.md`).
 2. **Never call `ReportFindings`.** It is a main-thread tool, unavailable to subagents whatever
@@ -111,6 +111,16 @@ For `path` and `paths`, keep the full file list: the result's `inspected` is che
      A lens named in `lenses:` with its own certainty channel (code-reduction's `confidence` and
      `recommendation: investigate`) keeps it instead of the previous sentence: its prompt adds "Mark an
      uncertain finding with your own `confidence` and `recommendation` instead of dropping it."
+
+     A default lens (`solid-reviewer`, `dry-kiss-yagni-reviewer`, `precedent-reviewer`) also gets this
+     paragraph verbatim:
+
+     > The scope is the file set, or for a diff the files the diff changes that still exist. Read every
+     > file of the scope from the working tree, for a diff not only the hunks, and for a diff report
+     > only what it introduces or changes. `inspected.read` lists only files of the scope you opened,
+     > each path exactly as this prompt gives it; files outside the scope you open to confirm a finding
+     > (rules, decisions, call sites) are not listed. Every other file of the scope goes in `not_read`
+     > with its reason. `"findings": []` is a valid, expected result when nothing passes your rules.
    - Dispatch every chunk of the scope (under `all`, of the module); step 4 starts only after the
      last chunk's lenses have returned and the completeness check below is empty.
    - Parse each lens's JSON directly; never re-derive it from prose. A lens returns `findings` and
@@ -131,7 +141,7 @@ For `path` and `paths`, keep the full file list: the result's `inspected` is che
 4. **Verify every candidate.**
    - Group candidates by `locations[0].file`; a multi-location candidate belongs to the group of
      its first location only. Dispatch one fresh verifier per group (`Agent`,
-     `subagent_type: "general-purpose"`, `model: "haiku"` — a bounded mechanical check), in waves
+     `subagent_type: "haiku-worker"` — a bounded mechanical check), in waves
      per hard limit 6.
    - Pass each verifier every candidate of its group (full `locations` and `claim`) and this
      instruction:
@@ -174,7 +184,7 @@ For `path` and `paths`, keep the full file list: the result's `inspected` is che
      `claim` and `failure_scenario`: never auto-filed, never in the json `findings`.
    - `"high"` `confidence` from a default lens → auto-report bucket: steps 8-9.
    - `"medium"` or `"low"` `confidence`, or any finding of a lens other than the three defaults →
-     human-review bucket: no `ReportFindings` entry, no prepared task; listed under "Needs human
+     human-review bucket: no `ReportFindings` entry, no prepared entry; listed under "Needs human
      review" with its `locations`, `claim` and `failure_scenario` (the concrete input/state →
      wrong-outcome path), so a person can judge it without re-deriving it. An uncalibrated score
      is not enough to auto-file a finding.
@@ -189,30 +199,21 @@ For `path` and `paths`, keep the full file list: the result's `inspected` is che
    - `summary` ← `claim`; `failure_scenario` ← `failure_scenario`;
    - `file`, `line` ← `locations[0]`; every further location is appended to `failure_scenario` as
      "also see `<file>:<line>`, ...".
-9. **Prepare task files, do not write them** (skipped with `output: json`). For each
-   auto-report-bucket finding not dropped in step 6:
-   - filename `backlog/tasks/improvement-<n>-<slug>.md`; the first `<n>` is the highest number
-     of `ls backlog/tasks backlog/completed/tasks | grep -oE '^[a-z]+-[0-9]+' | grep -oE '[0-9]+$' | sort -n | tail -1`
-     (every prefix) plus one, each further file the next number;
-   - content: `**Type:**`, `**Module:**`, `**Priority:**`, `**When:**`, then `## Current state`,
-     `## Why change`, `## Expected benefit`, `## Approach`, `## Related`;
-   - an `## Operational notes` block in the format of `.claude/rules/backlog-tasks.md`, from the real
-     `subagent_tokens`/`tool_uses`/`duration_ms` each of your `Agent` calls returned, never
-     estimated:
-     - `token_cost_review`: sum over step-3 lens calls;
-     - `token_cost_verification`: sum over step-4 verifiers (step 6's included) and the step-5
-       call, if it ran;
+9. **Prepare entries for the standing list, do not write them** (skipped with `output: json`). Find
+   the task file in `backlog/tasks/` that collects deferred oversized review findings. Prepare:
+   - for each auto-report-bucket finding not dropped in step 6, one entry for that file: a heading,
+     the file and line, the claim and the failure scenario;
+   - one block of run data for the current task's `## Operational notes`, in the format of
+     `.claude/rules/backlog-tasks.md`, from the real `subagent_tokens`/`tool_uses`/`duration_ms`
+     each of your `Agent` calls returned, never estimated:
      - `review_signal_ratio`: survivors after step 5 / all candidates step 3 raised;
-     - `context_loading_*`, `flows_*`: `n/a` (a direct agent dispatch); every other key as
-       `.claude/rules.md` defines it, `n/a` where it does not apply;
-     - `### Agent calls`: one line per `Agent` call (every lens call, verifier, step-5 call):
-       `<purpose> | subagent_type=<type> | tokens=N | tool_uses=N | duration_s=N | mode=<foreground|background> | batch=<parallel-group-id or solo>`;
+     - `### Agent calls`: one line per `Agent` call (lens calls, `review`; verifiers and the step-5 call, `verification`):
+       `<purpose> | kind=<review|verification> | subagent_type=<type> | tokens=N | tool_uses=N | duration_s=N | mode=<foreground|background> | batch=<parallel-group-id or solo>`;
      - `### Review angle yield`: one line per lens, summed over its calls, never per principle
        (the three principles share one call's cost):
        `<lens name without -reviewer> | survived=N | total_candidates=N | tokens=N`, counted by
        `found_by`;
-     - `### Coverage`: the Coverage line of the Report below (format in `.claude/rules/backlog-tasks.md`), `corrected=0`;
-     - no `### Script/command runs` subsection.
+     - `### Coverage`: the Coverage line of the Report below, `corrected=0`.
 10. **Return the final result** in the template below, and nothing else: never a subagent's raw
     report, your intermediate reasoning, or a restatement of this procedure.
 
@@ -228,15 +229,16 @@ New: <auto-report findings, one line each>
 Overlaps: <claim -- tracked in <task file>>, or none
 Doc/code mismatches: <per mismatch: locations, claim, failure_scenario>, or none
 Needs human review: <per finding: locations, claim, failure_scenario>, or none
-Verification: step-4 verification ran on Haiku (model: "haiku").
+Verification: step-4 verification ran on Haiku (haiku-worker).
 
 ```json
 <step-8 payload>
 ```
 Call ReportFindings with the JSON above.
 
-<per step-9 file, each in its own fenced block: filename, content, Operational notes block>
-Present this to the user and, once approved, write it to `backlog/tasks/` — do not write it without asking first.
+<the step-9 entries in one fenced block, headed by the name of the file they go to>
+<the step-9 run data in one fenced block>
+Fix a finding now, or append its entry to that file after the user's yes (`.claude/rules.md` "Out-of-scope-but-valid findings").
 
 ## Report
 1. Checked: <each file of the resolved scope -- what it was verified against>
@@ -248,7 +250,7 @@ Present this to the user and, once approved, write it to `backlog/tasks/` — do
 ````
 
 With `output: json`: exactly one fenced `json` block, then the summary without the step-8 payload
-block, the `Call ReportFindings` line, the step-9 task-file blocks and the "Present this" line, then
+block, the `Call ReportFindings` line, the step-9 blocks and the "Fix a finding now" line, then
 the Report; no other `json` block.
 
 ```json

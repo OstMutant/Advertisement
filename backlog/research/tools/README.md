@@ -54,7 +54,7 @@ bash backlog/research/tools/scripts/remove-topic.sh <topic> --yes
 ```
 
 A topic is created, filled while the planner works, watched from outside with `show-status.sh`, and
-removed once its plans have been moved into the task file, or, when the user decides not to file a task,
+removed once its results have been filed in the task file, or, when the user decides not to file a task,
 after the user's explicit approval to delete it. `show-status.sh` reports a loop only when a
 repeat signal and the signal of no new sources fire together.
 
@@ -67,9 +67,9 @@ flowchart TD
     L -->|yes| X[STATUS: looping]
     L -->|only one of them| Y[STATUS: warning]
     L -->|none| Z[STATUS: progressing]
-    P --> D[plans moved into the task file]
-    D --> R[remove-topic.sh --yes removes the folder]
-    R --> O[row added to observations.md]
+    P --> D[results filed in the task file]
+    D --> O[row added to observations.md]
+    O --> R[remove-topic.sh --yes removes the folder]
 ```
 
 Usage, options and exit codes of each script are in its own header; [`topic-common.sh`](scripts/topic-common.sh)

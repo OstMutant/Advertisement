@@ -3,10 +3,14 @@ package org.ost.orchestrator.services;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.ost.orchestrator.cache.PublicContentCacheInvalidator;
+import org.ost.orchestrator.exception.AccessDeniedException;
 import org.ost.orchestrator.spi.CurrentUserChangeHook;
+import org.ost.platform.user.dto.SignUpDto;
 import org.ost.platform.user.dto.UserDto;
 import org.ost.platform.user.dto.UserProfileDto;
 import org.ost.platform.user.dto.UserSettingsDto;
@@ -17,10 +21,13 @@ import org.ost.platform.user.spi.UserPort;
 import org.ost.platform.user.spi.UserPreferencesPort;
 
 import java.util.Optional;
+import org.ost.platform.core.model.EntityRef;
+import org.ost.platform.core.model.EntityType;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
@@ -40,12 +47,14 @@ class UserProfileServiceTest {
     @Mock private UserPreferencesPort preferencesPort;
     @Mock private AuthorizationService authorizationService;
     @Mock private CurrentUserChangeHook currentUserChangeHook;
+    @Mock private PublicContentCacheInvalidator publicContentCacheInvalidator;
 
     private UserProfileService service;
 
     @BeforeEach
     void setUp() {
-        service = new UserProfileService(userPort, accountPort, preferencesPort, authorizationService, currentUserChangeHook);
+        service = new UserProfileService(userPort, accountPort, preferencesPort, authorizationService, currentUserChangeHook,
+                publicContentCacheInvalidator);
     }
 
     private static UserDto user(Long id, Role role) {
@@ -79,6 +88,7 @@ class UserProfileServiceTest {
         verify(authorizationService).requireCanEditRole(self, ACTOR_ID);
         verify(userPort).findActiveById(ACTOR_ID);
         verify(accountPort).save(dto, ACTOR_ID);
+        verify(publicContentCacheInvalidator).changed(new EntityRef(EntityType.USER, ACTOR_ID));
     }
 
     @Test
@@ -148,6 +158,24 @@ class UserProfileServiceTest {
                 .isInstanceOf(AccessDeniedException.class);
         verify(accountPort, never()).save(any(), any());
         verify(userPort, never()).findById(TARGET_ID);
+        verifyNoInteractions(publicContentCacheInvalidator);
+    }
+
+    @Test
+    void save_nameWithSpacesAtTheEnds_passesAStrippedNameToThePort() {
+        UserDto self = user(ACTOR_ID, Role.USER);
+        UserProfileDto dto = new UserProfileDto(ACTOR_ID, "  Padded Name  ", Role.USER, 1L);
+        when(userPort.findActiveById(ACTOR_ID)).thenReturn(Optional.of(self));
+        ArgumentCaptor<UserProfileDto> captor = ArgumentCaptor.forClass(UserProfileDto.class);
+
+        service.save(dto, ACTOR_ID);
+
+        verify(accountPort).save(captor.capture(), eq(ACTOR_ID));
+        UserProfileDto saved = captor.getValue();
+        assertThat(saved.name()).isEqualTo("Padded Name");
+        assertThat(saved.id()).isEqualTo(ACTOR_ID);
+        assertThat(saved.role()).isEqualTo(Role.USER);
+        assertThat(saved.version()).isEqualTo(1L);
     }
 
     // --- actor row itself unresolvable -- fails closed before any authorization check ---
@@ -196,6 +224,22 @@ class UserProfileServiceTest {
         InOrder order = inOrder(preferencesPort, currentUserChangeHook);
         order.verify(preferencesPort).updateLocale(ACTOR_ID, "uk");
         order.verify(currentUserChangeHook).onUserChanged(ACTOR_ID);
+    }
+
+    // --- sign-up: the name is stored stripped of its surrounding spaces ---
+
+    @Test
+    void register_nameWithSpacesAtTheEnds_passesAStrippedNameToThePort() {
+        SignUpDto dto = new SignUpDto();
+        dto.setName("  Padded Name  ");
+        dto.setEmail("new.user@example.com");
+        dto.setPassword("secret1");
+        ArgumentCaptor<SignUpDto> captor = ArgumentCaptor.forClass(SignUpDto.class);
+
+        service.register(dto, "127.0.0.1");
+
+        verify(accountPort).register(captor.capture(), eq("127.0.0.1"));
+        assertThat(captor.getValue().getName()).isEqualTo("Padded Name");
     }
 
     // --- settings are personal: only the owner may save them ---
